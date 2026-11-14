@@ -43,3 +43,11 @@ The link from the project file that declares a signal to the project file that h
 
 **Node access**
 One `$`, `get_node()` or `%Name` lookup in a script.
+
+**Layer**
+A named group of project files, declared by the user, with the list of other layers its files may depend on. A file in no layer is unrestricted.
+_Avoid_: tag, module, package
+
+**Event bus**
+An autoload whose script declares only signals, so distant nodes can emit and connect without holding references to each other.
+_Avoid_: signal bus, Events singleton
