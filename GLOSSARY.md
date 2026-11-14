@@ -26,3 +26,20 @@ A rule that ships with the tool and cites at least one source.
 
 **Project rule**
 A rule a user writes for their own project. It carries examples of code it must and must not flag, and the tool checks those examples. It cites no source.
+
+**Project file**
+A `.gd`, `.tscn` or `.tres` file the tool analyzes. It is one vertex of the dependency graph.
+_Avoid_: node, module, unit
+
+**External file**
+A project file under `addons/`. Rules can count dependencies into it but never flag code inside it.
+
+**Dependency**
+One place where a project file uses another, with its mechanism and confidence.
+_Avoid_: edge, link, reference
+
+**Signal flow**
+The link from the project file that declares a signal to the project file that handles it. It is not a dependency.
+
+**Node access**
+One `$`, `get_node()` or `%Name` lookup in a script.
