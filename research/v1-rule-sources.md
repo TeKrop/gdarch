@@ -4,10 +4,10 @@ Checked on 2026-11-14. This file checks the citations in `research/practice-cata
 
 ## How the sources were read
 
-- **Godot docs.** I read the RST source on the `4.7` branch of `godotengine/godot-docs` (commit `9adca4c`). I quote that text and drop the RST escapes (`\_` becomes `_`). Cloudflare blocks curl on docs.godotengine.org, so I opened each `/en/4.7/` URL below with a fetch tool. Every page I opened showed "Godot Engine 4.7 documentation in English" and the same sentence I quote. Class reference anchors follow the form `#class-editorproperty-method-emit-changed`, which the fetched EditorProperty page confirmed. Section anchors (`#same-scene-limitation` and the like) are Sphinx heading slugs. I did not see them in the HTML.
+- **Godot docs.** I read the RST source on the `4.7` branch of `godotengine/godot-docs` (commit `9adca4c`). I quote that text and drop the RST escapes (`\_` becomes `_`). Cloudflare blocks curl on docs.godotengine.org, so I opened each of the 14 `/en/4.7/` pages cited below with a fetch tool. Every one showed "Godot Engine 4.7 documentation in English" and the same sentence I quote. Class reference anchors follow the form `#class-editorproperty-method-emit-changed`, which the fetched EditorProperty page confirmed. Section anchors (`#same-scene-limitation` and the like) are Sphinx heading slugs. I did not see them in the HTML.
 - **KidsCanCode and GDQuest.** I downloaded the HTML with curl and extracted the text. Quotes use straight quotes in place of the pages' curly ones. Nothing else is changed.
 - **Robert C. Martin.** I read the two C++ Report columns from the Object Mentor PDFs on the Wayback Machine.
-- **import-linter.** I read the docs source in `seddonym/import-linter` (version 2.16) and fetched one rendered page.
+- **import-linter.** I read the docs source in `seddonym/import-linter` (version 2.16) and fetched the four rendered contract pages cited below. Each one loaded and showed the sentence I quote.
 - **Godot behavior.** I ran Godot `4.7.2.stable.official.ed1daf0bf` headless on throwaway projects.
 - **GitHub.** I read issues through the GitHub API. Author roles are the `author_association` values the API returned.
 
