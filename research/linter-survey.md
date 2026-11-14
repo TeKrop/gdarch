@@ -10,9 +10,10 @@ Research for [issue #6](https://github.com/TeKrop/gdarch/issues/6). Sources were
 - **Three levels per rule: off, warn, error.** ESLint, dependency-cruiser and Godot's own GDScript warnings use these three (Godot calls them Ignore, Warn and Error). Only `error` changes the exit code. Rustc adds `forbid`, which a nested `allow` cannot lower, and `expect`, which fails when the lint does not fire.
 - **Presets the user overrides by rule ID.** In dependency-cruiser, a rule with the same `name` as a rule in the extended preset merges into it. In ESLint, a rule set to a bare severity keeps the options the shared config gave it. Both let a user change one field without copying the rule.
 - **Thresholds next to the rule.** detekt (`TooManyFunctions: thresholdInFiles: 20`) and ESLint (`["error", {max: 10}]`) keep a rule's numbers with its level. Clippy keeps levels in `Cargo.toml` and thresholds in `clippy.toml`. That split is the one to avoid.
-- **A reason on every suppression.** ESLint accepts `-- reason` after the rule list. Rustc accepts `reason = "..."` in lint attributes and prints it in the diagnostic.
-- **Reports of suppressions that no longer match.** ESLint has `reportUnusedDisableDirectives`, which defaults to `"warn"`. Ruff has rule `RUF100`. Rustc has `#[expect]` with `unfulfilled_lint_expectations`. import-linter has `unmatched_ignore_imports_alerting`, which defaults to `error`. A stale suppression could hide the next real violation, so all four tools report it.
-- **A baseline file without line numbers, with a mode that only shrinks it.** dependency-cruiser stores each known violation as a `from`/`to`/rule record and has `--baseline-mode shrink-only`. ArchUnit ignores line numbers when it matches frozen violations, and it removes fixed ones from the store on its own. Architecture violations are edges between files or classes, so that kind of record fits gdarch.
+- **A reason on every suppression.** ESLint accepts `-- reason` after the rule list. Rustc accepts `reason = "..."` in lint attributes and prints it in the diagnostic. broquel, an existing Godot architecture linter, goes further: `# broquel:allow ARCH001 -- reason` without a reason is a config error (exit 2).
+- **Reports of suppressions that no longer match.** ESLint has `reportUnusedDisableDirectives`, which defaults to `"warn"`. Ruff has rule `RUF100`. Rustc has `#[expect]` with `unfulfilled_lint_expectations`. import-linter has `unmatched_ignore_imports_alerting`, which defaults to `error`. broquel reports an `unused_allow` warning. A stale suppression could hide the next real violation, so all five tools report it.
+- **A baseline file without line numbers, with a mode that only shrinks it.** dependency-cruiser stores each known violation as a `from`/`to`/rule record and has `--baseline-mode shrink-only`. ArchUnit ignores line numbers when it matches frozen violations, and it removes fixed ones from the store on its own. Architecture violations are edges between files or classes, so that kind of record fits gdarch. broquel hashes `(rule_id, from_path, discriminant)` with no line number or content, and stores a count per hash.
+- **Rejecting unknown config keys.** broquel stops on an unknown key and lists the valid keys, "because a typo must never change verdicts in silence". detekt has `config: validation: true` for the same reason.
 - **Examples in the config that the tool runs as tests.** archlint.py gives each regex rule `match` and `no_match` examples, and `--self-test` runs them. A built-in gdarch rule could carry the same examples as test fixtures.
 
 ### What gdarch should avoid
@@ -25,8 +26,9 @@ Research for [issue #6](https://github.com/TeKrop/gdarch/issues/6). Sources were
 
 ### Trade-offs to settle in the grilling ticket
 
-- **Baseline granularity.** ESLint stores a count per file per rule. When a file goes over its count, ESLint reports all of that file's violations for the rule, because it cannot tell which ones are new. dependency-cruiser and detekt store one record per violation, so they can report only the new one. A per-violation record goes stale when a file is renamed.
-- **Inline suppressions or config-side ignores.** import-linter, deptrac and dependency-cruiser have no inline comments. Their exceptions live in config (`ignore_imports`, `skip_violations`) or in the baseline. ESLint, ruff, clippy, detekt, gdlint and Godot itself all support inline comments or annotations.
+- **Baseline granularity.** ESLint stores a count per file per rule. When a file goes over its count, ESLint reports all of that file's violations for the rule, because it cannot tell which ones are new. dependency-cruiser and detekt store one record per violation, so they can report only the new one. A per-violation record goes stale when a file is renamed. broquel sits between the two: it counts per fingerprint, and the fingerprint includes the symbol, so a second use of the same forbidden symbol in one file fails on its own.
+- **Built-in rules or user-declared rules.** gdarch plans built-in rules in presets. broquel has no presets. Users declare every rule over their own tags, and only a few universal checks (addon isolation, broken `uid://` and `res://` references, `class_name` collisions) are always on, as warnings.
+- **Inline suppressions or config-side ignores.** import-linter, deptrac and dependency-cruiser have no inline comments. Their exceptions live in config (`ignore_imports`, `skip_violations`) or in the baseline. ESLint, ruff, clippy, detekt, gdlint, broquel and Godot itself all support inline comments or annotations.
 - **One preset per file, or merged presets.** ESLint merges a list of config objects, and later objects win. Ruff picks the closest config file and does not merge, unless the file names a parent with `extend`.
 
 ## Comparison
@@ -43,6 +45,7 @@ Research for [issue #6](https://github.com/TeKrop/gdarch/issues/6). Sources were
 | deptrac | Layer names. A rule is a ruleset entry | `layers` with `collectors`, then `ruleset: {A: [B]}` | `imports:` of other YAML files | Edit the ruleset | None inline. `skip_violations: {Class: [Dep]}` | A file generated by the `baseline` formatter, loaded through `imports` | YAML or PHP |
 | gdlint | Check name (`function-name`) | `gdlintrc` with `key: value` lines, such as `disable: []` and thresholds | One default config, dumped with `gdlint -d` | Edit the dumped file | `# gdlint:ignore = rule`, `# gdlint: disable=rule` and `enable=rule` | None | `gdlintrc` or `.gdlintrc` |
 | Godot GDScript warnings | Warning name, the same as the setting (`unused_variable`) | `debug/gdscript/warnings/<name>` set to 0, 1 or 2 (Ignore, Warn, Error) | None | `directory_rules`: the deepest matching directory decides Include or Exclude | `@warning_ignore("name")`, `@warning_ignore_start` and `@warning_ignore_restore` | None | `project.godot` |
+| broquel | User-chosen `id` (`ARCH001`, `SCENE001`). `why` is required on every rule | `.broquel.yml`: `tags` (path globs), then `rules` and `scene_rules` that name tags. `severity`: `error`, `warning`, `info` | No presets. A few universal checks are always on, as warnings | Not applicable | `# broquel:allow ARCH001 -- reason` on its own line, covers the next line. Reason required | `broquel baseline` writes `.broquel-baseline.json`: fingerprint to count | YAML |
 | archlint.py (teklondike) | `id` (kebab-case) on every rule | `[[forbid]]` regex rules, `[[layer]]` rules, `[[check]]` rules with a `kind`. `[metrics]` thresholds | One file per project. No presets | Not applicable | None. Per-rule `exclude` globs and `file_lines_exempt` | None | TOML |
 
 ## Per-tool notes
@@ -270,6 +273,45 @@ Each warning is a project setting, `debug/gdscript/warnings/<name>`, and its val
 
 `debug/gdscript/warnings/directory_rules` is a dictionary from directory to Include or Exclude, and it defaults to `{ "res://addons": 0 }`. The deepest matching directory decides. The docs say third-party addons should stay excluded and the user's own addons can be included. Godot users already know this model, so gdarch could follow it for vendored code.
 
+### broquel
+
+Source: [crates.io](https://crates.io/crates/broquel), repository on [Codeberg](https://codeberg.org/Hebranauta_Floss/gd-broquel). Read from the 0.1.0 crate source (published 2026-07-24, MIT, 24 downloads at the time of reading).
+
+broquel is a Rust CLI for Godot 4 that builds a file dependency graph and a scene-tree coupling graph, then checks rules the user declares. It parses GDScript with tree-sitter, so every finding has a byte range. It resolves `preload`/`load` literals, `extends`, `class_name` uses, autoloads, `ext_resource` and `uid://` references. Edges it can't resolve, such as `load(some_variable)`, stay in the graph as unresolved. The README says it is not a style linter and leaves names and complexity to gdlint.
+
+Paths appear only under `tags`. Rules name tags:
+
+```yaml
+version: 1
+tags:
+  domain: ["src/core/**"]
+  app: ["src/app/**"]
+  ui: ["src/ui/**"]
+rules:
+  - id: ARCH002
+    layers: [domain, app, ui]
+    why: "Dependencies point inward: ui may use app and domain, never the reverse."
+```
+
+Rule shapes are `must_not_use`, `must_not_depend_on` with `except`, `must_not_mention` (identifiers and strings by default, comments if the rule opts in), `layers` and `no_cycles: file|folder`. `scene_rules` cover `max_traversal_up`, `forbid: [absolute_paths, dynamic_paths]` and `exported_nodepath: must_stay_in_scene`, which reads `.tscn` files. An `unresolved` section turns unresolved edges inside chosen tags into findings. `scan.vendored` globs are read for the graph but never reported, which is close to Godot's `directory_rules`. A violation that passes through untagged files is reported with every hop.
+
+With no `.broquel.yml`, the tool prints an "architecture portrait" instead: cycles, orphan scripts, fan-in, autoload coupling and unresolved edges.
+
+Suppression is a comment on its own line that covers the next line for one rule. A trailing comment doesn't count, and a missing reason is exit 2:
+
+```gdscript
+# broquel:allow ARCH001 -- pause is the one engine call this module owns
+get_tree().paused = true
+```
+
+An allow that exempts nothing, or names an unknown rule, is reported as `unused_allow`.
+
+The baseline maps a fingerprint to a count. `fingerprint.rs` computes FNV-1a 64 over `rule_id`, `from_path` and a discriminant (the symbol, for `must_not_use`). It uses its own hash function on purpose, because "the baseline outlives releases, so the function must never change silently". Accepted occurrences are shown as `info`. An occurrence past the count keeps its severity. Running `broquel baseline` again prints how many entries were pruned.
+
+Exit codes are 0 clean, 1 violations and 2 usage or config error. Output formats are `pretty`, versioned `json` and `md`. `broquel graph --format json` exports the graph, and `broquel tags <file>` shows which glob gave a file its tags.
+
+For gdarch, broquel is prior art and a possible competitor. Its rules are user-declared over tags, and gdarch plans built-in rules grouped in presets. The suppression, fingerprint and exit-code designs carry over whichever way gdarch goes.
+
 ### archlint.py (teklondike, a private local project)
 
 Read from `scripts/archlint.py`, `scripts/archlint.toml`, `scripts/gdscan.py` and `scripts/complexity.py`. This is the user's own checker for one Godot project. It is the closest thing to gdarch that exists today.
@@ -300,7 +342,7 @@ What gdarch could keep from it:
 
 These are things to verify, not settled facts.
 
-- **GDScript suppressions probably have to be comments.** Godot's parser seems to reject annotations it doesn't know, so an `@gdarch_ignore` annotation would probably break the script in the editor. gdlint, which also has to work on scripts Godot loads, uses comments. Not verified against Godot 4.7.
+- **GDScript suppressions probably have to be comments.** Godot's parser seems to reject annotations it doesn't know, so an `@gdarch_ignore` annotation would probably break the script in the editor. gdlint and broquel, which also read scripts Godot loads, both use comments. Not verified against Godot 4.7.
 - **The editor may drop comments in `.tscn`, `.tres` and `project.godot`.** The editor rewrites these files on save. If it drops hand-written comments, violations found in scenes, resources and project settings can't carry inline suppressions. They would need path-based ignores in the TOML or the baseline. Not verified.
 - **The glossary has no term for config-side exceptions.** `GLOSSARY.md` says a Suppression lives "next to a violation in the user's code". import-linter's `ignore_imports`, deptrac's `skip_violations`, ruff's `per-file-ignores`, Godot's `directory_rules` and archlint.py's `exclude` don't fit that definition. The grilling ticket should decide whether gdarch has them and what to call them.
 - **The baseline record has to survive renames and reformatting.** Line numbers break when code moves (ArchUnit and dependency-cruiser leave them out). File paths break on renames. Counts per file (ESLint) can't tell which violation is new. Each choice gives up something.
