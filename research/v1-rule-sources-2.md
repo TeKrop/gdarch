@@ -10,7 +10,7 @@ Verdict scale: **verified** means the source says the thing directly. **Loose** 
 
 The candidate rule flags a literal `res://` or `uid://` path in `load()` or `preload()` inside a `.gd` file, and asks for an exported property set in the scene instead.
 
-Short version: the Godot docs recommend preloaded constants as the normal way to import a script or scene. No published source found here says to avoid literal resource paths in general. The one fact that holds up is narrow: the editor does not rewrite `res://` paths in scripts when you move a file. That supports flagging `res://` literals on fragility grounds. A `uid://` literal survives moves, so flagging it needs the dependency-injection argument alone, and no source makes that argument for file paths.
+In short, the Godot docs recommend preloaded constants as the normal way to import a script or scene. No published source found here says to avoid literal resource paths in general. One fact holds up, and it is narrow. The editor does not rewrite `res://` paths in scripts when you move a file. That supports flagging `res://` literals on fragility grounds. A `uid://` literal survives moves, so flagging it needs the dependency-injection argument alone, and no source makes that argument for file paths.
 
 ### 1a. GDQuest dependency injection glossary: not found (loose for the general idea)
 
@@ -112,7 +112,11 @@ The 4.7 class reference for `@export_file_path`, added in 4.5 (https://docs.godo
 
 > "Same as @export_file, except the file will be stored as a raw path. This means that it may become invalid when the file is moved."
 
-The 4.7 `@export_file` entry itself does not mention uids. It only says "Export a String, Array[String], or PackedStringArray property as a path to a file."
+The 4.7 `@export_file` entry itself does not mention uids. The hint it uses, `PROPERTY_HINT_FILE`, does (https://docs.godotengine.org/en/4.7/classes/class_@globalscope.html#class-globalscope-constant-property-hint-file):
+
+> "By default the file will be stored as UID whenever available. You can use ResourceUID methods to convert it back to path."
+
+"Whenever available" means a file without a uid keeps its `res://` path.
 
 ### What this means for the rule
 
@@ -163,6 +167,10 @@ The design philosophy page promotes inheritance next to composition (https://doc
 
 > "the queries are linear-time operations dependent on the Object's inheritance hierarchy size."
 
+"Scene organization" (https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html) is the only page that speaks to composition directly, and it says nothing on inheritance depth. It disagrees with GDQuest's "Godot is built on composition":
+
+> "Godot's node trees form an aggregation relationship, not one of composition."
+
 "Scenes versus scripts" and "Godot interfaces" say nothing about depth.
 
 **GDQuest: loose.** No page gives a depth limit.
@@ -187,7 +195,7 @@ and
 
 The GDQuest inheritance glossary (https://www.gdquest.com/library/glossary/inheritance/) describes the chain neutrally. It says Node "extends RefCounted", which is wrong: `ClassDB.get_parent_class` on Godot 4.7.2 gives Area2D, CollisionObject2D, Node2D, CanvasItem, Node, Object. Do not quote that chain.
 
-**KidsCanCode: not found.** The 4.x recipes sitemap (https://kidscancode.org/godot_recipes/4.x/sitemap.xml) has no inheritance or composition recipe. The 3.x site has an inheritance recipe (https://kidscancode.org/godot_recipes/3.x/recipes/godot3_inheritance/) that teaches inheritance rather than limiting it, and it targets Godot 3.
+**KidsCanCode: not found.** The 4.x recipes sitemap (https://kidscancode.org/godot_recipes/4.x/sitemap.xml) has no inheritance or composition recipe. A web search listed a 3.x inheritance recipe (https://kidscancode.org/godot_recipes/3.x/recipes/godot3_inheritance/). I did not read it, and it targets Godot 3.
 
 ### 2c. Published thresholds
 
@@ -197,8 +205,8 @@ The GDQuest inheritance glossary (https://www.gdquest.com/library/glossary/inher
 | NASA SATC, Rosenberg, STC 1998 | none, "Low (trade-off)" | steps to root, root = 0 | not addressed |
 | Lorenz and Kidd 1994 | not found | | |
 | .NET CA1501 | 5 | levels of inheritance | `System.*` excluded, always |
-| Visual Studio DIT metric page | "6 or greater" | levels, `System.Object` counts as 1 | counts `System.Object` |
-| SonarQube Java S110 | 5 | superclass chain length | counts `java.lang.Object`. Stops at Android, Spring, Swing, Eclipse, IntelliJ, JavaFX by default |
+| Visual Studio DIT metric page | "6 or greater" (5 without `System.Object`) | levels, `System.Object` counts as 1 | counts `System.Object` |
+| SonarQube Java S110 | more than 5 (5 without `java.lang.Object`) | superclass chain length | counts `java.lang.Object`. Stops at Android, Spring, Swing, Eclipse, IntelliJ, JavaFX by default |
 | pylint R0901 `max-parents` | 7 | number of distinct ancestors, not depth | ignores a fixed stdlib list. Third-party ancestors count unless listed in `ignored-parents` |
 | detekt | no rule | | |
 
@@ -212,7 +220,7 @@ and gives no number, only a trade-off:
 
 > "A high Depth in Tree will increase maintainability complexity but also shows increased reuse."
 
-**Lorenz and Kidd 1994, "Object-Oriented Software Metrics: A Practical Guide" (Prentice Hall): not found.** I could not reach the book or a quoting secondary source. A figure of about 6 for hierarchy nesting level circulates, but nothing I retrieved confirms it, so I report no number. M. Cartwright's PhD thesis (Bournemouth, 1998, https://eprints.bournemouth.ac.uk/390/1/Cartwright%2CMichelle_Ph.D._1998.pdf) confirms only that the book gives thresholds, and criticises them:
+**Lorenz and Kidd 1994, "Object-Oriented Software Metrics: A Practical Guide" (Prentice Hall): not found.** I could not reach the book or a secondary source that quotes its number, so I report none. M. Cartwright's PhD thesis (Bournemouth, 1998, https://eprints.bournemouth.ac.uk/390/1/Cartwright%2CMichelle_Ph.D._1998.pdf) confirms only that the book gives thresholds, and criticises them:
 
 > "We are presented with suggested thresholds for each measure, again with little or no explanation as to why or how the figures are derived."
 
@@ -222,7 +230,7 @@ and gives no number, only a trade-off:
 
 > "By default, all types from the System.* namespace are excluded. No matter what value you set, this default value is added."
 
-**Visual Studio DIT metric page** (https://learn.microsoft.com/en-us/visualstudio/code-quality/code-metrics-depth-of-inheritance). It contradicts CA1501 by one level, and admits there is no data behind the limit:
+**Visual Studio DIT metric page** (https://learn.microsoft.com/en-us/visualstudio/code-quality/code-metrics-depth-of-inheritance). Its "6" and CA1501's "5" are the same limit. CA1501 leaves out `System.*`, while this page counts `System.Object` as 1. In CA1501's own example, `FifthDerivedClass` has five ancestors outside `System` and would score 6 here. The page also admits there is no data behind the limit:
 
 > "This rule issues a warning when the depth of inheritance reaches 6 or greater"
 
@@ -249,6 +257,6 @@ The loop stops counting at the first superclass that matches the built-in framew
 ### What this means for the rule
 
 - Every tool above that has the rule leaves out framework or standard-library ancestors by default. That supports counting only project scripts and ignoring the engine chain (Node, CanvasItem and so on).
-- The common default is 5 (CA1501, Sonar). Microsoft itself says no empirical evidence backs it. CK and SATC give no number.
+- Once the root object is excluded, CA1501, the VS page and Sonar all flag a class with five project-level ancestors. That matches a count over project scripts only. Microsoft itself says no empirical evidence backs the number. CK and SATC give no number.
 - Conventions differ on where counting starts. CK and SATC put the root at 0. VS and Sonar count the language root object, so a plain class scores 1. gdarch should document which convention it uses.
 - The only Godot-ecosystem text that names deep inheritance trees as a cost is a 2021 GDQuest page tagged Godot 3.x. The Godot 4.7 docs promote inheritance and never cap it.
