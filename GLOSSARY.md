@@ -6,6 +6,9 @@ One architectural check with a stable ID. Given the same project, it always repo
 **Source**
 The published reference a built-in rule is based on, such as a GDQuest guide or a page of the official Godot docs.
 
+**Strength**
+How strongly a source backs a rule. A verified source states the practice the rule checks. A loose source only points in its direction, for example without giving a number.
+
 **Preset**
 A named bundle of rules, with default settings, that a user can enable in one line.
 
