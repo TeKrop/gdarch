@@ -345,7 +345,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 #### `scene-inheritance-depth`
 
 - **Flags** an inherited scene, one whose root node is an instance of another scene, that is more than `max` steps deep. The step from an imported `.glb`, `.gltf`, `.blend` or `.fbx` counts. `robot.tscn` inheriting `robot.glb` passes, and `boss.tscn` inheriting `robot.tscn` fails. Only the scene that goes over is flagged, at its root node.
-- **Source:** abmarnie, README line 92 (loose, checked 2026-11-15): "Limit inheritance to one layer if it's too convenient to pass up. It is most useful and necessary when inherting from an imported scene."
+- **Source:** abmarnie, README line 92 (loose, checked 2026-11-15): "Limit inheritance to one layer if it's too convenient to pass up. It is most useful and necessary when inheriting from an imported scene."
 - **Baseline:** threshold rule, key `depth`, stores `value`.
 
 #### `static-var`
@@ -976,9 +976,9 @@ Every recipe has a full-sentence comment above it. `check` is what CI runs, and 
 | `format` | `cargo fmt --all` |
 | `fix` | `cargo clippy --fix --allow-dirty --allow-staged --all-targets --all-features --locked`, then `cargo fmt --all` |
 | `lint` | `CARGO_BUILD_WARNINGS=deny cargo clippy --all-targets --all-features --locked` |
-| `arch` | `cargo bin cargo-strata strata check` |
+| `arch` | `cargo bin cargo-strata check` |
 | `doc` | `CARGO_BUILD_WARNINGS=deny cargo doc --no-deps --locked` |
-| `test *args` | `cargo bin cargo-insta test --unreferenced reject --locked {{ args }}` |
+| `test *args` | `cargo fetch --locked`, then `cargo bin cargo-insta test --unreferenced reject {{ args }}`. cargo-insta has no `--locked`, so `cargo fetch` checks the lockfile first. |
 | `snapshots` | `cargo bin cargo-insta review` |
 | `generate` | `GDARCH_UPDATE_DOCS=1 cargo test --locked` |
 | `typos` | `cargo bin typos` |
@@ -988,7 +988,7 @@ Every recipe has a full-sentence comment above it. `check` is what CI runs, and 
 | `site-links` | `cargo bin mdbook build docs`, then `cargo bin lychee --no-progress docs/book` |
 | `site-serve` | `cargo bin mdbook serve docs --open` |
 | `bench` | builds the release binary, then hyperfine on material-maker and Pixelorama at pinned commits |
-| `check` | `cargo fmt --all --check`, then `just lint`, `arch`, `doc`, `test`, `typos`, `deps`, `package`, `site` |
+| `check` | `cargo fmt --all --check`, then `just lint`, `arch`, `doc`, `test --check` (writes no `.snap.new` files), `typos`, `deps`, `package`, `site` |
 
 No aliases, no `watch` and no `new-rule` scaffold.
 
