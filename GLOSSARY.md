@@ -29,6 +29,10 @@ A note in a script, next to a violation, that tells the tool to ignore that one 
 A list of files in the config on which one rule reports no violations. The rule still sees the files and counts their dependencies.
 _Avoid_: ignore, exemption
 
+**Focus**
+The files and folders named on the command line for one check. A focused check still analyzes the whole project, and reports only the violations that touch the focus.
+_Avoid_: filter, scope, target
+
 **Baseline**
 A recorded snapshot of a project's existing violations. Each entry names a rule, a project file and what the violations are about, with no line, and says how many of them it accepts. Violations in the baseline don't fail a check, and new ones do.
 
