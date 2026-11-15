@@ -71,7 +71,7 @@ A named group of project files, declared by the user as one entry in an ordered 
 _Avoid_: tag, module, package
 
 **Folder group**
-A folder that a rule's folder globs match, together with every project file below it. A file that no glob matches is in no folder group.
+One of the parts of a folder that are compared with each other: a subfolder together with every project file below it, or the project files sitting directly in the folder. Every folder, the project root included, splits into folder groups this way. External files are in no folder group.
 _Avoid_: group, package, module
 
 **Event bus**
