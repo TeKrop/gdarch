@@ -70,3 +70,11 @@ _Avoid_: child scene, nested scene, prefab
 **Inherited scene**
 A scene whose root node is an instance of another scene, the base scene, so it starts as a copy of the base and overrides it. The base may be another scene or an imported model.
 _Avoid_: derived scene, scene subclass
+
+**Report**
+An HTML page the tool writes about one project. It shows facts about the project's architecture next to its violations. The plain-text and JSON outputs are not reports.
+_Avoid_: dashboard, audit
+
+**Fact**
+Something the report states about the project that is not a rule's verdict, such as a project file's fan-in or the number of event buses.
+_Avoid_: insight, finding, metric
