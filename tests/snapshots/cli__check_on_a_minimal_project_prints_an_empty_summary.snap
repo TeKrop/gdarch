@@ -1,0 +1,14 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/minimal
+---
+success: true
+exit_code: 0
+----- stdout -----
+0 errors, 0 warnings, 0 baselined in 0 files (0 unparsed, 0 unresolved)
+
+----- stderr -----

@@ -1,0 +1,6 @@
+[book]
+title = "gdarch"
+language = "en"
+
+[output.html]
+site-url = "/gdarch/"

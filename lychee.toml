@@ -1,0 +1,2 @@
+# mdBook's 404 page links to the root-relative site-url, which an offline check can't resolve.
+exclude_path = ["docs/book/404.html"]

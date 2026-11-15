@@ -1,0 +1,3 @@
+[default.extend-words]
+# SPEC.md quotes a source verbatim, misspelling included.
+inherting = "inherting"

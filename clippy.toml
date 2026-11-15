@@ -1,0 +1,12 @@
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+disallowed-methods = [
+  { path = "std::fs::read", reason = "only discover, config and baseline do I/O" },
+  { path = "std::fs::read_to_string", reason = "only discover, config and baseline do I/O" },
+  { path = "std::fs::read_dir", reason = "only discover, config and baseline do I/O" },
+  { path = "std::fs::write", reason = "only discover, config and baseline do I/O" },
+  { path = "std::fs::metadata", reason = "only discover, config and baseline do I/O" },
+  { path = "std::fs::File::open", reason = "only discover, config and baseline do I/O" },
+  { path = "std::fs::File::create", reason = "only discover, config and baseline do I/O" },
+]

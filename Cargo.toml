@@ -1,0 +1,59 @@
+[package]
+name = "gdarch"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+description = "An architecture linter for Godot projects"
+license = "MIT"
+repository = "https://github.com/TeKrop/gdarch"
+homepage = "https://tekrop.github.io/gdarch/"
+readme = "README.md"
+keywords = ["godot", "gdscript", "linter", "architecture"]
+categories = ["command-line-utilities", "development-tools"]
+
+[dependencies]
+clap = { version = "4.6.7", features = ["derive"] }
+
+[dev-dependencies]
+insta = { version = "1.49.0", features = ["json", "redactions"] }
+insta-cmd = "0.7.0"
+
+[lints.rust]
+unsafe_code = "forbid"
+unreachable_pub = "warn"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+cargo = { level = "warn", priority = -1 }
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+too_many_lines = "allow"
+similar_names = "allow"
+multiple_crate_versions = "allow"   # cargo-deny's bans reports duplicates instead
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+dbg_macro = "warn"
+print_stdout = "warn"
+print_stderr = "warn"
+exit = "warn"
+get_unwrap = "warn"
+todo = "warn"
+unimplemented = "warn"
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+redundant_clone = "warn"
+self_named_module_files = "warn"
+iter_over_hash_type = "warn"
+cognitive_complexity = "warn"
+
+[package.metadata.bin]
+cargo-binstall = { version = "1.27.0" }
+mdbook = { version = "0.5.4", locked = true }
+lychee = { version = "0.24.2", locked = true }
+cargo-insta = { version = "1.49.0", locked = true }
+cargo-deny = { version = "0.20.2", locked = true }
+typos-cli = { version = "1.52.2", bins = ["typos"], locked = true }
+cargo-strata = { version = "0.4.0", locked = true }
+hyperfine = { version = "2.0.0", locked = true }
