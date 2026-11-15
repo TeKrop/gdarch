@@ -75,7 +75,7 @@ site-links:
 site-serve:
     cargo bin mdbook serve docs --open
 
-# Time the release binary on material-maker and Pixelorama with hyperfine.
+# Build the release binary. Timing it on the corpora comes with the corpora ticket.
 bench:
     cargo build --release --locked
     @echo "The corpora at pinned commits arrive with the corpora ticket (#70)."
@@ -86,7 +86,7 @@ check:
     just lint
     just arch
     just doc
-    just test
+    just test --check
     just typos
     just deps
     just package

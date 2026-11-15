@@ -26,6 +26,7 @@ enum Command {
 fn main() -> ExitCode {
     match Cli::parse().command {
         Command::Check { paths, config } => {
+            // shortcut: the root is the first path as given, until discover searches upward for project.godot (#43).
             let root = paths.first().cloned().unwrap_or_else(|| PathBuf::from("."));
             match gdarch::check(&root, config.as_deref(), &paths) {
                 Ok(report) => {
