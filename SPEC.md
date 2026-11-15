@@ -1,0 +1,1201 @@
+# gdarch v1 spec
+
+gdarch is a Rust CLI that statically lints Godot 4.7+ projects (GDScript, `.tscn`, `.tres`, `project.godot`) against built-in architecture rules. Each rule cites published sources, and rules are grouped into presets. Users add their own project rules in `gdarch.toml`.
+
+This file collects every decision from the map [Chart the way to a gdarch v1 spec](https://github.com/TeKrop/gdarch/issues/1) and its tickets, with all later amendments applied. Where two tickets disagree, the later one wins, and [Reading notes](#reading-notes) lists each place where this spec had to pick a reading. Terms follow [GLOSSARY.md](GLOSSARY.md).
+
+Analysis is static and deterministic. gdarch runs no LLM and never runs the game, and the same input always gives the same output.
+
+## Contents
+
+1. [Scope](#1-scope)
+2. [The project and its files](#2-the-project-and-its-files)
+3. [Extraction](#3-extraction)
+4. [The dependency graph](#4-the-dependency-graph)
+5. [Built-in rules](#5-built-in-rules)
+6. [Project rules](#6-project-rules)
+7. [Configuration](#7-configuration)
+8. [Suppressions and exclusions](#8-suppressions-and-exclusions)
+9. [The baseline](#9-the-baseline)
+10. [Output formats and exit codes](#10-output-formats-and-exit-codes)
+11. [Command-line interface](#11-command-line-interface)
+12. [Code architecture](#12-code-architecture)
+13. [Toolchain, lints and dev tools](#13-toolchain-lints-and-dev-tools)
+14. [Tests](#14-tests)
+15. [Documentation site](#15-documentation-site)
+16. [CI, versioning and release](#16-ci-versioning-and-release)
+17. [Build order](#17-build-order)
+18. [Reading notes](#reading-notes)
+19. [Decision index](#decision-index)
+
+## 1. Scope
+
+In v1:
+
+- Godot 4.7 and later, GDScript only.
+- A CLI with four commands: `check`, `baseline`, `init`, `rule`.
+- 23 built-in rules in two presets, plus `[[forbid]]` project rules.
+- Inline suppressions, per-rule exclusions and a baseline.
+- Four output formats: `concise`, `full`, `json`, `github`.
+- An mdBook site on GitHub Pages, binaries for six targets, and a crates.io package from 1.0.0.
+
+Out of v1:
+
+- C# projects, and Godot versions below 4.7.
+- An editor plugin or LSP server.
+- Integration with gdsuite. gdarch is standalone with its own `gdarch.toml`.
+- Style and naming rules, which gdlint covers.
+- Complexity metrics that measure code inside a file (cognitive and cyclomatic complexity, function and file length). Interface width is a coupling rule (`public-interface`), not a complexity metric, because it counts what other files can depend on.
+- Repo-structure checks, such as tests mirroring the app folder.
+- Performance rules, such as `get_node()` inside `_process()`.
+- Signal chain length and signal loops, which have no published source.
+- Checks that only guard export correctness, such as requiring the `[editable]` tag.
+- A fact cache (planned for v1.x, see [12.6](#126-speed-determinism-and-cache-readiness)).
+- Tree-sitter `query` matching and a `[[require]]` kind for project rules (v1.x).
+- A SARIF reporter (v1.x, a fifth `Format` variant).
+- An HTML architecture report (v1.x, its own map, [issue 30](https://github.com/TeKrop/gdarch/issues/30)).
+- An `exempt` setting on `dependency-cycle` (v1.x if users ask).
+- A `--color`, `--quiet` or `--verbose` flag, `--format json` on `rule`, filtering for `baseline`, and listing project rules in `rule`.
+- Versioned docs, rule redirects, a changelog page and a playground on the site.
+- macOS in CI, musl targets, SHA-pinned actions, a tag ruleset on `v*`, and Dependabot for the dev tool table.
+
+## 2. The project and its files
+
+### 2.1 The project root
+
+The project root is the folder holding `project.godot`. gdarch finds it by searching upward from each `PATH` given on the command line (default `.`). Every path gdarch prints or reads from config is relative to that folder, uses `/` separators and has no `res://` prefix.
+
+### 2.2 Discovery
+
+- gdarch walks the project root single-threaded. It skips hidden folders, folders that contain a `.gdignore` file, and nested Godot projects (a subfolder with its own `project.godot`).
+- A `.gdignore` file's contents are ignored, as Godot does. Discovery checks only that the file exists and never reads it as a pattern file.
+- The top-level `exclude` list in `gdarch.toml` (gitignore patterns) removes more files, on top of `.gdignore`.
+- Each discovered file is read once.
+
+### 2.3 Project files and external files
+
+- A **project file** is a `.gd`, `.tscn` or `.tres` file that discovery keeps. It is one vertex of the dependency graph, identified by its project-relative path after uid resolution. An inner class belongs to its file.
+- An **external file** is a project file under `addons/`. Rules may count dependencies into it but never flag anything inside it. The engine drops violations whose `path` is an external file after all rules run.
+- `project.godot` is not a vertex. It provides the autoload table, `[global_group]` and the main scene path.
+- Other files (`.png`, `.glb` and so on) are not vertices. A path to one still counts as existing for `missing-resource-path`.
+- Users drop test folders from the project with the top-level `exclude`.
+
+## 3. Extraction
+
+Extraction turns one file into owned facts. It is a pure function of the file's path, its bytes, and the gdarch and parser versions. It reads no config and no other file. Config only decides which files get extracted, and it drives the rules later. rayon runs extraction in parallel (`files.par_iter().map(extract).collect()`), which keeps the input order.
+
+Facts:
+
+- are owned types with project-relative paths, and hold no parser types or arenas;
+- keep every reference to another file as the file writes it: a `preload` path, an `ext_resource` `uid` with its `path`, a `class_name` use;
+- are never resolved across files. Only `graph` resolves.
+
+### 3.1 Scripts (`script` module)
+
+The parser is **gdsyntax**, pinned to an exact version. The `script` module is the only code that names gdsyntax. It produces `ScriptFacts`:
+
+- declarations: `class_name`, `extends`, inner classes, functions (`func`, `static func`), variables (`var`, `@export var`, `static var`), constants, enums, signals, each with line and whether it is public (no leading `_`);
+- references with file and line: type hints, `is`, `as`, `.new()`, static calls, constant uses, `preload` and `load` arguments, autoload-looking names, string literals that are complete `res://` or `uid://` paths;
+- node accesses: every `$Path`, `%Name`, `get_node()`, `get_node_or_null()`, `has_node()`, `get_parent()`, `find_child()`, `find_children()`, `get_tree().root` and `/root/` path, with the receiver expression and the path as written;
+- signal connections and emits: `connect()` and `emit()` calls, `emit_signal()`, `connect` with a string first argument, and handler bodies that consist of one `emit`;
+- private member accesses `x._name` with the receiver;
+- comment and `##` doc-comment spans, which suppressions read;
+- the three line views that project rules match: `raw`, `code` and `identifiers` (see [6.1](#61-matching));
+- parse errors, which turn into parse warnings.
+
+Name resolution has two halves. `script` resolves per-file scopes (locals, parameters, members, inner classes) and filters shadowed names. Names it can't resolve become open references with a line. `graph` resolves those across the project.
+
+A file that fails to parse still yields what gdsyntax recovered, plus a parse warning. Extraction keeps going on the other files.
+
+The parser stays swappable. Switching to a gdsyntax fork is a `Cargo.toml` change. Switching to tree-sitter-gdscript means a second adapter producing the same `ScriptFacts`, which the rules' `.gd` tests check. There is no `Parser` trait until a second parser runs.
+
+### 3.2 Scenes and resources (`scene` module)
+
+`.tscn` and `.tres` share one text format (`ResourceLoaderText`). gdarch parses it properly, not line by line. `SceneFacts` holds:
+
+- `ext_resource` entries with `uid`, `path` and `type`, and `sub_resource` entries;
+- the node tree from `[node name= parent= type=]` headers, root first, with `instance=ExtResource(...)`, `groups=[...]` and `unique_name_in_owner = true`;
+- `script = ExtResource(...)`, and `SubResource(...)` for built-in scripts stored in `script/source`;
+- `[connection signal= from= to= method=]` entries with `flags`, `binds` and `unbinds`;
+- `[editable path=]` entries;
+- property values that reference `.tscn` or `.tres` files, and exported `NodePath` values;
+- whether the root node is an instance of another scene (an inherited scene).
+
+The `format=` number doesn't identify the engine version, since most 4.7 files still write `format=3`. Files from 4.6 and later may carry node `unique_id` and `*_id_path` keys and no `load_steps`.
+
+### 3.3 `project.godot` (`project` module)
+
+The `project` module reads `[autoload]` (`Name="*res://x.gd"`, where `*` means global singleton), `[global_group]` and `application/run/main_scene`.
+
+## 4. The dependency graph
+
+The `graph` module builds the class table, the uid-to-path table and the autoload table from the full fact set, then resolves every open reference. It looks up `uid` before `path`.
+
+### 4.1 Dependencies
+
+A **dependency** is one occurrence, with file, line, mechanism and confidence. Every occurrence is kept.
+
+| Mechanism | From → to | Confidence |
+|---|---|---|
+| `extends` | script → parent script, by path or `class_name` | certain |
+| `class-ref` | script → script whose `class_name` appears in a type hint, `is`, `as`, `.new()`, static call or constant, after filtering shadowed names | certain |
+| `preload` / `load` | script → file at a literal path or `uid://` | certain |
+| `autoload` | script → the autoload's file | certain |
+| `attaches` | scene or resource → script in `script = ExtResource(...)` | certain |
+| `instances` | scene → sub-scene from `instance=` | certain |
+| `resource-ref` | scene or resource → `.tscn` or `.tres` in a property value | certain |
+| `signal-connect` | connecting place → declaring file, and connecting place → handler file | certain in `.tscn`, inferred in code |
+| `node-path` | script → file at the resolved node | inferred |
+
+These make no dependency: a `load()` with a non-literal path, `add_child()`, group calls, method calls on untyped values, non-vertex files, and engine classes and singletons.
+
+A dependency from a file to itself is dropped. The **scene factory drop**: a script's dependency on a scene whose root attaches that same script is dropped too, so the scene factory idiom makes no cycle.
+
+Counting rules count distinct pairs of project files.
+
+### 4.2 Signal flows
+
+Godot recommends "call down, signal up". A declarer-to-handler edge would turn `level.gd` connecting `$Player.died` into a cycle, so a connection makes dependencies only from the connecting place. The declarer-to-handler direction is a separate **signal flow**. Signal rules read signal flows, and cycle and fan rules never do.
+
+### 4.3 Node accesses
+
+Every `$`, `get_node()` and `%Name` lookup is recorded as a node access for the node-access rules. It also makes a `node-path` dependency when the target resolves to a file. An unresolved node path is not counted as unresolved.
+
+### 4.4 Engine names and unresolved items
+
+gdarch embeds the class names, singleton names and virtual method names from Godot 4.7's `extension_api.json` in the binary.
+
+A dependency is **unresolved** when its target name is neither an engine class nor a project class, when a `load()` path is not a literal, or when a path names a missing file. A signal flow is unresolved when gdarch can't infer the receiver type of a `connect()` call. Unresolved items stay in the output and are counted in the summary.
+
+### 4.5 Tangles
+
+A **tangle** is a set of two or more project files, or of two or more folder groups, in which every member reaches every other through dependencies. gdarch finds tangles with Tarjan's algorithm. The cycle rules use exactly the dependencies of 4.1: all nine mechanisms, `signal-connect` at the connecting place, the scene factory drop, no self-dependencies, no signal flows.
+
+## 5. Built-in rules
+
+### 5.1 Model
+
+- Every rule has a stable kebab-case ID and a level: `off`, `warn` or `error`. Only `error` fails a check.
+- IDs are flat. Each rule's family (coupling, boundaries, node access, signals) is metadata.
+- Every built-in cites at least one **source**: a published reference with a title, a URL (Godot docs pinned to `/en/4.7/`), a quoted sentence, a **strength** (`verified` or `loose`) and an optional note such as "no number". teklondike, broquel, agent skills and blog posts like dredyson.com are not sources.
+- `recommended` holds rules with a verified source and few false positives, all at `error`. `strict` is `recommended` plus the rules with loose sources or thresholds nobody published, which it adds at `warn`. There is no "all" preset.
+- Rules that do nothing without user data (`layer-dependency`, `port-only-use`) sit in `recommended` and pass when nothing is declared.
+- Every rule has an `exclude` setting (see [8.2](#82-per-rule-exclude)) and a `level`.
+
+### 5.2 The 23 rules
+
+`recommended` has 9 rules at `error`. `strict` adds 13 at `warn`. `allowed-autoloads` is in no preset.
+
+| ID | Family | Settings and defaults | Preset |
+|---|---|---|---|
+| `dependency-cycle` | coupling | none | recommended |
+| `layer-dependency` | boundaries | `layers = []` | recommended |
+| `port-only-use` | boundaries | `ports = []` | recommended |
+| `missing-resource-path` | boundaries | none | recommended |
+| `upward-node-access` | node access | `max = 0` | recommended |
+| `root-node-access` | node access | none | recommended |
+| `node-path-leaves-scene` | node access | none | recommended |
+| `signal-bubbling` | signals | none | recommended |
+| `signal-by-name` | signals | none | recommended |
+| `fan-out` | coupling | `max = 10`, `exempt = []` | strict |
+| `fan-in` | coupling | `max = 8` | strict |
+| `folder-cycle` | coupling | none | strict |
+| `script-inheritance-depth` | coupling | `max = 3` | strict |
+| `scene-inheritance-depth` | coupling | `max = 1` | strict |
+| `static-var` | coupling | `allow = []` | strict |
+| `public-interface` | coupling | `max-methods = 20`, `max-properties = 20`, `max-signals = 10` | strict |
+| `private-member-access` | boundaries | none | strict |
+| `foreign-node-access` | node access | none | strict |
+| `long-node-path` | node access | `max = 2` | strict |
+| `node-search` | node access | none | strict |
+| `editable-children` | node access | none | strict |
+| `local-bus-signal` | signals | none | strict |
+| `allowed-autoloads` | coupling | `allow = []` | none |
+
+`allowed-autoloads` stays out of the presets, because an empty list would flag every autoload.
+
+### 5.3 What each rule flags
+
+Each entry gives the check, its sources with strength, and its baseline key (see [9.2](#92-entries-and-keys)). Every quote came from page text that agents extracted, so recheck it against the original page before it goes into a rule's docs.
+
+#### `dependency-cycle`
+
+- **Flags** one tangle of project files per violation. `path` is the first member in sort order that isn't an external file, with no line or column. The named paths are all member files. `related` holds the dependencies inside the tangle. A tangle made only of external files isn't reported.
+- **Message:** `N files depend on each other through M dependencies`, where M counts distinct file pairs.
+- **concise:** the summary line, one shortest cycle through `path` (breadth-first search over sorted successors, ties broken by sort order), then `... X more dependencies between Y more files, see --format full`.
+- **No `exempt`.** Accepted debt goes in the baseline. Per-rule `exclude` doesn't break a tangle, but top-level `exclude` does.
+- **Sources:** Martin, acyclic dependencies principle; import-linter acyclic siblings (verified for packages).
+- **Baseline:** one entry per distinct file pair inside the tangle. A tangle passes only when every inner file pair is baselined. New pairs come first in `related`.
+
+#### `folder-cycle`
+
+- **Folder groups.** Every folder, the project root included, splits into folder groups: each subfolder with every project file below it, and the files directly in the folder as one more group. A loose-file group takes its folder's path (`app/magik` next to `app/magik/spells`), and the root's own files are `.`. `addons/` is never a folder group and nothing below it is checked. There is no `folders` setting.
+- **Comparison.** gdarch uses `dependency-cycle`'s dependencies and drops those to or from external files. A file pair is compared only at the deepest folder holding both files, where they fall in different groups. Pairs that map to the same group are dropped. Per folder, Tarjan's algorithm over its groups finds tangles of two or more groups. Each file pair sits in at most one tangle.
+- **Violation:** one per tangle of folder groups, at any depth. `path` is the first member in sort order, with no line. The named paths are all members. A member matches `exclude` when every project file in it matches. `related` holds the file dependencies between different members.
+- **Message:** `N folder groups depend on each other through M folder dependencies (K file pairs)`.
+- **concise:** the summary line, one shortest folder cycle through `path` with a file-pair count per hop, then a line counting the rest.
+
+  ```
+  app/magik: warning[folder-cycle] 3 folder groups depend on each other through 5 folder dependencies (128 file pairs)
+      app/magik -> app/magik/spells (19 file pairs)
+      app/magik/spells -> app/magik (71 file pairs)
+      ... 3 more folder dependencies between 1 more folder group, see --format full
+  ```
+
+- **full:** every folder dependency with its file dependencies (file, line, mechanism).
+- **Sources:** same as `dependency-cycle`.
+- **Baseline:** one entry per inner file pair, the same key as `dependency-cycle`.
+- **Corpus:** with no config, 2 tangles on teklondike `5fd4750`, 2 on material-maker `7d6daae`, 3 on Pixelorama `6e76284`.
+
+#### `fan-out`
+
+- **Flags** a project file that depends on more than `max` distinct project files. Targets matching `exempt` globs don't count.
+- **Source:** Martin, package metrics (loose: no number).
+- **Baseline:** threshold rule, key `fan-out`, stores `value`.
+
+#### `fan-in`
+
+- **Flags** a project file that more than `max` distinct project files depend on. Use `exclude` for files used everywhere on purpose.
+- **Source:** Martin, package metrics (loose: Martin calls high fan-in fine for stable code).
+- **Baseline:** threshold rule, key `fan-in`, stores `value`.
+
+#### `allowed-autoloads`
+
+- **Flags** an autoload in `project.godot` whose name isn't in `allow`.
+- **Source:** Godot docs, autoloads versus regular nodes (verified on avoiding global state, loose on a list).
+- **Baseline:** key is the autoload name.
+
+#### `layer-dependency`
+
+- **Flags** a direct dependency, `signal-connect` included, from a file in one layer to a layer listed before it, unless the source layer names that layer in `also_use`. A file in no layer is unrestricted. Paths through unlayered files aren't followed. The config is in [7.6](#76-layers).
+- **Sources:** import-linter layers and independence contracts (verified); Martin, Dependency Rule (loose).
+- **Docs example:** godot-master's four layers as one example scheme with no published source. `presentation` may use `logic`, `data` and `infrastructure`. `logic` may use `data` and `infrastructure`. `infrastructure` may use `data`. `data` may use nothing.
+- **Baseline:** key is the target file.
+
+#### `port-only-use`
+
+- **Flags** code that names an adapter of a declared port outside the adapter's own file, except in `X.new()`. Adapters are the subclasses of a port, found through `extends`. Ports are listed by project-relative path in `ports` (see [7.7](#77-ports)).
+- **Source:** Cockburn, Hexagonal architecture, 2005 (verified for the core; allowing `.new()` anywhere is gdarch's choice).
+- **Baseline:** key is the target file.
+
+#### `missing-resource-path`
+
+- **Flags** a path that resolves to nothing:
+  - a complete `"res://..."` or `"uid://..."` string literal anywhere in a `.gd`, but not strings built with `%` or `+`;
+  - an `ext_resource` in a `.tscn` or `.tres`;
+  - a path in `project.godot` (main scene, autoloads).
+- A directory counts as existing. In a scene, a valid `uid` with a stale `path` passes, because Godot loads by uid with no warning. An invalid `uid` with a valid `path` fails, because Godot prints `ext_resource, invalid UID: ... - using text path instead` on every load.
+- **Sources:** Godot docs, file system ("Never move assets from outside Godot, or dependencies will have to be fixed manually"); UID changes coming to Godot 4.4 (verified).
+- **Baseline:** key is the path as written.
+
+#### `upward-node-access`
+
+- **Flags** `get_parent()` when the receiver is `self` (written or implied) or a `get_viewport()` call, and a node lookup that climbs more than `max` levels with `..`, so siblings are covered too. `owner` is allowed. A parent assigning `$Child.target_path = ".."` isn't a lookup.
+- **Sources:** KidsCanCode, node communication 4.x; Godot docs, instancing with signals (verified); abmarnie (loose): "The controller script attached to the root node should only directly reference their children (or descendants); otherwise dependencies need to be externally injected".
+- **Baseline:** key is the call as written, whitespace collapsed.
+
+#### `foreign-node-access`
+
+- **Flags** `get_node()`, `get_node_or_null()`, `has_node()` and `get_parent()` on any receiver other than `self`, your own children included, so `$Hud.get_node("Label")` fails. These pass: a `get_parent()` whose result is only tested for null (`if`, `not`, `and`, `or`) or compared with `==` or `!=`, `get_child()`, `get_children()`, and `get_parent()` on a `get_viewport()` call, which belongs to `upward-node-access`.
+- **Message** names the rewrite: a `%` field for your own container, `free()` without the `remove_child()`, or a transform from the node itself instead of its parent.
+- **Sources:** Lieberherr, Law of Demeter, general formulation (verified as a general principle); Godot docs, scene organization and scene unique nodes; KidsCanCode, node communication; abmarnie (loose).
+- **Baseline:** key is the call as written.
+
+#### `root-node-access`
+
+- **Flags** `get_tree().root` lookups and `/root/` paths, except `/root/<AutoloadName>`.
+- **Sources:** KidsCanCode, node communication 4.x (loose); abmarnie (loose). The autoloads page uses `/root/<Autoload>`, hence the exemption.
+- **Baseline:** key is the call as written.
+
+#### `node-path-leaves-scene`
+
+- **Flags** an exported `NodePath` value in a `.tscn` that climbs above that scene's root. A value set by the parent scene that instances it is legal.
+- **Sources:** Godot docs, scene organization and instancing with signals (loose); abmarnie (loose).
+- **Baseline:** key is the property path and value as written.
+
+#### `long-node-path`
+
+- **Flags** a node path with more than `max` segments, counting every segment, so `$A/B` passes and `$A/B/C` and `%A/B/C` fail.
+- **Sources:** Godot docs, scene unique nodes (loose: calls paths fragile, gives no length); abmarnie (loose): "Use the new scene unique nodes feature to get nodes in a non-fragile way. Using `@export` is fine too."
+- **Baseline:** key is the path as written.
+
+#### `node-search`
+
+- **Flags** `find_child()` and `find_children()`.
+- **Source:** GDQuest, dependency injection glossary (verified).
+- **Baseline:** key is the call as written.
+
+#### `editable-children`
+
+- **Flags** one violation per subscene X that a project scene reaches into. Scenes under `addons/` are never flagged. It fires when:
+  - the scene adds a child below a node inside X and has `[editable path="X"]`;
+  - the scene adds a child below a node inside X without the tag, and the message also says the export drops that child;
+  - the scene has `[editable path="X"]` and adds no children, which means it edits X's inner properties.
+- There is no exemption option. Exceptions such as collision shapes use the baseline or `exclude`, since `.tscn` files have no inline suppression.
+- **Source:** abmarnie, README line 93 (loose, checked 2026-11-15): "Keep subscene children non-editable for encapsulation. Exceptions can be made (e.g., for editing collision shapes)."
+- **Docs:** if Godot 4.7 can expose an inner node of a subscene without Editable Children, the rule page points to that as the fix.
+- **Baseline:** key is the subscene path X.
+
+#### `script-inheritance-depth`
+
+- **Flags** a project script more than `max` project scripts deep in its `extends` chain. Engine classes don't count, so `Actor`, `Mob`, `Enemy` pass and `Boss extends Enemy` fails. Only the script that goes over is flagged.
+- **Sources:** Chidamber and Kemerer 1994, DIT (verified definition, no number, transcribed from scans); GDQuest composition glossary; Gang of Four, composition over inheritance (loose). Other tools: CA1501 5, SonarQube more than 5, pylint 7.
+- **Baseline:** threshold rule, key `depth` plus the inner class name when there is one, stores `value`.
+
+#### `scene-inheritance-depth`
+
+- **Flags** an inherited scene, one whose root node is an instance of another scene, that is more than `max` steps deep. The step from an imported `.glb`, `.gltf`, `.blend` or `.fbx` counts. `robot.tscn` inheriting `robot.glb` passes, and `boss.tscn` inheriting `robot.tscn` fails. Only the scene that goes over is flagged, at its root node.
+- **Source:** abmarnie, README line 92 (loose, checked 2026-11-15): "Limit inheritance to one layer if it's too convenient to pass up. It is most useful and necessary when inherting from an imported scene."
+- **Baseline:** threshold rule, key `depth`, stores `value`.
+
+#### `static-var`
+
+- **Flags** every `static var` in any project script, with or without `class_name`, inner classes and private caches like `_cache` included. `static func` and `const` are never flagged. Files opt back in with `allow` globs, and single lines with a suppression.
+- **Sources:** Hevery, Root cause of singletons; Nystrom, Game Programming Patterns, Singleton (verified); Godot docs, GDScript basics, static variables (verified for the fact that they are shared).
+- **Baseline:** key is the variable name.
+
+#### `public-interface`
+
+- **Flags** a class, each inner class on its own, whose public members declared in it exceed a threshold: `func` and `static func` against `max-methods`; `var` (`@export` and `static` included) against `max-properties`; `signal` against `max-signals`. These don't count: `const`, `enum`, inner classes, inherited members, and methods that override an engine method from `extension_api.json`.
+- **Sources:** Basili, Briand and Melo, UMD CS-TR-3443 (1995), WMC as a method count (loose: no number). Other tools: gdlint and pylint `max-public-methods` 20, SonarQube S1820 20 fields, graydwarf godot-gdscript-linter 10 signals and 20 functions. No published source gives a signal count.
+- **Baseline:** threshold rule, key `methods`, `properties` or `signals`, plus the inner class name when there is one, stores `value`.
+
+#### `private-member-access`
+
+- **Flags** `x._name` where `x` is not `self`. Engine virtual methods from `extension_api.json` are exempt.
+- **Sources:** Godot docs, GDScript style guide (loose: defines the convention only); abmarnie (loose).
+- **Baseline:** key is the access as written.
+
+#### `signal-bubbling`
+
+- **Flags** a signal re-emitted through two or more parents in a row. The two re-emit forms are `child.sig.connect(my_sig.emit)` and a handler connected to another node's signal whose whole body is one `emit`.
+- **Source:** GDQuest, best practices with signals (verified).
+- **Baseline:** key is the signal name.
+
+#### `signal-by-name`
+
+- **Flags** `connect("x", ...)` and `emit_signal("x")` with a string literal first argument.
+- **Source:** Godot 4.7 `Object.connect` reference (verified).
+- **Baseline:** key is the signal name.
+
+#### `local-bus-signal`
+
+- **Flags** an event bus signal whose emit and connect sites all sit in one scene file, or in a scene and a scene it instances directly. A script attached in several scenes counts as being in each. An **event bus** is an autoload whose script declares only signals.
+- **Source:** GDQuest, Events bus singleton (loose).
+- **Baseline:** key is the signal name.
+
+### 5.4 Practices dropped from v1
+
+- Addon isolation, which conflicts with never flagging external files.
+- `get_parent().add_child()` and calling a parent's method. `upward-node-access` covers both.
+- Computed `get_node(variable)` paths (broquel only).
+- `scene-internals-access`. The scene unique nodes page shows `Hand/Sword/%Hilt` as supported.
+- `call("m")` and `call_deferred("m")`, unknown group names, `_get_configuration_warnings()` presence, the instability metric, and folder versus community mismatch. Some of these can be project rules.
+- Never emitting an engine signal. The `Timer.stop()` docs say to emit `timeout` by hand.
+- `literal-resource-path`. Godot's "Logic preferences" page recommends preloaded constants.
+- Single field owner, "only these files call this API" and word bans, which are left to project rules.
+
+## 6. Project rules
+
+A project rule is a `[[forbid]]` table in `gdarch.toml`. It is a regex matched against each line of the files it covers, after gdarch masks comments and strings using the parse tree. It cites no source. Its examples run on every run.
+
+### 6.1 Matching
+
+- The regex engine is `fancy-regex`, because lookaround is needed (`Game(?!\.Rules)`). Flags are inline (`(?i)`), and there is no `flags` field. A pattern that hits the backtrack limit is a config error naming the rule, file and line.
+- Scan modes:
+  - `raw`: the line as written.
+  - `code` (default): `#` and `##` comments removed, strings kept.
+  - `identifiers`: comments removed, and the contents of string, `&"StringName"` and `^"NodePath"` literals blanked, with the quotes kept. `$Path` and `%Name` stay.
+- `.tscn` and `.tres` lines are always read raw, whatever the mode.
+- One violation per line, at the column of the first match.
+- `pattern` is the only matcher. `query` is reserved: setting it gives a config error saying the field arrives in a later release.
+
+### 6.2 Examples
+
+- Every rule needs at least one `match` and one `no_match`. A missing or empty list is a config error. A `no_match` is a near-miss test (`var blueprint := make()` for `\bprint\(`), not an exception list.
+- Examples are real GDScript source, masked with the rule's scan mode, so they test the mask as well as the pattern. An example may span lines and is judged as a small file: `match` passes if at least one line is flagged, and `no_match` passes if none is.
+- Examples run on every run, before any rule. A failing example is a config error (exit 2), and the message prints the masked text.
+
+### 6.3 Variables
+
+`[vars.<name>]` has `glob` and `regex`. `<<name>>` in a pattern becomes the alternation of every capture across the matching files, each escaped and sorted. A variable that captures nothing is a config error.
+
+### 6.4 Fields
+
+Unknown keys are config errors.
+
+| Field | Required | Default | Config error when |
+|---|---|---|---|
+| `id` | yes | | not kebab-case, duplicates another project rule, or equals a built-in ID |
+| `message` | yes | | empty or multi-line. No placeholders. |
+| `paths` | no | every project file | empty, absolute, `res://`, `..`, or an entry matching no project file |
+| `exclude` | no | `[]` | same path errors as `paths`. An entry that removes nothing is a config warning. |
+| `scan` | no | `"code"` | not `raw`, `code` or `identifiers` |
+| `pattern` | yes | | doesn't compile, names an unknown or empty variable, or hits the backtrack limit |
+| `match` | yes | | empty, or an example not flagged |
+| `no_match` | yes | | empty, or an example flagged |
+| `query` | reserved | | set at all |
+
+Paths are globs relative to the project root, and a directory stands for every file below it. `exclude` follows gitignore rules, so a bare `log.gd` matches that name in any folder. Project rules read only project files and never flag external files.
+
+### 6.5 Shared machinery
+
+A project rule's ID works in `[rules]` level overrides and custom presets, like a built-in ID. It starts at `error` whatever the preset, and there is no `level` field in `[[forbid]]`. Suppressions and the baseline work on it unchanged (baseline key: the matched text). If a later release adds a built-in with the same ID, the user renames their rule.
+
+### 6.6 Example
+
+```toml
+[vars.spell_ids]
+glob = "app/magik/spells/*.tres"
+regex = '^id = &"(\w+)"'
+
+[[forbid]]
+id = "print-through-log"
+message = "Every print() in app/ goes through Log."
+paths = ["app/"]
+exclude = ["log.gd"]
+pattern = '\bprint(_rich)?\('
+match = ['print("hi")', 'print_rich("[b]hi[/b]")']
+no_match = ['Log.info("hi")', 'var blueprint := make()  # print(x)']
+```
+
+teklondike's 31 forbid rules in `scripts/archlint.toml` are a test corpus, not a spec.
+
+## 7. Configuration
+
+### 7.1 The file
+
+- One `gdarch.toml` next to `project.godot`. `--config <path>` replaces that location, and a relative `--config` resolves from the cwd. gdarch doesn't search parent folders for config, merge several files or let a config extend another file.
+- With no file, gdarch runs `recommended` with default settings.
+- Every path in the config is a glob relative to the project root, and a directory stands for every file below it. `res://` is a config error.
+- Unknown keys are config errors (exit 2).
+- Output format isn't a config key, because output belongs to the run.
+
+### 7.2 Top-level keys
+
+| Key | Meaning |
+|---|---|
+| `preset` | one preset name: `recommended`, `strict` or a custom one. Not a list. |
+| `exclude` | gitignore patterns that remove files from the project. They aren't vertices, get no violations, and dependencies into them aren't counted. Applies on top of `.gdignore`. `addons/` stays external without it. |
+| `[presets.<name>]` | a custom preset, see 7.3 |
+| `[rules]` | rule entries keyed by rule ID, built-in or project |
+| `[[forbid]]` | a project rule, see 6 |
+| `[vars.<name>]` | a project-rule variable, see 6.3 |
+
+### 7.3 Presets
+
+`[presets.<name>]` has an optional `extends = "<preset>"` (single inheritance) and rule entries in the same form as `[rules]`. A custom preset can't be named `recommended` or `strict`. Presets never merge with each other.
+
+### 7.4 Rule entries
+
+```toml
+[rules]
+signal-by-name = "warn"                                   # level only
+fan-out = { max = 12 }                                    # settings only, level from the preset
+fan-in = { level = "error", max = 10, exclude = ["app/log"] }
+```
+
+- An entry is a level string or a table of `level` and the rule's settings.
+- A threshold key is named after the threshold (`max`, `max-methods`), never a generic `threshold`.
+- A rule not in the chosen preset is `off` unless `[rules]` sets it. Project rules start at `error`.
+
+### 7.5 Merge order
+
+Each field is resolved on its own, and a later step wins:
+
+1. the rule's built-in default;
+2. the parent of a custom preset (`extends`), recursively;
+3. the chosen preset;
+4. `[rules]`.
+
+A list replaces the earlier list and never appends to it. The command line can't override rules.
+
+Example: `strict` sets `fan-out` to `warn`, `[presets.mine]` extends it with `max = 12`, and `[rules]` sets `fan-out = "error"`. The result is `error` with `max = 12`.
+
+### 7.6 Layers
+
+Layers are a setting of `layer-dependency`, an ordered list from top to bottom:
+
+```toml
+[[rules.layer-dependency.layers]]
+name = "board"
+paths = ["app/game", "app/magik", "app/hud"]
+
+[[rules.layer-dependency.layers]]
+name = "model"
+paths = ["app/solver", "app/rules", "app/referee", "app/leaderboard"]
+also_use = ["board"]   # the magik knot, until the split
+
+[[rules.layer-dependency.layers]]
+name = "base"
+paths = ["app/log", "app/card", "app/pile", "app/ui", "app/board"]
+```
+
+- A file in a layer may depend on files in the same layer and in any layer listed after it. A dependency to a layer listed before it is a violation, unless the source layer names that layer in `also_use`.
+- `also_use` names whole layers, never single files.
+- A file in no layer is unrestricted, and paths through unlayered files aren't followed.
+- When two layers' paths match a file, the deepest match wins. Two matches at the same depth are a config error.
+- To order folders inside a tier, give each folder its own layer. Sibling folders under one layer may use each other, and a cycle between them still fails `folder-cycle`.
+- Config errors: a layer name that isn't kebab-case or isn't unique, a layer with no `paths`, a path that matches no project file, and an `also_use` entry naming an unknown layer, the layer itself, or a layer listed after it.
+
+### 7.7 Ports
+
+`[rules.port-only-use] ports = [...]` lists port scripts by project-relative path, such as `"app/storage/storage.gd"`. A path that matches no file, or a file that isn't `.gd`, is a config error.
+
+### 7.8 Config warnings
+
+Config warnings print on stderr like parse warnings. They aren't violations, they don't change the exit code, they never go into the baseline, and in `json` they go in the `warnings` list. The first five below always show, even with a focus. Unused allows and unused per-rule `exclude` entries follow the focus (see [11](#11-command-line-interface)).
+
+- a setting on a rule that resolves to `off`;
+- an `also_use` entry that no dependency uses in this run;
+- a port that no script extends;
+- a top-level `exclude` entry that removes nothing;
+- a project rule's `exclude` entry that removes nothing;
+- an unused inline allow or a per-rule `exclude` entry that excludes no violation (see [8.3](#83-unused-allows-and-entries)).
+
+## 8. Suppressions and exclusions
+
+### 8.1 Inline allows (`.gd` only)
+
+```gdscript
+# gdarch:allow foreign-node-access, private-member-access -- the HUD owns this panel until the split
+var label := hud._title_label
+
+var p := get_parent()  # gdarch:allow upward-node-access -- tool script, runs in the editor only
+```
+
+- Syntax: `# gdarch:allow <id>[, <id>...] -- <reason>`. Several IDs share one reason. Only `#` comments count, and a `##` doc comment is never a suppression.
+- On its own line, an allow covers the next line that isn't a comment. At the end of a line, it covers that line.
+- An allow in the file's header covers that file's file-level violations (`fan-in`, `fan-out`, `public-interface`, `script-inheritance-depth`). The header is the comment lines before the first code line. An allow on a code line never covers a file-level violation.
+- A missing or empty reason, an unknown rule ID or a malformed `gdarch:allow` is a config error (exit 2).
+- `.tscn`, `.tres` and `project.godot` have no inline allows, because Godot 4.7.2 drops comments when it saves text resources (tested headless with `ResourceSaver.save`). A `;` comment in them that looks like an allow is ignored with no warning.
+- Tangles have no line, so they have no inline allow.
+
+### 8.2 Per-rule `exclude`
+
+```toml
+[rules]
+fan-in = { exclude = ["app/log"] }
+folder-cycle = { exclude = ["app/magik"] }
+dependency-cycle = { exclude = ["app/magik"] }
+```
+
+- Every rule, built-in or project, has an `exclude` list of project-relative globs, where a directory stands for every file below it. It follows the merge order, and lists replace.
+- The rule still sees excluded files, so their dependencies still count for other files. It just reports no violation on them.
+- A violation is excluded only when every path it names matches. Related locations aren't named paths. A `dependency-cycle` violation names all member files, and a `folder-cycle` violation names all member folder groups, where a group matches when every project file in it matches. So `exclude` accepts a whole tangle or nothing, and `dependency-cycle = { exclude = ["app/magik"] }` accepts cycles that stay inside `magik` while one reaching outside still fails.
+- There is no reason field. A TOML comment does that job.
+- `exclude` is permanent acceptance. The baseline is for existing debt that should shrink.
+- `fan-out`'s `exempt` is different: it means matching targets aren't counted.
+
+### 8.3 Unused allows and entries
+
+- An allow that covers no violation, or a per-rule `exclude` entry that excludes no violation, gives a config warning.
+- No warning when the rule resolves to `off`, so switching from `strict` to `recommended` doesn't flood the output.
+
+### 8.4 Order
+
+After all rules run, the engine:
+
+1. drops violations in external files;
+2. applies per-rule `exclude`;
+3. applies inline allows. An allow in a file that `exclude` already covers is unused and warns;
+4. applies the baseline.
+
+Suppressed and excluded violations don't appear in any output and never go into the baseline.
+
+## 9. The baseline
+
+### 9.1 File
+
+`gdarch-baseline.json` sits next to the config file the run uses, or next to `project.godot` when there is no config file. The name is fixed, with no config key. A missing file means an empty baseline. It has no committed schema.
+
+```json
+{
+  "tool": "gdarch",
+  "baseline_version": 1,
+  "entries": [
+    { "rule": "foreign-node-access", "path": "app/ui/alert.gd", "key": "$Hud.get_node(\"Label\")", "count": 2 },
+    { "rule": "public-interface", "path": "app/game/game.gd", "key": "methods", "value": 53 }
+  ]
+}
+```
+
+- Pretty-printed, entries sorted by rule, path and key, so a rerun with no change writes the same bytes.
+- A malformed file, an unknown field or an unknown `baseline_version` is a config error (exit 2).
+
+### 9.2 Entries and keys
+
+An entry is `rule` + `path` + `key` + `count`, or `value` for threshold rules. The key is a stable text the rule defines and documents on its page, never a line number or a hash. Section 5.3 lists each rule's key. The general pattern:
+
+- dependency rules: the target file;
+- node-access rules: the call as written, whitespace collapsed;
+- signal rules: the signal name;
+- `[[forbid]]`: the matched text;
+- `dependency-cycle` and `folder-cycle`: one entry per inner file pair, `path` the from-file and `key` the to-file.
+
+A run groups its violations by rule, path and key. If it finds more than the count allows, every occurrence of that key fails, with a message like `3 found, baseline allows 2`.
+
+### 9.3 Threshold rules
+
+`fan-in`, `fan-out`, `public-interface`, `script-inheritance-depth` and `scene-inheritance-depth` store `value`. A run fails when the measured value goes above the stored value. A value at or below it passes, even when it's still over the threshold. This is how per-file caps that only go down work, since the config has none.
+
+### 9.4 Stale entries
+
+An entry is **stale** when it matches nothing, or allows more than the run finds (a lower count, or a measured value below the stored one). These are stale too: an entry whose rule is `off` or no longer exists, an entry whose file is now excluded, and an entry whose violation is now suppressed.
+
+A stale entry fails the run with exit 1, so a fix also shrinks the baseline. Known cost: turning a rule off for a while drops its entries.
+
+### 9.5 Levels
+
+The baseline records warn-level violations too, and matching ignores the level. Raising a rule from `warn` to `error` doesn't break a baselined project.
+
+### 9.6 The `baseline` command
+
+- With no baseline file, it writes every current violation.
+- With a file, it only removes stale entries and lowers counts and values. `--add` also adds new entries.
+- Without `--add` and with new violations, it prints one summary line to stderr (entries removed, entries lowered, N new violations not added, with a hint to use `--add`).
+- It prints `+N added, -M removed` to stderr, exits 0 when it writes the file, and exits 2 on a config error.
+
+Accepted cost: moving or renaming a file churns its entries.
+
+## 10. Output formats and exit codes
+
+### 10.1 Formats
+
+`--format concise|full|json|github`, default `concise`. The report goes to stdout. Parse warnings, config warnings and config errors go to stderr.
+
+- **`concise`:** one line per violation, `path:line:col: error[rule-id] message`, with `related` entries on indented lines below. A violation with no line prints `path: error[rule-id] message`. Text formats print `error` and `warning`.
+- **`full`:** rustc-style snippets with carets, rendered with `annotate-snippets`. A violation with no line prints its concise lines, then every inner dependency (see 5.3).
+- **`json`:** one pretty-printed document (10.3).
+- **`github`:** `error` becomes `::error` and `warn` becomes `::warning`. `title=` holds the rule ID, and the message ends with `docs_url`. `related` entries are extra lines (`%0A`) in the same annotation, so they don't use up GitHub's 10 error and 10 warning annotations per step. Parse warnings become `::warning`. A stale entry becomes `::error file=<path>,title=stale-baseline-entry::...` with no line, telling the reader to run `gdarch baseline`. A plain summary line follows.
+
+Both text formats end with a summary line:
+
+```
+3 errors, 2 warnings, 40 baselined in 41 files (1 unparsed, 7 unresolved)
+```
+
+Text formats hide baselined violations. Color follows anstream's defaults: on for a terminal that supports it, off when piped, when `NO_COLOR` is set or when `TERM=dumb`. `json` and `github` never use color.
+
+### 10.2 Paths
+
+`concise`, `full` and `json` print paths relative to the project root, with `/` and no `res://`. `github` prints paths relative to the cwd, because annotations need repo-relative paths and in Actions the cwd is the checkout. A folder group uses its folder's path, and `.` for the root's own files.
+
+### 10.3 JSON
+
+```json
+{
+  "tool": "gdarch", "version": "1.0.0", "schema_version": 1,
+  "summary": { "errors": 3, "warnings": 2, "baselined": 40, "files": 41, "unparsed": 1, "unresolved": 7 },
+  "violations": [
+    { "rule": "…", "level": "error", "path": "…", "line": 12, "column": 5,
+      "message": "…", "docs_url": "…", "key": "…", "baselined": false,
+      "related": [ { "path": "…", "line": 3, "note": "…" } ] }
+  ],
+  "stale": [ { "rule": "…", "path": "…", "key": "…", "count": 2 } ],
+  "warnings": [ { "path": "…", "message": "…" } ],
+  "parse_warnings": [ { "path": "…", "line": 3, "column": 1, "message": "…" } ]
+}
+```
+
+- `line` and `column` are 1-based and left out, not `null`, when the violation has none.
+- `message` is written per violation and names the real files, layers and members involved.
+- `docs_url` is the rule's page, which lists its sources. Sources aren't copied into the record.
+- `json` keeps baselined violations, marked `baselined: true`.
+- Tangle violations also carry `members`, the sorted member paths, and every inner dependency in `related` with file, line, target and mechanism.
+- The fingerprint is rule, path and key, all readable. There is no hash.
+- Violations are sorted by path, line, column, rule ID, then message. Enum strings are snake_case.
+- Adding a field keeps `schema_version`. Removing a field, renaming one or changing its meaning bumps it.
+- A committed `schemars` JSON Schema (`output-v1.json`) describes the document, and a test checks it.
+
+### 10.4 Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | no `error`-level violation that isn't baselined, and no stale entry. Warnings are allowed. |
+| 1 | at least one `error`-level violation that isn't baselined, or a stale baseline entry |
+| 2 | a usage or config error found before any rule runs: unknown config keys, a failing project-rule example, a bad suppression, no `project.godot`, a malformed baseline |
+| 101 | a panic (Rust's default) |
+
+- A file that fails to parse prints a warning on stderr and is counted as `unparsed`. It never changes the exit code.
+- Config warnings never change the exit code.
+- There is no `--fail-on` or `--warnings-as-errors`. Raising a rule to `error` in config does that job.
+- With a focus, only reported items count toward the exit code.
+
+## 11. Command-line interface
+
+Built with clap. A bare `gdarch` prints help and exits 2. `--version` and `--schema-version` (prints the JSON output schema version) are on the top-level command, and every command takes `--help`.
+
+| Command | Arguments | Flags | Library function |
+|---|---|---|---|
+| `check` | `[PATH]...`, the focus | `--config`, `--format` | `check(root, config, focus)` |
+| `baseline` | `[PATH]`, only locates the project. More than one exits 2. | `--config`, `--add` | `update_baseline(root, config, add)` |
+| `init` | `[PATH]`, only locates the project | none | `init_config` |
+| `rule` | `[ID]` | none | `rule_docs` |
+
+**Finding the project.** `PATH` defaults to `.`. gdarch searches from each path upward for the first `project.godot`. It exits 2 if a path doesn't exist, if no `project.godot` is found, or if the paths belong to different projects.
+
+**Focus.** The files and folders named on `check`'s command line. A focused check still analyzes the whole project. It reports a violation, a stale entry or an unused-suppression warning only when the item's `path` or any related location is inside the focus. A focus path that `exclude` or `.gdignore` removes gives one warning (`x.gd is not a project file`). With no path, the focus is the whole project.
+
+**`init`.** Writes `gdarch.toml` next to `project.godot` with `preset = "recommended"` and a comment linking the config reference. It refuses to overwrite an existing file (exit 2), prints a hint to run `gdarch baseline`, and doesn't write the baseline. There is no `--preset` flag.
+
+**`rule`.** With no ID, it lists every built-in rule with its family, presets and default level. With an ID, it prints that rule's page, the same Markdown the docs site generates. It reads no project and no config, so project rules aren't listed. An unknown ID exits 2. Output is plain text only.
+
+## 12. Code architecture
+
+### 12.1 Package
+
+One Cargo package with two crates: a library (`src/lib.rs`) that does all the work and a thin binary (`src/main.rs`) that parses arguments with clap, calls the library and sets exit codes. `main.rs` sees only what the library marks `pub`. Split into a workspace only when a second program needs the library.
+
+### 12.2 Modules
+
+| Module | Holds |
+|---|---|
+| `model` | every fact type (`ScriptFacts`, `SceneFacts`, `Project`, `Violation` with `key`, dependencies, signal flows, node accesses). Imports nothing from the crate. |
+| `discover` | the walk, `.gdignore`, top-level `exclude`, reading each file's bytes once |
+| `script` | the gdsyntax adapter and per-file scopes |
+| `scene` | the `.tscn` and `.tres` reader |
+| `project` | the `project.godot` reader |
+| `graph` | cross-file resolution, dependencies, unresolved counts, tangles |
+| `config` | `gdarch.toml`, presets, merge order, config errors and warnings, writing `init`'s file |
+| `rules` | the `Rule` trait, `declare_rule!`, the registry, one file per built-in, `forbid.rs` |
+| `suppress` | inline allows and per-rule `exclude` |
+| `baseline` | reading, matching and writing the baseline |
+| `report` | the `Format` enum and one module per format |
+
+- Every module imports only `model`, except `rules`, which also imports `config` for rule settings. Stages never import each other. `lib.rs` passes each stage's output to the next.
+- The library's `pub` interface is four functions: `check`, `update_baseline`, `init_config` and `rule_docs`, plus the types they take and return. `main.rs` and the integration tests in `tests/` call the same four.
+- `update_baseline(root, config, add: bool) -> Result<BaselineChange, Error>`.
+- The library returns one hand-written `Error` enum (config error with file and position, I/O error). `main.rs` maps it to exit 2, and a report with an `error`-level violation or a stale entry to exit 1. No `anyhow`, no `thiserror`.
+- No repositories, per-layer DTOs, interactors or DI container.
+
+### 12.3 Rules
+
+```rust
+pub(crate) trait Rule {
+    fn id(&self) -> &str;
+    fn check(&self, project: &Project, out: &mut Vec<Violation>);
+}
+```
+
+- The trait holds only what built-ins and project rules share. Docs metadata (family, presets with level, thresholds with defaults, sources, version added) is a `META` constant on each built-in, read only by the registry and the docs generator.
+- Rules are held as `Vec<Box<dyn Rule>>`. The registry is a hand-written function in `src/rules/mod.rs`. Each rule struct owns its settings struct, built from config when the registry builds the list.
+- Every rule receives the whole analyzed `&Project` and reads what it needs. Rules filter nothing. The engine applies the order in [8.4](#84-order) afterwards.
+- `declare_rule!` is a `macro_rules!` macro of about 20 lines. It wraps a built-in's struct and `META`, keeps the `///` doc comment on the struct, copies it into `const DOCS: &str` (Rust drops doc comments at compile time), and adds a `const` assert so a built-in with no source fails to compile. `impl Rule` sits outside the macro.
+- Built-ins live flat in `src/rules/<id>.rs`, with dashes changed to underscores. There are no family folders.
+- A rule joins a preset through the `presets` field in its `META`. Preset contents are collected from the metas.
+
+### 12.4 Adding a rule
+
+1. Copy a similar rule to `src/rules/<id>.rs`, then fill in `declare_rule!` with at least one flagged example, one clean example and one source.
+2. Write `check`.
+3. Add one line to the registry.
+4. Fixture rule only: add `tests/fixtures/<rule-id>/` and accept the snapshot with `cargo insta review`.
+5. Run `just generate` and commit the regenerated pages and schemas.
+
+`cargo test` catches a missed step. A test checks that every file in `src/rules/` except `mod.rs` and `forbid.rs` is in the registry, and that IDs are unique and kebab-case. A missing snapshot fails, and stale pages fail the drift test.
+
+### 12.5 Output
+
+A closed `Format` enum (`Concise`, `Full`, `Json`, `Github`), one `match` in `report::write(report, format, out)`, and one module per format. Reporters write to the writer they're given, never with `print!`.
+
+### 12.6 Speed, determinism and cache readiness
+
+- **Target.** A cold run takes under 1 s on a laptop on material-maker (431 files) and Pixelorama (331 files). `just bench` runs hyperfine on the release binary against both, cloned at pinned commits into a gitignored folder. It reports times and never fails CI. The 1 s figure stays an estimate until the parser is benchmarked.
+- **No cache in v1.** rayon parallelizes extraction. The walk stays single-threaded. Each file is read once, and a `.gd` file's facts carry the three line views project rules match.
+- **Determinism.** Before any reporter runs, gdarch sorts violations on the total key path, line, column, rule ID, message. Iteration over hash maps is linted (`iter_over_hash_type`), but `.iter().map(...)` chains aren't, so the final sort stays. A snapshot test runs the same corpus several times and checks that the output is byte-identical.
+- **Cache-ready guarantees.** Extraction is pure (section 3). Facts keep references unresolved, owned and project-relative. Config that changes extraction is kept apart from rule config, and in v1 extraction reads no config at all. The graph and every rule rerun every time, and violations are never cached.
+- **The v1.x cache, for later.** A map from file to (content hash, facts). If a file's modification time and size match, reuse its facts without reading it. Otherwise read and hash it, and reuse the facts if the hash matches. Otherwise parse again. A new gdarch or parser version invalidates everything, and config never does. Known gap: an edit within the clock's resolution that keeps the size passes the first check.
+
+### 12.7 File I/O
+
+Only three modules touch the filesystem: `discover` (the walk and reading each file once), `config` (reading `gdarch.toml`, writing `init`'s file) and `baseline` (reading and writing the baseline). `clippy.toml` bans `std::fs` through `disallowed-methods`, and each of those three modules opens with a module-level `#![expect(clippy::disallowed_methods, reason = "...")]`. `main.rs` touches no files. Test files that read fixtures or committed docs carry the same `#![expect]` with a reason.
+
+## 13. Toolchain, lints and dev tools
+
+### 13.1 Toolchain
+
+- `rust-toolchain.toml`: `channel = "1.100.0"`, `profile = "default"`.
+- `Cargo.toml`: `edition = "2024"`, `rust-version = "1.100"`.
+- A toolchain bump is one commit that also fixes new clippy warnings.
+- `Cargo.lock` is committed, and every cargo call in the justfile passes `--locked`.
+- `.cargo/config.toml` sets `registry.global-min-publish-age = "7 days"`.
+- `.gitignore` covers `target/`, `.bin/` and `docs/book/`.
+- `.gitattributes` holds `* text=auto eol=lf`.
+
+### 13.2 Dependencies named by the decisions
+
+gdsyntax (exact pin), clap, rayon, fancy-regex, annotate-snippets, anstream, serde, serde_json, toml, schemars, and `ignore` for the walk and gitignore patterns. Dev-dependencies: `insta` (features `json`, `redactions`) and `insta-cmd`. Licenses must pass `deny.toml` (13.6).
+
+### 13.3 Lints
+
+Every lint is at warn in `Cargo.toml`, so a half-finished edit still compiles. The `lint` and `doc` recipes set `CARGO_BUILD_WARNINGS=deny`, which fails on any warning in gdarch's own code without dropping the build cache the way `RUSTFLAGS` would.
+
+```toml
+[lints.rust]
+unsafe_code = "forbid"
+unreachable_pub = "warn"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+cargo = { level = "warn", priority = -1 }
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+too_many_lines = "allow"
+similar_names = "allow"
+multiple_crate_versions = "allow"   # cargo-deny's bans reports duplicates instead
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+dbg_macro = "warn"
+print_stdout = "warn"
+print_stderr = "warn"
+exit = "warn"
+get_unwrap = "warn"
+todo = "warn"
+unimplemented = "warn"
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+redundant_clone = "warn"
+self_named_module_files = "warn"
+iter_over_hash_type = "warn"
+cognitive_complexity = "warn"
+```
+
+Why the non-obvious ones are there:
+
+- `cargo` is on from day one because gdarch publishes to crates.io at v1.
+- `unwrap_used`, `expect_used` and `panic`: a panic on a user's broken file is a bug, not a report.
+- `print_stdout` and `print_stderr` send all output through the reporter's writer. `exit` leaves `main.rs` as the only place that sets the exit code, with one `#[expect(clippy::exit, reason = "...")]`.
+- `allow_attributes` and `allow_attributes_without_reason`: every suppression in gdarch's Rust code is an `#[expect]` with a reason, and a stale one gets reported.
+- `unreachable_pub`: internals are `pub(crate)`, so only the four functions and their types are `pub`.
+- `self_named_module_files` keeps the `src/rules/mod.rs` layout.
+- `iter_over_hash_type`: `HashMap` order would make snapshots flaky.
+- `module_name_repetitions` is not listed. Clippy moved it to `restriction` in 1.84.
+
+Skipped: `indexing_slicing`, `string_slice`, `redundant_pub_crate`, the whole `nursery` and `restriction` groups, `missing_debug_implementations`, `arithmetic_side_effects`, `clone_on_ref_ptr`, `error_impl_error`, `dead_code_pub_in_binary`, `mod_module_files`.
+
+`missing_docs` turns on just before the first crates.io publish (16.7, step 1).
+
+### 13.4 `clippy.toml`
+
+```toml
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+disallowed-methods = [
+  { path = "std::fs::read", reason = "only discover, config and baseline do I/O" },
+  { path = "std::fs::read_to_string", reason = "only discover, config and baseline do I/O" },
+  { path = "std::fs::read_dir", reason = "only discover, config and baseline do I/O" },
+  { path = "std::fs::write", reason = "only discover, config and baseline do I/O" },
+  { path = "std::fs::metadata", reason = "only discover, config and baseline do I/O" },
+  { path = "std::fs::File::open", reason = "only discover, config and baseline do I/O" },
+  { path = "std::fs::File::create", reason = "only discover, config and baseline do I/O" },
+]
+```
+
+All thresholds stay at their defaults (`cognitive-complexity-threshold` 25, `too-many-arguments-threshold` 7, `type-complexity-threshold` 250). `excessive-nesting-threshold` stays unset. `allow-one-letter-params-in-short-closures` is not a real setting, and clippy refuses to run with it.
+
+### 13.5 Formatting
+
+There is no `rustfmt.toml`. Edition 2024 sets `style_edition`, and the options worth changing are nightly-only.
+
+### 13.6 Dependency checks
+
+cargo-deny runs four checks from `deny.toml`:
+
+- `advisories` fails on vulnerable, unmaintained and yanked crates;
+- `licenses` allows MIT, Apache-2.0, Unicode-3.0, BSD-2-Clause, BSD-3-Clause, ISC and Zlib;
+- `bans` sets `multiple-versions = "warn"`;
+- `sources` allows crates.io only.
+
+Cargo's built-in `unused_dependencies` lint covers unused dependencies. typos runs with no config until a false positive shows up.
+
+### 13.7 Module direction
+
+[cargo-strata](https://github.com/uw-syfi/cargo-strata) 0.4.0 checks which module may name which. `strata.toml` at the repo root is the only record of allowed edges, and each edge beyond `model` gets a one-line reason comment:
+
+```toml
+[[crate]]
+name = "gdarch"
+
+# Every top-level module, including new ones: model only.
+[[crate.module]]
+path = "*"
+depends_on = ["model"]
+
+[[crate.module]]
+path = "model"
+depends_on = []
+
+[[crate.module]]
+path = "rules"
+depends_on = ["model", "config"]   # rule settings are built from config
+
+[[forbid]]
+name = "gdsyntax-in-script-only"
+patterns = ["gdsyntax"]
+allow = ["src/script/**"]
+```
+
+`lib.rs` and `main.rs` are the crate root, which no rule governs. Known gaps, left to review: cargo-strata ignores references to crate-root items, so a top-level `use super::*;` followed by `scene::read()` passes, and so does a stage calling `crate::check`.
+
+**Fallback.** cargo-strata is young with one author, and the pin protects against new releases. If a toolchain bump or a cargo-strata release breaks the check, drop it and add `tests/architecture.rs` instead, with no new decision needed. The test is the `ALLOWED` table and line scan given in full in [Extra clippy lints and module-direction checks](https://github.com/TeKrop/gdarch/issues/29). It needs no dependency, but it fails on comments that mention `crate::<module>`, bans `crate::{` grouped imports, and misses a top-level `use super::*;`.
+
+### 13.8 Dev tools
+
+Cargo has no tool dependencies, so tools are pinned in `Cargo.toml` metadata and run through [cargo-run-bin](https://github.com/dustinblackman/cargo-run-bin), which installs each into a gitignored `.bin/`:
+
+```toml
+[package.metadata.bin]
+cargo-binstall = { version = "1.27.0" }
+mdbook = { version = "0.5.4", locked = true }
+lychee = { version = "0.24.2", locked = true }
+cargo-insta = { version = "1.49.0", locked = true }
+cargo-deny = { version = "0.20.2", locked = true }
+typos-cli = { version = "1.52.2", bins = ["typos"], locked = true }
+cargo-strata = { version = "0.4.0", locked = true }
+hyperfine = { version = "<pin at implementation>", locked = true }
+```
+
+With `cargo-binstall` in the table, cargo-run-bin downloads prebuilt binaries. This table is the only list of tool versions, and CI runs `cargo bin --install` from it. Only `just` and `cargo-run-bin` are installed globally.
+
+Added later, each when its trigger shows up: cargo-nextest when tests get slow, cargo-llvm-cov and a `coverage` recipe when someone wants a number (it needs `llvm-tools-preview`), cargo-shear for unused dev-dependencies, tombi when TOML formatting matters. Skipped: cargo-audit, cargo-machete, taplo.
+
+### 13.9 Justfile
+
+Every recipe has a full-sentence comment above it. `check` is what CI runs, and it changes no files.
+
+| Recipe | Command |
+|---|---|
+| `help` | `just --list --unsorted` |
+| `install-tools` | `cargo bin --install` |
+| `build` | `cargo build --locked` |
+| `run *args` | `cargo run --locked -- {{ args }}` |
+| `format` | `cargo fmt --all` |
+| `fix` | `cargo clippy --fix --allow-dirty --allow-staged --all-targets --all-features --locked`, then `cargo fmt --all` |
+| `lint` | `CARGO_BUILD_WARNINGS=deny cargo clippy --all-targets --all-features --locked` |
+| `arch` | `cargo bin cargo-strata strata check` |
+| `doc` | `CARGO_BUILD_WARNINGS=deny cargo doc --no-deps --locked` |
+| `test *args` | `cargo bin cargo-insta test --unreferenced reject --locked {{ args }}` |
+| `snapshots` | `cargo bin cargo-insta review` |
+| `generate` | `GDARCH_UPDATE_DOCS=1 cargo test --locked` |
+| `typos` | `cargo bin typos` |
+| `deps` | `cargo bin cargo-deny check` |
+| `package` | `cargo package --locked` |
+| `site` | `cargo bin mdbook build docs`, then `cargo bin lychee --offline --no-progress docs/book` |
+| `site-links` | `cargo bin mdbook build docs`, then `cargo bin lychee --no-progress docs/book` |
+| `site-serve` | `cargo bin mdbook serve docs --open` |
+| `bench` | builds the release binary, then hyperfine on material-maker and Pixelorama at pinned commits |
+| `check` | `cargo fmt --all --check`, then `just lint`, `arch`, `doc`, `test`, `typos`, `deps`, `package`, `site` |
+
+No aliases, no `watch` and no `new-rule` scaffold.
+
+## 14. Tests
+
+- **Runner.** `cargo insta test --unreferenced reject` runs unit tests, integration tests and doctests, and fails when a `.snap` file belongs to no test.
+- **Script rules** are tested by their doc-comment examples. A test pulls each `gdscript` block out of `DOCS` and expects at least one violation of that rule for a flagged block and none for a clean one.
+- **Fixture rules.** A rule whose check needs more than one file has `tests/fixtures/<rule-id>/` with a `project.godot`, a `gdarch.toml` that enables only that rule, and the files. An integration test runs `gdarch::check` on each fixture and snapshots the `concise` output. These rules are `dependency-cycle`, `folder-cycle`, `layer-dependency`, `fan-in`, `fan-out`, `port-only-use`, `local-bus-signal`, `node-path-leaves-scene`, `scene-inheritance-depth`, `editable-children`, `signal-bubbling`, `allowed-autoloads` and `missing-resource-path`. Their docs pages quote the fixture files.
+- **Facts.** Extraction of `discover`, `script`, `scene` and `project` is snapshot-tested on a fixture.
+- **Formats.** Each output format has its own snapshot tests, and `json` is checked against `output-v1.json`.
+- **Baseline.** Snapshot tests on a fixture cover a grown count, a swap, a stale entry and a lowered threshold value.
+- **Determinism.** The same corpus run several times gives byte-identical output.
+- **Registry.** Every rule file is registered, and IDs are unique and kebab-case.
+- **Docs drift.** A test renders every generated page and both schemas and compares them with the committed files. `GDARCH_UPDATE_DOCS=1` rewrites them.
+- **Corpora.** teklondike at `5fd4750` (private, local only), material-maker at `7d6daae` and Pixelorama at `6e76284`. Expected results: material-maker has a 7-file `dependency-cycle` tangle, and `folder-cycle` gives 2, 2 and 3 tangles with no config. Under `strict`, teklondike's `play_page`, `patch_notes_popup`, `pause_popup` and `alert` scenes fail `editable-children`. `motes.gd:5` and `ward_break_fx.gd:50` fail `upward-node-access`. `alert.gd:45` and `:142`, `leaderboard_page.gd:130`, `:131` and `:202`, and `card_flight.gd:141` fail `foreign-node-access`. `pile.gd:129` and `card_dealer.gd:139` pass. The earlier counts in the tickets came from rough extractors, so gdarch's numbers will differ.
+
+## 15. Documentation site
+
+### 15.1 Build
+
+mdBook in `docs/` (`docs/book.toml`, pages in `docs/src/`), served at `https://tekrop.github.io/gdarch/` with `site-url = "/gdarch/"`. Search is mdBook's built-in search. VitePress is the fallback if the site ever needs custom components.
+
+### 15.2 Pages
+
+| Page | Made by |
+|---|---|
+| Introduction and getting started: install, first run, reading the output | hand |
+| Rules index: every rule with its family, presets and level | generated |
+| One page per built-in rule (23) | generated |
+| Presets: what each preset contains, at which level | generated |
+| Sources: every source, with the rules that cite it | generated |
+| Project rules guide | hand |
+| Configuration reference, from doc comments on the config types | generated |
+| Suppressions and baseline | hand |
+| Output formats and exit codes, linking to the output schema | hand |
+| CLI reference, from clap | generated |
+| Contributor guide: the checklist in 12.4 | hand |
+| `schema/config-v1.json` and `schema/output-v1.json`, from `schemars` | generated |
+
+A rule page shows the doc-comment prose, at least one flagged and one clean example (or the fixture files for a fixture rule), the settings with defaults, the presets and level, the baseline key, and each source as a line like `Verified: KidsCanCode, node communication 4.x`, followed by its note. The sources page groups sources and lists the rules that cite each one.
+
+### 15.3 Generation and versions
+
+- Generated files are committed, and `cargo test` is the drift check (14). No `xtask` binary.
+- There are no versioned docs. The site shows the latest release, and the footer names its version.
+- Each schema file has its version in its name and stays in the repo, so old schema URLs keep working when a deploy replaces the site.
+
+### 15.4 Deploy
+
+- Every PR runs `just site` (mdBook build plus an offline link check) inside `just check`.
+- `links.yml` checks external links weekly (16.6).
+- A reusable `docs.yml` (`workflow_call` with an optional `plan` string input, plus `workflow_dispatch`) runs `mdbook build`, `actions/upload-pages-artifact` and `actions/deploy-pages`. dist calls it through `post-announce-jobs` after the Release exists. `on: release` and `on: push: tags` won't work, because dist creates the tag and Release with `GITHUB_TOKEN`, and GitHub starts no workflow from events that token creates. A manual run redeploys a typo fix between releases.
+- `docs.yml` skips when the repo is private (`if: ${{ !github.event.repository.private }}`), because Pages on a private repo needs a paid plan.
+
+## 16. CI, versioning and release
+
+### 16.1 PR checks (`ci.yml`)
+
+Runs on `pull_request` and on `push` to `main`. A `concurrency` group per ref cancels older runs on the same PR.
+
+| Job | Runner | Runs |
+|---|---|---|
+| `check` | `ubuntu-24.04` | `cargo bin --install`, then `just check` |
+| `test` | `windows-2025` | `cargo bin --install`, then `just test` |
+| PR title | `ubuntu-24.04` | `amannn/action-semantic-pull-request@v6` on `pull_request` (types `opened`, `edited`, `synchronize`, `reopened`), not `pull_request_target` |
+| dist `plan` | from dist | `pr-run-mode = "plan"` |
+
+- The Windows job exists because gdarch prints `/`-separated paths, and Windows is where path bugs show up.
+- `just` comes from `extractions/setup-just@v3`, and `cargo-run-bin` from `taiki-e/install-action`.
+- `Swatinem/rust-cache@v2` caches `target/` and `~/.cargo`. An `actions/cache` step caches `.bin/`, keyed on the hash of `Cargo.toml`.
+- rustup reads `rust-toolchain.toml` itself, so there's no toolchain action.
+- Actions are pinned to major tags.
+
+### 16.2 Versioning
+
+- PR titles are Conventional Commits. Allowed types: `feat fix perf refactor docs test build ci chore revert`. Scopes are optional and free. A breaking change uses `!`.
+- Repo settings: squash-only merges, squash title `PR_TITLE`, squash message `BLANK`.
+- `release-plz.toml`: `git_only = true`, `semver_check = false`, `features_always_increment_minor = true`. In 0.x, `feat` bumps the minor version and `fix` the patch.
+- The first version is `0.1.0`. v1 ships as `1.0.0`.
+
+### 16.3 Release PR (`release-plz.yml`)
+
+Runs `release-plz release-pr` on every push to `main`, which bumps `Cargo.toml` and writes `CHANGELOG.md` from PR titles. It never runs `release-plz release`, so no merge releases anything. It uses a GitHub App token (Contents and Pull requests read and write) minted with `actions/create-github-app-token` from two secrets, so CI runs on the release PR. The repo setting "Allow GitHub Actions to create and approve pull requests" is on.
+
+### 16.4 Release (`release.yml`, generated by dist)
+
+```toml
+dispatch-releases = true
+targets = [
+  "x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu",
+  "x86_64-apple-darwin", "aarch64-apple-darwin",
+  "x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc",
+]
+installers = ["shell", "powershell"]
+github-attestations = true
+github-release = "announce"
+publish-jobs = ["./publish-crates"]
+post-announce-jobs = ["./docs"]
+github-custom-job-permissions = { "docs" = { contents = "read", pages = "write", id-token = "write" } }
+```
+
+- `checksum` keeps its `sha256` default. Every target builds on dist's default native runner. arm64 standard runners work in private repos on Free, so 0.x releases build all six.
+- To release, run `Release` from the Actions tab with `tag = vX.Y.Z`. `tag = dry-run` builds without releasing. dist checks the tag against `Cargo.toml`, then creates the tag and the GitHub Release with that version's `CHANGELOG.md` section.
+- `github-release = "announce"` creates the Release only after the publish job succeeds.
+- `contents = "read"` is listed for `docs` because a job-level `permissions` block drops every scope it doesn't list.
+
+### 16.5 crates.io (`publish-crates.yml`)
+
+- A `workflow_call` with a `plan` string input. It gets a token from `rust-lang/crates-io-auth-action` (trusted publishing) and runs `cargo publish --locked`. dist gives publish jobs `id-token: write` by default.
+- It skips when the repo is private, so 0.x never publishes.
+- It asks the crates.io API whether the version exists and skips if it does, which makes reruns safe and covers the hand-published 1.0.0.
+- The crates.io trusted publisher names `release.yml`, because crates.io checks the caller's workflow filename.
+
+### 16.6 Other workflows
+
+- `links.yml` runs every Monday plus `workflow_dispatch`, with `just site-links`. On failure, `gh issue create` opens an issue labelled `broken-links`, or comments on the open one. It needs `issues: write`.
+- Dependabot runs weekly for `cargo` (one grouped PR) and `github-actions`, with the commit prefix `chore(deps)`. Tools in `[package.metadata.bin]` are bumped by hand.
+
+### 16.7 Setup and the v1 checklist
+
+When implementation starts: the merge settings, the Actions PR setting, the GitHub App and its secrets, all the workflows above, Dependabot, a placeholder `Cargo.toml` and README, and `RELEASING.md`, which describes a normal release. The repo stays private, so nothing enforces PR-only changes. That stays a habit until v1.
+
+The day v1 ships:
+
+1. One PR turns on `[lints.rust] missing_docs = "warn"` and adds `///` docs on the four `pub` functions and their types, plus a `//!` comment at the top of `lib.rs`. It also fills in the `Cargo.toml` metadata (`description`, `repository`, `homepage`, `keywords`, `categories`, `readme`) and finishes the README.
+2. Edit the open release PR so the version is `1.0.0`, then merge it.
+3. Make the repo public.
+4. Create the `main` ruleset: restrict deletions, block force pushes, require linear history, require a PR with 0 approvals and squash only, and require the `check`, `test`, PR title and dist `plan` checks. The bypass list stays empty.
+5. Set Pages to the "GitHub Actions" source.
+6. Run `cargo publish --locked` locally with a crates.io token scoped to publishing new crates, then revoke the token.
+7. Add the crates.io trusted publisher: `TeKrop/gdarch`, workflow `release.yml`.
+8. Run `Release` with `tag = v1.0.0`. The publish job skips because 1.0.0 already exists, then the Release is created and the docs deploy.
+
+## 17. Build order
+
+1. Package skeleton, `model`, and a `check` that returns an empty report. Toolchain files, lint table, `clippy.toml`, `deny.toml`, justfile and dev tool table.
+2. `strata.toml` and the `arch` recipe.
+3. `discover`, `script`, `scene` and `project`, with facts snapshot-tested on a fixture.
+4. `graph`: resolution, dependencies, unresolved counts, tangles.
+5. `rules/mod.rs` with the trait, `declare_rule!`, the registry and its tests, then `dependency-cycle`.
+6. `config`: the file, presets, merge order, errors and warnings.
+7. `report` with the four formats, and exit codes in `main.rs`.
+8. The remaining built-ins by the checklist in 12.4, then `forbid.rs`.
+9. `suppress`.
+10. `baseline`: add `key` to `Violation`, read and write the file, match after suppressions, report `key`, `baselined` and `stale`, then `update_baseline` and `gdarch baseline [--add]`.
+11. The CLI's `init` and `rule`, and the focus.
+12. Docs generation, the drift test and the hand-written pages.
+13. CI, release-plz, dist, publish and docs workflows.
+
+## Reading notes
+
+Places where the tickets left a gap or disagreed, and the reading this spec takes.
+
+- **23 rules, not 22.** [Rules for the gaps in the teklondike audit](https://github.com/TeKrop/gdarch/issues/17) counted "18 to 22, strict adds 12" without `folder-cycle`, which [Folder-level dependency cycles](https://github.com/TeKrop/gdarch/issues/16) had added. Every amendment together gives 9 in `recommended`, 13 more in `strict`, and `allowed-autoloads`.
+- **The `std::fs` ban** was handed to [Speed targets and a cache-ready pipeline](https://github.com/TeKrop/gdarch/issues/27) after it closed, and nobody decided it. The user decided it while this spec was written: ban, with `discover`, `config` and `baseline` exempt (12.7, 13.4).
+- **Threshold key names.** Config uses `max` for every single-threshold rule, following the `fan-out = { max = 12 }` example and the "named after the threshold" rule in [Config format and preset selection](https://github.com/TeKrop/gdarch/issues/7).
+- **Cycle baseline entries.** "Keyed by rule ID, from-file and to-file" maps to the entry shape as `path` = from-file and `key` = to-file.
+- **Per-rule baseline keys** for rules the baseline ticket didn't name one by one follow its categories: node path rules key on the path or call as written, `editable-children` on the subscene path, `static-var` on the variable name, depth rules on `depth`.
+- **Tangle fields in JSON.** The tickets say `json` "lists the member files and every dependency" without naming fields. This spec adds `members` and puts dependencies in `related` with target and mechanism.
+- **`--schema-version`.** [Output formats and exit codes](https://github.com/TeKrop/gdarch/issues/9) decided it, and the flag table in [The command-line interface](https://github.com/TeKrop/gdarch/issues/38) doesn't list it without removing it. This spec puts it on the top-level command next to `--version`.
+- **`thiserror`.** [Code layers and use cases](https://github.com/TeKrop/gdarch/issues/23) handed the question to the toolchain ticket, which didn't answer it. The `Error` enum stays hand-written, as the code layers ticket proposed.
+- **Four `pub` functions.** The CLI ticket added `init_config` and `rule_docs` to `check` and `update_baseline`. `missing_docs` covers all four.
+- **Fixture rules.** [Code layers and use cases](https://github.com/TeKrop/gdarch/issues/23) lists ten graph rules. `signal-bubbling`, `allowed-autoloads` and `missing-resource-path` also need more than one file, so they get fixtures too.
+- **`folder-cycle` history.** Its `folders` setting, its pair unit and its "smaller direction" output were all replaced. Only the final model is in 5.3.
+- **`editable-children` exceptions.** Its ticket says exceptions go through "a suppression with a reason", but `.tscn` files can't hold suppressions ([Suppressions and config-side ignores](https://github.com/TeKrop/gdarch/issues/35)). Exceptions use `exclude` or the baseline.
+- **Families of the abmarnie rules.** [Scene-structure rules from abmarnie's advice](https://github.com/TeKrop/gdarch/issues/15) gave no family. `scene-inheritance-depth` goes in coupling, next to `script-inheritance-depth`, and `editable-children` in node access.
+- **Config warnings in JSON** have `path` and `message`. The tickets name the `warnings` list but not its fields.
+- **Build order.** The code layers ticket's eight steps stop at the baseline. Steps 6, 11, 12 and 13 here add config, the other commands, docs and CI in pipeline order.
+- **`hyperfine`** is named for `just bench` but had no pin. It goes in `[package.metadata.bin]` with the version picked at implementation.
+- **Engine names.** gdarch embeds names from 4.7's `extension_api.json`. How the embedded list is generated is an implementation detail.
+- **Glob matching.** Only `ignore` is named, for the walk and gitignore patterns. Matching the other config globs is an implementation detail.
+- **Quotes** in every source still need checking against the `/en/4.7/` pages before a rule page cites them. The abmarnie quotes were checked on 2026-11-15.
+
+## Decision index
+
+| Ticket | Covers |
+|---|---|
+| [Which GDScript parser to use from Rust](https://github.com/TeKrop/gdarch/issues/2) | gdsyntax, the adapter |
+| [What counts as a dependency edge](https://github.com/TeKrop/gdarch/issues/3) | vertices, mechanisms, signal flows |
+| [How .tscn, .tres and project.godot encode architecture](https://github.com/TeKrop/gdarch/issues/4) | scene format facts |
+| [Catalog of statically checkable Godot practices](https://github.com/TeKrop/gdarch/issues/5) | the 61 practices |
+| [How other architecture linters model rules and config](https://github.com/TeKrop/gdarch/issues/6) | rule model prior art |
+| [Config format and preset selection](https://github.com/TeKrop/gdarch/issues/7) | `gdarch.toml` |
+| [The v1 rule list](https://github.com/TeKrop/gdarch/issues/8) | rules and sources |
+| [Output formats and exit codes](https://github.com/TeKrop/gdarch/issues/9) | formats, JSON, exit codes |
+| [Measure parser false errors on Godot's test scripts](https://github.com/TeKrop/gdarch/issues/10) | parser measurement |
+| [The shape of project rules](https://github.com/TeKrop/gdarch/issues/11) | `[[forbid]]` |
+| [What to learn from broquel](https://github.com/TeKrop/gdarch/issues/12) | prior art |
+| [What to learn from gdhealth](https://github.com/TeKrop/gdarch/issues/13) | prior art, discovery |
+| [Scene-structure rules from abmarnie's advice](https://github.com/TeKrop/gdarch/issues/15) | scene inheritance, editable children |
+| [Folder-level dependency cycles](https://github.com/TeKrop/gdarch/issues/16) | `folder-cycle` |
+| [Rules for the gaps in the teklondike audit](https://github.com/TeKrop/gdarch/issues/17) | four more rules |
+| [How Rust linters build their documentation sites](https://github.com/TeKrop/gdarch/issues/18) | docs prior art |
+| [The documentation site](https://github.com/TeKrop/gdarch/issues/19) | mdBook site |
+| [How Rust linters lay out their code](https://github.com/TeKrop/gdarch/issues/20) | layout prior art |
+| [Rust toolchain, lints and dev tools for a new CLI](https://github.com/TeKrop/gdarch/issues/21) | tooling prior art |
+| [How to release a Rust CLI from PRs](https://github.com/TeKrop/gdarch/issues/22) | release prior art |
+| [Code layers and use cases](https://github.com/TeKrop/gdarch/issues/23) | modules, `Rule`, contributor workflow |
+| [Toolchain, lint levels and justfile recipes](https://github.com/TeKrop/gdarch/issues/24) | toolchain, lints, justfile |
+| [CI checks, versioning and the release workflow](https://github.com/TeKrop/gdarch/issues/25) | CI, release, crates.io |
+| [How fast Rust analyzers avoid repeated work](https://github.com/TeKrop/gdarch/issues/26) | cache prior art |
+| [Speed targets and a cache-ready pipeline](https://github.com/TeKrop/gdarch/issues/27) | speed, determinism, purity |
+| [Clippy and architecture-lint advice for Rust projects](https://github.com/TeKrop/gdarch/issues/28) | lint prior art |
+| [Extra clippy lints and module-direction checks](https://github.com/TeKrop/gdarch/issues/29) | extra lints, cargo-strata |
+| [Suppressions and config-side ignores](https://github.com/TeKrop/gdarch/issues/35) | allows, `exclude` |
+| [The baseline file and how a run uses it](https://github.com/TeKrop/gdarch/issues/36) | baseline |
+| [What one dependency-cycle violation covers](https://github.com/TeKrop/gdarch/issues/37) | tangles |
+| [The command-line interface](https://github.com/TeKrop/gdarch/issues/38) | commands, focus |
+| [Folder cycles as tangles](https://github.com/TeKrop/gdarch/issues/39) | folder tangles |
+| [What folder-cycle compares by default](https://github.com/TeKrop/gdarch/issues/40) | siblings at every depth |
