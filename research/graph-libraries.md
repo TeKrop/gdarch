@@ -50,19 +50,19 @@ From the npm registry on 2026-11-15. "Releases" counts versions published in the
 | Package | Latest | Published | Releases |
 |---|---|---|---|
 | cytoscape | 3.35.0 | 2026-11-10 | 10 |
-| cytoscape-dagre | 4.1.0 | 2026-11-10 | not counted |
-| @dagrejs/dagre | 3.1.3 | 2026-10-24 | not counted |
+| cytoscape-dagre | 4.1.0 | 2026-11-10 | 4 |
+| @dagrejs/dagre | 3.1.3 | 2026-10-24 | 9 |
 | cytoscape-fcose | 2.2.0 | 2023-01-17 | 0 |
 | cose-base | 2.2.0 | 2023-01-17 | 0 |
 | layout-base | 2.0.1 | 2021-06-25 | 0 |
 | elkjs | 0.12.1 | 2026-10-28 | 4 |
-| cytoscape-elk | 2.4.0 | 2026-11-10 | not counted |
+| cytoscape-elk | 2.4.0 | 2026-11-10 | 1 |
 | d3-force | 3.0.1 | 2026-11-03 | 1 |
 | vis-network | 10.1.5 | 2026-11-08 | 7 |
 | sigma | 4.0.6 | 2026-11-10 | 25 |
-| graphology | 0.26.0 | 2025-01-26 | not counted |
-| graphology-layout-forceatlas2 | 0.10.1 | 2022-10-17 | not counted |
-| @antv/g6 | 5.1.1 | 2026-05-08 | not counted |
+| graphology | 0.26.0 | 2025-01-26 | 0 |
+| graphology-layout-forceatlas2 | 0.10.1 | 2022-10-17 | 0 |
+| @antv/g6 | 5.1.1 | 2026-05-08 | 7 |
 
 cytoscape-elk 2.4.0 declares `elkjs ^0.9.3`, which excludes the current elkjs 0.12.1. Its UMD build reads the global `ELK`, so 0.12.1 would load, but nobody has tested that pair.
 
@@ -82,7 +82,7 @@ I counted `Math.random` in each published file. That is a static check only. I d
 | `cytoscape.min.js` | 15 | Used by the `random` and `cose` layouts, k-means, ids and haystack edges. A `dagre` or `preset` layout doesn't touch them. |
 | `elk.bundled.js` | 3 | `org.eclipse.elk.randomSeed` |
 | `vis-network.min.js` (standalone) | 2 | `layout.randomSeed` |
-| `cytoscape-fcose.js` | 6 | None. `randomize: true` is the default. |
+| `cytoscape-fcose.js` | 4, plus 2 in comments | None. `randomize: true` is the default. |
 | `cose-base.js` | 3 | None |
 
 fcose needs extra care. `layout-base.js` has its own `RandomSeed` with `seed = 1`, but it is a global counter that keeps going up. A second layout run in the same page starts from a different seed. codemap also depends on randomness on purpose. Its `packFolders` retries fcose "until a new random start clears" an overlap, and it sizes the rows from `cy.width()` and `cy.height()`, so the picture also changes with the window size.
@@ -90,6 +90,8 @@ fcose needs extra care. `layout-base.js` has its own `RandomSeed` with `seed = 1
 To keep fcose, the page would replace `Math.random` with a seeded generator (mulberry32 is a few lines) for the length of each layout and reset `RandomSeed.seed` before each run. That works in one browser. Whether two browser engines give the same picture is unverified, because `layout-base` uses `Math.sin`, and the JavaScript spec doesn't require `Math.sin` to give the same bits in every engine.
 
 dagre avoids the whole problem. It has no randomness, so the same input order gives the same layout. gdarch must still sort nodes and edges before writing them, because dagre's result depends on input order. cytoscape-dagre has a `sort` option for this too.
+
+Node sizes are the other input. codemap sizes each box from its label (`width: "label"`), so a machine with different fonts gives dagre different widths and a shifted layout. gdarch should write a fixed width and height for each node into the data, for example from the label's character count. The same applies to ELK and fcose.
 
 ## Compound nodes and edge kinds
 
