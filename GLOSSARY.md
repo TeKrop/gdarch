@@ -16,7 +16,7 @@ A named bundle of rules, with default settings, that a user can enable in one li
 A number a rule compares against, such as a maximum fan-out. Each rule has a default and the user can override it.
 
 **Violation**
-One place in the project where a rule's check fails.
+One place in the project where a rule's check fails: a line, a file, or a pair of folder groups.
 
 **Suppression**
 A note placed next to a violation in the user's code that tells the tool to ignore that one violation of that one rule.
@@ -50,6 +50,10 @@ One `$`, `get_node()` or `%Name` lookup in a script.
 **Layer**
 A named group of project files, declared by the user, with the list of other layers its files may depend on. A file in no layer is unrestricted.
 _Avoid_: tag, module, package
+
+**Folder group**
+A folder that a rule's folder globs match, together with every project file below it. A file that no glob matches is in no folder group.
+_Avoid_: group, package, module
 
 **Event bus**
 An autoload whose script declares only signals, so distant nodes can emit and connect without holding references to each other.
