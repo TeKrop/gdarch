@@ -1,7 +1,9 @@
 //! Resolves references across files into dependencies, and finds tangles.
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::model::{Confidence, DeclarationKind, Dependency, Project, ScriptFacts, Target};
+use crate::model::{
+    Confidence, DeclarationKind, Dependency, Mechanism, Project, ScriptFacts, Target,
+};
 
 /// The analyzed project from every project file and the facts of its scripts.
 pub(crate) fn build(files: Vec<String>, scripts: &[ScriptFacts]) -> Project {
@@ -22,8 +24,15 @@ pub(crate) fn build(files: Vec<String>, scripts: &[ScriptFacts]) -> Project {
             // dropped, until #48 counts them as unresolved.
             let to = match &reference.target {
                 Target::Class(name) => classes.get(name.as_str()).map(|path| (*path).to_string()),
+                // Godot resolves a relative preload() against the script's
+                // folder, and a relative load() against res://.
                 Target::Path(path) => {
-                    resolve_path(&script.path, path).filter(|p| known.contains(p.as_str()))
+                    let from = if reference.mechanism == Mechanism::Load {
+                        ""
+                    } else {
+                        &script.path
+                    };
+                    resolve_path(from, path).filter(|p| known.contains(p.as_str()))
                 }
             };
             if let Some(to) = to.filter(|to| *to != script.path) {
