@@ -30,7 +30,10 @@ A list of files in the config on which one rule reports no violations. The rule 
 _Avoid_: ignore, exemption
 
 **Baseline**
-A recorded snapshot of a project's existing violations. Violations in the baseline don't fail a check, and new ones do.
+A recorded snapshot of a project's existing violations. Each entry names a rule, a project file and what the violations are about, with no line, and says how many of them it accepts. Violations in the baseline don't fail a check, and new ones do.
+
+**Stale entry**
+A baseline entry that accepts more violations than the project now has, or that matches none. A stale entry fails a check, so the baseline only shrinks as violations get fixed.
 
 **Built-in rule**
 A rule that ships with the tool and cites at least one source.
