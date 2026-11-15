@@ -23,7 +23,11 @@ A number a rule compares against, such as a maximum fan-out. Each rule has a def
 One place in the project where a rule's check fails: a line, a file, or a pair of folder groups.
 
 **Suppression**
-A note placed next to a violation in the user's code that tells the tool to ignore that one violation of that one rule.
+A note in a script, next to a violation, that tells the tool to ignore that one violation of the rules it names. It must give a reason.
+
+**Exclusion**
+A list of files in the config on which one rule reports no violations. The rule still sees the files and counts their dependencies.
+_Avoid_: ignore, exemption
 
 **Baseline**
 A recorded snapshot of a project's existing violations. Violations in the baseline don't fail a check, and new ones do.
