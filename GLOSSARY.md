@@ -52,7 +52,7 @@ The link from the project file that declares a signal to the project file that h
 One `$`, `get_node()` or `%Name` lookup in a script.
 
 **Layer**
-A named group of project files, declared by the user, with the list of other layers its files may depend on. A file in no layer is unrestricted.
+A named group of project files, declared by the user as one entry in an ordered stack. Its files may depend on files in the same layer, in the layers below it, and in any layer above it that it names as an exception. A file in no layer is unrestricted.
 _Avoid_: tag, module, package
 
 **Folder group**
