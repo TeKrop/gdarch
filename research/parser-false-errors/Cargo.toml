@@ -1,0 +1,10 @@
+[package]
+name = "harness"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+gdscript-syntax = "0.6.1"
+gdsyntax = "0.1.5"
+tree-sitter = "=0.27.0"
+tree-sitter-gdscript = { git = "https://github.com/PrestonKnopp/tree-sitter-gdscript", rev = "872e2e96905892c954da4101c74b884d0155f4d8", version = "6.1.0" }
