@@ -12,6 +12,10 @@ How strongly a source backs a rule. A verified source states the practice the ru
 **Preset**
 A named bundle of rules, with default settings, that a user can enable in one line.
 
+**Level**
+How much a rule's violations count: off, warn or error. Only violations at error fail a check.
+_Avoid_: severity
+
 **Threshold**
 A number a rule compares against, such as a maximum fan-out. Each rule has a default and the user can override it.
 
