@@ -70,7 +70,7 @@ Other Godot addons turned up but show less: [Scene Dependency Viewer](https://st
 | Fact | Shown by | Source and strength | v1 model status |
 |---|---|---|---|
 | File dependency graph, each edge with mechanism and confidence | All tools; codemap's uses and connect edges | Martin, verified for the idea of a dependency | Held. #3 keeps every occurrence with file, line, mechanism and confidence. |
-| Folder graph, edges counted in distinct file pairs | dependency-cruiser `ddot` and `--collapse`, import-linter UI, Sonargraph | Martin, verified for categories | Derivable from file dependencies and the `folders` globs of #16. A report needs a folding choice when `folder-cycle` has no config. |
+| Folder graph, edges counted in distinct file pairs | dependency-cruiser `ddot` and `--collapse`, import-linter UI, Sonargraph | Martin, verified for categories | Derivable from file dependencies and the `folders` globs of #16. The `folders` default of `res://*` gives one folding, and the user's globs override it. |
 | Edge weight: dependencies behind one arrow | import-linter "Import totals", Structure101 breakout panel, NDepend cell weights | DSM paper, verified for weighted cells | Held. Counting rules already count distinct pairs. |
 | Layer graph with allowed and forbidden arrows | import-linter layers, Sonargraph architecture checks | import-linter, verified | Derivable from layers in `gdarch.toml` and file dependencies. |
 | Signal flow graph, declarer to handler | codemap signal edges, godot-map, gdhealth signal list, SignalVisualizer | Godot docs on signals; GDQuest, verified as cited by the signal rules | Held. #3 keeps signal flows apart from dependencies. |
