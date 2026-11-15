@@ -20,7 +20,7 @@ _Avoid_: severity
 A number a rule compares against, such as a maximum fan-out. Each rule has a default and the user can override it.
 
 **Violation**
-One place in the project where a rule's check fails: a line, a file, a tangle, or a pair of folder groups.
+One place in the project where a rule's check fails: a line, a file, or a tangle.
 
 **Suppression**
 A note in a script, next to a violation, that tells the tool to ignore that one violation of the rules it names. It must give a reason.
@@ -53,7 +53,7 @@ One place where a project file uses another, with its mechanism and confidence.
 _Avoid_: edge, link, reference
 
 **Tangle**
-A set of two or more project files in which every file reaches every other through dependencies. Every dependency between two of its files lies on a cycle.
+A set of two or more project files, or of two or more folder groups, in which every member reaches every other through dependencies. Every dependency between two of its members lies on a cycle.
 _Avoid_: cycle, cluster, strongly connected component
 
 **Signal flow**
