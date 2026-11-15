@@ -62,3 +62,11 @@ _Avoid_: group, package, module
 **Event bus**
 An autoload whose script declares only signals, so distant nodes can emit and connect without holding references to each other.
 _Avoid_: signal bus, Events singleton
+
+**Subscene**
+A scene instanced as a node inside another scene. Its own children belong to it, not to the scene that instances it.
+_Avoid_: child scene, nested scene, prefab
+
+**Inherited scene**
+A scene whose root node is an instance of another scene, the base scene, so it starts as a copy of the base and overrides it. The base may be another scene or an imported model.
+_Avoid_: derived scene, scene subclass
