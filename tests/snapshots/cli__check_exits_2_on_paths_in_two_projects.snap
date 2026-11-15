@@ -1,0 +1,15 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/minimal
+    - tests/fixtures/dependency-cycle
+---
+success: false
+exit_code: 2
+----- stdout -----
+
+----- stderr -----
+error: tests/fixtures/dependency-cycle belongs to a different project than tests/fixtures/minimal

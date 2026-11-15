@@ -5,7 +5,7 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand};
 
 #[derive(Parser)]
-#[command(version)]
+#[command(version, arg_required_else_help = true)]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -26,13 +26,16 @@ enum Command {
 fn main() -> ExitCode {
     match Cli::parse().command {
         Command::Check { paths, config } => {
-            // shortcut: the root is the first path as given, until discover searches upward for project.godot (#43).
             let root = paths.first().cloned().unwrap_or_else(|| PathBuf::from("."));
             match gdarch::check(&root, config.as_deref(), &paths) {
                 Ok(report) => {
                     // A closed stdout leaves nothing to report to.
-                    let _ = writeln!(io::stdout(), "{}", report.summary);
-                    ExitCode::SUCCESS
+                    let _ = writeln!(io::stdout(), "{report}");
+                    if report.summary.errors > 0 {
+                        ExitCode::FAILURE
+                    } else {
+                        ExitCode::SUCCESS
+                    }
                 }
                 Err(error) => {
                     let _ = writeln!(io::stderr(), "error: {error}");

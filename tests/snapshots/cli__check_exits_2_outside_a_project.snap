@@ -1,0 +1,14 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - src
+---
+success: false
+exit_code: 2
+----- stdout -----
+
+----- stderr -----
+error: src is in no folder with a project.godot

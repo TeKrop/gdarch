@@ -1,0 +1,200 @@
+---
+source: src/script/mod.rs
+expression: facts
+---
+{
+  "path": "player.gd",
+  "declarations": [
+    {
+      "kind": "class_name",
+      "name": "Player",
+      "line": 1,
+      "public": true,
+      "class": null
+    },
+    {
+      "kind": "signal",
+      "name": "died",
+      "line": 4,
+      "public": true,
+      "class": null
+    },
+    {
+      "kind": "const",
+      "name": "Bullet",
+      "line": 5,
+      "public": true,
+      "class": null
+    },
+    {
+      "kind": "enum",
+      "name": "State",
+      "line": 6,
+      "public": true,
+      "class": null
+    },
+    {
+      "kind": "export_var",
+      "name": "speed",
+      "line": 7,
+      "public": true,
+      "class": null
+    },
+    {
+      "kind": "static_var",
+      "name": "count",
+      "line": 8,
+      "public": true,
+      "class": null
+    },
+    {
+      "kind": "var",
+      "name": "_health",
+      "line": 9,
+      "public": false,
+      "class": null
+    },
+    {
+      "kind": "var",
+      "name": "gun",
+      "line": 10,
+      "public": true,
+      "class": null
+    },
+    {
+      "kind": "func",
+      "name": "shoot",
+      "line": 13,
+      "public": true,
+      "class": null
+    },
+    {
+      "kind": "static_func",
+      "name": "make",
+      "line": 19,
+      "public": true,
+      "class": null
+    },
+    {
+      "kind": "func",
+      "name": "_ready",
+      "line": 23,
+      "public": false,
+      "class": null
+    },
+    {
+      "kind": "class",
+      "name": "Inner",
+      "line": 30,
+      "public": true,
+      "class": null
+    },
+    {
+      "kind": "var",
+      "name": "item",
+      "line": 31,
+      "public": true,
+      "class": "Inner"
+    },
+    {
+      "kind": "func",
+      "name": "_use",
+      "line": 33,
+      "public": false,
+      "class": "Inner"
+    }
+  ],
+  "references": [
+    {
+      "mechanism": "extends",
+      "target": {
+        "class": "Actor"
+      },
+      "line": 2
+    },
+    {
+      "mechanism": "preload",
+      "target": {
+        "path": "res://weapons/bullet.gd"
+      },
+      "line": 5
+    },
+    {
+      "mechanism": "class-ref",
+      "target": {
+        "class": "Health"
+      },
+      "line": 9
+    },
+    {
+      "mechanism": "load",
+      "target": {
+        "path": "weapons/gun.gd"
+      },
+      "line": 10
+    },
+    {
+      "mechanism": "class-ref",
+      "target": {
+        "class": "Enemy"
+      },
+      "line": 13
+    },
+    {
+      "mechanism": "class-ref",
+      "target": {
+        "class": "Projectile"
+      },
+      "line": 13
+    },
+    {
+      "mechanism": "class-ref",
+      "target": {
+        "class": "Boss"
+      },
+      "line": 14
+    },
+    {
+      "mechanism": "class-ref",
+      "target": {
+        "class": "Rocket"
+      },
+      "line": 16
+    },
+    {
+      "mechanism": "class-ref",
+      "target": {
+        "class": "Projectile"
+      },
+      "line": 16
+    },
+    {
+      "mechanism": "class-ref",
+      "target": {
+        "class": "Player"
+      },
+      "line": 19
+    },
+    {
+      "mechanism": "class-ref",
+      "target": {
+        "class": "Player"
+      },
+      "line": 20
+    },
+    {
+      "mechanism": "extends",
+      "target": {
+        "path": "res://weapons/bullet.gd"
+      },
+      "line": 30
+    },
+    {
+      "mechanism": "class-ref",
+      "target": {
+        "class": "Item"
+      },
+      "line": 31
+    }
+  ]
+}

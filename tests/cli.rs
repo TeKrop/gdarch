@@ -13,3 +13,38 @@ fn gdarch() -> Command {
 fn check_on_a_minimal_project_prints_an_empty_summary() {
     assert_cmd_snapshot!(gdarch().args(["check", "tests/fixtures/minimal"]));
 }
+
+#[test]
+fn check_exits_1_on_an_error() {
+    assert_cmd_snapshot!(gdarch().args(["check", "tests/fixtures/dependency-cycle"]));
+}
+
+#[test]
+fn check_finds_the_project_from_a_subfolder() {
+    assert_cmd_snapshot!(gdarch().args(["check", "tests/fixtures/dependency-cycle/game"]));
+}
+
+#[test]
+fn check_exits_2_on_a_missing_path() {
+    assert_cmd_snapshot!(gdarch().args(["check", "tests/fixtures/missing"]));
+}
+
+#[test]
+fn check_exits_2_outside_a_project() {
+    // src holds no project.godot, and neither should any folder above the repo.
+    assert_cmd_snapshot!(gdarch().args(["check", "src"]));
+}
+
+#[test]
+fn check_exits_2_on_paths_in_two_projects() {
+    assert_cmd_snapshot!(gdarch().args([
+        "check",
+        "tests/fixtures/minimal",
+        "tests/fixtures/dependency-cycle"
+    ]));
+}
+
+#[test]
+fn bare_gdarch_prints_help_and_exits_2() {
+    assert_cmd_snapshot!(gdarch());
+}

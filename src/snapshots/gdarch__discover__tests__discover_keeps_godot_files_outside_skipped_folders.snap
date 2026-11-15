@@ -1,0 +1,9 @@
+---
+source: src/discover.rs
+expression: paths
+---
+[
+    "level.tscn",
+    "player.gd",
+    "weapons/bullet.gd",
+]

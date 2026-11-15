@@ -1,12 +1,27 @@
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-mod model;
+use rayon::prelude::*;
 
-/// What a run found.
+mod discover;
+mod graph;
+mod model;
+mod report;
+mod rules;
+mod script;
+
+/// What a run found. Its `Display` is the `concise` format.
 #[derive(Debug, Default)]
 pub struct Report {
     pub summary: Summary,
+    violations: Vec<model::Violation>,
+}
+
+impl fmt::Display for Report {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        report::concise(f, &self.violations)?;
+        write!(f, "{}", self.summary)
+    }
 }
 
 /// The counts on the last line of a text report.
@@ -58,6 +73,8 @@ pub enum Error {
         path: PathBuf,
         source: std::io::Error,
     },
+    /// A command-line path that locates no single project.
+    Path { path: PathBuf, message: String },
 }
 
 impl fmt::Display for Error {
@@ -72,6 +89,7 @@ impl fmt::Display for Error {
                 write!(f, "{}:{line}:{column}: {message}", file.display())
             }
             Self::Io { path, source } => write!(f, "{}: {source}", path.display()),
+            Self::Path { path, message } => write!(f, "{} {message}", path.display()),
         }
     }
 }
@@ -79,15 +97,54 @@ impl fmt::Display for Error {
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Config { .. } => None,
+            Self::Config { .. } | Self::Path { .. } => None,
             Self::Io { source, .. } => Some(source),
         }
     }
 }
 
-/// Checks the project at `root`, reporting only what lies inside `focus`.
-pub fn check(_root: &Path, _config: Option<&Path>, _focus: &[PathBuf]) -> Result<Report, Error> {
-    Ok(Report::default())
+/// Checks the project that holds `root`, reporting only what lies inside
+/// `focus`. Every focus path must belong to that project.
+pub fn check(root: &Path, _config: Option<&Path>, focus: &[PathBuf]) -> Result<Report, Error> {
+    let paths: Vec<PathBuf> = std::iter::once(root.to_path_buf())
+        .chain(focus.iter().cloned())
+        .collect();
+    let root = discover::find_root(&paths)?;
+    let files = discover::discover(&root)?;
+    let scripts: Vec<model::ScriptFacts> = files
+        .par_iter()
+        .filter(|file| {
+            Path::new(&file.path)
+                .extension()
+                .is_some_and(|ext| ext == "gd")
+        })
+        .map(|file| script::extract(&file.path, &file.bytes))
+        .collect();
+    let project = graph::build(files.into_iter().map(|file| file.path).collect(), &scripts);
+    let mut violations = Vec::new();
+    for rule in rules::registry() {
+        rule.check(&project, &mut violations);
+    }
+    violations.sort_by(|a, b| {
+        (&a.path, a.line, a.column, a.rule, &a.message)
+            .cmp(&(&b.path, b.line, b.column, b.rule, &b.message))
+    });
+    let summary = Summary {
+        errors: violations
+            .iter()
+            .filter(|v| v.level == model::Level::Error)
+            .count(),
+        warnings: violations
+            .iter()
+            .filter(|v| v.level == model::Level::Warn)
+            .count(),
+        files: project.files.len(),
+        ..Summary::default()
+    };
+    Ok(Report {
+        summary,
+        violations,
+    })
 }
 
 /// Rewrites the baseline file. With `add`, new violations join it.

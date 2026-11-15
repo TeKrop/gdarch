@@ -1,0 +1,21 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/dependency-cycle
+---
+success: false
+exit_code: 1
+----- stdout -----
+a.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies
+    a.gd:2 -> b.gd (class-ref)
+    b.gd:2 -> a.gd (extends)
+game/board.gd: error[dependency-cycle] 3 files depend on each other through 4 dependencies
+    game/board.gd:4 -> game/pile.gd (class-ref)
+    game/pile.gd:2 -> game/board.gd (extends)
+    ... 2 more dependencies between 1 more file, see --format full
+2 errors, 0 warnings, 0 baselined in 7 files (0 unparsed, 0 unresolved)
+
+----- stderr -----
