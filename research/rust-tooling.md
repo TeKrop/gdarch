@@ -71,13 +71,13 @@ Clippy is the Rust linter. It ships with the toolchain (`cargo clippy`). Its lin
 | `cargo` | allow | Checks `Cargo.toml` metadata, mostly for publishing to crates.io. |
 | `restriction` | allow | Forbids parts of the language. "Should, _emphatically_, not be enabled as a whole. The contained lints may lint against perfectly reasonable code, may not have an alternative suggestion, and may contradict any other lints." Clippy warns if it sees `#![warn(clippy::restriction)]`. |
 
-`clippy::all` is not every lint. It is the five groups that are already on: correctness, suspicious, style, complexity and perf. Writing `all = "warn"` changes almost nothing. The `just` crate writes `all = "deny"` to turn those warnings into errors.
+`clippy::all` is not every lint. It is the five groups that are already on: correctness, suspicious, style, complexity and perf. Writing `all = "warn"` lowers `correctness` from deny to warn, which oxc does. The `just` crate writes `all = "deny"` to turn the warnings into errors instead. gdarch can leave `all` out and keep the defaults.
 
 So "max level" means: keep the default groups, turn on `pedantic`, then hand-pick from `restriction` and `nursery`. Some `restriction` lints contradict each other on purpose (oxc's comment notes `self_named_module_files` and `mod_module_files` are "mutually exclusive"), which is why the group cannot be enabled as a whole.
 
 ### How the reference projects set lints
 
-All of them put lints in the `[lints]` table of `Cargo.toml` (`[workspace.lints]` for workspaces), not in `#![warn(...)]` attributes in `main.rs`. Cargo supports this table since Rust 1.74. A group needs `priority = -1` (or lower) so that single-lint lines override it. Without it, cargo passes the group after the single lints and the group wins.
+All of them put lints in the `[lints]` table of `Cargo.toml` (`[workspace.lints]` for workspaces), not in `#![warn(...)]` attributes in `main.rs`. Cargo supports this table since Rust 1.74. A group needs `priority = -1` (or lower) so that single-lint lines override it. Cargo passes lower priorities first on the command line, and later flags win. Without a lower priority on the group, cargo does not guarantee the order, and the group can override the exceptions.
 
 ```toml
 [lints.clippy]
@@ -93,7 +93,43 @@ must_use_candidate = "allow"                   # then the exceptions
 | biome | none | Picks about 60 lints one by one from pedantic, restriction and nursery. `allow_attributes = "deny"`. | Opposite style from oxc. Pins each lint by name, with a link to the clippy version it was chosen from. |
 | just | `all`, `pedantic` (deny) | `arbitrary_source_item_ordering`, `undocumented_unsafe_blocks` | Every warning is an error from the manifest. |
 
-ruff, uv and oxc mostly allow the same pedantic lints: `must_use_candidate`, `missing_errors_doc`, `missing_panics_doc`, `module_name_repetitions`, `too_many_lines` and `similar_names`. The first three ask for doc sections and attributes that a binary does not need.
+Excerpts, verbatim from each `Cargo.toml`:
+
+```toml
+# ruff
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -2 }
+missing_errors_doc = "allow"
+must_use_candidate = "allow"
+print_stdout = "warn"
+dbg_macro = "warn"
+redundant_clone = "warn"
+```
+
+```toml
+# oxc
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+dbg_macro = "warn"
+allow_attributes = "warn"
+pedantic = { level = "warn", priority = -1 }
+nursery = { level = "warn", priority = -1 }
+missing_const_for_fn = "allow"
+cargo = { level = "warn", priority = -1 }
+multiple_crate_versions = "allow"
+```
+
+```toml
+# biome
+[workspace.lints.clippy]
+allow_attributes                  = "deny"
+cloned_instead_of_copied          = "warn"
+dbg_macro                         = "warn"
+needless_continue                 = "warn"
+unnested_or_patterns              = "warn"
+```
+
+ruff and uv allow the same pedantic lints, among them `must_use_candidate`, `missing_errors_doc`, `missing_panics_doc`, `module_name_repetitions`, `too_many_lines` and `similar_names`. oxc and just also allow `too_many_lines` and `similar_names`, and oxc allows `must_use_candidate`. The doc lints and `must_use_candidate` fire on every `pub` function. gdarch's library (decision [#20](https://github.com/TeKrop/gdarch/issues/20)) has no outside users, so those sections and attributes add little.
 
 Rust's own compiler lints go in `[lints.rust]`. ruff and uv warn on `unsafe_code` and `unreachable_pub`. oxc and biome pick several allowed-by-default rustc lints, such as `unit_bindings`.
 
@@ -118,7 +154,7 @@ unsafe_code = "forbid"
 
 [lints.clippy]
 pedantic = { level = "warn", priority = -1 }
-# pedantic lints ruff, uv and oxc all allow
+# pedantic lints ruff and uv allow
 must_use_candidate = "allow"
 missing_errors_doc = "allow"
 missing_panics_doc = "allow"
@@ -205,8 +241,8 @@ Cargo 1.100 also has dependency cooldowns. `registry.global-min-publish-age = "7
 | typos | Spell-checks code, comments and docs, with few false positives. Config in `_typos.toml` (`extend-exclude`, `extend-words`). Install with `cargo binstall typos-cli` or the `crate-ci/typos` GitHub Action. Latest 1.52.2 (2026-11-11). | uv (CI job), ruff (pre-commit hook) | Yes |
 | taplo | Formats and lints TOML files. Last release 0.10.0 on 2025-05-23, no release since. | none of the surveyed | No |
 | tombi | Formats and lints TOML, active (1.11.2 on 2026-11-10). biome runs `tombi format --check` in CI. | biome | Later, when TOML formatting matters |
-| `cargo doc` with `RUSTDOCFLAGS='-D warnings'` | Fails on broken doc links and bad doc comments. | oxc (`doc` recipe), biome | Yes, once rule docs come from doc comments (#18) |
-| zizmor, actionlint | Security and syntax checks for GitHub Actions workflows. | ruff, uv, oxc, biome | Belongs to the CI and release ticket |
+| `cargo doc` with `RUSTDOCFLAGS='-D warnings'` | Fails on broken doc links and bad doc comments. | oxc (`doc` recipe), biome (`documentation` recipe) | Yes, once rule docs come from doc comments (#18) |
+| zizmor, actionlint | Security and syntax checks for GitHub Actions workflows. | zizmor in ruff, uv, oxc, biome. actionlint in ruff. | Belongs to the CI and release ticket |
 | CodSpeed | Benchmark tracking in CI. | ruff, uv, oxc, biome | No |
 
 ## Installing the tools
