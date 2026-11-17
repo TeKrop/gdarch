@@ -134,15 +134,19 @@ pub(crate) struct Violation {
     /// inner file pair, from-file and to-file.
     #[expect(dead_code, reason = "the baseline reads keys (#66)")]
     pub(crate) key: Vec<(String, String)>,
+    /// A tangle's member files, sorted. Empty for any other violation.
+    pub(crate) members: Vec<String>,
+    /// Other places the violation points to. For a tangle, every dependency
+    /// inside it, sorted.
     pub(crate) related: Vec<Related>,
-    /// A last `concise` line, such as what a shown cycle leaves out.
-    pub(crate) tail: Option<String>,
 }
 
 #[derive(Debug)]
 pub(crate) struct Related {
     pub(crate) path: String,
     pub(crate) line: usize,
+    /// The file a related dependency points to.
+    pub(crate) to: Option<String>,
     pub(crate) note: String,
 }
 

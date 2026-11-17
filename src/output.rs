@@ -1,9 +1,11 @@
 //! Writes violations as text for people and tools.
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt;
 
-use crate::model::{Level, Violation};
+use crate::model::{Level, Related, Violation};
 
-/// `concise`: one line per violation, its related lines indented below.
+/// `concise`: one line per violation, its related lines indented below. A
+/// tangle shows one shortest cycle through `path` and counts the rest.
 pub(crate) fn concise(out: &mut impl fmt::Write, violations: &[Violation]) -> fmt::Result {
     for violation in violations {
         let level = match violation.level {
@@ -15,16 +17,107 @@ pub(crate) fn concise(out: &mut impl fmt::Write, violations: &[Violation]) -> fm
             write!(out, ":{line}:{}", violation.column.unwrap_or(1))?;
         }
         writeln!(out, ": {level}[{}] {}", violation.rule, violation.message)?;
-        for related in &violation.related {
-            writeln!(
-                out,
-                "    {}:{} {}",
-                related.path, related.line, related.note
-            )?;
-        }
-        if let Some(tail) = &violation.tail {
-            writeln!(out, "    {tail}")?;
+        if violation.members.is_empty() {
+            for related in &violation.related {
+                related_line(out, related)?;
+            }
+        } else {
+            tangle(out, violation)?;
         }
     }
     Ok(())
+}
+
+fn related_line(out: &mut impl fmt::Write, related: &Related) -> fmt::Result {
+    writeln!(
+        out,
+        "    {}:{} {}",
+        related.path, related.line, related.note
+    )
+}
+
+/// Each hop of one shortest cycle, at its first dependency in sort order,
+/// then a line counting the file pairs and files the cycle leaves out.
+fn tangle(out: &mut impl fmt::Write, violation: &Violation) -> fmt::Result {
+    let pairs: BTreeSet<(&str, &str)> = violation
+        .related
+        .iter()
+        .filter_map(|related| Some((related.path.as_str(), related.to.as_deref()?)))
+        .collect();
+    let cycle = shortest_cycle(&violation.path, &pairs);
+    for hop in cycle.windows(2) {
+        let first = violation
+            .related
+            .iter()
+            .find(|related| related.path == hop[0] && related.to.as_deref() == Some(hop[1]));
+        if let Some(related) = first {
+            related_line(out, related)?;
+        }
+    }
+    let hops = cycle.len().saturating_sub(1);
+    let more_pairs = pairs.len().saturating_sub(hops);
+    if more_pairs == 0 {
+        return Ok(());
+    }
+    let files = match violation.members.len().saturating_sub(hops) {
+        0 => "the same files".to_string(),
+        n => format!("{n} more {}", plural(n, "file", "files")),
+    };
+    writeln!(
+        out,
+        "    ... {more_pairs} more {} between {files}, see --format full",
+        plural(more_pairs, "dependency", "dependencies")
+    )
+}
+
+fn plural<'a>(count: usize, one: &'a str, many: &'a str) -> &'a str {
+    if count == 1 { one } else { many }
+}
+
+/// One shortest cycle from `start` back to it, as the files on it with
+/// `start` at both ends. Breadth-first over sorted successors, so ties go to
+/// the first path in sort order.
+fn shortest_cycle<'a>(start: &'a str, pairs: &BTreeSet<(&'a str, &'a str)>) -> Vec<&'a str> {
+    let mut parent: BTreeMap<&str, &str> = BTreeMap::new();
+    let mut queue = VecDeque::from([start]);
+    while let Some(file) = queue.pop_front() {
+        for &(_, to) in pairs
+            .range((file, "")..)
+            .take_while(|(from, _)| *from == file)
+        {
+            if to == start {
+                let mut cycle = vec![start, file];
+                while let Some(&previous) = parent.get(cycle[cycle.len() - 1]) {
+                    cycle.push(previous);
+                }
+                cycle.reverse();
+                return cycle;
+            }
+            if !parent.contains_key(to) {
+                parent.insert(to, file);
+                queue.push_back(to);
+            }
+        }
+    }
+    Vec::new()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shortest_cycle_takes_the_shortest_then_the_first_in_sort_order() {
+        let pairs = BTreeSet::from([
+            ("a", "b"),
+            ("a", "c"),
+            ("b", "d"),
+            ("c", "d"),
+            ("d", "a"),
+            ("b", "a"),
+        ]);
+        assert_eq!(shortest_cycle("a", &pairs), ["a", "b", "a"]);
+        let pairs = BTreeSet::from([("a", "c"), ("a", "b"), ("b", "d"), ("c", "d"), ("d", "a")]);
+        assert_eq!(shortest_cycle("a", &pairs), ["a", "b", "d", "a"]);
+    }
 }
