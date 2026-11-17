@@ -95,8 +95,8 @@ Facts:
 
 The parser is **gdsyntax**, pinned to an exact version. The `script` module is the only code that names gdsyntax. It produces `ScriptFacts`:
 
-- declarations: `class_name`, `extends`, inner classes, functions (`func`, `static func`), variables (`var`, `@export var`, `static var`), constants, enums, signals, each with line and whether it is public (no leading `_`);
-- references with file and line: type hints, `is`, `as`, `.new()`, static calls, constant uses, `preload` and `load` arguments, autoload-looking names, string literals that are complete `res://` or `uid://` paths;
+- declarations: `class_name`, inner classes, functions (`func`, `static func`), variables (`var`, `@export var`, `static var`), constants, enums, signals, each with line and whether it is public (no leading `_`);
+- references with file and line: the `extends` target, by path or class name (a reference, never a declaration), type hints, `is`, `as`, `.new()`, static calls, constant uses, `preload` and `load` arguments, autoload-looking names, string literals that are complete `res://` or `uid://` paths;
 - node accesses: every `$Path`, `%Name`, `get_node()`, `get_node_or_null()`, `has_node()`, `get_parent()`, `find_child()`, `find_children()`, `get_tree().root` and `/root/` path, with the receiver expression and the path as written;
 - signal connections and emits: `connect()` and `emit()` calls, `emit_signal()`, `connect` with a string first argument, and handler bodies that consist of one `emit`;
 - private member accesses `x._name` with the receiver;
@@ -132,6 +132,8 @@ The `project` module reads `[autoload]` (`Name="*res://x.gd"`, where `*` means g
 
 The `graph` module builds the class table, the uid-to-path table and the autoload table from the full fact set, then resolves every open reference. It looks up `uid` before `path`.
 
+Godot rejects two scripts that declare the same `class_name`. gdarch resolves the name to the first of them in path order and, from #48 on, warns with both paths.
+
 ### 4.1 Dependencies
 
 A **dependency** is one occurrence, with file, line, mechanism and confidence. Every occurrence is kept.
@@ -139,7 +141,7 @@ A **dependency** is one occurrence, with file, line, mechanism and confidence. E
 | Mechanism | From → to | Confidence |
 |---|---|---|
 | `extends` | script → parent script, by path or `class_name` | certain |
-| `class-ref` | script → script whose `class_name` appears in a type hint, `is`, `as`, `.new()`, static call or constant, after filtering shadowed names | certain |
+| `class-ref` | script → script whose `class_name` appears in a type hint or as a name that isn't called: `is`, `as`, `.new()`, a static call, a constant, or a value such as `foo(Board)` or `var t = Board`, after filtering shadowed names | certain |
 | `preload` / `load` | script → file at a literal path or `uid://` | certain |
 | `autoload` | script → the autoload's file | certain |
 | `attaches` | scene or resource → script in `script = ExtResource(...)` | certain |
@@ -149,6 +151,8 @@ A **dependency** is one occurrence, with file, line, mechanism and confidence. E
 | `node-path` | script → file at the resolved node | inferred |
 
 These make no dependency: a `load()` with a non-literal path, `add_child()`, group calls, method calls on untyped values, non-vertex files, and engine classes and singletons.
+
+A relative path resolves the way Godot resolves it. `load()` resolves it against `res://` at run time (`ResourceLoader::_validate_local_path`). `preload()` and `extends "..."` resolve it against the script's own folder at compile time (`GDScriptAnalyzer::reduce_preload` and `resolve_class_inheritance`). A `..` that climbs above the project root resolves to nothing.
 
 A dependency from a file to itself is dropped. The **scene factory drop**: a script's dependency on a scene whose root attaches that same script is dropped too, so the scene factory idiom makes no cycle.
 

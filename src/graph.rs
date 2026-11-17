@@ -8,6 +8,7 @@ use crate::model::{
 /// The analyzed project from every project file and the facts of its scripts.
 pub(crate) fn build(files: Vec<String>, scripts: &[ScriptFacts]) -> Project {
     // Godot rejects a duplicate class_name, so the first in path order wins.
+    // shortcut: a duplicate is silent, until #48 warns with both paths.
     let mut classes: BTreeMap<&str, &str> = BTreeMap::new();
     for script in scripts {
         for declaration in &script.declarations {
