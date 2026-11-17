@@ -2,40 +2,17 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::model::{
-    Confidence, DeclarationKind, Dependency, Mechanism, Project, ScriptFacts, Target,
+    Confidence, DeclarationKind, Dependency, Mechanism, Project, Reference, ScriptFacts, Target,
 };
 
 /// The analyzed project from every project file and the facts of its scripts.
 pub(crate) fn build(files: Vec<String>, scripts: &[ScriptFacts]) -> Project {
-    // Godot rejects a duplicate class_name, so the first in path order wins.
-    // shortcut: a duplicate is silent, until #48 warns with both paths.
-    let mut classes: BTreeMap<&str, &str> = BTreeMap::new();
-    for script in scripts {
-        for declaration in &script.declarations {
-            if declaration.kind == DeclarationKind::ClassName {
-                classes.entry(&declaration.name).or_insert(&script.path);
-            }
-        }
-    }
+    let classes = class_paths(scripts);
     let project_files: BTreeSet<&str> = files.iter().map(String::as_str).collect();
     let mut dependencies = Vec::new();
     for script in scripts {
         for reference in &script.references {
-            // shortcut: names and paths that resolve to no project file are
-            // dropped, until #48 counts them as unresolved.
-            let to = match &reference.target {
-                Target::Class(name) => classes.get(name.as_str()).map(|path| (*path).to_string()),
-                // Godot resolves a relative preload() against the script's
-                // folder, and a relative load() against res://.
-                Target::Path(path) => {
-                    let from = if reference.mechanism == Mechanism::Load {
-                        ""
-                    } else {
-                        &script.path
-                    };
-                    resolve_path(from, path).filter(|p| project_files.contains(p.as_str()))
-                }
-            };
+            let to = resolve(script, reference, &classes, &project_files);
             if let Some(to) = to.filter(|to| *to != script.path) {
                 dependencies.push(Dependency {
                     from: script.path.clone(),
@@ -53,6 +30,45 @@ pub(crate) fn build(files: Vec<String>, scripts: &[ScriptFacts]) -> Project {
         files,
         dependencies,
         tangles,
+    }
+}
+
+/// The path of the script that declares each `class_name`.
+fn class_paths(scripts: &[ScriptFacts]) -> BTreeMap<&str, &str> {
+    // Godot rejects a duplicate class_name, so the first in path order wins.
+    // shortcut: a duplicate is silent, until #48 warns with both paths.
+    let mut classes: BTreeMap<&str, &str> = BTreeMap::new();
+    for script in scripts {
+        for declaration in &script.declarations {
+            if declaration.kind == DeclarationKind::ClassName {
+                classes.entry(&declaration.name).or_insert(&script.path);
+            }
+        }
+    }
+    classes
+}
+
+/// The project file that `reference` in `script` points to.
+fn resolve(
+    script: &ScriptFacts,
+    reference: &Reference,
+    classes: &BTreeMap<&str, &str>,
+    project_files: &BTreeSet<&str>,
+) -> Option<String> {
+    // shortcut: names and paths that resolve to no project file are
+    // dropped, until #48 counts them as unresolved.
+    match &reference.target {
+        Target::Class(name) => classes.get(name.as_str()).map(|path| (*path).to_string()),
+        // Godot resolves a relative preload() against the script's
+        // folder, and a relative load() against res://.
+        Target::Path(path) => {
+            let from = if reference.mechanism == Mechanism::Load {
+                ""
+            } else {
+                &script.path
+            };
+            resolve_path(from, path).filter(|p| project_files.contains(p.as_str()))
+        }
     }
 }
 
@@ -121,59 +137,89 @@ fn tangles(files: &[String], dependencies: &[Dependency]) -> Vec<Vec<String>> {
 /// The strongly connected components of a graph given as successor lists.
 /// Iterative, so a long chain of files can't overflow the stack.
 fn components(successors: &[Vec<usize>]) -> Vec<Vec<usize>> {
-    let count = successors.len();
-    let mut order = vec![usize::MAX; count];
-    let mut low = vec![0; count];
-    let mut on_stack = vec![false; count];
-    let mut stack = Vec::new();
-    let mut next = 0;
-    let mut found = Vec::new();
-    for start in 0..count {
-        if order[start] != usize::MAX {
-            continue;
+    let mut tarjan = Tarjan {
+        successors,
+        order: vec![usize::MAX; successors.len()],
+        low: vec![0; successors.len()],
+        on_stack: vec![false; successors.len()],
+        stack: Vec::new(),
+        next: 0,
+        found: Vec::new(),
+    };
+    for start in 0..successors.len() {
+        if tarjan.order[start] == usize::MAX {
+            tarjan.visit(start);
         }
+    }
+    tarjan.found
+}
+
+/// The state of one run of Tarjan's algorithm. `order` is `usize::MAX` for a
+/// vertex not visited yet.
+struct Tarjan<'g> {
+    successors: &'g [Vec<usize>],
+    order: Vec<usize>,
+    low: Vec<usize>,
+    on_stack: Vec<bool>,
+    stack: Vec<usize>,
+    next: usize,
+    found: Vec<Vec<usize>>,
+}
+
+impl Tarjan<'_> {
+    /// Every vertex `start` reaches that no earlier call visited.
+    fn visit(&mut self, start: usize) {
         // Each frame is a vertex and how many of its successors it has visited.
         let mut frames = vec![(start, 0)];
-        order[start] = next;
-        low[start] = next;
-        next += 1;
-        stack.push(start);
-        on_stack[start] = true;
-        while let Some(&(vertex, visited)) = frames.last() {
-            if let Some(&successor) = successors[vertex].get(visited) {
-                if let Some(frame) = frames.last_mut() {
-                    frame.1 += 1;
-                }
-                if order[successor] == usize::MAX {
-                    order[successor] = next;
-                    low[successor] = next;
-                    next += 1;
-                    stack.push(successor);
-                    on_stack[successor] = true;
-                    frames.push((successor, 0));
-                } else if on_stack[successor] {
-                    low[vertex] = low[vertex].min(order[successor]);
-                }
+        self.enter(start);
+        while let Some((vertex, visited)) = frames.last_mut() {
+            let vertex = *vertex;
+            let Some(&successor) = self.successors[vertex].get(*visited) else {
+                frames.pop();
+                self.leave(vertex, frames.last().map(|&(parent, _)| parent));
                 continue;
-            }
-            frames.pop();
-            if let Some(&(parent, _)) = frames.last() {
-                low[parent] = low[parent].min(low[vertex]);
-            }
-            if low[vertex] == order[vertex] {
-                let mut component = Vec::new();
-                while let Some(member) = stack.pop() {
-                    on_stack[member] = false;
-                    component.push(member);
-                    if member == vertex {
-                        break;
-                    }
-                }
-                found.push(component);
+            };
+            *visited += 1;
+            if self.order[successor] == usize::MAX {
+                self.enter(successor);
+                frames.push((successor, 0));
+            } else if self.on_stack[successor] {
+                self.low[vertex] = self.low[vertex].min(self.order[successor]);
             }
         }
     }
-    found
+
+    fn enter(&mut self, vertex: usize) {
+        self.order[vertex] = self.next;
+        self.low[vertex] = self.next;
+        self.next += 1;
+        self.stack.push(vertex);
+        self.on_stack[vertex] = true;
+    }
+
+    /// Finishes `vertex` once all its successors are visited: hands its low
+    /// link to `parent`, and pops its component if `vertex` is the root.
+    fn leave(&mut self, vertex: usize, parent: Option<usize>) {
+        if let Some(parent) = parent {
+            self.low[parent] = self.low[parent].min(self.low[vertex]);
+        }
+        if self.low[vertex] == self.order[vertex] {
+            self.pop_component(vertex);
+        }
+    }
+
+    /// Pops the component whose first visited vertex is `root`.
+    fn pop_component(&mut self, root: usize) {
+        let mut component = Vec::new();
+        while let Some(member) = self.stack.pop() {
+            self.on_stack[member] = false;
+            component.push(member);
+            if member == root {
+                break;
+            }
+        }
+        self.found.push(component);
+    }
 }
 
 #[cfg(test)]
