@@ -4,6 +4,7 @@
     reason = "discover reads the project files"
 )]
 
+use std::io;
 use std::path::{Component, Path, PathBuf};
 
 use crate::model::{Error, SourceFile};
@@ -64,11 +65,7 @@ pub(crate) fn discover(root: &Path) -> Result<Vec<SourceFile>, Error> {
         .build();
     let mut files = Vec::new();
     for entry in walk {
-        let entry = entry.map_err(|error| Error::Io {
-            path: root.to_path_buf(),
-            // The whole ignore::Error, whose Display names the failing entry.
-            source: std::io::Error::other(error),
-        })?;
+        let entry = entry.map_err(|error| walk_error(root, error))?;
         let path = entry.path();
         let is_project_file = path
             .extension()
@@ -88,6 +85,43 @@ pub(crate) fn discover(root: &Path) -> Result<Vec<SourceFile>, Error> {
     // The walk sorts per folder, so `a/b.gd` and `a.gd` need a total sort.
     files.sort_by(|a, b| a.path.cmp(&b.path));
     Ok(files)
+}
+
+/// A walk error as an `Error::Io` on the entry that failed, or on `root` when
+/// the walk names none.
+fn walk_error(root: &Path, mut error: ignore::Error) -> Error {
+    let mut path = root.to_path_buf();
+    loop {
+        match error {
+            ignore::Error::WithDepth { err, .. } => error = *err,
+            ignore::Error::WithPath { path: failed, err } => {
+                path = failed;
+                error = *err;
+            }
+            ignore::Error::Io(source) => {
+                return Error::Io {
+                    path,
+                    source: os_error(source),
+                };
+            }
+            other => {
+                return Error::Io {
+                    path,
+                    source: io::Error::other(other),
+                };
+            }
+        }
+    }
+}
+
+/// The OS error under walkdir's wrapper, whose message repeats the path.
+fn os_error(error: io::Error) -> io::Error {
+    let code = error
+        .get_ref()
+        .and_then(|walkdir| walkdir.source())
+        .and_then(|inner| inner.downcast_ref::<io::Error>())
+        .and_then(io::Error::raw_os_error);
+    code.map_or(error, io::Error::from_raw_os_error)
 }
 
 /// `path` relative to `root`, joined with `/` on every OS.
@@ -118,6 +152,26 @@ mod tests {
         let files = discover(&fixture("facts")).unwrap();
         let paths: Vec<_> = files.iter().map(|file| file.path.as_str()).collect();
         insta::assert_debug_snapshot!(paths);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn discover_names_the_folder_it_cannot_read() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let root = std::env::temp_dir().join(format!("gdarch-walk-{}", std::process::id()));
+        let locked = root.join("locked");
+        std::fs::create_dir_all(&locked).unwrap();
+        std::fs::write(root.join("project.godot"), "").unwrap();
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let result = discover(&root);
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).unwrap();
+        std::fs::remove_dir_all(&root).unwrap();
+        let error = result.unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            format!("{}: Permission denied (os error 13)", locked.display())
+        );
     }
 
     #[test]
