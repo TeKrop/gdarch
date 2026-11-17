@@ -28,10 +28,10 @@ fn main() -> ExitCode {
         Command::Check { paths, config } => {
             let root = paths.first().cloned().unwrap_or_else(|| PathBuf::from("."));
             match gdarch::check(&root, config.as_deref(), &paths) {
-                Ok(report) => {
-                    // A closed stdout leaves nothing to report to.
-                    let _ = writeln!(io::stdout(), "{report}");
-                    if report.summary.errors > 0 {
+                Ok(outcome) => {
+                    // A closed stdout leaves nothing to write to.
+                    let _ = writeln!(io::stdout(), "{outcome}");
+                    if outcome.summary.errors > 0 {
                         ExitCode::FAILURE
                     } else {
                         ExitCode::SUCCESS

@@ -1,4 +1,4 @@
-//! Renders violations for people and tools.
+//! Writes violations as text for people and tools.
 use std::fmt;
 
 use crate::model::{Level, Violation};

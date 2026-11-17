@@ -6,25 +6,25 @@ use rayon::prelude::*;
 mod discover;
 mod graph;
 mod model;
-mod report;
+mod output;
 mod rules;
 mod script;
 
 /// What a run found. Its `Display` is the `concise` format.
 #[derive(Debug, Default)]
-pub struct Report {
+pub struct Outcome {
     pub summary: Summary,
     violations: Vec<model::Violation>,
 }
 
-impl fmt::Display for Report {
+impl fmt::Display for Outcome {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        report::concise(f, &self.violations)?;
+        output::concise(f, &self.violations)?;
         write!(f, "{}", self.summary)
     }
 }
 
-/// The counts on the last line of a text report.
+/// The counts on the last line of the text output.
 #[derive(Debug, Default)]
 pub struct Summary {
     pub errors: usize,
@@ -105,7 +105,7 @@ impl std::error::Error for Error {
 
 /// Checks the project that holds `root`, reporting only what lies inside
 /// `focus`. Every focus path must belong to that project.
-pub fn check(root: &Path, _config: Option<&Path>, focus: &[PathBuf]) -> Result<Report, Error> {
+pub fn check(root: &Path, _config: Option<&Path>, focus: &[PathBuf]) -> Result<Outcome, Error> {
     let paths: Vec<PathBuf> = std::iter::once(root.to_path_buf())
         .chain(focus.iter().cloned())
         .collect();
@@ -141,7 +141,7 @@ pub fn check(root: &Path, _config: Option<&Path>, focus: &[PathBuf]) -> Result<R
         files: project.files.len(),
         ..Summary::default()
     };
-    Ok(Report {
+    Ok(Outcome {
         summary,
         violations,
     })

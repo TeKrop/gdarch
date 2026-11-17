@@ -662,7 +662,7 @@ Accepted cost: moving or renaming a file churns its entries.
 
 ### 10.1 Formats
 
-`--format concise|full|json|github`, default `concise`. The report goes to stdout. Parse warnings, config warnings and config errors go to stderr.
+`--format concise|full|json|github`, default `concise`. The output goes to stdout. Parse warnings, config warnings and config errors go to stderr.
 
 - **`concise`:** one line per violation, `path:line:col: error[rule-id] message`, with `related` entries on indented lines below. A violation with no line prints `path: error[rule-id] message`. Text formats print `error` and `warning`.
 - **`full`:** rustc-style snippets with carets, rendered with `annotate-snippets`. A violation with no line prints its concise lines, then every inner dependency (see 5.3).
@@ -761,12 +761,12 @@ One Cargo package with two crates: a library (`src/lib.rs`) that does all the wo
 | `rules` | the `Rule` trait, `declare_rule!`, the registry, one file per built-in, `forbid.rs` |
 | `suppress` | inline allows and per-rule `exclude` |
 | `baseline` | reading, matching and writing the baseline |
-| `report` | the `Format` enum and one module per format |
+| `output` | the `Format` enum and one module per format |
 
 - Every module imports only `model`, except `rules`, which also imports `config` for rule settings. Stages never import each other. `lib.rs` passes each stage's output to the next.
 - The library's `pub` interface is four functions: `check`, `update_baseline`, `init_config` and `rule_docs`, plus the types they take and return. `main.rs` and the integration tests in `tests/` call the same four.
 - `update_baseline(root, config, add: bool) -> Result<BaselineChange, Error>`.
-- The library returns one hand-written `Error` enum (config error with file and position, I/O error). `main.rs` maps it to exit 2, and a report with an `error`-level violation or a stale entry to exit 1. No `anyhow`, no `thiserror`.
+- The library returns one hand-written `Error` enum (config error with file and position, I/O error). `main.rs` maps it to exit 2, and an outcome with an `error`-level violation or a stale entry to exit 1. No `anyhow`, no `thiserror`.
 - No repositories, per-layer DTOs, interactors or DI container.
 
 ### 12.3 Rules
@@ -797,7 +797,7 @@ pub(crate) trait Rule {
 
 ### 12.5 Output
 
-A closed `Format` enum (`Concise`, `Full`, `Json`, `Github`), one `match` in `report::write(report, format, out)`, and one module per format. Reporters write to the writer they're given, never with `print!`.
+A closed `Format` enum (`Concise`, `Full`, `Json`, `Github`), one `match` in `output::write(outcome, format, out)`, and one module per format. Reporters write to the writer they're given, never with `print!`.
 
 ### 12.6 Speed, determinism and cache readiness
 
@@ -866,7 +866,7 @@ cognitive_complexity = "warn"
 Why the non-obvious ones are there:
 
 - `cargo` is on from day one because gdarch publishes to crates.io at v1.
-- `unwrap_used`, `expect_used` and `panic`: a panic on a user's broken file is a bug, not a report.
+- `unwrap_used`, `expect_used` and `panic`: a panic on a user's broken file is a bug, not a violation.
 - `print_stdout` and `print_stderr` send all output through the reporter's writer. `exit` leaves `main.rs` as the only place that sets the exit code, with one `#[expect(clippy::exit, reason = "...")]`.
 - `allow_attributes` and `allow_attributes_without_reason`: every suppression in gdarch's Rust code is an `#[expect]` with a reason, and a stale one gets reported.
 - `unreachable_pub`: internals are `pub(crate)`, so only the four functions and their types are `pub`.
@@ -1124,13 +1124,13 @@ The day v1 ships:
 
 ## 17. Build order
 
-1. Package skeleton, `model`, and a `check` that returns an empty report. Toolchain files, lint table, `clippy.toml`, `deny.toml`, justfile and dev tool table.
+1. Package skeleton, `model`, and a `check` that returns an empty outcome. Toolchain files, lint table, `clippy.toml`, `deny.toml`, justfile and dev tool table.
 2. `strata.toml` and the `arch` recipe.
 3. `discover`, `script`, `scene` and `project`, with facts snapshot-tested on a fixture.
 4. `graph`: resolution, dependencies, unresolved counts, tangles.
 5. `rules/mod.rs` with the trait, `declare_rule!`, the registry and its tests, then `dependency-cycle`.
 6. `config`: the file, presets, merge order, errors and warnings.
-7. `report` with the four formats, and exit codes in `main.rs`.
+7. `output` with the four formats, and exit codes in `main.rs`.
 8. The remaining built-ins by the checklist in 12.4, then `forbid.rs`.
 9. `suppress`.
 10. `baseline`: add `key` to `Violation`, read and write the file, match after suppressions, report `key`, `baselined` and `stale`, then `update_baseline` and `gdarch baseline [--add]`.
