@@ -751,7 +751,7 @@ One Cargo package with two crates: a library (`src/lib.rs`) that does all the wo
 
 | Module | Holds |
 |---|---|
-| `model` | every fact type (`ScriptFacts`, `SceneFacts`, `Project`, `Violation` with `key`, dependencies, signal flows, node accesses). Imports nothing from the crate. |
+| `model` | every fact type (`ScriptFacts`, `SceneFacts`, `Project`, `Violation` with `key`, dependencies, signal flows, node accesses), and the library's `Error`, which `lib.rs` re-exports. Imports nothing from the crate. |
 | `discover` | the walk, `.gdignore`, top-level `exclude`, reading each file's bytes once |
 | `script` | the gdsyntax adapter and per-file scopes |
 | `scene` | the `.tscn` and `.tres` reader |
@@ -766,7 +766,7 @@ One Cargo package with two crates: a library (`src/lib.rs`) that does all the wo
 - Every module imports only `model`, except `rules`, which also imports `config` for rule settings. Stages never import each other. `lib.rs` passes each stage's output to the next.
 - The library's `pub` interface is four functions: `check`, `update_baseline`, `init_config` and `rule_docs`, plus the types they take and return. `main.rs` and the integration tests in `tests/` call the same four.
 - `update_baseline(root, config, add: bool) -> Result<BaselineChange, Error>`.
-- The library returns one hand-written `Error` enum (config error with file and position, I/O error). `main.rs` maps it to exit 2, and an outcome with an `error`-level violation or a stale entry to exit 1. No `anyhow`, no `thiserror`.
+- The library returns one hand-written `Error` enum: a config error with file and position, an I/O error, and a path error for a command-line path that locates no single project (missing, outside any project, or in a second project). It lives in `model`, so a stage that fails imports only `model`. `main.rs` maps it to exit 2, and an outcome with an `error`-level violation or a stale entry to exit 1. No `anyhow`, no `thiserror`.
 - No repositories, per-layer DTOs, interactors or DI container.
 
 ### 12.3 Rules

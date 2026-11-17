@@ -6,8 +6,7 @@
 
 use std::path::{Component, Path, PathBuf};
 
-use crate::Error;
-use crate::model::SourceFile;
+use crate::model::{Error, SourceFile};
 
 /// The folder holding `project.godot`, searched upward from each path.
 /// Every path must exist and belong to the same project.

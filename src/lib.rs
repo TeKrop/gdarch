@@ -10,6 +10,8 @@ mod output;
 mod rules;
 mod script;
 
+pub use model::Error;
+
 /// What a run found. Its `Display` is the `concise` format.
 #[derive(Debug, Default)]
 pub struct Outcome {
@@ -58,49 +60,6 @@ impl fmt::Display for Summary {
 pub struct BaselineChange {
     pub added: usize,
     pub removed: usize,
-}
-
-/// Every failure the library returns. `main.rs` maps each one to exit 2.
-#[derive(Debug)]
-pub enum Error {
-    Config {
-        file: PathBuf,
-        line: usize,
-        column: usize,
-        message: String,
-    },
-    Io {
-        path: PathBuf,
-        source: std::io::Error,
-    },
-    /// A command-line path that locates no single project.
-    Path { path: PathBuf, message: String },
-}
-
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Config {
-                file,
-                line,
-                column,
-                message,
-            } => {
-                write!(f, "{}:{line}:{column}: {message}", file.display())
-            }
-            Self::Io { path, source } => write!(f, "{}: {source}", path.display()),
-            Self::Path { path, message } => write!(f, "{} {message}", path.display()),
-        }
-    }
-}
-
-impl std::error::Error for Error {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Config { .. } | Self::Path { .. } => None,
-            Self::Io { source, .. } => Some(source),
-        }
-    }
 }
 
 /// Checks the project that holds `root`, reporting only what lies inside
