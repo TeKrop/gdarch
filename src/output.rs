@@ -71,7 +71,7 @@ fn tangle(out: &mut impl fmt::Write, violation: &Violation) -> fmt::Result {
     )
 }
 
-fn plural<'a>(count: usize, one: &'a str, many: &'a str) -> &'a str {
+const fn plural<'a>(count: usize, one: &'a str, many: &'a str) -> &'a str {
     if count == 1 { one } else { many }
 }
 
@@ -87,12 +87,7 @@ fn shortest_cycle<'a>(start: &'a str, pairs: &BTreeSet<(&'a str, &'a str)>) -> V
             .take_while(|(from, _)| *from == file)
         {
             if to == start {
-                let mut cycle = vec![start, file];
-                while let Some(&previous) = parent.get(cycle[cycle.len() - 1]) {
-                    cycle.push(previous);
-                }
-                cycle.reverse();
-                return cycle;
+                return trace_back(start, file, &parent);
             }
             if !parent.contains_key(to) {
                 parent.insert(to, file);
@@ -101,6 +96,16 @@ fn shortest_cycle<'a>(start: &'a str, pairs: &BTreeSet<(&'a str, &'a str)>) -> V
         }
     }
     Vec::new()
+}
+
+/// The cycle that closes at `last`, read back through `parent` to `start`.
+fn trace_back<'a>(start: &'a str, last: &'a str, parent: &BTreeMap<&str, &'a str>) -> Vec<&'a str> {
+    let mut cycle = vec![start, last];
+    while let Some(&previous) = parent.get(cycle[cycle.len() - 1]) {
+        cycle.push(previous);
+    }
+    cycle.reverse();
+    cycle
 }
 
 #[cfg(test)]

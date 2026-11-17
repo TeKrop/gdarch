@@ -153,6 +153,10 @@ pub fn update_baseline(
 /// # Errors
 ///
 /// When `root` is in no project, or the file can't be written.
+#[expect(
+    clippy::missing_const_for_fn,
+    reason = "a stub until it does I/O, and dropping const later would break callers"
+)]
 pub fn init_config(_root: &Path) -> Result<(), Error> {
     Ok(())
 }
@@ -162,6 +166,10 @@ pub fn init_config(_root: &Path) -> Result<(), Error> {
 /// # Errors
 ///
 /// When `id` names no built-in rule.
+#[expect(
+    clippy::missing_const_for_fn,
+    reason = "a stub until it does I/O, and dropping const later would break callers"
+)]
 pub fn rule_docs(_id: Option<&str>) -> Result<String, Error> {
     Ok(String::new())
 }

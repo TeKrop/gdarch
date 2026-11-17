@@ -91,77 +91,93 @@ fn is_export(annotation: &ast::Annotation) -> bool {
 /// `extends`, class names that no enclosing scope declares, and
 /// `preload`/`load` with a literal path.
 fn references(tree: &SyntaxTree, out: &mut Vec<Reference>) {
-    let mut push = |mechanism, target, token: &SyntaxToken| {
-        out.push(Reference {
-            mechanism,
-            target,
-            line: line(tree, token),
-        });
-    };
     // One set of declared names per enclosing class or function.
     let mut scopes: Vec<HashSet<String>> = Vec::new();
-    let shadowed = |scopes: &[HashSet<String>], name: &str| scopes.iter().any(|s| s.contains(name));
     for event in tree.root().preorder() {
-        let node = match event {
-            WalkEvent::Enter(node) => node,
+        match event {
+            WalkEvent::Enter(node) => {
+                if is_scope(&node) {
+                    scopes.push(scope_names(&node));
+                }
+                if let Some((mechanism, target, token)) = reference(&node, &scopes) {
+                    out.push(Reference {
+                        mechanism,
+                        target,
+                        line: line(tree, &token),
+                    });
+                }
+            }
             WalkEvent::Leave(node) => {
                 if is_scope(&node) {
                     scopes.pop();
                 }
-                continue;
-            }
-        };
-        if is_scope(&node) {
-            scopes.push(scope_names(&node));
-        }
-        if let Some(extends) = ast::Extends::cast(node.clone()) {
-            if let Some(path) = extends.path() {
-                if let Some(value) = gdsyntax::literal::string_value(path.text()) {
-                    push(Mechanism::Extends, Target::Path(value), &path);
-                }
-            } else if let Some(name) = extends.names().next() {
-                push(
-                    Mechanism::Extends,
-                    Target::Class(name.text().to_string()),
-                    &name,
-                );
-            }
-        } else if let Some(name) = ast::Type::cast(node.clone()).and_then(|t| t.names().next()) {
-            if name.kind() != SyntaxKind::VOID_KW && !shadowed(&scopes, name.text()) {
-                push(
-                    Mechanism::ClassRef,
-                    Target::Class(name.text().to_string()),
-                    &name,
-                );
-            }
-        } else if let Some(name) = ast::NameRef::cast(node.clone()).and_then(|n| n.name()) {
-            // A called name is a function: GDScript never calls a class.
-            let called = node.parent().is_some_and(|p| p.kind() == SyntaxKind::CALL)
-                && node.prev_sibling().is_none();
-            if !called && !shadowed(&scopes, name.text()) {
-                push(
-                    Mechanism::ClassRef,
-                    Target::Class(name.text().to_string()),
-                    &name,
-                );
-            }
-        } else if let Some(preload) = ast::PreloadExpr::cast(node.clone()) {
-            if let Some((path, token)) = preload.path().as_ref().and_then(string_literal) {
-                push(Mechanism::Preload, Target::Path(path), &token);
-            }
-        } else if let Some(call) = ast::CallExpr::cast(node) {
-            let callee = call.callee().and_then(|callee| match callee {
-                ast::Expr::Name(name) => name.name(),
-                _ => None,
-            });
-            let is_load = callee.is_some_and(|c| c.text() == "load" && !shadowed(&scopes, "load"));
-            // shortcut: a non-literal load() is skipped, until #48 counts it as unresolved.
-            let literal = call.arguments().next().as_ref().and_then(string_literal);
-            if let (true, Some((path, token))) = (is_load, literal) {
-                push(Mechanism::Load, Target::Path(path), &token);
             }
         }
     }
+}
+
+/// The reference `node` makes, with the token whose line it reports.
+fn reference(
+    node: &SyntaxNode,
+    scopes: &[HashSet<String>],
+) -> Option<(Mechanism, Target, SyntaxToken)> {
+    if let Some(extends) = ast::Extends::cast(node.clone()) {
+        return extends_reference(&extends);
+    }
+    if let Some(name) = ast::Type::cast(node.clone()).and_then(|t| t.names().next()) {
+        let named = name.kind() != SyntaxKind::VOID_KW && !shadowed(scopes, name.text());
+        return named.then(|| class_reference(name));
+    }
+    if let Some(name) = ast::NameRef::cast(node.clone()).and_then(|n| n.name()) {
+        // A called name is a function: GDScript never calls a class.
+        let called = node.parent().is_some_and(|p| p.kind() == SyntaxKind::CALL)
+            && node.prev_sibling().is_none();
+        return (!called && !shadowed(scopes, name.text())).then(|| class_reference(name));
+    }
+    if let Some(preload) = ast::PreloadExpr::cast(node.clone()) {
+        let (path, token) = preload.path().as_ref().and_then(string_literal)?;
+        return Some((Mechanism::Preload, Target::Path(path), token));
+    }
+    ast::CallExpr::cast(node.clone()).and_then(|call| load_reference(&call, scopes))
+}
+
+fn extends_reference(extends: &ast::Extends) -> Option<(Mechanism, Target, SyntaxToken)> {
+    if let Some(path) = extends.path() {
+        let value = gdsyntax::literal::string_value(path.text())?;
+        return Some((Mechanism::Extends, Target::Path(value), path));
+    }
+    extends.names().next().map(|name| {
+        let class = Target::Class(name.text().to_string());
+        (Mechanism::Extends, class, name)
+    })
+}
+
+fn class_reference(name: SyntaxToken) -> (Mechanism, Target, SyntaxToken) {
+    (
+        Mechanism::ClassRef,
+        Target::Class(name.text().to_string()),
+        name,
+    )
+}
+
+fn load_reference(
+    call: &ast::CallExpr,
+    scopes: &[HashSet<String>],
+) -> Option<(Mechanism, Target, SyntaxToken)> {
+    let callee = call.callee().and_then(|callee| match callee {
+        ast::Expr::Name(name) => name.name(),
+        _ => None,
+    })?;
+    if callee.text() != "load" || shadowed(scopes, "load") {
+        return None;
+    }
+    // shortcut: a non-literal load() is skipped, until #48 counts it as unresolved.
+    let (path, token) = call.arguments().next().as_ref().and_then(string_literal)?;
+    Some((Mechanism::Load, Target::Path(path), token))
+}
+
+fn shadowed(scopes: &[HashSet<String>], name: &str) -> bool {
+    scopes.iter().any(|s| s.contains(name))
 }
 
 fn string_literal(expr: &ast::Expr) -> Option<(String, SyntaxToken)> {
