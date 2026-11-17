@@ -51,6 +51,7 @@ undocumented_unsafe_blocks = "warn"
 multiple_unsafe_ops_per_block = "warn"
 fn_params_excessive_bools = "warn"
 struct_excessive_bools = "warn"
+missing_const_for_fn = "warn"
 clone_on_ref_ptr = "warn"
 redundant_clone = "warn"
 rc_buffer = "warn"
@@ -83,3 +84,4 @@ cargo-deny = { version = "0.20.2", locked = true }
 typos-cli = { version = "1.52.2", bins = ["typos"], locked = true }
 cargo-strata = { version = "0.4.0", locked = true }
 hyperfine = { version = "2.0.0", locked = true }
+rust-code-analysis-cli = { version = "0.0.25", locked = true }

@@ -866,6 +866,7 @@ undocumented_unsafe_blocks = "warn"
 multiple_unsafe_ops_per_block = "warn"
 fn_params_excessive_bools = "warn"
 struct_excessive_bools = "warn"
+missing_const_for_fn = "warn"
 clone_on_ref_ptr = "warn"
 redundant_clone = "warn"
 rc_buffer = "warn"
@@ -903,14 +904,17 @@ Why the non-obvious ones are there:
 - `unreachable_pub`: internals are `pub(crate)`, so only the four functions and their types are `pub`.
 - `self_named_module_files` keeps the `src/rules/mod.rs` layout.
 - `iter_over_hash_type`: `HashMap` order would make snapshots flaky.
+- `cognitive_complexity` and `missing_const_for_fn` are the two `nursery` lints gdarch turns on. Clippy's `cognitive_complexity` counts branches without weighting nesting, so it works as a cyclomatic check, and `just complexity` measures the nesting-weighted score (13.9).
 - `module_name_repetitions` is allowed as the skill lists it, though clippy moved it to `restriction` in 1.84 and it would be off anyway.
 
-Skipped: `indexing_slicing`, `string_slice`, `redundant_pub_crate`, the whole `nursery` and `restriction` groups, `arithmetic_side_effects`, `error_impl_error`, `dead_code_pub_in_binary`, `mod_module_files`.
+Skipped: `indexing_slicing`, `string_slice`, `redundant_pub_crate` (it asks for the opposite of `unreachable_pub`), the rest of the `nursery` group, the `restriction` group, `arithmetic_side_effects`, `error_impl_error`, `dead_code_pub_in_binary`, `mod_module_files`.
 
 
 ### 13.4 `clippy.toml`
 
 ```toml
+cognitive-complexity-threshold = 15
+excessive-nesting-threshold = 4
 max-fn-params-bools = 0
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
@@ -927,7 +931,7 @@ disallowed-methods = [
 ]
 ```
 
-All thresholds stay at their defaults (`cognitive-complexity-threshold` 25, `too-many-arguments-threshold` 7, `type-complexity-threshold` 250). `excessive-nesting-threshold` stays unset. `allow-one-letter-params-in-short-closures` is not a real setting, and clippy refuses to run with it.
+`cognitive-complexity-threshold` is 15, the same limit as `just complexity`. `excessive-nesting-threshold` is 4, and it counts an `impl` block as a level. The other thresholds stay at their defaults (`too-many-arguments-threshold` 7, `type-complexity-threshold` 250). `allow-one-letter-params-in-short-closures` is not a real setting, and clippy refuses to run with it.
 
 ### 13.5 Formatting
 
@@ -989,9 +993,12 @@ cargo-deny = { version = "0.20.2", locked = true }
 typos-cli = { version = "1.52.2", bins = ["typos"], locked = true }
 cargo-strata = { version = "0.4.0", locked = true }
 hyperfine = { version = "<pin at implementation>", locked = true }
+rust-code-analysis-cli = { version = "0.0.25", locked = true }
 ```
 
-With `cargo-binstall` in the table, cargo-run-bin downloads prebuilt binaries. This table is the only list of tool versions, and CI runs `cargo bin --install` from it. Only `just` and `cargo-run-bin` are installed globally.
+With `cargo-binstall` in the table, cargo-run-bin downloads prebuilt binaries. This table is the only list of tool versions, and CI runs `cargo bin --install` from it. Only `just`, `cargo-run-bin` and `jq` are installed globally. `jq` is used only by `just complexity`, and the `ubuntu-24.04` runner ships it.
+
+rust-code-analysis-cli has no prebuilt binary for cargo-binstall, so it builds from source: 26 seconds on a 12-core machine, 3 minutes 20 seconds of CPU time, so longer on a small CI runner with a cold `.bin/` cache. Its last release is from January 2023. On syntax it can't parse, it either drops the whole file, which fails the file count in `just complexity`, or keeps the file and leaves out the functions it couldn't read, which nothing catches. If that starts happening, the fallback is to drop the recipe and keep clippy's `cognitive_complexity` and `excessive_nesting`.
 
 Added later, each when its trigger shows up: cargo-nextest when tests get slow, cargo-llvm-cov and a `coverage` recipe when someone wants a number (it needs `llvm-tools-preview`), cargo-shear for unused dev-dependencies, tombi when TOML formatting matters. Skipped: cargo-audit, cargo-machete, taplo.
 
@@ -1008,6 +1015,7 @@ Every recipe has a full-sentence comment above it. `check` is what CI runs, and 
 | `format` | `cargo fmt --all` |
 | `fix` | `cargo clippy --fix --allow-dirty --allow-staged --all-targets --all-features --locked`, then `cargo fmt --all` |
 | `lint` | `CARGO_BUILD_WARNINGS=deny cargo clippy --all-targets --all-features --locked` |
+| `complexity` | `cargo bin rust-code-analysis-cli -m -O json -p src`, then `jq` fails on any named function whose `cognitive.sum` is over 15, and on any file missing from the report. A function's score includes its closures and inner functions. |
 | `arch` | `cargo bin cargo-strata check` |
 | `doc` | `CARGO_BUILD_WARNINGS=deny cargo doc --no-deps --locked` |
 | `test *args` | `cargo fetch --locked`, then `cargo bin cargo-insta test --unreferenced reject {{ args }}`. cargo-insta has no `--locked`, so `cargo fetch` checks the lockfile first. |
@@ -1020,7 +1028,7 @@ Every recipe has a full-sentence comment above it. `check` is what CI runs, and 
 | `site-links` | `cargo bin mdbook build docs`, then `cargo bin lychee --no-progress docs/book` |
 | `site-serve` | `cargo bin mdbook serve docs --open` |
 | `bench` | builds the release binary, then hyperfine on material-maker and Pixelorama at pinned commits |
-| `check` | `cargo fmt --all --check`, then `just lint`, `arch`, `doc`, `test --check` (writes no `.snap.new` files), `typos`, `deps`, `package`, `site` |
+| `check` | `cargo fmt --all --check`, then `just lint`, `complexity`, `arch`, `doc`, `test --check` (writes no `.snap.new` files), `typos`, `deps`, `package`, `site` |
 
 No aliases, no `watch` and no `new-rule` scaffold.
 

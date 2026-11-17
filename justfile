@@ -27,6 +27,19 @@ fix:
 lint:
     CARGO_BUILD_WARNINGS=deny cargo clippy --all-targets --all-features --locked
 
+# Fail on any function in src/ whose cognitive complexity is over 15.
+# rust-code-analysis exits 0 even when it can't parse a file. It may drop the file,
+# which the file count catches, or keep it with functions missing, which nothing catches.
+complexity:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    report=$(cargo bin rust-code-analysis-cli -m -O json -p src)
+    files=$(find src -name '*.rs' | wc -l)
+    scored=$(jq -s length <<<"$report")
+    [ "$files" -eq "$scored" ] || { echo "rust-code-analysis could not parse $((files - scored)) file(s)"; exit 1; }
+    over=$(jq -r '. as $f | .. | objects | select(.kind? == "function" and .name != "<anonymous>" and .metrics.cognitive.sum > 15) | "\($f.name):\(.start_line): \(.name) has cognitive complexity \(.metrics.cognitive.sum) (max 15)"' <<<"$report")
+    [ -z "$over" ] || { echo "$over"; exit 1; }
+
 # Check that each module names only the modules strata.toml allows.
 arch:
     cargo bin cargo-strata check
@@ -84,6 +97,7 @@ bench:
 check:
     cargo fmt --all --check
     just lint
+    just complexity
     just arch
     just doc
     just test --check
