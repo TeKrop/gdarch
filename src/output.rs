@@ -63,6 +63,7 @@ fn tangle(out: &mut impl fmt::Write, violation: &Violation) -> fmt::Result {
         0 => "the same files".to_string(),
         n => format!("{n} more {}", plural(n, "file", "files")),
     };
+    // shortcut: the hint names a flag that doesn't exist yet, until #49 adds --format.
     writeln!(
         out,
         "    ... {more_pairs} more {} between {files}, see --format full",

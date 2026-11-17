@@ -7,42 +7,42 @@
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
-use crate::model::{Error, SourceFile};
+use crate::model::{Error, PathProblem, SourceFile};
 
-/// The folder holding `project.godot`, searched upward from each path.
-/// Every path must exist and belong to the same project.
-pub(crate) fn find_root(paths: &[PathBuf]) -> Result<PathBuf, Error> {
-    let mut root: Option<PathBuf> = None;
-    for path in paths {
-        let path_error = |message: String| Error::Path {
-            path: path.clone(),
-            message,
+/// The folder holding `project.godot`, searched upward from `root` and each
+/// focus path. Every path must exist and belong to the same project.
+pub(crate) fn find_root(root: &Path, focus: &[PathBuf]) -> Result<PathBuf, Error> {
+    let mut found_root: Option<PathBuf> = None;
+    for path in std::iter::once(root).chain(focus.iter().map(PathBuf::as_path)) {
+        let path_error = |problem: PathProblem| Error::Path {
+            path: path.to_path_buf(),
+            problem,
         };
         if !path.exists() {
-            return Err(path_error("does not exist".into()));
+            return Err(path_error(PathProblem::Missing));
         }
         let absolute = path.canonicalize().map_err(|source| Error::Io {
-            path: path.clone(),
+            path: path.to_path_buf(),
             source,
         })?;
         let found = absolute
             .ancestors()
             .find(|folder| folder.join("project.godot").is_file())
-            .ok_or_else(|| path_error("is in no folder with a project.godot".into()))?;
-        match &root {
+            .ok_or_else(|| path_error(PathProblem::NoProject))?;
+        match &found_root {
             Some(first) if first != found => {
-                return Err(path_error(format!(
-                    "belongs to a different project than {}",
-                    paths[0].display()
-                )));
+                return Err(path_error(PathProblem::OtherProject {
+                    first: root.to_path_buf(),
+                }));
             }
             Some(_) => {}
-            None => root = Some(found.to_path_buf()),
+            None => found_root = Some(found.to_path_buf()),
         }
     }
-    root.ok_or_else(|| Error::Path {
-        path: PathBuf::from("."),
-        message: "no path given".into(),
+    // The loop always runs for `root`, so this only fails if that changes.
+    found_root.ok_or_else(|| Error::Path {
+        path: root.to_path_buf(),
+        problem: PathProblem::NoProject,
     })
 }
 
@@ -52,9 +52,12 @@ pub(crate) fn discover(root: &Path) -> Result<Vec<SourceFile>, Error> {
     let walk = ignore::WalkBuilder::new(root)
         // Only Godot's own skips apply, never .gitignore files.
         .standard_filters(false)
-        .hidden(true)
         .sort_by_file_name(Ord::cmp)
         .filter_entry(|entry| {
+            // By name, not ignore's hidden filter, which also skips Windows hidden-attribute files.
+            if entry.depth() > 0 && entry.file_name().as_encoded_bytes().starts_with(b".") {
+                return false;
+            }
             let is_dir = entry.file_type().is_some_and(|kind| kind.is_dir());
             // The .gdignore file is never read: Godot ignores its contents.
             !is_dir
@@ -176,13 +179,22 @@ mod tests {
 
     #[test]
     fn find_root_searches_upward() {
-        let root = find_root(&[fixture("facts/weapons")]).unwrap();
+        let root = find_root(&fixture("facts/weapons"), &[]).unwrap();
         assert_eq!(root, fixture("facts").canonicalize().unwrap());
     }
 
     #[test]
     fn find_root_rejects_paths_in_two_projects() {
-        let error = find_root(&[fixture("facts"), fixture("minimal")]).unwrap_err();
-        assert!(error.to_string().contains("belongs to a different project"));
+        let error = find_root(&fixture("facts"), &[fixture("minimal")]).unwrap_err();
+        assert!(
+            matches!(
+                error,
+                Error::Path {
+                    problem: PathProblem::OtherProject { .. },
+                    ..
+                }
+            ),
+            "{error}"
+        );
     }
 }

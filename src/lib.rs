@@ -13,7 +13,7 @@ mod output;
 mod rules;
 mod script;
 
-pub use model::Error;
+pub use model::{Error, PathProblem};
 
 /// What a run found. Its `Display` is the `concise` format.
 #[derive(Debug, Default)]
@@ -31,7 +31,8 @@ impl fmt::Display for Outcome {
 }
 
 /// The counts on the last line of the text output.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Summary {
     /// Reported violations at `error` level.
     pub errors: usize,
@@ -66,7 +67,8 @@ impl fmt::Display for Summary {
 }
 
 /// How `update_baseline` changed the baseline file.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct BaselineChange {
     /// Entries written that the file didn't hold before.
     pub added: usize,
@@ -92,12 +94,9 @@ pub enum BaselineUpdate {
 /// [`Error::Path`] when a path is missing, lies outside any project or in a
 /// second one, and [`Error::Io`] when a project file can't be read.
 pub fn check(root: &Path, _config: Option<&Path>, focus: &[PathBuf]) -> Result<Outcome, Error> {
-    let paths: Vec<PathBuf> = std::iter::once(root.to_path_buf())
-        .chain(focus.iter().cloned())
-        .collect();
     // shortcut: config is ignored, until #46 reads gdarch.toml.
     // shortcut: focus only locates the project, until #52 reports only what touches it.
-    let root = discover::find_root(&paths)?;
+    let root = discover::find_root(root, focus)?;
     let files = discover::discover(&root)?;
     let scripts: Vec<model::ScriptFacts> = files
         .par_iter()

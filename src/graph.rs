@@ -17,7 +17,7 @@ pub(crate) fn build(files: Vec<String>, scripts: &[ScriptFacts]) -> Project {
             }
         }
     }
-    let known: BTreeSet<&str> = files.iter().map(String::as_str).collect();
+    let project_files: BTreeSet<&str> = files.iter().map(String::as_str).collect();
     let mut dependencies = Vec::new();
     for script in scripts {
         for reference in &script.references {
@@ -33,7 +33,7 @@ pub(crate) fn build(files: Vec<String>, scripts: &[ScriptFacts]) -> Project {
                     } else {
                         &script.path
                     };
-                    resolve_path(from, path).filter(|p| known.contains(p.as_str()))
+                    resolve_path(from, path).filter(|p| project_files.contains(p.as_str()))
                 }
             };
             if let Some(to) = to.filter(|to| *to != script.path) {

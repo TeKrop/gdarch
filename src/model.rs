@@ -123,7 +123,7 @@ pub(crate) enum Level {
 #[derive(Debug, Default)]
 pub(crate) struct Violation {
     pub(crate) rule: &'static str,
-    /// `Error` for now: every rule runs at `recommended`'s level until config sets levels (#46).
+    // shortcut: always `Error`, every rule runs at `recommended`'s level until config sets levels (#46).
     pub(crate) level: Level,
     pub(crate) path: String,
     pub(crate) line: Option<usize>,
@@ -176,9 +176,36 @@ pub enum Error {
     Path {
         /// The path as given.
         path: PathBuf,
-        /// Why it locates no project, printed after the path.
-        message: String,
+        /// Why it locates no single project.
+        problem: PathProblem,
     },
+}
+
+/// Why a command-line path locates no single project.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum PathProblem {
+    /// The path doesn't exist.
+    Missing,
+    /// No folder at or above the path holds a `project.godot`.
+    NoProject,
+    /// The path lies in another project than the first path given.
+    OtherProject {
+        /// The first path given, which set the project.
+        first: PathBuf,
+    },
+}
+
+impl fmt::Display for PathProblem {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Missing => f.write_str("does not exist"),
+            Self::NoProject => f.write_str("is in no folder with a project.godot"),
+            Self::OtherProject { first } => {
+                write!(f, "belongs to a different project than {}", first.display())
+            }
+        }
+    }
 }
 
 impl fmt::Display for Error {
@@ -193,7 +220,7 @@ impl fmt::Display for Error {
                 write!(f, "{}:{line}:{column}: {message}", file.display())
             }
             Self::Io { path, source } => write!(f, "{}: {source}", path.display()),
-            Self::Path { path, message } => write!(f, "{} {message}", path.display()),
+            Self::Path { path, problem } => write!(f, "{} {problem}", path.display()),
         }
     }
 }
