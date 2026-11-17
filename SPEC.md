@@ -734,7 +734,7 @@ Built with clap. A bare `gdarch` prints help and exits 2. `--version` and `--sch
 | Command | Arguments | Flags | Library function |
 |---|---|---|---|
 | `check` | `[PATH]...`, the focus | `--config`, `--format` | `check(root, config, focus)` |
-| `baseline` | `[PATH]`, only locates the project. More than one exits 2. | `--config`, `--add` | `update_baseline(root, config, add)` |
+| `baseline` | `[PATH]`, only locates the project. More than one exits 2. | `--config`, `--add` | `update_baseline(root, config, update)`, where `--add` gives `BaselineUpdate::Add` |
 | `init` | `[PATH]`, only locates the project | none | `init_config` |
 | `rule` | `[ID]` | none | `rule_docs` |
 
@@ -770,7 +770,7 @@ One Cargo package with two crates: a library (`src/lib.rs`) that does all the wo
 
 - Every module imports only `model`, except `rules`, which also imports `config` for rule settings. Stages never import each other. `lib.rs` passes each stage's output to the next.
 - The library's `pub` interface is four functions: `check`, `update_baseline`, `init_config` and `rule_docs`, plus the types they take and return. `main.rs` and the integration tests in `tests/` call the same four.
-- `update_baseline(root, config, add: bool) -> Result<BaselineChange, Error>`.
+- `update_baseline(root, config, update: BaselineUpdate) -> Result<BaselineChange, Error>`. `BaselineUpdate` is `Rewrite` or `Add`, and is `#[non_exhaustive]`, because `max-fn-params-bools = 0` bans `bool` parameters.
 - The library returns one hand-written `Error` enum: a config error with file and position, an I/O error, and a path error for a command-line path that locates no single project (missing, outside any project, or in a second project). It lives in `model`, so a stage that fails imports only `model`. `main.rs` maps it to exit 2, and an outcome with an `error`-level violation or a stale entry to exit 1. No `anyhow`, no `thiserror`.
 - No repositories, per-layer DTOs, interactors or DI container.
 
@@ -839,19 +839,42 @@ Every lint is at warn in `Cargo.toml`, so a half-finished edit still compiles. T
 ```toml
 [lints.rust]
 unsafe_code = "forbid"
+unsafe_op_in_unsafe_fn = "warn"
+missing_debug_implementations = "warn"
+missing_docs = "warn"
 unreachable_pub = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
 
 [lints.clippy]
+all = { level = "warn", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
 cargo = { level = "warn", priority = -1 }
 must_use_candidate = "allow"
-missing_errors_doc = "allow"
-missing_panics_doc = "allow"
+module_name_repetitions = "allow"
+module_inception = "allow"
+enum_glob_use = "allow"
 too_many_lines = "allow"
 similar_names = "allow"
 multiple_crate_versions = "allow"   # cargo-deny's bans reports duplicates instead
+missing_errors_doc = "warn"
+missing_panics_doc = "warn"
+missing_assert_message = "warn"
+panic_in_result_fn = "warn"
 allow_attributes = "warn"
 allow_attributes_without_reason = "warn"
+undocumented_unsafe_blocks = "warn"
+multiple_unsafe_ops_per_block = "warn"
+fn_params_excessive_bools = "warn"
+struct_excessive_bools = "warn"
+clone_on_ref_ptr = "warn"
+redundant_clone = "warn"
+rc_buffer = "warn"
+exhaustive_enums = "warn"
+string_add = "warn"
+wildcard_imports = "warn"
+as_conversions = "warn"
+cast_possible_truncation = "warn"
+cast_sign_loss = "warn"
 dbg_macro = "warn"
 print_stdout = "warn"
 print_stderr = "warn"
@@ -862,33 +885,37 @@ unimplemented = "warn"
 unwrap_used = "warn"
 expect_used = "warn"
 panic = "warn"
-redundant_clone = "warn"
 self_named_module_files = "warn"
 iter_over_hash_type = "warn"
 cognitive_complexity = "warn"
 ```
 
+The table merges gdarch's own lints into the drop-in set from the `beautiful-rust` skill (`lints/lints.toml` and `lints/clippy.toml` in [BeautifulRust](https://github.com/morganlinton/BeautifulRust)). Where they disagree, `expect_used` keeps gdarch's `warn`, and `missing_errors_doc` and `missing_panics_doc` take the skill's `warn`. The unsafe lints guard nothing while `unsafe_code` is forbidden, and stay in case that changes.
+
 Why the non-obvious ones are there:
 
 - `cargo` is on from day one because gdarch publishes to crates.io at v1.
-- `unwrap_used`, `expect_used` and `panic`: a panic on a user's broken file is a bug, not a violation.
+- `unwrap_used`, `expect_used` and `panic`: a panic on a user's broken file is a bug, not a violation. The skill allows `expect`, and gdarch doesn't.
+- `missing_docs`, `missing_errors_doc`, `missing_panics_doc` and `exhaustive_enums`: the `pub` types and four functions are a crates.io API, so each documents its failures and each public enum is `#[non_exhaustive]`.
+- `max-fn-params-bools = 0`: a `bool` argument can't be read at the call site and can't grow a third mode, so a parameter with two modes is an enum.
 - `print_stdout` and `print_stderr` send all output through the reporter's writer. `exit` leaves `main.rs` as the only place that sets the exit code, with one `#[expect(clippy::exit, reason = "...")]`.
 - `allow_attributes` and `allow_attributes_without_reason`: every suppression in gdarch's Rust code is an `#[expect]` with a reason, and a stale one gets reported.
 - `unreachable_pub`: internals are `pub(crate)`, so only the four functions and their types are `pub`.
 - `self_named_module_files` keeps the `src/rules/mod.rs` layout.
 - `iter_over_hash_type`: `HashMap` order would make snapshots flaky.
-- `module_name_repetitions` is not listed. Clippy moved it to `restriction` in 1.84.
+- `module_name_repetitions` is allowed as the skill lists it, though clippy moved it to `restriction` in 1.84 and it would be off anyway.
 
-Skipped: `indexing_slicing`, `string_slice`, `redundant_pub_crate`, the whole `nursery` and `restriction` groups, `missing_debug_implementations`, `arithmetic_side_effects`, `clone_on_ref_ptr`, `error_impl_error`, `dead_code_pub_in_binary`, `mod_module_files`.
+Skipped: `indexing_slicing`, `string_slice`, `redundant_pub_crate`, the whole `nursery` and `restriction` groups, `arithmetic_side_effects`, `error_impl_error`, `dead_code_pub_in_binary`, `mod_module_files`.
 
-`missing_docs` turns on just before the first crates.io publish (16.7, step 1).
 
 ### 13.4 `clippy.toml`
 
 ```toml
+max-fn-params-bools = 0
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true
+allow-print-in-tests = true
 disallowed-methods = [
   { path = "std::fs::read", reason = "only discover, config and baseline do I/O" },
   { path = "std::fs::read_to_string", reason = "only discover, config and baseline do I/O" },
@@ -1118,7 +1145,7 @@ When implementation starts: the merge settings, the Actions PR setting, the GitH
 
 The day v1 ships:
 
-1. One PR turns on `[lints.rust] missing_docs = "warn"` and adds `///` docs on the four `pub` functions and their types, plus a `//!` comment at the top of `lib.rs`. It also fills in the `Cargo.toml` metadata (`description`, `repository`, `homepage`, `keywords`, `categories`, `readme`) and finishes the README.
+1. One PR fills in the `Cargo.toml` metadata (`description`, `repository`, `homepage`, `keywords`, `categories`, `readme`) and finishes the README.
 2. Edit the open release PR so the version is `1.0.0`, then merge it.
 3. Make the repo public.
 4. Create the `main` ruleset: restrict deletions, block force pushes, require linear history, require a PR with 0 approvals and squash only, and require the `check`, `test`, PR title and dist `plan` checks. The bypass list stays empty.
@@ -1155,7 +1182,7 @@ Places where the tickets left a gap or disagreed, and the reading this spec take
 - **Tangle fields in JSON.** The tickets say `json` "lists the member files and every dependency" without naming fields. This spec adds `members` and puts dependencies in `related` with target and mechanism.
 - **`--schema-version`.** [Output formats and exit codes](https://github.com/TeKrop/gdarch/issues/9) decided it, and the flag table in [The command-line interface](https://github.com/TeKrop/gdarch/issues/38) doesn't list it without removing it. This spec puts it on the top-level command next to `--version`.
 - **`thiserror`.** [Code layers and use cases](https://github.com/TeKrop/gdarch/issues/23) handed the question to the toolchain ticket, which didn't answer it. The `Error` enum stays hand-written, as the code layers ticket proposed.
-- **Four `pub` functions.** The CLI ticket added `init_config` and `rule_docs` to `check` and `update_baseline`. `missing_docs` covers all four.
+- **Four `pub` functions.** The CLI ticket added `init_config` and `rule_docs` to `check` and `update_baseline`. `missing_docs` covers all four, and has been on since the #43 follow-ups.
 - **Fixture rules.** [Code layers and use cases](https://github.com/TeKrop/gdarch/issues/23) lists ten graph rules. `signal-bubbling`, `allowed-autoloads` and `missing-resource-path` also need more than one file, so they get fixtures too.
 - **`folder-cycle` history.** Its `folders` setting, its pair unit and its "smaller direction" output were all replaced. Only the final model is in 5.3.
 - **`editable-children` exceptions.** Its ticket says exceptions go through "a suppression with a reason", but `.tscn` files can't hold suppressions ([Suppressions and config-side ignores](https://github.com/TeKrop/gdarch/issues/35)). Exceptions use `exclude` or the baseline.

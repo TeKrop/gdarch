@@ -1,3 +1,5 @@
+//! Runs the `gdarch` binary on fixture projects and snapshots its output and
+//! exit code.
 use std::process::Command;
 
 use insta_cmd::{assert_cmd_snapshot, get_cargo_bin};

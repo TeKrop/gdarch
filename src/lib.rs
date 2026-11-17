@@ -1,3 +1,6 @@
+//! gdarch checks the architecture of a Godot 4.7+ project: dependency
+//! cycles, layers and node access, each rule backed by a published source.
+//! `main.rs` and the tests call the four functions below.
 use std::fmt;
 use std::path::{Path, PathBuf};
 
@@ -15,6 +18,7 @@ pub use model::Error;
 /// What a run found. Its `Display` is the `concise` format.
 #[derive(Debug, Default)]
 pub struct Outcome {
+    /// The counts the summary line prints, which also set the exit code.
     pub summary: Summary,
     violations: Vec<model::Violation>,
 }
@@ -29,11 +33,17 @@ impl fmt::Display for Outcome {
 /// The counts on the last line of the text output.
 #[derive(Debug, Default)]
 pub struct Summary {
+    /// Reported violations at `error` level.
     pub errors: usize,
+    /// Reported violations at `warn` level.
     pub warnings: usize,
+    /// Violations the baseline hides.
     pub baselined: usize,
+    /// Project files analyzed.
     pub files: usize,
+    /// Scripts that failed to parse, whose facts are partial.
     pub unparsed: usize,
+    /// Dependencies whose target gdarch couldn't resolve.
     pub unresolved: usize,
 }
 
@@ -58,12 +68,29 @@ impl fmt::Display for Summary {
 /// How `update_baseline` changed the baseline file.
 #[derive(Debug, Default)]
 pub struct BaselineChange {
+    /// Entries written that the file didn't hold before.
     pub added: usize,
+    /// Entries dropped because nothing matches them anymore.
     pub removed: usize,
+}
+
+/// What `update_baseline` does with violations the baseline doesn't hold yet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum BaselineUpdate {
+    /// Drop stale entries and leave new violations out.
+    Rewrite,
+    /// Drop stale entries and add every new violation.
+    Add,
 }
 
 /// Checks the project that holds `root`, reporting only what lies inside
 /// `focus`. Every focus path must belong to that project.
+///
+/// # Errors
+///
+/// [`Error::Path`] when a path is missing, lies outside any project or in a
+/// second one, and [`Error::Io`] when a project file can't be read.
 pub fn check(root: &Path, _config: Option<&Path>, focus: &[PathBuf]) -> Result<Outcome, Error> {
     let paths: Vec<PathBuf> = std::iter::once(root.to_path_buf())
         .chain(focus.iter().cloned())
@@ -106,21 +133,34 @@ pub fn check(root: &Path, _config: Option<&Path>, focus: &[PathBuf]) -> Result<O
     })
 }
 
-/// Rewrites the baseline file. With `add`, new violations join it.
+/// Rewrites the baseline file, dropping stale entries. With
+/// [`BaselineUpdate::Add`], new violations join it.
+///
+/// # Errors
+///
+/// Any error [`check`] returns, a config error, or an I/O error writing the file.
 pub fn update_baseline(
     _root: &Path,
     _config: Option<&Path>,
-    _add: bool,
+    _update: BaselineUpdate,
 ) -> Result<BaselineChange, Error> {
     Ok(BaselineChange::default())
 }
 
 /// Writes `gdarch.toml` next to `project.godot`.
+///
+/// # Errors
+///
+/// When `root` is in no project, or the file can't be written.
 pub fn init_config(_root: &Path) -> Result<(), Error> {
     Ok(())
 }
 
 /// The rule list with no `id`, or one rule's page.
+///
+/// # Errors
+///
+/// When `id` names no built-in rule.
 pub fn rule_docs(_id: Option<&str>) -> Result<String, Error> {
     Ok(String::new())
 }

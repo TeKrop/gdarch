@@ -152,19 +152,33 @@ pub(crate) struct Related {
 
 /// Every failure the library returns. `main.rs` maps each one to exit 2.
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum Error {
+    /// `gdarch.toml` is invalid at a position.
     Config {
+        /// The config file, as given or found.
         file: PathBuf,
+        /// 1-based.
         line: usize,
+        /// 1-based.
         column: usize,
+        /// What is wrong, naming the key or value.
         message: String,
     },
+    /// Reading or writing a file failed.
     Io {
+        /// The file or folder the operation touched.
         path: PathBuf,
+        /// The cause from the OS.
         source: std::io::Error,
     },
     /// A command-line path that locates no single project.
-    Path { path: PathBuf, message: String },
+    Path {
+        /// The path as given.
+        path: PathBuf,
+        /// Why it locates no project, printed after the path.
+        message: String,
+    },
 }
 
 impl fmt::Display for Error {

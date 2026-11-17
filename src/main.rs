@@ -1,3 +1,5 @@
+//! The `gdarch` command line: parses arguments, calls the library, and sets
+//! the exit code.
 use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
