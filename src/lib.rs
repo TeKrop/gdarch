@@ -1,22 +1,49 @@
+//! gdarch checks the architecture of a Godot 4.7+ project: dependency
+//! cycles, layers and node access, each rule backed by a published source.
+//! `main.rs` and the tests call the four functions below.
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-mod model;
+use rayon::prelude::*;
 
-/// What a run found.
+mod discover;
+mod graph;
+mod model;
+mod output;
+mod rules;
+mod script;
+
+pub use model::Error;
+
+/// What a run found. Its `Display` is the `concise` format.
 #[derive(Debug, Default)]
-pub struct Report {
+pub struct Outcome {
+    /// The counts the summary line prints, which also set the exit code.
     pub summary: Summary,
+    violations: Vec<model::Violation>,
 }
 
-/// The counts on the last line of a text report.
+impl fmt::Display for Outcome {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        output::concise(f, &self.violations)?;
+        write!(f, "{}", self.summary)
+    }
+}
+
+/// The counts on the last line of the text output.
 #[derive(Debug, Default)]
 pub struct Summary {
+    /// Reported violations at `error` level.
     pub errors: usize,
+    /// Reported violations at `warn` level.
     pub warnings: usize,
+    /// Violations the baseline hides.
     pub baselined: usize,
+    /// Project files analyzed.
     pub files: usize,
+    /// Scripts that failed to parse, whose facts are partial.
     pub unparsed: usize,
+    /// Dependencies whose target gdarch couldn't resolve.
     pub unresolved: usize,
 }
 
@@ -41,70 +68,101 @@ impl fmt::Display for Summary {
 /// How `update_baseline` changed the baseline file.
 #[derive(Debug, Default)]
 pub struct BaselineChange {
+    /// Entries written that the file didn't hold before.
     pub added: usize,
+    /// Entries dropped because nothing matches them anymore.
     pub removed: usize,
 }
 
-/// Every failure the library returns. `main.rs` maps each one to exit 2.
-#[derive(Debug)]
-pub enum Error {
-    Config {
-        file: PathBuf,
-        line: usize,
-        column: usize,
-        message: String,
-    },
-    Io {
-        path: PathBuf,
-        source: std::io::Error,
-    },
+/// What `update_baseline` does with violations the baseline doesn't hold yet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum BaselineUpdate {
+    /// Drop stale entries and leave new violations out.
+    Rewrite,
+    /// Drop stale entries and add every new violation.
+    Add,
 }
 
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Config {
-                file,
-                line,
-                column,
-                message,
-            } => {
-                write!(f, "{}:{line}:{column}: {message}", file.display())
-            }
-            Self::Io { path, source } => write!(f, "{}: {source}", path.display()),
-        }
+/// Checks the project that holds `root`, reporting only what lies inside
+/// `focus`. Every focus path must belong to that project.
+///
+/// # Errors
+///
+/// [`Error::Path`] when a path is missing, lies outside any project or in a
+/// second one, and [`Error::Io`] when a project file can't be read.
+pub fn check(root: &Path, _config: Option<&Path>, focus: &[PathBuf]) -> Result<Outcome, Error> {
+    let paths: Vec<PathBuf> = std::iter::once(root.to_path_buf())
+        .chain(focus.iter().cloned())
+        .collect();
+    // shortcut: config is ignored, until #46 reads gdarch.toml.
+    // shortcut: focus only locates the project, until #52 reports only what touches it.
+    let root = discover::find_root(&paths)?;
+    let files = discover::discover(&root)?;
+    let scripts: Vec<model::ScriptFacts> = files
+        .par_iter()
+        .filter(|file| {
+            Path::new(&file.path)
+                .extension()
+                .is_some_and(|ext| ext == "gd")
+        })
+        .map(|file| script::extract(&file.path, &file.bytes))
+        .collect();
+    let project = graph::build(files.into_iter().map(|file| file.path).collect(), &scripts);
+    let mut violations = Vec::new();
+    for rule in rules::registry() {
+        rule.check(&project, &mut violations);
     }
+    violations.sort_by(|a, b| {
+        (&a.path, a.line, a.column, a.rule, &a.message)
+            .cmp(&(&b.path, b.line, b.column, b.rule, &b.message))
+    });
+    let summary = Summary {
+        errors: violations
+            .iter()
+            .filter(|v| v.level == model::Level::Error)
+            .count(),
+        warnings: violations
+            .iter()
+            .filter(|v| v.level == model::Level::Warn)
+            .count(),
+        files: project.files.len(),
+        ..Summary::default()
+    };
+    Ok(Outcome {
+        summary,
+        violations,
+    })
 }
 
-impl std::error::Error for Error {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Config { .. } => None,
-            Self::Io { source, .. } => Some(source),
-        }
-    }
-}
-
-/// Checks the project at `root`, reporting only what lies inside `focus`.
-pub fn check(_root: &Path, _config: Option<&Path>, _focus: &[PathBuf]) -> Result<Report, Error> {
-    Ok(Report::default())
-}
-
-/// Rewrites the baseline file. With `add`, new violations join it.
+/// Rewrites the baseline file, dropping stale entries. With
+/// [`BaselineUpdate::Add`], new violations join it.
+///
+/// # Errors
+///
+/// Any error [`check`] returns, a config error, or an I/O error writing the file.
 pub fn update_baseline(
     _root: &Path,
     _config: Option<&Path>,
-    _add: bool,
+    _update: BaselineUpdate,
 ) -> Result<BaselineChange, Error> {
     Ok(BaselineChange::default())
 }
 
 /// Writes `gdarch.toml` next to `project.godot`.
+///
+/// # Errors
+///
+/// When `root` is in no project, or the file can't be written.
 pub fn init_config(_root: &Path) -> Result<(), Error> {
     Ok(())
 }
 
 /// The rule list with no `id`, or one rule's page.
+///
+/// # Errors
+///
+/// When `id` names no built-in rule.
 pub fn rule_docs(_id: Option<&str>) -> Result<String, Error> {
     Ok(String::new())
 }

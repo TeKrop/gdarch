@@ -1,0 +1,74 @@
+use std::collections::BTreeSet;
+
+use super::{Meta, Rule, Source, Strength, declare_rule};
+use crate::model::{Dependency, Project, Related, Violation};
+
+declare_rule! {
+    /// Flags each tangle: two or more project files that all reach each
+    /// other through dependencies. Cut one dependency on every cycle to fix it.
+    pub(crate) struct DependencyCycle {}
+    meta: Meta {
+        id: "dependency-cycle",
+        sources: &[
+            Source {
+                title: "Robert C. Martin, Granularity, the Acyclic Dependencies Principle",
+                url: "https://web.archive.org/web/20151130032005/http://www.objectmentor.com/resources/articles/granularity.pdf",
+                quote: "THE DEPENDENCY STRUCTURE BETWEEN PACKAGES MUST BE A DIRECTED ACYCLIC GRAPH (DAG). \
+                        THAT IS, THERE MUST BE NO CYCLES IN THE DEPENDENCY STRUCTURE.",
+                strength: Strength::Verified,
+            },
+            Source {
+                title: "import-linter, Acyclic siblings contract",
+                url: "https://import-linter.readthedocs.io/en/stable/contract_types/acyclic_siblings/",
+                quote: "An acyclic siblings contract forbids dependency cycles between siblings.",
+                strength: Strength::Verified,
+            },
+        ],
+    }
+}
+
+impl Rule for DependencyCycle {
+    fn id(&self) -> &str {
+        Self::META.id
+    }
+
+    fn check(&self, project: &Project, out: &mut Vec<Violation>) {
+        for members in &project.tangles {
+            let set: BTreeSet<&str> = members.iter().map(String::as_str).collect();
+            let inner: Vec<&Dependency> = project
+                .dependencies
+                .iter()
+                .filter(|d| set.contains(d.from.as_str()) && set.contains(d.to.as_str()))
+                .collect();
+            let pairs: BTreeSet<(&str, &str)> = inner
+                .iter()
+                .map(|d| (d.from.as_str(), d.to.as_str()))
+                .collect();
+            out.push(Violation {
+                rule: Self::META.id,
+                // shortcut: path is the first member, until #45 skips external files.
+                path: members[0].clone(),
+                message: format!(
+                    "{} files depend on each other through {} dependencies",
+                    members.len(),
+                    pairs.len()
+                ),
+                key: pairs
+                    .iter()
+                    .map(|&(from, to)| (from.to_string(), to.to_string()))
+                    .collect(),
+                members: members.clone(),
+                related: inner
+                    .iter()
+                    .map(|d| Related {
+                        path: d.from.clone(),
+                        line: d.line,
+                        to: Some(d.to.clone()),
+                        note: format!("-> {} ({})", d.to, d.mechanism.as_str()),
+                    })
+                    .collect(),
+                ..Violation::default()
+            });
+        }
+    }
+}

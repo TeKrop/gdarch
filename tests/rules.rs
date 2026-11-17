@@ -1,0 +1,14 @@
+//! Runs `check` on each rule's fixture project and snapshots the `concise` output.
+use std::path::Path;
+
+fn concise(fixture: &str) -> String {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures")
+        .join(fixture);
+    gdarch::check(&root, None, &[]).unwrap().to_string()
+}
+
+#[test]
+fn dependency_cycle() {
+    insta::assert_snapshot!(concise("dependency-cycle"));
+}

@@ -1,0 +1,2 @@
+# Godot never reads these lines as patterns.
+!keep.gd

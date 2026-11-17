@@ -67,7 +67,8 @@ The project root is the folder holding `project.godot`. gdarch finds it by searc
 
 ### 2.2 Discovery
 
-- gdarch walks the project root single-threaded. It skips hidden folders, folders that contain a `.gdignore` file, and nested Godot projects (a subfolder with its own `project.godot`).
+- gdarch walks the project root single-threaded. It skips any file or folder whose name starts with `.`, folders that contain a `.gdignore` file, and nested Godot projects (a subfolder with its own `project.godot`).
+- The dot rule matches Godot's editor scan on Linux and macOS, where `DirAccessUnix::is_hidden` treats a leading `.` as hidden. On Windows, Godot skips only entries with the hidden attribute, so it scans a file like `.tool.gd`. gdarch skips dot names on every OS, so one project gives the same output everywhere.
 - A `.gdignore` file's contents are ignored, as Godot does. Discovery checks only that the file exists and never reads it as a pattern file.
 - The top-level `exclude` list in `gdarch.toml` (gitignore patterns) removes more files, on top of `.gdignore`.
 - Each discovered file is read once.
@@ -94,8 +95,8 @@ Facts:
 
 The parser is **gdsyntax**, pinned to an exact version. The `script` module is the only code that names gdsyntax. It produces `ScriptFacts`:
 
-- declarations: `class_name`, `extends`, inner classes, functions (`func`, `static func`), variables (`var`, `@export var`, `static var`), constants, enums, signals, each with line and whether it is public (no leading `_`);
-- references with file and line: type hints, `is`, `as`, `.new()`, static calls, constant uses, `preload` and `load` arguments, autoload-looking names, string literals that are complete `res://` or `uid://` paths;
+- declarations: `class_name`, inner classes, functions (`func`, `static func`), variables (`var`, `@export var`, `static var`), constants, enums, signals, each with line and whether it is public (no leading `_`);
+- references with file and line: the `extends` target, by path or class name (a reference, never a declaration), type hints, `is`, `as`, `.new()`, static calls, constant uses, `preload` and `load` arguments, autoload-looking names, string literals that are complete `res://` or `uid://` paths;
 - node accesses: every `$Path`, `%Name`, `get_node()`, `get_node_or_null()`, `has_node()`, `get_parent()`, `find_child()`, `find_children()`, `get_tree().root` and `/root/` path, with the receiver expression and the path as written;
 - signal connections and emits: `connect()` and `emit()` calls, `emit_signal()`, `connect` with a string first argument, and handler bodies that consist of one `emit`;
 - private member accesses `x._name` with the receiver;
@@ -131,6 +132,8 @@ The `project` module reads `[autoload]` (`Name="*res://x.gd"`, where `*` means g
 
 The `graph` module builds the class table, the uid-to-path table and the autoload table from the full fact set, then resolves every open reference. It looks up `uid` before `path`.
 
+Godot rejects two scripts that declare the same `class_name`. gdarch resolves the name to the first of them in path order and, from #48 on, warns with both paths.
+
 ### 4.1 Dependencies
 
 A **dependency** is one occurrence, with file, line, mechanism and confidence. Every occurrence is kept.
@@ -138,7 +141,7 @@ A **dependency** is one occurrence, with file, line, mechanism and confidence. E
 | Mechanism | From → to | Confidence |
 |---|---|---|
 | `extends` | script → parent script, by path or `class_name` | certain |
-| `class-ref` | script → script whose `class_name` appears in a type hint, `is`, `as`, `.new()`, static call or constant, after filtering shadowed names | certain |
+| `class-ref` | script → script whose `class_name` appears in a type hint or as a name that isn't called: `is`, `as`, `.new()`, a static call, a constant, or a value such as `foo(Board)` or `var t = Board`, after filtering shadowed names | certain |
 | `preload` / `load` | script → file at a literal path or `uid://` | certain |
 | `autoload` | script → the autoload's file | certain |
 | `attaches` | scene or resource → script in `script = ExtResource(...)` | certain |
@@ -148,6 +151,8 @@ A **dependency** is one occurrence, with file, line, mechanism and confidence. E
 | `node-path` | script → file at the resolved node | inferred |
 
 These make no dependency: a `load()` with a non-literal path, `add_child()`, group calls, method calls on untyped values, non-vertex files, and engine classes and singletons.
+
+A relative path resolves the way Godot resolves it. `load()` resolves it against `res://` at run time (`ResourceLoader::_validate_local_path`). `preload()` and `extends "..."` resolve it against the script's own folder at compile time (`GDScriptAnalyzer::reduce_preload` and `resolve_class_inheritance`). A `..` that climbs above the project root resolves to nothing.
 
 A dependency from a file to itself is dropped. The **scene factory drop**: a script's dependency on a scene whose root attaches that same script is dropped too, so the scene factory idiom makes no cycle.
 
@@ -222,7 +227,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 - **Flags** one tangle of project files per violation. `path` is the first member in sort order that isn't an external file, with no line or column. The named paths are all member files. `related` holds the dependencies inside the tangle. A tangle made only of external files isn't reported.
 - **Message:** `N files depend on each other through M dependencies`, where M counts distinct file pairs.
-- **concise:** the summary line, one shortest cycle through `path` (breadth-first search over sorted successors, ties broken by sort order), then `... X more dependencies between Y more files, see --format full`.
+- **concise:** the summary line, one shortest cycle through `path` (breadth-first search over sorted successors, ties broken by sort order), then `... X more dependencies between Y more files, see --format full`. X counts the distinct file pairs off the shown cycle, and Y the member files off it. When every member is on the cycle, the line ends `between the same files`. A count of 1 takes the singular (`1 more dependency`, `1 more file`). With nothing left out, the line is omitted.
 - **No `exempt`.** Accepted debt goes in the baseline. Per-rule `exclude` doesn't break a tangle, but top-level `exclude` does.
 - **Sources:** Martin, acyclic dependencies principle; import-linter acyclic siblings (verified for packages).
 - **Baseline:** one entry per distinct file pair inside the tangle. A tangle passes only when every inner file pair is baselined. New pairs come first in `related`.
@@ -662,9 +667,9 @@ Accepted cost: moving or renaming a file churns its entries.
 
 ### 10.1 Formats
 
-`--format concise|full|json|github`, default `concise`. The report goes to stdout. Parse warnings, config warnings and config errors go to stderr.
+`--format concise|full|json|github`, default `concise`. The output goes to stdout. Parse warnings, config warnings and config errors go to stderr.
 
-- **`concise`:** one line per violation, `path:line:col: error[rule-id] message`, with `related` entries on indented lines below. A violation with no line prints `path: error[rule-id] message`. Text formats print `error` and `warning`.
+- **`concise`:** one line per violation, `path:line:col: error[rule-id] message`, with `related` entries on indented lines below. A tangle prints one shortest cycle and a count of the rest instead (see 5.3). A violation with no line prints `path: error[rule-id] message`. Text formats print `error` and `warning`.
 - **`full`:** rustc-style snippets with carets, rendered with `annotate-snippets`. A violation with no line prints its concise lines, then every inner dependency (see 5.3).
 - **`json`:** one pretty-printed document (10.3).
 - **`github`:** `error` becomes `::error` and `warn` becomes `::warning`. `title=` holds the rule ID, and the message ends with `docs_url`. `related` entries are extra lines (`%0A`) in the same annotation, so they don't use up GitHub's 10 error and 10 warning annotations per step. Parse warnings become `::warning`. A stale entry becomes `::error file=<path>,title=stale-baseline-entry::...` with no line, telling the reader to run `gdarch baseline`. A plain summary line follows.
@@ -729,7 +734,7 @@ Built with clap. A bare `gdarch` prints help and exits 2. `--version` and `--sch
 | Command | Arguments | Flags | Library function |
 |---|---|---|---|
 | `check` | `[PATH]...`, the focus | `--config`, `--format` | `check(root, config, focus)` |
-| `baseline` | `[PATH]`, only locates the project. More than one exits 2. | `--config`, `--add` | `update_baseline(root, config, add)` |
+| `baseline` | `[PATH]`, only locates the project. More than one exits 2. | `--config`, `--add` | `update_baseline(root, config, update)`, where `--add` gives `BaselineUpdate::Add` |
 | `init` | `[PATH]`, only locates the project | none | `init_config` |
 | `rule` | `[ID]` | none | `rule_docs` |
 
@@ -751,7 +756,7 @@ One Cargo package with two crates: a library (`src/lib.rs`) that does all the wo
 
 | Module | Holds |
 |---|---|
-| `model` | every fact type (`ScriptFacts`, `SceneFacts`, `Project`, `Violation` with `key`, dependencies, signal flows, node accesses). Imports nothing from the crate. |
+| `model` | every fact type (`ScriptFacts`, `SceneFacts`, `Project`, `Violation` with `key`, dependencies, signal flows, node accesses), and the library's `Error`, which `lib.rs` re-exports. Imports nothing from the crate. |
 | `discover` | the walk, `.gdignore`, top-level `exclude`, reading each file's bytes once |
 | `script` | the gdsyntax adapter and per-file scopes |
 | `scene` | the `.tscn` and `.tres` reader |
@@ -761,12 +766,12 @@ One Cargo package with two crates: a library (`src/lib.rs`) that does all the wo
 | `rules` | the `Rule` trait, `declare_rule!`, the registry, one file per built-in, `forbid.rs` |
 | `suppress` | inline allows and per-rule `exclude` |
 | `baseline` | reading, matching and writing the baseline |
-| `report` | the `Format` enum and one module per format |
+| `output` | the `Format` enum and one module per format |
 
 - Every module imports only `model`, except `rules`, which also imports `config` for rule settings. Stages never import each other. `lib.rs` passes each stage's output to the next.
 - The library's `pub` interface is four functions: `check`, `update_baseline`, `init_config` and `rule_docs`, plus the types they take and return. `main.rs` and the integration tests in `tests/` call the same four.
-- `update_baseline(root, config, add: bool) -> Result<BaselineChange, Error>`.
-- The library returns one hand-written `Error` enum (config error with file and position, I/O error). `main.rs` maps it to exit 2, and a report with an `error`-level violation or a stale entry to exit 1. No `anyhow`, no `thiserror`.
+- `update_baseline(root, config, update: BaselineUpdate) -> Result<BaselineChange, Error>`. `BaselineUpdate` is `Rewrite` or `Add`, and is `#[non_exhaustive]`, because `max-fn-params-bools = 0` bans `bool` parameters.
+- The library returns one hand-written `Error` enum: a config error with file and position, an I/O error, and a path error for a command-line path that locates no single project (missing, outside any project, or in a second project). It lives in `model`, so a stage that fails imports only `model`. `main.rs` maps it to exit 2, and an outcome with an `error`-level violation or a stale entry to exit 1. No `anyhow`, no `thiserror`.
 - No repositories, per-layer DTOs, interactors or DI container.
 
 ### 12.3 Rules
@@ -797,7 +802,7 @@ pub(crate) trait Rule {
 
 ### 12.5 Output
 
-A closed `Format` enum (`Concise`, `Full`, `Json`, `Github`), one `match` in `report::write(report, format, out)`, and one module per format. Reporters write to the writer they're given, never with `print!`.
+A closed `Format` enum (`Concise`, `Full`, `Json`, `Github`), one `match` in `output::write(outcome, format, out)`, and one module per format. Reporters write to the writer they're given, never with `print!`.
 
 ### 12.6 Speed, determinism and cache readiness
 
@@ -834,19 +839,42 @@ Every lint is at warn in `Cargo.toml`, so a half-finished edit still compiles. T
 ```toml
 [lints.rust]
 unsafe_code = "forbid"
+unsafe_op_in_unsafe_fn = "warn"
+missing_debug_implementations = "warn"
+missing_docs = "warn"
 unreachable_pub = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
 
 [lints.clippy]
+all = { level = "warn", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
 cargo = { level = "warn", priority = -1 }
 must_use_candidate = "allow"
-missing_errors_doc = "allow"
-missing_panics_doc = "allow"
+module_name_repetitions = "allow"
+module_inception = "allow"
+enum_glob_use = "allow"
 too_many_lines = "allow"
 similar_names = "allow"
 multiple_crate_versions = "allow"   # cargo-deny's bans reports duplicates instead
+missing_errors_doc = "warn"
+missing_panics_doc = "warn"
+missing_assert_message = "warn"
+panic_in_result_fn = "warn"
 allow_attributes = "warn"
 allow_attributes_without_reason = "warn"
+undocumented_unsafe_blocks = "warn"
+multiple_unsafe_ops_per_block = "warn"
+fn_params_excessive_bools = "warn"
+struct_excessive_bools = "warn"
+clone_on_ref_ptr = "warn"
+redundant_clone = "warn"
+rc_buffer = "warn"
+exhaustive_enums = "warn"
+string_add = "warn"
+wildcard_imports = "warn"
+as_conversions = "warn"
+cast_possible_truncation = "warn"
+cast_sign_loss = "warn"
 dbg_macro = "warn"
 print_stdout = "warn"
 print_stderr = "warn"
@@ -857,33 +885,37 @@ unimplemented = "warn"
 unwrap_used = "warn"
 expect_used = "warn"
 panic = "warn"
-redundant_clone = "warn"
 self_named_module_files = "warn"
 iter_over_hash_type = "warn"
 cognitive_complexity = "warn"
 ```
 
+The table merges gdarch's own lints into the drop-in set from the `beautiful-rust` skill (`lints/lints.toml` and `lints/clippy.toml` in [BeautifulRust](https://github.com/morganlinton/BeautifulRust)). Where they disagree, `expect_used` keeps gdarch's `warn`, and `missing_errors_doc` and `missing_panics_doc` take the skill's `warn`. The unsafe lints guard nothing while `unsafe_code` is forbidden, and stay in case that changes.
+
 Why the non-obvious ones are there:
 
 - `cargo` is on from day one because gdarch publishes to crates.io at v1.
-- `unwrap_used`, `expect_used` and `panic`: a panic on a user's broken file is a bug, not a report.
+- `unwrap_used`, `expect_used` and `panic`: a panic on a user's broken file is a bug, not a violation. The skill allows `expect`, and gdarch doesn't.
+- `missing_docs`, `missing_errors_doc`, `missing_panics_doc` and `exhaustive_enums`: the `pub` types and four functions are a crates.io API, so each documents its failures and each public enum is `#[non_exhaustive]`.
+- `max-fn-params-bools = 0`: a `bool` argument can't be read at the call site and can't grow a third mode, so a parameter with two modes is an enum.
 - `print_stdout` and `print_stderr` send all output through the reporter's writer. `exit` leaves `main.rs` as the only place that sets the exit code, with one `#[expect(clippy::exit, reason = "...")]`.
 - `allow_attributes` and `allow_attributes_without_reason`: every suppression in gdarch's Rust code is an `#[expect]` with a reason, and a stale one gets reported.
 - `unreachable_pub`: internals are `pub(crate)`, so only the four functions and their types are `pub`.
 - `self_named_module_files` keeps the `src/rules/mod.rs` layout.
 - `iter_over_hash_type`: `HashMap` order would make snapshots flaky.
-- `module_name_repetitions` is not listed. Clippy moved it to `restriction` in 1.84.
+- `module_name_repetitions` is allowed as the skill lists it, though clippy moved it to `restriction` in 1.84 and it would be off anyway.
 
-Skipped: `indexing_slicing`, `string_slice`, `redundant_pub_crate`, the whole `nursery` and `restriction` groups, `missing_debug_implementations`, `arithmetic_side_effects`, `clone_on_ref_ptr`, `error_impl_error`, `dead_code_pub_in_binary`, `mod_module_files`.
+Skipped: `indexing_slicing`, `string_slice`, `redundant_pub_crate`, the whole `nursery` and `restriction` groups, `arithmetic_side_effects`, `error_impl_error`, `dead_code_pub_in_binary`, `mod_module_files`.
 
-`missing_docs` turns on just before the first crates.io publish (16.7, step 1).
 
 ### 13.4 `clippy.toml`
 
 ```toml
+max-fn-params-bools = 0
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true
+allow-print-in-tests = true
 disallowed-methods = [
   { path = "std::fs::read", reason = "only discover, config and baseline do I/O" },
   { path = "std::fs::read_to_string", reason = "only discover, config and baseline do I/O" },
@@ -1113,7 +1145,7 @@ When implementation starts: the merge settings, the Actions PR setting, the GitH
 
 The day v1 ships:
 
-1. One PR turns on `[lints.rust] missing_docs = "warn"` and adds `///` docs on the four `pub` functions and their types, plus a `//!` comment at the top of `lib.rs`. It also fills in the `Cargo.toml` metadata (`description`, `repository`, `homepage`, `keywords`, `categories`, `readme`) and finishes the README.
+1. One PR fills in the `Cargo.toml` metadata (`description`, `repository`, `homepage`, `keywords`, `categories`, `readme`) and finishes the README.
 2. Edit the open release PR so the version is `1.0.0`, then merge it.
 3. Make the repo public.
 4. Create the `main` ruleset: restrict deletions, block force pushes, require linear history, require a PR with 0 approvals and squash only, and require the `check`, `test`, PR title and dist `plan` checks. The bypass list stays empty.
@@ -1124,13 +1156,13 @@ The day v1 ships:
 
 ## 17. Build order
 
-1. Package skeleton, `model`, and a `check` that returns an empty report. Toolchain files, lint table, `clippy.toml`, `deny.toml`, justfile and dev tool table.
+1. Package skeleton, `model`, and a `check` that returns an empty outcome. Toolchain files, lint table, `clippy.toml`, `deny.toml`, justfile and dev tool table.
 2. `strata.toml` and the `arch` recipe.
 3. `discover`, `script`, `scene` and `project`, with facts snapshot-tested on a fixture.
 4. `graph`: resolution, dependencies, unresolved counts, tangles.
 5. `rules/mod.rs` with the trait, `declare_rule!`, the registry and its tests, then `dependency-cycle`.
 6. `config`: the file, presets, merge order, errors and warnings.
-7. `report` with the four formats, and exit codes in `main.rs`.
+7. `output` with the four formats, and exit codes in `main.rs`.
 8. The remaining built-ins by the checklist in 12.4, then `forbid.rs`.
 9. `suppress`.
 10. `baseline`: add `key` to `Violation`, read and write the file, match after suppressions, report `key`, `baselined` and `stale`, then `update_baseline` and `gdarch baseline [--add]`.
@@ -1150,7 +1182,7 @@ Places where the tickets left a gap or disagreed, and the reading this spec take
 - **Tangle fields in JSON.** The tickets say `json` "lists the member files and every dependency" without naming fields. This spec adds `members` and puts dependencies in `related` with target and mechanism.
 - **`--schema-version`.** [Output formats and exit codes](https://github.com/TeKrop/gdarch/issues/9) decided it, and the flag table in [The command-line interface](https://github.com/TeKrop/gdarch/issues/38) doesn't list it without removing it. This spec puts it on the top-level command next to `--version`.
 - **`thiserror`.** [Code layers and use cases](https://github.com/TeKrop/gdarch/issues/23) handed the question to the toolchain ticket, which didn't answer it. The `Error` enum stays hand-written, as the code layers ticket proposed.
-- **Four `pub` functions.** The CLI ticket added `init_config` and `rule_docs` to `check` and `update_baseline`. `missing_docs` covers all four.
+- **Four `pub` functions.** The CLI ticket added `init_config` and `rule_docs` to `check` and `update_baseline`. `missing_docs` covers all four, and has been on since the #43 follow-ups.
 - **Fixture rules.** [Code layers and use cases](https://github.com/TeKrop/gdarch/issues/23) lists ten graph rules. `signal-bubbling`, `allowed-autoloads` and `missing-resource-path` also need more than one file, so they get fixtures too.
 - **`folder-cycle` history.** Its `folders` setting, its pair unit and its "smaller direction" output were all replaced. Only the final model is in 5.3.
 - **`editable-children` exceptions.** Its ticket says exceptions go through "a suppression with a reason", but `.tscn` files can't hold suppressions ([Suppressions and config-side ignores](https://github.com/TeKrop/gdarch/issues/35)). Exceptions use `exclude` or the baseline.

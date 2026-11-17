@@ -1,0 +1,14 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/missing
+---
+success: false
+exit_code: 2
+----- stdout -----
+
+----- stderr -----
+error: tests/fixtures/missing does not exist
