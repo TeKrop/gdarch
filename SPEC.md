@@ -222,7 +222,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 - **Flags** one tangle of project files per violation. `path` is the first member in sort order that isn't an external file, with no line or column. The named paths are all member files. `related` holds the dependencies inside the tangle. A tangle made only of external files isn't reported.
 - **Message:** `N files depend on each other through M dependencies`, where M counts distinct file pairs.
-- **concise:** the summary line, one shortest cycle through `path` (breadth-first search over sorted successors, ties broken by sort order), then `... X more dependencies between Y more files, see --format full`.
+- **concise:** the summary line, one shortest cycle through `path` (breadth-first search over sorted successors, ties broken by sort order), then `... X more dependencies between Y more files, see --format full`. X counts the distinct file pairs off the shown cycle, and Y the member files off it. When every member is on the cycle, the line ends `between the same files`. A count of 1 takes the singular (`1 more dependency`, `1 more file`). With nothing left out, the line is omitted.
 - **No `exempt`.** Accepted debt goes in the baseline. Per-rule `exclude` doesn't break a tangle, but top-level `exclude` does.
 - **Sources:** Martin, acyclic dependencies principle; import-linter acyclic siblings (verified for packages).
 - **Baseline:** one entry per distinct file pair inside the tangle. A tangle passes only when every inner file pair is baselined. New pairs come first in `related`.
