@@ -67,7 +67,8 @@ The project root is the folder holding `project.godot`. gdarch finds it by searc
 
 ### 2.2 Discovery
 
-- gdarch walks the project root single-threaded. It skips hidden folders, folders that contain a `.gdignore` file, and nested Godot projects (a subfolder with its own `project.godot`).
+- gdarch walks the project root single-threaded. It skips any file or folder whose name starts with `.`, folders that contain a `.gdignore` file, and nested Godot projects (a subfolder with its own `project.godot`).
+- The dot rule matches Godot's editor scan on Linux and macOS, where `DirAccessUnix::is_hidden` treats a leading `.` as hidden. On Windows, Godot skips only entries with the hidden attribute, so it scans a file like `.tool.gd`. gdarch skips dot names on every OS, so one project gives the same output everywhere.
 - A `.gdignore` file's contents are ignored, as Godot does. Discovery checks only that the file exists and never reads it as a pattern file.
 - The top-level `exclude` list in `gdarch.toml` (gitignore patterns) removes more files, on top of `.gdignore`.
 - Each discovered file is read once.

@@ -46,7 +46,7 @@ pub(crate) fn find_root(paths: &[PathBuf]) -> Result<PathBuf, Error> {
 }
 
 /// Every `.gd`, `.tscn` and `.tres` file below `root`, sorted by path. Skips
-/// hidden folders, folders holding a `.gdignore` and nested projects.
+/// dot-named files and folders, folders holding a `.gdignore` and nested projects.
 pub(crate) fn discover(root: &Path) -> Result<Vec<SourceFile>, Error> {
     let walk = ignore::WalkBuilder::new(root)
         // Only Godot's own skips apply, never .gitignore files.
