@@ -66,9 +66,8 @@ pub(crate) fn discover(root: &Path) -> Result<Vec<SourceFile>, Error> {
     for entry in walk {
         let entry = entry.map_err(|error| Error::Io {
             path: root.to_path_buf(),
-            source: error
-                .into_io_error()
-                .unwrap_or_else(|| std::io::Error::other("walk failed")),
+            // The whole ignore::Error, whose Display names the failing entry.
+            source: std::io::Error::other(error),
         })?;
         let path = entry.path();
         let is_project_file = path

@@ -95,6 +95,8 @@ pub fn check(root: &Path, _config: Option<&Path>, focus: &[PathBuf]) -> Result<O
     let paths: Vec<PathBuf> = std::iter::once(root.to_path_buf())
         .chain(focus.iter().cloned())
         .collect();
+    // shortcut: config is ignored, until #46 reads gdarch.toml.
+    // shortcut: focus only locates the project, until #52 reports only what touches it.
     let root = discover::find_root(&paths)?;
     let files = discover::discover(&root)?;
     let scripts: Vec<model::ScriptFacts> = files
