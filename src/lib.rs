@@ -14,6 +14,7 @@ mod project;
 mod rules;
 mod scene;
 mod script;
+mod text;
 
 pub use model::{Error, PathProblem};
 

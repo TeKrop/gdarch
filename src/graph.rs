@@ -16,14 +16,12 @@ pub(crate) fn build(
     settings: &ProjectSettings,
 ) -> Project {
     let project_files: BTreeSet<&str> = files.iter().map(String::as_str).collect();
-    let mut resolver = Resolver {
+    let resolver = Resolver {
         classes: class_paths(scripts),
+        autoloads: autoload_paths(settings),
         uids: uid_paths(scenes, uid_files, &project_files),
         files: project_files,
-        autoloads: BTreeMap::new(),
     };
-    resolver.autoloads = autoload_paths(settings, &resolver);
-    let resolver = resolver;
     let script_references = scripts.iter().map(|s| (&s.path, &s.references));
     let scene_references = scenes.iter().map(|s| (&s.path, &s.references));
     let mut dependencies = Vec::new();
@@ -103,20 +101,14 @@ fn uid_paths<'f>(
     uids
 }
 
-/// The file of each singleton autoload, by name. An autoload without the `*`
-/// has no global name, so scripts can't reach it by one.
-fn autoload_paths<'s>(
-    settings: &'s ProjectSettings,
-    resolver: &Resolver<'_>,
-) -> BTreeMap<&'s str, String> {
+/// The path of each singleton autoload, as `project.godot` writes it, by
+/// name. An autoload without the `*` has no global name to reach it by.
+fn autoload_paths(settings: &ProjectSettings) -> BTreeMap<&str, &str> {
     settings
         .autoloads
         .iter()
         .filter(|autoload| autoload.singleton)
-        .filter_map(|autoload| {
-            let path = resolver.resolve_path("", &autoload.path)?;
-            Some((autoload.name.as_str(), path))
-        })
+        .map(|autoload| (autoload.name.as_str(), autoload.path.as_str()))
         .collect()
 }
 
@@ -165,9 +157,9 @@ fn root_script(
 /// The tables a reference resolves through.
 struct Resolver<'f> {
     classes: BTreeMap<&'f str, &'f str>,
+    autoloads: BTreeMap<&'f str, &'f str>,
     uids: BTreeMap<&'f str, &'f str>,
     files: BTreeSet<&'f str>,
-    autoloads: BTreeMap<&'f str, String>,
 }
 
 impl Resolver<'_> {
@@ -177,14 +169,7 @@ impl Resolver<'_> {
         // shortcut: names and paths that resolve to no project file are
         // dropped, until #48 counts them as unresolved.
         let path = match &reference.target {
-            // Godot rejects a class_name that hides an autoload, so either table may go first.
-            Target::Class(name) => {
-                let Some(path) = self.classes.get(name.as_str()) else {
-                    let path = self.autoloads.get(name.as_str())?;
-                    return Some((path.clone(), Mechanism::Autoload));
-                };
-                Some((*path).to_string())
-            }
+            Target::Class(name) => return self.resolve_class(name, reference.mechanism),
             // Godot resolves a relative preload() against the script's
             // folder, and a relative load() against res://.
             Target::Path(path) => {
@@ -198,6 +183,17 @@ impl Resolver<'_> {
             Target::Resource { uid, path } => self.resolve_resource(from, uid.as_deref(), path),
         };
         path.map(|path| (path, reference.mechanism))
+    }
+
+    /// A name through the class table, else through the autoload table,
+    /// which makes an `autoload` dependency. Godot rejects a `class_name`
+    /// that hides an autoload, so the table order changes nothing.
+    fn resolve_class(&self, name: &str, mechanism: Mechanism) -> Option<(String, Mechanism)> {
+        if let Some(path) = self.classes.get(name) {
+            return Some(((*path).to_string(), mechanism));
+        }
+        let path = self.autoloads.get(name)?;
+        Some((self.resolve_path("", path)?, Mechanism::Autoload))
     }
 
     /// An `ext_resource`: by `uid` when the table holds it, else by `path`,

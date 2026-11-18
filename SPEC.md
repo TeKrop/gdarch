@@ -771,7 +771,7 @@ One Cargo package with two crates: a library (`src/lib.rs`) that does all the wo
 | `baseline` | reading, matching and writing the baseline |
 | `output` | the `Format` enum and one module per format |
 
-- Every module imports only `model`, except `rules`, which also imports `config` for rule settings. Stages never import each other. `lib.rs` passes each stage's output to the next.
+- Every module imports only `model`, except `rules`, which also imports `config` for rule settings, and `scene` and `project`, which also import `text`, the parser for the text format that `.tscn`, `.tres` and `project.godot` share. Stages never import each other. `lib.rs` passes each stage's output to the next.
 - The library's `pub` interface is four functions: `check`, `update_baseline`, `init_config` and `rule_docs`, plus the types they take and return. `main.rs` and the integration tests in `tests/` call the same four.
 - `update_baseline(root, config, update: BaselineUpdate) -> Result<BaselineChange, Error>`. `BaselineUpdate` is `Rewrite` or `Add`, and is `#[non_exhaustive]`, because `max-fn-params-bools = 0` bans `bool` parameters.
 - The library returns one hand-written `Error` enum: a config error with file and position, an I/O error, and a path error for a command-line path that locates no single project (missing, outside any project, or in a second project). It lives in `model`, so a stage that fails imports only `model`. `main.rs` maps it to exit 2, and an outcome with an `error`-level violation or a stale entry to exit 1. No `anyhow`, no `thiserror`.

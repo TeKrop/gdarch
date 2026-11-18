@@ -1,5 +1,12 @@
-//! A parser for the text format that `.tscn` and `.tres` share, Godot's
-//! `ResourceLoaderText` and `VariantParser`.
+//! A parser for the text format that `.tscn`, `.tres` and `project.godot`
+//! share, Godot's `ResourceLoaderText`, `ConfigFile` and `VariantParser`.
+use std::borrow::Cow;
+
+/// The text of a file's `bytes`, without a UTF-8 byte order mark.
+pub(crate) fn decode(bytes: &[u8]) -> Cow<'_, str> {
+    let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
+    String::from_utf8_lossy(bytes)
+}
 
 /// One `[tag key=value ...]` header and the `key = value` lines below it.
 pub(crate) struct Section<'s> {

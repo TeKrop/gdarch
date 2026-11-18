@@ -1,18 +1,15 @@
 //! Turns one `.tscn` or `.tres` file into owned, unresolved facts, and reads
 //! `.uid` files.
-pub(crate) mod text;
-
 use crate::model::{
     Connection, ExtResource, Mechanism, NodePathValue, Reference, SceneFacts, SceneNode,
     ScriptValue, SubResource, Target, UidFile,
 };
-use text::{Property, Section, Value};
+use crate::text::{self, Property, Section, Value};
 
 /// Facts about the scene or resource at project-relative `path`. Reads no
 /// engine version from `format=`, and needs no `load_steps`.
 pub(crate) fn extract(path: &str, bytes: &[u8]) -> SceneFacts {
-    let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
-    let text = String::from_utf8_lossy(bytes);
+    let text = text::decode(bytes);
     let mut extractor = Extractor {
         facts: SceneFacts {
             path: path.to_string(),

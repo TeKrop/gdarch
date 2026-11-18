@@ -1,11 +1,10 @@
 //! Reads `project.godot`: the autoloads, the global groups and the main scene.
 use crate::model::{Autoload, ProjectSettings};
-use crate::scene::text;
+use crate::text;
 
 /// What the `project.godot` file holding `bytes` declares.
 pub(crate) fn extract(bytes: &[u8]) -> ProjectSettings {
-    let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
-    let text = String::from_utf8_lossy(bytes);
+    let text = text::decode(bytes);
     let mut settings = ProjectSettings::default();
     for section in text::parse(&text) {
         for property in &section.properties {

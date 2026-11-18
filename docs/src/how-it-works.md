@@ -736,7 +736,9 @@ extends "res://game/board.gd"
 
 gdarch is written in Rust. Each stage is one module under `src/`. The types
 that pass between stages live in `src/model.rs`, which depends on no other
-module, and every stage depends only on it. `just arch` checks this.
+module, and every stage depends only on it. The one exception is
+`src/text.rs`, the parser for the text format that scenes, resources and
+`project.godot` share, which both readers import. `just arch` checks this.
 
 | Stage or domain | Module | Main types |
 |---|---|---|
