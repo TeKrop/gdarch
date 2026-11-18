@@ -1,3 +1,44 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://level"]
 
-[node name="Level" type="Node2D"]
+[ext_resource type="Script" uid="uid://player" path="res://player.gd" id="1_player"]
+[ext_resource type="PackedScene" path="res://weapons/gun.tscn" id="2_gun"]
+[ext_resource type="Texture2D" uid="uid://icon" path="res://icon.png" id="3_icon"]
+[ext_resource type="Resource" path="stats.tres" id="4_stats"]
+
+[sub_resource type="GDScript" id="GDScript_door"]
+script/source = "extends Node
+
+# Not a section: this line sits inside a string.
+[node name=\"Fake\" type=\"Node\"]
+func open() -> void:
+	pass
+"
+
+[sub_resource type="Resource" id="Resource_loot"]
+script = ExtResource("1_player")
+items = Array[Resource]([ExtResource("4_stats"), null])
+
+[node name="Level" type="Node2D" unique_id=1001]
+script = ExtResource("1_player")
+metadata/_edit_lock_ = true
+
+[node name="Gun" parent="." unique_id=1002 instance=ExtResource("2_gun") groups=["weapons", &"loot"]]
+unique_name_in_owner = true
+target = NodePath("../Door")
+icon = ExtResource("3_icon")
+
+[node name="Door" type="Node" parent="." unique_id=1003 parent_id_path=PackedInt32Array(1001)]
+script = SubResource("GDScript_door")
+loot = SubResource("Resource_loot")
+data = {
+"stats": ExtResource("4_stats"),
+"paths": [NodePath("Gun")]
+}
+
+[node name="Barrel" parent="Gun" unique_id=1004]
+position = Vector2(1, -2.5e3)
+
+[connection signal="fired" from="Gun" to="." method="_on_gun_fired" flags=3 binds=[1, "two"] unbinds=1]
+[connection signal="opened" from="Door" to="." method="_on_door_opened"]
+
+[editable path="Gun"]

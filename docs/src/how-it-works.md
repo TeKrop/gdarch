@@ -188,14 +188,16 @@ discovery keeps. Discovery skips:
 
 Discovery ignores `.gitignore` files. Only Godot's own skip rules apply.
 
+Discovery also reads `.uid` files. Since Godot 4.4, `player.gd.uid` holds the
+uid of `player.gd`. A `.uid` file is not a project file: it only feeds the uid
+table.
+
 | Field | Meaning |
 |---|---|
 | path | Relative to the project root |
 | content | The raw bytes, read once |
 
-Project files come out sorted by path. Today only `.gd` files go on to
-extraction. Scenes and resources are discovered and counted, but nothing reads
-them yet.
+Project files come out sorted by path.
 
 ## Domain 2: script facts {.domain .domain-facts}
 
@@ -312,7 +314,7 @@ exists. Resolution turns references into dependencies later.
 | Field | Meaning |
 |---|---|
 | mechanism | How the script uses the target, see below |
-| target | Either a path as written (`res://`, `uid://` or relative), or a class name |
+| target | A path as written (`res://`, `uid://` or relative), a class name, or a scene's `ext_resource` entry with its `uid` and `path` |
 | line | Where the use appears |
 
 | Mechanism | What the script writes |
@@ -326,6 +328,24 @@ Extraction drops names the file itself declares in an enclosing scope (a
 parameter, a local variable, a member, an inner class), because those can't
 name another file. A called name like `foo()` is a function, never a class, so
 it isn't a reference either.
+
+### Scene facts
+
+`.tscn` and `.tres` files share one text format. Extraction parses it into
+sections and values, not line by line, so a `[node ...]` line inside a
+built-in script's string stays a string. It doesn't read `format=` as an engine
+version, and it needs no `load_steps`.
+
+Scene facts hold the file's own `uid`, its `ext_resource` and `sub_resource`
+entries, the node tree root first, each `script`, the `[connection]` and
+`[editable]` entries, and the `NodePath(...)` values on nodes. Three more
+mechanisms come from them:
+
+| Mechanism | What the scene or resource writes |
+|---|---|
+| `attaches` | `script = ExtResource("...")` in any section |
+| `instances` | `instance=ExtResource("...")` on a node |
+| `resource-ref` | `ExtResource("...")` in any other property |
 
 ## Domain 3: the dependency graph {.domain .domain-graph}
 
@@ -346,10 +366,16 @@ Each reference resolves to zero or one dependency:
   `extends "..."` resolve it from the script's own folder, at compile time.
   `load()` resolves it from `res://`, at run time.
 - A `..` that climbs above the project root resolves to nothing.
-- A `uid://` path resolves to nothing for now.
+- A `uid://` path resolves through the uid table: each scene's and resource's
+  own `uid`, and each `.uid` file. The first in path order wins.
+- An `ext_resource` resolves by its `uid` when the table holds it, and by its
+  `path` otherwise, so a file moved outside the editor keeps its dependencies.
+- A `resource-ref` to anything but a `.tscn` or `.tres` makes no dependency.
 - A target that isn't a project file resolves to nothing. An engine class like
   `Node` is the common case.
 - A dependency from a file to itself is dropped.
+- The scene factory drop: a script's dependency on a scene whose root node
+  attaches that same script is dropped, so a script can make its own scene.
 
 ```mermaid
 flowchart TD
@@ -358,7 +384,9 @@ flowchart TD
     inTable -->|yes| named["The script that declares it"]
     inTable -->|"no, an engine class like Node"| nothing(["Nothing"])
     targetKind -->|"a path"| isUid{"Starts with uid://?"}
-    isUid -->|"yes, for now"| nothing
+    isUid -->|yes| uidTable{"In the uid table?"}
+    uidTable -->|yes| isFile
+    uidTable -->|no| nothing
     isUid -->|no| isRes{"Starts with res://?"}
     isRes -->|yes| fromRoot["Read it from the project root"]
     isRes -->|no| how{"Mechanism?"}
@@ -694,6 +722,7 @@ module, and every stage depends only on it. `just arch` checks this.
 | Entry point and exit codes | `src/main.rs`, `src/lib.rs` | `Outcome`, `Summary` |
 | Root and discovery | `src/discover.rs` | `SourceFile` |
 | Extraction | `src/script/` | `ScriptFacts`, `Declaration`, `Reference`, `Target`, `Mechanism` |
+| Scene extraction | `src/scene/` | `SceneFacts`, `ExtResource`, `SubResource`, `SceneNode`, `Connection`, `NodePathValue` |
 | Resolution and tangles | `src/graph.rs` | `Dependency`, `Confidence`, `Project` |
 | Rules | `src/rules/` | `Rule`, `Meta`, `Source`, `Strength` |
 | Results | `src/model.rs` | `Violation`, `Related`, `Level` |
@@ -704,9 +733,9 @@ module, and every stage depends only on it. `just arch` checks this.
 
 The spec plans these, and this page will describe them once they exist:
 
-- Reading scenes and resources (`.tscn`, `.tres`), and `project.godot`'s
-  autoloads, which add more mechanisms and the `inferred` confidence.
-- `uid://` resolution, and counting unresolved references and unparsed scripts.
+- Reading `project.godot`'s autoloads, and the `signal-connect` and
+  `node-path` mechanisms with the `inferred` confidence.
+- Counting unresolved references and unparsed scripts.
 - Signal flows and node accesses.
 - Configuration in `gdarch.toml`, with presets, levels and thresholds (#46).
 - The other 22 built-in rules, and project rules.

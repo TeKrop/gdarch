@@ -63,6 +63,9 @@ pub(crate) enum Target {
     Path(String),
     /// A class name that no scope in the file declares.
     Class(String),
+    /// An `ext_resource` entry in a scene or resource. Its `path` is
+    /// `res://` or relative to the file's folder.
+    Resource { uid: Option<String>, path: String },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -72,6 +75,9 @@ pub(crate) enum Mechanism {
     ClassRef,
     Preload,
     Load,
+    Attaches,
+    Instances,
+    ResourceRef,
 }
 
 impl Mechanism {
@@ -81,8 +87,114 @@ impl Mechanism {
             Self::ClassRef => "class-ref",
             Self::Preload => "preload",
             Self::Load => "load",
+            Self::Attaches => "attaches",
+            Self::Instances => "instances",
+            Self::ResourceRef => "resource-ref",
         }
     }
+}
+
+/// What one `.tscn` or `.tres` file holds, unresolved.
+#[derive(Debug, Serialize)]
+pub(crate) struct SceneFacts {
+    pub(crate) path: String,
+    /// The `uid` in the file's own header.
+    pub(crate) uid: Option<String>,
+    pub(crate) ext_resources: Vec<ExtResource>,
+    pub(crate) sub_resources: Vec<SubResource>,
+    /// Root first, in file order.
+    pub(crate) nodes: Vec<SceneNode>,
+    /// The `script` of a `.tres` file's `[resource]` section.
+    pub(crate) script: Option<ResourceLink>,
+    pub(crate) connections: Vec<Connection>,
+    /// The node paths of `[editable path=]` entries.
+    pub(crate) editable: Vec<String>,
+    /// `NodePath(...)` property values on nodes.
+    pub(crate) node_paths: Vec<NodePathValue>,
+    /// The root node instances another scene.
+    pub(crate) inherited: bool,
+    /// `attaches` for each `script`, `instances` for each `instance=`, and
+    /// `resource-ref` for every other `ExtResource(...)` in a property, of
+    /// any file type: `graph` keeps only scenes and resources.
+    pub(crate) references: Vec<Reference>,
+}
+
+impl SceneFacts {
+    /// The `ext_resource` entry with `id`.
+    pub(crate) fn ext_resource(&self, id: &str) -> Option<&ExtResource> {
+        self.ext_resources.iter().find(|entry| entry.id == id)
+    }
+}
+
+/// An `[ext_resource]` entry: a file the scene loads, by `uid` and `path`.
+#[derive(Debug, Serialize)]
+pub(crate) struct ExtResource {
+    pub(crate) id: String,
+    pub(crate) uid: Option<String>,
+    pub(crate) path: String,
+    #[serde(rename = "type")]
+    pub(crate) kind: Option<String>,
+    pub(crate) line: usize,
+}
+
+/// A `[sub_resource]` entry: a resource stored inside the file.
+#[derive(Debug, Serialize)]
+pub(crate) struct SubResource {
+    pub(crate) id: String,
+    #[serde(rename = "type")]
+    pub(crate) kind: Option<String>,
+    pub(crate) line: usize,
+    pub(crate) script: Option<ResourceLink>,
+    /// `script/source`: the code of a built-in script.
+    pub(crate) source: Option<String>,
+}
+
+/// A `script` value: `ExtResource("id")` or `SubResource("id")`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum ResourceLink {
+    Ext(String),
+    Sub(String),
+}
+
+/// A `[node]` entry of the scene tree.
+#[derive(Debug, Serialize)]
+pub(crate) struct SceneNode {
+    pub(crate) name: String,
+    /// As written: `None` for the root, `.` for its children.
+    pub(crate) parent: Option<String>,
+    #[serde(rename = "type")]
+    pub(crate) kind: Option<String>,
+    /// The `ext_resource` id of `instance=ExtResource(...)`.
+    pub(crate) instance: Option<String>,
+    pub(crate) groups: Vec<String>,
+    pub(crate) unique_name: bool,
+    pub(crate) script: Option<ResourceLink>,
+    pub(crate) line: usize,
+}
+
+/// A `[connection]` entry: a signal the scene connects in the editor.
+#[derive(Debug, Serialize)]
+pub(crate) struct Connection {
+    pub(crate) signal: String,
+    pub(crate) from: String,
+    pub(crate) to: String,
+    pub(crate) method: String,
+    pub(crate) flags: Option<u32>,
+    /// How many values `binds=[...]` holds.
+    pub(crate) binds: usize,
+    pub(crate) unbinds: Option<u32>,
+    pub(crate) line: usize,
+}
+
+/// A node property set to a `NodePath(...)`, an exported node path.
+#[derive(Debug, Serialize)]
+pub(crate) struct NodePathValue {
+    /// The node holding the property, as a path from the root: `.` for the root.
+    pub(crate) node: String,
+    pub(crate) property: String,
+    pub(crate) path: String,
+    pub(crate) line: usize,
 }
 
 /// How sure gdarch is that a dependency exists. Code `signal-connect` and

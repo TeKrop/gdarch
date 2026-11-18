@@ -78,6 +78,7 @@ The project root is the folder holding `project.godot`. gdarch finds it by searc
 - A **project file** is a `.gd`, `.tscn` or `.tres` file that discovery keeps. It is one vertex of the dependency graph, identified by its project-relative path after uid resolution. An inner class belongs to its file.
 - An **external file** is a project file under `addons/`. Rules may count dependencies into it but never flag anything inside it. The engine drops violations whose `path` is an external file after all rules run.
 - `project.godot` is not a vertex. It provides the autoload table, `[global_group]` and the main scene path.
+- A `.uid` file is not a vertex. Since Godot 4.4, `player.gd.uid` holds the uid of `player.gd`, and discovery reads it for the uid table.
 - Other files (`.png`, `.glb` and so on) are not vertices. A path to one still counts as existing for `missing-resource-path`.
 - Users drop test folders from the project with the top-level `exclude`.
 
@@ -130,7 +131,7 @@ The `project` module reads `[autoload]` (`Name="*res://x.gd"`, where `*` means g
 
 ## 4. The dependency graph
 
-The `graph` module builds the class table, the uid-to-path table and the autoload table from the full fact set, then resolves every open reference. It looks up `uid` before `path`.
+The `graph` module builds the class table, the uid-to-path table and the autoload table from the full fact set, then resolves every open reference. It looks up `uid` before `path`. The uid table holds each scene's and resource's header `uid` and each `.uid` file, the first in path order winning.
 
 Godot rejects two scripts that declare the same `class_name`. gdarch resolves the name to the first of them in path order and, from #48 on, warns with both paths.
 

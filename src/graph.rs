@@ -1,29 +1,51 @@
 //! Resolves references across files into dependencies, and finds tangles.
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 
 use crate::model::{
-    Confidence, DeclarationKind, Dependency, Mechanism, Project, Reference, ScriptFacts, Target,
+    Confidence, DeclarationKind, Dependency, Mechanism, Project, Reference, ResourceLink,
+    SceneFacts, ScriptFacts, Target,
 };
 
-/// The analyzed project from every project file and the facts of its scripts.
-pub(crate) fn build(files: Vec<String>, scripts: &[ScriptFacts]) -> Project {
-    let classes = class_paths(scripts);
-    let project_files: BTreeSet<&str> = files.iter().map(String::as_str).collect();
+/// The analyzed project from every project file, the facts of its scripts,
+/// scenes and resources, and the `(uid, path)` pair of each `.uid` file.
+pub(crate) fn build(
+    files: Vec<String>,
+    scripts: &[ScriptFacts],
+    scenes: &[SceneFacts],
+    uid_files: &[(String, String)],
+) -> Project {
+    let resolver = Resolver {
+        classes: class_paths(scripts),
+        uids: uid_paths(scenes, uid_files),
+        files: files.iter().map(String::as_str).collect(),
+    };
+    let script_references = scripts.iter().map(|s| (&s.path, &s.references));
+    let scene_references = scenes.iter().map(|s| (&s.path, &s.references));
     let mut dependencies = Vec::new();
-    for script in scripts {
-        for reference in &script.references {
-            let to = resolve(script, reference, &classes, &project_files);
-            if let Some(to) = to.filter(|to| *to != script.path) {
-                dependencies.push(Dependency {
-                    from: script.path.clone(),
-                    line: reference.line,
-                    to,
-                    mechanism: reference.mechanism,
-                    confidence: Confidence::Certain,
-                });
+    for (from, references) in script_references.chain(scene_references) {
+        for reference in references {
+            let to = resolver.resolve(from, reference).filter(|to| to != from);
+            let Some(to) = to else { continue };
+            // A resource-ref to anything but a scene or resource makes no dependency.
+            let scene_like = Path::new(&to)
+                .extension()
+                .is_some_and(|ext| ext == "tscn" || ext == "tres");
+            if reference.mechanism == Mechanism::ResourceRef && !scene_like {
+                continue;
             }
+            dependencies.push(Dependency {
+                from: from.clone(),
+                line: reference.line,
+                to,
+                mechanism: reference.mechanism,
+                confidence: Confidence::Certain,
+            });
         }
     }
+    // The scene factory drop: a script may use the scene whose root it attaches to.
+    let roots = root_scripts(scenes, &resolver);
+    dependencies.retain(|d| roots.get(d.to.as_str()) != Some(&d.from));
     dependencies.sort();
     let tangles = tangles(&files, &dependencies);
     Project {
@@ -48,37 +70,102 @@ fn class_paths(scripts: &[ScriptFacts]) -> BTreeMap<&str, &str> {
     classes
 }
 
-/// The project file that `reference` in `script` points to.
-fn resolve(
-    script: &ScriptFacts,
-    reference: &Reference,
-    classes: &BTreeMap<&str, &str>,
-    project_files: &BTreeSet<&str>,
-) -> Option<String> {
-    // shortcut: names and paths that resolve to no project file are
-    // dropped, until #48 counts them as unresolved.
-    match &reference.target {
-        Target::Class(name) => classes.get(name.as_str()).map(|path| (*path).to_string()),
-        // Godot resolves a relative preload() against the script's
-        // folder, and a relative load() against res://.
-        Target::Path(path) => {
-            let from = if reference.mechanism == Mechanism::Load {
-                ""
-            } else {
-                &script.path
+/// The path of the file each `uid://` names: a scene's or resource's header,
+/// or a `.uid` file next to the file. The first in path order wins.
+fn uid_paths<'f>(
+    scenes: &'f [SceneFacts],
+    uid_files: &'f [(String, String)],
+) -> BTreeMap<&'f str, &'f str> {
+    let headers = scenes
+        .iter()
+        .filter_map(|scene| Some((scene.uid.as_deref()?, scene.path.as_str())));
+    let uid_files = uid_files
+        .iter()
+        .map(|(uid, path)| (uid.as_str(), path.as_str()));
+    let mut pairs: Vec<(&str, &str)> = headers.chain(uid_files).collect();
+    pairs.sort_by_key(|&(_, path)| path);
+    let mut uids = BTreeMap::new();
+    for (uid, path) in pairs {
+        uids.entry(uid).or_insert(path);
+    }
+    uids
+}
+
+/// Each scene whose root node attaches a project script, to that script.
+fn root_scripts<'s>(
+    scenes: &'s [SceneFacts],
+    resolver: &Resolver<'_>,
+) -> BTreeMap<&'s str, String> {
+    scenes
+        .iter()
+        .filter_map(|scene| {
+            let Some(ResourceLink::Ext(id)) = &scene.nodes.first()?.script else {
+                return None;
             };
-            resolve_path(from, path).filter(|p| project_files.contains(p.as_str()))
+            let entry = scene.ext_resource(id)?;
+            let script =
+                resolver.resolve_resource(&scene.path, entry.uid.as_deref(), &entry.path)?;
+            Some((scene.path.as_str(), script))
+        })
+        .collect()
+}
+
+/// The tables a reference resolves through.
+struct Resolver<'f> {
+    classes: BTreeMap<&'f str, &'f str>,
+    uids: BTreeMap<&'f str, &'f str>,
+    files: BTreeSet<&'f str>,
+}
+
+impl Resolver<'_> {
+    /// The project file that `reference` in the file `from` points to.
+    fn resolve(&self, from: &str, reference: &Reference) -> Option<String> {
+        // shortcut: names and paths that resolve to no project file are
+        // dropped, until #48 counts them as unresolved.
+        match &reference.target {
+            Target::Class(name) => self
+                .classes
+                .get(name.as_str())
+                .map(|path| (*path).to_string()),
+            // Godot resolves a relative preload() against the script's
+            // folder, and a relative load() against res://.
+            Target::Path(path) => {
+                let from = if reference.mechanism == Mechanism::Load {
+                    ""
+                } else {
+                    from
+                };
+                self.resolve_path(from, path)
+            }
+            Target::Resource { uid, path } => self.resolve_resource(from, uid.as_deref(), path),
         }
+    }
+
+    /// An `ext_resource`: by `uid` when the table holds it, else by `path`,
+    /// relative to the file's folder as `ResourceLoaderText` reads it. A
+    /// known uid wins even over a valid path, as it does in Godot.
+    fn resolve_resource(&self, from: &str, uid: Option<&str>, path: &str) -> Option<String> {
+        match uid.and_then(|uid| self.uids.get(uid)) {
+            Some(found) => Some((*found).to_string()).filter(|p| self.files.contains(p.as_str())),
+            None => self.resolve_path(from, path),
+        }
+    }
+
+    /// A `uid://` path through the uid table, or any other path through
+    /// `relative_path`. `None` unless it names a project file.
+    fn resolve_path(&self, from: &str, path: &str) -> Option<String> {
+        let resolved = if path.starts_with("uid://") {
+            self.uids.get(path).map(|path| (*path).to_string())
+        } else {
+            relative_path(from, path)
+        };
+        resolved.filter(|path| self.files.contains(path.as_str()))
     }
 }
 
-/// A path as a script writes it, as a project-relative path. `None` for a
-/// `uid://` path.
-fn resolve_path(from: &str, path: &str) -> Option<String> {
-    // shortcut: uid:// paths resolve through the uid table that #44 builds.
-    if path.starts_with("uid://") {
-        return None;
-    }
+/// A path as a file writes it, as a project-relative path. `None` when a
+/// `..` climbs above the project root.
+fn relative_path(from: &str, path: &str) -> Option<String> {
     let joined = match path.strip_prefix("res://") {
         Some(rest) => rest.to_string(),
         None => match from.rsplit_once('/') {
@@ -225,6 +312,130 @@ impl Tarjan<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::{ExtResource, SceneNode};
+
+    /// A scene with one `ext_resource` and one reference per entry. An
+    /// `attaches` entry becomes the root node's script.
+    fn scene(path: &str, uid: &str, entries: &[(Mechanism, Option<&str>, &str)]) -> SceneFacts {
+        let mut root = SceneNode {
+            name: "Root".to_string(),
+            parent: None,
+            kind: None,
+            instance: None,
+            groups: Vec::new(),
+            unique_name: false,
+            script: None,
+            line: 1,
+        };
+        let mut ext_resources = Vec::new();
+        let mut references = Vec::new();
+        for (line, &(mechanism, uid, path)) in entries.iter().enumerate() {
+            let id = line.to_string();
+            if mechanism == Mechanism::Attaches {
+                root.script = Some(ResourceLink::Ext(id.clone()));
+            }
+            let uid = uid.map(str::to_string);
+            ext_resources.push(ExtResource {
+                id,
+                uid: uid.clone(),
+                path: path.to_string(),
+                kind: None,
+                line,
+            });
+            let target = Target::Resource {
+                uid,
+                path: path.to_string(),
+            };
+            references.push(Reference {
+                mechanism,
+                target,
+                line,
+            });
+        }
+        SceneFacts {
+            path: path.to_string(),
+            uid: Some(uid.to_string()),
+            ext_resources,
+            sub_resources: Vec::new(),
+            nodes: vec![root],
+            script: None,
+            connections: Vec::new(),
+            editable: Vec::new(),
+            node_paths: Vec::new(),
+            inherited: false,
+            references,
+        }
+    }
+
+    #[test]
+    fn build_resolves_scene_dependencies_by_uid_then_path() {
+        use Mechanism::*;
+        let files = [
+            "enemy.gd",
+            "enemy.tscn",
+            "level.tscn",
+            "stats.tres",
+            "tool.gd",
+        ];
+        let scenes = [
+            scene(
+                "enemy.tscn",
+                "uid://enemy",
+                // A stale path, and the uid from the script's .uid file.
+                &[(Attaches, Some("uid://enemy_gd"), "res://old/enemy.gd")],
+            ),
+            scene(
+                "level.tscn",
+                "uid://level",
+                &[
+                    (Instances, Some("uid://enemy"), "res://old/enemy.tscn"),
+                    (ResourceRef, Some("uid://icon"), "res://icon.png"),
+                    // An unknown uid falls back to the path.
+                    (ResourceRef, Some("uid://gone"), "stats.tres"),
+                    // A script in a property is no resource-ref.
+                    (ResourceRef, None, "res://tool.gd"),
+                ],
+            ),
+        ];
+        let script = ScriptFacts {
+            path: "enemy.gd".to_string(),
+            declarations: Vec::new(),
+            references: [
+                // The scene factory idiom: dropped.
+                (Preload, "res://enemy.tscn"),
+                (Load, "uid://level"),
+            ]
+            .into_iter()
+            .map(|(mechanism, path)| Reference {
+                mechanism,
+                target: Target::Path(path.to_string()),
+                line: 1,
+            })
+            .collect(),
+        };
+        let uid_files = [("uid://enemy_gd".to_string(), "enemy.gd".to_string())];
+        let project = build(
+            files.map(str::to_string).to_vec(),
+            &[script],
+            &scenes,
+            &uid_files,
+        );
+        let found: Vec<_> = project
+            .dependencies
+            .iter()
+            .map(|d| (d.from.as_str(), d.to.as_str(), d.mechanism))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                ("enemy.gd", "level.tscn", Load),
+                ("enemy.tscn", "enemy.gd", Attaches),
+                ("level.tscn", "enemy.tscn", Instances),
+                ("level.tscn", "stats.tres", ResourceRef),
+            ]
+        );
+        assert_eq!(project.tangles, [["enemy.gd", "enemy.tscn", "level.tscn"]]);
+    }
 
     #[test]
     fn components_finds_each_cycle_and_leaves_the_rest_alone() {
@@ -242,14 +453,13 @@ mod tests {
     }
 
     #[test]
-    fn resolve_path_reads_res_and_relative_paths() {
+    fn relative_path_reads_res_and_relative_paths() {
         assert_eq!(
-            resolve_path("a/b.gd", "res://c/d.gd").as_deref(),
+            relative_path("a/b.gd", "res://c/d.gd").as_deref(),
             Some("c/d.gd")
         );
-        assert_eq!(resolve_path("a/b.gd", "d.gd").as_deref(), Some("a/d.gd"));
-        assert_eq!(resolve_path("a/b.gd", "../d.gd").as_deref(), Some("d.gd"));
-        assert_eq!(resolve_path("b.gd", "../d.gd"), None);
-        assert_eq!(resolve_path("b.gd", "uid://abc"), None);
+        assert_eq!(relative_path("a/b.gd", "d.gd").as_deref(), Some("a/d.gd"));
+        assert_eq!(relative_path("a/b.gd", "../d.gd").as_deref(), Some("d.gd"));
+        assert_eq!(relative_path("b.gd", "../d.gd"), None);
     }
 }

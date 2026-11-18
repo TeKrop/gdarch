@@ -1,0 +1,55 @@
+---
+source: src/scene/mod.rs
+expression: "fixture(\"stats.tres\")"
+---
+{
+  "path": "stats.tres",
+  "uid": "uid://stats",
+  "ext_resources": [
+    {
+      "id": "1",
+      "uid": null,
+      "path": "res://player.gd",
+      "type": "Script",
+      "line": 3
+    },
+    {
+      "id": "2",
+      "uid": "uid://level",
+      "path": "res://level.tscn",
+      "type": "PackedScene",
+      "line": 4
+    }
+  ],
+  "sub_resources": [],
+  "nodes": [],
+  "script": {
+    "ext": "1"
+  },
+  "connections": [],
+  "editable": [],
+  "node_paths": [],
+  "inherited": false,
+  "references": [
+    {
+      "mechanism": "attaches",
+      "target": {
+        "resource": {
+          "uid": null,
+          "path": "res://player.gd"
+        }
+      },
+      "line": 7
+    },
+    {
+      "mechanism": "resource-ref",
+      "target": {
+        "resource": {
+          "uid": "uid://level",
+          "path": "res://level.tscn"
+        }
+      },
+      "line": 8
+    }
+  ]
+}

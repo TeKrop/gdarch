@@ -11,6 +11,7 @@ mod graph;
 mod model;
 mod output;
 mod rules;
+mod scene;
 mod script;
 
 pub use model::{Error, PathProblem};
@@ -98,17 +99,35 @@ pub fn check(root: &Path, _config: Option<&Path>, focus: &[PathBuf]) -> Result<O
     // shortcut: focus only locates the project, until #52 reports only what touches it.
     let root = discover::find_root(root, focus)?;
     let files = discover::discover(&root)?;
+    let has_extension = |file: &model::SourceFile, extensions: &[&str]| {
+        Path::new(&file.path)
+            .extension()
+            .is_some_and(|ext| extensions.iter().any(|wanted| ext == *wanted))
+    };
     let scripts: Vec<model::ScriptFacts> = files
         .par_iter()
-        .filter(|file| {
-            Path::new(&file.path)
-                .extension()
-                .is_some_and(|ext| ext == "gd")
-        })
+        .filter(|file| has_extension(file, &["gd"]))
         .map(|file| script::extract(&file.path, &file.bytes))
         .collect();
-    let project = graph::build(files.into_iter().map(|file| file.path).collect(), &scripts);
-
+    let scenes: Vec<model::SceneFacts> = files
+        .par_iter()
+        .filter(|file| has_extension(file, &["tscn", "tres"]))
+        .map(|file| scene::extract(&file.path, &file.bytes))
+        .collect();
+    // A `.uid` file is no vertex: it only feeds the uid table.
+    let (uid_files, files): (Vec<_>, Vec<_>) = files
+        .into_iter()
+        .partition(|file| has_extension(file, &["uid"]));
+    let uid_files: Vec<(String, String)> = uid_files
+        .iter()
+        .filter_map(|file| scene::uid_file(&file.path, &file.bytes))
+        .collect();
+    let project = graph::build(
+        files.into_iter().map(|file| file.path).collect(),
+        &scripts,
+        &scenes,
+        &uid_files,
+    );
     let mut violations = Vec::new();
     for rule in rules::registry() {
         rule.check(&project, &mut violations);

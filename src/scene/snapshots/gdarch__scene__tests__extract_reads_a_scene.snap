@@ -1,0 +1,208 @@
+---
+source: src/scene/mod.rs
+expression: "fixture(\"level.tscn\")"
+---
+{
+  "path": "level.tscn",
+  "uid": "uid://level",
+  "ext_resources": [
+    {
+      "id": "1_player",
+      "uid": "uid://player",
+      "path": "res://player.gd",
+      "type": "Script",
+      "line": 3
+    },
+    {
+      "id": "2_gun",
+      "uid": null,
+      "path": "res://weapons/gun.tscn",
+      "type": "PackedScene",
+      "line": 4
+    },
+    {
+      "id": "3_icon",
+      "uid": "uid://icon",
+      "path": "res://icon.png",
+      "type": "Texture2D",
+      "line": 5
+    },
+    {
+      "id": "4_stats",
+      "uid": null,
+      "path": "stats.tres",
+      "type": "Resource",
+      "line": 6
+    }
+  ],
+  "sub_resources": [
+    {
+      "id": "GDScript_door",
+      "type": "GDScript",
+      "line": 8,
+      "script": null,
+      "source": "extends Node\n\n# Not a section: this line sits inside a string.\n[node name=\"Fake\" type=\"Node\"]\nfunc open() -> void:\n\tpass\n"
+    },
+    {
+      "id": "Resource_loot",
+      "type": "Resource",
+      "line": 17,
+      "script": {
+        "ext": "1_player"
+      },
+      "source": null
+    }
+  ],
+  "nodes": [
+    {
+      "name": "Level",
+      "parent": null,
+      "type": "Node2D",
+      "instance": null,
+      "groups": [],
+      "unique_name": false,
+      "script": {
+        "ext": "1_player"
+      },
+      "line": 21
+    },
+    {
+      "name": "Gun",
+      "parent": ".",
+      "type": null,
+      "instance": "2_gun",
+      "groups": [
+        "weapons",
+        "loot"
+      ],
+      "unique_name": true,
+      "script": null,
+      "line": 25
+    },
+    {
+      "name": "Door",
+      "parent": ".",
+      "type": "Node",
+      "instance": null,
+      "groups": [],
+      "unique_name": false,
+      "script": {
+        "sub": "GDScript_door"
+      },
+      "line": 30
+    },
+    {
+      "name": "Barrel",
+      "parent": "Gun",
+      "type": null,
+      "instance": null,
+      "groups": [],
+      "unique_name": false,
+      "script": null,
+      "line": 38
+    }
+  ],
+  "script": null,
+  "connections": [
+    {
+      "signal": "fired",
+      "from": "Gun",
+      "to": ".",
+      "method": "_on_gun_fired",
+      "flags": 3,
+      "binds": 2,
+      "unbinds": 1,
+      "line": 41
+    },
+    {
+      "signal": "opened",
+      "from": "Door",
+      "to": ".",
+      "method": "_on_door_opened",
+      "flags": null,
+      "binds": 0,
+      "unbinds": null,
+      "line": 42
+    }
+  ],
+  "editable": [
+    "Gun"
+  ],
+  "node_paths": [
+    {
+      "node": "Gun",
+      "property": "target",
+      "path": "../Door",
+      "line": 27
+    },
+    {
+      "node": "Door",
+      "property": "data",
+      "path": "Gun",
+      "line": 33
+    }
+  ],
+  "inherited": false,
+  "references": [
+    {
+      "mechanism": "attaches",
+      "target": {
+        "resource": {
+          "uid": "uid://player",
+          "path": "res://player.gd"
+        }
+      },
+      "line": 18
+    },
+    {
+      "mechanism": "resource-ref",
+      "target": {
+        "resource": {
+          "uid": null,
+          "path": "stats.tres"
+        }
+      },
+      "line": 19
+    },
+    {
+      "mechanism": "attaches",
+      "target": {
+        "resource": {
+          "uid": "uid://player",
+          "path": "res://player.gd"
+        }
+      },
+      "line": 22
+    },
+    {
+      "mechanism": "instances",
+      "target": {
+        "resource": {
+          "uid": null,
+          "path": "res://weapons/gun.tscn"
+        }
+      },
+      "line": 25
+    },
+    {
+      "mechanism": "resource-ref",
+      "target": {
+        "resource": {
+          "uid": "uid://icon",
+          "path": "res://icon.png"
+        }
+      },
+      "line": 28
+    },
+    {
+      "mechanism": "resource-ref",
+      "target": {
+        "resource": {
+          "uid": null,
+          "path": "stats.tres"
+        }
+      },
+      "line": 33
+    }
+  ]
+}

@@ -21,6 +21,10 @@ same/a.gd: error[dependency-cycle] 3 files depend on each other through 4 depend
     same/b.gd:2 -> same/c.gd (preload)
     same/c.gd:2 -> same/a.gd (preload)
     ... 1 more dependency between the same files, see --format full
-3 errors, 0 warnings, 0 baselined in 10 files (0 unparsed, 0 unresolved)
+scenes/enemy.gd: error[dependency-cycle] 3 files depend on each other through 3 dependencies
+    scenes/enemy.gd:2 -> scenes/level.tscn (preload)
+    scenes/level.tscn:8 -> scenes/enemy.tscn (instances)
+    scenes/enemy.tscn:7 -> scenes/enemy.gd (attaches)
+4 errors, 0 warnings, 0 baselined in 15 files (0 unparsed, 0 unresolved)
 
 ----- stderr -----
