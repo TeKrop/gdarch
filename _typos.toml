@@ -1,0 +1,3 @@
+[files]
+# Vendored by mdbook-mermaid, minified.
+extend-exclude = ["docs/mermaid.min.js"]

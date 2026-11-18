@@ -946,7 +946,7 @@ cargo-deny runs four checks from `deny.toml`:
 - `bans` sets `multiple-versions = "warn"`;
 - `sources` allows crates.io only.
 
-Cargo's built-in `unused_dependencies` lint covers unused dependencies. typos runs with no config until a false positive shows up.
+Cargo's built-in `unused_dependencies` lint covers unused dependencies. typos runs with a `_typos.toml` that only excludes the vendored `docs/mermaid.min.js`, and gets more config only when a false positive shows up.
 
 ### 13.7 Module direction
 
@@ -987,6 +987,7 @@ Cargo has no tool dependencies, so tools are pinned in `Cargo.toml` metadata and
 [package.metadata.bin]
 cargo-binstall = { version = "1.27.0" }
 mdbook = { version = "0.5.4", locked = true }
+mdbook-mermaid = { version = "0.17.1", locked = true }
 lychee = { version = "0.24.2", locked = true }
 cargo-insta = { version = "1.49.0", locked = true }
 cargo-deny = { version = "0.20.2", locked = true }
@@ -1049,7 +1050,7 @@ No aliases, no `watch` and no `new-rule` scaffold.
 
 ### 15.1 Build
 
-mdBook in `docs/` (`docs/book.toml`, pages in `docs/src/`), served at `https://tekrop.github.io/gdarch/` with `site-url = "/gdarch/"`. Search is mdBook's built-in search. VitePress is the fallback if the site ever needs custom components.
+mdBook in `docs/` (`docs/book.toml`, pages in `docs/src/`), served at `https://tekrop.github.io/gdarch/` with `site-url = "/gdarch/"`. Search is mdBook's built-in search. Diagrams are Mermaid, rendered by the mdbook-mermaid preprocessor, whose two script files are committed in `docs/`, so the site loads nothing from outside. VitePress is the fallback if the site ever needs custom components.
 
 ### 15.2 Pages
 
@@ -1080,7 +1081,7 @@ A rule page shows the doc-comment prose, at least one flagged and one clean exam
 
 - Every PR runs `just site` (mdBook build plus an offline link check) inside `just check`.
 - `links.yml` checks external links weekly (16.6).
-- A reusable `docs.yml` (`workflow_call` with an optional `plan` string input, plus `workflow_dispatch`) runs `mdbook build`, `actions/upload-pages-artifact` and `actions/deploy-pages`. dist calls it through `post-announce-jobs` after the Release exists. `on: release` and `on: push: tags` won't work, because dist creates the tag and Release with `GITHUB_TOKEN`, and GitHub starts no workflow from events that token creates. A manual run redeploys a typo fix between releases.
+- A reusable `docs.yml` (`workflow_call` with an optional `plan` string input, plus `workflow_dispatch`) runs `cargo bin mdbook build docs` (plain `mdbook` would miss the pinned mdbook-mermaid preprocessor), `actions/upload-pages-artifact` and `actions/deploy-pages`. dist calls it through `post-announce-jobs` after the Release exists. `on: release` and `on: push: tags` won't work, because dist creates the tag and Release with `GITHUB_TOKEN`, and GitHub starts no workflow from events that token creates. A manual run redeploys a typo fix between releases.
 - `docs.yml` skips when the repo is private (`if: ${{ !github.event.repository.private }}`), because Pages on a private repo needs a paid plan.
 
 ## 16. CI, versioning and release

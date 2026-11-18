@@ -2,5 +2,12 @@
 title = "gdarch"
 language = "en"
 
+[preprocessor.mermaid]
+# The dev tool table pins it, and cargo-run-bin keeps it off PATH.
+command = "cargo bin mdbook-mermaid"
+
 [output.html]
 site-url = "/gdarch/"
+# Written by `cargo bin mdbook-mermaid install docs`. After bumping the pin,
+# delete both files and rerun it: install skips files that exist.
+additional-js = ["mermaid.min.js", "mermaid-init.js"]
