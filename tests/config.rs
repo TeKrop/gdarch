@@ -1,0 +1,104 @@
+//! Runs `check` and `init_config` with config files and snapshots what they
+//! report.
+#![expect(
+    clippy::disallowed_methods,
+    reason = "the init test writes a temp project"
+)]
+
+use std::path::{Path, PathBuf};
+
+fn fixture(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures")
+        .join(name)
+}
+
+/// `check` on the dependency-cycle project with `tests/fixtures/config/<name>.toml`.
+fn check_with(name: &str) -> Result<gdarch::Outcome, gdarch::Error> {
+    let config = fixture("config").join(format!("{name}.toml"));
+    gdarch::check(&fixture("dependency-cycle"), Some(&config), &[])
+}
+
+fn report(outcome: &gdarch::Outcome) -> String {
+    let warnings = outcome.warnings.iter().map(|w| format!("warning: {w}"));
+    let lines: Vec<String> = warnings.chain([outcome.to_string()]).collect();
+    lines.join("\n")
+}
+
+#[test]
+fn a_level_string_sets_the_rule_level() {
+    insta::assert_snapshot!(report(&check_with("warn").unwrap()));
+}
+
+#[test]
+fn an_off_rule_reports_nothing() {
+    let outcome = check_with("off").unwrap();
+    assert_eq!(
+        outcome.summary.errors + outcome.summary.warnings,
+        0,
+        "{outcome}"
+    );
+}
+
+#[test]
+fn strict_keeps_recommended_rules_at_error() {
+    assert_eq!(check_with("strict").unwrap().summary.errors, 6);
+}
+
+#[test]
+fn exclude_drops_files_and_warns_on_an_entry_that_removes_nothing() {
+    let report = report(&check_with("exclude").unwrap());
+    let root = fixture("config").display().to_string();
+    insta::assert_snapshot!(report.replace(&root, "[CONFIG]"));
+}
+
+#[test]
+fn gdarch_toml_next_to_project_godot_is_read() {
+    let outcome = gdarch::check(&fixture("configured"), None, &[]).unwrap();
+    assert_eq!(outcome.summary.files, 1, "gone.gd is excluded");
+}
+
+#[test]
+fn config_mistakes_are_errors_with_a_position() {
+    let names = [
+        "bad-toml",
+        "unknown-key",
+        "unknown-preset",
+        "preset-list",
+        "res-path",
+        "bad-level",
+        "unknown-rule",
+        "rule-setting",
+    ];
+    let root = fixture("config").display().to_string();
+    let errors: Vec<String> = names
+        .iter()
+        .map(|name| match check_with(name) {
+            Ok(outcome) => panic!("{name} passed: {outcome}"),
+            Err(error) => error.to_string().replace(&root, "[CONFIG]"),
+        })
+        .collect();
+    insta::assert_snapshot!(errors.join("\n"));
+}
+
+#[test]
+fn a_missing_config_path_is_an_error() {
+    let error = check_with("missing").unwrap_err();
+    assert!(matches!(error, gdarch::Error::Io { .. }), "{error}");
+}
+
+#[test]
+fn init_writes_a_starter_file_once() {
+    let root = std::env::temp_dir().join(format!("gdarch-init-{}", std::process::id()));
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::write(root.join("project.godot"), "").unwrap();
+    let first = gdarch::init_config(&root);
+    let written = std::fs::read_to_string(root.join("gdarch.toml"));
+    let second = gdarch::init_config(&root);
+    let checked = gdarch::check(&root, None, &[]);
+    std::fs::remove_dir_all(&root).unwrap();
+    first.unwrap();
+    insta::assert_snapshot!(written.unwrap());
+    assert!(second.is_err(), "init overwrote gdarch.toml");
+    checked.unwrap();
+}

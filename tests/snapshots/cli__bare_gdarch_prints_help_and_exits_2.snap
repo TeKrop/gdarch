@@ -13,6 +13,7 @@ Usage: gdarch <COMMAND>
 
 Commands:
   check  Check a project's architecture
+  init   Write a starter `gdarch.toml` next to `project.godot`
   help   Print this message or the help of the given subcommand(s)
 
 Options:

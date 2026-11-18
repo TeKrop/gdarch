@@ -1,0 +1,19 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/minimal
+    - "--config"
+    - tests/fixtures/config/exclude.toml
+---
+success: true
+exit_code: 0
+----- stdout -----
+0 errors, 0 warnings, 0 baselined in 0 files (0 unparsed, 0 unresolved)
+
+----- stderr -----
+warning: tests/fixtures/config/exclude.toml:2:12: exclude entry `game/` removes no file
+warning: tests/fixtures/config/exclude.toml:2:21: exclude entry `same/a.gd` removes no file
+warning: tests/fixtures/config/exclude.toml:2:34: exclude entry `nothing/` removes no file

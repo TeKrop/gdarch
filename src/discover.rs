@@ -4,8 +4,12 @@
     reason = "discover reads the project files"
 )]
 
+use std::collections::BTreeSet;
 use std::io;
 use std::path::{Component, Path, PathBuf};
+
+use ignore::Match;
+use ignore::gitignore::Gitignore;
 
 use crate::model::{Error, FileKind, PathProblem, SourceFile};
 
@@ -52,9 +56,13 @@ pub(crate) fn project_godot(root: &Path) -> Result<Vec<u8>, Error> {
     std::fs::read(&path).map_err(|source| Error::Io { path, source })
 }
 
-/// Every `.gd`, `.tscn`, `.tres` and `.uid` file below `root`, sorted by path. Skips
+/// Every `.gd`, `.tscn`, `.tres` and `.uid` file below `root` that `exclude`
+/// keeps, sorted by path, and the `exclude` patterns that matched one. Skips
 /// dot-named files and folders, folders holding a `.gdignore` and nested projects.
-pub(crate) fn discover(root: &Path) -> Result<Vec<SourceFile>, Error> {
+pub(crate) fn discover(
+    root: &Path,
+    exclude: &Gitignore,
+) -> Result<(Vec<SourceFile>, BTreeSet<String>), Error> {
     let walk = ignore::WalkBuilder::new(root)
         // Only Godot's own skips apply, never .gitignore files.
         .standard_filters(false)
@@ -73,6 +81,7 @@ pub(crate) fn discover(root: &Path) -> Result<Vec<SourceFile>, Error> {
         })
         .build();
     let mut files = Vec::new();
+    let mut matched = BTreeSet::new();
     for entry in walk {
         let entry = entry.map_err(|error| walk_error(root, error))?;
         let path = entry.path();
@@ -83,6 +92,16 @@ pub(crate) fn discover(root: &Path) -> Result<Vec<SourceFile>, Error> {
         let Some(kind) = FileKind::of(&relative_path) else {
             continue;
         };
+        match exclude.matched_path_or_any_parents(path, false) {
+            Match::Ignore(glob) => {
+                matched.insert(glob.original().to_string());
+                continue;
+            }
+            Match::Whitelist(glob) => {
+                matched.insert(glob.original().to_string());
+            }
+            Match::None => {}
+        }
         let bytes = std::fs::read(path).map_err(|source| Error::Io {
             path: path.to_path_buf(),
             source,
@@ -95,7 +114,7 @@ pub(crate) fn discover(root: &Path) -> Result<Vec<SourceFile>, Error> {
     }
     // The walk sorts per folder, so `a/b.gd` and `a.gd` need a total sort.
     files.sort_by(|a, b| a.path.cmp(&b.path));
-    Ok(files)
+    Ok((files, matched))
 }
 
 /// A walk error as an `Error::Io` on the entry that failed, or on `root` when
@@ -160,7 +179,7 @@ mod tests {
 
     #[test]
     fn discover_keeps_godot_files_outside_skipped_folders() {
-        let files = discover(&fixture("facts")).unwrap();
+        let (files, _) = discover(&fixture("facts"), &Gitignore::empty()).unwrap();
         let paths: Vec<_> = files.iter().map(|file| file.path.as_str()).collect();
         insta::assert_debug_snapshot!(paths);
     }
@@ -175,7 +194,7 @@ mod tests {
         std::fs::create_dir_all(&locked).unwrap();
         std::fs::write(root.join("project.godot"), "").unwrap();
         std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
-        let result = discover(&root);
+        let result = discover(&root, &Gitignore::empty());
         std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).unwrap();
         std::fs::remove_dir_all(&root).unwrap();
         let error = result.unwrap_err();

@@ -291,7 +291,6 @@ pub(crate) struct Project {
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Level {
-    #[expect(dead_code, reason = "config sets warn levels (#46)")]
     Warn,
     #[default]
     Error,
@@ -301,7 +300,7 @@ pub(crate) enum Level {
 #[derive(Debug, Default)]
 pub(crate) struct Violation {
     pub(crate) rule: &'static str,
-    // shortcut: always `Error`, every rule runs at `recommended`'s level until config sets levels (#46).
+    /// The engine sets it from the level config resolved for the rule.
     pub(crate) level: Level,
     pub(crate) path: String,
     pub(crate) line: Option<usize>,

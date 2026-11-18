@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "gdarch.toml",
+  "description": "The gdarch config file.",
+  "type": "object",
+  "properties": {
+    "exclude": {
+      "description": "Gitignore patterns, relative to the project root, for files gdarch\nleaves out of the project.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "string"
+      }
+    },
+    "preset": {
+      "description": "The preset to start from: `recommended` or `strict`.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "rules": {
+      "description": "Rule entries keyed by rule ID.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/RuleEntry"
+      },
+      "default": {}
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "Level": {
+      "type": "string",
+      "enum": [
+        "off",
+        "warn",
+        "error"
+      ]
+    },
+    "RuleEntry": {
+      "description": "A level string, or a table of `level` and the rule's settings.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Level"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "level": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Level"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": true
+        }
+      ]
+    }
+  }
+}
