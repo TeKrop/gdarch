@@ -11,3 +11,4 @@ site-url = "/gdarch/"
 # Written by `cargo bin mdbook-mermaid install docs`. After bumping the pin,
 # delete both files and rerun it: install skips files that exist.
 additional-js = ["mermaid.min.js", "mermaid-init.js"]
+additional-css = ["gdarch.css"]

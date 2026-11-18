@@ -1067,6 +1067,7 @@ mdBook in `docs/` (`docs/book.toml`, pages in `docs/src/`), served at `https://t
 | Output formats and exit codes, linking to the output schema | hand |
 | CLI reference, from clap | generated |
 | Contributor guide: the checklist in 12.4 | hand |
+| How gdarch works: the pipeline, the domains and their models, with Mermaid diagrams | hand |
 | `schema/config-v1.json` and `schema/output-v1.json`, from `schemars` | generated |
 
 A rule page shows the doc-comment prose, at least one flagged and one clean example (or the fixture files for a fixture rule), the settings with defaults, the presets and level, the baseline key, and each source as a line like `Verified: KidsCanCode, node communication 4.x`, followed by its note. The sources page groups sources and lists the rules that cite each one.
