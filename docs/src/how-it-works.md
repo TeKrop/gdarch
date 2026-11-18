@@ -29,28 +29,23 @@ and dashed boxes are what goes in and comes out.
 
 ```mermaid
 flowchart TD
-    paths[/"Paths on the command line"/] --> findRoot["1 · Find the root"]
+    paths[/"Paths on the<br>command line"/] --> findRoot["1 · Find the root"]
     findRoot --> root(["Project root"])
     root --> discovery["2 · Discovery"]
-    discovery --> files
-    files -->|"only .gd files"| extraction["3 · Extraction, one script at a time, in parallel"]
+    discovery --> files(["Project files"])
+    files -->|"only .gd files"| extraction["3 · Extraction<br>per script, in parallel"]
     extraction --> facts(["Script facts"])
     facts --> resolution["4 · Resolution"]
-    files --> resolution
-    resolution --> dependencies
+    files -->|"to resolve against"| resolution
+    resolution --> dependencies(["Dependencies"])
     dependencies --> tangleDetection["5 · Tangle detection"]
-    tangleDetection --> tangles
-    subgraph analyzed ["Analyzed project"]
-        files(["Project files"])
-        dependencies(["Dependencies"])
-        tangles(["Tangles"])
-    end
+    tangleDetection --> analyzed(["Analyzed project<br>files, dependencies, tangles"])
     analyzed --> rules["6 · Rules"]
     rules --> violations(["Violations"])
-    violations --> counting["7 · Sorting and counting"]
+    violations --> counting["7 · Sorting<br>and counting"]
     counting --> outcome(["Outcome"])
     outcome --> output["8 · Output"]
-    output --> result[/"Text on stdout and an exit code"/]
+    output --> result[/"Text on stdout<br>and an exit code"/]
     classDef dProject fill:#3b82f633,stroke:#3b82f6,stroke-width:2px
     classDef dFacts fill:#a855f733,stroke:#a855f7,stroke-width:2px
     classDef dGraph fill:#14b8a633,stroke:#14b8a6,stroke-width:2px
@@ -60,18 +55,16 @@ flowchart TD
     classDef dNeutral fill:transparent,stroke:#888888,stroke-dasharray:4 3
     class findRoot,root,discovery,files dProject
     class extraction,facts dFacts
-    class resolution,dependencies,tangleDetection,tangles dGraph
+    class resolution,dependencies,tangleDetection,analyzed dGraph
     class rules,violations dRules
     class counting,outcome,output dResults
     class paths,result dNeutral
-    style analyzed fill:#14b8a614,stroke:#14b8a6,stroke-dasharray:6 4
 ```
 
 The same run, as the calls between the parts:
 
 ```mermaid
 sequenceDiagram
-    actor user as User
     box rgba(136,136,136,0.12) Entry point
         participant cli as Command line
         participant check as Check
@@ -88,37 +81,29 @@ sequenceDiagram
     box rgba(245,158,11,0.16) Rules
         participant rules as Rules
     end
-    box rgba(236,72,153,0.16) Results
-        participant output as Output
-    end
-    user->>cli: gdarch check game/
-    cli->>check: check the project that holds game/
-    check->>discovery: find the root from each path
+    cli->>check: check game/
+    check->>discovery: find the root
     discovery-->>check: project root
-    check->>discovery: discover the project files
-    discovery-->>check: project files, each read once
+    check->>discovery: discover files
+    discovery-->>check: project files
     rect rgba(239,68,68,0.14)
-        break a path locates no single project, or a file can't be read
-            check-->>cli: path error or I/O error
-            cli-->>user: the error on stderr, exit code 2
+        break no single root, or a file can't be read
+            check-->>cli: error, exit code 2
         end
     end
-    par for each .gd file
-        check->>extraction: extract the script's path and bytes
+    par each .gd file
+        check->>extraction: path and bytes
         extraction-->>check: script facts
     end
-    check->>resolution: project files and every script's facts
-    resolution->>resolution: resolve references, find tangles
+    check->>resolution: files and facts
     resolution-->>check: analyzed project
-    loop for each rule
-        check->>rules: check the analyzed project
+    loop each rule
+        check->>rules: analyzed project
         rules-->>check: violations
     end
-    check->>check: sort the violations, count the summary
+    check->>check: sort and count
     check-->>cli: outcome
-    cli->>output: write the outcome as concise text
-    output-->>cli: text
-    cli-->>user: the text on stdout, exit code 0 or 1
+    Note over cli: output writes the text,<br>exit code 0 or 1
 ```
 
 These properties hold across all stages:
