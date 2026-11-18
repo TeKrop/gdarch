@@ -46,6 +46,12 @@ pub(crate) fn find_root(root: &Path, focus: &[PathBuf]) -> Result<PathBuf, Error
     })
 }
 
+/// The bytes of `root`'s `project.godot`.
+pub(crate) fn project_godot(root: &Path) -> Result<Vec<u8>, Error> {
+    let path = root.join("project.godot");
+    std::fs::read(&path).map_err(|source| Error::Io { path, source })
+}
+
 /// Every `.gd`, `.tscn`, `.tres` and `.uid` file below `root`, sorted by path. Skips
 /// dot-named files and folders, folders holding a `.gdignore` and nested projects.
 pub(crate) fn discover(root: &Path) -> Result<Vec<SourceFile>, Error> {

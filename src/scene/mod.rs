@@ -1,6 +1,6 @@
 //! Turns one `.tscn` or `.tres` file into owned, unresolved facts, and reads
 //! `.uid` files.
-mod text;
+pub(crate) mod text;
 
 use crate::model::{
     Connection, ExtResource, Mechanism, NodePathValue, Reference, SceneFacts, SceneNode,

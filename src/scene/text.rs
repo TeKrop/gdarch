@@ -2,37 +2,37 @@
 //! `ResourceLoaderText` and `VariantParser`.
 
 /// One `[tag key=value ...]` header and the `key = value` lines below it.
-pub(super) struct Section<'s> {
-    pub(super) tag: &'s str,
-    pub(super) line: usize,
-    pub(super) attributes: Vec<(&'s str, Value<'s>)>,
-    pub(super) properties: Vec<Property<'s>>,
+pub(crate) struct Section<'s> {
+    pub(crate) tag: &'s str,
+    pub(crate) line: usize,
+    pub(crate) attributes: Vec<(&'s str, Value<'s>)>,
+    pub(crate) properties: Vec<Property<'s>>,
 }
 
 impl Section<'_> {
-    pub(super) fn attribute(&self, key: &str) -> Option<&Value<'_>> {
+    pub(crate) fn attribute(&self, key: &str) -> Option<&Value<'_>> {
         self.attributes
             .iter()
             .find(|(name, _)| *name == key)
             .map(|(_, value)| value)
     }
 
-    pub(super) fn text(&self, key: &str) -> Option<String> {
+    pub(crate) fn text(&self, key: &str) -> Option<String> {
         self.attribute(key)
             .and_then(Value::text)
             .map(str::to_string)
     }
 }
 
-pub(super) struct Property<'s> {
-    pub(super) key: String,
-    pub(super) value: Value<'s>,
-    pub(super) line: usize,
+pub(crate) struct Property<'s> {
+    pub(crate) key: String,
+    pub(crate) value: Value<'s>,
+    pub(crate) line: usize,
 }
 
 /// A value as written. Dictionaries become lists of keys and values, since
 /// extraction only looks for the references inside them.
-pub(super) enum Value<'s> {
+pub(crate) enum Value<'s> {
     /// A `"..."`, `&"..."` or `^"..."` literal, unescaped.
     String(String),
     /// A number, `true`, `false`, `null` or any other bare word.
@@ -47,7 +47,7 @@ pub(super) enum Value<'s> {
 
 impl Value<'_> {
     /// The text of a string or a bare word.
-    pub(super) fn text(&self) -> Option<&str> {
+    pub(crate) fn text(&self) -> Option<&str> {
         match self {
             Self::String(text) => Some(text),
             Self::Word(word) => Some(word),
@@ -56,7 +56,7 @@ impl Value<'_> {
     }
 
     /// The first argument of a `name(...)` call.
-    pub(super) fn call_argument(&self, name: &str) -> Option<&str> {
+    pub(crate) fn call_argument(&self, name: &str) -> Option<&str> {
         match self {
             Self::Call { name: called, args } if *called == name => args.first()?.text(),
             _ => None,
@@ -67,7 +67,7 @@ impl Value<'_> {
 /// Every section of `text`. A section with a syntax error is dropped up to
 /// the next line that starts with `[`.
 // shortcut: a syntax error is silent, until #48 turns it into a parse warning.
-pub(super) fn parse(text: &str) -> Vec<Section<'_>> {
+pub(crate) fn parse(text: &str) -> Vec<Section<'_>> {
     let mut cursor = Cursor {
         text,
         pos: 0,

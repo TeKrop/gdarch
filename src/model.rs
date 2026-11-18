@@ -107,6 +107,7 @@ pub(crate) enum Mechanism {
     ClassRef,
     Preload,
     Load,
+    Autoload,
     Attaches,
     Instances,
     ResourceRef,
@@ -119,6 +120,7 @@ impl Mechanism {
             Self::ClassRef => "class-ref",
             Self::Preload => "preload",
             Self::Load => "load",
+            Self::Autoload => "autoload",
             Self::Attaches => "attaches",
             Self::Instances => "instances",
             Self::ResourceRef => "resource-ref",
@@ -230,6 +232,33 @@ pub(crate) struct NodePathValue {
     pub(crate) property: String,
     pub(crate) path: String,
     pub(crate) line: usize,
+}
+
+/// What `project.godot` declares, unresolved.
+#[derive(Debug, Default, Serialize)]
+pub(crate) struct ProjectSettings {
+    /// Every `[autoload]` entry, in file order.
+    pub(crate) autoloads: Vec<Autoload>,
+    /// The names of the `[global_group]` entries.
+    pub(crate) global_groups: Vec<String>,
+    /// `application/run/main_scene`: a `res://` or `uid://` path.
+    pub(crate) main_scene: Option<String>,
+}
+
+/// An `[autoload]` entry: `Name="*res://x.gd"`.
+#[derive(Debug, Serialize)]
+pub(crate) struct Autoload {
+    pub(crate) name: String,
+    /// The `res://` or `uid://` path, without the `*`.
+    pub(crate) path: String,
+    /// The `*` marker: scripts reach the autoload by its name.
+    pub(crate) singleton: bool,
+    pub(crate) line: usize,
+}
+
+/// A file under `addons/`: rules count dependencies into it but never flag it.
+pub(crate) fn is_external(path: &str) -> bool {
+    path.starts_with("addons/")
 }
 
 /// How sure gdarch is that a dependency exists. Code `signal-connect` and

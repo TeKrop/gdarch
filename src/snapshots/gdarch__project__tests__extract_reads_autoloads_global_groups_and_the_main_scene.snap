@@ -1,0 +1,24 @@
+---
+source: src/project.rs
+expression: "extract(&std::fs::read(path).unwrap())"
+---
+{
+  "autoloads": [
+    {
+      "name": "Events",
+      "path": "res://events.gd",
+      "singleton": true,
+      "line": 12
+    },
+    {
+      "name": "Save",
+      "path": "res://save/save.gd",
+      "singleton": false,
+      "line": 13
+    }
+  ],
+  "global_groups": [
+    "enemies"
+  ],
+  "main_scene": "uid://level"
+}

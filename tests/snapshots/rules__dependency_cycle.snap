@@ -5,10 +5,16 @@ expression: "concise(\"dependency-cycle\")"
 a.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies
     a.gd:2 -> b.gd (class-ref)
     b.gd:2 -> a.gd (extends)
+events.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies
+    events.gd:2 -> hud.gd (preload)
+    hud.gd:4 -> events.gd (autoload)
 game/board.gd: error[dependency-cycle] 3 files depend on each other through 5 dependencies
     game/board.gd:3 -> game/card.gd (preload)
     game/card.gd:3 -> game/board.gd (load)
     ... 3 more dependencies between 1 more file, see --format full
+quest.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies
+    quest.gd:2 -> addons/dialog/dialog.gd (preload)
+    addons/dialog/dialog.gd:2 -> quest.gd (preload)
 same/a.gd: error[dependency-cycle] 3 files depend on each other through 4 dependencies
     same/a.gd:3 -> same/b.gd (preload)
     same/b.gd:2 -> same/c.gd (preload)
@@ -18,4 +24,4 @@ scenes/enemy.gd: error[dependency-cycle] 3 files depend on each other through 3 
     scenes/enemy.gd:2 -> scenes/level.tscn (preload)
     scenes/level.tscn:8 -> scenes/enemy.tscn (instances)
     scenes/enemy.tscn:7 -> scenes/enemy.gd (attaches)
-4 errors, 0 warnings, 0 baselined in 15 files (0 unparsed, 0 unresolved)
+6 errors, 0 warnings, 0 baselined in 21 files (0 unparsed, 0 unresolved)

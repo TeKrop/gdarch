@@ -5,3 +5,25 @@ config_version=5
 [application]
 
 config/name="facts"
+run/main_scene="uid://level"
+
+[autoload]
+
+Events="*res://events.gd"
+Save="res://save/save.gd"
+
+[global_group]
+
+enemies="Things that hurt"
+
+[input]
+
+jump={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"resource_local_to_scene":false,"keycode":0,"physical_keycode":32)
+]
+}
+
+[rendering]
+
+textures/canvas_textures/default_texture_filter=0

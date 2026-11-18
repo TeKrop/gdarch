@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use super::{Meta, Rule, Source, Strength, declare_rule};
-use crate::model::{Dependency, Project, Related, Violation};
+use crate::model::{Dependency, Project, Related, Violation, is_external};
 
 declare_rule! {
     /// Flags each tangle: two or more project files that all reach each
@@ -48,8 +48,12 @@ impl Rule for DependencyCycle {
                 .collect();
             out.push(Violation {
                 rule: Self::META.id,
-                // shortcut: path is the first member, until #45 skips external files.
-                path: members[0].clone(),
+                // An all-external tangle keeps an external path, so the engine drops it.
+                path: members
+                    .iter()
+                    .find(|member| !is_external(member))
+                    .unwrap_or(&members[0])
+                    .clone(),
                 message: format!(
                     "{} files depend on each other through {} dependencies",
                     members.len(),

@@ -192,6 +192,17 @@ Discovery also reads `.uid` files. Since Godot 4.4, `player.gd.uid` holds the
 uid of `player.gd`. A `.uid` file is not a project file: it only feeds the uid
 table.
 
+`project.godot` is not a project file either. gdarch reads three things from
+it: the `[autoload]` entries, the `[global_group]` names and
+`application/run/main_scene`. An autoload written `Name="*res://x.gd"` has
+the `*` singleton marker, so scripts reach it by `Name`.
+
+### External file
+
+An external file is a project file under `addons/`. Rules count dependencies
+into it, but gdarch never reports a violation on it: after every rule runs, it
+drops each violation whose path is an external file.
+
 | Field | Meaning |
 |---|---|
 | path | Relative to the project root |
@@ -360,7 +371,10 @@ project has one anyway, the first script in path order wins.
 A dependency is one place where a project file uses another, after resolution.
 Each reference resolves to zero or one dependency:
 
-- A class name resolves through the class table.
+- A class name resolves through the class table, and otherwise through the
+  autoload table: each singleton autoload's name to its file. A name found
+  there makes an `autoload` dependency. Godot rejects a `class_name` that
+  hides an autoload, so the two tables never compete.
 - A `res://` path resolves from the project root.
 - A relative path resolves the way Godot resolves it. `preload()` and
   `extends "..."` resolve it from the script's own folder, at compile time.
@@ -386,7 +400,9 @@ flowchart TD
     ref(["Reference"]) --> targetKind{"Target?"}
     targetKind -->|"a class name"| inTable{"In the class table?"}
     inTable -->|yes| named["The script that declares it"]
-    inTable -->|"no, an engine class like Node"| nothing(["Nothing"])
+    inTable -->|no| isAutoload{"A singleton autoload?"}
+    isAutoload -->|"yes, as autoload"| named
+    isAutoload -->|"no, an engine class like Node"| nothing(["Nothing"])
     targetKind -->|"a path"| isUid{"Starts with uid://?"}
     isUid -->|yes| uidTable{"In the uid table?"}
     uidTable -->|yes| isFile
@@ -571,7 +587,8 @@ One place where a rule's check fails.
 | related places | Other places the violation points to. For a tangle, every dependency between two of its members. |
 | baseline keys | What a future baseline will match on. For a tangle, one key per pair of member files that depend on each other. |
 
-A tangle violation is reported on its first member in path order.
+A tangle violation is reported on its first member in path order that isn't
+an external file. A tangle made only of external files isn't reported.
 
 ### Outcome and summary
 
@@ -726,6 +743,7 @@ module, and every stage depends only on it. `just arch` checks this.
 | Entry point and exit codes | `src/main.rs`, `src/lib.rs` | `Outcome`, `Summary` |
 | Root and discovery | `src/discover.rs` | `SourceFile` |
 | Extraction | `src/script/` | `ScriptFacts`, `Declaration`, `Reference`, `Target`, `Mechanism` |
+| `project.godot` | `src/project.rs` | `ProjectSettings`, `Autoload` |
 | Scene extraction | `src/scene/` | `SceneFacts`, `ExtResource`, `SubResource`, `SceneNode`, `Connection`, `NodePathValue` |
 | Resolution and tangles | `src/graph.rs` | `Dependency`, `Confidence`, `Project` |
 | Rules | `src/rules/` | `Rule`, `Meta`, `Source`, `Strength` |
@@ -737,8 +755,7 @@ module, and every stage depends only on it. `just arch` checks this.
 
 The spec plans these, and this page will describe them once they exist:
 
-- Reading `project.godot`'s autoloads, and the `signal-connect` and
-  `node-path` mechanisms with the `inferred` confidence.
+- The `signal-connect` and `node-path` mechanisms with the `inferred` confidence.
 - Counting unresolved references and unparsed scripts.
 - Signal flows and node accesses.
 - Configuration in `gdarch.toml`, with presets, levels and thresholds (#46).
