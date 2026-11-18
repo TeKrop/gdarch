@@ -286,7 +286,8 @@ impl<'s> Cursor<'s> {
                 let code = u32::from_str_radix(self.text.get(self.pos..self.pos + 4)?, 16).ok()?;
                 // Four hex digits hold no newline, so the line count stays right.
                 self.pos += 4;
-                // shortcut: a 6-digit \U escape and surrogate pairs read as U+FFFD, rare in scenes.
+                // shortcut: a 6-digit \U escape and surrogate pairs read as U+FFFD, until a
+                // scene fact needs exact text outside the Basic Multilingual Plane.
                 char::from_u32(code).unwrap_or(char::REPLACEMENT_CHARACTER)
             }
             // `\é` keeps the raw byte, so the UTF-8 sequence stays whole.

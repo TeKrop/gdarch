@@ -78,7 +78,7 @@ The project root is the folder holding `project.godot`. gdarch finds it by searc
 - A **project file** is a `.gd`, `.tscn` or `.tres` file that discovery keeps. It is one vertex of the dependency graph, identified by its project-relative path after uid resolution. An inner class belongs to its file.
 - An **external file** is a project file under `addons/`. Rules may count dependencies into it but never flag anything inside it. The engine drops violations whose `path` is an external file after all rules run.
 - `project.godot` is not a vertex. It provides the autoload table, `[global_group]` and the main scene path.
-- A `.uid` file is not a vertex. Since Godot 4.4, `player.gd.uid` holds the uid of `player.gd`, and discovery reads it for the uid table.
+- A `.uid` file is not a vertex. Since Godot 4.4, `player.gd.uid` holds the uid of `player.gd`. Discovery reads its bytes, and the `scene` module parses it for the uid table.
 - Other files (`.png`, `.glb` and so on) are not vertices. A path to one still counts as existing for `missing-resource-path`.
 - Users drop test folders from the project with the top-level `exclude`.
 
@@ -120,7 +120,8 @@ The parser stays swappable. Switching to a gdsyntax fork is a `Cargo.toml` chang
 - `script = ExtResource(...)`, and `SubResource(...)` for built-in scripts stored in `script/source`;
 - `[connection signal= from= to= method=]` entries with `flags`, `binds` and `unbinds`;
 - `[editable path=]` entries;
-- property values that reference `.tscn` or `.tres` files, and exported `NodePath` values;
+- `ExtResource(...)` property values that reference `.tscn` or `.tres` files, and exported `NodePath` values;
+- complete `res://` or `uid://` string values in properties, which `missing-resource-path` reads and which make no dependency;
 - whether the root node is an instance of another scene (an inherited scene).
 
 The `format=` number doesn't identify the engine version, since most 4.7 files still write `format=3`. Files from 4.6 and later may carry node `unique_id` and `*_id_path` keys and no `load_steps`.
@@ -131,7 +132,7 @@ The `project` module reads `[autoload]` (`Name="*res://x.gd"`, where `*` means g
 
 ## 4. The dependency graph
 
-The `graph` module builds the class table, the uid-to-path table and the autoload table from the full fact set, then resolves every open reference. It looks up `uid` before `path`. The uid table holds each scene's and resource's header `uid` and each `.uid` file, the first in path order winning.
+The `graph` module builds the class table, the uid-to-path table and the autoload table from the full fact set, then resolves every open reference. It looks up `uid` before `path`. The uid table holds each scene's and resource's header `uid` and each `.uid` file whose file is a project file, the first in path order winning. Godot reads `a.gd.uid` only while `a.gd` exists, so a `.uid` file left behind by a move outside the editor names nothing.
 
 Godot rejects two scripts that declare the same `class_name`. gdarch resolves the name to the first of them in path order and, from #48 on, warns with both paths.
 
@@ -146,7 +147,7 @@ A **dependency** is one occurrence, with file, line, mechanism and confidence. E
 | `preload` / `load` | script → file at a literal path or `uid://` | certain |
 | `autoload` | script → the autoload's file | certain |
 | `attaches` | scene or resource → script in `script = ExtResource(...)` | certain |
-| `instances` | scene → sub-scene from `instance=` | certain |
+| `instances` | scene → sub-scene from `instance=`, or from `instance_placeholder=` by path | certain |
 | `resource-ref` | scene or resource → `.tscn` or `.tres` in a property value | certain |
 | `signal-connect` | connecting place → declaring file, and connecting place → handler file | certain in `.tscn`, inferred in code |
 | `node-path` | script → file at the resolved node | inferred |
@@ -155,7 +156,7 @@ These make no dependency: a `load()` with a non-literal path, `add_child()`, gro
 
 A relative path resolves the way Godot resolves it. `load()` resolves it against `res://` at run time (`ResourceLoader::_validate_local_path`). `preload()` and `extends "..."` resolve it against the script's own folder at compile time (`GDScriptAnalyzer::reduce_preload` and `resolve_class_inheritance`). A `..` that climbs above the project root resolves to nothing.
 
-A dependency from a file to itself is dropped. The **scene factory drop**: a script's dependency on a scene whose root attaches that same script is dropped too, so the scene factory idiom makes no cycle.
+A dependency from a file to itself is dropped. The **scene factory drop**: a script's dependency on a scene whose root attaches that same script is dropped too, so the scene factory idiom makes no cycle. An inherited scene whose root sets no `script` runs its base scene's root script, up the chain, and the drop follows it.
 
 Counting rules count distinct pairs of project files.
 
@@ -289,6 +290,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 - **Flags** a path that resolves to nothing:
   - a complete `"res://..."` or `"uid://..."` string literal anywhere in a `.gd`, but not strings built with `%` or `+`;
   - an `ext_resource` in a `.tscn` or `.tres`;
+  - a complete `res://` or `uid://` string value in a `.tscn` or `.tres` property, such as an `@export_file` value;
   - a path in `project.godot` (main scene, autoloads).
 - A directory counts as existing. In a scene, a valid `uid` with a stale `path` passes, because Godot loads by uid with no warning. An invalid `uid` with a valid `path` fails, because Godot prints `ext_resource, invalid UID: ... - using text path instead` on every load.
 - **Sources:** Godot docs, file system ("Never move assets from outside Godot, or dependencies will have to be fixed manually"); UID changes coming to Godot 4.4 (verified).
@@ -757,10 +759,10 @@ One Cargo package with two crates: a library (`src/lib.rs`) that does all the wo
 
 | Module | Holds |
 |---|---|
-| `model` | every fact type (`ScriptFacts`, `SceneFacts`, `Project`, `Violation` with `key`, dependencies, signal flows, node accesses), and the library's `Error`, which `lib.rs` re-exports. Imports nothing from the crate. |
+| `model` | every fact type (`ScriptFacts`, `SceneFacts`, `UidFile`, `Project`, `Violation` with `key`, dependencies, signal flows, node accesses), and the library's `Error`, which `lib.rs` re-exports. Imports nothing from the crate. |
 | `discover` | the walk, `.gdignore`, top-level `exclude`, reading each file's bytes once |
 | `script` | the gdsyntax adapter and per-file scopes |
-| `scene` | the `.tscn` and `.tres` reader |
+| `scene` | the `.tscn`, `.tres` and `.uid` reader |
 | `project` | the `project.godot` reader |
 | `graph` | cross-file resolution, dependencies, unresolved counts, tangles |
 | `config` | `gdarch.toml`, presets, merge order, config errors and warnings, writing `init`'s file |

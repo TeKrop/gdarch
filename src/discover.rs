@@ -7,7 +7,7 @@
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
-use crate::model::{Error, PathProblem, SourceFile};
+use crate::model::{Error, FileKind, PathProblem, SourceFile};
 
 /// The folder holding `project.godot`, searched upward from `root` and each
 /// focus path. Every path must exist and belong to the same project.
@@ -70,10 +70,11 @@ pub(crate) fn discover(root: &Path) -> Result<Vec<SourceFile>, Error> {
     for entry in walk {
         let entry = entry.map_err(|error| walk_error(root, error))?;
         let path = entry.path();
-        let is_read = path
-            .extension()
-            .is_some_and(|ext| ext == "gd" || ext == "tscn" || ext == "tres" || ext == "uid");
-        if !is_read || !entry.file_type().is_some_and(|kind| kind.is_file()) {
+        if !entry.file_type().is_some_and(|kind| kind.is_file()) {
+            continue;
+        }
+        let relative_path = relative(root, path);
+        if FileKind::of(&relative_path).is_none() {
             continue;
         }
         let bytes = std::fs::read(path).map_err(|source| Error::Io {
@@ -81,7 +82,7 @@ pub(crate) fn discover(root: &Path) -> Result<Vec<SourceFile>, Error> {
             source,
         })?;
         files.push(SourceFile {
-            path: relative(root, path),
+            path: relative_path,
             bytes,
         });
     }

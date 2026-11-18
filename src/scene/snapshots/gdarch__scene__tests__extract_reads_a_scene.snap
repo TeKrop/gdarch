@@ -100,6 +100,16 @@ expression: "fixture(\"level.tscn\")"
       "unique_name": false,
       "script": null,
       "line": 38
+    },
+    {
+      "name": "Boss",
+      "parent": ".",
+      "type": null,
+      "instance": null,
+      "groups": [],
+      "unique_name": false,
+      "script": null,
+      "line": 41
     }
   ],
   "script": null,
@@ -112,7 +122,7 @@ expression: "fixture(\"level.tscn\")"
       "flags": 3,
       "binds": 2,
       "unbinds": 1,
-      "line": 41
+      "line": 43
     },
     {
       "signal": "opened",
@@ -122,7 +132,7 @@ expression: "fixture(\"level.tscn\")"
       "flags": null,
       "binds": 0,
       "unbinds": null,
-      "line": 42
+      "line": 44
     }
   ],
   "editable": [
@@ -144,6 +154,13 @@ expression: "fixture(\"level.tscn\")"
   ],
   "inherited": false,
   "references": [
+    {
+      "mechanism": "instances",
+      "target": {
+        "path": "res://weapons/gun.tscn"
+      },
+      "line": 41
+    },
     {
       "mechanism": "attaches",
       "target": {

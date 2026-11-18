@@ -1,9 +1,10 @@
-//! Turns one `.tscn` or `.tres` file into owned, unresolved facts.
+//! Turns one `.tscn` or `.tres` file into owned, unresolved facts, and reads
+//! `.uid` files.
 mod text;
 
 use crate::model::{
-    Connection, ExtResource, Mechanism, NodePathValue, Reference, ResourceLink, SceneFacts,
-    SceneNode, SubResource, Target,
+    Connection, ExtResource, Mechanism, NodePathValue, Reference, SceneFacts, SceneNode,
+    ScriptValue, SubResource, Target, UidFile,
 };
 use text::{Property, Section, Value};
 
@@ -15,16 +16,7 @@ pub(crate) fn extract(path: &str, bytes: &[u8]) -> SceneFacts {
     let mut extractor = Extractor {
         facts: SceneFacts {
             path: path.to_string(),
-            uid: None,
-            ext_resources: Vec::new(),
-            sub_resources: Vec::new(),
-            nodes: Vec::new(),
-            script: None,
-            connections: Vec::new(),
-            editable: Vec::new(),
-            node_paths: Vec::new(),
-            inherited: false,
-            references: Vec::new(),
+            ..SceneFacts::default()
         },
         uses: Vec::new(),
     };
@@ -34,21 +26,28 @@ pub(crate) fn extract(path: &str, bytes: &[u8]) -> SceneFacts {
     extractor.finish()
 }
 
-/// The `(uid, path)` pair a `.uid` file gives: `player.gd.uid` holds the uid
-/// of `player.gd`. `None` when it holds no `uid://`.
-pub(crate) fn uid_file(path: &str, bytes: &[u8]) -> Option<(String, String)> {
+/// The uid a `.uid` file gives. `None` when it holds no `uid://`.
+pub(crate) fn uid_file(path: &str, bytes: &[u8]) -> Option<UidFile> {
     let uid = std::str::from_utf8(bytes).ok()?.trim();
     let path = path.strip_suffix(".uid")?;
-    uid.starts_with("uid://")
-        .then(|| (uid.to_string(), path.to_string()))
+    uid.starts_with("uid://").then(|| UidFile {
+        uid: uid.to_string(),
+        path: path.to_string(),
+    })
 }
 
 /// The facts so far, and the `ExtResource` uses that become references once
 /// every entry is known.
 struct Extractor {
     facts: SceneFacts,
-    /// Each `ExtResource` use: its mechanism, `ext_resource` id and line.
-    uses: Vec<(Mechanism, String, usize)>,
+    uses: Vec<Use>,
+}
+
+/// One `ExtResource("id")` in the file, before its entry is looked up.
+struct Use {
+    mechanism: Mechanism,
+    id: String,
+    line: usize,
 }
 
 impl Extractor {
@@ -107,8 +106,19 @@ impl Extractor {
             .and_then(|value| value.call_argument("ExtResource"))
             .map(str::to_string);
         if let Some(id) = &instance {
-            self.uses
-                .push((Mechanism::Instances, id.clone(), section.line));
+            self.uses.push(Use {
+                mechanism: Mechanism::Instances,
+                id: id.clone(),
+                line: section.line,
+            });
+        }
+        // An InstancePlaceholder names its scene by path, and loads it later.
+        if let Some(path) = section.text("instance_placeholder") {
+            self.facts.references.push(Reference {
+                mechanism: Mechanism::Instances,
+                target: Target::Path(path),
+                line: section.line,
+            });
         }
         let groups = match section.attribute("groups") {
             Some(Value::List(groups)) => groups
@@ -167,17 +177,20 @@ impl Extractor {
 
     /// Records the references in a section's properties, and returns its
     /// `script`. `node` is the node's path from the root, for a node section.
-    fn properties(&mut self, section: &Section<'_>, node: Option<&str>) -> Option<ResourceLink> {
+    fn properties(&mut self, section: &Section<'_>, node: Option<&str>) -> Option<ScriptValue> {
         let mut script = None;
         for property in &section.properties {
             if property.key != "script" {
                 self.walk(&property.value, property, node);
                 continue;
             }
-            script = link(&property.value);
-            if let Some(ResourceLink::Ext(id)) = &script {
-                self.uses
-                    .push((Mechanism::Attaches, id.clone(), property.line));
+            script = script_value(&property.value);
+            if let Some(ScriptValue::Ext(id)) = &script {
+                self.uses.push(Use {
+                    mechanism: Mechanism::Attaches,
+                    id: id.clone(),
+                    line: property.line,
+                });
             }
         }
         script
@@ -186,8 +199,11 @@ impl Extractor {
     /// Every `ExtResource(...)` and node's `NodePath(...)` inside `value`.
     fn walk(&mut self, value: &Value<'_>, property: &Property<'_>, node: Option<&str>) {
         if let Some(id) = value.call_argument("ExtResource") {
-            self.uses
-                .push((Mechanism::ResourceRef, id.to_string(), property.line));
+            self.uses.push(Use {
+                mechanism: Mechanism::ResourceRef,
+                id: id.to_string(),
+                line: property.line,
+            });
         } else if let (Some(path), Some(node)) = (value.call_argument("NodePath"), node) {
             self.facts.node_paths.push(NodePathValue {
                 node: node.to_string(),
@@ -211,7 +227,12 @@ impl Extractor {
             .is_some_and(|root| root.instance.is_some());
         // shortcut: a use of an id no ext_resource declares is dropped, until
         // #48 counts it as unresolved.
-        for (mechanism, id, line) in self.uses {
+        for Use {
+            mechanism,
+            id,
+            line,
+        } in self.uses
+        {
             let Some(entry) = facts.ext_resource(&id) else {
                 continue;
             };
@@ -228,14 +249,14 @@ impl Extractor {
     }
 }
 
-/// A `script` value as an `ExtResource` or a `SubResource` link.
-fn link(value: &Value<'_>) -> Option<ResourceLink> {
+/// A `script` value: an `ExtResource` or a `SubResource`.
+fn script_value(value: &Value<'_>) -> Option<ScriptValue> {
     if let Some(id) = value.call_argument("ExtResource") {
-        return Some(ResourceLink::Ext(id.to_string()));
+        return Some(ScriptValue::Ext(id.to_string()));
     }
     value
         .call_argument("SubResource")
-        .map(|id| ResourceLink::Sub(id.to_string()))
+        .map(|id| ScriptValue::Sub(id.to_string()))
 }
 
 #[cfg(test)]

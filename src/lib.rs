@@ -99,26 +99,22 @@ pub fn check(root: &Path, _config: Option<&Path>, focus: &[PathBuf]) -> Result<O
     // shortcut: focus only locates the project, until #52 reports only what touches it.
     let root = discover::find_root(root, focus)?;
     let files = discover::discover(&root)?;
-    let has_extension = |file: &model::SourceFile, extensions: &[&str]| {
-        Path::new(&file.path)
-            .extension()
-            .is_some_and(|ext| extensions.iter().any(|wanted| ext == *wanted))
-    };
+    let kind = |file: &model::SourceFile| model::FileKind::of(&file.path);
     let scripts: Vec<model::ScriptFacts> = files
         .par_iter()
-        .filter(|file| has_extension(file, &["gd"]))
+        .filter(|file| kind(file) == Some(model::FileKind::Script))
         .map(|file| script::extract(&file.path, &file.bytes))
         .collect();
     let scenes: Vec<model::SceneFacts> = files
         .par_iter()
-        .filter(|file| has_extension(file, &["tscn", "tres"]))
+        .filter(|file| kind(file) == Some(model::FileKind::Scene))
         .map(|file| scene::extract(&file.path, &file.bytes))
         .collect();
     // A `.uid` file is no vertex: it only feeds the uid table.
     let (uid_files, files): (Vec<_>, Vec<_>) = files
         .into_iter()
-        .partition(|file| has_extension(file, &["uid"]));
-    let uid_files: Vec<(String, String)> = uid_files
+        .partition(|file| kind(file) == Some(model::FileKind::Uid));
+    let uid_files: Vec<model::UidFile> = uid_files
         .iter()
         .filter_map(|file| scene::uid_file(&file.path, &file.bytes))
         .collect();

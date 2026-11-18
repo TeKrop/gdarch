@@ -14,6 +14,37 @@ pub(crate) struct SourceFile {
     pub(crate) bytes: Vec<u8>,
 }
 
+/// The kind of a file gdarch reads, by its extension.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FileKind {
+    /// A `.gd` script.
+    Script,
+    /// A `.tscn` scene or a `.tres` resource, which share one text format.
+    Scene,
+    /// A `.uid` file, which holds the uid of the file it sits next to.
+    Uid,
+}
+
+impl FileKind {
+    /// The kind of the file at `path`, or `None` for a file gdarch doesn't read.
+    pub(crate) fn of(path: &str) -> Option<Self> {
+        match path.rsplit_once('.')?.1 {
+            "gd" => Some(Self::Script),
+            "tscn" | "tres" => Some(Self::Scene),
+            "uid" => Some(Self::Uid),
+            _ => None,
+        }
+    }
+}
+
+/// The uid a `.uid` file gives: `player.gd.uid` holds the uid of `player.gd`.
+#[derive(Debug)]
+pub(crate) struct UidFile {
+    pub(crate) uid: String,
+    /// The file the uid names, not the `.uid` file itself.
+    pub(crate) path: String,
+}
+
 /// What one `.gd` file declares and references, unresolved.
 #[derive(Debug, Serialize)]
 pub(crate) struct ScriptFacts {
@@ -95,7 +126,7 @@ impl Mechanism {
 }
 
 /// What one `.tscn` or `.tres` file holds, unresolved.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Default, Serialize)]
 pub(crate) struct SceneFacts {
     pub(crate) path: String,
     /// The `uid` in the file's own header.
@@ -105,7 +136,7 @@ pub(crate) struct SceneFacts {
     /// Root first, in file order.
     pub(crate) nodes: Vec<SceneNode>,
     /// The `script` of a `.tres` file's `[resource]` section.
-    pub(crate) script: Option<ResourceLink>,
+    pub(crate) script: Option<ScriptValue>,
     pub(crate) connections: Vec<Connection>,
     /// The node paths of `[editable path=]` entries.
     pub(crate) editable: Vec<String>,
@@ -113,7 +144,8 @@ pub(crate) struct SceneFacts {
     pub(crate) node_paths: Vec<NodePathValue>,
     /// The root node instances another scene.
     pub(crate) inherited: bool,
-    /// `attaches` for each `script`, `instances` for each `instance=`, and
+    /// `attaches` for each `script`, `instances` for each `instance=` and
+    /// `instance_placeholder=`, and
     /// `resource-ref` for every other `ExtResource(...)` in a property, of
     /// any file type: `graph` keeps only scenes and resources.
     pub(crate) references: Vec<Reference>,
@@ -144,7 +176,7 @@ pub(crate) struct SubResource {
     #[serde(rename = "type")]
     pub(crate) kind: Option<String>,
     pub(crate) line: usize,
-    pub(crate) script: Option<ResourceLink>,
+    pub(crate) script: Option<ScriptValue>,
     /// `script/source`: the code of a built-in script.
     pub(crate) source: Option<String>,
 }
@@ -152,7 +184,7 @@ pub(crate) struct SubResource {
 /// A `script` value: `ExtResource("id")` or `SubResource("id")`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
-pub(crate) enum ResourceLink {
+pub(crate) enum ScriptValue {
     Ext(String),
     Sub(String),
 }
@@ -169,7 +201,7 @@ pub(crate) struct SceneNode {
     pub(crate) instance: Option<String>,
     pub(crate) groups: Vec<String>,
     pub(crate) unique_name: bool,
-    pub(crate) script: Option<ResourceLink>,
+    pub(crate) script: Option<ScriptValue>,
     pub(crate) line: usize,
 }
 

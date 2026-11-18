@@ -38,6 +38,8 @@ data = {
 [node name="Barrel" parent="Gun" unique_id=1004]
 position = Vector2(1, -2.5e3)
 
+[node name="Boss" parent="." unique_id=1005 instance_placeholder="res://weapons/gun.tscn"]
+
 [connection signal="fired" from="Gun" to="." method="_on_gun_fired" flags=3 binds=[1, "two"] unbinds=1]
 [connection signal="opened" from="Door" to="." method="_on_door_opened"]
 

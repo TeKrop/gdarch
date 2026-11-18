@@ -344,7 +344,7 @@ mechanisms come from them:
 | Mechanism | What the scene or resource writes |
 |---|---|
 | `attaches` | `script = ExtResource("...")` in any section |
-| `instances` | `instance=ExtResource("...")` on a node |
+| `instances` | `instance=ExtResource("...")` on a node, or `instance_placeholder="res://..."` |
 | `resource-ref` | `ExtResource("...")` in any other property |
 
 ## Domain 3: the dependency graph {.domain .domain-graph}
@@ -367,7 +367,9 @@ Each reference resolves to zero or one dependency:
   `load()` resolves it from `res://`, at run time.
 - A `..` that climbs above the project root resolves to nothing.
 - A `uid://` path resolves through the uid table: each scene's and resource's
-  own `uid`, and each `.uid` file. The first in path order wins.
+  own `uid`, and each `.uid` file whose file is a project file. The first in path order
+  wins. Godot ignores a `.uid` file left behind when its file moves outside the
+  editor, and so does gdarch.
 - An `ext_resource` resolves by its `uid` when the table holds it, and by its
   `path` otherwise, so a file moved outside the editor keeps its dependencies.
 - A `resource-ref` to anything but a `.tscn` or `.tres` makes no dependency.
@@ -376,6 +378,8 @@ Each reference resolves to zero or one dependency:
 - A dependency from a file to itself is dropped.
 - The scene factory drop: a script's dependency on a scene whose root node
   attaches that same script is dropped, so a script can make its own scene.
+  An inherited scene whose root sets no `script` runs its base scene's root
+  script, and the drop follows the chain to it.
 
 ```mermaid
 flowchart TD

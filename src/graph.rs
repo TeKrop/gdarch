@@ -1,24 +1,24 @@
 //! Resolves references across files into dependencies, and finds tangles.
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
 
 use crate::model::{
-    Confidence, DeclarationKind, Dependency, Mechanism, Project, Reference, ResourceLink,
-    SceneFacts, ScriptFacts, Target,
+    Confidence, DeclarationKind, Dependency, FileKind, Mechanism, Project, Reference, SceneFacts,
+    ScriptFacts, ScriptValue, Target, UidFile,
 };
 
 /// The analyzed project from every project file, the facts of its scripts,
-/// scenes and resources, and the `(uid, path)` pair of each `.uid` file.
+/// scenes and resources, and its `.uid` files.
 pub(crate) fn build(
     files: Vec<String>,
     scripts: &[ScriptFacts],
     scenes: &[SceneFacts],
-    uid_files: &[(String, String)],
+    uid_files: &[UidFile],
 ) -> Project {
+    let project_files: BTreeSet<&str> = files.iter().map(String::as_str).collect();
     let resolver = Resolver {
         classes: class_paths(scripts),
-        uids: uid_paths(scenes, uid_files),
-        files: files.iter().map(String::as_str).collect(),
+        uids: uid_paths(scenes, uid_files, &project_files),
+        files: project_files,
     };
     let script_references = scripts.iter().map(|s| (&s.path, &s.references));
     let scene_references = scenes.iter().map(|s| (&s.path, &s.references));
@@ -28,10 +28,9 @@ pub(crate) fn build(
             let to = resolver.resolve(from, reference).filter(|to| to != from);
             let Some(to) = to else { continue };
             // A resource-ref to anything but a scene or resource makes no dependency.
-            let scene_like = Path::new(&to)
-                .extension()
-                .is_some_and(|ext| ext == "tscn" || ext == "tres");
-            if reference.mechanism == Mechanism::ResourceRef && !scene_like {
+            if reference.mechanism == Mechanism::ResourceRef
+                && FileKind::of(&to) != Some(FileKind::Scene)
+            {
                 continue;
             }
             dependencies.push(Dependency {
@@ -71,17 +70,21 @@ fn class_paths(scripts: &[ScriptFacts]) -> BTreeMap<&str, &str> {
 }
 
 /// The path of the file each `uid://` names: a scene's or resource's header,
-/// or a `.uid` file next to the file. The first in path order wins.
+/// or a `.uid` file next to a project file. The first in path order wins.
 fn uid_paths<'f>(
     scenes: &'f [SceneFacts],
-    uid_files: &'f [(String, String)],
+    uid_files: &'f [UidFile],
+    files: &BTreeSet<&str>,
 ) -> BTreeMap<&'f str, &'f str> {
     let headers = scenes
         .iter()
         .filter_map(|scene| Some((scene.uid.as_deref()?, scene.path.as_str())));
+    // Godot reads `a.gd.uid` only while `a.gd` exists, so a `.uid` file left
+    // behind by a move outside the editor names nothing.
     let uid_files = uid_files
         .iter()
-        .map(|(uid, path)| (uid.as_str(), path.as_str()));
+        .filter(|file| files.contains(file.path.as_str()))
+        .map(|file| (file.uid.as_str(), file.path.as_str()));
     let mut pairs: Vec<(&str, &str)> = headers.chain(uid_files).collect();
     pairs.sort_by_key(|&(_, path)| path);
     let mut uids = BTreeMap::new();
@@ -91,23 +94,45 @@ fn uid_paths<'f>(
     uids
 }
 
-/// Each scene whose root node attaches a project script, to that script.
+/// Each scene whose root node runs a project script, to that script.
 fn root_scripts<'s>(
     scenes: &'s [SceneFacts],
     resolver: &Resolver<'_>,
 ) -> BTreeMap<&'s str, String> {
+    let by_path: BTreeMap<&str, &SceneFacts> = scenes
+        .iter()
+        .map(|scene| (scene.path.as_str(), scene))
+        .collect();
     scenes
         .iter()
-        .filter_map(|scene| {
-            let Some(ResourceLink::Ext(id)) = &scene.nodes.first()?.script else {
-                return None;
-            };
-            let entry = scene.ext_resource(id)?;
-            let script =
-                resolver.resolve_resource(&scene.path, entry.uid.as_deref(), &entry.path)?;
-            Some((scene.path.as_str(), script))
-        })
+        .filter_map(|scene| Some((scene.path.as_str(), root_script(scene, &by_path, resolver)?)))
         .collect()
+}
+
+/// The script that runs on `scene`'s root: its own `script`, or for an
+/// inherited scene with none, the base scene's, up the chain.
+fn root_script(
+    scene: &SceneFacts,
+    scenes: &BTreeMap<&str, &SceneFacts>,
+    resolver: &Resolver<'_>,
+) -> Option<String> {
+    let mut scene = scene;
+    // More steps than scenes means the chain loops, which Godot rejects.
+    for _ in 0..=scenes.len() {
+        let root = scene.nodes.first()?;
+        let id = match &root.script {
+            Some(ScriptValue::Ext(id)) => id,
+            Some(ScriptValue::Sub(_)) => return None,
+            None => root.instance.as_ref()?,
+        };
+        let entry = scene.ext_resource(id)?;
+        let target = resolver.resolve_resource(&scene.path, entry.uid.as_deref(), &entry.path)?;
+        if root.script.is_some() {
+            return Some(target);
+        }
+        scene = scenes.get(target.as_str())?;
+    }
+    None
 }
 
 /// The tables a reference resolves through.
@@ -332,7 +357,7 @@ mod tests {
         for (line, &(mechanism, uid, path)) in entries.iter().enumerate() {
             let id = line.to_string();
             if mechanism == Mechanism::Attaches {
-                root.script = Some(ResourceLink::Ext(id.clone()));
+                root.script = Some(ScriptValue::Ext(id.clone()));
             }
             let uid = uid.map(str::to_string);
             ext_resources.push(ExtResource {
@@ -356,14 +381,9 @@ mod tests {
             path: path.to_string(),
             uid: Some(uid.to_string()),
             ext_resources,
-            sub_resources: Vec::new(),
             nodes: vec![root],
-            script: None,
-            connections: Vec::new(),
-            editable: Vec::new(),
-            node_paths: Vec::new(),
-            inherited: false,
             references,
+            ..SceneFacts::default()
         }
     }
 
@@ -392,6 +412,8 @@ mod tests {
                     (ResourceRef, Some("uid://icon"), "res://icon.png"),
                     // An unknown uid falls back to the path.
                     (ResourceRef, Some("uid://gone"), "stats.tres"),
+                    // So does the uid of a `.uid` file whose script is gone.
+                    (Attaches, Some("uid://tool"), "res://tool.gd"),
                     // A script in a property is no resource-ref.
                     (ResourceRef, None, "res://tool.gd"),
                 ],
@@ -413,7 +435,17 @@ mod tests {
             })
             .collect(),
         };
-        let uid_files = [("uid://enemy_gd".to_string(), "enemy.gd".to_string())];
+        let uid_files = [
+            UidFile {
+                uid: "uid://enemy_gd".to_string(),
+                path: "enemy.gd".to_string(),
+            },
+            // Left behind by a move outside the editor: Godot ignores it.
+            UidFile {
+                uid: "uid://tool".to_string(),
+                path: "old/tool.gd".to_string(),
+            },
+        ];
         let project = build(
             files.map(str::to_string).to_vec(),
             &[script],
@@ -432,9 +464,54 @@ mod tests {
                 ("enemy.tscn", "enemy.gd", Attaches),
                 ("level.tscn", "enemy.tscn", Instances),
                 ("level.tscn", "stats.tres", ResourceRef),
+                ("level.tscn", "tool.gd", Attaches),
             ]
         );
         assert_eq!(project.tangles, [["enemy.gd", "enemy.tscn", "level.tscn"]]);
+    }
+
+    #[test]
+    fn build_drops_the_scene_factory_through_an_inherited_scene() {
+        use Mechanism::*;
+        let files = ["base.tscn", "boss.tscn", "enemy.gd", "loop.tscn"];
+        let base = scene("base.tscn", "uid://base", &[(Attaches, None, "enemy.gd")]);
+        let mut boss = scene("boss.tscn", "uid://boss", &[(Instances, None, "base.tscn")]);
+        boss.nodes[0].instance = Some("0".to_string());
+        // A scene that inherits from itself ends the walk.
+        let mut looped = scene("loop.tscn", "uid://loop", &[(Instances, None, "loop.tscn")]);
+        looped.nodes[0].instance = Some("0".to_string());
+        let script = ScriptFacts {
+            path: "enemy.gd".to_string(),
+            declarations: Vec::new(),
+            references: ["res://boss.tscn", "res://loop.tscn"]
+                .into_iter()
+                .map(|path| Reference {
+                    mechanism: Preload,
+                    target: Target::Path(path.to_string()),
+                    line: 1,
+                })
+                .collect(),
+        };
+        let project = build(
+            files.map(str::to_string).to_vec(),
+            &[script],
+            &[base, boss, looped],
+            &[],
+        );
+        let found: Vec<_> = project
+            .dependencies
+            .iter()
+            .map(|d| (d.from.as_str(), d.to.as_str(), d.mechanism))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                ("base.tscn", "enemy.gd", Attaches),
+                ("boss.tscn", "base.tscn", Instances),
+                ("enemy.gd", "loop.tscn", Preload),
+            ]
+        );
+        assert!(project.tangles.is_empty(), "{:?}", project.tangles);
     }
 
     #[test]
