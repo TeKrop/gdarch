@@ -1,0 +1,732 @@
+# How gdarch works
+
+This page describes what happens during one `gdarch check`, and names every
+entity involved along the way. It's for anyone who wants to understand the tool
+or contribute to it. It describes the code as it is today. The
+[last section](#not-built-yet) lists the parts the spec plans that don't exist
+yet.
+
+The terms follow the project glossary (`GLOSSARY.md` in the repository). The
+full design is in the spec (`SPEC.md`).
+
+The page groups the entities into five domains. Each domain has a color, and
+the diagrams use the same colors.
+
+| Domain | Holds |
+|---|---|
+| <span class="chip domain-project">The project</span> | The project root and the project files |
+| <span class="chip domain-facts">Script facts</span> | What each script declares and the references it writes |
+| <span class="chip domain-graph">The dependency graph</span> | Dependencies, tangles and the analyzed project |
+| <span class="chip domain-rules">Rules</span> | Rules, their sources and levels |
+| <span class="chip domain-results">Results</span> | Violations, the outcome, output, exit codes and errors |
+
+## The pipeline
+
+A check is a fixed sequence of stages. Each stage reads the output of the one
+before it and never calls another stage. Only the entry point connects them.
+In the chart, rectangles are stages, rounded boxes are what they produce,
+and dashed boxes are what goes in and comes out.
+
+```mermaid
+flowchart TD
+    paths[/"Paths on the command line"/] --> findRoot["1 · Find the root"]
+    findRoot --> root(["Project root"])
+    root --> discovery["2 · Discovery"]
+    discovery --> files
+    files -->|"only .gd files"| extraction["3 · Extraction, one script at a time, in parallel"]
+    extraction --> facts(["Script facts"])
+    facts --> resolution["4 · Resolution"]
+    files --> resolution
+    resolution --> dependencies
+    dependencies --> tangleDetection["5 · Tangle detection"]
+    tangleDetection --> tangles
+    subgraph analyzed ["Analyzed project"]
+        files(["Project files"])
+        dependencies(["Dependencies"])
+        tangles(["Tangles"])
+    end
+    analyzed --> rules["6 · Rules"]
+    rules --> violations(["Violations"])
+    violations --> counting["7 · Sorting and counting"]
+    counting --> outcome(["Outcome"])
+    outcome --> output["8 · Output"]
+    output --> result[/"Text on stdout and an exit code"/]
+    classDef dProject fill:#3b82f633,stroke:#3b82f6,stroke-width:2px
+    classDef dFacts fill:#a855f733,stroke:#a855f7,stroke-width:2px
+    classDef dGraph fill:#14b8a633,stroke:#14b8a6,stroke-width:2px
+    classDef dRules fill:#f59e0b33,stroke:#f59e0b,stroke-width:2px
+    classDef dResults fill:#ec489933,stroke:#ec4899,stroke-width:2px
+    classDef dError fill:#ef444433,stroke:#ef4444,stroke-width:2px
+    classDef dNeutral fill:transparent,stroke:#888888,stroke-dasharray:4 3
+    class findRoot,root,discovery,files dProject
+    class extraction,facts dFacts
+    class resolution,dependencies,tangleDetection,tangles dGraph
+    class rules,violations dRules
+    class counting,outcome,output dResults
+    class paths,result dNeutral
+    style analyzed fill:#14b8a614,stroke:#14b8a6,stroke-dasharray:6 4
+```
+
+The same run, as the calls between the parts:
+
+```mermaid
+sequenceDiagram
+    actor user as User
+    box rgba(136,136,136,0.12) Entry point
+        participant cli as Command line
+        participant check as Check
+    end
+    box rgba(59,130,246,0.16) The project
+        participant discovery as Discovery
+    end
+    box rgba(168,85,247,0.16) Script facts
+        participant extraction as Extraction
+    end
+    box rgba(20,184,166,0.16) Graph
+        participant resolution as Resolution
+    end
+    box rgba(245,158,11,0.16) Rules
+        participant rules as Rules
+    end
+    box rgba(236,72,153,0.16) Results
+        participant output as Output
+    end
+    user->>cli: gdarch check game/
+    cli->>check: check the project that holds game/
+    check->>discovery: find the root from each path
+    discovery-->>check: project root
+    check->>discovery: discover the project files
+    discovery-->>check: project files, each read once
+    rect rgba(239,68,68,0.14)
+        break a path locates no single project, or a file can't be read
+            check-->>cli: path error or I/O error
+            cli-->>user: the error on stderr, exit code 2
+        end
+    end
+    par for each .gd file
+        check->>extraction: extract the script's path and bytes
+        extraction-->>check: script facts
+    end
+    check->>resolution: project files and every script's facts
+    resolution->>resolution: resolve references, find tangles
+    resolution-->>check: analyzed project
+    loop for each rule
+        check->>rules: check the analyzed project
+        rules-->>check: violations
+    end
+    check->>check: sort the violations, count the summary
+    check-->>cli: outcome
+    cli->>output: write the outcome as concise text
+    output-->>cli: text
+    cli-->>user: the text on stdout, exit code 0 or 1
+```
+
+These properties hold across all stages:
+
+- **Static.** gdarch reads files and never runs the game or the Godot editor.
+- **Deterministic.** The same project always produces the same output, byte
+  for byte. Every list is sorted before anyone reads it.
+- **One reader per concern.** Only discovery touches the filesystem. Only
+  extraction knows the GDScript parser. Only resolution looks across files.
+
+## The model at a glance
+
+Every entity on this page, and how many of each the others relate to. The
+sections below describe each domain and the fields of its entities.
+
+```mermaid
+erDiagram
+    root["Project root"]
+    file["Project file"]
+    facts["Script facts"]
+    declaration["Declaration"]
+    reference["Reference"]
+    dependency["Dependency"]
+    tangle["Tangle"]
+    rule["Rule"]
+    source["Source"]
+    violation["Violation"]
+    related["Related place"]
+    outcome["Outcome"]
+    summary["Summary"]
+    root ||--o{ file : holds
+    file ||--o| facts : "has, when it's a script"
+    facts ||--o{ declaration : declares
+    facts ||--o{ reference : writes
+    reference ||--o| dependency : "resolves to"
+    file ||--o{ dependency : "is the from of"
+    dependency }o--|| file : "has as its to"
+    tangle |o--|{ file : "has as members"
+    rule }|--o{ source : cites
+    rule ||--o{ violation : reports
+    violation }o--|| file : "is reported on"
+    violation |o--o| tangle : flags
+    violation ||--o{ related : "points to"
+    related |o--o| dependency : shows
+    outcome ||--o{ violation : lists
+    outcome ||--|| summary : has
+    classDef dProject fill:#3b82f633,stroke:#3b82f6,stroke-width:2px
+    classDef dFacts fill:#a855f733,stroke:#a855f7,stroke-width:2px
+    classDef dGraph fill:#14b8a633,stroke:#14b8a6,stroke-width:2px
+    classDef dRules fill:#f59e0b33,stroke:#f59e0b,stroke-width:2px
+    classDef dResults fill:#ec489933,stroke:#ec4899,stroke-width:2px
+    class root,file dProject
+    class facts,declaration,reference dFacts
+    class dependency,tangle dGraph
+    class rule,source dRules
+    class violation,related,outcome,summary dResults
+```
+
+A tangle has at least two members, and a project file belongs to at most one
+tangle. Only built-in rules cite sources. Each built-in cites at least one.
+
+## Domain 1: the project {.domain .domain-project}
+
+### Project root
+
+The project root is the folder that holds `project.godot`. gdarch searches
+upward from each path given on the command line, and from the current folder
+when no path is given. Every path must exist and lead to the same root.
+
+Every path gdarch prints is relative to the project root, uses `/` separators
+on every OS, and has no `res://` prefix.
+
+### Project file
+
+A project file is a `.gd`, `.tscn` or `.tres` file under the root that
+discovery keeps. Discovery skips:
+
+- any file or folder whose name starts with `.`, on every OS;
+- folders that contain a `.gdignore` file (gdarch never reads its contents,
+  just as Godot doesn't);
+- nested Godot projects, meaning subfolders with their own `project.godot`.
+
+Discovery ignores `.gitignore` files. Only Godot's own skip rules apply.
+
+| Field | Meaning |
+|---|---|
+| path | Relative to the project root |
+| content | The raw bytes, read once |
+
+Project files come out sorted by path. Today only `.gd` files go on to
+extraction. Scenes and resources are discovered and counted, but nothing reads
+them yet.
+
+## Domain 2: script facts {.domain .domain-facts}
+
+Extraction turns one script into its **script facts**: what the file declares,
+and what it refers to. It reads the file's bytes and nothing else, with no
+config and no other file. This means scripts can be extracted in any order, in
+parallel, and the results could be cached later.
+
+A script that fails to parse still yields whatever the parser recovered.
+
+```mermaid
+classDiagram
+    direction LR
+    class facts["Script facts"] {
+        path
+    }
+    class declaration["Declaration"] {
+        kind
+        name
+        line
+        public
+        enclosing class
+    }
+    class reference["Reference"] {
+        mechanism
+        target
+        line
+    }
+    class kind["Declaration kind"] {
+        <<enumeration>>
+        class_name
+        inner class
+        function
+        static function
+        variable
+        exported variable
+        static variable
+        constant
+        enum
+        signal
+    }
+    class mechanism["Mechanism"] {
+        <<enumeration>>
+        extends
+        class-ref
+        preload
+        load
+    }
+    class target["Target"] {
+        <<one of>>
+        a path as written
+        a class name
+    }
+    facts "1" --> "*" declaration : declares
+    facts "1" --> "*" reference : writes
+    declaration --> kind
+    reference --> mechanism
+    reference --> target
+    style facts fill:#a855f733,stroke:#a855f7,stroke-width:2px
+    style declaration fill:#a855f733,stroke:#a855f7,stroke-width:2px
+    style reference fill:#a855f733,stroke:#a855f7,stroke-width:2px
+    style kind fill:#a855f733,stroke:#a855f7,stroke-width:2px
+    style mechanism fill:#a855f733,stroke:#a855f7,stroke-width:2px
+    style target fill:#a855f733,stroke:#a855f7,stroke-width:2px
+```
+
+Extraction walks the parsed script once, from top to bottom. It keeps a stack
+of the names each enclosing scope declares, so it can tell a project class
+from a local name:
+
+```mermaid
+sequenceDiagram
+    box rgba(168,85,247,0.16) Script facts
+        participant extraction as Extraction
+        participant scopes as Scope stack
+    end
+    box rgba(136,136,136,0.12) Outside gdarch
+        participant parser as GDScript parser
+    end
+    extraction->>parser: parse the script's bytes
+    parser-->>extraction: syntax tree, with what it recovered from errors
+    extraction->>extraction: record class_name and every member as declarations
+    loop every element of the tree, in source order
+        alt entering a file, class body, function or lambda
+            extraction->>scopes: push the names it declares
+        else a class name, extends, preload or load
+            extraction->>scopes: does an enclosing scope declare this name?
+            scopes-->>extraction: no
+            extraction->>extraction: record a reference
+        else leaving a file, class body, function or lambda
+            extraction->>scopes: pop its names
+        end
+    end
+```
+
+### Declaration
+
+Something the script defines.
+
+| Field | Meaning |
+|---|---|
+| kind | `class_name`, inner class, function, static function, variable, exported variable, static variable, constant, enum or signal |
+| name | The declared name |
+| line | Where it's declared |
+| public | True when the name has no leading `_` |
+| enclosing class | The inner class it sits in, written `Outer.Inner`, or none at file level |
+
+### Reference
+
+A place where the script uses another file, recorded exactly as the script
+writes it. A reference isn't resolved. It doesn't know whether its target
+exists. Resolution turns references into dependencies later.
+
+| Field | Meaning |
+|---|---|
+| mechanism | How the script uses the target, see below |
+| target | Either a path as written (`res://`, `uid://` or relative), or a class name |
+| line | Where the use appears |
+
+| Mechanism | What the script writes |
+|---|---|
+| `extends` | `extends Board` or `extends "res://game/board.gd"` |
+| `class-ref` | A class name used as a type or a value, as in `var pile: Pile`, `x is Pile` or `Pile.new()` |
+| `preload` | `preload("...")` with a literal path |
+| `load` | `load("...")` with a literal path |
+
+Extraction drops names the file itself declares in an enclosing scope (a
+parameter, a local variable, a member, an inner class), because those can't
+name another file. A called name like `foo()` is a function, never a class, so
+it isn't a reference either.
+
+## Domain 3: the dependency graph {.domain .domain-graph}
+
+### Class table
+
+Resolution first builds a table from each `class_name` to the script that
+declares it. Godot rejects two scripts with the same `class_name`. When a
+project has one anyway, the first script in path order wins.
+
+### Dependency
+
+A dependency is one place where a project file uses another, after resolution.
+Each reference resolves to zero or one dependency:
+
+- A class name resolves through the class table.
+- A `res://` path resolves from the project root.
+- A relative path resolves the way Godot resolves it. `preload()` and
+  `extends "..."` resolve it from the script's own folder, at compile time.
+  `load()` resolves it from `res://`, at run time.
+- A `..` that climbs above the project root resolves to nothing.
+- A `uid://` path resolves to nothing for now.
+- A target that isn't a project file resolves to nothing. An engine class like
+  `Node` is the common case.
+- A dependency from a file to itself is dropped.
+
+```mermaid
+flowchart TD
+    ref(["Reference"]) --> targetKind{"Target?"}
+    targetKind -->|"a class name"| inTable{"In the class table?"}
+    inTable -->|yes| named["The script that declares it"]
+    inTable -->|"no, an engine class like Node"| nothing(["Nothing"])
+    targetKind -->|"a path"| isUid{"Starts with uid://?"}
+    isUid -->|"yes, for now"| nothing
+    isUid -->|no| isRes{"Starts with res://?"}
+    isRes -->|yes| fromRoot["Read it from the project root"]
+    isRes -->|no| how{"Mechanism?"}
+    how -->|load| fromRoot
+    how -->|"preload or extends"| fromFolder["Read it from the script's folder"]
+    fromRoot --> climbs{"Climbs above the root?"}
+    fromFolder --> climbs
+    climbs -->|yes| nothing
+    climbs -->|no| isFile{"A project file?"}
+    isFile -->|no| nothing
+    isFile -->|yes| named
+    named --> itself{"The script itself?"}
+    itself -->|yes| nothing
+    itself -->|no| dep(["Dependency"])
+    classDef dProject fill:#3b82f633,stroke:#3b82f6,stroke-width:2px
+    classDef dFacts fill:#a855f733,stroke:#a855f7,stroke-width:2px
+    classDef dGraph fill:#14b8a633,stroke:#14b8a6,stroke-width:2px
+    classDef dRules fill:#f59e0b33,stroke:#f59e0b,stroke-width:2px
+    classDef dResults fill:#ec489933,stroke:#ec4899,stroke-width:2px
+    classDef dError fill:#ef444433,stroke:#ef4444,stroke-width:2px
+    classDef dNeutral fill:transparent,stroke:#888888,stroke-dasharray:4 3
+    class ref dFacts
+    class dep,named dGraph
+    class nothing dNeutral
+```
+
+| Field | Meaning |
+|---|---|
+| from | The project file that uses the other |
+| line | Where, in `from` |
+| to | The project file being used |
+| mechanism | Copied from the reference |
+| confidence | How sure gdarch is that the dependency exists. Every mechanism built today is `certain`. |
+
+Every occurrence is kept. A script that uses `Pile` on three lines has three
+dependencies on `pile.gd`.
+
+### Tangle
+
+A tangle is a set of two or more project files in which every member reaches
+every other member through dependencies. A project with no tangles has
+dependencies that all point one way.
+
+gdarch finds tangles with Tarjan's algorithm. It follows dependencies from
+file to file, depth first, and looks at each project file once. Each file
+goes through these states:
+
+```mermaid
+stateDiagram-v2
+    unvisited: Not visited
+    visiting: Being visited
+    waiting: Waiting
+    placed: Placed in a group
+    state size <<choice>>
+    [*] --> unvisited
+    unvisited --> visiting: a search reaches it
+    visiting --> visiting: follows its next dependency
+    visiting --> waiting: done, reaches an earlier open file
+    visiting --> placed: done, reaches no earlier open file
+    waiting --> placed: that earlier file is placed
+    placed --> size
+    size --> tangle: two or more files in the group
+    size --> alone: the file alone
+    tangle: Member of a tangle
+    alone: In no tangle
+    tangle --> [*]
+    alone --> [*]
+    classDef dProject fill:#3b82f633,stroke:#3b82f6,stroke-width:2px
+    classDef dFacts fill:#a855f733,stroke:#a855f7,stroke-width:2px
+    classDef dGraph fill:#14b8a633,stroke:#14b8a6,stroke-width:2px
+    classDef dRules fill:#f59e0b33,stroke:#f59e0b,stroke-width:2px
+    classDef dResults fill:#ec489933,stroke:#ec4899,stroke-width:2px
+    classDef dError fill:#ef444433,stroke:#ef4444,stroke-width:2px
+    classDef dNeutral fill:transparent,stroke:#888888,stroke-dasharray:4 3
+    class unvisited,alone dNeutral
+    class visiting,waiting,placed,tangle dGraph
+```
+
+A file is open from the moment a search reaches it until it's placed in a
+group. "Done" means every dependency of the file has been followed. A file
+that's done but still reaches an earlier open file waits, because that
+earlier file can reach it back. When the earliest file of
+such a group finishes, it closes the whole group at once.
+
+### Analyzed project
+
+The analyzed project bundles the graph that every rule reads.
+
+| Field | Meaning |
+|---|---|
+| files | Every project file, sorted |
+| dependencies | Every dependency, sorted by from, line, to, mechanism |
+| tangles | Each tangle's member files, sorted, and the tangles sorted by first member |
+
+## Domain 4: rules {.domain .domain-rules}
+
+### Rule
+
+A rule is one architectural check with a stable kebab-case ID, such as
+`dependency-cycle`. A rule receives the whole analyzed project and adds the
+violations it finds. Rules don't filter anything themselves, and they never
+read files.
+
+### Built-in rule, source and strength
+
+A built-in rule ships with gdarch and cites at least one **source**: a
+published reference that backs it. gdarch won't build if a built-in has no
+source.
+
+| Source field | Meaning |
+|---|---|
+| title | Author and title of the reference |
+| URL | Where to read it |
+| quote | The sentence that states the practice |
+| strength | `verified` when the source states the practice the rule checks. The spec also plans `loose`, for sources that only point in its direction. |
+
+The one built-in today is `dependency-cycle`. It flags each tangle, and cites
+Robert C. Martin's Acyclic Dependencies Principle and import-linter's acyclic
+siblings contract.
+
+```mermaid
+classDiagram
+    class rule["Rule"] {
+        <<interface>>
+        ID
+        check(analyzed project) violations
+    }
+    class builtIn["Built-in rule"] {
+        ID
+        sources
+        description
+    }
+    class cycle["dependency-cycle"]
+    class source["Source"] {
+        title
+        URL
+        quote
+        strength
+    }
+    class strength["Strength"] {
+        <<enumeration>>
+        verified
+        loose, planned
+    }
+    rule <|.. builtIn : is a
+    builtIn <|-- cycle
+    builtIn "*" --> "1..*" source : cites
+    source --> strength
+    style rule fill:#f59e0b33,stroke:#f59e0b,stroke-width:2px
+    style builtIn fill:#f59e0b33,stroke:#f59e0b,stroke-width:2px
+    style cycle fill:#f59e0b33,stroke:#f59e0b,stroke-width:2px
+    style source fill:#f59e0b33,stroke:#f59e0b,stroke-width:2px
+    style strength fill:#f59e0b33,stroke:#f59e0b,stroke-width:2px
+```
+
+Project rules, which users will write in their config, are the other kind of
+rule the spec plans. They will cite no source.
+
+### Level
+
+A level says how much a rule's violations count: `warn` or `error`. Only
+`error` fails a check. Every rule runs at `error` until configuration exists.
+
+## Domain 5: results {.domain .domain-results}
+
+### Violation
+
+One place where a rule's check fails.
+
+| Field | Meaning |
+|---|---|
+| rule | The rule's ID |
+| level | `warn` or `error` |
+| path | The project file it's reported on |
+| line, column | Where in that file, or none for a violation about a whole file or tangle |
+| message | One sentence that states the problem |
+| members | For a tangle, its member files, otherwise empty |
+| related places | Other places the violation points to. For a tangle, every dependency between two of its members. |
+| baseline keys | What a future baseline will match on. For a tangle, one key per pair of member files that depend on each other. |
+
+A tangle violation is reported on its first member in path order.
+
+### Outcome and summary
+
+The outcome is everything a check found: the sorted violations and a summary.
+gdarch sorts violations by path, line, column, rule and message, so output
+never depends on the order the rules ran in.
+
+| Summary count | Meaning |
+|---|---|
+| errors | Violations at `error` |
+| warnings | Violations at `warn` |
+| baselined | Violations the baseline hides, always 0 for now |
+| files | Project files analyzed |
+| unparsed | Scripts that failed to parse, always 0 for now |
+| unresolved | References gdarch couldn't resolve, always 0 for now |
+
+### Output
+
+The only output format today is `concise`: one line per violation, then the
+related places indented below it, then the summary line. A tangle can hold
+many dependencies, so `concise` prints one shortest cycle through the
+violation's file and counts the dependencies it leaves out. When two cycles
+are equally short, the one that comes first in path order wins, so the choice
+is stable across runs.
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | No violation at `error` |
+| 1 | At least one violation at `error` |
+| 2 | gdarch couldn't run the check |
+
+A run moves through the stages in order, and each exit code is a final state:
+
+```mermaid
+stateDiagram-v2
+    finding: Finding the root
+    discovering: Discovering
+    analyzing: Extracting and resolving
+    checking: Running the rules
+    reporting: Printing the outcome
+    state errors <<choice>>
+    [*] --> finding
+    finding --> discovering: every path is in the same project
+    finding --> exit2: a path is missing, in no project, or in another project
+    discovering --> analyzing: every project file is read
+    discovering --> exit2: a file or folder can't be read
+    analyzing --> checking
+    checking --> reporting
+    reporting --> errors
+    errors --> exit1: at least one violation at error
+    errors --> exit0: none
+    exit0: Exit 0
+    exit1: Exit 1
+    exit2: Exit 2, the error on stderr
+    exit0 --> [*]
+    exit1 --> [*]
+    exit2 --> [*]
+    classDef dProject fill:#3b82f633,stroke:#3b82f6,stroke-width:2px
+    classDef dFacts fill:#a855f733,stroke:#a855f7,stroke-width:2px
+    classDef dGraph fill:#14b8a633,stroke:#14b8a6,stroke-width:2px
+    classDef dRules fill:#f59e0b33,stroke:#f59e0b,stroke-width:2px
+    classDef dResults fill:#ec489933,stroke:#ec4899,stroke-width:2px
+    classDef dError fill:#ef444433,stroke:#ef4444,stroke-width:2px
+    classDef dNeutral fill:transparent,stroke:#888888,stroke-dasharray:4 3
+    class finding,discovering dProject
+    class analyzing dGraph
+    class checking dRules
+    class reporting,exit0,exit1 dResults
+    class exit2 dError
+```
+
+Extraction and resolution never fail. A script that doesn't parse gives
+partial facts, and a reference that doesn't resolve gives no dependency.
+
+### Errors
+
+An error stops the check before any rule runs, and exits with code 2.
+
+| Error | When |
+|---|---|
+| path | A command-line path doesn't exist, isn't inside any project, or lies in a different project than the first path |
+| I/O | A project file or folder can't be read. The error names the file and gives the OS's reason. |
+| config | Planned, for an invalid `gdarch.toml` |
+
+## A worked example
+
+Take three scripts in a `game/` folder.
+
+```gdscript
+# game/board.gd
+class_name Board
+extends Node
+const Card = preload("res://game/card.gd")
+var pile: Pile
+```
+
+```gdscript
+# game/card.gd
+extends Node
+const PileScript = preload("pile.gd")
+var board = load("game/board.gd")
+```
+
+```gdscript
+# game/pile.gd
+class_name Pile
+extends "res://game/board.gd"
+```
+
+1. **Extraction** records `board.gd`'s references: `extends Node` (a class
+   name), a `preload` of `res://game/card.gd`, and a `class-ref` to `Pile`.
+2. **Resolution** builds the class table (`Board` maps to `game/board.gd`,
+   `Pile` to `game/pile.gd`), then resolves every reference:
+
+   ```text
+   game/board.gd:2  extends Node              -> nothing, an engine class
+   game/board.gd:3  preload res://...card.gd  -> game/card.gd
+   game/board.gd:4  class-ref Pile            -> game/pile.gd
+   game/card.gd:2   preload "pile.gd"         -> game/pile.gd   (script's folder)
+   game/card.gd:3   load "game/board.gd"      -> game/board.gd  (from res://)
+   game/pile.gd:2   extends "res://...board"  -> game/board.gd
+   ```
+
+   The two relative paths resolve differently. If `card.gd` wrote
+   `preload("game/board.gd")`, it would look for `game/game/board.gd`.
+3. **Tangle detection** finds that all three files reach each other through
+   these 5 dependencies, so they form one tangle.
+4. **The rule** `dependency-cycle` reports one violation on `game/board.gd`,
+   the first member in path order.
+5. **Output** prints the shortest cycle through `game/board.gd` and counts
+   the rest:
+
+   ```text
+   game/board.gd: error[dependency-cycle] 3 files depend on each other through 5 dependencies
+       game/board.gd:3 -> game/card.gd (preload)
+       game/card.gd:3 -> game/board.gd (load)
+       ... 3 more dependencies between 1 more file, see --format full
+   ```
+
+   The exit code is 1. The `--format full` flag in the hint doesn't exist yet.
+
+## Where it lives in the code
+
+gdarch is written in Rust. Each stage is one module under `src/`. The types
+that pass between stages live in `src/model.rs`, which depends on no other
+module, and every stage depends only on it. `just arch` checks this.
+
+| Stage or domain | Module | Main types |
+|---|---|---|
+| Entry point and exit codes | `src/main.rs`, `src/lib.rs` | `Outcome`, `Summary` |
+| Root and discovery | `src/discover.rs` | `SourceFile` |
+| Extraction | `src/script/` | `ScriptFacts`, `Declaration`, `Reference`, `Target`, `Mechanism` |
+| Resolution and tangles | `src/graph.rs` | `Dependency`, `Confidence`, `Project` |
+| Rules | `src/rules/` | `Rule`, `Meta`, `Source`, `Strength` |
+| Results | `src/model.rs` | `Violation`, `Related`, `Level` |
+| Output | `src/output.rs` | |
+| Errors | `src/model.rs` | `Error`, `PathProblem` |
+
+## Not built yet
+
+The spec plans these, and this page will describe them once they exist:
+
+- Reading scenes and resources (`.tscn`, `.tres`), and `project.godot`'s
+  autoloads, which add more mechanisms and the `inferred` confidence.
+- `uid://` resolution, and counting unresolved references and unparsed scripts.
+- Signal flows and node accesses.
+- Configuration in `gdarch.toml`, with presets, levels and thresholds (#46).
+- The other 22 built-in rules, and project rules.
+- Suppressions and per-rule exclusions.
+- The baseline (#66).
+- The `full`, `json` and `github` output formats (#49).
+- Reporting only violations that touch the focus paths (#52). Today, focus
+  paths only locate the project.

@@ -1,0 +1,25 @@
+/* Domain colors for how-it-works.md. Its Mermaid diagrams use the same values. */
+.domain-project { --domain: #3b82f6; }
+.domain-facts { --domain: #a855f7; }
+.domain-graph { --domain: #14b8a6; }
+.domain-rules { --domain: #f59e0b; }
+.domain-results { --domain: #ec4899; }
+
+h2.domain {
+    border-left: 6px solid var(--domain);
+    padding-left: 0.5em;
+}
+
+.chip {
+    display: inline-block;
+    padding: 0.05em 0.7em;
+    border: 1px solid var(--domain);
+    border-radius: 1em;
+    background: color-mix(in srgb, var(--domain) 18%, transparent);
+    white-space: nowrap;
+}
+
+/* Wide diagrams scroll instead of shrinking their text. */
+pre.mermaid {
+    overflow-x: auto;
+}
