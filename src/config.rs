@@ -23,7 +23,7 @@ preset = \"recommended\"
 ";
 
 /// The gdarch config file.
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[cfg_attr(test, derive(schemars::JsonSchema), schemars(title = "gdarch.toml"))]
 struct Raw {
@@ -107,11 +107,15 @@ pub(crate) struct Config {
     preset: Option<Spanned<String>>,
     rules: Vec<RuleEntry>,
     exclude_entries: Vec<Spanned<String>>,
-    /// The top-level `exclude` patterns, rooted at the project root.
-    pub(crate) exclude: Gitignore,
+    exclude: Gitignore,
 }
 
 impl Config {
+    /// The top-level `exclude` patterns, rooted at the project root.
+    pub(crate) const fn exclude(&self) -> &Gitignore {
+        &self.exclude
+    }
+
     /// The `preset` key, if the file sets one.
     pub(crate) const fn preset(&self) -> Option<&Spanned<String>> {
         self.preset.as_ref()
@@ -239,7 +243,12 @@ pub(crate) fn init(root: &Path) -> Result<(), Error> {
         .write(true)
         .create_new(true)
         .open(&path)
-        .and_then(|mut file| file.write_all(STARTER.as_bytes()));
+        .and_then(|mut file| {
+            file.write_all(STARTER.as_bytes()).inspect_err(|_| {
+                // A partial file would make the next init refuse to run.
+                let _ = std::fs::remove_file(&path);
+            })
+        });
     written.map_err(|source| {
         let source = if source.kind() == io::ErrorKind::AlreadyExists {
             io::Error::new(

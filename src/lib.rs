@@ -106,7 +106,10 @@ pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Ou
     let config = config::load(&root, config)?;
     let rules = rules::registry(&config)?;
     let settings = project::extract(&discover::project_godot(&root)?);
-    let (files, matched) = discover::discover(&root, &config.exclude)?;
+    let discover::Discovered {
+        files,
+        used_excludes,
+    } = discover::discover(&root, config.exclude())?;
     let scripts: Vec<model::ScriptFacts> = files
         .par_iter()
         .filter(|file| file.kind == model::FileKind::Script)
@@ -156,7 +159,7 @@ pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Ou
 
     Ok(Outcome {
         summary,
-        warnings: config.unused_excludes(&matched),
+        warnings: config.unused_excludes(&used_excludes),
         violations,
     })
 }
