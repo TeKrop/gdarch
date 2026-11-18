@@ -187,10 +187,14 @@ impl Resolver<'_> {
 
     /// A name through the class table, else through the autoload table,
     /// which makes an `autoload` dependency. Godot rejects a `class_name`
-    /// that hides an autoload, so the table order changes nothing.
+    /// that hides an autoload, so the table order changes nothing, and
+    /// `extends` can't name an autoload.
     fn resolve_class(&self, name: &str, mechanism: Mechanism) -> Option<(String, Mechanism)> {
         if let Some(path) = self.classes.get(name) {
             return Some(((*path).to_string(), mechanism));
+        }
+        if mechanism == Mechanism::Extends {
+            return None;
         }
         let path = self.autoloads.get(name)?;
         Some((self.resolve_path("", path)?, Mechanism::Autoload))
@@ -569,14 +573,20 @@ mod tests {
         let script = ScriptFacts {
             path: "hud.gd".to_string(),
             declarations: Vec::new(),
-            references: ["Events", "Save"]
-                .into_iter()
-                .map(|name| Reference {
-                    mechanism: Mechanism::ClassRef,
-                    target: Target::Class(name.to_string()),
-                    line: 1,
-                })
-                .collect(),
+            references: [
+                (Mechanism::ClassRef, "Events"),
+                // No `*`: no global name, so `Save` stays unresolved.
+                (Mechanism::ClassRef, "Save"),
+                // Godot can't extend an autoload by name.
+                (Mechanism::Extends, "Events"),
+            ]
+            .into_iter()
+            .map(|(mechanism, name)| Reference {
+                mechanism,
+                target: Target::Class(name.to_string()),
+                line: 1,
+            })
+            .collect(),
         };
         let autoload = |name: &str, path: &str, singleton| Autoload {
             name: name.to_string(),
@@ -587,7 +597,6 @@ mod tests {
         let settings = ProjectSettings {
             autoloads: vec![
                 autoload("Events", "res://events.gd", true),
-                // No `*`: no global name, so `Save` stays unresolved.
                 autoload("Save", "res://save.gd", false),
             ],
             ..ProjectSettings::default()

@@ -424,3 +424,16 @@ impl std::error::Error for Error {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn is_external_matches_only_the_root_addons_folder() {
+        assert!(is_external("addons/dialog/dialog.gd"));
+        assert!(!is_external("game/addons/dialog.gd"));
+        assert!(!is_external("addons.gd"));
+        assert!(!is_external("addons_old/dialog.gd"));
+    }
+}
