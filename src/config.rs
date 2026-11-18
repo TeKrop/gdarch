@@ -13,7 +13,7 @@ use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use serde::Deserialize;
 use toml::Spanned;
 
-use crate::model::{Error, Level};
+use crate::model::{Error, Level, Warning};
 
 const FILE_NAME: &str = "gdarch.toml";
 
@@ -42,7 +42,9 @@ struct Raw {
 }
 
 /// A rule's level as `[rules]` sets it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 pub(crate) enum RuleLevel {
     Off,
     Warn,
@@ -51,7 +53,7 @@ pub(crate) enum RuleLevel {
 
 impl RuleLevel {
     /// The level the rule runs at, or `None` when it's off.
-    pub(crate) const fn enabled(self) -> Option<Level> {
+    pub(crate) const fn to_level(self) -> Option<Level> {
         match self {
             Self::Off => None,
             Self::Warn => Some(Level::Warn),
@@ -72,20 +74,27 @@ pub(crate) struct RuleEntry {
 }
 
 /// The config file's path and text, which turn byte spans into positions.
-#[derive(Debug, Default)]
-struct Source {
-    file: PathBuf,
+#[derive(Debug)]
+struct ConfigFile {
+    path: PathBuf,
     text: String,
 }
 
-impl Source {
-    fn error(&self, span: Range<usize>, message: impl Into<String>) -> Error {
+impl ConfigFile {
+    /// The 1-based line and column where `span` starts.
+    fn position(&self, span: &Range<usize>) -> (usize, usize) {
         let before = self.text.get(..span.start).unwrap_or(&self.text);
         let line_start = before.rfind('\n').map_or(0, |newline| newline + 1);
+        let column = before[line_start..].chars().count() + 1;
+        (before.matches('\n').count() + 1, column)
+    }
+
+    fn error(&self, span: &Range<usize>, message: impl Into<String>) -> Error {
+        let (line, column) = self.position(span);
         Error::Config {
-            file: self.file.clone(),
-            line: before.matches('\n').count() + 1,
-            column: before[line_start..].chars().count() + 1,
+            file: self.path.clone(),
+            line,
+            column,
             message: message.into(),
         }
     }
@@ -94,7 +103,7 @@ impl Source {
 /// A loaded config. With no file, it's empty and gdarch runs `recommended`.
 #[derive(Debug)]
 pub(crate) struct Config {
-    source: Source,
+    file: ConfigFile,
     preset: Option<Spanned<String>>,
     rules: Vec<RuleEntry>,
     exclude_entries: Vec<Spanned<String>>,
@@ -113,18 +122,23 @@ impl Config {
     }
 
     /// A config error at `span` in the file.
-    pub(crate) fn error(&self, span: Range<usize>, message: impl Into<String>) -> Error {
-        self.source.error(span, message)
+    pub(crate) fn error(&self, span: &Range<usize>, message: impl Into<String>) -> Error {
+        self.file.error(span, message)
     }
 
     /// One warning per `exclude` entry whose pattern isn't in `used`.
-    pub(crate) fn unused_excludes(&self, used: &BTreeSet<String>) -> Vec<String> {
+    pub(crate) fn unused_excludes(&self, used: &BTreeSet<String>) -> Vec<Warning> {
         self.exclude_entries
             .iter()
             .filter(|entry| !used.contains(entry.get_ref()))
             .map(|entry| {
-                let message = format!("exclude entry `{}` removes no file", entry.get_ref());
-                self.error(entry.span(), message).to_string()
+                let (line, column) = self.file.position(&entry.span());
+                Warning {
+                    path: self.file.path.clone(),
+                    line,
+                    column,
+                    message: format!("exclude entry `{}` removes no file", entry.get_ref()),
+                }
             })
             .collect()
     }
@@ -133,28 +147,28 @@ impl Config {
 /// The config at `explicit`, or `gdarch.toml` next to `project.godot` in `root`.
 /// A relative `explicit` path resolves from the current directory.
 pub(crate) fn load(root: &Path, explicit: Option<&Path>) -> Result<Config, Error> {
-    let file = explicit.map_or_else(|| root.join(FILE_NAME), Path::to_path_buf);
-    let text = match std::fs::read_to_string(&file) {
+    let path = explicit.map_or_else(|| root.join(FILE_NAME), Path::to_path_buf);
+    let text = match std::fs::read_to_string(&path) {
         Ok(text) => text,
         Err(error) if explicit.is_none() && error.kind() == io::ErrorKind::NotFound => {
             String::new()
         }
-        Err(source) => return Err(Error::Io { path: file, source }),
+        Err(source) => return Err(Error::Io { path, source }),
     };
-    parse(root, Source { file, text })
+    parse(root, ConfigFile { path, text })
 }
 
-fn parse(root: &Path, source: Source) -> Result<Config, Error> {
-    let raw: Raw = toml::from_str(&source.text)
-        .map_err(|error| source.error(error.span().unwrap_or_default(), error.message()))?;
+fn parse(root: &Path, file: ConfigFile) -> Result<Config, Error> {
+    let raw: Raw = toml::from_str(&file.text)
+        .map_err(|error| file.error(&error.span().unwrap_or_default(), error.message()))?;
     let rules = raw
         .rules
         .into_iter()
-        .map(|(id, value)| rule_entry(&source, id, value))
+        .map(|(id, value)| rule_entry(&file, id, value))
         .collect::<Result<_, _>>()?;
-    let exclude = gitignore(&source, root, &raw.exclude)?;
+    let exclude = exclude_matcher(&file, root, &raw.exclude)?;
     Ok(Config {
-        source,
+        file,
         preset: raw.preset,
         rules,
         exclude_entries: raw.exclude,
@@ -163,7 +177,7 @@ fn parse(root: &Path, source: Source) -> Result<Config, Error> {
 }
 
 fn rule_entry(
-    source: &Source,
+    file: &ConfigFile,
     id: Spanned<String>,
     value: Spanned<toml::Value>,
 ) -> Result<RuleEntry, Error> {
@@ -171,10 +185,10 @@ fn rule_entry(
     let (level, settings) = match value.into_inner() {
         toml::Value::Table(mut table) => {
             let level = table.remove("level");
-            let level = level.map(|level| rule_level(source, &level, &span));
+            let level = level.map(|level| rule_level(file, level, &span));
             (level.transpose()?, table)
         }
-        level => (Some(rule_level(source, &level, &span)?), toml::Table::new()),
+        level => (Some(rule_level(file, level, &span)?), toml::Table::new()),
     };
     Ok(RuleEntry {
         id,
@@ -185,23 +199,18 @@ fn rule_entry(
 }
 
 fn rule_level(
-    source: &Source,
-    value: &toml::Value,
+    file: &ConfigFile,
+    value: toml::Value,
     span: &Range<usize>,
 ) -> Result<RuleLevel, Error> {
-    match value.as_str() {
-        Some("off") => Ok(RuleLevel::Off),
-        Some("warn") => Ok(RuleLevel::Warn),
-        Some("error") => Ok(RuleLevel::Error),
-        _ => Err(source.error(
-            span.clone(),
-            format!("invalid level {value}, expected \"off\", \"warn\" or \"error\""),
-        )),
-    }
+    value
+        .try_into()
+        .map_err(|error: toml::de::Error| file.error(span, format!("level: {}", error.message())))
 }
 
-fn gitignore(
-    source: &Source,
+/// The matcher for the top-level `exclude` patterns.
+fn exclude_matcher(
+    file: &ConfigFile,
     root: &Path,
     entries: &[Spanned<String>],
 ) -> Result<Gitignore, Error> {
@@ -209,18 +218,18 @@ fn gitignore(
     for entry in entries {
         let pattern = entry.get_ref();
         if pattern.contains("res://") {
-            return Err(source.error(
-                entry.span(),
+            return Err(file.error(
+                &entry.span(),
                 format!("`{pattern}` is a res:// path, write it relative to the project root"),
             ));
         }
         builder
             .add_line(None, pattern)
-            .map_err(|error| source.error(entry.span(), error.to_string()))?;
+            .map_err(|error| file.error(&entry.span(), error.to_string()))?;
     }
     builder
         .build()
-        .map_err(|error| source.error(0..0, error.to_string()))
+        .map_err(|error| file.error(&(0..0), error.to_string()))
 }
 
 /// Writes the starter `gdarch.toml` in `root`, never over an existing one.
@@ -250,24 +259,18 @@ pub(crate) fn init(root: &Path) -> Result<(), Error> {
 mod schema {
     use std::collections::BTreeMap;
 
+    use super::RuleLevel;
+
     /// A level string, or a table of `level` and the rule's settings.
     #[derive(schemars::JsonSchema)]
     #[schemars(untagged)]
     pub(super) enum RuleEntry {
-        Level(Level),
+        Level(RuleLevel),
         Table {
-            level: Option<Level>,
+            level: Option<RuleLevel>,
             #[schemars(flatten)]
             settings: BTreeMap<String, serde_json::Value>,
         },
-    }
-
-    #[derive(schemars::JsonSchema)]
-    #[schemars(rename_all = "lowercase")]
-    pub(super) enum Level {
-        Off,
-        Warn,
-        Error,
     }
 }
 

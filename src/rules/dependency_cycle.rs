@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use super::{Meta, Rule, Source, Strength, declare_rule};
+use super::{Meta, RECOMMENDED, Rule, STRICT, Source, Strength, declare_rule};
 use crate::model::{Dependency, Level, Project, Related, Violation, is_external};
 
 declare_rule! {
@@ -9,7 +9,7 @@ declare_rule! {
     pub(crate) struct DependencyCycle {}
     meta: Meta {
         id: "dependency-cycle",
-        presets: &[("recommended", Level::Error), ("strict", Level::Error)],
+        presets: &[(RECOMMENDED, Level::Error), (STRICT, Level::Error)],
         sources: &[
             Source {
                 title: "Robert C. Martin, Granularity, the Acyclic Dependencies Principle",

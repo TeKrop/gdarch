@@ -1,9 +1,9 @@
 //! The `Rule` trait, `declare_rule!`, the registry and one file per built-in.
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::de::DeserializeOwned;
 
-use crate::config::Config;
+use crate::config::{Config, RuleEntry};
 use crate::model::{Error, Level, Project, Violation};
 
 mod dependency_cycle;
@@ -72,11 +72,15 @@ fn build<R: Rule + DeserializeOwned + 'static>(
     Ok(Box::new(toml::Value::Table(settings).try_into::<R>()?))
 }
 
+/// The preset gdarch runs with no `preset` key.
+pub(crate) const RECOMMENDED: &str = "recommended";
+pub(crate) const STRICT: &str = "strict";
+
 /// Every built-in rule's `META` and its builder.
-fn builtins() -> [(&'static Meta, Build); 1] {
+fn builtins() -> Vec<(&'static Meta, Build)> {
     use dependency_cycle::DependencyCycle;
 
-    [(&DependencyCycle::META, build::<DependencyCycle>)]
+    vec![(&DependencyCycle::META, build::<DependencyCycle>)]
 }
 
 /// A rule that runs, at the level config resolved for it.
@@ -90,27 +94,21 @@ pub(crate) struct Enabled {
 pub(crate) fn registry(config: &Config) -> Result<Vec<Enabled>, Error> {
     let builtins = builtins();
     let preset = preset(config, &builtins)?;
-    if let Some(entry) = config.rules().iter().find(|entry| {
-        !builtins
-            .iter()
-            .any(|(meta, _)| meta.id == entry.id.get_ref())
-    }) {
-        let message = format!("unknown rule `{}`", entry.id.get_ref());
-        return Err(config.error(entry.id.span(), message));
-    }
+    let mut entries: BTreeMap<&str, &RuleEntry> = config
+        .rules()
+        .iter()
+        .map(|entry| (entry.id.get_ref().as_str(), entry))
+        .collect();
     let mut enabled = Vec::new();
     for (meta, build) in builtins {
-        let entry = config
-            .rules()
-            .iter()
-            .find(|entry| entry.id.get_ref() == meta.id);
+        let entry = entries.remove(meta.id);
         let rule =
             build(entry.map_or_default(|entry| entry.settings.clone())).map_err(|error| {
                 let span = entry.map_or_default(|entry| entry.span.clone());
-                config.error(span, format!("{}: {}", meta.id, error.message()))
+                config.error(&span, format!("{}: {}", meta.id, error.message()))
             })?;
         let level = match entry.and_then(|entry| entry.level) {
-            Some(level) => level.enabled(),
+            Some(level) => level.to_level(),
             None => meta
                 .presets
                 .iter()
@@ -121,6 +119,11 @@ pub(crate) fn registry(config: &Config) -> Result<Vec<Enabled>, Error> {
             enabled.push(Enabled { rule, level });
         }
     }
+    // Every built-in took its entry, so what is left names no rule.
+    if let Some(entry) = entries.into_values().next() {
+        let message = format!("unknown rule `{}`", entry.id.get_ref());
+        return Err(config.error(&entry.id.span(), message));
+    }
     Ok(enabled)
 }
 
@@ -130,7 +133,7 @@ fn preset<'config>(
     builtins: &[(&Meta, Build)],
 ) -> Result<&'config str, Error> {
     let Some(name) = config.preset() else {
-        return Ok("recommended");
+        return Ok(RECOMMENDED);
     };
     let known: BTreeSet<&str> = builtins
         .iter()
@@ -145,7 +148,7 @@ fn preset<'config>(
         name.get_ref(),
         known.join(", ")
     );
-    Err(config.error(name.span(), message))
+    Err(config.error(&name.span(), message))
 }
 
 #[cfg(test)]

@@ -97,6 +97,8 @@ pub(crate) fn discover(
                 matched.insert(glob.original().to_string());
                 continue;
             }
+            // shortcut: a `!` entry counts as used whenever it matches, even with no
+            // earlier entry to undo. Track what each `!` re-includes if that misleads.
             Match::Whitelist(glob) => {
                 matched.insert(glob.original().to_string());
             }

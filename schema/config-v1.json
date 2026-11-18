@@ -30,19 +30,11 @@
   },
   "additionalProperties": false,
   "$defs": {
-    "Level": {
-      "type": "string",
-      "enum": [
-        "off",
-        "warn",
-        "error"
-      ]
-    },
     "RuleEntry": {
       "description": "A level string, or a table of `level` and the rule's settings.",
       "anyOf": [
         {
-          "$ref": "#/$defs/Level"
+          "$ref": "#/$defs/RuleLevel"
         },
         {
           "type": "object",
@@ -50,7 +42,7 @@
             "level": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/Level"
+                  "$ref": "#/$defs/RuleLevel"
                 },
                 {
                   "type": "null"
@@ -60,6 +52,15 @@
           },
           "additionalProperties": true
         }
+      ]
+    },
+    "RuleLevel": {
+      "description": "A rule's level as `[rules]` sets it.",
+      "type": "string",
+      "enum": [
+        "off",
+        "warn",
+        "error"
       ]
     }
   }

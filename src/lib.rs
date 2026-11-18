@@ -17,15 +17,15 @@ mod scene;
 mod script;
 mod text;
 
-pub use model::{Error, PathProblem};
+pub use model::{Error, PathProblem, Warning};
 
 /// What a run found. Its `Display` is the `concise` format.
 #[derive(Debug, Default)]
 pub struct Outcome {
     /// The counts the summary line prints, which also set the exit code.
     pub summary: Summary,
-    /// Config warnings, one line each. They never change the exit code.
-    pub warnings: Vec<String>,
+    /// Config warnings. They never change the exit code.
+    pub warnings: Vec<Warning>,
     violations: Vec<model::Violation>,
 }
 

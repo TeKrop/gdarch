@@ -371,6 +371,32 @@ pub enum Error {
     },
 }
 
+/// A config problem that doesn't stop the run or change the exit code.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Warning {
+    /// The config file, as given or found.
+    pub path: PathBuf,
+    /// 1-based.
+    pub line: usize,
+    /// 1-based.
+    pub column: usize,
+    /// What is wrong, naming the key or value.
+    pub message: String,
+}
+
+impl fmt::Display for Warning {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self {
+            path,
+            line,
+            column,
+            message,
+        } = self;
+        write!(f, "{}:{line}:{column}: {message}", path.display())
+    }
+}
+
 /// Why a command-line path locates no single project.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
