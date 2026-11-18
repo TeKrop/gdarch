@@ -1,0 +1,8 @@
+[gd_scene format=3 uid="uid://enemy_scene"]
+
+[ext_resource type="Script" uid="uid://enemy_script" path="res://old/enemy.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://icon.png" id="2_icon"]
+
+[node name="Enemy" type="Sprite2D" unique_id=1]
+script = ExtResource("1_script")
+texture = ExtResource("2_icon")

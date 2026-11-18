@@ -1,0 +1,379 @@
+//! A parser for the text format that `.tscn` and `.tres` share, Godot's
+//! `ResourceLoaderText` and `VariantParser`.
+
+/// One `[tag key=value ...]` header and the `key = value` lines below it.
+pub(super) struct Section<'s> {
+    pub(super) tag: &'s str,
+    pub(super) line: usize,
+    pub(super) attributes: Vec<(&'s str, Value<'s>)>,
+    pub(super) properties: Vec<Property<'s>>,
+}
+
+impl Section<'_> {
+    pub(super) fn attribute(&self, key: &str) -> Option<&Value<'_>> {
+        self.attributes
+            .iter()
+            .find(|(name, _)| *name == key)
+            .map(|(_, value)| value)
+    }
+
+    pub(super) fn text(&self, key: &str) -> Option<String> {
+        self.attribute(key)
+            .and_then(Value::text)
+            .map(str::to_string)
+    }
+}
+
+pub(super) struct Property<'s> {
+    pub(super) key: String,
+    pub(super) value: Value<'s>,
+    pub(super) line: usize,
+}
+
+/// A value as written. Dictionaries become lists of keys and values, since
+/// extraction only looks for the references inside them.
+pub(super) enum Value<'s> {
+    /// A `"..."`, `&"..."` or `^"..."` literal, unescaped.
+    String(String),
+    /// A number, `true`, `false`, `null` or any other bare word.
+    Word(&'s str),
+    /// `Name(args)`, and `Array[T](args)` with the type first among the args.
+    Call {
+        name: &'s str,
+        args: Vec<Self>,
+    },
+    List(Vec<Self>),
+}
+
+impl Value<'_> {
+    /// The text of a string or a bare word.
+    pub(super) fn text(&self) -> Option<&str> {
+        match self {
+            Self::String(text) => Some(text),
+            Self::Word(word) => Some(word),
+            Self::Call { .. } | Self::List(_) => None,
+        }
+    }
+
+    /// The first argument of a `name(...)` call.
+    pub(super) fn call_argument(&self, name: &str) -> Option<&str> {
+        match self {
+            Self::Call { name: called, args } if *called == name => args.first()?.text(),
+            _ => None,
+        }
+    }
+}
+
+/// Every section of `text`. A section with a syntax error is dropped up to
+/// the next line that starts with `[`.
+// shortcut: a syntax error is silent, until #48 turns it into a parse warning.
+pub(super) fn parse(text: &str) -> Vec<Section<'_>> {
+    let mut cursor = Cursor {
+        text,
+        pos: 0,
+        line: 1,
+        depth: 0,
+    };
+    let mut sections: Vec<Section<'_>> = Vec::new();
+    while cursor.skip_blank() {
+        if cursor.peek() == Some(b'[') {
+            match cursor.section() {
+                Some(section) => sections.push(section),
+                None => cursor.skip_to_next_section(),
+            }
+            continue;
+        }
+        match (cursor.property(), sections.last_mut()) {
+            (Some(property), Some(section)) => section.properties.push(property),
+            // A property above the first header has no section to join.
+            (Some(_), None) => {}
+            (None, _) => cursor.skip_to_next_section(),
+        }
+    }
+    sections
+}
+
+/// How deep `[`, `{` and `(` may nest. Godot writes a few levels; the limit
+/// only keeps a hostile file from overflowing the stack.
+const MAX_DEPTH: usize = 256;
+
+struct Cursor<'s> {
+    text: &'s str,
+    pos: usize,
+    line: usize,
+    /// How many sequences are open.
+    depth: usize,
+}
+
+impl<'s> Cursor<'s> {
+    fn peek(&self) -> Option<u8> {
+        self.text.as_bytes().get(self.pos).copied()
+    }
+
+    fn bump(&mut self) -> Option<u8> {
+        let byte = self.peek()?;
+        self.pos += 1;
+        if byte == b'\n' {
+            self.line += 1;
+        }
+        Some(byte)
+    }
+
+    fn eat(&mut self, byte: u8) -> Option<()> {
+        (self.peek() == Some(byte)).then(|| {
+            self.bump();
+        })
+    }
+
+    /// Skips whitespace and `;` comments. `false` at the end of the text.
+    fn skip_blank(&mut self) -> bool {
+        while let Some(byte) = self.peek() {
+            if byte == b';' {
+                self.skip_line();
+            } else if byte.is_ascii_whitespace() {
+                self.bump();
+            } else {
+                return true;
+            }
+        }
+        false
+    }
+
+    fn skip_line(&mut self) {
+        while let Some(byte) = self.bump() {
+            if byte == b'\n' {
+                return;
+            }
+        }
+    }
+
+    fn skip_to_next_section(&mut self) {
+        self.skip_line();
+        while self.peek().is_some_and(|byte| byte != b'[') {
+            self.skip_line();
+        }
+    }
+
+    /// The bytes from here while `keep` holds, or `None` if there are none.
+    fn take_while(&mut self, keep: impl Fn(u8) -> bool) -> Option<&'s str> {
+        let start = self.pos;
+        while self.peek().is_some_and(&keep) {
+            self.bump();
+        }
+        // `keep` stops on an ASCII byte or at the end, both char boundaries.
+        (self.pos > start).then(|| &self.text[start..self.pos])
+    }
+
+    fn word(&mut self) -> Option<&'s str> {
+        self.take_while(|byte| byte.is_ascii_alphanumeric() || b"_.+-".contains(&byte))
+    }
+
+    fn section(&mut self) -> Option<Section<'s>> {
+        let line = self.line;
+        self.eat(b'[')?;
+        let tag = self.word()?;
+        let mut attributes = Vec::new();
+        loop {
+            self.skip_blank();
+            if self.eat(b']').is_some() {
+                break;
+            }
+            let key = self.word()?;
+            self.skip_blank();
+            self.eat(b'=')?;
+            attributes.push((key, self.value()?));
+        }
+        Some(Section {
+            tag,
+            line,
+            attributes,
+            properties: Vec::new(),
+        })
+    }
+
+    fn property(&mut self) -> Option<Property<'s>> {
+        let line = self.line;
+        let key = if self.peek() == Some(b'"') {
+            self.string()?
+        } else {
+            let key = self.take_while(|byte| byte != b'=' && !byte.is_ascii_whitespace());
+            key?.to_string()
+        };
+        self.skip_blank();
+        self.eat(b'=')?;
+        let value = self.value()?;
+        Some(Property { key, value, line })
+    }
+
+    fn value(&mut self) -> Option<Value<'s>> {
+        self.skip_blank();
+        match self.peek()? {
+            b'"' => self.string().map(Value::String),
+            // A StringName is a string to extraction.
+            b'&' => {
+                self.bump();
+                self.string().map(Value::String)
+            }
+            b'^' => {
+                self.bump();
+                let path = self.string()?;
+                Some(Value::Call {
+                    name: "NodePath",
+                    args: vec![Value::String(path)],
+                })
+            }
+            b'[' => {
+                self.bump();
+                self.sequence(b']').map(Value::List)
+            }
+            b'{' => {
+                self.bump();
+                self.sequence(b'}').map(Value::List)
+            }
+            _ => self.word_value(),
+        }
+    }
+
+    /// A bare word, a `Name(...)` call or a typed `Array[T](...)`.
+    fn word_value(&mut self) -> Option<Value<'s>> {
+        let name = self.word()?;
+        let mut args = Vec::new();
+        if self.eat(b'[').is_some() {
+            args = self.sequence(b']')?;
+        }
+        if self.eat(b'(').is_none() {
+            return args.is_empty().then_some(Value::Word(name));
+        }
+        args.extend(self.sequence(b')')?);
+        Some(Value::Call { name, args })
+    }
+
+    /// Values up to `close`, separated by `,`, or by `:` between a key and
+    /// its value in a dictionary or an `Object(...)`. `None` past `MAX_DEPTH`.
+    fn sequence(&mut self, close: u8) -> Option<Vec<Value<'s>>> {
+        self.depth += 1;
+        let items = (self.depth <= MAX_DEPTH)
+            .then(|| self.items(close))
+            .flatten();
+        self.depth -= 1;
+        items
+    }
+
+    fn items(&mut self, close: u8) -> Option<Vec<Value<'s>>> {
+        let mut items = Vec::new();
+        loop {
+            self.skip_blank();
+            if self.eat(close).is_some() {
+                return Some(items);
+            }
+            items.push(self.value()?);
+            self.skip_blank();
+            match self.peek()? {
+                b',' | b':' => {
+                    self.bump();
+                }
+                byte if byte == close => {}
+                _ => return None,
+            }
+        }
+    }
+
+    /// A `"..."` literal with its escapes resolved. It may span lines.
+    fn string(&mut self) -> Option<String> {
+        self.eat(b'"')?;
+        let mut bytes = Vec::new();
+        loop {
+            match self.bump()? {
+                b'"' => return Some(String::from_utf8_lossy(&bytes).into_owned()),
+                b'\\' => self.escape(&mut bytes)?,
+                byte => bytes.push(byte),
+            }
+        }
+    }
+
+    fn escape(&mut self, bytes: &mut Vec<u8>) -> Option<()> {
+        let unescaped = match self.bump()? {
+            b'n' => '\n',
+            b't' => '\t',
+            b'r' => '\r',
+            b'b' => '\u{8}',
+            b'f' => '\u{c}',
+            b'u' => {
+                let digits = self.text.get(self.pos..self.pos + 4)?;
+                // `from_str_radix` alone would also take a sign, as in `\u+041`.
+                if !digits.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+                    return None;
+                }
+                let code = u32::from_str_radix(digits, 16).ok()?;
+                // Four hex digits hold no newline, so the line count stays right.
+                self.pos += 4;
+                // shortcut: a 6-digit \U escape and surrogate pairs read as U+FFFD, until a
+                // scene fact needs exact text outside the Basic Multilingual Plane.
+                char::from_u32(code).unwrap_or(char::REPLACEMENT_CHARACTER)
+            }
+            // `\é` keeps the raw byte, so the UTF-8 sequence stays whole.
+            other if !other.is_ascii() => {
+                bytes.push(other);
+                return Some(());
+            }
+            other => char::from(other),
+        };
+        let mut buffer = [0; 4];
+        bytes.extend_from_slice(unescaped.encode_utf8(&mut buffer).as_bytes());
+        Some(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_skips_a_broken_section_and_keeps_the_next() {
+        let sections = parse("[node name=\"A\" (]\nx = 1\n[node name=\"B\"]\ny = [1,\n");
+        let names: Vec<_> = sections.iter().filter_map(|s| s.text("name")).collect();
+        assert_eq!(names, ["B"]);
+        assert!(
+            sections[0].properties.is_empty(),
+            "the broken property is dropped"
+        );
+    }
+
+    #[test]
+    fn parse_unescapes_strings_and_keeps_utf8_after_a_backslash() {
+        let sections = parse(r#"[node name="a\"b\néabc\é"]"#);
+        assert_eq!(sections[0].text("name").as_deref(), Some("a\"b\néabcé"));
+    }
+
+    #[test]
+    fn parse_rejects_a_signed_unicode_escape() {
+        let sections = parse(r#"[node name="\u+041"]"#);
+        assert!(sections.is_empty(), "the header is a syntax error");
+    }
+
+    #[test]
+    fn parse_drops_a_value_nested_too_deep_and_keeps_the_next_section() {
+        let depth = 10_000;
+        let text = format!(
+            "[resource]\nx = {}{}\n[node name=\"B\"]\n",
+            "[".repeat(depth),
+            "]".repeat(depth)
+        );
+        let sections = parse(&text);
+        assert!(
+            sections[0].properties.is_empty(),
+            "the deep value is dropped"
+        );
+        assert_eq!(sections[1].text("name").as_deref(), Some("B"));
+    }
+
+    #[test]
+    fn parse_keeps_a_value_at_the_depth_limit() {
+        let text = format!(
+            "[resource]\nx = {}{}\n",
+            "[".repeat(MAX_DEPTH),
+            "]".repeat(MAX_DEPTH)
+        );
+        assert_eq!(parse(&text)[0].properties.len(), 1);
+    }
+}

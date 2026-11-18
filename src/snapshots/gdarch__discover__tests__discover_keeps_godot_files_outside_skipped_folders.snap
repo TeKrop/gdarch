@@ -5,5 +5,7 @@ expression: paths
 [
     "level.tscn",
     "player.gd",
+    "player.gd.uid",
+    "stats.tres",
     "weapons/bullet.gd",
 ]

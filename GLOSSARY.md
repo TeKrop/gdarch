@@ -53,7 +53,7 @@ _Avoid_: node, module, unit
 A project file under `addons/`. Rules can count dependencies into it but never flag code inside it.
 
 **Reference**
-One place where a script names another file or class, as the script writes it. A reference that resolves to a project file becomes a dependency.
+One place where a script, scene or resource names another file or class, as the file writes it. A reference that resolves to a project file becomes a dependency.
 
 **Dependency**
 One place where a project file uses another, with its mechanism and confidence.
@@ -99,4 +99,8 @@ _Avoid_: insight, finding, metric
 
 **Script facts**
 What one script declares and the references it writes, before anything is resolved across files. They are not facts in the report's sense.
+_Avoid_: facts, on its own
+
+**Scene facts**
+What one `.tscn` scene or `.tres` resource holds (its `ext_resource` entries, node tree, connections and node paths) and the references it writes, before anything is resolved across files. They are not facts in the report's sense.
 _Avoid_: facts, on its own

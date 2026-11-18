@@ -11,6 +11,7 @@ mod graph;
 mod model;
 mod output;
 mod rules;
+mod scene;
 mod script;
 
 pub use model::{Error, PathProblem};
@@ -100,15 +101,28 @@ pub fn check(root: &Path, _config: Option<&Path>, focus: &[PathBuf]) -> Result<O
     let files = discover::discover(&root)?;
     let scripts: Vec<model::ScriptFacts> = files
         .par_iter()
-        .filter(|file| {
-            Path::new(&file.path)
-                .extension()
-                .is_some_and(|ext| ext == "gd")
-        })
+        .filter(|file| file.kind == model::FileKind::Script)
         .map(|file| script::extract(&file.path, &file.bytes))
         .collect();
-    let project = graph::build(files.into_iter().map(|file| file.path).collect(), &scripts);
-
+    let scenes: Vec<model::SceneFacts> = files
+        .par_iter()
+        .filter(|file| file.kind == model::FileKind::Scene)
+        .map(|file| scene::extract(&file.path, &file.bytes))
+        .collect();
+    // A `.uid` file is no vertex: it only feeds the uid table.
+    let (uid_files, files): (Vec<_>, Vec<_>) = files
+        .into_iter()
+        .partition(|file| file.kind == model::FileKind::Uid);
+    let uid_files: Vec<model::UidFile> = uid_files
+        .iter()
+        .filter_map(|file| scene::uid_file(&file.path, &file.bytes))
+        .collect();
+    let project = graph::build(
+        files.into_iter().map(|file| file.path).collect(),
+        &scripts,
+        &scenes,
+        &uid_files,
+    );
     let mut violations = Vec::new();
     for rule in rules::registry() {
         rule.check(&project, &mut violations);
