@@ -87,6 +87,7 @@ fn uid_paths<'f>(
         .map(|file| (file.uid.as_str(), file.path.as_str()));
     let mut pairs: Vec<(&str, &str)> = headers.chain(uid_files).collect();
     pairs.sort_by_key(|&(_, path)| path);
+    // shortcut: a duplicate uid is silent, until #48 warns with both paths.
     let mut uids = BTreeMap::new();
     for (uid, path) in pairs {
         uids.entry(uid).or_insert(path);
@@ -110,7 +111,8 @@ fn root_scripts<'s>(
 }
 
 /// The script that runs on `scene`'s root: its own `script`, or for an
-/// inherited scene with none, the base scene's, up the chain.
+/// inherited scene with none, the base scene's, up the chain. `script = null`
+/// clears it.
 fn root_script(
     scene: &SceneFacts,
     scenes: &BTreeMap<&str, &SceneFacts>,
@@ -122,7 +124,7 @@ fn root_script(
         let root = scene.nodes.first()?;
         let id = match &root.script {
             Some(ScriptValue::Ext(id)) => id,
-            Some(ScriptValue::Sub(_)) => return None,
+            Some(ScriptValue::Sub(_) | ScriptValue::Null) => return None,
             None => root.instance.as_ref()?,
         };
         let entry = scene.ext_resource(id)?;
@@ -171,7 +173,7 @@ impl Resolver<'_> {
     /// known uid wins even over a valid path, as it does in Godot.
     fn resolve_resource(&self, from: &str, uid: Option<&str>, path: &str) -> Option<String> {
         match uid.and_then(|uid| self.uids.get(uid)) {
-            Some(found) => Some((*found).to_string()).filter(|p| self.files.contains(p.as_str())),
+            Some(found) => Some((*found).to_string()),
             None => self.resolve_path(from, path),
         }
     }
@@ -473,17 +475,31 @@ mod tests {
     #[test]
     fn build_drops_the_scene_factory_through_an_inherited_scene() {
         use Mechanism::*;
-        let files = ["base.tscn", "boss.tscn", "enemy.gd", "loop.tscn"];
+        let files = [
+            "base.tscn",
+            "boss.tscn",
+            "cleared.tscn",
+            "enemy.gd",
+            "loop.tscn",
+        ];
         let base = scene("base.tscn", "uid://base", &[(Attaches, None, "enemy.gd")]);
         let mut boss = scene("boss.tscn", "uid://boss", &[(Instances, None, "base.tscn")]);
         boss.nodes[0].instance = Some("0".to_string());
         // A scene that inherits from itself ends the walk.
         let mut looped = scene("loop.tscn", "uid://loop", &[(Instances, None, "loop.tscn")]);
         looped.nodes[0].instance = Some("0".to_string());
+        // `script = null` clears the base scene's script: no drop.
+        let mut cleared = scene(
+            "cleared.tscn",
+            "uid://cleared",
+            &[(Instances, None, "base.tscn")],
+        );
+        cleared.nodes[0].instance = Some("0".to_string());
+        cleared.nodes[0].script = Some(ScriptValue::Null);
         let script = ScriptFacts {
             path: "enemy.gd".to_string(),
             declarations: Vec::new(),
-            references: ["res://boss.tscn", "res://loop.tscn"]
+            references: ["res://boss.tscn", "res://cleared.tscn", "res://loop.tscn"]
                 .into_iter()
                 .map(|path| Reference {
                     mechanism: Preload,
@@ -495,7 +511,7 @@ mod tests {
         let project = build(
             files.map(str::to_string).to_vec(),
             &[script],
-            &[base, boss, looped],
+            &[base, boss, cleared, looped],
             &[],
         );
         let found: Vec<_> = project
@@ -508,10 +524,13 @@ mod tests {
             [
                 ("base.tscn", "enemy.gd", Attaches),
                 ("boss.tscn", "base.tscn", Instances),
+                ("cleared.tscn", "base.tscn", Instances),
+                ("enemy.gd", "cleared.tscn", Preload),
                 ("enemy.gd", "loop.tscn", Preload),
             ]
         );
-        assert!(project.tangles.is_empty(), "{:?}", project.tangles);
+        // Only the kept preload of `cleared.tscn` closes a loop.
+        assert_eq!(project.tangles, [["base.tscn", "cleared.tscn", "enemy.gd"]]);
     }
 
     #[test]

@@ -99,21 +99,20 @@ pub fn check(root: &Path, _config: Option<&Path>, focus: &[PathBuf]) -> Result<O
     // shortcut: focus only locates the project, until #52 reports only what touches it.
     let root = discover::find_root(root, focus)?;
     let files = discover::discover(&root)?;
-    let kind = |file: &model::SourceFile| model::FileKind::of(&file.path);
     let scripts: Vec<model::ScriptFacts> = files
         .par_iter()
-        .filter(|file| kind(file) == Some(model::FileKind::Script))
+        .filter(|file| file.kind == model::FileKind::Script)
         .map(|file| script::extract(&file.path, &file.bytes))
         .collect();
     let scenes: Vec<model::SceneFacts> = files
         .par_iter()
-        .filter(|file| kind(file) == Some(model::FileKind::Scene))
+        .filter(|file| file.kind == model::FileKind::Scene)
         .map(|file| scene::extract(&file.path, &file.bytes))
         .collect();
     // A `.uid` file is no vertex: it only feeds the uid table.
     let (uid_files, files): (Vec<_>, Vec<_>) = files
         .into_iter()
-        .partition(|file| kind(file) == Some(model::FileKind::Uid));
+        .partition(|file| file.kind == model::FileKind::Uid);
     let uid_files: Vec<model::UidFile> = uid_files
         .iter()
         .filter_map(|file| scene::uid_file(&file.path, &file.bytes))

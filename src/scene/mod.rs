@@ -249,8 +249,11 @@ impl Extractor {
     }
 }
 
-/// A `script` value: an `ExtResource` or a `SubResource`.
+/// A `script` value: an `ExtResource`, a `SubResource` or `null`.
 fn script_value(value: &Value<'_>) -> Option<ScriptValue> {
+    if matches!(value, Value::Word("null")) {
+        return Some(ScriptValue::Null);
+    }
     if let Some(id) = value.call_argument("ExtResource") {
         return Some(ScriptValue::Ext(id.to_string()));
     }

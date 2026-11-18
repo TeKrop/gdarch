@@ -11,6 +11,7 @@ use serde::Serialize;
 pub(crate) struct SourceFile {
     /// Relative to the project root, with `/` and no `res://`.
     pub(crate) path: String,
+    pub(crate) kind: FileKind,
     pub(crate) bytes: Vec<u8>,
 }
 
@@ -181,12 +182,14 @@ pub(crate) struct SubResource {
     pub(crate) source: Option<String>,
 }
 
-/// A `script` value: `ExtResource("id")` or `SubResource("id")`.
+/// A `script` value: `ExtResource("id")`, `SubResource("id")` or `null`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum ScriptValue {
     Ext(String),
     Sub(String),
+    /// `script = null`: clears the script an inherited scene's root would get.
+    Null,
 }
 
 /// A `[node]` entry of the scene tree.

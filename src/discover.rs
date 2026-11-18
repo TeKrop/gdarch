@@ -74,15 +74,16 @@ pub(crate) fn discover(root: &Path) -> Result<Vec<SourceFile>, Error> {
             continue;
         }
         let relative_path = relative(root, path);
-        if FileKind::of(&relative_path).is_none() {
+        let Some(kind) = FileKind::of(&relative_path) else {
             continue;
-        }
+        };
         let bytes = std::fs::read(path).map_err(|source| Error::Io {
             path: path.to_path_buf(),
             source,
         })?;
         files.push(SourceFile {
             path: relative_path,
+            kind,
             bytes,
         });
     }

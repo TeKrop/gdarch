@@ -72,6 +72,7 @@ pub(super) fn parse(text: &str) -> Vec<Section<'_>> {
         text,
         pos: 0,
         line: 1,
+        depth: 0,
     };
     let mut sections: Vec<Section<'_>> = Vec::new();
     while cursor.skip_blank() {
@@ -92,10 +93,16 @@ pub(super) fn parse(text: &str) -> Vec<Section<'_>> {
     sections
 }
 
+/// How deep `[`, `{` and `(` may nest. Godot writes a few levels; the limit
+/// only keeps a hostile file from overflowing the stack.
+const MAX_DEPTH: usize = 256;
+
 struct Cursor<'s> {
     text: &'s str,
     pos: usize,
     line: usize,
+    /// How many sequences are open.
+    depth: usize,
 }
 
 impl<'s> Cursor<'s> {
@@ -242,8 +249,17 @@ impl<'s> Cursor<'s> {
     }
 
     /// Values up to `close`, separated by `,`, or by `:` between a key and
-    /// its value in a dictionary or an `Object(...)`.
+    /// its value in a dictionary or an `Object(...)`. `None` past `MAX_DEPTH`.
     fn sequence(&mut self, close: u8) -> Option<Vec<Value<'s>>> {
+        self.depth += 1;
+        let items = (self.depth <= MAX_DEPTH)
+            .then(|| self.items(close))
+            .flatten();
+        self.depth -= 1;
+        items
+    }
+
+    fn items(&mut self, close: u8) -> Option<Vec<Value<'s>>> {
         let mut items = Vec::new();
         loop {
             self.skip_blank();
@@ -283,7 +299,12 @@ impl<'s> Cursor<'s> {
             b'b' => '\u{8}',
             b'f' => '\u{c}',
             b'u' => {
-                let code = u32::from_str_radix(self.text.get(self.pos..self.pos + 4)?, 16).ok()?;
+                let digits = self.text.get(self.pos..self.pos + 4)?;
+                // `from_str_radix` alone would also take a sign, as in `\u+041`.
+                if !digits.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+                    return None;
+                }
+                let code = u32::from_str_radix(digits, 16).ok()?;
                 // Four hex digits hold no newline, so the line count stays right.
                 self.pos += 4;
                 // shortcut: a 6-digit \U escape and surrogate pairs read as U+FFFD, until a
@@ -322,5 +343,37 @@ mod tests {
     fn parse_unescapes_strings_and_keeps_utf8_after_a_backslash() {
         let sections = parse(r#"[node name="a\"b\néabc\é"]"#);
         assert_eq!(sections[0].text("name").as_deref(), Some("a\"b\néabcé"));
+    }
+
+    #[test]
+    fn parse_rejects_a_signed_unicode_escape() {
+        let sections = parse(r#"[node name="\u+041"]"#);
+        assert!(sections.is_empty(), "the header is a syntax error");
+    }
+
+    #[test]
+    fn parse_drops_a_value_nested_too_deep_and_keeps_the_next_section() {
+        let depth = 10_000;
+        let text = format!(
+            "[resource]\nx = {}{}\n[node name=\"B\"]\n",
+            "[".repeat(depth),
+            "]".repeat(depth)
+        );
+        let sections = parse(&text);
+        assert!(
+            sections[0].properties.is_empty(),
+            "the deep value is dropped"
+        );
+        assert_eq!(sections[1].text("name").as_deref(), Some("B"));
+    }
+
+    #[test]
+    fn parse_keeps_a_value_at_the_depth_limit() {
+        let text = format!(
+            "[resource]\nx = {}{}\n",
+            "[".repeat(MAX_DEPTH),
+            "]".repeat(MAX_DEPTH)
+        );
+        assert_eq!(parse(&text)[0].properties.len(), 1);
     }
 }
