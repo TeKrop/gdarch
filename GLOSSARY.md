@@ -52,6 +52,9 @@ _Avoid_: node, module, unit
 **External file**
 A project file under `addons/`. Rules can count dependencies into it but never flag code inside it.
 
+**Reference**
+One place where a script names another file or class, as the script writes it. A reference that resolves to a project file becomes a dependency.
+
 **Dependency**
 One place where a project file uses another, with its mechanism and confidence.
 _Avoid_: edge, link, reference
@@ -93,3 +96,7 @@ _Avoid_: dashboard, audit
 **Fact**
 Something the report states about the project that is not a rule's verdict, such as a project file's fan-in or the number of event buses.
 _Avoid_: insight, finding, metric
+
+**Script facts**
+What one script declares and the references it writes, before anything is resolved across files. They are not facts in the report's sense.
+_Avoid_: facts, on its own
