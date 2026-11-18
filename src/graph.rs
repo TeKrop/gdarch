@@ -168,8 +168,9 @@ impl Resolver<'_> {
     fn resolve(&self, from: &str, reference: &Reference) -> Option<(String, Mechanism)> {
         // shortcut: names and paths that resolve to no project file are
         // dropped, until #48 counts them as unresolved.
-        let path = match &reference.target {
-            Target::Class(name) => return self.resolve_class(name, reference.mechanism),
+        let with_mechanism = |path| (path, reference.mechanism);
+        match &reference.target {
+            Target::Class(name) => self.resolve_class(name, reference.mechanism),
             // Godot resolves a relative preload() against the script's
             // folder, and a relative load() against res://.
             Target::Path(path) => {
@@ -178,11 +179,12 @@ impl Resolver<'_> {
                 } else {
                     from
                 };
-                self.resolve_path(from, path)
+                self.resolve_path(from, path).map(with_mechanism)
             }
-            Target::Resource { uid, path } => self.resolve_resource(from, uid.as_deref(), path),
-        };
-        path.map(|path| (path, reference.mechanism))
+            Target::Resource { uid, path } => self
+                .resolve_resource(from, uid.as_deref(), path)
+                .map(with_mechanism),
+        }
     }
 
     /// A name through the class table, else through the autoload table,
@@ -569,7 +571,7 @@ mod tests {
 
     #[test]
     fn build_resolves_singleton_autoload_names_to_their_file() {
-        let files = ["events.gd", "hud.gd", "save.gd"];
+        let files = ["events.gd", "hud.gd", "music.tscn", "save.gd"];
         let script = ScriptFacts {
             path: "hud.gd".to_string(),
             declarations: Vec::new(),
@@ -577,6 +579,8 @@ mod tests {
                 (Mechanism::ClassRef, "Events"),
                 // No `*`: no global name, so `Save` stays unresolved.
                 (Mechanism::ClassRef, "Save"),
+                // A scene autoload by uid, as Godot 4.4+ may write it.
+                (Mechanism::ClassRef, "Music"),
                 // Godot can't extend an autoload by name.
                 (Mechanism::Extends, "Events"),
             ]
@@ -598,13 +602,15 @@ mod tests {
             autoloads: vec![
                 autoload("Events", "res://events.gd", true),
                 autoload("Save", "res://save.gd", false),
+                autoload("Music", "uid://music", true),
             ],
             ..ProjectSettings::default()
         };
+        let music = scene("music.tscn", "uid://music", &[]);
         let project = build(
             files.map(str::to_string).to_vec(),
             &[script],
-            &[],
+            &[music],
             &[],
             &settings,
         );
@@ -613,7 +619,13 @@ mod tests {
             .iter()
             .map(|d| (d.from.as_str(), d.to.as_str(), d.mechanism))
             .collect();
-        assert_eq!(found, [("hud.gd", "events.gd", Mechanism::Autoload)]);
+        assert_eq!(
+            found,
+            [
+                ("hud.gd", "events.gd", Mechanism::Autoload),
+                ("hud.gd", "music.tscn", Mechanism::Autoload),
+            ]
+        );
     }
 
     #[test]

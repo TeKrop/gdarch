@@ -12,7 +12,7 @@ pub(crate) fn decode(bytes: &[u8]) -> Cow<'_, str> {
 pub(crate) struct Section<'s> {
     pub(crate) tag: &'s str,
     pub(crate) line: usize,
-    pub(crate) attributes: Vec<(&'s str, Value<'s>)>,
+    attributes: Vec<(&'s str, Value<'s>)>,
     pub(crate) properties: Vec<Property<'s>>,
 }
 
