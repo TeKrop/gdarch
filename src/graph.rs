@@ -2,21 +2,23 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::model::{
-    Confidence, DeclarationKind, Dependency, FileKind, Mechanism, Project, Reference, SceneFacts,
-    ScriptFacts, ScriptValue, Target, UidFile,
+    Confidence, DeclarationKind, Dependency, FileKind, Mechanism, Project, ProjectSettings,
+    Reference, SceneFacts, ScriptFacts, ScriptValue, Target, UidFile,
 };
 
 /// The analyzed project from every project file, the facts of its scripts,
-/// scenes and resources, and its `.uid` files.
+/// scenes and resources, its `.uid` files and `project.godot`.
 pub(crate) fn build(
     files: Vec<String>,
     scripts: &[ScriptFacts],
     scenes: &[SceneFacts],
     uid_files: &[UidFile],
+    settings: &ProjectSettings,
 ) -> Project {
     let project_files: BTreeSet<&str> = files.iter().map(String::as_str).collect();
     let resolver = Resolver {
         classes: class_paths(scripts),
+        autoloads: autoload_paths(settings),
         uids: uid_paths(scenes, uid_files, &project_files),
         files: project_files,
     };
@@ -25,8 +27,12 @@ pub(crate) fn build(
     let mut dependencies = Vec::new();
     for (from, references) in script_references.chain(scene_references) {
         for reference in references {
-            let to = resolver.resolve(from, reference).filter(|to| to != from);
-            let Some(to) = to else { continue };
+            let resolved = resolver
+                .resolve(from, reference)
+                .filter(|(to, _)| to != from);
+            let Some((to, mechanism)) = resolved else {
+                continue;
+            };
             // A resource-ref to anything but a scene or resource makes no dependency.
             if reference.mechanism == Mechanism::ResourceRef
                 && FileKind::of(&to) != Some(FileKind::Scene)
@@ -37,7 +43,7 @@ pub(crate) fn build(
                 from: from.clone(),
                 line: reference.line,
                 to,
-                mechanism: reference.mechanism,
+                mechanism,
                 confidence: Confidence::Certain,
             });
         }
@@ -95,6 +101,17 @@ fn uid_paths<'f>(
     uids
 }
 
+/// The path of each singleton autoload, as `project.godot` writes it, by
+/// name. An autoload without the `*` has no global name to reach it by.
+fn autoload_paths(settings: &ProjectSettings) -> BTreeMap<&str, &str> {
+    settings
+        .autoloads
+        .iter()
+        .filter(|autoload| autoload.singleton)
+        .map(|autoload| (autoload.name.as_str(), autoload.path.as_str()))
+        .collect()
+}
+
 /// Each scene whose root node runs a project script, to that script.
 fn root_scripts<'s>(
     scenes: &'s [SceneFacts],
@@ -140,20 +157,20 @@ fn root_script(
 /// The tables a reference resolves through.
 struct Resolver<'f> {
     classes: BTreeMap<&'f str, &'f str>,
+    autoloads: BTreeMap<&'f str, &'f str>,
     uids: BTreeMap<&'f str, &'f str>,
     files: BTreeSet<&'f str>,
 }
 
 impl Resolver<'_> {
-    /// The project file that `reference` in the file `from` points to.
-    fn resolve(&self, from: &str, reference: &Reference) -> Option<String> {
+    /// The project file that `reference` in the file `from` points to, and
+    /// the mechanism of the dependency it makes.
+    fn resolve(&self, from: &str, reference: &Reference) -> Option<(String, Mechanism)> {
         // shortcut: names and paths that resolve to no project file are
         // dropped, until #48 counts them as unresolved.
+        let with_mechanism = |path| (path, reference.mechanism);
         match &reference.target {
-            Target::Class(name) => self
-                .classes
-                .get(name.as_str())
-                .map(|path| (*path).to_string()),
+            Target::Class(name) => self.resolve_class(name, reference.mechanism),
             // Godot resolves a relative preload() against the script's
             // folder, and a relative load() against res://.
             Target::Path(path) => {
@@ -162,10 +179,27 @@ impl Resolver<'_> {
                 } else {
                     from
                 };
-                self.resolve_path(from, path)
+                self.resolve_path(from, path).map(with_mechanism)
             }
-            Target::Resource { uid, path } => self.resolve_resource(from, uid.as_deref(), path),
+            Target::Resource { uid, path } => self
+                .resolve_resource(from, uid.as_deref(), path)
+                .map(with_mechanism),
         }
+    }
+
+    /// A name through the class table, else through the autoload table,
+    /// which makes an `autoload` dependency. Godot rejects a `class_name`
+    /// that hides an autoload, so the table order changes nothing, and
+    /// `extends` can't name an autoload.
+    fn resolve_class(&self, name: &str, mechanism: Mechanism) -> Option<(String, Mechanism)> {
+        if let Some(path) = self.classes.get(name) {
+            return Some(((*path).to_string(), mechanism));
+        }
+        if mechanism == Mechanism::Extends {
+            return None;
+        }
+        let path = self.autoloads.get(name)?;
+        Some((self.resolve_path("", path)?, Mechanism::Autoload))
     }
 
     /// An `ext_resource`: by `uid` when the table holds it, else by `path`,
@@ -339,7 +373,7 @@ impl Tarjan<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{ExtResource, SceneNode};
+    use crate::model::{Autoload, ExtResource, SceneNode};
 
     /// A scene with one `ext_resource` and one reference per entry. An
     /// `attaches` entry becomes the root node's script.
@@ -453,6 +487,7 @@ mod tests {
             &[script],
             &scenes,
             &uid_files,
+            &ProjectSettings::default(),
         );
         let found: Vec<_> = project
             .dependencies
@@ -513,6 +548,7 @@ mod tests {
             &[script],
             &[base, boss, cleared, looped],
             &[],
+            &ProjectSettings::default(),
         );
         let found: Vec<_> = project
             .dependencies
@@ -531,6 +567,65 @@ mod tests {
         );
         // Only the kept preload of `cleared.tscn` closes a loop.
         assert_eq!(project.tangles, [["base.tscn", "cleared.tscn", "enemy.gd"]]);
+    }
+
+    #[test]
+    fn build_resolves_singleton_autoload_names_to_their_file() {
+        let files = ["events.gd", "hud.gd", "music.tscn", "save.gd"];
+        let script = ScriptFacts {
+            path: "hud.gd".to_string(),
+            declarations: Vec::new(),
+            references: [
+                (Mechanism::ClassRef, "Events"),
+                // No `*`: no global name, so `Save` stays unresolved.
+                (Mechanism::ClassRef, "Save"),
+                // A scene autoload by uid, as Godot 4.4+ may write it.
+                (Mechanism::ClassRef, "Music"),
+                // Godot can't extend an autoload by name.
+                (Mechanism::Extends, "Events"),
+            ]
+            .into_iter()
+            .map(|(mechanism, name)| Reference {
+                mechanism,
+                target: Target::Class(name.to_string()),
+                line: 1,
+            })
+            .collect(),
+        };
+        let autoload = |name: &str, path: &str, singleton| Autoload {
+            name: name.to_string(),
+            path: path.to_string(),
+            singleton,
+            line: 1,
+        };
+        let settings = ProjectSettings {
+            autoloads: vec![
+                autoload("Events", "res://events.gd", true),
+                autoload("Save", "res://save.gd", false),
+                autoload("Music", "uid://music", true),
+            ],
+            ..ProjectSettings::default()
+        };
+        let music = scene("music.tscn", "uid://music", &[]);
+        let project = build(
+            files.map(str::to_string).to_vec(),
+            &[script],
+            &[music],
+            &[],
+            &settings,
+        );
+        let found: Vec<_> = project
+            .dependencies
+            .iter()
+            .map(|d| (d.from.as_str(), d.to.as_str(), d.mechanism))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                ("hud.gd", "events.gd", Mechanism::Autoload),
+                ("hud.gd", "music.tscn", Mechanism::Autoload),
+            ]
+        );
     }
 
     #[test]

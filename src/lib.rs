@@ -10,9 +10,11 @@ mod discover;
 mod graph;
 mod model;
 mod output;
+mod project;
 mod rules;
 mod scene;
 mod script;
+mod text;
 
 pub use model::{Error, PathProblem};
 
@@ -98,6 +100,7 @@ pub fn check(root: &Path, _config: Option<&Path>, focus: &[PathBuf]) -> Result<O
     // shortcut: config is ignored, until #46 reads gdarch.toml.
     // shortcut: focus only locates the project, until #52 reports only what touches it.
     let root = discover::find_root(root, focus)?;
+    let settings = project::extract(&discover::project_godot(&root)?);
     let files = discover::discover(&root)?;
     let scripts: Vec<model::ScriptFacts> = files
         .par_iter()
@@ -122,11 +125,13 @@ pub fn check(root: &Path, _config: Option<&Path>, focus: &[PathBuf]) -> Result<O
         &scripts,
         &scenes,
         &uid_files,
+        &settings,
     );
     let mut violations = Vec::new();
     for rule in rules::registry() {
         rule.check(&project, &mut violations);
     }
+    violations.retain(|violation| !model::is_external(&violation.path));
     violations.sort_by(model::Violation::cmp_report_order);
 
     let mut summary = Summary {

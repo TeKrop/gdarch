@@ -10,6 +10,15 @@ depends_on = ["model"]
 path = "model"
 depends_on = []
 
+# Scenes, resources and project.godot share one text format.
+[[crate.module]]
+path = "scene"
+depends_on = ["model", "text"]
+
+[[crate.module]]
+path = "project"
+depends_on = ["model", "text"]
+
 # Uncomment once src/rules and src/config exist: strata rejects a rule for a
 # missing module. Until then the `*` rule above fails rules importing config.
 # [[crate.module]]
