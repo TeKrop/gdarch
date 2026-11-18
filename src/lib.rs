@@ -108,26 +108,24 @@ pub fn check(root: &Path, _config: Option<&Path>, focus: &[PathBuf]) -> Result<O
         .map(|file| script::extract(&file.path, &file.bytes))
         .collect();
     let project = graph::build(files.into_iter().map(|file| file.path).collect(), &scripts);
+
     let mut violations = Vec::new();
     for rule in rules::registry() {
         rule.check(&project, &mut violations);
     }
-    violations.sort_by(|a, b| {
-        (&a.path, a.line, a.column, a.rule, &a.message)
-            .cmp(&(&b.path, b.line, b.column, b.rule, &b.message))
-    });
-    let summary = Summary {
-        errors: violations
-            .iter()
-            .filter(|v| v.level == model::Level::Error)
-            .count(),
-        warnings: violations
-            .iter()
-            .filter(|v| v.level == model::Level::Warn)
-            .count(),
+    violations.sort_by(model::Violation::cmp_report_order);
+
+    let mut summary = Summary {
         files: project.files.len(),
         ..Summary::default()
     };
+    for violation in &violations {
+        match violation.level {
+            model::Level::Error => summary.errors += 1,
+            model::Level::Warn => summary.warnings += 1,
+        }
+    }
+
     Ok(Outcome {
         summary,
         violations,

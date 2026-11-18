@@ -1,5 +1,6 @@
 //! Every fact type, and the library's `Error`. This module imports nothing
 //! from the crate.
+use std::cmp::Ordering;
 use std::fmt;
 use std::path::PathBuf;
 
@@ -114,6 +115,7 @@ pub(crate) struct Project {
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Level {
+    #[expect(dead_code, reason = "config sets warn levels (#46)")]
     Warn,
     #[default]
     Error,
@@ -139,6 +141,19 @@ pub(crate) struct Violation {
     /// Other places the violation points to. For a tangle, every dependency
     /// inside it, sorted.
     pub(crate) related: Vec<Related>,
+}
+
+impl Violation {
+    /// The report order: path, line, column, rule, then message.
+    pub(crate) fn cmp_report_order(&self, other: &Self) -> Ordering {
+        (&self.path, self.line, self.column, self.rule, &self.message).cmp(&(
+            &other.path,
+            other.line,
+            other.column,
+            other.rule,
+            &other.message,
+        ))
+    }
 }
 
 #[derive(Debug)]
