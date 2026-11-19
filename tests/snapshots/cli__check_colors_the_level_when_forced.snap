@@ -33,6 +33,8 @@ scenes/enemy.gd: [1m[91merror[0m[dependency-cycle] 3 files depend on each oth
     scenes/enemy.gd:2 -> scenes/level.tscn (preload)
     scenes/level.tscn:8 -> scenes/enemy.tscn (instances)
     scenes/enemy.tscn:7 -> scenes/enemy.gd (attaches)
-6 errors, 0 warnings, 0 baselined in 21 files (0 unparsed, 0 unresolved)
+
+Checked 21 files (18 gd, 3 tscn) in [TIME]
+Found 6 errors
 
 ----- stderr -----

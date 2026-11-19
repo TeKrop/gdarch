@@ -11,7 +11,9 @@ info:
 success: true
 exit_code: 0
 ----- stdout -----
-0 errors, 0 warnings, 0 baselined in 0 files (0 unparsed, 0 unresolved)
+
+Checked 0 files in [TIME]
+All checks passed
 
 ----- stderr -----
 warning: tests/fixtures/config/exclude.toml:2:12: exclude entry `game/` removes no file

@@ -351,6 +351,30 @@ pub(crate) struct Related {
     pub(crate) note: String,
 }
 
+/// The counts the two summary lines of the text output print.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Summary {
+    /// Reported violations at `error` level.
+    pub errors: usize,
+    /// Reported violations at `warn` level.
+    pub warnings: usize,
+    /// Violations the baseline hides.
+    pub baselined: usize,
+    /// Project files analyzed: the sum of `gd`, `tscn` and `tres`.
+    pub files: usize,
+    /// `.gd` scripts analyzed.
+    pub gd: usize,
+    /// `.tscn` scenes analyzed.
+    pub tscn: usize,
+    /// `.tres` resources analyzed.
+    pub tres: usize,
+    /// Scripts that failed to parse, whose facts are partial.
+    pub unparsed: usize,
+    /// Dependencies whose target gdarch couldn't resolve.
+    pub unresolved: usize,
+}
+
 /// Every failure the library returns. `main.rs` maps each one to exit 2.
 #[derive(Debug)]
 #[non_exhaustive]

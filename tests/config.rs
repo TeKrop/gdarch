@@ -5,7 +5,11 @@
     reason = "the init test writes a temp project"
 )]
 
+mod common;
+
 use std::path::{Path, PathBuf};
+
+use common::TIME;
 
 fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -29,7 +33,9 @@ fn report(outcome: &gdarch::Outcome) -> String {
 
 #[test]
 fn a_level_string_sets_the_rule_level() {
-    insta::assert_snapshot!(report(&check_with("warn").unwrap()));
+    insta::with_settings!({ filters => vec![TIME] }, {
+        insta::assert_snapshot!(report(&check_with("warn").unwrap()));
+    });
 }
 
 #[test]
@@ -51,7 +57,9 @@ fn strict_keeps_recommended_rules_at_error() {
 fn exclude_drops_files_and_warns_on_an_entry_that_removes_nothing() {
     let report = report(&check_with("exclude").unwrap());
     let root = fixture("config").display().to_string();
-    insta::assert_snapshot!(report.replace(&root, "[CONFIG]"));
+    insta::with_settings!({ filters => vec![TIME] }, {
+        insta::assert_snapshot!(report.replace(&root, "[CONFIG]"));
+    });
 }
 
 #[test]

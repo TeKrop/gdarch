@@ -1,8 +1,19 @@
 //! Runs the `gdarch` binary on fixture projects and snapshots its output and
 //! exit code.
+mod common;
+
 use std::process::Command;
 
 use insta_cmd::{assert_cmd_snapshot, get_cargo_bin};
+
+/// `assert_cmd_snapshot!` with the run time in the summary masked.
+macro_rules! assert_check_snapshot {
+    ($cmd:expr) => {
+        insta::with_settings!({ filters => vec![common::TIME] }, {
+            assert_cmd_snapshot!($cmd);
+        })
+    };
+}
 
 fn gdarch() -> Command {
     let mut cmd = Command::new(get_cargo_bin("gdarch"));
@@ -17,33 +28,38 @@ fn gdarch() -> Command {
 
 #[test]
 fn check_on_a_minimal_project_prints_an_empty_summary() {
-    assert_cmd_snapshot!(gdarch().args(["check", "tests/fixtures/minimal"]));
+    assert_check_snapshot!(gdarch().args(["check", "tests/fixtures/minimal"]));
+}
+
+#[test]
+fn check_counts_each_file_kind() {
+    assert_check_snapshot!(gdarch().args(["check", "tests/fixtures/facts"]));
 }
 
 #[test]
 fn check_exits_1_on_an_error() {
-    assert_cmd_snapshot!(gdarch().args(["check", "tests/fixtures/dependency-cycle"]));
+    assert_check_snapshot!(gdarch().args(["check", "tests/fixtures/dependency-cycle"]));
 }
 
 #[test]
 fn check_finds_the_project_from_a_subfolder() {
-    assert_cmd_snapshot!(gdarch().args(["check", "tests/fixtures/dependency-cycle/game"]));
+    assert_check_snapshot!(gdarch().args(["check", "tests/fixtures/dependency-cycle/game"]));
 }
 
 #[test]
 fn check_exits_2_on_a_missing_path() {
-    assert_cmd_snapshot!(gdarch().args(["check", "tests/fixtures/missing"]));
+    assert_check_snapshot!(gdarch().args(["check", "tests/fixtures/missing"]));
 }
 
 #[test]
 fn check_exits_2_outside_a_project() {
     // src holds no project.godot, and neither should any folder above the repo.
-    assert_cmd_snapshot!(gdarch().args(["check", "src"]));
+    assert_check_snapshot!(gdarch().args(["check", "src"]));
 }
 
 #[test]
 fn check_exits_2_on_paths_in_two_projects() {
-    assert_cmd_snapshot!(gdarch().args([
+    assert_check_snapshot!(gdarch().args([
         "check",
         "tests/fixtures/minimal",
         "tests/fixtures/dependency-cycle"
@@ -57,7 +73,7 @@ fn bare_gdarch_prints_help_and_exits_2() {
 
 #[test]
 fn check_reads_the_config_given_with_config() {
-    assert_cmd_snapshot!(gdarch().args([
+    assert_check_snapshot!(gdarch().args([
         "check",
         "tests/fixtures/dependency-cycle",
         "--config",
@@ -67,7 +83,7 @@ fn check_reads_the_config_given_with_config() {
 
 #[test]
 fn check_exits_2_on_a_config_error() {
-    assert_cmd_snapshot!(gdarch().args([
+    assert_check_snapshot!(gdarch().args([
         "check",
         "tests/fixtures/dependency-cycle",
         "--config",
@@ -77,7 +93,7 @@ fn check_exits_2_on_a_config_error() {
 
 #[test]
 fn check_prints_config_warnings_on_stderr() {
-    assert_cmd_snapshot!(gdarch().args([
+    assert_check_snapshot!(gdarch().args([
         "check",
         "tests/fixtures/minimal",
         "--config",
@@ -96,7 +112,7 @@ fn init_refuses_to_overwrite_and_exits_2() {
 
 #[test]
 fn check_format_full_prints_every_dependency_in_a_tangle() {
-    assert_cmd_snapshot!(gdarch().args([
+    assert_check_snapshot!(gdarch().args([
         "check",
         "tests/fixtures/dependency-cycle",
         "--format",
@@ -106,7 +122,7 @@ fn check_format_full_prints_every_dependency_in_a_tangle() {
 
 #[test]
 fn check_format_full_uses_color_when_forced() {
-    assert_cmd_snapshot!(
+    assert_check_snapshot!(
         gdarch()
             .args([
                 "check",
@@ -120,7 +136,7 @@ fn check_format_full_uses_color_when_forced() {
 
 #[test]
 fn check_colors_the_level_when_forced() {
-    assert_cmd_snapshot!(
+    assert_check_snapshot!(
         gdarch()
             .args(["check", "tests/fixtures/dependency-cycle"])
             .env("CLICOLOR_FORCE", "1")
@@ -129,7 +145,7 @@ fn check_colors_the_level_when_forced() {
 
 #[test]
 fn check_format_github_prints_annotations_with_paths_from_the_cwd() {
-    assert_cmd_snapshot!(gdarch().args([
+    assert_check_snapshot!(gdarch().args([
         "check",
         "tests/fixtures/dependency-cycle",
         "--format",
@@ -139,7 +155,7 @@ fn check_format_github_prints_annotations_with_paths_from_the_cwd() {
 
 #[test]
 fn check_format_github_climbs_out_of_a_subfolder_cwd() {
-    assert_cmd_snapshot!(
+    assert_check_snapshot!(
         gdarch()
             .current_dir(concat!(
                 env!("CARGO_MANIFEST_DIR"),

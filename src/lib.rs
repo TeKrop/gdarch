@@ -4,6 +4,7 @@
 use std::collections::BTreeSet;
 use std::fmt;
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 use rayon::prelude::*;
 
@@ -18,23 +19,27 @@ mod scene;
 mod script;
 mod text;
 
-pub use model::{Error, PathProblem, Warning};
+pub use model::{Error, PathProblem, Summary, Warning};
 pub use output::Format;
 
 /// What a run found. Its `Display` is the `concise` format, and
 /// [`Outcome::display`] picks another. Both may hold ANSI styles.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Outcome {
-    /// The counts the summary line prints, which also set the exit code.
+    /// The counts the summary prints, which also set the exit code.
     pub summary: Summary,
     /// Config warnings. They never change the exit code.
     pub warnings: Vec<Warning>,
     report: output::Report,
+    /// When `check` began. The summary prints the time since then.
+    started: Instant,
 }
 
 impl Outcome {
-    /// The violations in `format`, then the summary line. The text may hold
+    /// The violations in `format`, then the two summary lines. The text may hold
     /// ANSI styles, so write it through `anstream` to drop them off a terminal.
+    /// The run time is read when the text is written, so each write prints a
+    /// later time.
     pub fn display(&self, format: Format) -> impl fmt::Display + '_ {
         Formatted {
             outcome: self,
@@ -57,44 +62,16 @@ struct Formatted<'a> {
 
 impl fmt::Display for Formatted<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        output::write(f, self.format, &self.outcome.report)?;
-        write!(f, "{}", self.outcome.summary)
-    }
-}
-
-/// The counts on the last line of the text output.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct Summary {
-    /// Reported violations at `error` level.
-    pub errors: usize,
-    /// Reported violations at `warn` level.
-    pub warnings: usize,
-    /// Violations the baseline hides.
-    pub baselined: usize,
-    /// Project files analyzed.
-    pub files: usize,
-    /// Scripts that failed to parse, whose facts are partial.
-    pub unparsed: usize,
-    /// Dependencies whose target gdarch couldn't resolve.
-    pub unresolved: usize,
-}
-
-impl fmt::Display for Summary {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Self {
-            errors,
-            warnings,
-            baselined,
-            files,
-            unparsed,
-            unresolved,
-        } = self;
-        write!(
-            f,
-            "{errors} errors, {warnings} warnings, {baselined} baselined in {files} files \
-             ({unparsed} unparsed, {unresolved} unresolved)"
-        )
+        let mut violations = String::new();
+        output::write(&mut violations, self.format, &self.outcome.report)?;
+        // `full` ends a snippet with a blank line, and the summary needs exactly one.
+        let violations = violations.trim_end_matches('\n');
+        if !violations.is_empty() {
+            writeln!(f, "{violations}")?;
+        }
+        writeln!(f)?;
+        let elapsed = self.outcome.started.elapsed();
+        output::summary_lines(f, &self.outcome.summary, elapsed)
     }
 }
 
@@ -127,6 +104,7 @@ pub enum BaselineUpdate {
 /// second one, [`Error::Config`] when the config file is invalid, and
 /// [`Error::Io`] when the config or a project file can't be read.
 pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Outcome, Error> {
+    let started = Instant::now();
     // shortcut: focus only locates the project, until #52 reports only what touches it.
     let root = discover::find_root(root, focus)?;
     let config = config::load(&root, config)?;
@@ -166,6 +144,7 @@ pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Ou
         summary: summary(&project, &violations),
         warnings: config.unused_excludes(&used_excludes),
         report: report(&root, files, violations),
+        started,
     })
 }
 
@@ -216,10 +195,18 @@ fn violations(rules: &[rules::Enabled], project: &model::Project) -> Vec<model::
     violations
 }
 
-/// The counts of files in `project` and of errors and warnings in `violations`.
+/// The counts of files in `project`, by kind, and of errors and warnings in
+/// `violations`.
 fn summary(project: &model::Project, violations: &[model::Violation]) -> Summary {
+    let count = |extension| {
+        let paths = project.files.iter();
+        paths.filter(|path| path.ends_with(extension)).count()
+    };
     let mut summary = Summary {
         files: project.files.len(),
+        gd: count(".gd"),
+        tscn: count(".tscn"),
+        tres: count(".tres"),
         ..Summary::default()
     };
     for violation in violations {

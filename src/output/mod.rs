@@ -6,10 +6,11 @@ mod github;
 
 use std::collections::BTreeMap;
 use std::fmt;
+use std::time::Duration;
 
 use annotate_snippets::renderer::{AnsiColor, Color, Effects, Style};
 
-use crate::model::{Level, Related, Violation};
+use crate::model::{Level, Related, Summary, Violation};
 
 /// How `check` writes its outcome.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -45,6 +46,79 @@ pub(crate) fn write(out: &mut impl fmt::Write, format: Format, report: &Report) 
     }
 }
 
+/// The two summary lines: what `check` read and how long it took, then
+/// what it found. Each leaves out the counts that are 0.
+pub(crate) fn summary_lines(
+    out: &mut impl fmt::Write,
+    summary: &Summary,
+    elapsed: Duration,
+) -> fmt::Result {
+    write!(out, "Checked {}", counted(summary.files, "file"))?;
+    let kinds = [
+        (summary.gd, "gd"),
+        (summary.tscn, "tscn"),
+        (summary.tres, "tres"),
+    ];
+    let kinds: Vec<String> = nonzero(kinds)
+        .map(|(count, kind)| format!("{count} {kind}"))
+        .collect();
+    if !kinds.is_empty() {
+        write!(out, " ({})", kinds.join(", "))?;
+    }
+    write!(out, " in {}", seconds(elapsed))?;
+    let partial = [
+        (summary.unparsed, "unparsed"),
+        (summary.unresolved, "unresolved"),
+    ];
+    for (count, word) in nonzero(partial) {
+        write!(out, ", {count} {word}")?;
+    }
+    writeln!(out)?;
+    found_line(out, summary)
+}
+
+/// `Found 3 errors and 1 warning`, or `All checks passed` when neither is
+/// above 0, then `(N baselined)` when N is.
+fn found_line(out: &mut impl fmt::Write, summary: &Summary) -> fmt::Result {
+    let found = [(summary.errors, "error"), (summary.warnings, "warning")];
+    let found: Vec<String> = nonzero(found)
+        .map(|(count, word)| counted(count, word))
+        .collect();
+    if found.is_empty() {
+        write!(out, "All checks passed")?;
+    } else {
+        write!(out, "Found {}", found.join(" and "))?;
+    }
+    if summary.baselined > 0 {
+        write!(out, " ({} baselined)", summary.baselined)?;
+    }
+    writeln!(out)
+}
+
+/// The `(count, word)` pairs whose count is above 0, in order.
+fn nonzero<const N: usize>(
+    counts: [(usize, &'static str); N],
+) -> impl Iterator<Item = (usize, &'static str)> {
+    counts.into_iter().filter(|(count, _)| *count > 0)
+}
+
+/// `count` and `noun`, plural unless `count` is 1.
+fn counted(count: usize, noun: &str) -> String {
+    let plural = if count == 1 { "" } else { "s" };
+    format!("{count} {noun}{plural}")
+}
+
+/// `elapsed` with two decimals under 1 second (`0.12s`), one above (`3.4s`).
+fn seconds(elapsed: Duration) -> String {
+    let secs = elapsed.as_secs_f64();
+    // Below 0.995 two decimals can't round up to `1.00s`.
+    if secs < 0.995 {
+        format!("{secs:.2}s")
+    } else {
+        format!("{secs:.1}s")
+    }
+}
+
 /// A related entry's note, after `-> target` when it points to a file, with
 /// `prefix` before the target.
 fn note(related: &Related, prefix: &str) -> String {
@@ -70,4 +144,84 @@ const fn level_style(level: Level) -> Style {
 // shortcut: the page doesn't exist until #51 generates the rule pages; keep this scheme there.
 fn docs_url(rule: &str) -> String {
     format!("https://tekrop.github.io/gdarch/rules/{rule}.html")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn lines(summary: Summary, elapsed: Duration) -> String {
+        let mut out = String::new();
+        summary_lines(&mut out, &summary, elapsed).unwrap();
+        out
+    }
+
+    #[test]
+    fn the_checked_line_counts_each_kind_and_leaves_out_zeros() {
+        let summary = Summary {
+            files: 41,
+            gd: 30,
+            tscn: 8,
+            tres: 3,
+            unparsed: 1,
+            unresolved: 7,
+            errors: 3,
+            warnings: 1,
+            baselined: 40,
+        };
+        assert_eq!(
+            lines(summary, Duration::from_millis(120)),
+            "Checked 41 files (30 gd, 8 tscn, 3 tres) in 0.12s, 1 unparsed, 7 unresolved\n\
+             Found 3 errors and 1 warning (40 baselined)\n"
+        );
+    }
+
+    #[test]
+    fn no_files_and_no_violations_pass() {
+        assert_eq!(
+            lines(Summary::default(), Duration::from_millis(10)),
+            "Checked 0 files in 0.01s\nAll checks passed\n"
+        );
+    }
+
+    #[test]
+    fn only_baselined_violations_pass_and_name_the_baselined_count() {
+        let summary = Summary {
+            files: 1,
+            gd: 1,
+            baselined: 40,
+            ..Summary::default()
+        };
+        assert_eq!(
+            lines(summary, Duration::from_millis(3400)),
+            "Checked 1 file (1 gd) in 3.4s\nAll checks passed (40 baselined)\n"
+        );
+    }
+
+    #[test]
+    fn the_found_line_names_only_nonzero_counts_in_the_singular_at_1() {
+        let errors = Summary {
+            errors: 1,
+            ..Summary::default()
+        };
+        let warnings = Summary {
+            warnings: 2,
+            ..Summary::default()
+        };
+        let found = |summary| {
+            lines(summary, Duration::ZERO)
+                .lines()
+                .nth(1)
+                .unwrap()
+                .to_owned()
+        };
+        assert_eq!(found(errors), "Found 1 error");
+        assert_eq!(found(warnings), "Found 2 warnings");
+    }
+
+    #[test]
+    fn a_time_that_rounds_to_1_second_prints_one_decimal() {
+        let line = lines(Summary::default(), Duration::from_millis(999));
+        assert!(line.starts_with("Checked 0 files in 1.0s\n"), "{line}");
+    }
 }
