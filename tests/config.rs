@@ -21,7 +21,9 @@ fn check_with(name: &str) -> Result<gdarch::Outcome, gdarch::Error> {
 
 fn report(outcome: &gdarch::Outcome) -> String {
     let warnings = outcome.warnings.iter().map(|w| format!("warning: {w}"));
-    let lines: Vec<String> = warnings.chain([outcome.to_string()]).collect();
+    let lines: Vec<String> = warnings
+        .chain([anstream::adapter::strip_str(&outcome.to_string()).to_string()])
+        .collect();
     lines.join("\n")
 }
 

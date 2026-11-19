@@ -119,6 +119,15 @@ fn check_format_full_uses_color_when_forced() {
 }
 
 #[test]
+fn check_colors_the_level_when_forced() {
+    assert_cmd_snapshot!(
+        gdarch()
+            .args(["check", "tests/fixtures/dependency-cycle"])
+            .env("CLICOLOR_FORCE", "1")
+    );
+}
+
+#[test]
 fn check_format_github_prints_annotations_with_paths_from_the_cwd() {
     assert_cmd_snapshot!(gdarch().args([
         "check",

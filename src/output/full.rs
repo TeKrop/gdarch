@@ -5,7 +5,6 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::ops::Range;
 
-use annotate_snippets::renderer::{AnsiColor, Color, Effects, Style};
 use annotate_snippets::{AnnotationKind, Element, Group, Renderer, Snippet};
 
 use super::concise::{header, related_line};
@@ -23,23 +22,12 @@ pub(super) fn write(
             writeln!(out, "{}\n", renderer.render(&[group]))?;
             continue;
         }
-        header(out, violation, level_style(violation.level))?;
+        header(out, violation)?;
         for related in &violation.related {
             related_line(out, related)?;
         }
     }
     Ok(())
-}
-
-/// The level word's style, the one annotate-snippets gives it.
-const fn level_style(level: Level) -> Style {
-    let color = match level {
-        Level::Error => AnsiColor::BrightRed,
-        Level::Warn => AnsiColor::BrightYellow,
-    };
-    Style::new()
-        .fg_color(Some(Color::Ansi(color)))
-        .effects(Effects::BOLD)
 }
 
 /// The violation as a snippet with a caret at its line and column, and each
@@ -49,14 +37,14 @@ fn snippet<'a>(
     violation: &'a Violation,
     file_texts: &'a BTreeMap<String, String>,
 ) -> Option<Group<'a>> {
-    let source = file_texts.get(&violation.path)?;
-    let line = line_span(source, violation.line?)?;
-    let at = caret(&source[line.clone()], violation.column.unwrap_or(1));
+    let text = file_texts.get(&violation.path)?;
+    let line = line_span(text, violation.line?)?;
+    let at = caret(&text[line.clone()], violation.column.unwrap_or(1));
     let level = match violation.level {
         Level::Error => annotate_snippets::Level::ERROR,
         Level::Warn => annotate_snippets::Level::WARNING,
     };
-    let primary = Snippet::source(source.as_str())
+    let primary = Snippet::source(text.as_str())
         .path(violation.path.as_str())
         .annotation(AnnotationKind::Primary.span(line.start + at.start..line.start + at.end));
     let group = level
@@ -89,16 +77,16 @@ fn related_element<'a>(
         .into()
 }
 
-/// The byte range of 1-based `line` in `source`, without its line break.
+/// The byte range of 1-based `line` in `text`, without its line break.
 /// `None` past the last line.
-fn line_span(source: &str, line: usize) -> Option<Range<usize>> {
+fn line_span(text: &str, line: usize) -> Option<Range<usize>> {
     let mut start = 0;
-    for (number, text) in (1..).zip(source.split_inclusive('\n')) {
-        let end = start + text.trim_end_matches(['\n', '\r']).len();
+    for (number, row) in (1..).zip(text.split_inclusive('\n')) {
+        let end = start + row.trim_end_matches(['\n', '\r']).len();
         if number == line {
             return Some(start..end);
         }
-        start += text.len();
+        start += row.len();
     }
     None
 }

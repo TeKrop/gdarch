@@ -5,7 +5,8 @@ fn concise(fixture: &str) -> String {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures")
         .join(fixture);
-    gdarch::check(&root, None, &[]).unwrap().to_string()
+    let outcome = gdarch::check(&root, None, &[]).unwrap().to_string();
+    anstream::adapter::strip_str(&outcome).to_string()
 }
 
 #[test]

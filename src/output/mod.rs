@@ -7,7 +7,9 @@ mod github;
 use std::collections::BTreeMap;
 use std::fmt;
 
-use crate::model::{Related, Violation};
+use annotate_snippets::renderer::{AnsiColor, Color, Effects, Style};
+
+use crate::model::{Level, Related, Violation};
 
 /// How `check` writes its outcome.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -50,6 +52,18 @@ fn note(related: &Related, prefix: &str) -> String {
         Some(to) => format!("-> {prefix}{to} ({})", related.note),
         None => related.note.clone(),
     }
+}
+
+/// The level word's style in the text formats, the one annotate-snippets
+/// gives it.
+const fn level_style(level: Level) -> Style {
+    let color = match level {
+        Level::Error => AnsiColor::BrightRed,
+        Level::Warn => AnsiColor::BrightYellow,
+    };
+    Style::new()
+        .fg_color(Some(Color::Ansi(color)))
+        .effects(Effects::BOLD)
 }
 
 /// The docs page of the rule `rule`, which lists its sources.

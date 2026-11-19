@@ -3,14 +3,12 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt;
 
-use annotate_snippets::renderer::Style;
-
-use super::note;
+use super::{level_style, note};
 use crate::model::{Related, Violation};
 
 pub(super) fn write(out: &mut impl fmt::Write, violations: &[Violation]) -> fmt::Result {
     for violation in violations {
-        header(out, violation, Style::new())?;
+        header(out, violation)?;
         if !violation.members.is_empty() {
             tangle(out, violation)?;
             continue;
@@ -23,13 +21,10 @@ pub(super) fn write(out: &mut impl fmt::Write, violations: &[Violation]) -> fmt:
 }
 
 /// The violation's first line, `path:line:col: error[rule-id] message`, with
-/// the level word in `style`.
-pub(super) fn header(
-    out: &mut impl fmt::Write,
-    violation: &Violation,
-    style: Style,
-) -> fmt::Result {
+/// the level word styled.
+pub(super) fn header(out: &mut impl fmt::Write, violation: &Violation) -> fmt::Result {
     let level = violation.level.label();
+    let style = level_style(violation.level);
     write!(out, "{}", violation.path)?;
     if let Some(line) = violation.line {
         write!(out, ":{line}:{}", violation.column.unwrap_or(1))?;

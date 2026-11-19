@@ -22,7 +22,7 @@ pub use model::{Error, PathProblem, Warning};
 pub use output::Format;
 
 /// What a run found. Its `Display` is the `concise` format, and
-/// [`Outcome::display`] picks another.
+/// [`Outcome::display`] picks another. Both may hold ANSI styles.
 #[derive(Debug, Default)]
 pub struct Outcome {
     /// The counts the summary line prints, which also set the exit code.
