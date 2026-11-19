@@ -5,7 +5,7 @@
   "type": "object",
   "properties": {
     "exclude": {
-      "description": "Gitignore patterns, relative to the project root, for files gdarch\nleaves out of the project.",
+      "description": "Gitignore patterns, relative to the project root, for files gdarch leaves out.",
       "type": "array",
       "default": [],
       "items": {
@@ -14,10 +14,8 @@
     },
     "preset": {
       "description": "The preset to start from: `recommended` or `strict`.",
-      "type": [
-        "string",
-        "null"
-      ]
+      "$ref": "#/$defs/PresetName",
+      "default": "recommended"
     },
     "rules": {
       "description": "Rule entries keyed by rule ID.",
@@ -30,6 +28,25 @@
   },
   "additionalProperties": false,
   "$defs": {
+    "Preset": {
+      "description": "A built-in preset. gdarch runs `recommended` with no `preset` key.",
+      "type": "string",
+      "enum": [
+        "recommended",
+        "strict"
+      ]
+    },
+    "PresetName": {
+      "description": "A built-in preset, or the name of a custom one.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Preset"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
     "RuleEntry": {
       "description": "A level string, or a table of `level` and the rule's settings.",
       "anyOf": [

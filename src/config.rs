@@ -28,10 +28,13 @@ preset = \"recommended\"
 #[cfg_attr(test, derive(schemars::JsonSchema), schemars(title = "gdarch.toml"))]
 struct Raw {
     /// The preset to start from: `recommended` or `strict`.
-    #[cfg_attr(test, schemars(with = "Option<String>"))]
+    #[serde(default)]
+    #[cfg_attr(
+        test,
+        schemars(with = "schema::PresetName", extend("default" = "recommended"))
+    )]
     preset: Option<Spanned<String>>,
-    /// Gitignore patterns, relative to the project root, for files gdarch
-    /// leaves out of the project.
+    /// Gitignore patterns, relative to the project root, for files gdarch leaves out.
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "Vec<String>"))]
     exclude: Vec<Spanned<String>>,
@@ -269,6 +272,14 @@ mod schema {
     use std::collections::BTreeMap;
 
     use super::RuleLevel;
+
+    /// A built-in preset, or the name of a custom one.
+    #[derive(schemars::JsonSchema)]
+    #[schemars(untagged)]
+    pub(super) enum PresetName {
+        BuiltIn(crate::rules::Preset),
+        Custom(String),
+    }
 
     /// A level string, or a table of `level` and the rule's settings.
     #[derive(schemars::JsonSchema)]

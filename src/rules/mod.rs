@@ -1,5 +1,5 @@
 //! The `Rule` trait, `declare_rule!`, the registry and one file per built-in.
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use serde::de::DeserializeOwned;
 
@@ -18,7 +18,7 @@ pub(crate) trait Rule {
 pub(crate) struct Meta {
     pub(crate) id: &'static str,
     /// Each preset the rule is in, with its level there.
-    pub(crate) presets: &'static [(&'static str, Level)],
+    pub(crate) presets: &'static [(Preset, Level)],
     pub(crate) sources: &'static [Source],
 }
 
@@ -72,9 +72,25 @@ fn build<R: Rule + DeserializeOwned + 'static>(
     Ok(Box::new(toml::Value::Table(settings).try_into::<R>()?))
 }
 
-/// The preset gdarch runs with no `preset` key.
-pub(crate) const RECOMMENDED: &str = "recommended";
-pub(crate) const STRICT: &str = "strict";
+/// A built-in preset. gdarch runs `recommended` with no `preset` key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename_all = "lowercase"))]
+pub(crate) enum Preset {
+    Recommended,
+    Strict,
+}
+
+impl Preset {
+    const ALL: [Self; 2] = [Self::Recommended, Self::Strict];
+
+    /// The name `gdarch.toml` writes in `preset`.
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Recommended => "recommended",
+            Self::Strict => "strict",
+        }
+    }
+}
 
 /// Every built-in rule's `META` and its builder.
 fn builtins() -> Vec<(&'static Meta, Build)> {
@@ -93,7 +109,7 @@ pub(crate) struct Enabled {
 /// preset level, with each `[rules]` entry's level and settings on top.
 pub(crate) fn registry(config: &Config) -> Result<Vec<Enabled>, Error> {
     let builtins = builtins();
-    let preset = preset(config, &builtins)?;
+    let preset = preset(config)?;
     let mut entries: BTreeMap<&str, &RuleEntry> = config
         .rules()
         .iter()
@@ -127,22 +143,21 @@ pub(crate) fn registry(config: &Config) -> Result<Vec<Enabled>, Error> {
     Ok(enabled)
 }
 
-/// The preset `config` names, checked against the presets the metas list.
-fn preset<'config>(
-    config: &'config Config,
-    builtins: &[(&Meta, Build)],
-) -> Result<&'config str, Error> {
+/// The preset `config` names, or `recommended` when it names none.
+fn preset(config: &Config) -> Result<Preset, Error> {
     let Some(name) = config.preset() else {
-        return Ok(RECOMMENDED);
+        return Ok(Preset::Recommended);
     };
-    let known: BTreeSet<&str> = builtins
-        .iter()
-        .flat_map(|(meta, _)| meta.presets.iter().map(|&(preset, _)| preset))
-        .collect();
-    if known.contains(name.get_ref().as_str()) {
-        return Ok(name.get_ref());
+    if let Some(preset) = Preset::ALL
+        .into_iter()
+        .find(|preset| preset.name() == name.get_ref())
+    {
+        return Ok(preset);
     }
-    let known: Vec<String> = known.iter().map(|preset| format!("`{preset}`")).collect();
+    let known: Vec<String> = Preset::ALL
+        .iter()
+        .map(|preset| format!("`{}`", preset.name()))
+        .collect();
     let message = format!(
         "unknown preset `{}`, expected one of {}",
         name.get_ref(),
