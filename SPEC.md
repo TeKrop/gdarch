@@ -917,7 +917,7 @@ Skipped: `indexing_slicing`, `string_slice`, `redundant_pub_crate` (it asks for 
 
 ```toml
 cognitive-complexity-threshold = 15
-excessive-nesting-threshold = 4
+excessive-nesting-threshold = 3
 max-fn-params-bools = 0
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
@@ -934,7 +934,7 @@ disallowed-methods = [
 ]
 ```
 
-`cognitive-complexity-threshold` is 15, the same limit as `just complexity`. `excessive-nesting-threshold` is 4, and it counts an `impl` block as a level. The other thresholds stay at their defaults (`too-many-arguments-threshold` 7, `type-complexity-threshold` 250). `allow-one-letter-params-in-short-closures` is not a real setting, and clippy refuses to run with it.
+`cognitive-complexity-threshold` is 15, the same limit as `just complexity`. `excessive-nesting-threshold` is 3. Every block counts as a level, including a function body and the `impl` or `mod` around it, so a method may hold one nested block, such as a loop or an `if`, but not a second one inside it. The other thresholds stay at their defaults (`too-many-arguments-threshold` 7, `type-complexity-threshold` 250). `allow-one-letter-params-in-short-closures` is not a real setting, and clippy refuses to run with it.
 
 ### 13.5 Formatting
 

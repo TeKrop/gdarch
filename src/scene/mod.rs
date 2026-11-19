@@ -175,22 +175,31 @@ impl Extractor {
     /// Records the references in a section's properties, and returns its
     /// `script`. `node` is the node's path from the root, for a node section.
     fn properties(&mut self, section: &Section<'_>, node: Option<&str>) -> Option<ScriptValue> {
-        let mut script = None;
         for property in &section.properties {
-            if property.key != "script" {
-                self.walk(&property.value, property, node);
-                continue;
-            }
-            script = script_value(&property.value);
-            if let Some(ScriptValue::Ext(id)) = &script {
-                self.uses.push(Use {
-                    mechanism: Mechanism::Attaches,
-                    id: id.clone(),
-                    line: property.line,
-                });
-            }
+            self.property(property, node);
         }
-        script
+        // The last `script` property wins.
+        section
+            .properties
+            .iter()
+            .rfind(|property| property.key == "script")
+            .and_then(|property| script_value(&property.value))
+    }
+
+    /// Records the references in one property: the script it attaches, or
+    /// the uses inside its value.
+    fn property(&mut self, property: &Property<'_>, node: Option<&str>) {
+        if property.key != "script" {
+            self.walk(&property.value, property, node);
+            return;
+        }
+        if let Some(ScriptValue::Ext(id)) = script_value(&property.value) {
+            self.uses.push(Use {
+                mechanism: Mechanism::Attaches,
+                id,
+                line: property.line,
+            });
+        }
     }
 
     /// Every `ExtResource(...)` and node's `NodePath(...)` inside `value`.
@@ -201,17 +210,22 @@ impl Extractor {
                 id: id.to_string(),
                 line: property.line,
             });
-        } else if let (Some(path), Some(node)) = (value.call_argument("NodePath"), node) {
+            return;
+        }
+        if let (Some(path), Some(node)) = (value.call_argument("NodePath"), node) {
             self.facts.node_paths.push(NodePathValue {
                 node: node.to_string(),
                 property: property.key.clone(),
                 path: path.to_string(),
                 line: property.line,
             });
-        } else if let Value::Call { args: items, .. } | Value::List(items) = value {
-            for item in items {
-                self.walk(item, property, node);
-            }
+            return;
+        }
+        let (Value::Call { args: items, .. } | Value::List(items)) = value else {
+            return;
+        };
+        for item in items {
+            self.walk(item, property, node);
         }
     }
 
@@ -224,24 +238,22 @@ impl Extractor {
             .is_some_and(|root| root.instance.is_some());
         // shortcut: a use of an id no ext_resource declares is dropped, until
         // #48 counts it as unresolved.
-        for Use {
-            mechanism,
-            id,
-            line,
-        } in self.uses
-        {
-            let Some(entry) = facts.ext_resource(&id) else {
-                continue;
-            };
-            facts.references.push(Reference {
-                mechanism,
-                target: Target::Resource {
-                    uid: entry.uid.clone(),
-                    path: entry.path.clone(),
-                },
-                line,
-            });
-        }
+        let references: Vec<Reference> = self
+            .uses
+            .into_iter()
+            .filter_map(|used| {
+                let entry = facts.ext_resource(&used.id)?;
+                Some(Reference {
+                    mechanism: used.mechanism,
+                    target: Target::Resource {
+                        uid: entry.uid.clone(),
+                        path: entry.path.clone(),
+                    },
+                    line: used.line,
+                })
+            })
+            .collect();
+        facts.references.extend(references);
         self.facts
     }
 }

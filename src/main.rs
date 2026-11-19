@@ -31,23 +31,26 @@ enum Command {
     },
 }
 
+/// Prints the warnings and the outcome, and fails if any violation is an error.
+fn report(outcome: &gdarch::Outcome) -> ExitCode {
+    for warning in &outcome.warnings {
+        let _ = writeln!(io::stderr(), "warning: {warning}");
+    }
+    // A closed stdout leaves nothing to write to.
+    let _ = writeln!(io::stdout(), "{outcome}");
+    if outcome.summary.errors > 0 {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
+    }
+}
+
 fn main() -> ExitCode {
     match Cli::parse().command {
         Command::Check { paths, config } => {
             let root = paths.first().cloned().unwrap_or_else(|| PathBuf::from("."));
             match gdarch::check(&root, config.as_deref(), &paths) {
-                Ok(outcome) => {
-                    for warning in &outcome.warnings {
-                        let _ = writeln!(io::stderr(), "warning: {warning}");
-                    }
-                    // A closed stdout leaves nothing to write to.
-                    let _ = writeln!(io::stdout(), "{outcome}");
-                    if outcome.summary.errors > 0 {
-                        ExitCode::FAILURE
-                    } else {
-                        ExitCode::SUCCESS
-                    }
-                }
+                Ok(outcome) => report(&outcome),
                 Err(error) => fail(&error),
             }
         }

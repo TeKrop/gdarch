@@ -17,12 +17,12 @@ pub(crate) fn concise(out: &mut impl fmt::Write, violations: &[Violation]) -> fm
             write!(out, ":{line}:{}", violation.column.unwrap_or(1))?;
         }
         writeln!(out, ": {level}[{}] {}", violation.rule, violation.message)?;
-        if violation.members.is_empty() {
-            for related in &violation.related {
-                related_line(out, related)?;
-            }
-        } else {
+        if !violation.members.is_empty() {
             tangle(out, violation)?;
+            continue;
+        }
+        for related in &violation.related {
+            related_line(out, related)?;
         }
     }
     Ok(())
@@ -82,18 +82,18 @@ fn shortest_cycle<'a>(start: &'a str, pairs: &BTreeSet<(&'a str, &'a str)>) -> V
     let mut parent: BTreeMap<&str, &str> = BTreeMap::new();
     let mut queue = VecDeque::from([start]);
     while let Some(file) = queue.pop_front() {
-        for &(_, to) in pairs
+        let successors = pairs
             .range((file, "")..)
             .take_while(|(from, _)| *from == file)
-        {
-            if to == start {
-                return trace_back(start, file, &parent);
-            }
-            if !parent.contains_key(to) {
-                parent.insert(to, file);
-                queue.push_back(to);
-            }
+            .map(|&(_, to)| to);
+        if successors.clone().any(|to| to == start) {
+            return trace_back(start, file, &parent);
         }
+        let unseen: Vec<&str> = successors.filter(|to| !parent.contains_key(to)).collect();
+        for &to in &unseen {
+            parent.insert(to, file);
+        }
+        queue.extend(unseen);
     }
     Vec::new()
 }

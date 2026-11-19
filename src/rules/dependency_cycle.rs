@@ -36,12 +36,11 @@ impl Rule for DependencyCycle {
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
         for members in &project.tangles {
             let member_set: BTreeSet<&str> = members.iter().map(String::as_str).collect();
+            let is_member = |path: &str| member_set.contains(path);
             let inner: Vec<&Dependency> = project
                 .dependencies
                 .iter()
-                .filter(|d| {
-                    member_set.contains(d.from.as_str()) && member_set.contains(d.to.as_str())
-                })
+                .filter(|d| is_member(&d.from) && is_member(&d.to))
                 .collect();
             let pairs: BTreeSet<(&str, &str)> = inner
                 .iter()

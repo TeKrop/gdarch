@@ -170,6 +170,14 @@ fn preset(config: &Config) -> Result<Preset, Error> {
 mod tests {
     use super::*;
 
+    /// One `-`-separated part of a kebab-case ID: lowercase letters and digits.
+    fn is_kebab_part(part: &str) -> bool {
+        !part.is_empty()
+            && part
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+    }
+
     #[test]
     fn every_rule_file_is_registered_once_with_a_kebab_case_id() {
         #[expect(clippy::disallowed_methods, reason = "the test lists the rule files")]
@@ -181,13 +189,7 @@ mod tests {
         files.sort();
         let mut ids: Vec<&str> = builtins().iter().map(|(meta, _)| meta.id).collect();
         for id in &ids {
-            let kebab = id.split('-').all(|part| {
-                !part.is_empty()
-                    && part
-                        .chars()
-                        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
-            });
-            assert!(kebab, "{id} is not kebab-case");
+            assert!(id.split('-').all(is_kebab_part), "{id} is not kebab-case");
         }
         ids.sort_unstable();
         let unique = ids.len();

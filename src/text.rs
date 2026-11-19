@@ -134,24 +134,16 @@ impl<'s> Cursor<'s> {
 
     /// Skips whitespace and `;` comments. `false` at the end of the text.
     fn skip_blank(&mut self) -> bool {
-        while let Some(byte) = self.peek() {
-            if byte == b';' {
-                self.skip_line();
-            } else if byte.is_ascii_whitespace() {
-                self.bump();
-            } else {
-                return true;
-            }
+        self.take_while(|byte| byte.is_ascii_whitespace());
+        while self.peek() == Some(b';') {
+            self.skip_line();
+            self.take_while(|byte| byte.is_ascii_whitespace());
         }
-        false
+        self.peek().is_some()
     }
 
     fn skip_line(&mut self) {
-        while let Some(byte) = self.bump() {
-            if byte == b'\n' {
-                return;
-            }
-        }
+        while self.bump().is_some_and(|byte| byte != b'\n') {}
     }
 
     fn skip_to_next_section(&mut self) {
@@ -180,15 +172,13 @@ impl<'s> Cursor<'s> {
         self.eat(b'[')?;
         let tag = self.word()?;
         let mut attributes = Vec::new();
-        loop {
-            self.skip_blank();
-            if self.eat(b']').is_some() {
-                break;
-            }
+        self.skip_blank();
+        while self.eat(b']').is_none() {
             let key = self.word()?;
             self.skip_blank();
             self.eat(b'=')?;
             attributes.push((key, self.value()?));
+            self.skip_blank();
         }
         Some(Section {
             tag,
@@ -268,20 +258,25 @@ impl<'s> Cursor<'s> {
 
     fn items(&mut self, close: u8) -> Option<Vec<Value<'s>>> {
         let mut items = Vec::new();
-        loop {
-            self.skip_blank();
-            if self.eat(close).is_some() {
-                return Some(items);
-            }
+        self.skip_blank();
+        while self.eat(close).is_none() {
             items.push(self.value()?);
             self.skip_blank();
-            match self.peek()? {
-                b',' | b':' => {
-                    self.bump();
-                }
-                byte if byte == close => {}
-                _ => return None,
+            self.separator(close)?;
+            self.skip_blank();
+        }
+        Some(items)
+    }
+
+    /// Eats the `,` or `:` after an item. `None` unless one or `close` is next.
+    fn separator(&mut self, close: u8) -> Option<()> {
+        match self.peek()? {
+            b',' | b':' => {
+                self.bump();
+                Some(())
             }
+            byte if byte == close => Some(()),
+            _ => None,
         }
     }
 
@@ -305,19 +300,7 @@ impl<'s> Cursor<'s> {
             b'r' => '\r',
             b'b' => '\u{8}',
             b'f' => '\u{c}',
-            b'u' => {
-                let digits = self.text.get(self.pos..self.pos + 4)?;
-                // `from_str_radix` alone would also take a sign, as in `\u+041`.
-                if !digits.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-                    return None;
-                }
-                let code = u32::from_str_radix(digits, 16).ok()?;
-                // Four hex digits hold no newline, so the line count stays right.
-                self.pos += 4;
-                // shortcut: a 6-digit \U escape and surrogate pairs read as U+FFFD, until a
-                // scene fact needs exact text outside the Basic Multilingual Plane.
-                char::from_u32(code).unwrap_or(char::REPLACEMENT_CHARACTER)
-            }
+            b'u' => self.unicode_escape()?,
             // `\é` keeps the raw byte, so the UTF-8 sequence stays whole.
             other if !other.is_ascii() => {
                 bytes.push(other);
@@ -328,6 +311,21 @@ impl<'s> Cursor<'s> {
         let mut buffer = [0; 4];
         bytes.extend_from_slice(unescaped.encode_utf8(&mut buffer).as_bytes());
         Some(())
+    }
+
+    /// The character of a `\uXXXX` escape, after the `u`.
+    fn unicode_escape(&mut self) -> Option<char> {
+        let digits = self.text.get(self.pos..self.pos + 4)?;
+        // `from_str_radix` alone would also take a sign, as in `\u+041`.
+        if !digits.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            return None;
+        }
+        let code = u32::from_str_radix(digits, 16).ok()?;
+        // Four hex digits hold no newline, so the line count stays right.
+        self.pos += 4;
+        // shortcut: a 6-digit \U escape and surrogate pairs read as U+FFFD, until a
+        // scene fact needs exact text outside the Basic Multilingual Plane.
+        Some(char::from_u32(code).unwrap_or(char::REPLACEMENT_CHARACTER))
     }
 }
 
