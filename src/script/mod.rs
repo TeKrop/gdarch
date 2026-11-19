@@ -70,15 +70,15 @@ fn declarations(
             _ => continue,
         };
         out.push(declaration(tree, kind, &name, class));
-        if let Member::Class(inner) = member {
-            let path = class.map_or_else(
-                || name.text().to_string(),
-                |outer| format!("{outer}.{name}"),
-            );
-            if let Some(body) = inner.body() {
-                declarations(tree, body.members(), Some(&path), out);
-            }
-        }
+        let Member::Class(inner) = member else {
+            continue;
+        };
+        let Some(body) = inner.body() else { continue };
+        let path = class.map_or_else(
+            || name.text().to_string(),
+            |outer| format!("{outer}.{name}"),
+        );
+        declarations(tree, body.members(), Some(&path), out);
     }
 }
 
@@ -94,24 +94,23 @@ fn references(tree: &SyntaxTree, out: &mut Vec<Reference>) {
     // One set of declared names per enclosing class or function.
     let mut scopes: Vec<HashSet<String>> = Vec::new();
     for event in tree.root().preorder() {
-        match event {
-            WalkEvent::Enter(node) => {
-                if is_scope(&node) {
-                    scopes.push(scope_names(&node));
-                }
-                if let Some((mechanism, target, token)) = reference(&node, &scopes) {
-                    out.push(Reference {
-                        mechanism,
-                        target,
-                        line: line(tree, &token),
-                    });
-                }
+        let node = match event {
+            WalkEvent::Enter(node) => node,
+            WalkEvent::Leave(node) if is_scope(&node) => {
+                scopes.pop();
+                continue;
             }
-            WalkEvent::Leave(node) => {
-                if is_scope(&node) {
-                    scopes.pop();
-                }
-            }
+            WalkEvent::Leave(_) => continue,
+        };
+        if is_scope(&node) {
+            scopes.push(scope_names(&node));
+        }
+        if let Some((mechanism, target, token)) = reference(&node, &scopes) {
+            out.push(Reference {
+                mechanism,
+                target,
+                line: line(tree, &token),
+            });
         }
     }
 }
@@ -203,23 +202,25 @@ fn scope_names(node: &SyntaxNode) -> HashSet<String> {
     } else if let Some(body) = ast::ClassBody::cast(node.clone()) {
         body.members().filter_map(|m| m.name()).collect()
     } else {
-        node.descendants()
-            .filter_map(|n| {
-                if let Some(param) = ast::Param::cast(n.clone()) {
-                    param.name()
-                } else if let Some(var) = ast::Var::cast(n.clone()) {
-                    var.name()
-                } else if let Some(constant) = ast::Const::cast(n.clone()) {
-                    constant.name()
-                } else if let Some(each) = ast::ForStmt::cast(n.clone()) {
-                    each.variable()
-                } else {
-                    ast::BindPattern::cast(n).and_then(|bind| bind.name())
-                }
-            })
-            .collect()
+        node.descendants().filter_map(local_name).collect()
     };
     tokens.iter().map(|t| t.text().to_string()).collect()
+}
+
+/// The name a parameter, local `var` or `const`, `for` variable or `match`
+/// binding declares.
+fn local_name(n: SyntaxNode) -> Option<SyntaxToken> {
+    if let Some(param) = ast::Param::cast(n.clone()) {
+        param.name()
+    } else if let Some(var) = ast::Var::cast(n.clone()) {
+        var.name()
+    } else if let Some(constant) = ast::Const::cast(n.clone()) {
+        constant.name()
+    } else if let Some(each) = ast::ForStmt::cast(n.clone()) {
+        each.variable()
+    } else {
+        ast::BindPattern::cast(n).and_then(|bind| bind.name())
+    }
 }
 
 #[cfg(test)]

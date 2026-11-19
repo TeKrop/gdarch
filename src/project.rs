@@ -6,16 +6,21 @@ use crate::text;
 pub(crate) fn extract(bytes: &[u8]) -> ProjectSettings {
     let text = text::decode(bytes);
     let mut settings = ProjectSettings::default();
-    for section in text::parse(&text) {
-        for property in &section.properties {
-            match (section.tag, property.key.as_str()) {
-                ("autoload", _) => settings.autoloads.extend(autoload(property)),
-                ("global_group", name) => settings.global_groups.push(name.to_string()),
-                ("application", "run/main_scene") => {
-                    settings.main_scene = property.value.text().map(str::to_string);
-                }
-                _ => {}
+    let sections = text::parse(&text);
+    let properties = sections.iter().flat_map(|section| {
+        section
+            .properties
+            .iter()
+            .map(move |property| (section.tag, property))
+    });
+    for (tag, property) in properties {
+        match (tag, property.key.as_str()) {
+            ("autoload", _) => settings.autoloads.extend(autoload(property)),
+            ("global_group", name) => settings.global_groups.push(name.to_string()),
+            ("application", "run/main_scene") => {
+                settings.main_scene = property.value.text().map(str::to_string);
             }
+            _ => {}
         }
     }
     settings

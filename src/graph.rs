@@ -24,29 +24,30 @@ pub(crate) fn build(
     };
     let script_references = scripts.iter().map(|s| (&s.path, &s.references));
     let scene_references = scenes.iter().map(|s| (&s.path, &s.references));
+    let references = script_references
+        .chain(scene_references)
+        .flat_map(|(from, references)| references.iter().map(move |reference| (from, reference)));
     let mut dependencies = Vec::new();
-    for (from, references) in script_references.chain(scene_references) {
-        for reference in references {
-            let resolved = resolver
-                .resolve(from, reference)
-                .filter(|(to, _)| to != from);
-            let Some((to, mechanism)) = resolved else {
-                continue;
-            };
-            // A resource-ref to anything but a scene or resource makes no dependency.
-            if reference.mechanism == Mechanism::ResourceRef
-                && FileKind::of(&to) != Some(FileKind::Scene)
-            {
-                continue;
-            }
-            dependencies.push(Dependency {
-                from: from.clone(),
-                line: reference.line,
-                to,
-                mechanism,
-                confidence: Confidence::Certain,
-            });
+    for (from, reference) in references {
+        let resolved = resolver
+            .resolve(from, reference)
+            .filter(|(to, _)| to != from);
+        let Some((to, mechanism)) = resolved else {
+            continue;
+        };
+        // A resource-ref to anything but a scene or resource makes no dependency.
+        if reference.mechanism == Mechanism::ResourceRef
+            && FileKind::of(&to) != Some(FileKind::Scene)
+        {
+            continue;
         }
+        dependencies.push(Dependency {
+            from: from.clone(),
+            line: reference.line,
+            to,
+            mechanism,
+            confidence: Confidence::Certain,
+        });
     }
     // The scene factory drop: a script may use the scene whose root it attaches to.
     let roots = root_scripts(scenes, &resolver);
@@ -64,13 +65,16 @@ pub(crate) fn build(
 fn class_paths(scripts: &[ScriptFacts]) -> BTreeMap<&str, &str> {
     // Godot rejects a duplicate class_name, so the first in path order wins.
     // shortcut: a duplicate is silent, until #48 warns with both paths.
+    let class_names = scripts.iter().flat_map(|script| {
+        script
+            .declarations
+            .iter()
+            .filter(|declaration| declaration.kind == DeclarationKind::ClassName)
+            .map(|declaration| (declaration.name.as_str(), script.path.as_str()))
+    });
     let mut classes: BTreeMap<&str, &str> = BTreeMap::new();
-    for script in scripts {
-        for declaration in &script.declarations {
-            if declaration.kind == DeclarationKind::ClassName {
-                classes.entry(&declaration.name).or_insert(&script.path);
-            }
-        }
+    for (name, path) in class_names {
+        classes.entry(name).or_insert(path);
     }
     classes
 }
@@ -169,18 +173,16 @@ impl Resolver<'_> {
         // shortcut: names and paths that resolve to no project file are
         // dropped, until #48 counts them as unresolved.
         let with_mechanism = |path| (path, reference.mechanism);
+        // Godot resolves a relative preload() against the script's folder,
+        // and a relative load() against res://.
+        let base = if reference.mechanism == Mechanism::Load {
+            ""
+        } else {
+            from
+        };
         match &reference.target {
             Target::Class(name) => self.resolve_class(name, reference.mechanism),
-            // Godot resolves a relative preload() against the script's
-            // folder, and a relative load() against res://.
-            Target::Path(path) => {
-                let from = if reference.mechanism == Mechanism::Load {
-                    ""
-                } else {
-                    from
-                };
-                self.resolve_path(from, path).map(with_mechanism)
-            }
+            Target::Path(path) => self.resolve_path(base, path).map(with_mechanism),
             Target::Resource { uid, path } => self
                 .resolve_resource(from, uid.as_deref(), path)
                 .map(with_mechanism),
@@ -320,20 +322,29 @@ impl Tarjan<'_> {
         // Each frame is a vertex and how many of its successors it has visited.
         let mut frames = vec![(start, 0)];
         self.enter(start);
-        while let Some((vertex, visited)) = frames.last_mut() {
-            let vertex = *vertex;
-            let Some(&successor) = self.successors[vertex].get(*visited) else {
-                frames.pop();
-                self.leave(vertex, frames.last().map(|&(parent, _)| parent));
-                continue;
-            };
-            *visited += 1;
-            if self.order[successor] == usize::MAX {
-                self.enter(successor);
-                frames.push((successor, 0));
-            } else if self.on_stack[successor] {
-                self.low[vertex] = self.low[vertex].min(self.order[successor]);
-            }
+        while !frames.is_empty() {
+            self.step(&mut frames);
+        }
+    }
+
+    /// Moves the vertex on top of `frames` on to its next successor: enters
+    /// it if it is new, or leaves the vertex once none is left.
+    fn step(&mut self, frames: &mut Vec<(usize, usize)>) {
+        let Some((vertex, visited)) = frames.last_mut() else {
+            return;
+        };
+        let vertex = *vertex;
+        let Some(&successor) = self.successors[vertex].get(*visited) else {
+            frames.pop();
+            self.leave(vertex, frames.last().map(|&(parent, _)| parent));
+            return;
+        };
+        *visited += 1;
+        if self.order[successor] == usize::MAX {
+            self.enter(successor);
+            frames.push((successor, 0));
+        } else if self.on_stack[successor] {
+            self.low[vertex] = self.low[vertex].min(self.order[successor]);
         }
     }
 
@@ -358,13 +369,15 @@ impl Tarjan<'_> {
 
     /// Pops the component whose first visited vertex is `root`.
     fn pop_component(&mut self, root: usize) {
-        let mut component = Vec::new();
-        while let Some(member) = self.stack.pop() {
+        // `root` is always on the stack, so the fallback never applies.
+        let at = self
+            .stack
+            .iter()
+            .rposition(|&member| member == root)
+            .unwrap_or(0);
+        let component = self.stack.split_off(at);
+        for &member in &component {
             self.on_stack[member] = false;
-            component.push(member);
-            if member == root {
-                break;
-            }
         }
         self.found.push(component);
     }
@@ -390,11 +403,12 @@ mod tests {
         };
         let mut ext_resources = Vec::new();
         let mut references = Vec::new();
+        root.script = entries
+            .iter()
+            .rposition(|&(mechanism, _, _)| mechanism == Mechanism::Attaches)
+            .map(|line| ScriptValue::Ext(line.to_string()));
         for (line, &(mechanism, uid, path)) in entries.iter().enumerate() {
             let id = line.to_string();
-            if mechanism == Mechanism::Attaches {
-                root.script = Some(ScriptValue::Ext(id.clone()));
-            }
             let uid = uid.map(str::to_string);
             ext_resources.push(ExtResource {
                 id,
