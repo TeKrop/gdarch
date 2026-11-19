@@ -322,22 +322,21 @@ impl Tarjan<'_> {
         // Each frame is a vertex and how many of its successors it has visited.
         let mut frames = vec![(start, 0)];
         self.enter(start);
-        while !frames.is_empty() {
-            self.step(&mut frames);
-        }
+        while self.step(&mut frames) {}
     }
 
     /// Moves the vertex on top of `frames` on to its next successor: enters
-    /// it if it is new, or leaves the vertex once none is left.
-    fn step(&mut self, frames: &mut Vec<(usize, usize)>) {
+    /// it if it is new, or leaves the vertex once none is left. `false` once
+    /// `frames` is empty.
+    fn step(&mut self, frames: &mut Vec<(usize, usize)>) -> bool {
         let Some((vertex, visited)) = frames.last_mut() else {
-            return;
+            return false;
         };
         let vertex = *vertex;
         let Some(&successor) = self.successors[vertex].get(*visited) else {
             frames.pop();
             self.leave(vertex, frames.last().map(|&(parent, _)| parent));
-            return;
+            return true;
         };
         *visited += 1;
         if self.order[successor] == usize::MAX {
@@ -346,6 +345,7 @@ impl Tarjan<'_> {
         } else if self.on_stack[successor] {
             self.low[vertex] = self.low[vertex].min(self.order[successor]);
         }
+        true
     }
 
     fn enter(&mut self, vertex: usize) {
@@ -369,13 +369,9 @@ impl Tarjan<'_> {
 
     /// Pops the component whose first visited vertex is `root`.
     fn pop_component(&mut self, root: usize) {
-        // `root` is always on the stack, so the fallback never applies.
-        let at = self
-            .stack
-            .iter()
-            .rposition(|&member| member == root)
-            .unwrap_or(0);
-        let component = self.stack.split_off(at);
+        let at = self.stack.iter().rposition(|&member| member == root);
+        debug_assert!(at.is_some(), "component root {root} is not on the stack");
+        let component = self.stack.split_off(at.unwrap_or(0));
         for &member in &component {
             self.on_stack[member] = false;
         }

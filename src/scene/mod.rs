@@ -178,7 +178,7 @@ impl Extractor {
         for property in &section.properties {
             self.property(property, node);
         }
-        // The last `script` property wins, as before.
+        // The last `script` property wins.
         section
             .properties
             .iter()
@@ -241,23 +241,17 @@ impl Extractor {
         let references: Vec<Reference> = self
             .uses
             .into_iter()
-            .filter_map(
-                |Use {
-                     mechanism,
-                     id,
-                     line,
-                 }| {
-                    let entry = facts.ext_resource(&id)?;
-                    Some(Reference {
-                        mechanism,
-                        target: Target::Resource {
-                            uid: entry.uid.clone(),
-                            path: entry.path.clone(),
-                        },
-                        line,
-                    })
-                },
-            )
+            .filter_map(|used| {
+                let entry = facts.ext_resource(&used.id)?;
+                Some(Reference {
+                    mechanism: used.mechanism,
+                    target: Target::Resource {
+                        uid: entry.uid.clone(),
+                        path: entry.path.clone(),
+                    },
+                    line: used.line,
+                })
+            })
             .collect();
         facts.references.extend(references);
         self.facts
