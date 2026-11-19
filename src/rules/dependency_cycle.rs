@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
-use super::{Meta, Rule, Source, Strength, declare_rule};
-use crate::model::{Dependency, Project, Related, Violation, is_external};
+use super::{Meta, Preset, Rule, Source, Strength, declare_rule};
+use crate::model::{Dependency, Level, Project, Related, Violation, is_external};
 
 declare_rule! {
     /// Flags each tangle: two or more project files that all reach each
@@ -9,6 +9,7 @@ declare_rule! {
     pub(crate) struct DependencyCycle {}
     meta: Meta {
         id: "dependency-cycle",
+        presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],
         sources: &[
             Source {
                 title: "Robert C. Martin, Granularity, the Acyclic Dependencies Principle",

@@ -50,3 +50,42 @@ fn check_exits_2_on_paths_in_two_projects() {
 fn bare_gdarch_prints_help_and_exits_2() {
     assert_cmd_snapshot!(gdarch());
 }
+
+#[test]
+fn check_reads_the_config_given_with_config() {
+    assert_cmd_snapshot!(gdarch().args([
+        "check",
+        "tests/fixtures/dependency-cycle",
+        "--config",
+        "tests/fixtures/config/warn.toml"
+    ]));
+}
+
+#[test]
+fn check_exits_2_on_a_config_error() {
+    assert_cmd_snapshot!(gdarch().args([
+        "check",
+        "tests/fixtures/dependency-cycle",
+        "--config",
+        "tests/fixtures/config/unknown-key.toml"
+    ]));
+}
+
+#[test]
+fn check_prints_config_warnings_on_stderr() {
+    assert_cmd_snapshot!(gdarch().args([
+        "check",
+        "tests/fixtures/minimal",
+        "--config",
+        "tests/fixtures/config/exclude.toml"
+    ]));
+}
+
+#[test]
+fn init_refuses_to_overwrite_and_exits_2() {
+    // init names the file by its absolute path.
+    let filters = vec![(r"\S*configured[/\\]gdarch.toml", "[CONFIGURED]/gdarch.toml")];
+    insta::with_settings!({ filters => filters }, {
+        assert_cmd_snapshot!(gdarch().args(["init", "tests/fixtures/configured"]));
+    });
+}

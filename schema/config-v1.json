@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "gdarch.toml",
+  "description": "The gdarch config file.",
+  "type": "object",
+  "properties": {
+    "exclude": {
+      "description": "Gitignore patterns, relative to the project root, for files gdarch leaves out.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "string"
+      }
+    },
+    "preset": {
+      "description": "The preset to start from: `recommended` or `strict`.",
+      "$ref": "#/$defs/PresetName",
+      "default": "recommended"
+    },
+    "rules": {
+      "description": "Rule entries keyed by rule ID.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/RuleEntry"
+      },
+      "default": {}
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "Preset": {
+      "description": "A built-in preset. gdarch runs `recommended` with no `preset` key.",
+      "type": "string",
+      "enum": [
+        "recommended",
+        "strict"
+      ]
+    },
+    "PresetName": {
+      "description": "A built-in preset, or the name of a custom one.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Preset"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "RuleEntry": {
+      "description": "A level string, or a table of `level` and the rule's settings.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RuleLevel"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "level": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/RuleLevel"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": true
+        }
+      ]
+    },
+    "RuleLevel": {
+      "description": "A rule's level as `[rules]` sets it.",
+      "type": "string",
+      "enum": [
+        "off",
+        "warn",
+        "error"
+      ]
+    }
+  }
+}

@@ -1,0 +1,6 @@
+---
+source: tests/config.rs
+expression: written.unwrap()
+---
+# The gdarch config. Every key is listed at https://tekrop.github.io/gdarch/config.html
+preset = "recommended"

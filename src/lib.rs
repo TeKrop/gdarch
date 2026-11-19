@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use rayon::prelude::*;
 
+mod config;
 mod discover;
 mod graph;
 mod model;
@@ -16,13 +17,15 @@ mod scene;
 mod script;
 mod text;
 
-pub use model::{Error, PathProblem};
+pub use model::{Error, PathProblem, Warning};
 
 /// What a run found. Its `Display` is the `concise` format.
 #[derive(Debug, Default)]
 pub struct Outcome {
     /// The counts the summary line prints, which also set the exit code.
     pub summary: Summary,
+    /// Config warnings. They never change the exit code.
+    pub warnings: Vec<Warning>,
     violations: Vec<model::Violation>,
 }
 
@@ -95,13 +98,18 @@ pub enum BaselineUpdate {
 /// # Errors
 ///
 /// [`Error::Path`] when a path is missing, lies outside any project or in a
-/// second one, and [`Error::Io`] when a project file can't be read.
-pub fn check(root: &Path, _config: Option<&Path>, focus: &[PathBuf]) -> Result<Outcome, Error> {
-    // shortcut: config is ignored, until #46 reads gdarch.toml.
+/// second one, [`Error::Config`] when the config file is invalid, and
+/// [`Error::Io`] when the config or a project file can't be read.
+pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Outcome, Error> {
     // shortcut: focus only locates the project, until #52 reports only what touches it.
     let root = discover::find_root(root, focus)?;
+    let config = config::load(&root, config)?;
+    let rules = rules::registry(&config)?;
     let settings = project::extract(&discover::project_godot(&root)?);
-    let files = discover::discover(&root)?;
+    let discover::Discovered {
+        files,
+        used_excludes,
+    } = discover::discover(&root, config.exclude())?;
     let scripts: Vec<model::ScriptFacts> = files
         .par_iter()
         .filter(|file| file.kind == model::FileKind::Script)
@@ -128,8 +136,12 @@ pub fn check(root: &Path, _config: Option<&Path>, focus: &[PathBuf]) -> Result<O
         &settings,
     );
     let mut violations = Vec::new();
-    for rule in rules::registry() {
-        rule.check(&project, &mut violations);
+    for enabled in rules {
+        let start = violations.len();
+        enabled.rule.check(&project, &mut violations);
+        for violation in &mut violations[start..] {
+            violation.level = enabled.level;
+        }
     }
     violations.retain(|violation| !model::is_external(&violation.path));
     violations.sort_by(model::Violation::cmp_report_order);
@@ -147,6 +159,7 @@ pub fn check(root: &Path, _config: Option<&Path>, focus: &[PathBuf]) -> Result<O
 
     Ok(Outcome {
         summary,
+        warnings: config.unused_excludes(&used_excludes),
         violations,
     })
 }
@@ -165,17 +178,14 @@ pub fn update_baseline(
     Ok(BaselineChange::default())
 }
 
-/// Writes `gdarch.toml` next to `project.godot`.
+/// Writes a starter `gdarch.toml` next to `project.godot`.
 ///
 /// # Errors
 ///
-/// When `root` is in no project, or the file can't be written.
-#[expect(
-    clippy::missing_const_for_fn,
-    reason = "a stub until it does I/O, and dropping const later would break callers"
-)]
-pub fn init_config(_root: &Path) -> Result<(), Error> {
-    Ok(())
+/// [`Error::Path`] when `root` is in no project, and [`Error::Io`] when
+/// `gdarch.toml` already exists or can't be written.
+pub fn init_config(root: &Path) -> Result<(), Error> {
+    config::init(&discover::find_root(root, &[])?)
 }
 
 /// The rule list with no `id`, or one rule's page.

@@ -84,10 +84,12 @@ sequenceDiagram
     cli->>check: check game/
     check->>discovery: find the root
     discovery-->>check: project root
-    check->>discovery: discover files
+    check->>rules: build the rule list from gdarch.toml
+    rules-->>check: rules and their levels
+    check->>discovery: discover files, minus exclude
     discovery-->>check: project files
     rect rgba(239,68,68,0.14)
-        break no single root, or a file can't be read
+        break no single root, an invalid config, or a file can't be read
             check-->>cli: error, exit code 2
         end
     end
@@ -567,8 +569,19 @@ rule the spec plans. They will cite no source.
 
 ### Level
 
-A level says how much a rule's violations count: `warn` or `error`. Only
-`error` fails a check. Every rule runs at `error` until configuration exists.
+A level says how much a rule's violations count: `off`, `warn` or `error`.
+Only `error` fails a check. Each rule's `Meta` lists the presets it's in and
+its level in each one. A rule outside the chosen preset is `off`.
+
+### Config
+
+`gdarch.toml` sits next to `project.godot`, or at the path `--config` gives.
+With no file, gdarch runs the `recommended` preset. The file sets the
+`preset`, gives rules a level or settings under `[rules]`, and lists
+gitignore patterns under `exclude`. An excluded file isn't a project file.
+An `exclude` entry that removes no file gives a config warning on stderr,
+and the warning doesn't change the exit code. `gdarch init` writes a starter
+file. `schema/config-v1.json` describes the file's keys.
 
 ## Domain 5: results {.domain .domain-results}
 
@@ -673,7 +686,7 @@ An error stops the check before any rule runs, and exits with code 2.
 |---|---|
 | path | A command-line path doesn't exist, isn't inside any project, or lies in a different project than the first path |
 | I/O | A project file or folder can't be read. The error names the file and gives the OS's reason. |
-| config | Planned, for an invalid `gdarch.toml` |
+| config | `gdarch.toml` has an unknown key, a `res://` path, an unknown preset or rule, or a bad value. The error names the file, line and column. |
 
 ## A worked example
 
@@ -751,7 +764,8 @@ module, and every stage depends only on it. The one exception is
 | Rules | `src/rules/` | `Rule`, `Meta`, `Source`, `Strength` |
 | Results | `src/model.rs` | `Violation`, `Related`, `Level` |
 | Output | `src/output.rs` | |
-| Errors | `src/model.rs` | `Error`, `PathProblem` |
+| Config | `src/config.rs` | `Config`, `RuleEntry`, `RuleLevel` |
+| Errors | `src/model.rs` | `Error`, `PathProblem`, `Warning` |
 
 ## Not built yet
 
@@ -760,7 +774,7 @@ The spec plans these, and this page will describe them once they exist:
 - The `signal-connect` and `node-path` mechanisms with the `inferred` confidence.
 - Counting unresolved references and unparsed scripts.
 - Signal flows and node accesses.
-- Configuration in `gdarch.toml`, with presets, levels and thresholds (#46).
+- Custom presets, the full merge order and the other config warnings (#47).
 - The other 22 built-in rules, and project rules.
 - Suppressions and per-rule exclusions.
 - The baseline (#66).

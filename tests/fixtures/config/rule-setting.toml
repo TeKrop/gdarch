@@ -1,0 +1,2 @@
+[rules]
+dependency-cycle = { level = "warn", max = 3 }

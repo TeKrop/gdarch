@@ -291,7 +291,6 @@ pub(crate) struct Project {
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Level {
-    #[expect(dead_code, reason = "config sets warn levels (#46)")]
     Warn,
     #[default]
     Error,
@@ -301,7 +300,7 @@ pub(crate) enum Level {
 #[derive(Debug, Default)]
 pub(crate) struct Violation {
     pub(crate) rule: &'static str,
-    // shortcut: always `Error`, every rule runs at `recommended`'s level until config sets levels (#46).
+    /// The engine sets it from the level config resolved for the rule.
     pub(crate) level: Level,
     pub(crate) path: String,
     pub(crate) line: Option<usize>,
@@ -370,6 +369,32 @@ pub enum Error {
         /// Why it locates no single project.
         problem: PathProblem,
     },
+}
+
+/// A config problem that doesn't stop the run or change the exit code.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Warning {
+    /// The config file, as given or found.
+    pub path: PathBuf,
+    /// 1-based.
+    pub line: usize,
+    /// 1-based.
+    pub column: usize,
+    /// What is wrong, naming the key or value.
+    pub message: String,
+}
+
+impl fmt::Display for Warning {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self {
+            path,
+            line,
+            column,
+            message,
+        } = self;
+        write!(f, "{}:{line}:{column}: {message}", path.display())
+    }
 }
 
 /// Why a command-line path locates no single project.

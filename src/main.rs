@@ -23,6 +23,12 @@ enum Command {
         #[arg(long)]
         config: Option<PathBuf>,
     },
+    /// Write a starter `gdarch.toml` next to `project.godot`.
+    Init {
+        /// A path inside the project.
+        #[arg(default_value = ".")]
+        path: PathBuf,
+    },
 }
 
 fn main() -> ExitCode {
@@ -31,6 +37,9 @@ fn main() -> ExitCode {
             let root = paths.first().cloned().unwrap_or_else(|| PathBuf::from("."));
             match gdarch::check(&root, config.as_deref(), &paths) {
                 Ok(outcome) => {
+                    for warning in &outcome.warnings {
+                        let _ = writeln!(io::stderr(), "warning: {warning}");
+                    }
                     // A closed stdout leaves nothing to write to.
                     let _ = writeln!(io::stdout(), "{outcome}");
                     if outcome.summary.errors > 0 {
@@ -39,11 +48,24 @@ fn main() -> ExitCode {
                         ExitCode::SUCCESS
                     }
                 }
-                Err(error) => {
-                    let _ = writeln!(io::stderr(), "error: {error}");
-                    ExitCode::from(2)
-                }
+                Err(error) => fail(&error),
             }
         }
+        Command::Init { path } => match gdarch::init_config(&path) {
+            Ok(()) => {
+                let _ = writeln!(
+                    io::stdout(),
+                    "Wrote gdarch.toml. Run `gdarch baseline` to record the violations the project has today."
+                );
+                ExitCode::SUCCESS
+            }
+            Err(error) => fail(&error),
+        },
     }
+}
+
+/// Prints `error` on stderr and returns exit code 2.
+fn fail(error: &gdarch::Error) -> ExitCode {
+    let _ = writeln!(io::stderr(), "error: {error}");
+    ExitCode::from(2)
 }
