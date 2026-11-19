@@ -56,6 +56,26 @@ pub(crate) fn project_godot(root: &Path) -> Result<Vec<u8>, Error> {
     std::fs::read(&path).map_err(|source| Error::Io { path, source })
 }
 
+/// The prefix that turns a project path into a path from the cwd: `root`
+/// relative to the cwd, joined with `/` and ending with one, empty when the
+/// cwd is `root`. The absolute root when the cwd can't be read.
+pub(crate) fn root_from_cwd(root: &Path) -> String {
+    let Ok(cwd) = std::env::current_dir().and_then(|cwd| cwd.canonicalize()) else {
+        return format!("{}/", root.display());
+    };
+    let shared = cwd
+        .components()
+        .zip(root.components())
+        .take_while(|(cwd_part, root_part)| cwd_part == root_part)
+        .count();
+    let up = cwd.components().skip(shared).map(|_| "../".to_string());
+    let down = root
+        .components()
+        .skip(shared)
+        .map(|part| format!("{}/", part.as_os_str().to_string_lossy()));
+    up.chain(down).collect()
+}
+
 /// What a walk of the project found.
 #[derive(Debug)]
 pub(crate) struct Discovered {

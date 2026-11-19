@@ -22,6 +22,9 @@ enum Command {
         /// The config file to use instead of `gdarch.toml`.
         #[arg(long)]
         config: Option<PathBuf>,
+        /// How to write the violations.
+        #[arg(long, value_enum, default_value_t)]
+        format: gdarch::Format,
     },
     /// Write a starter `gdarch.toml` next to `project.godot`.
     Init {
@@ -32,12 +35,12 @@ enum Command {
 }
 
 /// Prints the warnings and the outcome, and fails if any violation is an error.
-fn report(outcome: &gdarch::Outcome) -> ExitCode {
+fn report(outcome: &gdarch::Outcome, format: gdarch::Format) -> ExitCode {
     for warning in &outcome.warnings {
         let _ = writeln!(io::stderr(), "warning: {warning}");
     }
-    // A closed stdout leaves nothing to write to.
-    let _ = writeln!(io::stdout(), "{outcome}");
+    // A closed stdout leaves nothing to write to. anstream drops color off a terminal.
+    let _ = writeln!(anstream::stdout(), "{}", outcome.display(format));
     if outcome.summary.errors > 0 {
         ExitCode::FAILURE
     } else {
@@ -47,10 +50,14 @@ fn report(outcome: &gdarch::Outcome) -> ExitCode {
 
 fn main() -> ExitCode {
     match Cli::parse().command {
-        Command::Check { paths, config } => {
+        Command::Check {
+            paths,
+            config,
+            format,
+        } => {
             let root = paths.first().cloned().unwrap_or_else(|| PathBuf::from("."));
             match gdarch::check(&root, config.as_deref(), &paths) {
-                Ok(outcome) => report(&outcome),
+                Ok(outcome) => report(&outcome, format),
                 Err(error) => fail(&error),
             }
         }

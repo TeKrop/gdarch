@@ -331,6 +331,12 @@ impl Violation {
     }
 }
 
+/// The docs page of the rule `rule`, which lists its sources.
+// shortcut: the page doesn't exist until #51 generates the rule pages; keep this scheme there.
+pub(crate) fn docs_url(rule: &str) -> String {
+    format!("https://tekrop.github.io/gdarch/rules/{rule}.html")
+}
+
 #[derive(Debug)]
 pub(crate) struct Related {
     pub(crate) path: String,

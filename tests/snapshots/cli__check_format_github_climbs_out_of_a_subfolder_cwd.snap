@@ -1,0 +1,21 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - "--format"
+    - github
+---
+success: false
+exit_code: 1
+----- stdout -----
+::error file=../a.gd,title=dependency-cycle::2 files depend on each other through 2 dependencies%0A../a.gd:2 -> b.gd (class-ref)%0A../b.gd:2 -> a.gd (extends)%0Ahttps://tekrop.github.io/gdarch/rules/dependency-cycle.html
+::error file=../events.gd,title=dependency-cycle::2 files depend on each other through 2 dependencies%0A../events.gd:2 -> hud.gd (preload)%0A../hud.gd:4 -> events.gd (autoload)%0Ahttps://tekrop.github.io/gdarch/rules/dependency-cycle.html
+::error file=../game/board.gd,title=dependency-cycle::3 files depend on each other through 5 dependencies%0A../game/board.gd:3 -> game/card.gd (preload)%0A../game/board.gd:4 -> game/pile.gd (class-ref)%0A../game/card.gd:2 -> game/pile.gd (preload)%0A../game/card.gd:3 -> game/board.gd (load)%0A../game/pile.gd:2 -> game/board.gd (extends)%0Ahttps://tekrop.github.io/gdarch/rules/dependency-cycle.html
+::error file=../quest.gd,title=dependency-cycle::2 files depend on each other through 2 dependencies%0A../addons/dialog/dialog.gd:2 -> quest.gd (preload)%0A../quest.gd:2 -> addons/dialog/dialog.gd (preload)%0Ahttps://tekrop.github.io/gdarch/rules/dependency-cycle.html
+::error file=../same/a.gd,title=dependency-cycle::3 files depend on each other through 4 dependencies%0A../same/a.gd:3 -> same/b.gd (preload)%0A../same/b.gd:2 -> same/c.gd (preload)%0A../same/c.gd:2 -> same/a.gd (preload)%0A../same/c.gd:3 -> same/b.gd (preload)%0Ahttps://tekrop.github.io/gdarch/rules/dependency-cycle.html
+::error file=../scenes/enemy.gd,title=dependency-cycle::3 files depend on each other through 3 dependencies%0A../scenes/enemy.gd:2 -> scenes/level.tscn (preload)%0A../scenes/enemy.tscn:7 -> scenes/enemy.gd (attaches)%0A../scenes/level.tscn:8 -> scenes/enemy.tscn (instances)%0Ahttps://tekrop.github.io/gdarch/rules/dependency-cycle.html
+6 errors, 0 warnings, 0 baselined in 21 files (0 unparsed, 0 unresolved)
+
+----- stderr -----

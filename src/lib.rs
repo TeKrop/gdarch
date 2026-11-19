@@ -1,6 +1,7 @@
 //! gdarch checks the architecture of a Godot 4.7+ project: dependency
 //! cycles, layers and node access, each rule backed by a published source.
 //! `main.rs` and the tests call the four functions below.
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::{Path, PathBuf};
 
@@ -18,8 +19,10 @@ mod script;
 mod text;
 
 pub use model::{Error, PathProblem, Warning};
+pub use output::Format;
 
-/// What a run found. Its `Display` is the `concise` format.
+/// What a run found. Its `Display` is the `concise` format, and
+/// [`Outcome::display`] picks another.
 #[derive(Debug, Default)]
 pub struct Outcome {
     /// The counts the summary line prints, which also set the exit code.
@@ -27,12 +30,46 @@ pub struct Outcome {
     /// Config warnings. They never change the exit code.
     pub warnings: Vec<Warning>,
     violations: Vec<model::Violation>,
+    /// The text of each file a violation's line points into.
+    sources: BTreeMap<String, String>,
+    /// The prefix `github` puts before project paths.
+    root_from_cwd: String,
+}
+
+impl Outcome {
+    /// The violations in `format`, then the summary line. The text may hold
+    /// ANSI styles, so write it through `anstream` to drop them off a terminal.
+    pub fn display(&self, format: Format) -> impl fmt::Display + '_ {
+        Formatted {
+            outcome: self,
+            format,
+        }
+    }
 }
 
 impl fmt::Display for Outcome {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        output::concise(f, &self.violations)?;
-        write!(f, "{}", self.summary)
+        self.display(Format::Concise).fmt(f)
+    }
+}
+
+/// An outcome with the format to write it in.
+struct Formatted<'a> {
+    outcome: &'a Outcome,
+    format: Format,
+}
+
+impl fmt::Display for Formatted<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Outcome {
+            summary,
+            violations,
+            sources,
+            root_from_cwd,
+            ..
+        } = self.outcome;
+        output::write(f, self.format, violations, sources, root_from_cwd)?;
+        write!(f, "{summary}")
     }
 }
 
@@ -129,7 +166,7 @@ pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Ou
         .filter_map(|file| scene::uid_file(&file.path, &file.bytes))
         .collect();
     let project = graph::build(
-        files.into_iter().map(|file| file.path).collect(),
+        files.iter().map(|file| file.path.clone()).collect(),
         &scripts,
         &scenes,
         &uid_files,
@@ -139,8 +176,34 @@ pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Ou
     Ok(Outcome {
         summary: summary(&project, &violations),
         warnings: config.unused_excludes(&used_excludes),
+        sources: sources(files, &violations),
+        root_from_cwd: discover::root_from_cwd(&root),
         violations,
     })
+}
+
+/// The text of each file in `files` that a violation with a line names, at
+/// that line or in its related entries. Only `full` reads it.
+fn sources(
+    files: Vec<model::SourceFile>,
+    violations: &[model::Violation],
+) -> BTreeMap<String, String> {
+    let named: BTreeSet<&str> = violations
+        .iter()
+        .filter(|violation| violation.line.is_some())
+        .flat_map(|violation| {
+            let related = violation
+                .related
+                .iter()
+                .map(|related| related.path.as_str());
+            std::iter::once(violation.path.as_str()).chain(related)
+        })
+        .collect();
+    files
+        .into_iter()
+        .filter(|file| named.contains(file.path.as_str()))
+        .map(|file| (file.path, String::from_utf8_lossy(&file.bytes).into_owned()))
+        .collect()
 }
 
 /// The violations `rules` find in `project`, each at its rule's level, in

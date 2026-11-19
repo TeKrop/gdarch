@@ -1,22 +1,15 @@
-//! Writes violations as text for people and tools.
+//! `concise`: one line per violation, its related lines indented below. A
+//! tangle shows one shortest cycle through `path` and counts the rest.
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt;
 
+use annotate_snippets::renderer::Style;
+
 use crate::model::{Level, Related, Violation};
 
-/// `concise`: one line per violation, its related lines indented below. A
-/// tangle shows one shortest cycle through `path` and counts the rest.
-pub(crate) fn concise(out: &mut impl fmt::Write, violations: &[Violation]) -> fmt::Result {
+pub(super) fn write(out: &mut impl fmt::Write, violations: &[Violation]) -> fmt::Result {
     for violation in violations {
-        let level = match violation.level {
-            Level::Error => "error",
-            Level::Warn => "warning",
-        };
-        write!(out, "{}", violation.path)?;
-        if let Some(line) = violation.line {
-            write!(out, ":{line}:{}", violation.column.unwrap_or(1))?;
-        }
-        writeln!(out, ": {level}[{}] {}", violation.rule, violation.message)?;
+        header(out, violation, Style::new())?;
         if !violation.members.is_empty() {
             tangle(out, violation)?;
             continue;
@@ -28,7 +21,29 @@ pub(crate) fn concise(out: &mut impl fmt::Write, violations: &[Violation]) -> fm
     Ok(())
 }
 
-fn related_line(out: &mut impl fmt::Write, related: &Related) -> fmt::Result {
+/// The violation's first line, `path:line:col: error[rule-id] message`, with
+/// the level word in `style`.
+pub(super) fn header(
+    out: &mut impl fmt::Write,
+    violation: &Violation,
+    style: Style,
+) -> fmt::Result {
+    let level = match violation.level {
+        Level::Error => "error",
+        Level::Warn => "warning",
+    };
+    write!(out, "{}", violation.path)?;
+    if let Some(line) = violation.line {
+        write!(out, ":{line}:{}", violation.column.unwrap_or(1))?;
+    }
+    writeln!(
+        out,
+        ": {style}{level}{style:#}[{}] {}",
+        violation.rule, violation.message
+    )
+}
+
+pub(super) fn related_line(out: &mut impl fmt::Write, related: &Related) -> fmt::Result {
     writeln!(
         out,
         "    {}:{} {}",
@@ -63,7 +78,6 @@ fn tangle(out: &mut impl fmt::Write, violation: &Violation) -> fmt::Result {
         0 => "the same files".to_string(),
         n => format!("{n} more {}", plural(n, "file", "files")),
     };
-    // shortcut: the hint names a flag that doesn't exist yet, until #49 adds --format.
     writeln!(
         out,
         "    ... {more_pairs} more {} between {files}, see --format full",

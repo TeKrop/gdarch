@@ -8,6 +8,10 @@ fn gdarch() -> Command {
     let mut cmd = Command::new(get_cargo_bin("gdarch"));
     // A relative fixture path keeps the snapshot the same on every machine.
     cmd.current_dir(env!("CARGO_MANIFEST_DIR"));
+    // The developer's shell must not change whether the snapshots hold color.
+    for var in ["NO_COLOR", "CLICOLOR", "CLICOLOR_FORCE", "TERM"] {
+        cmd.env_remove(var);
+    }
     cmd
 }
 
@@ -88,4 +92,50 @@ fn init_refuses_to_overwrite_and_exits_2() {
     insta::with_settings!({ filters => filters }, {
         assert_cmd_snapshot!(gdarch().args(["init", "tests/fixtures/configured"]));
     });
+}
+
+#[test]
+fn check_format_full_prints_every_dependency_in_a_tangle() {
+    assert_cmd_snapshot!(gdarch().args([
+        "check",
+        "tests/fixtures/dependency-cycle",
+        "--format",
+        "full"
+    ]));
+}
+
+#[test]
+fn check_format_full_uses_color_when_forced() {
+    assert_cmd_snapshot!(
+        gdarch()
+            .args([
+                "check",
+                "tests/fixtures/dependency-cycle",
+                "--format",
+                "full"
+            ])
+            .env("CLICOLOR_FORCE", "1")
+    );
+}
+
+#[test]
+fn check_format_github_prints_annotations_with_paths_from_the_cwd() {
+    assert_cmd_snapshot!(gdarch().args([
+        "check",
+        "tests/fixtures/dependency-cycle",
+        "--format",
+        "github"
+    ]));
+}
+
+#[test]
+fn check_format_github_climbs_out_of_a_subfolder_cwd() {
+    assert_cmd_snapshot!(
+        gdarch()
+            .current_dir(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/fixtures/dependency-cycle/game"
+            ))
+            .args(["check", "--format", "github"])
+    );
 }
