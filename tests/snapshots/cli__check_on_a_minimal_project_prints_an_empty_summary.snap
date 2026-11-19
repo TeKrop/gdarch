@@ -9,6 +9,7 @@ info:
 success: true
 exit_code: 0
 ----- stdout -----
+
 Checked 0 files in [TIME]
 All checks passed
 

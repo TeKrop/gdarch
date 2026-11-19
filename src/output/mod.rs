@@ -10,8 +10,7 @@ use std::time::Duration;
 
 use annotate_snippets::renderer::{AnsiColor, Color, Effects, Style};
 
-use crate::Summary;
-use crate::model::{Level, Related, Violation};
+use crate::model::{Level, Related, Summary, Violation};
 
 /// How `check` writes its outcome.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -83,9 +82,8 @@ pub(crate) fn summary_lines(
 /// `Found 3 errors and 1 warning`, or `All checks passed` when neither is
 /// above 0, then `(N baselined)` when N is.
 fn found_line(out: &mut impl fmt::Write, summary: &Summary) -> fmt::Result {
-    let found: Vec<String> = [(summary.errors, "error"), (summary.warnings, "warning")]
-        .into_iter()
-        .filter(|(count, _)| *count > 0)
+    let found = [(summary.errors, "error"), (summary.warnings, "warning")];
+    let found: Vec<String> = nonzero(found)
         .map(|(count, word)| counted(count, word))
         .collect();
     if found.is_empty() {
@@ -97,6 +95,13 @@ fn found_line(out: &mut impl fmt::Write, summary: &Summary) -> fmt::Result {
         write!(out, " ({} baselined)", summary.baselined)?;
     }
     writeln!(out)
+}
+
+/// The `(count, word)` pairs whose count is above 0, in order.
+fn nonzero<const N: usize>(
+    counts: [(usize, &'static str); N],
+) -> impl Iterator<Item = (usize, &'static str)> {
+    counts.into_iter().filter(|(count, _)| *count > 0)
 }
 
 /// `count` and `noun`, plural unless `count` is 1.
@@ -145,10 +150,7 @@ fn docs_url(rule: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use std::time::Duration;
-
     use super::*;
-    use crate::Summary;
 
     fn lines(summary: Summary, elapsed: Duration) -> String {
         let mut out = String::new();

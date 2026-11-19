@@ -1,5 +1,7 @@
 //! Runs the `gdarch` binary on fixture projects and snapshots its output and
 //! exit code.
+mod common;
+
 use std::process::Command;
 
 use insta_cmd::{assert_cmd_snapshot, get_cargo_bin};
@@ -7,7 +9,7 @@ use insta_cmd::{assert_cmd_snapshot, get_cargo_bin};
 /// `assert_cmd_snapshot!` with the run time in the summary masked.
 macro_rules! assert_check_snapshot {
     ($cmd:expr) => {
-        insta::with_settings!({ filters => vec![(r" in \d+\.\d+s", " in [TIME]")] }, {
+        insta::with_settings!({ filters => vec![common::TIME] }, {
             assert_cmd_snapshot!($cmd);
         })
     };

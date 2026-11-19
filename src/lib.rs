@@ -19,7 +19,7 @@ mod scene;
 mod script;
 mod text;
 
-pub use model::{Error, PathProblem, Warning};
+pub use model::{Error, PathProblem, Summary, Warning};
 pub use output::Format;
 
 /// What a run found. Its `Display` is the `concise` format, and
@@ -65,35 +65,12 @@ impl fmt::Display for Formatted<'_> {
         // `full` ends a snippet with a blank line, and the summary needs exactly one.
         let violations = violations.trim_end_matches('\n');
         if !violations.is_empty() {
-            writeln!(f, "{violations}\n")?;
+            writeln!(f, "{violations}")?;
         }
+        writeln!(f)?;
         let elapsed = self.outcome.started.elapsed();
         output::summary_lines(f, &self.outcome.summary, elapsed)
     }
-}
-
-/// The counts the two summary lines of the text output print.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct Summary {
-    /// Reported violations at `error` level.
-    pub errors: usize,
-    /// Reported violations at `warn` level.
-    pub warnings: usize,
-    /// Violations the baseline hides.
-    pub baselined: usize,
-    /// Project files analyzed: the sum of `gd`, `tscn` and `tres`.
-    pub files: usize,
-    /// `.gd` scripts analyzed.
-    pub gd: usize,
-    /// `.tscn` scenes analyzed.
-    pub tscn: usize,
-    /// `.tres` resources analyzed.
-    pub tres: usize,
-    /// Scripts that failed to parse, whose facts are partial.
-    pub unparsed: usize,
-    /// Dependencies whose target gdarch couldn't resolve.
-    pub unresolved: usize,
 }
 
 /// How `update_baseline` changed the baseline file.

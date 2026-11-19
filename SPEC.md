@@ -677,7 +677,7 @@ Accepted cost: moving or renaming a file churns its entries.
 - **`json`:** one pretty-printed document (10.3).
 - **`github`:** `error` becomes `::error` and `warn` becomes `::warning`. `title=` holds the rule ID, and the message ends with `docs_url`. `related` entries are extra lines (`%0A`) in the same annotation, so they don't use up GitHub's 10 error and 10 warning annotations per step. Parse warnings become `::warning`. A stale entry becomes `::error file=<path>,title=stale-baseline-entry::...` with no line, telling the reader to run `gdarch baseline`. The same two summary lines follow, without color.
 
-The text formats end with two summary lines, after one blank line when violations come before them:
+The text formats end with one blank line, then two summary lines:
 
 ```
 Checked 41 files (30 gd, 8 tscn, 3 tres) in 0.12s, 1 unparsed, 7 unresolved
@@ -685,7 +685,7 @@ Found 3 errors and 1 warning (40 baselined)
 ```
 
 - The `Checked` line leaves out a file kind, `unparsed` or `unresolved` when its count is 0. With 0 files it reads `Checked 0 files in 0.01s`.
-- The time is wall-clock, from the start of `check` to the end of reporting. Under 1 second it has two decimals (`0.12s`), above it one (`3.4s`).
+- The time is wall-clock, from the start of `check` to the end of reporting. Under 1 second it has two decimals (`0.12s`), above it one (`3.4s`). A time that would round to `1.00s` prints `1.0s`.
 - The `Found` line lists only the nonzero counts, in the singular at 1: `Found 1 warning`. With no errors and no warnings shown it reads `All checks passed`. `(N baselined)` follows either one when N is above 0.
 
 Text formats hide baselined violations. Color follows anstream's defaults: on for a terminal that supports it, off when piped, when `NO_COLOR` is set or when `TERM=dumb`. `json` and `github` never use color.

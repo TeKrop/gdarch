@@ -5,7 +5,11 @@
     reason = "the init test writes a temp project"
 )]
 
+mod common;
+
 use std::path::{Path, PathBuf};
+
+use common::TIME;
 
 fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -18,9 +22,6 @@ fn check_with(name: &str) -> Result<gdarch::Outcome, gdarch::Error> {
     let config = fixture("config").join(format!("{name}.toml"));
     gdarch::check(&fixture("dependency-cycle"), Some(&config), &[])
 }
-
-/// Masks the run time in the summary.
-const TIME: (&str, &str) = (r" in \d+\.\d+s", " in [TIME]");
 
 fn report(outcome: &gdarch::Outcome) -> String {
     let warnings = outcome.warnings.iter().map(|w| format!("warning: {w}"));

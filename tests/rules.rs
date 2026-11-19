@@ -1,4 +1,6 @@
 //! Runs `check` on each rule's fixture project and snapshots the `concise` output.
+mod common;
+
 use std::path::Path;
 
 fn concise(fixture: &str) -> String {
@@ -11,8 +13,7 @@ fn concise(fixture: &str) -> String {
 
 #[test]
 fn dependency_cycle() {
-    // Masks the run time in the summary.
-    insta::with_settings!({ filters => vec![(r" in \d+\.\d+s", " in [TIME]")] }, {
+    insta::with_settings!({ filters => vec![common::TIME] }, {
         insta::assert_snapshot!(concise("dependency-cycle"));
     });
 }

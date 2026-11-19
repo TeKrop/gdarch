@@ -621,7 +621,7 @@ never depends on the order the rules ran in.
 
 ### Output
 
-The only output format today is `concise`: one line per violation, then the
+The default format, `concise`, prints one line per violation, then the
 related places indented below it, then a blank line and two summary lines:
 what gdarch read and how long it took, then what it found. A tangle can hold
 many dependencies, so `concise` prints one shortest cycle through the
