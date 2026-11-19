@@ -106,10 +106,11 @@ fn line_span(source: &str, line: usize) -> Option<Range<usize>> {
 /// The byte range of the character at 1-based `column` in `line`, empty at
 /// the end of the line.
 fn caret(line: &str, column: usize) -> Range<usize> {
-    let mut chars = line.char_indices().skip(column.saturating_sub(1));
-    chars.next().map_or(line.len()..line.len(), |(at, char)| {
-        at..at + char.len_utf8()
-    })
+    line.char_indices()
+        .nth(column.saturating_sub(1))
+        .map_or(line.len()..line.len(), |(at, char)| {
+            at..at + char.len_utf8()
+        })
 }
 
 #[cfg(test)]

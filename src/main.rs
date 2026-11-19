@@ -4,7 +4,7 @@ use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
 
 #[derive(Parser)]
 #[command(version, arg_required_else_help = true)]
@@ -23,8 +23,8 @@ enum Command {
         #[arg(long)]
         config: Option<PathBuf>,
         /// How to write the violations.
-        #[arg(long, value_enum, default_value_t)]
-        format: gdarch::Format,
+        #[arg(long, value_enum, default_value_t = Format::Concise)]
+        format: Format,
     },
     /// Write a starter `gdarch.toml` next to `project.godot`.
     Init {
@@ -32,6 +32,27 @@ enum Command {
         #[arg(default_value = ".")]
         path: PathBuf,
     },
+}
+
+/// The `--format` values. The library's `Format` stays free of clap.
+#[derive(Clone, Copy, ValueEnum)]
+enum Format {
+    /// One line per violation.
+    Concise,
+    /// Snippets with carets, and every dependency inside a tangle.
+    Full,
+    /// GitHub Actions annotations.
+    Github,
+}
+
+impl From<Format> for gdarch::Format {
+    fn from(format: Format) -> Self {
+        match format {
+            Format::Concise => Self::Concise,
+            Format::Full => Self::Full,
+            Format::Github => Self::Github,
+        }
+    }
 }
 
 /// Prints the warnings and the outcome, and fails if any violation is an error.
@@ -57,7 +78,7 @@ fn main() -> ExitCode {
         } => {
             let root = paths.first().cloned().unwrap_or_else(|| PathBuf::from("."));
             match gdarch::check(&root, config.as_deref(), &paths) {
-                Ok(outcome) => report(&outcome, format),
+                Ok(outcome) => report(&outcome, format.into()),
                 Err(error) => fail(&error),
             }
         }

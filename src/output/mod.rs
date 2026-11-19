@@ -10,7 +10,7 @@ use std::fmt;
 use crate::model::{Related, Violation};
 
 /// How `check` writes its outcome.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Format {
     /// One line per violation.
