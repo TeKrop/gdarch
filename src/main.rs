@@ -61,7 +61,7 @@ fn report(outcome: &gdarch::Outcome, format: gdarch::Format) -> ExitCode {
         let _ = writeln!(io::stderr(), "warning: {warning}");
     }
     // A closed stdout leaves nothing to write to. anstream drops color off a terminal.
-    let _ = writeln!(anstream::stdout(), "{}", outcome.display(format));
+    let _ = write!(anstream::stdout(), "{}", outcome.display(format));
     if outcome.summary.errors > 0 {
         ExitCode::FAILURE
     } else {

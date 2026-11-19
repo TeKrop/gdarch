@@ -675,13 +675,18 @@ Accepted cost: moving or renaming a file churns its entries.
 - **`concise`:** one line per violation, `path:line:col: error[rule-id] message`, with `related` entries on indented lines below. A tangle prints one shortest cycle and a count of the rest instead (see 5.3). A violation with no line prints `path: error[rule-id] message`. Text formats print `error` and `warning`.
 - **`full`:** rustc-style snippets with carets, rendered with `annotate-snippets`. A violation with no line prints its concise lines, then every inner dependency (see 5.3).
 - **`json`:** one pretty-printed document (10.3).
-- **`github`:** `error` becomes `::error` and `warn` becomes `::warning`. `title=` holds the rule ID, and the message ends with `docs_url`. `related` entries are extra lines (`%0A`) in the same annotation, so they don't use up GitHub's 10 error and 10 warning annotations per step. Parse warnings become `::warning`. A stale entry becomes `::error file=<path>,title=stale-baseline-entry::...` with no line, telling the reader to run `gdarch baseline`. A plain summary line follows.
+- **`github`:** `error` becomes `::error` and `warn` becomes `::warning`. `title=` holds the rule ID, and the message ends with `docs_url`. `related` entries are extra lines (`%0A`) in the same annotation, so they don't use up GitHub's 10 error and 10 warning annotations per step. Parse warnings become `::warning`. A stale entry becomes `::error file=<path>,title=stale-baseline-entry::...` with no line, telling the reader to run `gdarch baseline`. The same two summary lines follow, without color.
 
-Both text formats end with a summary line:
+The text formats end with two summary lines, after one blank line when violations come before them:
 
 ```
-3 errors, 2 warnings, 40 baselined in 41 files (1 unparsed, 7 unresolved)
+Checked 41 files (30 gd, 8 tscn, 3 tres) in 0.12s, 1 unparsed, 7 unresolved
+Found 3 errors and 1 warning (40 baselined)
 ```
+
+- The `Checked` line leaves out a file kind, `unparsed` or `unresolved` when its count is 0. With 0 files it reads `Checked 0 files in 0.01s`.
+- The time is wall-clock, from the start of `check` to the end of reporting. Under 1 second it has two decimals (`0.12s`), above it one (`3.4s`).
+- The `Found` line lists only the nonzero counts, in the singular at 1: `Found 1 warning`. With no errors and no warnings shown it reads `All checks passed`. `(N baselined)` follows either one when N is above 0.
 
 Text formats hide baselined violations. Color follows anstream's defaults: on for a terminal that supports it, off when piped, when `NO_COLOR` is set or when `TERM=dumb`. `json` and `github` never use color.
 
@@ -694,7 +699,8 @@ Text formats hide baselined violations. Color follows anstream's defaults: on fo
 ```json
 {
   "tool": "gdarch", "version": "1.0.0", "schema_version": 1,
-  "summary": { "errors": 3, "warnings": 2, "baselined": 40, "files": 41, "unparsed": 1, "unresolved": 7 },
+  "summary": { "errors": 3, "warnings": 2, "baselined": 40, "files": 41, "gd": 30, "tscn": 8, "tres": 3,
+               "unparsed": 1, "unresolved": 7 },
   "violations": [
     { "rule": "…", "level": "error", "path": "…", "line": 12, "column": 5,
       "message": "…", "docs_url": "…", "key": "…", "baselined": false,
@@ -706,6 +712,7 @@ Text formats hide baselined violations. Color follows anstream's defaults: on fo
 }
 ```
 
+- `gd`, `tscn` and `tres` count the files of each kind and add up to `files`. The summary holds no run time, so the document stays deterministic (12.6).
 - `line` and `column` are 1-based and left out, not `null`, when the violation has none.
 - `message` is written per violation and names the real files, layers and members involved.
 - `docs_url` is the rule's page, which lists its sources. Sources aren't copied into the record.

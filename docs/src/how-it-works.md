@@ -615,13 +615,15 @@ never depends on the order the rules ran in.
 | warnings | Violations at `warn` |
 | baselined | Violations the baseline hides, always 0 for now |
 | files | Project files analyzed |
+| gd, tscn, tres | Files of each kind, which add up to `files` |
 | unparsed | Scripts that failed to parse, always 0 for now |
 | unresolved | References gdarch couldn't resolve, always 0 for now |
 
 ### Output
 
 The only output format today is `concise`: one line per violation, then the
-related places indented below it, then the summary line. A tangle can hold
+related places indented below it, then a blank line and two summary lines:
+what gdarch read and how long it took, then what it found. A tangle can hold
 many dependencies, so `concise` prints one shortest cycle through the
 violation's file and counts the dependencies it leaves out. When two cycles
 are equally short, the one that comes first in path order wins, so the choice

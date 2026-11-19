@@ -1,0 +1,19 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/facts
+---
+success: false
+exit_code: 1
+----- stdout -----
+level.tscn: error[dependency-cycle] 2 files depend on each other through 2 dependencies
+    level.tscn:19 -> stats.tres (resource-ref)
+    stats.tres:8 -> level.tscn (resource-ref)
+
+Checked 4 files (2 gd, 1 tscn, 1 tres) in [TIME]
+Found 1 error
+
+----- stderr -----

@@ -17,6 +17,8 @@ exit_code: 1
 ::error file=tests/fixtures/dependency-cycle/quest.gd,title=dependency-cycle::2 files depend on each other through 2 dependencies%0Atests/fixtures/dependency-cycle/addons/dialog/dialog.gd:2 -> tests/fixtures/dependency-cycle/quest.gd (preload)%0Atests/fixtures/dependency-cycle/quest.gd:2 -> tests/fixtures/dependency-cycle/addons/dialog/dialog.gd (preload)%0Ahttps://tekrop.github.io/gdarch/rules/dependency-cycle.html
 ::error file=tests/fixtures/dependency-cycle/same/a.gd,title=dependency-cycle::3 files depend on each other through 4 dependencies%0Atests/fixtures/dependency-cycle/same/a.gd:3 -> tests/fixtures/dependency-cycle/same/b.gd (preload)%0Atests/fixtures/dependency-cycle/same/b.gd:2 -> tests/fixtures/dependency-cycle/same/c.gd (preload)%0Atests/fixtures/dependency-cycle/same/c.gd:2 -> tests/fixtures/dependency-cycle/same/a.gd (preload)%0Atests/fixtures/dependency-cycle/same/c.gd:3 -> tests/fixtures/dependency-cycle/same/b.gd (preload)%0Ahttps://tekrop.github.io/gdarch/rules/dependency-cycle.html
 ::error file=tests/fixtures/dependency-cycle/scenes/enemy.gd,title=dependency-cycle::3 files depend on each other through 3 dependencies%0Atests/fixtures/dependency-cycle/scenes/enemy.gd:2 -> tests/fixtures/dependency-cycle/scenes/level.tscn (preload)%0Atests/fixtures/dependency-cycle/scenes/enemy.tscn:7 -> tests/fixtures/dependency-cycle/scenes/enemy.gd (attaches)%0Atests/fixtures/dependency-cycle/scenes/level.tscn:8 -> tests/fixtures/dependency-cycle/scenes/enemy.tscn (instances)%0Ahttps://tekrop.github.io/gdarch/rules/dependency-cycle.html
-6 errors, 0 warnings, 0 baselined in 21 files (0 unparsed, 0 unresolved)
+
+Checked 21 files (18 gd, 3 tscn) in [TIME]
+Found 6 errors
 
 ----- stderr -----

@@ -11,5 +11,8 @@ fn concise(fixture: &str) -> String {
 
 #[test]
 fn dependency_cycle() {
-    insta::assert_snapshot!(concise("dependency-cycle"));
+    // Masks the run time in the summary.
+    insta::with_settings!({ filters => vec![(r" in \d+\.\d+s", " in [TIME]")] }, {
+        insta::assert_snapshot!(concise("dependency-cycle"));
+    });
 }

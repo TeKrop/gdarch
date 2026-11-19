@@ -19,6 +19,9 @@ fn check_with(name: &str) -> Result<gdarch::Outcome, gdarch::Error> {
     gdarch::check(&fixture("dependency-cycle"), Some(&config), &[])
 }
 
+/// Masks the run time in the summary.
+const TIME: (&str, &str) = (r" in \d+\.\d+s", " in [TIME]");
+
 fn report(outcome: &gdarch::Outcome) -> String {
     let warnings = outcome.warnings.iter().map(|w| format!("warning: {w}"));
     let lines: Vec<String> = warnings
@@ -29,7 +32,9 @@ fn report(outcome: &gdarch::Outcome) -> String {
 
 #[test]
 fn a_level_string_sets_the_rule_level() {
-    insta::assert_snapshot!(report(&check_with("warn").unwrap()));
+    insta::with_settings!({ filters => vec![TIME] }, {
+        insta::assert_snapshot!(report(&check_with("warn").unwrap()));
+    });
 }
 
 #[test]
@@ -51,7 +56,9 @@ fn strict_keeps_recommended_rules_at_error() {
 fn exclude_drops_files_and_warns_on_an_entry_that_removes_nothing() {
     let report = report(&check_with("exclude").unwrap());
     let root = fixture("config").display().to_string();
-    insta::assert_snapshot!(report.replace(&root, "[CONFIG]"));
+    insta::with_settings!({ filters => vec![TIME] }, {
+        insta::assert_snapshot!(report.replace(&root, "[CONFIG]"));
+    });
 }
 
 #[test]
