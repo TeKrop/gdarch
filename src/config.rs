@@ -252,17 +252,20 @@ pub(crate) fn init(root: &Path) -> Result<(), Error> {
                 let _ = std::fs::remove_file(&path);
             })
         });
-    written.map_err(|source| {
-        let source = if source.kind() == io::ErrorKind::AlreadyExists {
-            io::Error::new(
-                source.kind(),
-                "already exists, and init never overwrites it",
-            )
-        } else {
-            source
-        };
-        Error::Io { path, source }
-    })
+    written.map_err(|source| init_error(path, source))
+}
+
+/// The error for a failed `init`, worded for a `gdarch.toml` that already exists.
+fn init_error(path: PathBuf, source: io::Error) -> Error {
+    let source = if source.kind() == io::ErrorKind::AlreadyExists {
+        io::Error::new(
+            source.kind(),
+            "already exists, and init never overwrites it",
+        )
+    } else {
+        source
+    };
+    Error::Io { path, source }
 }
 
 /// Types that only describe the config file to `schemars`.

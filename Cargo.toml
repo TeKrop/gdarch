@@ -43,7 +43,6 @@ must_use_candidate = "allow"
 module_name_repetitions = "allow"
 module_inception = "allow"
 enum_glob_use = "allow"
-too_many_lines = "allow"
 similar_names = "allow"
 multiple_crate_versions = "allow"   # cargo-deny's bans reports duplicates instead
 missing_errors_doc = "warn"

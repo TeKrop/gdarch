@@ -22,6 +22,27 @@ pub(crate) fn build(
         uids: uid_paths(scenes, uid_files, &project_files),
         files: project_files,
     };
+    let mut dependencies = dependencies(scripts, scenes, &resolver);
+    // The scene factory drop: a script may use the scene whose root it attaches to.
+    let roots = root_scripts(scenes, &resolver);
+    dependencies.retain(|d| roots.get(d.to.as_str()) != Some(&d.from));
+    dependencies.sort();
+    let tangles = tangles(&files, &dependencies);
+    Project {
+        files,
+        dependencies,
+        tangles,
+    }
+}
+
+/// The dependencies the references of every script and scene resolve to, in
+/// reference order. Skips unresolved references, self-references, and
+/// resource-refs to anything but a scene or resource.
+fn dependencies(
+    scripts: &[ScriptFacts],
+    scenes: &[SceneFacts],
+    resolver: &Resolver<'_>,
+) -> Vec<Dependency> {
     let script_references = scripts.iter().map(|s| (&s.path, &s.references));
     let scene_references = scenes.iter().map(|s| (&s.path, &s.references));
     let references = script_references
@@ -49,16 +70,7 @@ pub(crate) fn build(
             confidence: Confidence::Certain,
         });
     }
-    // The scene factory drop: a script may use the scene whose root it attaches to.
-    let roots = root_scripts(scenes, &resolver);
-    dependencies.retain(|d| roots.get(d.to.as_str()) != Some(&d.from));
-    dependencies.sort();
-    let tangles = tangles(&files, &dependencies);
-    Project {
-        files,
-        dependencies,
-        tangles,
-    }
+    dependencies
 }
 
 /// The path of the script that declares each `class_name`.
@@ -386,6 +398,7 @@ mod tests {
 
     /// A scene with one `ext_resource` and one reference per entry. An
     /// `attaches` entry becomes the root node's script.
+    #[expect(clippy::too_many_lines, reason = "fixture data")]
     fn scene(path: &str, uid: &str, entries: &[(Mechanism, Option<&str>, &str)]) -> SceneFacts {
         let mut root = SceneNode {
             name: "Root".to_string(),
@@ -433,6 +446,7 @@ mod tests {
         }
     }
 
+    #[expect(clippy::too_many_lines, reason = "fixture data")]
     #[test]
     fn build_resolves_scene_dependencies_by_uid_then_path() {
         use Mechanism::*;
@@ -517,6 +531,7 @@ mod tests {
         assert_eq!(project.tangles, [["enemy.gd", "enemy.tscn", "level.tscn"]]);
     }
 
+    #[expect(clippy::too_many_lines, reason = "fixture data")]
     #[test]
     fn build_drops_the_scene_factory_through_an_inherited_scene() {
         use Mechanism::*;
@@ -579,6 +594,7 @@ mod tests {
         assert_eq!(project.tangles, [["base.tscn", "cleared.tscn", "enemy.gd"]]);
     }
 
+    #[expect(clippy::too_many_lines, reason = "fixture data")]
     #[test]
     fn build_resolves_singleton_autoload_names_to_their_file() {
         let files = ["events.gd", "hud.gd", "music.tscn", "save.gd"];

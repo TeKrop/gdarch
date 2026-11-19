@@ -34,47 +34,53 @@ impl Rule for DependencyCycle {
     }
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
-        for members in &project.tangles {
-            let member_set: BTreeSet<&str> = members.iter().map(String::as_str).collect();
-            let is_member = |path: &str| member_set.contains(path);
-            let inner: Vec<&Dependency> = project
-                .dependencies
-                .iter()
-                .filter(|d| is_member(&d.from) && is_member(&d.to))
-                .collect();
-            let pairs: BTreeSet<(&str, &str)> = inner
-                .iter()
-                .map(|d| (d.from.as_str(), d.to.as_str()))
-                .collect();
-            out.push(Violation {
-                rule: Self::META.id,
-                // An all-external tangle keeps an external path, so the engine drops it.
-                path: members
-                    .iter()
-                    .find(|member| !is_external(member))
-                    .unwrap_or(&members[0])
-                    .clone(),
-                message: format!(
-                    "{} files depend on each other through {} dependencies",
-                    members.len(),
-                    pairs.len()
-                ),
-                key: pairs
-                    .iter()
-                    .map(|&(from, to)| (from.to_string(), to.to_string()))
-                    .collect(),
-                members: members.clone(),
-                related: inner
-                    .iter()
-                    .map(|d| Related {
-                        path: d.from.clone(),
-                        line: d.line,
-                        to: Some(d.to.clone()),
-                        note: format!("-> {} ({})", d.to, d.mechanism.as_str()),
-                    })
-                    .collect(),
-                ..Violation::default()
-            });
-        }
+        let violations = project
+            .tangles
+            .iter()
+            .map(|members| violation(members, &project.dependencies));
+        out.extend(violations);
+    }
+}
+
+/// The violation for the tangle `members`, keyed by the dependencies between them.
+fn violation(members: &[String], dependencies: &[Dependency]) -> Violation {
+    let member_set: BTreeSet<&str> = members.iter().map(String::as_str).collect();
+    let is_member = |path: &str| member_set.contains(path);
+    let inner: Vec<&Dependency> = dependencies
+        .iter()
+        .filter(|d| is_member(&d.from) && is_member(&d.to))
+        .collect();
+    let pairs: BTreeSet<(&str, &str)> = inner
+        .iter()
+        .map(|d| (d.from.as_str(), d.to.as_str()))
+        .collect();
+    Violation {
+        rule: DependencyCycle::META.id,
+        // An all-external tangle keeps an external path, so the engine drops it.
+        path: members
+            .iter()
+            .find(|member| !is_external(member))
+            .unwrap_or(&members[0])
+            .clone(),
+        message: format!(
+            "{} files depend on each other through {} dependencies",
+            members.len(),
+            pairs.len()
+        ),
+        key: pairs
+            .iter()
+            .map(|&(from, to)| (from.to_string(), to.to_string()))
+            .collect(),
+        members: members.to_vec(),
+        related: inner
+            .iter()
+            .map(|d| Related {
+                path: d.from.clone(),
+                line: d.line,
+                to: Some(d.to.clone()),
+                note: format!("-> {} ({})", d.to, d.mechanism.as_str()),
+            })
+            .collect(),
+        ..Violation::default()
     }
 }

@@ -73,18 +73,7 @@ pub(crate) fn discover(root: &Path, exclude: &Gitignore) -> Result<Discovered, E
         // Only Godot's own skips apply, never .gitignore files.
         .standard_filters(false)
         .sort_by_file_name(Ord::cmp)
-        .filter_entry(|entry| {
-            // By name, not ignore's hidden filter, which also skips Windows hidden-attribute files.
-            if entry.depth() > 0 && entry.file_name().as_encoded_bytes().starts_with(b".") {
-                return false;
-            }
-            let is_dir = entry.file_type().is_some_and(|kind| kind.is_dir());
-            // The .gdignore file is never read: Godot ignores its contents.
-            !is_dir
-                || entry.depth() == 0
-                || !(entry.path().join(".gdignore").exists()
-                    || entry.path().join("project.godot").exists())
-        })
+        .filter_entry(is_walked)
         .build();
     let mut files = Vec::new();
     let mut used_excludes = BTreeSet::new();
@@ -98,17 +87,8 @@ pub(crate) fn discover(root: &Path, exclude: &Gitignore) -> Result<Discovered, E
         let Some(kind) = FileKind::of(&relative_path) else {
             continue;
         };
-        match exclude.matched_path_or_any_parents(path, false) {
-            Match::Ignore(glob) => {
-                used_excludes.insert(glob.original().to_string());
-                continue;
-            }
-            // shortcut: a `!` entry counts as used whenever it matches, even with no
-            // earlier entry to undo. Track what each `!` re-includes if that misleads.
-            Match::Whitelist(glob) => {
-                used_excludes.insert(glob.original().to_string());
-            }
-            Match::None => {}
+        if is_excluded(exclude, path, &mut used_excludes) {
+            continue;
         }
         let bytes = std::fs::read(path).map_err(|source| Error::Io {
             path: path.to_path_buf(),
@@ -126,6 +106,40 @@ pub(crate) fn discover(root: &Path, exclude: &Gitignore) -> Result<Discovered, E
         files,
         used_excludes,
     })
+}
+
+/// Whether the walk keeps `entry`. Skips dot-named entries below the root,
+/// and folders holding a `.gdignore` or a nested `project.godot`.
+fn is_walked(entry: &ignore::DirEntry) -> bool {
+    if entry.depth() == 0 {
+        return true;
+    }
+    // By name, not ignore's hidden filter, which also skips Windows hidden-attribute files.
+    if entry.file_name().as_encoded_bytes().starts_with(b".") {
+        return false;
+    }
+    if !entry.file_type().is_some_and(|kind| kind.is_dir()) {
+        return true;
+    }
+    // The .gdignore file is never read: Godot ignores its contents.
+    !(entry.path().join(".gdignore").exists() || entry.path().join("project.godot").exists())
+}
+
+/// Whether `exclude` drops `path`. Records each entry that matches it in `used`.
+fn is_excluded(exclude: &Gitignore, path: &Path, used: &mut BTreeSet<String>) -> bool {
+    match exclude.matched_path_or_any_parents(path, false) {
+        Match::Ignore(glob) => {
+            used.insert(glob.original().to_string());
+            true
+        }
+        // shortcut: a `!` entry counts as used whenever it matches, even with no
+        // earlier entry to undo. Track what each `!` re-includes if that misleads.
+        Match::Whitelist(glob) => {
+            used.insert(glob.original().to_string());
+            false
+        }
+        Match::None => false,
+    }
 }
 
 /// A walk error as an `Error::Io` on the entry that failed, or on `root` when
