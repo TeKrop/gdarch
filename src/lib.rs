@@ -135,33 +135,43 @@ pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Ou
         &uid_files,
         &settings,
     );
+    let violations = violations(&rules, &project);
+    Ok(Outcome {
+        summary: summary(&project, &violations),
+        warnings: config.unused_excludes(&used_excludes),
+        violations,
+    })
+}
+
+/// The violations `rules` find in `project`, each at its rule's level, in
+/// report order. Drops violations on files outside the project.
+fn violations(rules: &[rules::Enabled], project: &model::Project) -> Vec<model::Violation> {
     let mut violations = Vec::new();
     for enabled in rules {
         let start = violations.len();
-        enabled.rule.check(&project, &mut violations);
+        enabled.rule.check(project, &mut violations);
         for violation in &mut violations[start..] {
             violation.level = enabled.level;
         }
     }
     violations.retain(|violation| !model::is_external(&violation.path));
     violations.sort_by(model::Violation::cmp_report_order);
+    violations
+}
 
+/// The counts of files in `project` and of errors and warnings in `violations`.
+fn summary(project: &model::Project, violations: &[model::Violation]) -> Summary {
     let mut summary = Summary {
         files: project.files.len(),
         ..Summary::default()
     };
-    for violation in &violations {
+    for violation in violations {
         match violation.level {
             model::Level::Error => summary.errors += 1,
             model::Level::Warn => summary.warnings += 1,
         }
     }
-
-    Ok(Outcome {
-        summary,
-        warnings: config.unused_excludes(&used_excludes),
-        violations,
-    })
+    summary
 }
 
 /// Rewrites the baseline file, dropping stale entries. With

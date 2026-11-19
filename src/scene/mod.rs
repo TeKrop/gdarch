@@ -117,30 +117,15 @@ impl Extractor {
                 line: section.line,
             });
         }
-        let groups = match section.attribute("groups") {
-            Some(Value::List(groups)) => groups
-                .iter()
-                .filter_map(Value::text)
-                .map(str::to_string)
-                .collect(),
-            _ => Vec::new(),
-        };
-        let unique_name = section.properties.iter().any(|property| {
-            property.key == "unique_name_in_owner" && matches!(property.value, Value::Word("true"))
-        });
-        let at = match parent.as_deref() {
-            None => ".".to_string(),
-            Some(".") => name.clone(),
-            Some(parent) => format!("{parent}/{name}"),
-        };
+        let at = node_path(parent.as_deref(), &name);
         let script = self.properties(section, Some(&at));
         self.facts.nodes.push(SceneNode {
             name,
             parent,
             kind: section.text("type"),
             instance,
-            groups,
-            unique_name,
+            groups: groups(section),
+            unique_name: is_unique_name(section),
             script,
             line: section.line,
         });
@@ -256,6 +241,35 @@ impl Extractor {
         facts.references.extend(references);
         self.facts
     }
+}
+
+/// The path of a node named `name` under `parent`, as a `NodePath` from the
+/// scene root: `.` for the root itself.
+fn node_path(parent: Option<&str>, name: &str) -> String {
+    match parent {
+        None => ".".to_string(),
+        Some(".") => name.to_string(),
+        Some(parent) => format!("{parent}/{name}"),
+    }
+}
+
+/// The groups a `[node]` section lists, empty when it lists none.
+fn groups(section: &Section<'_>) -> Vec<String> {
+    match section.attribute("groups") {
+        Some(Value::List(groups)) => groups
+            .iter()
+            .filter_map(Value::text)
+            .map(str::to_string)
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// Whether a `[node]` section sets `unique_name_in_owner = true`, the `%Name` access.
+fn is_unique_name(section: &Section<'_>) -> bool {
+    section.properties.iter().any(|property| {
+        property.key == "unique_name_in_owner" && matches!(property.value, Value::Word("true"))
+    })
 }
 
 /// A `script` value: an `ExtResource`, a `SubResource` or `null`.

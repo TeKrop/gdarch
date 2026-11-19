@@ -87,17 +87,8 @@ pub(crate) fn discover(root: &Path, exclude: &Gitignore) -> Result<Discovered, E
         let Some(kind) = FileKind::of(&relative_path) else {
             continue;
         };
-        match exclude.matched_path_or_any_parents(path, false) {
-            Match::Ignore(glob) => {
-                used_excludes.insert(glob.original().to_string());
-                continue;
-            }
-            // shortcut: a `!` entry counts as used whenever it matches, even with no
-            // earlier entry to undo. Track what each `!` re-includes if that misleads.
-            Match::Whitelist(glob) => {
-                used_excludes.insert(glob.original().to_string());
-            }
-            Match::None => {}
+        if is_excluded(exclude, path, &mut used_excludes) {
+            continue;
         }
         let bytes = std::fs::read(path).map_err(|source| Error::Io {
             path: path.to_path_buf(),
@@ -117,8 +108,6 @@ pub(crate) fn discover(root: &Path, exclude: &Gitignore) -> Result<Discovered, E
     })
 }
 
-/// A walk error as an `Error::Io` on the entry that failed, or on `root` when
-/// the walk names none.
 /// Whether the walk keeps `entry`. Skips dot-named entries below the root,
 /// and folders holding a `.gdignore` or a nested `project.godot`.
 fn is_walked(entry: &ignore::DirEntry) -> bool {
@@ -136,6 +125,25 @@ fn is_walked(entry: &ignore::DirEntry) -> bool {
     !(entry.path().join(".gdignore").exists() || entry.path().join("project.godot").exists())
 }
 
+/// Whether `exclude` drops `path`. Records each entry that matches it in `used`.
+fn is_excluded(exclude: &Gitignore, path: &Path, used: &mut BTreeSet<String>) -> bool {
+    match exclude.matched_path_or_any_parents(path, false) {
+        Match::Ignore(glob) => {
+            used.insert(glob.original().to_string());
+            true
+        }
+        // shortcut: a `!` entry counts as used whenever it matches, even with no
+        // earlier entry to undo. Track what each `!` re-includes if that misleads.
+        Match::Whitelist(glob) => {
+            used.insert(glob.original().to_string());
+            false
+        }
+        Match::None => false,
+    }
+}
+
+/// A walk error as an `Error::Io` on the entry that failed, or on `root` when
+/// the walk names none.
 fn walk_error(root: &Path, mut error: ignore::Error) -> Error {
     let mut path = root.to_path_buf();
     loop {
