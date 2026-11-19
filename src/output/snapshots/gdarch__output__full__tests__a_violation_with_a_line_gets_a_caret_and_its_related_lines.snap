@@ -11,4 +11,4 @@ error[upward-node-access]: hud.gd reaches its parent
  ::: main.tscn:1:1
   |
 1 | [node name="Main"]
-  | ------------------ the parent
+  | ------------------ -> hud.gd (instances)

@@ -9,16 +9,17 @@ use annotate_snippets::renderer::{AnsiColor, Color, Effects, Style};
 use annotate_snippets::{AnnotationKind, Element, Group, Renderer, Snippet};
 
 use super::concise::{header, related_line};
+use super::note;
 use crate::model::{Level, Related, Violation};
 
 pub(super) fn write(
     out: &mut impl fmt::Write,
     violations: &[Violation],
-    sources: &BTreeMap<String, String>,
+    file_texts: &BTreeMap<String, String>,
 ) -> fmt::Result {
     let renderer = Renderer::styled();
     for violation in violations {
-        if let Some(group) = snippet(violation, sources) {
+        if let Some(group) = snippet(violation, file_texts) {
             writeln!(out, "{}\n", renderer.render(&[group]))?;
             continue;
         }
@@ -43,12 +44,12 @@ const fn level_style(level: Level) -> Style {
 
 /// The violation as a snippet with a caret at its line and column, and each
 /// related entry as a labeled line. `None` when the violation has no line or
-/// its line isn't in `sources`.
+/// its line isn't in `file_texts`.
 fn snippet<'a>(
     violation: &'a Violation,
-    sources: &'a BTreeMap<String, String>,
+    file_texts: &'a BTreeMap<String, String>,
 ) -> Option<Group<'a>> {
-    let source = sources.get(&violation.path)?;
+    let source = file_texts.get(&violation.path)?;
     let line = line_span(source, violation.line?)?;
     let at = caret(&source[line.clone()], violation.column.unwrap_or(1));
     let level = match violation.level {
@@ -65,27 +66,26 @@ fn snippet<'a>(
     let related = violation
         .related
         .iter()
-        .map(|related| related_element(related, sources));
+        .map(|related| related_element(related, file_texts));
     Some(group.elements(related))
 }
 
 /// A related entry as its labeled line, or as a note when its line isn't in
-/// `sources`.
-fn related_element<'a>(related: &'a Related, sources: &'a BTreeMap<String, String>) -> Element<'a> {
-    let span = sources
+/// `file_texts`.
+fn related_element<'a>(
+    related: &'a Related,
+    file_texts: &'a BTreeMap<String, String>,
+) -> Element<'a> {
+    let span = file_texts
         .get(&related.path)
         .and_then(|text| Some((text, line_span(text, related.line)?)));
     let Some((text, span)) = span else {
-        let note = format!("{}:{} {}", related.path, related.line, related.note);
-        return annotate_snippets::Level::NOTE.message(note).into();
+        let text = format!("{}:{} {}", related.path, related.line, note(related, ""));
+        return annotate_snippets::Level::NOTE.message(text).into();
     };
     Snippet::source(text.as_str())
         .path(related.path.as_str())
-        .annotation(
-            AnnotationKind::Context
-                .span(span)
-                .label(related.note.as_str()),
-        )
+        .annotation(AnnotationKind::Context.span(span).label(note(related, "")))
         .into()
 }
 
@@ -130,11 +130,11 @@ mod tests {
             related: vec![Related {
                 path: "main.tscn".to_string(),
                 line: 1,
-                to: None,
-                note: "the parent".to_string(),
+                to: Some("hud.gd".to_string()),
+                note: "instances".to_string(),
             }],
         };
-        let sources = BTreeMap::from([
+        let file_texts = BTreeMap::from([
             (
                 "hud.gd".to_string(),
                 "extends Node\n# é\tget_parent()\n".to_string(),
@@ -145,7 +145,7 @@ mod tests {
             ),
         ]);
         let mut out = String::new();
-        write(&mut out, &[violation], &sources).unwrap();
+        write(&mut out, &[violation], &file_texts).unwrap();
         insta::assert_snapshot!(anstream::adapter::strip_str(&out).to_string());
     }
 }

@@ -5,7 +5,8 @@ use std::fmt;
 
 use annotate_snippets::renderer::Style;
 
-use crate::model::{Level, Related, Violation};
+use super::note;
+use crate::model::{Related, Violation};
 
 pub(super) fn write(out: &mut impl fmt::Write, violations: &[Violation]) -> fmt::Result {
     for violation in violations {
@@ -28,10 +29,7 @@ pub(super) fn header(
     violation: &Violation,
     style: Style,
 ) -> fmt::Result {
-    let level = match violation.level {
-        Level::Error => "error",
-        Level::Warn => "warning",
-    };
+    let level = violation.level.label();
     write!(out, "{}", violation.path)?;
     if let Some(line) = violation.line {
         write!(out, ":{line}:{}", violation.column.unwrap_or(1))?;
@@ -47,7 +45,9 @@ pub(super) fn related_line(out: &mut impl fmt::Write, related: &Related) -> fmt:
     writeln!(
         out,
         "    {}:{} {}",
-        related.path, related.line, related.note
+        related.path,
+        related.line,
+        note(related, "")
     )
 }
 

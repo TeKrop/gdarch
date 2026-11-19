@@ -296,6 +296,16 @@ pub(crate) enum Level {
     Error,
 }
 
+impl Level {
+    /// The word the text formats print, and the GitHub annotation command.
+    pub(crate) const fn label(self) -> &'static str {
+        match self {
+            Self::Error => "error",
+            Self::Warn => "warning",
+        }
+    }
+}
+
 /// One place where a rule's check fails.
 #[derive(Debug, Default)]
 pub(crate) struct Violation {
@@ -331,17 +341,12 @@ impl Violation {
     }
 }
 
-/// The docs page of the rule `rule`, which lists its sources.
-// shortcut: the page doesn't exist until #51 generates the rule pages; keep this scheme there.
-pub(crate) fn docs_url(rule: &str) -> String {
-    format!("https://tekrop.github.io/gdarch/rules/{rule}.html")
-}
-
 #[derive(Debug)]
 pub(crate) struct Related {
     pub(crate) path: String,
     pub(crate) line: usize,
-    /// The file a related dependency points to.
+    /// The file a related dependency points to. Reporters print it before
+    /// `note`, which then holds only the mechanism.
     pub(crate) to: Option<String>,
     pub(crate) note: String,
 }

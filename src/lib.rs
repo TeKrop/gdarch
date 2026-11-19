@@ -1,7 +1,7 @@
 //! gdarch checks the architecture of a Godot 4.7+ project: dependency
 //! cycles, layers and node access, each rule backed by a published source.
 //! `main.rs` and the tests call the four functions below.
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
@@ -29,11 +29,7 @@ pub struct Outcome {
     pub summary: Summary,
     /// Config warnings. They never change the exit code.
     pub warnings: Vec<Warning>,
-    violations: Vec<model::Violation>,
-    /// The text of each file a violation's line points into.
-    sources: BTreeMap<String, String>,
-    /// The prefix `github` puts before project paths.
-    root_from_cwd: String,
+    report: output::Report,
 }
 
 impl Outcome {
@@ -61,15 +57,8 @@ struct Formatted<'a> {
 
 impl fmt::Display for Formatted<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Outcome {
-            summary,
-            violations,
-            sources,
-            root_from_cwd,
-            ..
-        } = self.outcome;
-        output::write(f, self.format, violations, sources, root_from_cwd)?;
-        write!(f, "{summary}")
+        output::write(f, self.format, &self.outcome.report)?;
+        write!(f, "{}", self.outcome.summary)
     }
 }
 
@@ -176,18 +165,18 @@ pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Ou
     Ok(Outcome {
         summary: summary(&project, &violations),
         warnings: config.unused_excludes(&used_excludes),
-        sources: sources(files, &violations),
-        root_from_cwd: discover::root_from_cwd(&root),
-        violations,
+        report: report(&root, files, violations),
     })
 }
 
-/// The text of each file in `files` that a violation with a line names, at
-/// that line or in its related entries. Only `full` reads it.
-fn sources(
+/// What the reporters need: `violations`, the paths from the cwd, and the
+/// text of each file in `files` that a violation with a line names, at that
+/// line or in its related entries.
+fn report(
+    root: &Path,
     files: Vec<model::SourceFile>,
-    violations: &[model::Violation],
-) -> BTreeMap<String, String> {
+    violations: Vec<model::Violation>,
+) -> output::Report {
     let named: BTreeSet<&str> = violations
         .iter()
         .filter(|violation| violation.line.is_some())
@@ -199,11 +188,16 @@ fn sources(
             std::iter::once(violation.path.as_str()).chain(related)
         })
         .collect();
-    files
+    let file_texts = files
         .into_iter()
         .filter(|file| named.contains(file.path.as_str()))
         .map(|file| (file.path, String::from_utf8_lossy(&file.bytes).into_owned()))
-        .collect()
+        .collect();
+    output::Report {
+        violations,
+        file_texts,
+        root_from_cwd: discover::root_from_cwd(root),
+    }
 }
 
 /// The violations `rules` find in `project`, each at its rule's level, in
