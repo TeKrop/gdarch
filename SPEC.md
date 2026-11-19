@@ -765,8 +765,8 @@ One Cargo package with two crates: a library (`src/lib.rs`) that does all the wo
 | `scene` | the `.tscn`, `.tres` and `.uid` reader |
 | `project` | the `project.godot` reader |
 | `graph` | cross-file resolution, dependencies, unresolved counts, tangles |
-| `config` | `gdarch.toml`, presets, merge order, config errors and warnings, writing `init`'s file |
-| `rules` | the `Rule` trait, `declare_rule!`, the registry, one file per built-in, `forbid.rs` |
+| `config` | `gdarch.toml`, the preset name and custom preset tables, config errors and warnings, writing `init`'s file |
+| `rules` | the `Rule` trait, `declare_rule!`, the registry, which merges preset levels and settings, one file per built-in, `forbid.rs` |
 | `suppress` | inline allows and per-rule `exclude` |
 | `baseline` | reading, matching and writing the baseline |
 | `output` | the `Format` enum and one module per format |
