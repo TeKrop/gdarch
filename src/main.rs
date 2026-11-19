@@ -4,7 +4,7 @@ use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
 
 #[derive(Parser)]
 #[command(version, arg_required_else_help = true)]
@@ -22,6 +22,9 @@ enum Command {
         /// The config file to use instead of `gdarch.toml`.
         #[arg(long)]
         config: Option<PathBuf>,
+        /// How to write the violations.
+        #[arg(long, value_enum, default_value_t = Format::Concise)]
+        format: Format,
     },
     /// Write a starter `gdarch.toml` next to `project.godot`.
     Init {
@@ -31,13 +34,34 @@ enum Command {
     },
 }
 
+/// The `--format` values. The library's `Format` stays free of clap.
+#[derive(Clone, Copy, ValueEnum)]
+enum Format {
+    /// One line per violation.
+    Concise,
+    /// Snippets with carets, and every dependency inside a tangle.
+    Full,
+    /// GitHub Actions annotations.
+    Github,
+}
+
+impl From<Format> for gdarch::Format {
+    fn from(format: Format) -> Self {
+        match format {
+            Format::Concise => Self::Concise,
+            Format::Full => Self::Full,
+            Format::Github => Self::Github,
+        }
+    }
+}
+
 /// Prints the warnings and the outcome, and fails if any violation is an error.
-fn report(outcome: &gdarch::Outcome) -> ExitCode {
+fn report(outcome: &gdarch::Outcome, format: gdarch::Format) -> ExitCode {
     for warning in &outcome.warnings {
         let _ = writeln!(io::stderr(), "warning: {warning}");
     }
-    // A closed stdout leaves nothing to write to.
-    let _ = writeln!(io::stdout(), "{outcome}");
+    // A closed stdout leaves nothing to write to. anstream drops color off a terminal.
+    let _ = writeln!(anstream::stdout(), "{}", outcome.display(format));
     if outcome.summary.errors > 0 {
         ExitCode::FAILURE
     } else {
@@ -47,10 +71,14 @@ fn report(outcome: &gdarch::Outcome) -> ExitCode {
 
 fn main() -> ExitCode {
     match Cli::parse().command {
-        Command::Check { paths, config } => {
+        Command::Check {
+            paths,
+            config,
+            format,
+        } => {
             let root = paths.first().cloned().unwrap_or_else(|| PathBuf::from("."));
             match gdarch::check(&root, config.as_deref(), &paths) {
-                Ok(outcome) => report(&outcome),
+                Ok(outcome) => report(&outcome, format.into()),
                 Err(error) => fail(&error),
             }
         }

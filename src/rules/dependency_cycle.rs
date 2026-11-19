@@ -78,7 +78,7 @@ fn violation(members: &[String], dependencies: &[Dependency]) -> Violation {
                 path: d.from.clone(),
                 line: d.line,
                 to: Some(d.to.clone()),
-                note: format!("-> {} ({})", d.to, d.mechanism.as_str()),
+                note: d.mechanism.as_str().to_string(),
             })
             .collect(),
         ..Violation::default()

@@ -14,6 +14,8 @@ keywords = ["godot", "gdscript", "linter", "architecture"]
 categories = ["command-line-utilities", "development-tools"]
 
 [dependencies]
+annotate-snippets = "0.12"
+anstream = "1"
 clap = { version = "4.6.7", features = ["derive"] }
 gdsyntax = "=0.1.5"
 ignore = "0.4.34"

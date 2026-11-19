@@ -1,0 +1,14 @@
+---
+source: src/output/full.rs
+expression: "anstream::adapter::strip_str(&out).to_string()"
+---
+error[upward-node-access]: hud.gd reaches its parent
+ --> hud.gd:2:5
+  |
+2 | # é    get_parent()
+  |        ^
+  |
+ ::: main.tscn:1:1
+  |
+1 | [node name="Main"]
+  | ------------------ -> hud.gd (instances)
