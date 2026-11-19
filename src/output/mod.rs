@@ -54,26 +54,24 @@ pub(crate) fn summary_lines(
     elapsed: Duration,
 ) -> fmt::Result {
     write!(out, "Checked {}", counted(summary.files, "file"))?;
-    let kinds: Vec<String> = [
+    let kinds = [
         (summary.gd, "gd"),
         (summary.tscn, "tscn"),
         (summary.tres, "tres"),
-    ]
-    .into_iter()
-    .filter(|(count, _)| *count > 0)
-    .map(|(count, kind)| format!("{count} {kind}"))
-    .collect();
+    ];
+    let kinds: Vec<String> = nonzero(kinds)
+        .map(|(count, kind)| format!("{count} {kind}"))
+        .collect();
     if !kinds.is_empty() {
         write!(out, " ({})", kinds.join(", "))?;
     }
     write!(out, " in {}", seconds(elapsed))?;
-    for (count, word) in [
+    let partial = [
         (summary.unparsed, "unparsed"),
         (summary.unresolved, "unresolved"),
-    ] {
-        if count > 0 {
-            write!(out, ", {count} {word}")?;
-        }
+    ];
+    for (count, word) in nonzero(partial) {
+        write!(out, ", {count} {word}")?;
     }
     writeln!(out)?;
     found_line(out, summary)
