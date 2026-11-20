@@ -91,13 +91,18 @@ struct Stale {
     count: usize,
 }
 
-/// A config problem that doesn't change the exit code.
+/// A config problem or a focus path that is no project file. Neither
+/// changes the exit code.
 #[derive(Serialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 struct JsonWarning<'a> {
     path: String,
-    line: usize,
-    column: usize,
+    /// 1-based. Left out for a focus path.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    line: Option<usize>,
+    /// 1-based. Left out for a focus path.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    column: Option<usize>,
     message: &'a str,
 }
 
@@ -170,12 +175,12 @@ fn related(related: &Related) -> JsonRelated<'_> {
     }
 }
 
-/// The record of a config warning, its path as given or found.
+/// The record of a warning, its path as given or found.
 fn warning(warning: &Warning) -> JsonWarning<'_> {
     JsonWarning {
         path: warning.path.display().to_string(),
-        line: warning.line,
-        column: warning.column,
+        line: warning.position.map(|position| position.line),
+        column: warning.position.map(|position| position.column),
         message: &warning.message,
     }
 }

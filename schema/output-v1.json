@@ -174,16 +174,24 @@
       ]
     },
     "JsonWarning": {
-      "description": "A config problem that doesn't change the exit code.",
+      "description": "A config problem or a focus path that is no project file. Neither\nchanges the exit code.",
       "type": "object",
       "properties": {
         "column": {
-          "type": "integer",
+          "description": "1-based. Left out for a focus path.",
+          "type": [
+            "integer",
+            "null"
+          ],
           "format": "uint",
           "minimum": 0
         },
         "line": {
-          "type": "integer",
+          "description": "1-based. Left out for a focus path.",
+          "type": [
+            "integer",
+            "null"
+          ],
           "format": "uint",
           "minimum": 0
         },
@@ -196,8 +204,6 @@
       },
       "required": [
         "path",
-        "line",
-        "column",
         "message"
       ]
     },

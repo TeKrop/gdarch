@@ -21,7 +21,7 @@ mod scene;
 mod script;
 mod text;
 
-pub use model::{Error, PathProblem, Summary, Warning};
+pub use model::{Error, PathProblem, Position, Summary, Warning};
 pub use output::{Format, SCHEMA_VERSION, error_line, status_line, warning_line};
 
 /// What a run found. Its `Display` is the `concise` format, and
@@ -30,7 +30,8 @@ pub use output::{Format, SCHEMA_VERSION, error_line, status_line, warning_line};
 pub struct Outcome {
     /// The counts the summary prints, which also set the exit code.
     pub summary: Summary,
-    /// Config warnings. They never change the exit code.
+    /// Config warnings, then one per focus path that is no project file.
+    /// They never change the exit code.
     pub warnings: Vec<Warning>,
     report: output::Report,
     /// When `check` began. The summary prints the time since then.
@@ -98,8 +99,11 @@ pub enum BaselineUpdate {
 /// [`Error::Io`] when the config or a project file can't be read.
 pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Outcome, Error> {
     let started = Instant::now();
-    // shortcut: focus only locates the project, until #52 reports only what touches it.
     let root = discover::find_root(root, focus)?;
+    let focus_paths: Vec<String> = focus
+        .iter()
+        .map(|path| discover::project_path(&root, path))
+        .collect::<Result<_, _>>()?;
     let config = config::load(&root, config)?;
     let rules = rules::registry(&config)?;
     let settings = project::extract(&discover::project_godot(&root)?);
@@ -107,6 +111,27 @@ pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Ou
         files,
         used_excludes,
     } = discover::discover(&root, config.exclude())?;
+    let (project, files) = build_project(files, &settings);
+    let mut violations = violations(&rules, &project);
+    // shortcut: only violations follow the focus. Stale entries, unused allows and
+    // unused per-rule excludes must too (§7.8, §11) once the baseline and allows land.
+    violations.retain(|violation| violation.touches(&focus_paths));
+    let mut warnings = config.unused_excludes(&used_excludes);
+    warnings.extend(not_project_files(&project, focus, &focus_paths));
+    Ok(Outcome {
+        summary: summary(&project, &violations),
+        warnings,
+        report: report(&root, files, violations),
+        started,
+    })
+}
+
+/// The project graph built from every file in `files`, and the files that
+/// are vertices, which are all but the `.uid` files.
+fn build_project(
+    files: Vec<model::SourceFile>,
+    settings: &model::ProjectSettings,
+) -> (model::Project, Vec<model::SourceFile>) {
     let scripts: Vec<model::ScriptFacts> = files
         .par_iter()
         .filter(|file| file.kind == model::FileKind::Script)
@@ -130,15 +155,35 @@ pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Ou
         &scripts,
         &scenes,
         &uid_files,
-        &settings,
+        settings,
     );
-    let violations = violations(&rules, &project);
-    Ok(Outcome {
-        summary: summary(&project, &violations),
-        warnings: config.unused_excludes(&used_excludes),
-        report: report(&root, files, violations),
-        started,
-    })
+    (project, files)
+}
+
+/// One warning per focus path, as given in `focus`, that holds no file of
+/// `project`. `focus_paths` are the same paths as project paths.
+fn not_project_files(
+    project: &model::Project,
+    focus: &[PathBuf],
+    focus_paths: &[String],
+) -> Vec<Warning> {
+    focus
+        .iter()
+        .zip(focus_paths)
+        .filter(|(_, focus_path)| !holds_a_file(project, focus_path))
+        .map(|(path, _)| Warning {
+            path: path.clone(),
+            position: None,
+            message: "is not a project file".to_string(),
+        })
+        .collect()
+}
+
+/// Whether the project path `focus_path` is a file of `project` or a folder
+/// holding one. The root always is, even in a project with no files.
+fn holds_a_file(project: &model::Project, focus_path: &str) -> bool {
+    let mut files = project.files.iter();
+    focus_path.is_empty() || files.any(|file| model::is_inside(file, focus_path))
 }
 
 /// What the reporters need: `violations`, the paths from the cwd, and the

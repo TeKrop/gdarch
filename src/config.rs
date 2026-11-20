@@ -13,7 +13,7 @@ use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use serde::Deserialize;
 use toml::Spanned;
 
-use crate::model::{Error, Level, Warning};
+use crate::model::{Error, Level, Position, Warning};
 
 const FILE_NAME: &str = "gdarch.toml";
 
@@ -142,8 +142,7 @@ impl Config {
                 let (line, column) = self.file.position(&entry.span());
                 Warning {
                     path: self.file.path.clone(),
-                    line,
-                    column,
+                    position: Some(Position { line, column }),
                     message: format!("exclude entry `{}` removes no file", entry.get_ref()),
                 }
             })

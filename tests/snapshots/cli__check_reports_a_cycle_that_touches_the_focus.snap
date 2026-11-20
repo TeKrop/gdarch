@@ -1,0 +1,20 @@
+---
+source: tests/cli.rs
+assertion_line: 57
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/dependency-cycle/hud.gd
+---
+success: false
+exit_code: 1
+----- stdout -----
+events.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies
+    events.gd:2 -> hud.gd (preload)
+    hud.gd:4 -> events.gd (autoload)
+
+Checked 21 files (18 gd, 3 tscn) in [TIME]
+Found 1 error
+
+----- stderr -----
