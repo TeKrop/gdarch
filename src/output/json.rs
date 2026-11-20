@@ -49,7 +49,7 @@ struct JsonViolation<'a> {
     keys: Vec<Key<'a>>,
     baselined: bool,
     /// A tangle's member files, sorted. Left out for any other violation.
-    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    #[serde(default, skip_serializing_if = "<[_]>::is_empty")]
     members: &'a [String],
     related: Vec<JsonRelated<'a>>,
 }
@@ -125,6 +125,7 @@ pub(super) fn write(outcome: &Outcome, out: &mut impl fmt::Write) -> fmt::Result
         warnings: outcome.warnings.iter().map(warning).collect(),
         parse_warnings: Vec::new(),
     };
+    // The document holds no map, so serde_json can't fail and has nothing to lose here.
     let text = serde_json::to_string_pretty(&document).map_err(|_| fmt::Error)?;
     writeln!(out, "{text}")
 }
@@ -181,13 +182,13 @@ fn warning(warning: &Warning) -> JsonWarning<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-
-    #[test]
-    #[expect(
+    #![expect(
         clippy::disallowed_methods,
         reason = "the test reads and writes its schema file"
     )]
+    use super::*;
+
+    #[test]
     fn the_committed_schema_matches_the_document_types() {
         let schema = schemars::schema_for!(Document<'static>);
         let schema = format!("{}\n", serde_json::to_string_pretty(&schema).unwrap());
