@@ -723,11 +723,12 @@ The palette uses only the 16 basic ANSI colors, bold and dim. `src/output/style.
                "unparsed": 1, "unresolved": 7 },
   "violations": [
     { "rule": "…", "level": "error", "path": "…", "line": 12, "column": 5,
-      "message": "…", "docs_url": "…", "key": "…", "baselined": false,
-      "related": [ { "path": "…", "line": 3, "note": "…" } ] }
+      "message": "…", "docs_url": "…", "keys": [ { "path": "…", "key": "…" } ], "baselined": false,
+      "related": [ { "path": "…", "line": 3, "target": "…", "mechanism": "preload" },
+                   { "path": "…", "line": 3, "note": "…" } ] }
   ],
   "stale": [ { "rule": "…", "path": "…", "key": "…", "count": 2 } ],
-  "warnings": [ { "path": "…", "message": "…" } ],
+  "warnings": [ { "path": "…", "line": 2, "column": 12, "message": "…" } ],
   "parse_warnings": [ { "path": "…", "line": 3, "column": 1, "message": "…" } ]
 }
 ```
@@ -738,8 +739,11 @@ The palette uses only the 16 basic ANSI colors, bold and dim. `src/output/style.
 - `docs_url` is the rule's page, which lists its sources. Sources aren't copied into the record.
 - `json` keeps baselined violations, marked `baselined: true`.
 - Tangle violations also carry `members`, the sorted member paths, and every inner dependency in `related` with file, line, target and mechanism.
+- `keys` lists the baseline entries the violation needs (9.2), each a `path` and a `key`. Most rules give one, a tangle one per inner file pair.
+- A `related` entry for a dependency has `target` and `mechanism`, any other entry a `note`.
 - The fingerprint is rule, path and key, all readable. There is no hash.
-- Violations are sorted by path, line, column, rule ID, then message. Enum strings are snake_case.
+- Violations are sorted by path, line, column, rule ID, then message. Enum strings are snake_case. Mechanisms are names, like rule IDs, so they keep the kebab-case of section 4 (`class-ref`).
+- `warnings` holds the config warnings, which stderr prints too. `path` is the config file as given or found.
 - Adding a field keeps `schema_version`. Removing a field, renaming one or changing its meaning bumps it.
 - A committed `schemars` JSON Schema (`output-v1.json`) describes the document, and a test checks it.
 
@@ -860,7 +864,7 @@ Only three modules touch the filesystem: `discover` (the walk and reading each f
 
 ### 13.2 Dependencies named by the decisions
 
-gdsyntax (exact pin), clap, rayon, fancy-regex, annotate-snippets, anstream, serde, serde_json, toml, schemars, and `ignore` for the walk and gitignore patterns. Dev-dependencies: `insta` (features `json`, `redactions`) and `insta-cmd`. Licenses must pass `deny.toml` (13.6).
+gdsyntax (exact pin), clap, rayon, fancy-regex, annotate-snippets, anstream, serde, serde_json, toml, schemars, and `ignore` for the walk and gitignore patterns. Dev-dependencies: `insta` (features `json`, `redactions`), `insta-cmd`, and `jsonschema` without default features, which validates the `json` snapshots against `output-v1.json`. Licenses must pass `deny.toml` (13.6).
 
 ### 13.3 Lints
 

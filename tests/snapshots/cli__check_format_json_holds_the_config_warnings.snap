@@ -1,0 +1,59 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/minimal
+    - "--config"
+    - tests/fixtures/config/exclude.toml
+    - "--format"
+    - json
+---
+success: true
+exit_code: 0
+----- stdout -----
+{
+  "tool": "gdarch",
+  "version": "[VERSION]",
+  "schema_version": 1,
+  "summary": {
+    "errors": 0,
+    "warnings": 0,
+    "baselined": 0,
+    "files": 0,
+    "gd": 0,
+    "tscn": 0,
+    "tres": 0,
+    "unparsed": 0,
+    "unresolved": 0
+  },
+  "violations": [],
+  "stale": [],
+  "warnings": [
+    {
+      "path": "tests/fixtures/config/exclude.toml",
+      "line": 2,
+      "column": 12,
+      "message": "exclude entry `game/` removes no file"
+    },
+    {
+      "path": "tests/fixtures/config/exclude.toml",
+      "line": 2,
+      "column": 21,
+      "message": "exclude entry `same/a.gd` removes no file"
+    },
+    {
+      "path": "tests/fixtures/config/exclude.toml",
+      "line": 2,
+      "column": 34,
+      "message": "exclude entry `nothing/` removes no file"
+    }
+  ],
+  "parse_warnings": []
+}
+
+----- stderr -----
+warning: tests/fixtures/config/exclude.toml:2:12: exclude entry `game/` removes no file
+warning: tests/fixtures/config/exclude.toml:2:21: exclude entry `same/a.gd` removes no file
+warning: tests/fixtures/config/exclude.toml:2:34: exclude entry `nothing/` removes no file

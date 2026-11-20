@@ -3,6 +3,7 @@
 mod concise;
 mod full;
 mod github;
+mod json;
 mod style;
 
 use std::collections::BTreeMap;
@@ -10,9 +11,11 @@ use std::fmt;
 use std::time::Duration;
 
 use annotate_snippets::renderer::Style;
+pub use json::SCHEMA_VERSION;
 use style::{CAUTION, DIM, VERB, paint};
 pub use style::{error_line, status_line, warning_line};
 
+use crate::Outcome;
 use crate::model::{Level, Related, Summary, Violation};
 
 /// How `check` writes its outcome.
@@ -26,6 +29,8 @@ pub enum Format {
     Full,
     /// GitHub Actions annotations.
     Github,
+    /// One versioned document, with baselined violations kept.
+    Json,
 }
 
 /// What the reporters read from a run.
@@ -40,28 +45,30 @@ pub(crate) struct Report {
     pub(crate) root_from_cwd: String,
 }
 
-/// Writes `report`'s violations in `format`.
-pub(crate) fn write(out: &mut impl fmt::Write, format: Format, report: &Report) -> fmt::Result {
+/// Writes `outcome` in `format`: the violations, then the two summary lines
+/// with the time since `check` began, or for `json` one document.
+pub(crate) fn write(outcome: &Outcome, format: Format, out: &mut impl fmt::Write) -> fmt::Result {
+    let report = &outcome.report;
+    let mut violations = String::new();
     match format {
-        Format::Concise => concise::write(out, &report.violations),
-        Format::Full => full::write(out, &report.violations, &report.file_texts),
-        Format::Github => github::write(out, &report.violations, &report.root_from_cwd),
+        Format::Json => return json::write(outcome, out),
+        Format::Concise => concise::write(&mut violations, &report.violations),
+        Format::Full => full::write(&mut violations, &report.violations, &report.file_texts),
+        Format::Github => github::write(&mut violations, &report.violations, &report.root_from_cwd),
+    }?;
+    // `full` ends a snippet with a blank line, and the summary needs exactly one.
+    let violations = violations.trim_end_matches('\n');
+    if !violations.is_empty() {
+        writeln!(out, "{violations}")?;
     }
-}
-
-/// The two summary lines in `format`. `github` keeps them plain even when
-/// color is forced, since a CI log shows them as is.
-pub(crate) fn write_summary(
-    out: &mut impl fmt::Write,
-    format: Format,
-    summary: &Summary,
-    elapsed: Duration,
-) -> fmt::Result {
+    writeln!(out)?;
     let mut lines = String::new();
-    summary_lines(&mut lines, summary, elapsed)?;
-    match format {
-        Format::Github => write!(out, "{}", anstream::adapter::strip_str(&lines)),
-        Format::Concise | Format::Full => write!(out, "{lines}"),
+    summary_lines(&mut lines, &outcome.summary, outcome.started.elapsed())?;
+    // `github` keeps the summary plain even when color is forced, since a CI log shows it as is.
+    if format == Format::Github {
+        write!(out, "{}", anstream::adapter::strip_str(&lines))
+    } else {
+        write!(out, "{lines}")
     }
 }
 

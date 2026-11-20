@@ -1,0 +1,19 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - "--schema-version"
+    - check
+---
+success: false
+exit_code: 2
+----- stdout -----
+
+----- stderr -----
+error: the subcommand 'check' cannot be used with '--schema-version'
+
+Usage: gdarch [OPTIONS]
+       gdarch <COMMAND>
+
+For more information, try '--help'.

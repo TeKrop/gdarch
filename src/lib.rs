@@ -22,7 +22,7 @@ mod script;
 mod text;
 
 pub use model::{Error, PathProblem, Summary, Warning};
-pub use output::{Format, error_line, status_line, warning_line};
+pub use output::{Format, SCHEMA_VERSION, error_line, status_line, warning_line};
 
 /// What a run found. Its `Display` is the `concise` format, and
 /// [`Outcome::display`] picks another. Both may hold ANSI styles.
@@ -64,16 +64,7 @@ struct Formatted<'a> {
 
 impl fmt::Display for Formatted<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let mut violations = String::new();
-        output::write(&mut violations, self.format, &self.outcome.report)?;
-        // `full` ends a snippet with a blank line, and the summary needs exactly one.
-        let violations = violations.trim_end_matches('\n');
-        if !violations.is_empty() {
-            writeln!(f, "{violations}")?;
-        }
-        writeln!(f)?;
-        let elapsed = self.outcome.started.elapsed();
-        output::write_summary(f, self.format, &self.outcome.summary, elapsed)
+        output::write(self.outcome, self.format, f)
     }
 }
 

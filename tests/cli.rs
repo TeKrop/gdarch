@@ -6,10 +6,15 @@ use std::process::Command;
 
 use insta_cmd::{assert_cmd_snapshot, get_cargo_bin};
 
-/// `assert_cmd_snapshot!` with the run time in the summary masked.
+/// The insta filter that masks gdarch's version in the `json` document, so a
+/// release doesn't rewrite every snapshot.
+const VERSION: (&str, &str) = (r#""version": "[^"]+""#, r#""version": "[VERSION]""#);
+
+/// `assert_cmd_snapshot!` with the run time in the summary and the version
+/// in the `json` document masked.
 macro_rules! assert_check_snapshot {
     ($cmd:expr) => {
-        insta::with_settings!({ filters => vec![common::TIME] }, {
+        insta::with_settings!({ filters => vec![common::TIME, VERSION] }, {
             assert_cmd_snapshot!($cmd);
         })
     };
@@ -177,4 +182,68 @@ fn check_format_github_climbs_out_of_a_subfolder_cwd() {
             ))
             .args(["check", "--format", "github"])
     );
+}
+
+/// `gdarch check <args> --format json`, after checking that its document
+/// matches the committed output schema.
+fn check_json(args: &[&str]) -> Command {
+    let mut cmd = gdarch();
+    cmd.arg("check").args(args).args(["--format", "json"]);
+    let output = cmd.output().unwrap();
+    let document: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let schema = include_str!("../schema/output-v1.json");
+    let validator = jsonschema::validator_for(&serde_json::from_str(schema).unwrap()).unwrap();
+    let errors: Vec<String> = validator
+        .iter_errors(&document)
+        .map(|error| error.to_string())
+        .collect();
+    assert!(errors.is_empty(), "{errors:#?}\n{document:#}");
+    cmd
+}
+
+#[test]
+fn check_format_json_lists_a_tangle_with_its_members_and_dependencies() {
+    assert_check_snapshot!(check_json(&["tests/fixtures/dependency-cycle"]));
+}
+
+#[test]
+fn check_format_json_holds_the_config_warnings() {
+    assert_check_snapshot!(check_json(&[
+        "tests/fixtures/minimal",
+        "--config",
+        "tests/fixtures/config/exclude.toml"
+    ]));
+}
+
+#[test]
+fn check_format_json_counts_each_file_kind() {
+    assert_check_snapshot!(check_json(&["tests/fixtures/facts"]));
+}
+
+#[test]
+fn check_format_json_is_the_same_bytes_on_every_run() {
+    for fixture in ["minimal", "facts", "dependency-cycle", "configured"] {
+        let path = format!("tests/fixtures/{fixture}");
+        let run = || {
+            gdarch()
+                .args(["check", &path, "--format", "json"])
+                .output()
+                .unwrap()
+        };
+        let first = run();
+        assert!(!first.stdout.is_empty(), "{fixture} printed nothing");
+        for _ in 0..4 {
+            assert_eq!(run().stdout, first.stdout, "{fixture} changed between runs");
+        }
+    }
+}
+
+#[test]
+fn schema_version_prints_the_output_schema_version() {
+    assert_cmd_snapshot!(gdarch().arg("--schema-version"));
+}
+
+#[test]
+fn schema_version_refuses_a_command() {
+    assert_cmd_snapshot!(gdarch().args(["--schema-version", "check"]));
 }

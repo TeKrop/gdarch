@@ -1,0 +1,78 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/facts
+    - "--format"
+    - json
+---
+success: false
+exit_code: 1
+----- stdout -----
+{
+  "tool": "gdarch",
+  "version": "[VERSION]",
+  "schema_version": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "baselined": 0,
+    "files": 4,
+    "gd": 2,
+    "tscn": 1,
+    "tres": 1,
+    "unparsed": 0,
+    "unresolved": 0
+  },
+  "violations": [
+    {
+      "rule": "dependency-cycle",
+      "level": "error",
+      "path": "level.tscn",
+      "message": "2 files depend on each other through 2 dependencies",
+      "docs_url": "https://tekrop.github.io/gdarch/rules/dependency-cycle.html",
+      "keys": [
+        {
+          "path": "level.tscn",
+          "key": "stats.tres"
+        },
+        {
+          "path": "stats.tres",
+          "key": "level.tscn"
+        }
+      ],
+      "baselined": false,
+      "members": [
+        "level.tscn",
+        "stats.tres"
+      ],
+      "related": [
+        {
+          "path": "level.tscn",
+          "line": 19,
+          "target": "stats.tres",
+          "mechanism": "resource-ref"
+        },
+        {
+          "path": "level.tscn",
+          "line": 33,
+          "target": "stats.tres",
+          "mechanism": "resource-ref"
+        },
+        {
+          "path": "stats.tres",
+          "line": 8,
+          "target": "level.tscn",
+          "mechanism": "resource-ref"
+        }
+      ]
+    }
+  ],
+  "stale": [],
+  "warnings": [],
+  "parse_warnings": []
+}
+
+----- stderr -----

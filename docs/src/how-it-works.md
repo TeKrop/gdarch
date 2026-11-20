@@ -780,6 +780,5 @@ The spec plans these, and this page will describe them once they exist:
 - The other 22 built-in rules, and project rules.
 - Suppressions and per-rule exclusions.
 - The baseline (#66).
-- The `full`, `json` and `github` output formats (#49).
 - Reporting only violations that touch the focus paths (#52). Today, focus
   paths only locate the project.
