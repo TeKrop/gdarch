@@ -35,6 +35,11 @@ pub(super) fn paint(style: Style, text: impl fmt::Display) -> String {
     format!("{style}{text}{style:#}")
 }
 
+/// A `:` in [`COLON`]'s style.
+pub(super) fn colon() -> String {
+    paint(COLON, ":")
+}
+
 /// `error: {error}` for stderr, with `error:` in bold bright red.
 pub fn error_line(error: &Error) -> String {
     prefixed(Level::Error, error)

@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt;
 
 use super::note;
-use super::style::{self, COLON, DIM, PATH, paint};
+use super::style::{self, DIM, PATH, paint};
 use crate::model::{Related, Violation};
 
 pub(super) fn write(out: &mut impl fmt::Write, violations: &[Violation]) -> fmt::Result {
@@ -24,7 +24,7 @@ pub(super) fn write(out: &mut impl fmt::Write, violations: &[Violation]) -> fmt:
 /// The violation's first line, `path:line:col: error[rule-id] message`: the
 /// path bold, the colons cyan, and `error[rule-id]` in the level's style.
 pub(super) fn header(out: &mut impl fmt::Write, violation: &Violation) -> fmt::Result {
-    let colon = paint(COLON, ":");
+    let colon = style::colon();
     write!(out, "{}", paint(PATH, &violation.path))?;
     if let Some(line) = violation.line {
         let column = violation.column.unwrap_or(1);
@@ -40,7 +40,7 @@ pub(super) fn header(out: &mut impl fmt::Write, violation: &Violation) -> fmt::R
 
 /// `    path:line -> target (kind)`, with the arrow and the kind dimmed.
 pub(super) fn related_line(out: &mut impl fmt::Write, related: &Related) -> fmt::Result {
-    let colon = paint(COLON, ":");
+    let colon = style::colon();
     let note = note(related, "", DIM);
     writeln!(out, "    {}{colon}{} {note}", related.path, related.line)
 }
