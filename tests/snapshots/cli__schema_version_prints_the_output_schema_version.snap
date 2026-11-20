@@ -1,0 +1,13 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - "--schema-version"
+---
+success: true
+exit_code: 0
+----- stdout -----
+1
+
+----- stderr -----

@@ -1,0 +1,198 @@
+//! `json`: one pretty-printed document that tools can build on, described by
+//! `schema/output-v1.json`. It holds no run time, so a run prints the same
+//! bytes every time.
+use std::fmt;
+
+use serde::Serialize;
+
+use super::{Report, docs_url};
+use crate::model::{Level, Related, Summary, Violation, Warning};
+
+/// The version of the document's shape. Adding a field keeps it; removing,
+/// renaming or changing the meaning of one bumps it.
+pub const SCHEMA_VERSION: u32 = 1;
+
+/// The whole document.
+#[derive(Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema), schemars(title = "gdarch output"))]
+struct Document<'a> {
+    tool: &'static str,
+    version: &'static str,
+    schema_version: u32,
+    summary: &'a Summary,
+    violations: Vec<JsonViolation<'a>>,
+    // shortcut: always empty until the baseline lands (#66).
+    stale: Vec<Stale>,
+    warnings: Vec<JsonWarning<'a>>,
+    // shortcut: always empty until unparsed files are reported.
+    parse_warnings: Vec<ParseWarning>,
+}
+
+/// One violation, baselined ones included.
+#[derive(Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+struct JsonViolation<'a> {
+    rule: &'a str,
+    level: Level,
+    path: &'a str,
+    /// 1-based. Left out when the violation has no line.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    line: Option<usize>,
+    /// 1-based. Left out when the violation has no column.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    column: Option<usize>,
+    message: &'a str,
+    /// The rule's page, which lists its sources.
+    docs_url: String,
+    /// The baseline entries the violation needs.
+    keys: Vec<Key<'a>>,
+    baselined: bool,
+    /// A tangle's member files, sorted. Left out for any other violation.
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    members: &'a [String],
+    related: Vec<JsonRelated<'a>>,
+}
+
+/// A baseline entry's place: the file and the rule's stable key in it.
+#[derive(Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+struct Key<'a> {
+    path: &'a str,
+    key: &'a str,
+}
+
+/// Another place a violation points to. A dependency has a `target` and a
+/// `mechanism`; any other entry has a `note`.
+#[derive(Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+struct JsonRelated<'a> {
+    path: &'a str,
+    line: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    target: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mechanism: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    note: Option<&'a str>,
+}
+
+/// A baseline entry that matches nothing, or allows more than the run found.
+#[derive(Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+struct Stale {
+    rule: String,
+    path: String,
+    key: String,
+    count: usize,
+}
+
+/// A config problem that doesn't change the exit code.
+#[derive(Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+struct JsonWarning<'a> {
+    path: String,
+    line: usize,
+    column: usize,
+    message: &'a str,
+}
+
+/// A file that failed to parse, at the place the parser stopped.
+#[derive(Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+struct ParseWarning {
+    path: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    line: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    column: Option<usize>,
+    message: String,
+}
+
+/// Writes the document for `report`, `summary` and `warnings`.
+pub(super) fn write(
+    out: &mut impl fmt::Write,
+    report: &Report,
+    summary: &Summary,
+    warnings: &[Warning],
+) -> fmt::Result {
+    let document = Document {
+        tool: env!("CARGO_PKG_NAME"),
+        version: env!("CARGO_PKG_VERSION"),
+        schema_version: SCHEMA_VERSION,
+        summary,
+        violations: report.violations.iter().map(violation).collect(),
+        stale: Vec::new(),
+        warnings: warnings.iter().map(warning).collect(),
+        parse_warnings: Vec::new(),
+    };
+    let text = serde_json::to_string_pretty(&document).map_err(|_| fmt::Error)?;
+    writeln!(out, "{text}")
+}
+
+fn violation(violation: &Violation) -> JsonViolation<'_> {
+    JsonViolation {
+        rule: violation.rule,
+        level: violation.level,
+        path: &violation.path,
+        line: violation.line,
+        column: violation.column,
+        message: &violation.message,
+        docs_url: docs_url(violation.rule),
+        keys: violation.key.iter().map(key).collect(),
+        // shortcut: nothing is baselined until the baseline lands (#66).
+        baselined: false,
+        members: &violation.members,
+        related: violation.related.iter().map(related).collect(),
+    }
+}
+
+fn key((path, key): &(String, String)) -> Key<'_> {
+    Key { path, key }
+}
+
+/// A dependency entry's `to` becomes `target`, and its note the mechanism.
+fn related(related: &Related) -> JsonRelated<'_> {
+    let note = related.note.as_str();
+    let (mechanism, note) = match related.to {
+        Some(_) => (Some(note), None),
+        None => (None, Some(note)),
+    };
+    JsonRelated {
+        path: &related.path,
+        line: related.line,
+        target: related.to.as_deref(),
+        mechanism,
+        note,
+    }
+}
+
+fn warning(warning: &Warning) -> JsonWarning<'_> {
+    JsonWarning {
+        path: warning.path.display().to_string(),
+        line: warning.line,
+        column: warning.column,
+        message: &warning.message,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the test reads and writes its schema file"
+    )]
+    fn the_committed_schema_matches_the_document_types() {
+        let schema = schemars::schema_for!(Document<'static>);
+        let schema = format!("{}\n", serde_json::to_string_pretty(&schema).unwrap());
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/schema/output-v1.json");
+        if std::env::var_os("GDARCH_UPDATE_DOCS").is_some() {
+            std::fs::write(path, schema).unwrap();
+        } else {
+            let committed = std::fs::read_to_string(path).unwrap_or_default();
+            assert_eq!(committed, schema, "run `just generate` to rewrite {path}");
+        }
+    }
+}

@@ -289,7 +289,13 @@ pub(crate) struct Project {
     pub(crate) tangles: Vec<Vec<String>>,
 }
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename_all = "snake_case")
+)]
 pub(crate) enum Level {
     Warn,
     #[default]
@@ -319,7 +325,6 @@ pub(crate) struct Violation {
     /// The baseline entries this violation needs, each a `(path, key)` pair
     /// (SPEC.md §9.2). Most rules set one at `path`. A tangle sets one per
     /// inner file pair, from-file and to-file.
-    #[expect(dead_code, reason = "the baseline reads keys (#66)")]
     pub(crate) key: Vec<(String, String)>,
     /// A tangle's member files, sorted. Empty for any other violation.
     pub(crate) members: Vec<String>,
@@ -351,8 +356,10 @@ pub(crate) struct Related {
     pub(crate) note: String,
 }
 
-/// The counts the two summary lines of the text output print.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+/// The counts the two summary lines of the text output print, and the
+/// `summary` of the `json` document.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[non_exhaustive]
 pub struct Summary {
     /// Reported violations at `error` level.

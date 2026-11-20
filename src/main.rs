@@ -9,8 +9,11 @@ use clap::{Parser, Subcommand, ValueEnum};
 #[derive(Parser)]
 #[command(version, arg_required_else_help = true)]
 struct Cli {
+    /// Print the version of the `--format json` document's schema.
+    #[arg(long, exclusive = true)]
+    schema_version: bool,
     #[command(subcommand)]
-    command: Command,
+    command: Option<Command>,
 }
 
 #[derive(Subcommand)]
@@ -43,6 +46,8 @@ enum Format {
     Full,
     /// GitHub Actions annotations.
     Github,
+    /// One versioned document, with baselined violations kept.
+    Json,
 }
 
 impl From<Format> for gdarch::Format {
@@ -51,6 +56,7 @@ impl From<Format> for gdarch::Format {
             Format::Concise => Self::Concise,
             Format::Full => Self::Full,
             Format::Github => Self::Github,
+            Format::Json => Self::Json,
         }
     }
 }
@@ -70,7 +76,13 @@ fn report(outcome: &gdarch::Outcome, format: gdarch::Format) -> ExitCode {
 }
 
 fn main() -> ExitCode {
-    match Cli::parse().command {
+    let cli = Cli::parse();
+    let Some(command) = cli.command else {
+        // clap prints help for a bare `gdarch`, so only `--schema-version` gets here.
+        let _ = writeln!(anstream::stdout(), "{}", gdarch::SCHEMA_VERSION);
+        return ExitCode::SUCCESS;
+    };
+    match command {
         Command::Check {
             paths,
             config,

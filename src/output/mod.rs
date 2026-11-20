@@ -3,6 +3,7 @@
 mod concise;
 mod full;
 mod github;
+mod json;
 mod style;
 
 use std::collections::BTreeMap;
@@ -10,10 +11,11 @@ use std::fmt;
 use std::time::Duration;
 
 use annotate_snippets::renderer::Style;
+pub use json::SCHEMA_VERSION;
 use style::{CAUTION, DIM, VERB, paint};
 pub use style::{error_line, status_line, warning_line};
 
-use crate::model::{Level, Related, Summary, Violation};
+use crate::model::{Level, Related, Summary, Violation, Warning};
 
 /// How `check` writes its outcome.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -26,6 +28,8 @@ pub enum Format {
     Full,
     /// GitHub Actions annotations.
     Github,
+    /// One versioned document, with baselined violations kept.
+    Json,
 }
 
 /// What the reporters read from a run.
@@ -40,28 +44,36 @@ pub(crate) struct Report {
     pub(crate) root_from_cwd: String,
 }
 
-/// Writes `report`'s violations in `format`.
-pub(crate) fn write(out: &mut impl fmt::Write, format: Format, report: &Report) -> fmt::Result {
-    match format {
-        Format::Concise => concise::write(out, &report.violations),
-        Format::Full => full::write(out, &report.violations, &report.file_texts),
-        Format::Github => github::write(out, &report.violations, &report.root_from_cwd),
-    }
-}
-
-/// The two summary lines in `format`. `github` keeps them plain even when
-/// color is forced, since a CI log shows them as is.
-pub(crate) fn write_summary(
+/// Writes a run in `format`: the violations, then the two summary lines,
+/// or for `json` one document. `elapsed` is the run time the summary prints.
+pub(crate) fn write(
     out: &mut impl fmt::Write,
     format: Format,
+    report: &Report,
     summary: &Summary,
+    warnings: &[Warning],
     elapsed: Duration,
 ) -> fmt::Result {
+    let mut violations = String::new();
+    match format {
+        Format::Concise => concise::write(&mut violations, &report.violations),
+        Format::Full => full::write(&mut violations, &report.violations, &report.file_texts),
+        Format::Github => github::write(&mut violations, &report.violations, &report.root_from_cwd),
+        Format::Json => return json::write(out, report, summary, warnings),
+    }?;
+    // `full` ends a snippet with a blank line, and the summary needs exactly one.
+    let violations = violations.trim_end_matches('\n');
+    if !violations.is_empty() {
+        writeln!(out, "{violations}")?;
+    }
+    writeln!(out)?;
     let mut lines = String::new();
     summary_lines(&mut lines, summary, elapsed)?;
-    match format {
-        Format::Github => write!(out, "{}", anstream::adapter::strip_str(&lines)),
-        Format::Concise | Format::Full => write!(out, "{lines}"),
+    // `github` keeps the summary plain even when color is forced, since a CI log shows it as is.
+    if format == Format::Github {
+        write!(out, "{}", anstream::adapter::strip_str(&lines))
+    } else {
+        write!(out, "{lines}")
     }
 }
 
