@@ -52,6 +52,27 @@ fn check_finds_the_project_from_a_subfolder() {
 }
 
 #[test]
+fn check_reports_a_cycle_that_touches_the_focus() {
+    // hud.gd is only a related location of the events.gd tangle.
+    assert_check_snapshot!(gdarch().args(["check", "tests/fixtures/dependency-cycle/hud.gd"]));
+}
+
+#[test]
+fn check_passes_when_no_cycle_touches_the_focus() {
+    assert_check_snapshot!(gdarch().args(["check", "tests/fixtures/dependency-cycle/log.gd"]));
+}
+
+#[test]
+fn check_warns_on_a_focus_path_that_exclude_or_gdignore_removes() {
+    assert_check_snapshot!(gdarch().args([
+        "check",
+        "tests/fixtures/configured/gone.gd",
+        "tests/fixtures/configured/keep.gd",
+    ]));
+    assert_check_snapshot!(gdarch().args(["check", "tests/fixtures/facts/ignored"]));
+}
+
+#[test]
 fn check_exits_2_on_a_missing_path() {
     assert_check_snapshot!(gdarch().args(["check", "tests/fixtures/missing"]));
 }
@@ -213,6 +234,11 @@ fn check_format_json_holds_the_config_warnings() {
         "--config",
         "tests/fixtures/config/exclude.toml"
     ]));
+}
+
+#[test]
+fn check_format_json_holds_a_focus_warning_with_no_position() {
+    assert_check_snapshot!(check_json(&["tests/fixtures/configured/gone.gd"]));
 }
 
 #[test]

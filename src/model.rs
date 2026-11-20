@@ -344,9 +344,26 @@ impl Violation {
             &other.message,
         ))
     }
+
+    /// Whether the violation's path or a related path lies inside `focus`,
+    /// project paths to files or folders. An empty `focus` is the whole project.
+    pub(crate) fn touches(&self, focus: &[String]) -> bool {
+        let related = self.related.iter().map(|related| related.path.as_str());
+        let mut paths = std::iter::once(self.path.as_str()).chain(related);
+        focus.is_empty() || paths.any(|path| focus.iter().any(|inside| is_inside(path, inside)))
+    }
 }
 
-#[derive(Debug)]
+/// Whether the project path `path` is `focus` or lies in the folder `focus`.
+/// The empty `focus` is the root, which holds every path.
+pub(crate) fn is_inside(path: &str, focus: &str) -> bool {
+    focus.is_empty()
+        || path
+            .strip_prefix(focus)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+}
+
+#[derive(Debug, Default)]
 pub(crate) struct Related {
     pub(crate) path: String,
     pub(crate) line: usize,
@@ -413,16 +430,17 @@ pub enum Error {
     },
 }
 
-/// A config problem that doesn't stop the run or change the exit code.
+/// A problem that doesn't stop the run or change the exit code: one in the
+/// config file, or a focus path that is no project file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Warning {
-    /// The config file, as given or found.
+    /// The config file, as given or found, or the focus path as given.
     pub path: PathBuf,
-    /// 1-based.
-    pub line: usize,
-    /// 1-based.
-    pub column: usize,
+    /// 1-based. `None` for a focus path.
+    pub line: Option<usize>,
+    /// 1-based. `None` for a focus path.
+    pub column: Option<usize>,
     /// What is wrong, naming the key or value.
     pub message: String,
 }
@@ -435,7 +453,13 @@ impl fmt::Display for Warning {
             column,
             message,
         } = self;
-        write!(f, "{}:{line}:{column}: {message}", path.display())
+        let path = path.display();
+        match (line, column) {
+            (Some(line), Some(column)) => write!(f, "{path}:{line}:{column}: {message}"),
+            (Some(line), None) => write!(f, "{path}:{line}: {message}"),
+            // Reads as one sentence, like `Error::Path`.
+            (None, _) => write!(f, "{path} {message}"),
+        }
     }
 }
 
@@ -502,5 +526,30 @@ mod tests {
         assert!(!is_external("game/addons/dialog.gd"));
         assert!(!is_external("addons.gd"));
         assert!(!is_external("addons_old/dialog.gd"));
+    }
+
+    #[test]
+    fn a_violation_touches_the_focus_through_its_path_or_a_related_path() {
+        let violation = Violation {
+            path: "game/board.gd".to_string(),
+            related: vec![Related {
+                path: "ui/hud.gd".to_string(),
+                ..Related::default()
+            }],
+            ..Violation::default()
+        };
+        let touches = |focus: &[&str]| {
+            let focus: Vec<String> = focus.iter().map(ToString::to_string).collect();
+            violation.touches(&focus)
+        };
+        assert!(touches(&[]), "no focus is the whole project");
+        assert!(touches(&[""]), "the root is the whole project");
+        assert!(touches(&["game/board.gd"]));
+        assert!(touches(&["game"]));
+        assert!(touches(&["ui"]), "a related path counts");
+        assert!(touches(&["other.gd", "ui/hud.gd"]));
+        assert!(!touches(&["game/b"]), "a focus path ends at a `/`");
+        assert!(!touches(&["game/board"]));
+        assert!(!touches(&["other.gd"]));
     }
 }

@@ -743,7 +743,7 @@ The palette uses only the 16 basic ANSI colors, bold and dim. `src/output/style.
 - A `related` entry for a dependency has `target` and `mechanism`, any other entry a `note`.
 - The fingerprint is rule, path and key, all readable. There is no hash.
 - Violations are sorted by path, line, column, rule ID, then message. Enum strings are snake_case. Mechanisms are names, like rule IDs, so they keep the kebab-case of section 4 (`class-ref`).
-- `warnings` holds the config warnings, which stderr prints too. `path` is the config file as given or found.
+- `warnings` holds the config warnings, then the focus warnings (11), which stderr prints too. `path` is the config file as given or found, or the focus path as given. A focus warning has no `line` or `column`.
 - Adding a field keeps `schema_version`. Removing a field, renaming one or changing its meaning bumps it.
 - A committed `schemars` JSON Schema (`output-v1.json`) describes the document, and a test checks it.
 

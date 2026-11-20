@@ -142,8 +142,8 @@ impl Config {
                 let (line, column) = self.file.position(&entry.span());
                 Warning {
                     path: self.file.path.clone(),
-                    line,
-                    column,
+                    line: Some(line),
+                    column: Some(column),
                     message: format!("exclude entry `{}` removes no file", entry.get_ref()),
                 }
             })

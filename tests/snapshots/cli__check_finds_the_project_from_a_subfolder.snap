@@ -1,5 +1,6 @@
 ---
 source: tests/cli.rs
+assertion_line: 51
 info:
   program: gdarch
   args:
@@ -9,30 +10,12 @@ info:
 success: false
 exit_code: 1
 ----- stdout -----
-a.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies
-    a.gd:2 -> b.gd (class-ref)
-    b.gd:2 -> a.gd (extends)
-events.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies
-    events.gd:2 -> hud.gd (preload)
-    hud.gd:4 -> events.gd (autoload)
 game/board.gd: error[dependency-cycle] 3 files depend on each other through 5 dependencies
     game/board.gd:3 -> game/card.gd (preload)
     game/card.gd:3 -> game/board.gd (load)
     ... 3 more dependencies between 1 more file, see --format full
-quest.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies
-    quest.gd:2 -> addons/dialog/dialog.gd (preload)
-    addons/dialog/dialog.gd:2 -> quest.gd (preload)
-same/a.gd: error[dependency-cycle] 3 files depend on each other through 4 dependencies
-    same/a.gd:3 -> same/b.gd (preload)
-    same/b.gd:2 -> same/c.gd (preload)
-    same/c.gd:2 -> same/a.gd (preload)
-    ... 1 more dependency between the same files, see --format full
-scenes/enemy.gd: error[dependency-cycle] 3 files depend on each other through 3 dependencies
-    scenes/enemy.gd:2 -> scenes/level.tscn (preload)
-    scenes/level.tscn:8 -> scenes/enemy.tscn (instances)
-    scenes/enemy.tscn:7 -> scenes/enemy.gd (attaches)
 
 Checked 21 files (18 gd, 3 tscn) in [TIME]
-Found 6 errors
+Found 1 error
 
 ----- stderr -----

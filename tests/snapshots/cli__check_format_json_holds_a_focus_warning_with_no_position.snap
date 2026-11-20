@@ -1,0 +1,42 @@
+---
+source: tests/cli.rs
+assertion_line: 241
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/configured/gone.gd
+    - "--format"
+    - json
+---
+success: true
+exit_code: 0
+----- stdout -----
+{
+  "tool": "gdarch",
+  "version": "[VERSION]",
+  "schema_version": 1,
+  "summary": {
+    "errors": 0,
+    "warnings": 0,
+    "baselined": 0,
+    "files": 1,
+    "gd": 1,
+    "tscn": 0,
+    "tres": 0,
+    "unparsed": 0,
+    "unresolved": 0
+  },
+  "violations": [],
+  "stale": [],
+  "warnings": [
+    {
+      "path": "tests/fixtures/configured/gone.gd",
+      "message": "is not a project file"
+    }
+  ],
+  "parse_warnings": []
+}
+
+----- stderr -----
+warning: tests/fixtures/configured/gone.gd is not a project file

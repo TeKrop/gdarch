@@ -50,6 +50,16 @@ pub(crate) fn find_root(root: &Path, focus: &[PathBuf]) -> Result<PathBuf, Error
     })
 }
 
+/// The project path of `path`, which must exist inside `root`: relative to
+/// `root` and joined with `/`, empty for `root` itself.
+pub(crate) fn project_path(root: &Path, path: &Path) -> Result<String, Error> {
+    let absolute = path.canonicalize().map_err(|source| Error::Io {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    Ok(relative(root, &absolute))
+}
+
 /// The bytes of `root`'s `project.godot`.
 pub(crate) fn project_godot(root: &Path) -> Result<Vec<u8>, Error> {
     let path = root.join("project.godot");
