@@ -1,0 +1,17 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/configured/gdarch.toml
+---
+success: true
+exit_code: 0
+----- stdout -----
+
+Checked 1 file (1 gd) in [TIME]
+All checks passed
+
+----- stderr -----
+warning: tests/fixtures/configured/gdarch.toml is not a project file

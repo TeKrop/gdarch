@@ -63,6 +63,24 @@ fn check_passes_when_no_cycle_touches_the_focus() {
 }
 
 #[test]
+fn check_on_project_godot_checks_the_whole_project() {
+    assert_check_snapshot!(
+        gdarch().args(["check", "tests/fixtures/dependency-cycle/project.godot"])
+    );
+    // log.gd alone touches no cycle, so every error here comes from project.godot.
+    assert_check_snapshot!(gdarch().args([
+        "check",
+        "tests/fixtures/dependency-cycle/project.godot",
+        "tests/fixtures/dependency-cycle/log.gd",
+    ]));
+}
+
+#[test]
+fn check_warns_on_a_focus_path_that_holds_no_project_file() {
+    assert_check_snapshot!(gdarch().args(["check", "tests/fixtures/configured/gdarch.toml"]));
+}
+
+#[test]
 fn check_warns_on_a_focus_path_that_exclude_or_gdignore_removes() {
     assert_check_snapshot!(gdarch().args([
         "check",

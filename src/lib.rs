@@ -90,7 +90,8 @@ pub enum BaselineUpdate {
 }
 
 /// Checks the project that holds `root`, reporting only what lies inside
-/// `focus`. Every focus path must belong to that project.
+/// `focus`. Every focus path must belong to that project. The root's
+/// `project.godot` stands for the whole project.
 ///
 /// # Errors
 ///
@@ -102,7 +103,7 @@ pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Ou
     let root = discover::find_root(root, focus)?;
     let focus_paths: Vec<String> = focus
         .iter()
-        .map(|path| discover::project_path(&root, path))
+        .map(|path| discover::project_path(&root, path).map(root_if_project_godot))
         .collect::<Result<_, _>>()?;
     let config = config::load(&root, config)?;
     let rules = rules::registry(&config)?;
@@ -124,6 +125,16 @@ pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Ou
         report: report(&root, files, violations),
         started,
     })
+}
+
+/// `focus_path`, or the root (`""`, the whole project) when it is the root's
+/// `project.godot`.
+fn root_if_project_godot(focus_path: String) -> String {
+    if focus_path == "project.godot" {
+        String::new()
+    } else {
+        focus_path
+    }
 }
 
 /// The project graph built from every file in `files`, and the files that

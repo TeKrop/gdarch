@@ -608,8 +608,9 @@ an external file. A tangle made only of external files isn't reported.
 The files and folders named on `gdarch check` are the focus. gdarch still
 analyzes the whole project, but it reports a violation only when its path or
 one of its related places is a focus file or lies in a focus folder. Only
-reported violations count in the summary and the exit code. With no path, or
-with the project root, the focus is the whole project. A focus path that
+reported violations count in the summary and the exit code. With no path,
+with the project root or with its `project.godot`, the focus is the whole
+project, even next to other paths. A focus path that
 holds no project file, such as one `exclude` or `.gdignore` removes, gives a
 warning on stderr: `x.gd is not a project file`.
 
