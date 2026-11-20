@@ -774,7 +774,7 @@ Built with clap. A bare `gdarch` prints help and exits 2. `--version` and `--sch
 
 **Finding the project.** `PATH` defaults to `.`. gdarch searches from each path upward for the first `project.godot`. It exits 2 if a path doesn't exist, if no `project.godot` is found, or if the paths belong to different projects.
 
-**Focus.** The files and folders named on `check`'s command line. A focused check still analyzes the whole project. It reports a violation, a stale entry or an unused-suppression warning only when the item's `path` or any related location is inside the focus. A focus path that `exclude` or `.gdignore` removes gives one warning (`x.gd is not a project file`). With no path, the focus is the whole project.
+**Focus.** The files and folders named on `check`'s command line. A focused check still analyzes the whole project. It reports a violation, a stale entry or an unused-suppression warning only when the item's `path` or any related location is inside the focus. A focus path that `exclude` or `.gdignore` removes gives one warning (`x.gd is not a project file`). With no path, or with the root's `project.godot` among the paths, the focus is the whole project.
 
 **`init`.** Writes `gdarch.toml` next to `project.godot` with `preset = "recommended"` and a comment linking the config reference. It refuses to overwrite an existing file (exit 2), prints a hint to run `gdarch baseline`, and doesn't write the baseline. There is no `--preset` flag.
 

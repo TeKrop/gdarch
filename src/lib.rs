@@ -102,7 +102,7 @@ pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Ou
     let root = discover::find_root(root, focus)?;
     let focus_paths: Vec<String> = focus
         .iter()
-        .map(|path| discover::project_path(&root, path))
+        .map(|path| discover::project_path(&root, path).map(whole_project_on_project_godot))
         .collect::<Result<_, _>>()?;
     let config = config::load(&root, config)?;
     let rules = rules::registry(&config)?;
@@ -124,6 +124,16 @@ pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Ou
         report: report(&root, files, violations),
         started,
     })
+}
+
+/// The focus path `focus_path`, or the root's, which is the whole project,
+/// when it is the root's `project.godot`.
+fn whole_project_on_project_godot(focus_path: String) -> String {
+    if focus_path == "project.godot" {
+        String::new()
+    } else {
+        focus_path
+    }
 }
 
 /// The project graph built from every file in `files`, and the files that
