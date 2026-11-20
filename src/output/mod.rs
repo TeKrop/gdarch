@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::time::Duration;
 
+use annotate_snippets::renderer::Style;
 use style::{CAUTION, DIM, VERB, paint};
 pub use style::{error_line, status_line, warning_line};
 
@@ -48,13 +49,25 @@ pub(crate) fn write(out: &mut impl fmt::Write, format: Format, report: &Report) 
     }
 }
 
-/// The two summary lines: what `check` read and how long it took, then
-/// what it found. Each leaves out the counts that are 0.
-pub(crate) fn summary_lines(
+/// The two summary lines in `format`. `github` keeps them plain even when
+/// color is forced, since a CI log shows them as is.
+pub(crate) fn write_summary(
     out: &mut impl fmt::Write,
+    format: Format,
     summary: &Summary,
     elapsed: Duration,
 ) -> fmt::Result {
+    let mut lines = String::new();
+    summary_lines(&mut lines, summary, elapsed)?;
+    match format {
+        Format::Github => write!(out, "{}", anstream::adapter::strip_str(&lines)),
+        Format::Concise | Format::Full => write!(out, "{lines}"),
+    }
+}
+
+/// The two summary lines: what `check` read and how long it took, then
+/// what it found. Each leaves out the counts that are 0.
+fn summary_lines(out: &mut impl fmt::Write, summary: &Summary, elapsed: Duration) -> fmt::Result {
     write!(
         out,
         "{} {}",
@@ -91,9 +104,7 @@ fn found_line(out: &mut impl fmt::Write, summary: &Summary) -> fmt::Result {
         (summary.errors, Level::Error),
         (summary.warnings, Level::Warn),
     ];
-    let found: Vec<String> = found
-        .into_iter()
-        .filter(|(count, _)| *count > 0)
+    let found: Vec<String> = nonzero(found)
         .map(|(count, level)| paint(style::level(level), counted(count, level.label())))
         .collect();
     if found.is_empty() {
@@ -108,10 +119,8 @@ fn found_line(out: &mut impl fmt::Write, summary: &Summary) -> fmt::Result {
     writeln!(out)
 }
 
-/// The `(count, word)` pairs whose count is above 0, in order.
-fn nonzero<const N: usize>(
-    counts: [(usize, &'static str); N],
-) -> impl Iterator<Item = (usize, &'static str)> {
+/// The `(count, what)` pairs whose count is above 0, in order.
+fn nonzero<T, const N: usize>(counts: [(usize, T); N]) -> impl Iterator<Item = (usize, T)> {
     counts.into_iter().filter(|(count, _)| *count > 0)
 }
 
@@ -132,11 +141,14 @@ fn seconds(elapsed: Duration) -> String {
     }
 }
 
-/// A related entry's note, after `-> target` when it points to a file, with
-/// `prefix` before the target.
-fn note(related: &Related, prefix: &str) -> String {
+/// A related entry's note, as `-> target (kind)` when it points to a file,
+/// with `prefix` before the target and the arrow and kind in `dim`.
+fn note(related: &Related, prefix: &str, dim: Style) -> String {
     match &related.to {
-        Some(to) => format!("-> {prefix}{to} ({})", related.note),
+        Some(to) => {
+            let kind = format!("({})", related.note);
+            format!("{} {prefix}{to} {}", paint(dim, "->"), paint(dim, kind))
+        }
         None => related.note.clone(),
     }
 }

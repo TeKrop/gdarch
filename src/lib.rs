@@ -72,14 +72,8 @@ impl fmt::Display for Formatted<'_> {
             writeln!(f, "{violations}")?;
         }
         writeln!(f)?;
-        let mut summary = String::new();
         let elapsed = self.outcome.started.elapsed();
-        output::summary_lines(&mut summary, &self.outcome.summary, elapsed)?;
-        if self.format == Format::Github {
-            // A CI log shows the summary as is, so it stays plain even when color is forced.
-            return write!(f, "{}", anstream::adapter::strip_str(&summary));
-        }
-        write!(f, "{summary}")
+        output::write_summary(f, self.format, &self.outcome.summary, elapsed)
     }
 }
 

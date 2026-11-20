@@ -84,8 +84,12 @@ fn main() -> ExitCode {
         }
         Command::Init { path } => match gdarch::init_config(&path) {
             Ok(()) => {
-                let rest = "gdarch.toml. Run `gdarch baseline` to record the violations the project has today.";
-                let _ = writeln!(anstream::stdout(), "{}", gdarch::status_line("Wrote", rest));
+                let message = "gdarch.toml. Run `gdarch baseline` to record the violations the project has today.";
+                let _ = writeln!(
+                    anstream::stdout(),
+                    "{}",
+                    gdarch::status_line("Wrote", message)
+                );
                 ExitCode::SUCCESS
             }
             Err(error) => fail(&error),

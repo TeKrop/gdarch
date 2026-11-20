@@ -2,6 +2,7 @@
 //! lines and docs link folded into the message.
 use std::{fmt, iter};
 
+use super::style::PLAIN;
 use super::{docs_url, note};
 use crate::model::Violation;
 
@@ -32,7 +33,7 @@ pub(super) fn write(
 /// The violation's message, one line per related entry, then its docs link.
 fn message(violation: &Violation, root_from_cwd: &str) -> String {
     let related = violation.related.iter().map(|related| {
-        let text = note(related, root_from_cwd);
+        let text = note(related, root_from_cwd, PLAIN);
         format!("{root_from_cwd}{}:{} {text}", related.path, related.line)
     });
     iter::once(violation.message.clone())

@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt;
 
+use super::note;
 use super::style::{self, COLON, DIM, PATH, paint};
 use crate::model::{Related, Violation};
 
@@ -40,14 +41,8 @@ pub(super) fn header(out: &mut impl fmt::Write, violation: &Violation) -> fmt::R
 /// `    path:line -> target (kind)`, with the arrow and the kind dimmed.
 pub(super) fn related_line(out: &mut impl fmt::Write, related: &Related) -> fmt::Result {
     let colon = paint(COLON, ":");
-    write!(out, "    {}{colon}{} ", related.path, related.line)?;
-    match &related.to {
-        Some(to) => {
-            let kind = format!("({})", related.note);
-            writeln!(out, "{} {to} {}", paint(DIM, "->"), paint(DIM, kind))
-        }
-        None => writeln!(out, "{}", related.note),
-    }
+    let note = note(related, "", DIM);
+    writeln!(out, "    {}{colon}{} {note}", related.path, related.line)
 }
 
 /// Each hop of one shortest cycle, at its first dependency in sort order,
