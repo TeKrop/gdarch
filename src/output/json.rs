@@ -179,8 +179,8 @@ fn related(related: &Related) -> JsonRelated<'_> {
 fn warning(warning: &Warning) -> JsonWarning<'_> {
     JsonWarning {
         path: warning.path.display().to_string(),
-        line: warning.line,
-        column: warning.column,
+        line: warning.position.map(|position| position.line),
+        column: warning.position.map(|position| position.column),
         message: &warning.message,
     }
 }

@@ -25,10 +25,7 @@ pub(crate) fn find_root(root: &Path, focus: &[PathBuf]) -> Result<PathBuf, Error
         if !path.exists() {
             return Err(path_error(PathProblem::Missing));
         }
-        let absolute = path.canonicalize().map_err(|source| Error::Io {
-            path: path.to_path_buf(),
-            source,
-        })?;
+        let absolute = canonical(path)?;
         let found = absolute
             .ancestors()
             .find(|folder| folder.join("project.godot").is_file())
@@ -53,11 +50,15 @@ pub(crate) fn find_root(root: &Path, focus: &[PathBuf]) -> Result<PathBuf, Error
 /// The project path of `path`, which must exist inside `root`: relative to
 /// `root` and joined with `/`, empty for `root` itself.
 pub(crate) fn project_path(root: &Path, path: &Path) -> Result<String, Error> {
-    let absolute = path.canonicalize().map_err(|source| Error::Io {
+    Ok(relative(root, &canonical(path)?))
+}
+
+/// The absolute `path` with every link resolved.
+fn canonical(path: &Path) -> Result<PathBuf, Error> {
+    path.canonicalize().map_err(|source| Error::Io {
         path: path.to_path_buf(),
         source,
-    })?;
-    Ok(relative(root, &absolute))
+    })
 }
 
 /// The bytes of `root`'s `project.godot`.

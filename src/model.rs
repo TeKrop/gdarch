@@ -350,7 +350,11 @@ impl Violation {
     pub(crate) fn touches(&self, focus: &[String]) -> bool {
         let related = self.related.iter().map(|related| related.path.as_str());
         let mut paths = std::iter::once(self.path.as_str()).chain(related);
-        focus.is_empty() || paths.any(|path| focus.iter().any(|inside| is_inside(path, inside)))
+        focus.is_empty()
+            || paths.any(|path| {
+                let mut focus_paths = focus.iter();
+                focus_paths.any(|focus_path| is_inside(path, focus_path))
+            })
     }
 }
 
@@ -437,28 +441,34 @@ pub enum Error {
 pub struct Warning {
     /// The config file, as given or found, or the focus path as given.
     pub path: PathBuf,
-    /// 1-based. `None` for a focus path.
-    pub line: Option<usize>,
-    /// 1-based. `None` for a focus path.
-    pub column: Option<usize>,
+    /// Where in the config file. `None` for a focus path.
+    pub position: Option<Position>,
     /// What is wrong, naming the key or value.
     pub message: String,
+}
+
+/// A place in a text file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Position {
+    /// 1-based.
+    pub line: usize,
+    /// 1-based.
+    pub column: usize,
 }
 
 impl fmt::Display for Warning {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let Self {
             path,
-            line,
-            column,
+            position,
             message,
         } = self;
         let path = path.display();
-        match (line, column) {
-            (Some(line), Some(column)) => write!(f, "{path}:{line}:{column}: {message}"),
-            (Some(line), None) => write!(f, "{path}:{line}: {message}"),
+        match position {
+            Some(Position { line, column }) => write!(f, "{path}:{line}:{column}: {message}"),
             // Reads as one sentence, like `Error::Path`.
-            (None, _) => write!(f, "{path} {message}"),
+            None => write!(f, "{path} {message}"),
         }
     }
 }

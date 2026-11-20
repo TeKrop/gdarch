@@ -21,7 +21,7 @@ mod scene;
 mod script;
 mod text;
 
-pub use model::{Error, PathProblem, Summary, Warning};
+pub use model::{Error, PathProblem, Position, Summary, Warning};
 pub use output::{Format, SCHEMA_VERSION, error_line, status_line, warning_line};
 
 /// What a run found. Its `Display` is the `concise` format, and
@@ -113,6 +113,8 @@ pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Ou
     } = discover::discover(&root, config.exclude())?;
     let (project, files) = build_project(files, &settings);
     let mut violations = violations(&rules, &project);
+    // shortcut: only violations follow the focus. Stale entries, unused allows and
+    // unused per-rule excludes must too (§7.8, §11) once the baseline and allows land.
     violations.retain(|violation| violation.touches(&focus_paths));
     let mut warnings = config.unused_excludes(&used_excludes);
     warnings.extend(not_project_files(&project, focus, &focus_paths));
@@ -159,8 +161,7 @@ fn build_project(
 }
 
 /// One warning per focus path, as given in `focus`, that holds no file of
-/// `project`. `focus_paths` are the same paths as project paths. The root
-/// never warns, even in a project with no files.
+/// `project`. `focus_paths` are the same paths as project paths.
 fn not_project_files(
     project: &model::Project,
     focus: &[PathBuf],
@@ -169,20 +170,23 @@ fn not_project_files(
     focus
         .iter()
         .zip(focus_paths)
-        .filter(|(_, inside)| !inside.is_empty())
-        .filter(|(_, inside)| {
-            !project
-                .files
-                .iter()
-                .any(|file| model::is_inside(file, inside))
-        })
+        .filter(|(_, focus_path)| !holds_a_file(project, focus_path))
         .map(|(path, _)| Warning {
             path: path.clone(),
-            line: None,
-            column: None,
+            position: None,
             message: "is not a project file".to_string(),
         })
         .collect()
+}
+
+/// Whether the project path `focus_path` is a file of `project` or a folder
+/// holding one. The root always is, even in a project with no files.
+fn holds_a_file(project: &model::Project, focus_path: &str) -> bool {
+    if focus_path.is_empty() {
+        return true;
+    }
+    let mut files = project.files.iter();
+    files.any(|file| model::is_inside(file, focus_path))
 }
 
 /// What the reporters need: `violations`, the paths from the cwd, and the
