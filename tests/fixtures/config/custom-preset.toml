@@ -1,0 +1,8 @@
+preset = "mine"
+
+[presets.mine]
+extends = "base"
+
+[presets.base]
+extends = "strict"
+dependency-cycle = "warn"

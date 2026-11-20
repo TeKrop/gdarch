@@ -106,7 +106,7 @@ pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Ou
         .map(|path| discover::project_path(&root, path).map(root_if_project_godot))
         .collect::<Result<_, _>>()?;
     let config = config::load(&root, config)?;
-    let rules = rules::registry(&config)?;
+    let (rules, mut warnings) = rules::registry(&config)?;
     let settings = project::extract(&discover::project_godot(&root)?);
     let discover::Discovered {
         files,
@@ -117,7 +117,7 @@ pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Ou
     // shortcut: only violations follow the focus. Stale entries, unused allows and
     // unused per-rule excludes must too (§7.8, §11) once the baseline and allows land.
     violations.retain(|violation| violation.touches(&focus_paths));
-    let mut warnings = config.unused_excludes(&used_excludes);
+    warnings.extend(config.unused_excludes(&used_excludes));
     warnings.extend(not_project_files(&project, focus, &focus_paths));
     Ok(Outcome {
         summary: summary(&project, &violations),

@@ -1,0 +1,4 @@
+preset = "mine"
+
+[presets.mine]
+extends = "nope"
