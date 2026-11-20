@@ -182,11 +182,8 @@ fn not_project_files(
 /// Whether the project path `focus_path` is a file of `project` or a folder
 /// holding one. The root always is, even in a project with no files.
 fn holds_a_file(project: &model::Project, focus_path: &str) -> bool {
-    if focus_path.is_empty() {
-        return true;
-    }
     let mut files = project.files.iter();
-    files.any(|file| model::is_inside(file, focus_path))
+    focus_path.is_empty() || files.any(|file| model::is_inside(file, focus_path))
 }
 
 /// What the reporters need: `violations`, the paths from the cwd, and the
