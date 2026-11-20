@@ -84,7 +84,7 @@ struct CustomPreset {
     rules: Vec<RuleEntry>,
 }
 
-/// A rule's level as `[rules]` sets it.
+/// A rule's level as `[rules]` or a custom preset sets it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
@@ -105,7 +105,8 @@ impl RuleLevel {
     }
 }
 
-/// One `[rules]` entry: a level string, or a table of `level` and settings.
+/// One rule entry in `[rules]` or a custom preset: a level string, or a table
+/// of `level` and settings.
 #[derive(Debug)]
 pub(crate) struct RuleEntry {
     pub(crate) id: Spanned<String>,

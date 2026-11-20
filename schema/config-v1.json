@@ -99,7 +99,7 @@
       ]
     },
     "RuleLevel": {
-      "description": "A rule's level as `[rules]` sets it.",
+      "description": "A rule's level as `[rules]` or a custom preset sets it.",
       "type": "string",
       "enum": [
         "off",

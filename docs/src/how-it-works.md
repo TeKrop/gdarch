@@ -782,7 +782,7 @@ module, and every stage depends only on it. The one exception is
 | Rules | `src/rules/` | `Rule`, `Meta`, `Source`, `Strength` |
 | Results | `src/model.rs` | `Violation`, `Related`, `Level` |
 | Output | `src/output.rs` | |
-| Config | `src/config.rs` | `Config`, `RuleEntry`, `RuleLevel` |
+| Config | `src/config.rs` | `Config`, `Preset`, `RuleEntry`, `RuleLevel` |
 | Errors | `src/model.rs` | `Error`, `PathProblem`, `Warning` |
 
 ## Not built yet
