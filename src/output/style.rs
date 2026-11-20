@@ -35,12 +35,12 @@ pub(super) fn paint(style: Style, text: impl fmt::Display) -> String {
     format!("{style}{text}{style:#}")
 }
 
-/// `error: {error}` for stderr, with `error:` in bold red.
+/// `error: {error}` for stderr, with `error:` in bold bright red.
 pub fn error_line(error: &Error) -> String {
     prefixed(Level::Error, error)
 }
 
-/// `warning: {warning}` for stderr, with `warning:` in bold yellow.
+/// `warning: {warning}` for stderr, with `warning:` in bold bright yellow.
 pub fn warning_line(warning: &Warning) -> String {
     prefixed(Level::Warn, warning)
 }
@@ -51,9 +51,9 @@ pub fn status_line(verb: &str, message: &str) -> String {
 }
 
 /// `level: message`, with `level:` in the level's style.
-fn prefixed(at: Level, message: &impl fmt::Display) -> String {
-    let prefix = format!("{}:", at.label());
-    format!("{} {message}", paint(level(at), prefix))
+fn prefixed(of: Level, message: &impl fmt::Display) -> String {
+    let prefix = format!("{}:", of.label());
+    format!("{} {message}", paint(level(of), prefix))
 }
 
 #[cfg(test)]
