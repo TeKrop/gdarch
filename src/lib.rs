@@ -64,16 +64,7 @@ struct Formatted<'a> {
 
 impl fmt::Display for Formatted<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let outcome = self.outcome;
-        let elapsed = outcome.started.elapsed();
-        output::write(
-            f,
-            self.format,
-            &outcome.report,
-            &outcome.summary,
-            &outcome.warnings,
-            elapsed,
-        )
+        output::write(self.outcome, self.format, f)
     }
 }
 

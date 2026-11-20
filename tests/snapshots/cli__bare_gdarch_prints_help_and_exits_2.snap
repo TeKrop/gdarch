@@ -9,7 +9,8 @@ exit_code: 2
 ----- stdout -----
 
 ----- stderr -----
-Usage: gdarch [OPTIONS] [COMMAND]
+Usage: gdarch [OPTIONS]
+       gdarch <COMMAND>
 
 Commands:
   check  Check a project's architecture

@@ -6,10 +6,15 @@ use std::process::Command;
 
 use insta_cmd::{assert_cmd_snapshot, get_cargo_bin};
 
-/// `assert_cmd_snapshot!` with the run time in the summary masked.
+/// The insta filter that masks gdarch's version in the `json` document, so a
+/// release doesn't rewrite every snapshot.
+const VERSION: (&str, &str) = (r#""version": "[^"]+""#, r#""version": "[VERSION]""#);
+
+/// `assert_cmd_snapshot!` with the run time in the summary and the version
+/// in the `json` document masked.
 macro_rules! assert_check_snapshot {
     ($cmd:expr) => {
-        insta::with_settings!({ filters => vec![common::TIME] }, {
+        insta::with_settings!({ filters => vec![common::TIME, VERSION] }, {
             assert_cmd_snapshot!($cmd);
         })
     };
@@ -198,12 +203,12 @@ fn check_json(args: &[&str]) -> Command {
 
 #[test]
 fn check_format_json_lists_a_tangle_with_its_members_and_dependencies() {
-    assert_cmd_snapshot!(check_json(&["tests/fixtures/dependency-cycle"]));
+    assert_check_snapshot!(check_json(&["tests/fixtures/dependency-cycle"]));
 }
 
 #[test]
 fn check_format_json_holds_the_config_warnings() {
-    assert_cmd_snapshot!(check_json(&[
+    assert_check_snapshot!(check_json(&[
         "tests/fixtures/minimal",
         "--config",
         "tests/fixtures/config/exclude.toml"
@@ -212,7 +217,7 @@ fn check_format_json_holds_the_config_warnings() {
 
 #[test]
 fn check_format_json_counts_each_file_kind() {
-    assert_cmd_snapshot!(check_json(&["tests/fixtures/facts"]));
+    assert_check_snapshot!(check_json(&["tests/fixtures/facts"]));
 }
 
 #[test]
@@ -236,4 +241,9 @@ fn check_format_json_is_the_same_bytes_on_every_run() {
 #[test]
 fn schema_version_prints_the_output_schema_version() {
     assert_cmd_snapshot!(gdarch().arg("--schema-version"));
+}
+
+#[test]
+fn schema_version_refuses_a_command() {
+    assert_cmd_snapshot!(gdarch().args(["--schema-version", "check"]));
 }

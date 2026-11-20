@@ -864,7 +864,7 @@ Only three modules touch the filesystem: `discover` (the walk and reading each f
 
 ### 13.2 Dependencies named by the decisions
 
-gdsyntax (exact pin), clap, rayon, fancy-regex, annotate-snippets, anstream, serde, serde_json, toml, schemars, and `ignore` for the walk and gitignore patterns. Dev-dependencies: `insta` (features `json`, `redactions`) and `insta-cmd`. Licenses must pass `deny.toml` (13.6).
+gdsyntax (exact pin), clap, rayon, fancy-regex, annotate-snippets, anstream, serde, serde_json, toml, schemars, and `ignore` for the walk and gitignore patterns. Dev-dependencies: `insta` (features `json`, `redactions`), `insta-cmd`, and `jsonschema` without default features, which validates the `json` snapshots against `output-v1.json`. Licenses must pass `deny.toml` (13.6).
 
 ### 13.3 Lints
 

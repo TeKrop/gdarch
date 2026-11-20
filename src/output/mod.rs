@@ -15,7 +15,8 @@ pub use json::SCHEMA_VERSION;
 use style::{CAUTION, DIM, VERB, paint};
 pub use style::{error_line, status_line, warning_line};
 
-use crate::model::{Level, Related, Summary, Violation, Warning};
+use crate::Outcome;
+use crate::model::{Level, Related, Summary, Violation};
 
 /// How `check` writes its outcome.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -44,22 +45,16 @@ pub(crate) struct Report {
     pub(crate) root_from_cwd: String,
 }
 
-/// Writes a run in `format`: the violations, then the two summary lines,
-/// or for `json` one document. `elapsed` is the run time the summary prints.
-pub(crate) fn write(
-    out: &mut impl fmt::Write,
-    format: Format,
-    report: &Report,
-    summary: &Summary,
-    warnings: &[Warning],
-    elapsed: Duration,
-) -> fmt::Result {
+/// Writes `outcome` in `format`: the violations, then the two summary lines
+/// with the time since `check` began, or for `json` one document.
+pub(crate) fn write(outcome: &Outcome, format: Format, out: &mut impl fmt::Write) -> fmt::Result {
+    let report = &outcome.report;
     let mut violations = String::new();
     match format {
+        Format::Json => return json::write(outcome, out),
         Format::Concise => concise::write(&mut violations, &report.violations),
         Format::Full => full::write(&mut violations, &report.violations, &report.file_texts),
         Format::Github => github::write(&mut violations, &report.violations, &report.root_from_cwd),
-        Format::Json => return json::write(out, report, summary, warnings),
     }?;
     // `full` ends a snippet with a blank line, and the summary needs exactly one.
     let violations = violations.trim_end_matches('\n');
@@ -68,7 +63,7 @@ pub(crate) fn write(
     }
     writeln!(out)?;
     let mut lines = String::new();
-    summary_lines(&mut lines, summary, elapsed)?;
+    summary_lines(&mut lines, &outcome.summary, outcome.started.elapsed())?;
     // `github` keeps the summary plain even when color is forced, since a CI log shows it as is.
     if format == Format::Github {
         write!(out, "{}", anstream::adapter::strip_str(&lines))

@@ -55,7 +55,7 @@
   ],
   "$defs": {
     "JsonRelated": {
-      "description": "Another place a violation points to. A dependency has a `target` and a\n`mechanism`; any other entry has a `note`.",
+      "description": "Another place a violation points to.",
       "type": "object",
       "properties": {
         "line": {
@@ -63,28 +63,38 @@
           "format": "uint",
           "minimum": 0
         },
-        "mechanism": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "note": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
         "path": {
           "type": "string"
-        },
-        "target": {
-          "type": [
-            "string",
-            "null"
-          ]
         }
       },
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "mechanism": {
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "target",
+            "mechanism"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "note": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "note"
+          ]
+        }
+      ],
       "required": [
         "path",
         "line"

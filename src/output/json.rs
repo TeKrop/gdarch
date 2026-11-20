@@ -5,7 +5,8 @@ use std::fmt;
 
 use serde::Serialize;
 
-use super::{Report, docs_url};
+use super::docs_url;
+use crate::Outcome;
 use crate::model::{Level, Related, Summary, Violation, Warning};
 
 /// The version of the document's shape. Adding a field keeps it; removing,
@@ -61,19 +62,23 @@ struct Key<'a> {
     key: &'a str,
 }
 
-/// Another place a violation points to. A dependency has a `target` and a
-/// `mechanism`; any other entry has a `note`.
+/// Another place a violation points to.
 #[derive(Serialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 struct JsonRelated<'a> {
     path: &'a str,
     line: usize,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    target: Option<&'a str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    mechanism: Option<&'a str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    note: Option<&'a str>,
+    #[serde(flatten)]
+    link: Link<'a>,
+}
+
+/// What a related entry says: the dependency it is, or a free note.
+#[derive(Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+#[serde(untagged)]
+enum Link<'a> {
+    Dependency { target: &'a str, mechanism: &'a str },
+    Note { note: &'a str },
 }
 
 /// A baseline entry that matches nothing, or allows more than the run found.
@@ -108,27 +113,23 @@ struct ParseWarning {
     message: String,
 }
 
-/// Writes the document for `report`, `summary` and `warnings`.
-pub(super) fn write(
-    out: &mut impl fmt::Write,
-    report: &Report,
-    summary: &Summary,
-    warnings: &[Warning],
-) -> fmt::Result {
+/// Writes the document for `outcome`.
+pub(super) fn write(outcome: &Outcome, out: &mut impl fmt::Write) -> fmt::Result {
     let document = Document {
         tool: env!("CARGO_PKG_NAME"),
         version: env!("CARGO_PKG_VERSION"),
         schema_version: SCHEMA_VERSION,
-        summary,
-        violations: report.violations.iter().map(violation).collect(),
+        summary: &outcome.summary,
+        violations: outcome.report.violations.iter().map(violation).collect(),
         stale: Vec::new(),
-        warnings: warnings.iter().map(warning).collect(),
+        warnings: outcome.warnings.iter().map(warning).collect(),
         parse_warnings: Vec::new(),
     };
     let text = serde_json::to_string_pretty(&document).map_err(|_| fmt::Error)?;
     writeln!(out, "{text}")
 }
 
+/// The record of `violation`, with its rule's docs page.
 fn violation(violation: &Violation) -> JsonViolation<'_> {
     JsonViolation {
         rule: violation.rule,
@@ -146,6 +147,7 @@ fn violation(violation: &Violation) -> JsonViolation<'_> {
     }
 }
 
+/// A `(path, key)` baseline pair as a record.
 fn key((path, key): &(String, String)) -> Key<'_> {
     Key { path, key }
 }
@@ -153,19 +155,21 @@ fn key((path, key): &(String, String)) -> Key<'_> {
 /// A dependency entry's `to` becomes `target`, and its note the mechanism.
 fn related(related: &Related) -> JsonRelated<'_> {
     let note = related.note.as_str();
-    let (mechanism, note) = match related.to {
-        Some(_) => (Some(note), None),
-        None => (None, Some(note)),
+    let link = match &related.to {
+        Some(target) => Link::Dependency {
+            target,
+            mechanism: note,
+        },
+        None => Link::Note { note },
     };
     JsonRelated {
         path: &related.path,
         line: related.line,
-        target: related.to.as_deref(),
-        mechanism,
-        note,
+        link,
     }
 }
 
+/// The record of a config warning, its path as given or found.
 fn warning(warning: &Warning) -> JsonWarning<'_> {
     JsonWarning {
         path: warning.path.display().to_string(),

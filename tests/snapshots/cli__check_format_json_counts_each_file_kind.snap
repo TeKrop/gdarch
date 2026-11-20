@@ -13,7 +13,7 @@ exit_code: 1
 ----- stdout -----
 {
   "tool": "gdarch",
-  "version": "0.1.0",
+  "version": "[VERSION]",
   "schema_version": 1,
   "summary": {
     "errors": 1,
