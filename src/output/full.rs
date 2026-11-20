@@ -9,6 +9,7 @@ use annotate_snippets::{AnnotationKind, Element, Group, Renderer, Snippet};
 
 use super::concise::{header, related_line};
 use super::note;
+use super::style::{self, COLON, PLAIN};
 use crate::model::{Level, Related, Violation};
 
 pub(super) fn write(
@@ -16,7 +17,10 @@ pub(super) fn write(
     violations: &[Violation],
     file_texts: &BTreeMap<String, String>,
 ) -> fmt::Result {
-    let renderer = Renderer::styled();
+    let renderer = Renderer::styled()
+        .error(style::level(Level::Error))
+        .warning(style::level(Level::Warn))
+        .line_num(COLON);
     for violation in violations {
         if let Some(group) = snippet(violation, file_texts) {
             writeln!(out, "{}\n", renderer.render(&[group]))?;
@@ -26,6 +30,7 @@ pub(super) fn write(
         for related in &violation.related {
             related_line(out, related)?;
         }
+        writeln!(out)?;
     }
     Ok(())
 }
@@ -68,12 +73,21 @@ fn related_element<'a>(
         .get(&related.path)
         .and_then(|text| Some((text, line_span(text, related.line)?)));
     let Some((text, span)) = span else {
-        let text = format!("{}:{} {}", related.path, related.line, note(related, ""));
+        let text = format!(
+            "{}:{} {}",
+            related.path,
+            related.line,
+            note(related, "", PLAIN)
+        );
         return annotate_snippets::Level::NOTE.message(text).into();
     };
     Snippet::source(text.as_str())
         .path(related.path.as_str())
-        .annotation(AnnotationKind::Context.span(span).label(note(related, "")))
+        .annotation(
+            AnnotationKind::Context
+                .span(span)
+                .label(note(related, "", PLAIN)),
+        )
         .into()
 }
 
@@ -135,6 +149,11 @@ mod tests {
         ]);
         let mut out = String::new();
         write(&mut out, &[violation], &file_texts).unwrap();
+        assert!(
+            out.starts_with("\x1b[1m\x1b[91merror[upward-node-access]\x1b[0m"),
+            "{out:?}"
+        );
+        assert!(out.contains("\x1b[36m--> \x1b[0mhud.gd:2:5"), "{out:?}");
         insta::assert_snapshot!(anstream::adapter::strip_str(&out).to_string());
     }
 }

@@ -102,6 +102,20 @@ fn check_prints_config_warnings_on_stderr() {
 }
 
 #[test]
+fn check_colors_config_warnings_when_forced() {
+    assert_check_snapshot!(
+        gdarch()
+            .args([
+                "check",
+                "tests/fixtures/minimal",
+                "--config",
+                "tests/fixtures/config/exclude.toml"
+            ])
+            .env("CLICOLOR_FORCE", "1")
+    );
+}
+
+#[test]
 fn init_refuses_to_overwrite_and_exits_2() {
     // init names the file by its absolute path.
     let filters = vec![(r"\S*configured[/\\]gdarch.toml", "[CONFIGURED]/gdarch.toml")];

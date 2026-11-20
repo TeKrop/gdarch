@@ -11,30 +11,30 @@ info:
 success: false
 exit_code: 1
 ----- stdout -----
-a.gd: [1m[91merror[0m[dependency-cycle] 2 files depend on each other through 2 dependencies
-    a.gd:2 -> b.gd (class-ref)
-    b.gd:2 -> a.gd (extends)
-events.gd: [1m[91merror[0m[dependency-cycle] 2 files depend on each other through 2 dependencies
-    events.gd:2 -> hud.gd (preload)
-    hud.gd:4 -> events.gd (autoload)
-game/board.gd: [1m[91merror[0m[dependency-cycle] 3 files depend on each other through 5 dependencies
-    game/board.gd:3 -> game/card.gd (preload)
-    game/card.gd:3 -> game/board.gd (load)
-    ... 3 more dependencies between 1 more file, see --format full
-quest.gd: [1m[91merror[0m[dependency-cycle] 2 files depend on each other through 2 dependencies
-    quest.gd:2 -> addons/dialog/dialog.gd (preload)
-    addons/dialog/dialog.gd:2 -> quest.gd (preload)
-same/a.gd: [1m[91merror[0m[dependency-cycle] 3 files depend on each other through 4 dependencies
-    same/a.gd:3 -> same/b.gd (preload)
-    same/b.gd:2 -> same/c.gd (preload)
-    same/c.gd:2 -> same/a.gd (preload)
-    ... 1 more dependency between the same files, see --format full
-scenes/enemy.gd: [1m[91merror[0m[dependency-cycle] 3 files depend on each other through 3 dependencies
-    scenes/enemy.gd:2 -> scenes/level.tscn (preload)
-    scenes/level.tscn:8 -> scenes/enemy.tscn (instances)
-    scenes/enemy.tscn:7 -> scenes/enemy.gd (attaches)
+[1ma.gd[0m[36m:[0m [1m[91merror[dependency-cycle][0m 2 files depend on each other through 2 dependencies
+    a.gd[36m:[0m2 [2m->[0m b.gd [2m(class-ref)[0m
+    b.gd[36m:[0m2 [2m->[0m a.gd [2m(extends)[0m
+[1mevents.gd[0m[36m:[0m [1m[91merror[dependency-cycle][0m 2 files depend on each other through 2 dependencies
+    events.gd[36m:[0m2 [2m->[0m hud.gd [2m(preload)[0m
+    hud.gd[36m:[0m4 [2m->[0m events.gd [2m(autoload)[0m
+[1mgame/board.gd[0m[36m:[0m [1m[91merror[dependency-cycle][0m 3 files depend on each other through 5 dependencies
+    game/board.gd[36m:[0m3 [2m->[0m game/card.gd [2m(preload)[0m
+    game/card.gd[36m:[0m3 [2m->[0m game/board.gd [2m(load)[0m
+    [2m... 3 more dependencies between 1 more file, see --format full[0m
+[1mquest.gd[0m[36m:[0m [1m[91merror[dependency-cycle][0m 2 files depend on each other through 2 dependencies
+    quest.gd[36m:[0m2 [2m->[0m addons/dialog/dialog.gd [2m(preload)[0m
+    addons/dialog/dialog.gd[36m:[0m2 [2m->[0m quest.gd [2m(preload)[0m
+[1msame/a.gd[0m[36m:[0m [1m[91merror[dependency-cycle][0m 3 files depend on each other through 4 dependencies
+    same/a.gd[36m:[0m3 [2m->[0m same/b.gd [2m(preload)[0m
+    same/b.gd[36m:[0m2 [2m->[0m same/c.gd [2m(preload)[0m
+    same/c.gd[36m:[0m2 [2m->[0m same/a.gd [2m(preload)[0m
+    [2m... 1 more dependency between the same files, see --format full[0m
+[1mscenes/enemy.gd[0m[36m:[0m [1m[91merror[dependency-cycle][0m 3 files depend on each other through 3 dependencies
+    scenes/enemy.gd[36m:[0m2 [2m->[0m scenes/level.tscn [2m(preload)[0m
+    scenes/level.tscn[36m:[0m8 [2m->[0m scenes/enemy.tscn [2m(instances)[0m
+    scenes/enemy.tscn[36m:[0m7 [2m->[0m scenes/enemy.gd [2m(attaches)[0m
 
-Checked 21 files (18 gd, 3 tscn) in [TIME]
-Found 6 errors
+[1m[32mChecked[0m 21 files (18 gd, 3 tscn) in [TIME]
+Found [1m[91m6 errors[0m
 
 ----- stderr -----

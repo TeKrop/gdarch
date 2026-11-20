@@ -3,12 +3,15 @@
 mod concise;
 mod full;
 mod github;
+mod style;
 
 use std::collections::BTreeMap;
 use std::fmt;
 use std::time::Duration;
 
-use annotate_snippets::renderer::{AnsiColor, Color, Effects, Style};
+use annotate_snippets::renderer::Style;
+use style::{CAUTION, DIM, VERB, paint};
+pub use style::{error_line, status_line, warning_line};
 
 use crate::model::{Level, Related, Summary, Violation};
 
@@ -46,14 +49,31 @@ pub(crate) fn write(out: &mut impl fmt::Write, format: Format, report: &Report) 
     }
 }
 
-/// The two summary lines: what `check` read and how long it took, then
-/// what it found. Each leaves out the counts that are 0.
-pub(crate) fn summary_lines(
+/// The two summary lines in `format`. `github` keeps them plain even when
+/// color is forced, since a CI log shows them as is.
+pub(crate) fn write_summary(
     out: &mut impl fmt::Write,
+    format: Format,
     summary: &Summary,
     elapsed: Duration,
 ) -> fmt::Result {
-    write!(out, "Checked {}", counted(summary.files, "file"))?;
+    let mut lines = String::new();
+    summary_lines(&mut lines, summary, elapsed)?;
+    match format {
+        Format::Github => write!(out, "{}", anstream::adapter::strip_str(&lines)),
+        Format::Concise | Format::Full => write!(out, "{lines}"),
+    }
+}
+
+/// The two summary lines: what `check` read and how long it took, then
+/// what it found. Each leaves out the counts that are 0.
+fn summary_lines(out: &mut impl fmt::Write, summary: &Summary, elapsed: Duration) -> fmt::Result {
+    write!(
+        out,
+        "{} {}",
+        paint(VERB, "Checked"),
+        counted(summary.files, "file")
+    )?;
     let kinds = [
         (summary.gd, "gd"),
         (summary.tscn, "tscn"),
@@ -71,34 +91,36 @@ pub(crate) fn summary_lines(
         (summary.unresolved, "unresolved"),
     ];
     for (count, word) in nonzero(partial) {
-        write!(out, ", {count} {word}")?;
+        write!(out, ", {}", paint(CAUTION, format!("{count} {word}")))?;
     }
     writeln!(out)?;
     found_line(out, summary)
 }
 
 /// `Found 3 errors and 1 warning`, or `All checks passed` when neither is
-/// above 0, then `(N baselined)` when N is.
+/// above 0, then `(N baselined)` when N is. Each count is in its level's style.
 fn found_line(out: &mut impl fmt::Write, summary: &Summary) -> fmt::Result {
-    let found = [(summary.errors, "error"), (summary.warnings, "warning")];
+    let found = [
+        (summary.errors, Level::Error),
+        (summary.warnings, Level::Warn),
+    ];
     let found: Vec<String> = nonzero(found)
-        .map(|(count, word)| counted(count, word))
+        .map(|(count, level)| paint(style::level(level), counted(count, level.label())))
         .collect();
     if found.is_empty() {
-        write!(out, "All checks passed")?;
+        write!(out, "{}", paint(VERB, "All checks passed"))?;
     } else {
         write!(out, "Found {}", found.join(" and "))?;
     }
     if summary.baselined > 0 {
-        write!(out, " ({} baselined)", summary.baselined)?;
+        let baselined = format!("({} baselined)", summary.baselined);
+        write!(out, " {}", paint(DIM, baselined))?;
     }
     writeln!(out)
 }
 
-/// The `(count, word)` pairs whose count is above 0, in order.
-fn nonzero<const N: usize>(
-    counts: [(usize, &'static str); N],
-) -> impl Iterator<Item = (usize, &'static str)> {
+/// The `(count, what)` pairs whose count is above 0, in order.
+fn nonzero<T, const N: usize>(counts: [(usize, T); N]) -> impl Iterator<Item = (usize, T)> {
     counts.into_iter().filter(|(count, _)| *count > 0)
 }
 
@@ -119,25 +141,16 @@ fn seconds(elapsed: Duration) -> String {
     }
 }
 
-/// A related entry's note, after `-> target` when it points to a file, with
-/// `prefix` before the target.
-fn note(related: &Related, prefix: &str) -> String {
+/// A related entry's note, as `-> target (kind)` when it points to a file,
+/// with `prefix` before the target and the arrow and kind in `dim`.
+fn note(related: &Related, prefix: &str, dim: Style) -> String {
     match &related.to {
-        Some(to) => format!("-> {prefix}{to} ({})", related.note),
+        Some(to) => {
+            let kind = format!("({})", related.note);
+            format!("{} {prefix}{to} {}", paint(dim, "->"), paint(dim, kind))
+        }
         None => related.note.clone(),
     }
-}
-
-/// The level word's style in the text formats, the one annotate-snippets
-/// gives it.
-const fn level_style(level: Level) -> Style {
-    let color = match level {
-        Level::Error => AnsiColor::BrightRed,
-        Level::Warn => AnsiColor::BrightYellow,
-    };
-    Style::new()
-        .fg_color(Some(Color::Ansi(color)))
-        .effects(Effects::BOLD)
 }
 
 /// The docs page of the rule `rule`, which lists its sources.
@@ -150,10 +163,38 @@ fn docs_url(rule: &str) -> String {
 mod tests {
     use super::*;
 
-    fn lines(summary: Summary, elapsed: Duration) -> String {
+    fn styled_lines(summary: Summary, elapsed: Duration) -> String {
         let mut out = String::new();
         summary_lines(&mut out, &summary, elapsed).unwrap();
         out
+    }
+
+    fn lines(summary: Summary, elapsed: Duration) -> String {
+        anstream::adapter::strip_str(&styled_lines(summary, elapsed)).to_string()
+    }
+
+    #[test]
+    fn the_summary_styles_the_verb_the_cautions_and_each_count() {
+        let summary = Summary {
+            files: 2,
+            gd: 2,
+            unparsed: 1,
+            errors: 1,
+            warnings: 2,
+            baselined: 3,
+            ..Summary::default()
+        };
+        assert_eq!(
+            styled_lines(summary, Duration::ZERO),
+            "\x1b[1m\x1b[32mChecked\x1b[0m 2 files (2 gd) in 0.00s, \x1b[33m1 unparsed\x1b[0m\n\
+             Found \x1b[1m\x1b[91m1 error\x1b[0m and \x1b[1m\x1b[93m2 warnings\x1b[0m \x1b[2m(3 baselined)\x1b[0m\n"
+        );
+        assert_eq!(
+            styled_lines(Summary::default(), Duration::ZERO)
+                .lines()
+                .nth(1),
+            Some("\x1b[1m\x1b[32mAll checks passed\x1b[0m")
+        );
     }
 
     #[test]

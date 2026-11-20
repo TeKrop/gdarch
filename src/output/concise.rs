@@ -3,7 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt;
 
-use super::{level_style, note};
+use super::note;
+use super::style::{self, DIM, PATH, paint};
 use crate::model::{Related, Violation};
 
 pub(super) fn write(out: &mut impl fmt::Write, violations: &[Violation]) -> fmt::Result {
@@ -20,30 +21,28 @@ pub(super) fn write(out: &mut impl fmt::Write, violations: &[Violation]) -> fmt:
     Ok(())
 }
 
-/// The violation's first line, `path:line:col: error[rule-id] message`, with
-/// the level word styled.
+/// The violation's first line, `path:line:col: error[rule-id] message`: the
+/// path bold, the colons cyan, and `error[rule-id]` in the level's style.
 pub(super) fn header(out: &mut impl fmt::Write, violation: &Violation) -> fmt::Result {
-    let level = violation.level.label();
-    let style = level_style(violation.level);
-    write!(out, "{}", violation.path)?;
+    let colon = style::colon();
+    write!(out, "{}", paint(PATH, &violation.path))?;
     if let Some(line) = violation.line {
-        write!(out, ":{line}:{}", violation.column.unwrap_or(1))?;
+        let column = violation.column.unwrap_or(1);
+        write!(out, "{colon}{line}{colon}{column}")?;
     }
-    writeln!(
-        out,
-        ": {style}{level}{style:#}[{}] {}",
-        violation.rule, violation.message
-    )
+    let level = violation.level.label();
+    let id = paint(
+        style::level(violation.level),
+        format!("{level}[{}]", violation.rule),
+    );
+    writeln!(out, "{colon} {id} {}", violation.message)
 }
 
+/// `    path:line -> target (kind)`, with the arrow and the kind dimmed.
 pub(super) fn related_line(out: &mut impl fmt::Write, related: &Related) -> fmt::Result {
-    writeln!(
-        out,
-        "    {}:{} {}",
-        related.path,
-        related.line,
-        note(related, "")
-    )
+    let colon = style::colon();
+    let note = note(related, "", DIM);
+    writeln!(out, "    {}{colon}{} {note}", related.path, related.line)
 }
 
 /// Each hop of one shortest cycle, at its first dependency in sort order,
@@ -73,11 +72,11 @@ fn tangle(out: &mut impl fmt::Write, violation: &Violation) -> fmt::Result {
         0 => "the same files".to_string(),
         n => format!("{n} more {}", plural(n, "file", "files")),
     };
-    writeln!(
-        out,
-        "    ... {more_pairs} more {} between {files}, see --format full",
+    let more = format!(
+        "... {more_pairs} more {} between {files}, see --format full",
         plural(more_pairs, "dependency", "dependencies")
-    )
+    );
+    writeln!(out, "    {}", paint(DIM, more))
 }
 
 const fn plural<'a>(count: usize, one: &'a str, many: &'a str) -> &'a str {

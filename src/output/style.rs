@@ -1,0 +1,75 @@
+//! The style of each part of a text report, on stdout and stderr. Only the
+//! 16 basic ANSI colors, bold and dim, so every terminal theme can show them.
+use std::fmt;
+
+use annotate_snippets::renderer::{AnsiColor, Effects, Style};
+
+use crate::model::{Error, Level, Warning};
+
+/// A violation's path in its header.
+pub(super) const PATH: Style = Style::new().effects(Effects::BOLD);
+/// The colons in a violation's position, and `full`'s gutter and `-->`.
+pub(super) const COLON: Style = AnsiColor::Cyan.on_default();
+/// What a reader may skip: arrows, dependency kinds, counts of the rest.
+pub(super) const DIM: Style = Style::new().effects(Effects::DIMMED);
+/// The verb that starts a status line, and `All checks passed`.
+pub(super) const VERB: Style = AnsiColor::Green.on_default().effects(Effects::BOLD);
+/// No style, for text that a format must keep free of escapes.
+pub(super) const PLAIN: Style = Style::new();
+/// Counts of files `check` could only partly read.
+pub(super) const CAUTION: Style = AnsiColor::Yellow.on_default();
+
+/// The level word and rule ID of a violation, and the count of its level in
+/// the summary. `full` passes it to annotate-snippets, so both text formats
+/// agree.
+pub(super) const fn level(level: Level) -> Style {
+    let color = match level {
+        Level::Error => AnsiColor::BrightRed,
+        Level::Warn => AnsiColor::BrightYellow,
+    };
+    color.on_default().effects(Effects::BOLD)
+}
+
+/// `text` in `style`.
+pub(super) fn paint(style: Style, text: impl fmt::Display) -> String {
+    format!("{style}{text}{style:#}")
+}
+
+/// A `:` in [`COLON`]'s style.
+pub(super) fn colon() -> String {
+    paint(COLON, ":")
+}
+
+/// `error: {error}` for stderr, with `error:` in bold bright red.
+pub fn error_line(error: &Error) -> String {
+    prefixed(Level::Error, error)
+}
+
+/// `warning: {warning}` for stderr, with `warning:` in bold bright yellow.
+pub fn warning_line(warning: &Warning) -> String {
+    prefixed(Level::Warn, warning)
+}
+
+/// `verb message` with `verb` in bold green, such as `Wrote gdarch.toml`.
+pub fn status_line(verb: &str, message: &str) -> String {
+    format!("{} {message}", paint(VERB, verb))
+}
+
+/// `level: message`, with `level:` in the level's style.
+fn prefixed(of: Level, message: &impl fmt::Display) -> String {
+    let prefix = format!("{}:", of.label());
+    format!("{} {message}", paint(level(of), prefix))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_status_line_styles_only_its_verb() {
+        assert_eq!(
+            status_line("Wrote", "gdarch.toml."),
+            "\x1b[1m\x1b[32mWrote\x1b[0m gdarch.toml."
+        );
+    }
+}
