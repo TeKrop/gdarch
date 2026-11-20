@@ -162,6 +162,9 @@ pub(crate) struct Config {
     /// chosen preset, then `[rules]`. A later entry wins.
     entries: Vec<RuleEntry>,
     /// The entries of the custom presets off the chain, which only get checked.
+    // shortcut: only rule IDs and levels get checked here, not settings, because a
+    // preset may leave a required setting to its parent. Build each unchosen chain
+    // once a rule has a required setting.
     unchosen_entries: Vec<RuleEntry>,
     exclude_entries: Vec<Spanned<String>>,
     exclude: Gitignore,

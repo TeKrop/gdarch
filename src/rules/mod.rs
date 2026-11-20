@@ -106,8 +106,12 @@ fn enable(
     let mut warnings = Vec::new();
     for &(meta, build) in builtins {
         let resolved = resolve(meta, config);
-        // The last entry with settings is the likeliest culprit.
-        let span = resolved.setting_spans.last().cloned().unwrap_or_default();
+        // The last entry with settings is the likeliest culprit, else the rule's last entry.
+        let culprit = resolved
+            .setting_spans
+            .last()
+            .or(resolved.last_entry.as_ref());
+        let span = culprit.cloned().unwrap_or_default();
         let rule = build(resolved.settings)
             .map_err(|error| config.error(&span, format!("{}: {}", meta.id, error.message())))?;
         match resolved.level {
@@ -131,6 +135,8 @@ struct Resolved {
     settings: toml::Table,
     /// Where each entry that set settings sits, in the order they applied.
     setting_spans: Vec<Range<usize>>,
+    /// Where the rule's last entry sits, if config has one.
+    last_entry: Option<Range<usize>>,
 }
 
 /// Resolves each field of `meta`'s rule on its own: the built-in preset's level
@@ -141,9 +147,11 @@ fn resolve(meta: &Meta, config: &Config) -> Resolved {
         level: config.built_in().and_then(|preset| meta.level_in(preset)),
         settings: toml::Table::new(),
         setting_spans: Vec::new(),
+        last_entry: None,
     };
     let entries = config.entries().iter();
     for entry in entries.filter(|entry| entry.id.get_ref() == meta.id) {
+        resolved.last_entry = Some(entry.span.clone());
         if let Some(level) = entry.level {
             resolved.level = level.to_level();
         }
@@ -249,6 +257,15 @@ mod tests {
             "`fan-out` is off, so its settings do nothing"
         );
         assert_eq!(warning.position.as_ref().map(|at| at.line), Some(4));
+    }
+
+    #[test]
+    fn a_missing_setting_points_at_the_rule_entry() {
+        let config = crate::config::from_text("[rules]\nfan-out = \"warn\"\n").unwrap();
+        let error = enable(&[(&FAN_OUT, build::<FanOut>)], &config)
+            .err()
+            .unwrap();
+        assert!(error.to_string().contains("gdarch.toml:2:11"), "{error}");
     }
 
     #[test]
