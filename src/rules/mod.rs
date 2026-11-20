@@ -88,8 +88,15 @@ pub(crate) struct Enabled {
 /// The rules that run under `config`, each at its resolved level and
 /// settings, and a warning per entry that sets settings on a rule that is off.
 pub(crate) fn registry(config: &Config) -> Result<(Vec<Enabled>, Vec<Warning>), Error> {
-    let builtins = builtins();
-    for entry in config.layers().iter().flatten() {
+    enable(&builtins(), config)
+}
+
+/// The registry over `builtins`, which tests swap for stand-in rules.
+fn enable(
+    builtins: &[(&Meta, Build)],
+    config: &Config,
+) -> Result<(Vec<Enabled>, Vec<Warning>), Error> {
+    for entry in config.all_entries() {
         let id = entry.id.get_ref();
         if !builtins.iter().any(|(meta, _)| meta.id == id) {
             return Err(config.error(&entry.id.span(), format!("unknown rule `{id}`")));
@@ -97,7 +104,7 @@ pub(crate) fn registry(config: &Config) -> Result<(Vec<Enabled>, Vec<Warning>), 
     }
     let mut enabled = Vec::new();
     let mut warnings = Vec::new();
-    for (meta, build) in builtins {
+    for &(meta, build) in builtins {
         let resolved = resolve(meta, config);
         // The last entry with settings is the likeliest culprit.
         let span = resolved.setting_spans.last().cloned().unwrap_or_default();
@@ -116,7 +123,7 @@ pub(crate) fn registry(config: &Config) -> Result<(Vec<Enabled>, Vec<Warning>), 
     Ok((enabled, warnings))
 }
 
-/// One rule's level and settings after every layer of config applied.
+/// One rule's level and settings after every config entry applied.
 #[derive(Debug)]
 struct Resolved {
     /// `None` when the rule is off.
@@ -127,7 +134,7 @@ struct Resolved {
 }
 
 /// Resolves each field of `meta`'s rule on its own: the built-in preset's level
-/// and the rule's defaults, then each layer of `config`. A layer's setting
+/// and the rule's defaults, then each entry of `config` in merge order. An entry's setting
 /// replaces the earlier value, lists included.
 fn resolve(meta: &Meta, config: &Config) -> Resolved {
     let mut resolved = Resolved {
@@ -135,7 +142,7 @@ fn resolve(meta: &Meta, config: &Config) -> Resolved {
         settings: toml::Table::new(),
         setting_spans: Vec::new(),
     };
-    let entries = config.layers().iter().flatten();
+    let entries = config.entries().iter();
     for entry in entries.filter(|entry| entry.id.get_ref() == meta.id) {
         if let Some(level) = entry.level {
             resolved.level = level.to_level();
@@ -212,18 +219,46 @@ mod tests {
         assert_eq!(resolved.level, None);
     }
 
+    /// The settings `FAN_OUT` takes.
+    #[derive(serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct FanOut {
+        #[expect(dead_code, reason = "the stand-in rule checks nothing")]
+        max: u32,
+    }
+
+    impl Rule for FanOut {
+        fn id(&self) -> &str {
+            FAN_OUT.id
+        }
+
+        fn check(&self, _: &Project, _: &mut Vec<Violation>) {}
+    }
+
     #[test]
-    fn settings_on_a_rule_that_resolves_to_off_are_unused() {
-        let resolved = fan_out(
-            r#"
-            [presets.unused]
-            fan-out = "error"
-            [rules]
-            fan-out = { max = 12 }
-            "#,
+    fn a_setting_on_a_rule_that_resolves_to_off_is_a_config_warning() {
+        let text = "[presets.unused]\nfan-out = \"error\"\n[rules]\nfan-out = { max = 12 }\n";
+        let config = crate::config::from_text(text).unwrap();
+        let (enabled, warnings) = enable(&[(&FAN_OUT, build::<FanOut>)], &config).unwrap();
+        assert!(enabled.is_empty(), "recommended leaves fan-out out");
+        let [warning] = warnings.as_slice() else {
+            panic!("expected one warning, got {warnings:?}")
+        };
+        assert_eq!(
+            warning.message,
+            "`fan-out` is off, so its settings do nothing"
         );
-        assert_eq!(resolved.level, None, "recommended leaves fan-out out");
-        assert_eq!(resolved.setting_spans.len(), 1);
+        assert_eq!(warning.position.as_ref().map(|at| at.line), Some(4));
+    }
+
+    #[test]
+    fn a_preset_nobody_chose_still_names_known_rules() {
+        let config = crate::config::from_text("[presets.unused]\nno-such-rule = \"warn\"\n");
+        let error = enable(&[], &config.unwrap()).err().unwrap();
+        assert!(
+            error.to_string().contains("unknown rule `no-such-rule`"),
+            "{error}"
+        );
     }
 
     /// One `-`-separated part of a kebab-case ID: lowercase letters and digits.

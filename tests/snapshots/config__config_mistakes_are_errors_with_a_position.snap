@@ -12,5 +12,5 @@ expression: "errors.join(\"\\n\")"
 [CONFIG]/rule-setting.toml:2:20: dependency-cycle: unknown field `max`, there are no fields
 [CONFIG]/preset-reserved.toml:1:10: `strict` is a built-in preset, pick another name
 [CONFIG]/preset-unknown-parent.toml:4:11: unknown preset `nope`, expected one of `recommended`, `strict`, `mine`
-[CONFIG]/preset-cycle.toml:4:11: preset `a` extends itself through its `extends` chain
+[CONFIG]/preset-cycle.toml:7:11: preset `a` extends itself through its `extends` chain
 [CONFIG]/preset-extends-list.toml:2:11: extends: expected one preset name

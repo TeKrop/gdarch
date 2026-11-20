@@ -41,12 +41,15 @@ struct Raw {
     /// Custom presets: an optional `extends` and rule entries like `[rules]`.
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "BTreeMap<String, schema::CustomPreset>"))]
-    presets: BTreeMap<Spanned<String>, BTreeMap<Spanned<String>, Spanned<toml::Value>>>,
+    presets: BTreeMap<Spanned<String>, RuleTable>,
     /// Rule entries keyed by rule ID.
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "BTreeMap<String, schema::RuleEntry>"))]
-    rules: BTreeMap<Spanned<String>, Spanned<toml::Value>>,
+    rules: RuleTable,
 }
+
+/// Rule entries keyed by rule ID, as `[rules]` and each custom preset hold them.
+type RuleTable = BTreeMap<Spanned<String>, Spanned<toml::Value>>;
 
 /// A built-in preset. gdarch runs `recommended` with no `preset` key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -76,6 +79,7 @@ impl Preset {
 /// One `[presets.<name>]` table.
 #[derive(Debug)]
 struct CustomPreset {
+    name: Spanned<String>,
     extends: Option<Spanned<String>>,
     rules: Vec<RuleEntry>,
 }
@@ -137,6 +141,15 @@ impl ConfigFile {
             message: message.into(),
         }
     }
+
+    fn warning(&self, span: &Range<usize>, message: String) -> Warning {
+        let (line, column) = self.position(span);
+        Warning {
+            path: self.path.clone(),
+            position: Some(Position { line, column }),
+            message,
+        }
+    }
 }
 
 /// A loaded config. With no file, it's empty and gdarch runs `recommended`.
@@ -145,9 +158,11 @@ pub(crate) struct Config {
     file: ConfigFile,
     /// The built-in preset at the root of the chosen preset's `extends` chain.
     built_in: Option<Preset>,
-    /// The custom presets' entries from the root of the chain to the chosen
-    /// preset, then `[rules]`. A later layer wins.
-    layers: Vec<Vec<RuleEntry>>,
+    /// The entries of each custom preset on the chain from its root to the
+    /// chosen preset, then `[rules]`. A later entry wins.
+    entries: Vec<RuleEntry>,
+    /// The entries of the custom presets off the chain, which only get checked.
+    unchosen_entries: Vec<RuleEntry>,
     exclude_entries: Vec<Spanned<String>>,
     exclude: Gitignore,
 }
@@ -164,9 +179,14 @@ impl Config {
         self.built_in
     }
 
-    /// The rule entries, in the order they apply.
-    pub(crate) fn layers(&self) -> &[Vec<RuleEntry>] {
-        &self.layers
+    /// The rule entries that apply, in merge order.
+    pub(crate) fn entries(&self) -> &[RuleEntry] {
+        &self.entries
+    }
+
+    /// Every rule entry in the file, the ones that apply first.
+    pub(crate) fn all_entries(&self) -> impl Iterator<Item = &RuleEntry> {
+        self.entries.iter().chain(&self.unchosen_entries)
     }
 
     /// A config error at `span` in the file.
@@ -176,12 +196,7 @@ impl Config {
 
     /// A config warning at `span` in the file.
     pub(crate) fn warning(&self, span: &Range<usize>, message: String) -> Warning {
-        let (line, column) = self.file.position(span);
-        Warning {
-            path: self.file.path.clone(),
-            position: Some(Position { line, column }),
-            message,
-        }
+        self.file.warning(span, message)
     }
 
     /// One warning per `exclude` entry whose pattern isn't in `used`.
@@ -215,28 +230,40 @@ fn parse(root: &Path, file: ConfigFile) -> Result<Config, Error> {
     let raw: Raw = toml::from_str(&file.text)
         .map_err(|error| file.error(&error.span().unwrap_or_default(), error.message()))?;
     let rules = rule_entries(&file, raw.rules)?;
-    let presets = raw
+    let mut presets: BTreeMap<String, CustomPreset> = raw
         .presets
         .into_iter()
         .map(|(name, table)| custom_preset(&file, name, table))
         .collect::<Result<_, _>>()?;
-    check_extends(&file, &presets)?;
-    let (built_in, mut layers) = chain(&file, raw.preset.as_ref(), presets)?;
-    layers.push(rules);
+    for preset in presets.values() {
+        ancestry(&file, &preset.name, &presets)?;
+    }
+    let (chain, built_in) = match &raw.preset {
+        Some(chosen) => ancestry(&file, chosen, &presets)?,
+        None => (Vec::new(), Some(Preset::Recommended)),
+    };
+    let chain: Vec<String> = chain.into_iter().rev().map(str::to_owned).collect();
+    let mut entries: Vec<RuleEntry> = chain
+        .iter()
+        .filter_map(|name| presets.remove(name))
+        .flat_map(|preset| preset.rules)
+        .collect();
+    entries.extend(rules);
     let exclude = exclude_matcher(&file, root, &raw.exclude)?;
     Ok(Config {
         file,
         built_in,
-        layers,
+        entries,
+        unchosen_entries: presets
+            .into_values()
+            .flat_map(|preset| preset.rules)
+            .collect(),
         exclude_entries: raw.exclude,
         exclude,
     })
 }
 
-fn rule_entries(
-    file: &ConfigFile,
-    table: BTreeMap<Spanned<String>, Spanned<toml::Value>>,
-) -> Result<Vec<RuleEntry>, Error> {
+fn rule_entries(file: &ConfigFile, table: RuleTable) -> Result<Vec<RuleEntry>, Error> {
     table
         .into_iter()
         .map(|(id, value)| rule_entry(file, id, value))
@@ -248,7 +275,7 @@ fn rule_entries(
 fn custom_preset(
     file: &ConfigFile,
     name: Spanned<String>,
-    mut table: BTreeMap<Spanned<String>, Spanned<toml::Value>>,
+    mut table: RuleTable,
 ) -> Result<(String, CustomPreset), Error> {
     if Preset::from_name(name.get_ref()).is_some() {
         let message = format!(
@@ -261,6 +288,7 @@ fn custom_preset(
         .remove("extends")
         .map(|value| parent_name(file, value));
     let preset = CustomPreset {
+        name: name.clone(),
         extends: extends.transpose()?,
         rules: rule_entries(file, table)?,
     };
@@ -277,72 +305,32 @@ fn parent_name(file: &ConfigFile, value: Spanned<toml::Value>) -> Result<Spanned
     }
 }
 
-/// Fails on an `extends` that names no preset, or that leads back to its own preset.
-fn check_extends(file: &ConfigFile, presets: &BTreeMap<String, CustomPreset>) -> Result<(), Error> {
-    for (name, preset) in presets {
-        check_chain(file, name, preset, presets)?;
-    }
-    Ok(())
-}
-
-/// Walks the `extends` chain of the preset `name` up to a built-in, a preset
-/// with no `extends`, or a preset it already passed.
-fn check_chain(
+/// The custom presets on the `extends` chain that starts at `start`, from
+/// `start` up, and the built-in preset at its root. Fails on a name that is no
+/// preset, and on a chain that comes back to a preset it passed.
+fn ancestry<'p>(
     file: &ConfigFile,
-    name: &str,
-    preset: &CustomPreset,
-    presets: &BTreeMap<String, CustomPreset>,
-) -> Result<(), Error> {
-    let mut seen = BTreeSet::from([name]);
-    let mut next = preset.extends.as_ref();
-    while let Some(parent) = next {
-        let parent_name = parent.get_ref().as_str();
-        if Preset::from_name(parent_name).is_some() {
-            return Ok(());
+    start: &'p Spanned<String>,
+    presets: &'p BTreeMap<String, CustomPreset>,
+) -> Result<(Vec<&'p str>, Option<Preset>), Error> {
+    let mut chain = Vec::new();
+    let mut next = Some(start);
+    while let Some(name) = next {
+        let key = name.get_ref().as_str();
+        if let Some(preset) = Preset::from_name(key) {
+            return Ok((chain, Some(preset)));
         }
-        let Some(custom) = presets.get(parent_name) else {
-            return Err(unknown_preset(file, &parent.span(), parent_name, presets));
+        let Some(custom) = presets.get(key) else {
+            return Err(unknown_preset(file, &name.span(), key, presets));
         };
-        if parent_name == name {
-            let span = preset.extends.as_ref().map_or_default(Spanned::span);
-            let message = format!("preset `{name}` extends itself through its `extends` chain");
-            return Err(file.error(&span, message));
+        if chain.contains(&key) {
+            let message = format!("preset `{key}` extends itself through its `extends` chain");
+            return Err(file.error(&name.span(), message));
         }
-        // A loop that doesn't reach `name` fails when its own presets come up.
-        if !seen.insert(parent_name) {
-            return Ok(());
-        }
+        chain.push(key);
         next = custom.extends.as_ref();
     }
-    Ok(())
-}
-
-/// The built-in preset at the root of `chosen`'s chain, and the entries of each
-/// custom preset on it from the root down. `check_extends` already ran, so only
-/// `chosen` itself can name an unknown preset.
-fn chain(
-    file: &ConfigFile,
-    chosen: Option<&Spanned<String>>,
-    mut presets: BTreeMap<String, CustomPreset>,
-) -> Result<(Option<Preset>, Vec<Vec<RuleEntry>>), Error> {
-    let Some(chosen) = chosen else {
-        return Ok((Some(Preset::Recommended), Vec::new()));
-    };
-    let mut layers = Vec::new();
-    let mut next = Some(chosen.clone());
-    let built_in = loop {
-        let Some(name) = next else { break None };
-        if let Some(preset) = Preset::from_name(name.get_ref()) {
-            break Some(preset);
-        }
-        let Some(custom) = presets.remove(name.get_ref()) else {
-            return Err(unknown_preset(file, &name.span(), name.get_ref(), &presets));
-        };
-        layers.push(custom.rules);
-        next = custom.extends;
-    };
-    layers.reverse();
-    Ok((built_in, layers))
+    Ok((chain, None))
 }
 
 /// The error for `name` at `span`, which is neither a built-in nor a custom preset.
