@@ -13,9 +13,17 @@
       }
     },
     "preset": {
-      "description": "The preset to start from: `recommended` or `strict`.",
+      "description": "The preset to start from: `recommended`, `strict` or a `[presets]` name.",
       "$ref": "#/$defs/PresetName",
       "default": "recommended"
+    },
+    "presets": {
+      "description": "Custom presets: an optional `extends` and rule entries like `[rules]`.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/CustomPreset"
+      },
+      "default": {}
     },
     "rules": {
       "description": "Rule entries keyed by rule ID.",
@@ -28,6 +36,25 @@
   },
   "additionalProperties": false,
   "$defs": {
+    "CustomPreset": {
+      "description": "A custom preset: the preset it extends, and rule entries keyed by rule ID.",
+      "type": "object",
+      "properties": {
+        "extends": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PresetName"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/RuleEntry"
+      }
+    },
     "Preset": {
       "description": "A built-in preset. gdarch runs `recommended` with no `preset` key.",
       "type": "string",

@@ -54,6 +54,12 @@ fn strict_keeps_recommended_rules_at_error() {
 }
 
 #[test]
+fn a_custom_preset_extends_its_parent_chain() {
+    let summary = check_with("custom-preset").unwrap().summary;
+    assert_eq!((summary.errors, summary.warnings), (0, 6));
+}
+
+#[test]
 fn exclude_drops_files_and_warns_on_an_entry_that_removes_nothing() {
     let report = report(&check_with("exclude").unwrap());
     let root = fixture("config").display().to_string();
@@ -79,6 +85,10 @@ fn config_mistakes_are_errors_with_a_position() {
         "bad-level",
         "unknown-rule",
         "rule-setting",
+        "preset-reserved",
+        "preset-unknown-parent",
+        "preset-cycle",
+        "preset-extends-list",
     ];
     let root = fixture("config").display().to_string();
     let errors: Vec<String> = names

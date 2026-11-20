@@ -1,10 +1,10 @@
 //! The `Rule` trait, `declare_rule!`, the registry and one file per built-in.
-use std::collections::BTreeMap;
+use std::ops::Range;
 
 use serde::de::DeserializeOwned;
 
-use crate::config::{Config, RuleEntry};
-use crate::model::{Error, Level, Project, Violation};
+use crate::config::{Config, Preset};
+use crate::model::{Error, Level, Project, Violation, Warning};
 
 mod dependency_cycle;
 
@@ -72,26 +72,6 @@ fn build<R: Rule + DeserializeOwned + 'static>(
     Ok(Box::new(toml::Value::Table(settings).try_into::<R>()?))
 }
 
-/// A built-in preset. gdarch runs `recommended` with no `preset` key.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename_all = "lowercase"))]
-pub(crate) enum Preset {
-    Recommended,
-    Strict,
-}
-
-impl Preset {
-    const ALL: [Self; 2] = [Self::Recommended, Self::Strict];
-
-    /// The name `gdarch.toml` writes in `preset`.
-    const fn name(self) -> &'static str {
-        match self {
-            Self::Recommended => "recommended",
-            Self::Strict => "strict",
-        }
-    }
-}
-
 /// Every built-in rule's `META` and its builder.
 fn builtins() -> Vec<(&'static Meta, Build)> {
     use dependency_cycle::DependencyCycle;
@@ -105,70 +85,146 @@ pub(crate) struct Enabled {
     pub(crate) level: Level,
 }
 
-/// The rules that run under `config`: the chosen preset's rules at their
-/// preset level, with each `[rules]` entry's level and settings on top.
-pub(crate) fn registry(config: &Config) -> Result<Vec<Enabled>, Error> {
+/// The rules that run under `config`, each at its resolved level and
+/// settings, and a warning per entry that sets settings on a rule that is off.
+pub(crate) fn registry(config: &Config) -> Result<(Vec<Enabled>, Vec<Warning>), Error> {
     let builtins = builtins();
-    let preset = preset(config)?;
-    let mut entries: BTreeMap<&str, &RuleEntry> = config
-        .rules()
-        .iter()
-        .map(|entry| (entry.id.get_ref().as_str(), entry))
-        .collect();
-    let mut enabled = Vec::new();
-    for (meta, build) in builtins {
-        let entry = entries.remove(meta.id);
-        let rule =
-            build(entry.map_or_default(|entry| entry.settings.clone())).map_err(|error| {
-                let span = entry.map_or_default(|entry| entry.span.clone());
-                config.error(&span, format!("{}: {}", meta.id, error.message()))
-            })?;
-        let level = match entry.and_then(|entry| entry.level) {
-            Some(level) => level.to_level(),
-            None => meta
-                .presets
-                .iter()
-                .find(|(name, _)| *name == preset)
-                .map(|&(_, level)| level),
-        };
-        if let Some(level) = level {
-            enabled.push(Enabled { rule, level });
+    for entry in config.layers().iter().flatten() {
+        let id = entry.id.get_ref();
+        if !builtins.iter().any(|(meta, _)| meta.id == id) {
+            return Err(config.error(&entry.id.span(), format!("unknown rule `{id}`")));
         }
     }
-    // Every built-in took its entry, so what is left names no rule.
-    if let Some(entry) = entries.into_values().next() {
-        let message = format!("unknown rule `{}`", entry.id.get_ref());
-        return Err(config.error(&entry.id.span(), message));
+    let mut enabled = Vec::new();
+    let mut warnings = Vec::new();
+    for (meta, build) in builtins {
+        let resolved = resolve(meta, config);
+        // The last entry with settings is the likeliest culprit.
+        let span = resolved.setting_spans.last().cloned().unwrap_or_default();
+        let rule = build(resolved.settings)
+            .map_err(|error| config.error(&span, format!("{}: {}", meta.id, error.message())))?;
+        match resolved.level {
+            Some(level) => enabled.push(Enabled { rule, level }),
+            None => warnings.extend(resolved.setting_spans.iter().map(|span| {
+                config.warning(
+                    span,
+                    format!("`{}` is off, so its settings do nothing", meta.id),
+                )
+            })),
+        }
     }
-    Ok(enabled)
+    Ok((enabled, warnings))
 }
 
-/// The preset `config` names, or `recommended` when it names none.
-fn preset(config: &Config) -> Result<Preset, Error> {
-    let Some(name) = config.preset() else {
-        return Ok(Preset::Recommended);
+/// One rule's level and settings after every layer of config applied.
+#[derive(Debug)]
+struct Resolved {
+    /// `None` when the rule is off.
+    level: Option<Level>,
+    settings: toml::Table,
+    /// Where each entry that set settings sits, in the order they applied.
+    setting_spans: Vec<Range<usize>>,
+}
+
+/// Resolves each field of `meta`'s rule on its own: the built-in preset's level
+/// and the rule's defaults, then each layer of `config`. A layer's setting
+/// replaces the earlier value, lists included.
+fn resolve(meta: &Meta, config: &Config) -> Resolved {
+    let mut resolved = Resolved {
+        level: config.built_in().and_then(|preset| meta.level_in(preset)),
+        settings: toml::Table::new(),
+        setting_spans: Vec::new(),
     };
-    if let Some(preset) = Preset::ALL
-        .into_iter()
-        .find(|preset| preset.name() == name.get_ref())
-    {
-        return Ok(preset);
+    let entries = config.layers().iter().flatten();
+    for entry in entries.filter(|entry| entry.id.get_ref() == meta.id) {
+        if let Some(level) = entry.level {
+            resolved.level = level.to_level();
+        }
+        if !entry.settings.is_empty() {
+            resolved.settings.extend(entry.settings.clone());
+            resolved.setting_spans.push(entry.span.clone());
+        }
     }
-    let known: Vec<String> = Preset::ALL
-        .iter()
-        .map(|preset| format!("`{}`", preset.name()))
-        .collect();
-    let message = format!(
-        "unknown preset `{}`, expected one of {}",
-        name.get_ref(),
-        known.join(", ")
-    );
-    Err(config.error(&name.span(), message))
+    resolved
+}
+
+impl Meta {
+    /// The rule's level in `preset`, or `None` when the preset leaves it out.
+    fn level_in(&self, preset: Preset) -> Option<Level> {
+        self.presets
+            .iter()
+            .find(|(name, _)| *name == preset)
+            .map(|&(_, level)| level)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A stand-in for `fan-out`, which `strict` sets to `warn` (SPEC.md §7.5).
+    const FAN_OUT: Meta = Meta {
+        id: "fan-out",
+        presets: &[(Preset::Strict, Level::Warn)],
+        sources: &[],
+    };
+
+    fn fan_out(text: &str) -> Resolved {
+        resolve(&FAN_OUT, &crate::config::from_text(text).unwrap())
+    }
+
+    #[test]
+    fn each_field_resolves_on_its_own_through_the_merge_order() {
+        let resolved = fan_out(
+            r#"
+            preset = "mine"
+            [presets.mine]
+            extends = "strict"
+            fan-out = { max = 12 }
+            [rules]
+            fan-out = "error"
+            "#,
+        );
+        assert_eq!(resolved.level, Some(Level::Error));
+        assert_eq!(resolved.settings, toml::toml! { max = 12 });
+    }
+
+    #[test]
+    fn the_parent_chain_applies_from_its_root_down() {
+        let resolved = fan_out(
+            r#"
+            preset = "child"
+            [presets.child]
+            extends = "parent"
+            fan-out = { exclude = ["c"] }
+            [presets.parent]
+            extends = "strict"
+            fan-out = { level = "error", max = 3, exclude = ["a", "b"] }
+            "#,
+        );
+        assert_eq!(resolved.level, Some(Level::Error));
+        assert_eq!(resolved.settings, toml::toml! { max = 3 exclude = ["c"] });
+    }
+
+    #[test]
+    fn a_custom_preset_that_extends_nothing_leaves_unlisted_rules_off() {
+        let resolved = fan_out("preset = \"mine\"\n[presets.mine]\n");
+        assert_eq!(resolved.level, None);
+    }
+
+    #[test]
+    fn settings_on_a_rule_that_resolves_to_off_are_unused() {
+        let resolved = fan_out(
+            r#"
+            [presets.unused]
+            fan-out = "error"
+            [rules]
+            fan-out = { max = 12 }
+            "#,
+        );
+        assert_eq!(resolved.level, None, "recommended leaves fan-out out");
+        assert_eq!(resolved.setting_spans.len(), 1);
+    }
 
     /// One `-`-separated part of a kebab-case ID: lowercase letters and digits.
     fn is_kebab_part(part: &str) -> bool {

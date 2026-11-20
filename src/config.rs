@@ -27,7 +27,7 @@ preset = \"recommended\"
 #[serde(deny_unknown_fields)]
 #[cfg_attr(test, derive(schemars::JsonSchema), schemars(title = "gdarch.toml"))]
 struct Raw {
-    /// The preset to start from: `recommended` or `strict`.
+    /// The preset to start from: `recommended`, `strict` or a `[presets]` name.
     #[serde(default)]
     #[cfg_attr(
         test,
@@ -38,10 +38,46 @@ struct Raw {
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "Vec<String>"))]
     exclude: Vec<Spanned<String>>,
+    /// Custom presets: an optional `extends` and rule entries like `[rules]`.
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "BTreeMap<String, schema::CustomPreset>"))]
+    presets: BTreeMap<Spanned<String>, BTreeMap<Spanned<String>, Spanned<toml::Value>>>,
     /// Rule entries keyed by rule ID.
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "BTreeMap<String, schema::RuleEntry>"))]
     rules: BTreeMap<Spanned<String>, Spanned<toml::Value>>,
+}
+
+/// A built-in preset. gdarch runs `recommended` with no `preset` key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(test, derive(schemars::JsonSchema), schemars(rename_all = "lowercase"))]
+pub(crate) enum Preset {
+    Recommended,
+    Strict,
+}
+
+impl Preset {
+    const ALL: [Self; 2] = [Self::Recommended, Self::Strict];
+
+    /// The name `gdarch.toml` writes in `preset`.
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Recommended => "recommended",
+            Self::Strict => "strict",
+        }
+    }
+
+    /// The built-in preset called `name`, if there is one.
+    fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|preset| preset.name() == name)
+    }
+}
+
+/// One `[presets.<name>]` table.
+#[derive(Debug)]
+struct CustomPreset {
+    extends: Option<Spanned<String>>,
+    rules: Vec<RuleEntry>,
 }
 
 /// A rule's level as `[rules]` sets it.
@@ -107,8 +143,11 @@ impl ConfigFile {
 #[derive(Debug)]
 pub(crate) struct Config {
     file: ConfigFile,
-    preset: Option<Spanned<String>>,
-    rules: Vec<RuleEntry>,
+    /// The built-in preset at the root of the chosen preset's `extends` chain.
+    built_in: Option<Preset>,
+    /// The custom presets' entries from the root of the chain to the chosen
+    /// preset, then `[rules]`. A later layer wins.
+    layers: Vec<Vec<RuleEntry>>,
     exclude_entries: Vec<Spanned<String>>,
     exclude: Gitignore,
 }
@@ -119,18 +158,30 @@ impl Config {
         &self.exclude
     }
 
-    /// The `preset` key, if the file sets one.
-    pub(crate) const fn preset(&self) -> Option<&Spanned<String>> {
-        self.preset.as_ref()
+    /// The built-in preset the rule levels start from, or `None` when the
+    /// chosen custom preset extends none.
+    pub(crate) const fn built_in(&self) -> Option<Preset> {
+        self.built_in
     }
 
-    pub(crate) fn rules(&self) -> &[RuleEntry] {
-        &self.rules
+    /// The rule entries, in the order they apply.
+    pub(crate) fn layers(&self) -> &[Vec<RuleEntry>] {
+        &self.layers
     }
 
     /// A config error at `span` in the file.
     pub(crate) fn error(&self, span: &Range<usize>, message: impl Into<String>) -> Error {
         self.file.error(span, message)
+    }
+
+    /// A config warning at `span` in the file.
+    pub(crate) fn warning(&self, span: &Range<usize>, message: String) -> Warning {
+        let (line, column) = self.file.position(span);
+        Warning {
+            path: self.file.path.clone(),
+            position: Some(Position { line, column }),
+            message,
+        }
     }
 
     /// One warning per `exclude` entry whose pattern isn't in `used`.
@@ -139,12 +190,8 @@ impl Config {
             .iter()
             .filter(|entry| !used.contains(entry.get_ref()))
             .map(|entry| {
-                let (line, column) = self.file.position(&entry.span());
-                Warning {
-                    path: self.file.path.clone(),
-                    position: Some(Position { line, column }),
-                    message: format!("exclude entry `{}` removes no file", entry.get_ref()),
-                }
+                let message = format!("exclude entry `{}` removes no file", entry.get_ref());
+                self.warning(&entry.span(), message)
             })
             .collect()
     }
@@ -167,19 +214,154 @@ pub(crate) fn load(root: &Path, explicit: Option<&Path>) -> Result<Config, Error
 fn parse(root: &Path, file: ConfigFile) -> Result<Config, Error> {
     let raw: Raw = toml::from_str(&file.text)
         .map_err(|error| file.error(&error.span().unwrap_or_default(), error.message()))?;
-    let rules = raw
-        .rules
+    let rules = rule_entries(&file, raw.rules)?;
+    let presets = raw
+        .presets
         .into_iter()
-        .map(|(id, value)| rule_entry(&file, id, value))
+        .map(|(name, table)| custom_preset(&file, name, table))
         .collect::<Result<_, _>>()?;
+    check_extends(&file, &presets)?;
+    let (built_in, mut layers) = chain(&file, raw.preset.as_ref(), presets)?;
+    layers.push(rules);
     let exclude = exclude_matcher(&file, root, &raw.exclude)?;
     Ok(Config {
         file,
-        preset: raw.preset,
-        rules,
+        built_in,
+        layers,
         exclude_entries: raw.exclude,
         exclude,
     })
+}
+
+fn rule_entries(
+    file: &ConfigFile,
+    table: BTreeMap<Spanned<String>, Spanned<toml::Value>>,
+) -> Result<Vec<RuleEntry>, Error> {
+    table
+        .into_iter()
+        .map(|(id, value)| rule_entry(file, id, value))
+        .collect()
+}
+
+/// The `[presets.<name>]` table `table`, keyed by its name. A built-in name is
+/// an error, because presets never merge.
+fn custom_preset(
+    file: &ConfigFile,
+    name: Spanned<String>,
+    mut table: BTreeMap<Spanned<String>, Spanned<toml::Value>>,
+) -> Result<(String, CustomPreset), Error> {
+    if Preset::from_name(name.get_ref()).is_some() {
+        let message = format!(
+            "`{}` is a built-in preset, pick another name",
+            name.get_ref()
+        );
+        return Err(file.error(&name.span(), message));
+    }
+    let extends = table
+        .remove("extends")
+        .map(|value| parent_name(file, value));
+    let preset = CustomPreset {
+        extends: extends.transpose()?,
+        rules: rule_entries(file, table)?,
+    };
+    Ok((name.into_inner(), preset))
+}
+
+/// The preset an `extends` value names. A list is an error, because a preset
+/// extends at most one other.
+fn parent_name(file: &ConfigFile, value: Spanned<toml::Value>) -> Result<Spanned<String>, Error> {
+    let span = value.span();
+    match value.into_inner() {
+        toml::Value::String(parent) => Ok(Spanned::new(span, parent)),
+        _ => Err(file.error(&span, "extends: expected one preset name")),
+    }
+}
+
+/// Fails on an `extends` that names no preset, or that leads back to its own preset.
+fn check_extends(file: &ConfigFile, presets: &BTreeMap<String, CustomPreset>) -> Result<(), Error> {
+    for (name, preset) in presets {
+        check_chain(file, name, preset, presets)?;
+    }
+    Ok(())
+}
+
+/// Walks the `extends` chain of the preset `name` up to a built-in, a preset
+/// with no `extends`, or a preset it already passed.
+fn check_chain(
+    file: &ConfigFile,
+    name: &str,
+    preset: &CustomPreset,
+    presets: &BTreeMap<String, CustomPreset>,
+) -> Result<(), Error> {
+    let mut seen = BTreeSet::from([name]);
+    let mut next = preset.extends.as_ref();
+    while let Some(parent) = next {
+        let parent_name = parent.get_ref().as_str();
+        if Preset::from_name(parent_name).is_some() {
+            return Ok(());
+        }
+        let Some(custom) = presets.get(parent_name) else {
+            return Err(unknown_preset(file, &parent.span(), parent_name, presets));
+        };
+        if parent_name == name {
+            let span = preset.extends.as_ref().map_or_default(Spanned::span);
+            let message = format!("preset `{name}` extends itself through its `extends` chain");
+            return Err(file.error(&span, message));
+        }
+        // A loop that doesn't reach `name` fails when its own presets come up.
+        if !seen.insert(parent_name) {
+            return Ok(());
+        }
+        next = custom.extends.as_ref();
+    }
+    Ok(())
+}
+
+/// The built-in preset at the root of `chosen`'s chain, and the entries of each
+/// custom preset on it from the root down. `check_extends` already ran, so only
+/// `chosen` itself can name an unknown preset.
+fn chain(
+    file: &ConfigFile,
+    chosen: Option<&Spanned<String>>,
+    mut presets: BTreeMap<String, CustomPreset>,
+) -> Result<(Option<Preset>, Vec<Vec<RuleEntry>>), Error> {
+    let Some(chosen) = chosen else {
+        return Ok((Some(Preset::Recommended), Vec::new()));
+    };
+    let mut layers = Vec::new();
+    let mut next = Some(chosen.clone());
+    let built_in = loop {
+        let Some(name) = next else { break None };
+        if let Some(preset) = Preset::from_name(name.get_ref()) {
+            break Some(preset);
+        }
+        let Some(custom) = presets.remove(name.get_ref()) else {
+            return Err(unknown_preset(file, &name.span(), name.get_ref(), &presets));
+        };
+        layers.push(custom.rules);
+        next = custom.extends;
+    };
+    layers.reverse();
+    Ok((built_in, layers))
+}
+
+/// The error for `name` at `span`, which is neither a built-in nor a custom preset.
+fn unknown_preset(
+    file: &ConfigFile,
+    span: &Range<usize>,
+    name: &str,
+    presets: &BTreeMap<String, CustomPreset>,
+) -> Error {
+    let built_in = Preset::ALL.iter().map(|preset| preset.name());
+    let known: Vec<String> = built_in
+        .chain(presets.keys().map(String::as_str))
+        .map(|known| format!("`{known}`"))
+        .collect();
+    let message = format!(
+        "unknown preset `{name}`, expected one of {}",
+        known.join(", ")
+    );
+    file.error(span, message)
 }
 
 fn rule_entry(
@@ -273,14 +455,22 @@ fn init_error(path: PathBuf, source: io::Error) -> Error {
 mod schema {
     use std::collections::BTreeMap;
 
-    use super::RuleLevel;
+    use super::{Preset, RuleLevel};
 
     /// A built-in preset, or the name of a custom one.
     #[derive(schemars::JsonSchema)]
     #[schemars(untagged)]
     pub(super) enum PresetName {
-        BuiltIn(crate::rules::Preset),
+        BuiltIn(Preset),
         Custom(String),
+    }
+
+    /// A custom preset: the preset it extends, and rule entries keyed by rule ID.
+    #[derive(schemars::JsonSchema)]
+    pub(super) struct CustomPreset {
+        extends: Option<PresetName>,
+        #[schemars(flatten)]
+        rules: BTreeMap<String, RuleEntry>,
     }
 
     /// A level string, or a table of `level` and the rule's settings.
@@ -294,6 +484,16 @@ mod schema {
             settings: BTreeMap<String, serde_json::Value>,
         },
     }
+}
+
+/// The config in `text`, as if read from `gdarch.toml` in the current directory.
+#[cfg(test)]
+pub(crate) fn from_text(text: &str) -> Result<Config, Error> {
+    let file = ConfigFile {
+        path: PathBuf::from(FILE_NAME),
+        text: text.to_string(),
+    };
+    parse(Path::new("."), file)
 }
 
 #[cfg(test)]

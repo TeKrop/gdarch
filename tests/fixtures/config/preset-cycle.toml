@@ -1,0 +1,7 @@
+preset = "a"
+
+[presets.a]
+extends = "b"
+
+[presets.b]
+extends = "a"

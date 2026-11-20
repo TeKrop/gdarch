@@ -578,7 +578,12 @@ its level in each one. A rule outside the chosen preset is `off`.
 `gdarch.toml` sits next to `project.godot`, or at the path `--config` gives.
 With no file, gdarch runs the `recommended` preset. The file sets the
 `preset`, gives rules a level or settings under `[rules]`, and lists
-gitignore patterns under `exclude`. An excluded file isn't a project file.
+gitignore patterns under `exclude`. A `[presets.<name>]` table is a custom
+preset: rule entries like `[rules]`, and an optional `extends` that names one
+other preset. Each rule setting resolves on its own, and a later step wins:
+the rule's default, the `extends` chain from its root down, the chosen preset,
+then `[rules]`. A list replaces the earlier list. A setting on a rule that
+resolves to `off` gives a config warning. An excluded file isn't a project file.
 An `exclude` entry that removes no file gives a config warning on stderr,
 and the warning doesn't change the exit code. `gdarch init` writes a starter
 file. `schema/config-v1.json` describes the file's keys.
@@ -787,7 +792,6 @@ The spec plans these, and this page will describe them once they exist:
 - The `signal-connect` and `node-path` mechanisms with the `inferred` confidence.
 - Counting unresolved references and unparsed scripts.
 - Signal flows and node accesses.
-- Custom presets, the full merge order and the other config warnings (#47).
 - The other 22 built-in rules, and project rules.
 - Suppressions and per-rule exclusions.
 - The baseline (#66).

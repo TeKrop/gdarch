@@ -1,13 +1,16 @@
 ---
 source: tests/config.rs
-assertion_line: 81
 expression: "errors.join(\"\\n\")"
 ---
 [CONFIG]/bad-toml.toml:1:17: invalid basic string, expected `"`
-[CONFIG]/unknown-key.toml:1:1: unknown field `presett`, expected one of `preset`, `exclude`, `rules`
+[CONFIG]/unknown-key.toml:1:1: unknown field `presett`, expected one of `preset`, `exclude`, `presets`, `rules`
 [CONFIG]/unknown-preset.toml:1:10: unknown preset `loose`, expected one of `recommended`, `strict`
 [CONFIG]/preset-list.toml:1:10: invalid type: sequence, expected a string
 [CONFIG]/res-path.toml:1:21: `res://same` is a res:// path, write it relative to the project root
 [CONFIG]/bad-level.toml:2:20: level: unknown variant `loud`, expected one of `off`, `warn`, `error`
 [CONFIG]/unknown-rule.toml:2:1: unknown rule `no-such-rule`
 [CONFIG]/rule-setting.toml:2:20: dependency-cycle: unknown field `max`, there are no fields
+[CONFIG]/preset-reserved.toml:1:10: `strict` is a built-in preset, pick another name
+[CONFIG]/preset-unknown-parent.toml:4:11: unknown preset `nope`, expected one of `recommended`, `strict`, `mine`
+[CONFIG]/preset-cycle.toml:4:11: preset `a` extends itself through its `extends` chain
+[CONFIG]/preset-extends-list.toml:2:11: extends: expected one preset name
