@@ -9,6 +9,7 @@ use annotate_snippets::{AnnotationKind, Element, Group, Renderer, Snippet};
 
 use super::concise::{header, related_line};
 use super::note;
+use super::style::{self, COLON};
 use crate::model::{Level, Related, Violation};
 
 pub(super) fn write(
@@ -16,7 +17,10 @@ pub(super) fn write(
     violations: &[Violation],
     file_texts: &BTreeMap<String, String>,
 ) -> fmt::Result {
-    let renderer = Renderer::styled();
+    let renderer = Renderer::styled()
+        .error(style::level(Level::Error))
+        .warning(style::level(Level::Warn))
+        .line_num(COLON);
     for violation in violations {
         if let Some(group) = snippet(violation, file_texts) {
             writeln!(out, "{}\n", renderer.render(&[group]))?;
@@ -26,6 +30,7 @@ pub(super) fn write(
         for related in &violation.related {
             related_line(out, related)?;
         }
+        writeln!(out)?;
     }
     Ok(())
 }

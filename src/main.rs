@@ -1,6 +1,6 @@
 //! The `gdarch` command line: parses arguments, calls the library, and sets
 //! the exit code.
-use std::io::{self, Write};
+use std::io::Write;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -58,7 +58,7 @@ impl From<Format> for gdarch::Format {
 /// Prints the warnings and the outcome, and fails if any violation is an error.
 fn report(outcome: &gdarch::Outcome, format: gdarch::Format) -> ExitCode {
     for warning in &outcome.warnings {
-        let _ = writeln!(io::stderr(), "warning: {warning}");
+        let _ = writeln!(anstream::stderr(), "{}", gdarch::warning_line(warning));
     }
     // A closed stdout leaves nothing to write to. anstream drops color off a terminal.
     let _ = write!(anstream::stdout(), "{}", outcome.display(format));
@@ -84,10 +84,8 @@ fn main() -> ExitCode {
         }
         Command::Init { path } => match gdarch::init_config(&path) {
             Ok(()) => {
-                let _ = writeln!(
-                    io::stdout(),
-                    "Wrote gdarch.toml. Run `gdarch baseline` to record the violations the project has today."
-                );
+                let rest = "gdarch.toml. Run `gdarch baseline` to record the violations the project has today.";
+                let _ = writeln!(anstream::stdout(), "{}", gdarch::status_line("Wrote", rest));
                 ExitCode::SUCCESS
             }
             Err(error) => fail(&error),
@@ -97,6 +95,6 @@ fn main() -> ExitCode {
 
 /// Prints `error` on stderr and returns exit code 2.
 fn fail(error: &gdarch::Error) -> ExitCode {
-    let _ = writeln!(io::stderr(), "error: {error}");
+    let _ = writeln!(anstream::stderr(), "{}", gdarch::error_line(error));
     ExitCode::from(2)
 }

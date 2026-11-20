@@ -3,12 +3,14 @@
 mod concise;
 mod full;
 mod github;
+mod style;
 
 use std::collections::BTreeMap;
 use std::fmt;
 use std::time::Duration;
 
-use annotate_snippets::renderer::{AnsiColor, Color, Effects, Style};
+use style::{CAUTION, DIM, VERB, paint};
+pub use style::{error_line, status_line, warning_line};
 
 use crate::model::{Level, Related, Summary, Violation};
 
@@ -53,7 +55,12 @@ pub(crate) fn summary_lines(
     summary: &Summary,
     elapsed: Duration,
 ) -> fmt::Result {
-    write!(out, "Checked {}", counted(summary.files, "file"))?;
+    write!(
+        out,
+        "{} {}",
+        paint(VERB, "Checked"),
+        counted(summary.files, "file")
+    )?;
     let kinds = [
         (summary.gd, "gd"),
         (summary.tscn, "tscn"),
@@ -71,26 +78,32 @@ pub(crate) fn summary_lines(
         (summary.unresolved, "unresolved"),
     ];
     for (count, word) in nonzero(partial) {
-        write!(out, ", {count} {word}")?;
+        write!(out, ", {}", paint(CAUTION, format!("{count} {word}")))?;
     }
     writeln!(out)?;
     found_line(out, summary)
 }
 
 /// `Found 3 errors and 1 warning`, or `All checks passed` when neither is
-/// above 0, then `(N baselined)` when N is.
+/// above 0, then `(N baselined)` when N is. Each count is in its level's style.
 fn found_line(out: &mut impl fmt::Write, summary: &Summary) -> fmt::Result {
-    let found = [(summary.errors, "error"), (summary.warnings, "warning")];
-    let found: Vec<String> = nonzero(found)
-        .map(|(count, word)| counted(count, word))
+    let found = [
+        (summary.errors, Level::Error),
+        (summary.warnings, Level::Warn),
+    ];
+    let found: Vec<String> = found
+        .into_iter()
+        .filter(|(count, _)| *count > 0)
+        .map(|(count, level)| paint(style::level(level), counted(count, level.label())))
         .collect();
     if found.is_empty() {
-        write!(out, "All checks passed")?;
+        write!(out, "{}", paint(VERB, "All checks passed"))?;
     } else {
         write!(out, "Found {}", found.join(" and "))?;
     }
     if summary.baselined > 0 {
-        write!(out, " ({} baselined)", summary.baselined)?;
+        let baselined = format!("({} baselined)", summary.baselined);
+        write!(out, " {}", paint(DIM, baselined))?;
     }
     writeln!(out)
 }
@@ -128,18 +141,6 @@ fn note(related: &Related, prefix: &str) -> String {
     }
 }
 
-/// The level word's style in the text formats, the one annotate-snippets
-/// gives it.
-const fn level_style(level: Level) -> Style {
-    let color = match level {
-        Level::Error => AnsiColor::BrightRed,
-        Level::Warn => AnsiColor::BrightYellow,
-    };
-    Style::new()
-        .fg_color(Some(Color::Ansi(color)))
-        .effects(Effects::BOLD)
-}
-
 /// The docs page of the rule `rule`, which lists its sources.
 // shortcut: the page doesn't exist until #51 generates the rule pages; keep this scheme there.
 fn docs_url(rule: &str) -> String {
@@ -150,10 +151,38 @@ fn docs_url(rule: &str) -> String {
 mod tests {
     use super::*;
 
-    fn lines(summary: Summary, elapsed: Duration) -> String {
+    fn styled_lines(summary: Summary, elapsed: Duration) -> String {
         let mut out = String::new();
         summary_lines(&mut out, &summary, elapsed).unwrap();
         out
+    }
+
+    fn lines(summary: Summary, elapsed: Duration) -> String {
+        anstream::adapter::strip_str(&styled_lines(summary, elapsed)).to_string()
+    }
+
+    #[test]
+    fn the_summary_styles_the_verb_the_cautions_and_each_count() {
+        let summary = Summary {
+            files: 2,
+            gd: 2,
+            unparsed: 1,
+            errors: 1,
+            warnings: 2,
+            baselined: 3,
+            ..Summary::default()
+        };
+        assert_eq!(
+            styled_lines(summary, Duration::ZERO),
+            "\x1b[1m\x1b[32mChecked\x1b[0m 2 files (2 gd) in 0.00s, \x1b[33m1 unparsed\x1b[0m\n\
+             Found \x1b[1m\x1b[91m1 error\x1b[0m and \x1b[1m\x1b[93m2 warnings\x1b[0m \x1b[2m(3 baselined)\x1b[0m\n"
+        );
+        assert_eq!(
+            styled_lines(Summary::default(), Duration::ZERO)
+                .lines()
+                .nth(1),
+            Some("\x1b[1m\x1b[32mAll checks passed\x1b[0m")
+        );
     }
 
     #[test]

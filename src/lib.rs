@@ -1,6 +1,8 @@
 //! gdarch checks the architecture of a Godot 4.7+ project: dependency
 //! cycles, layers and node access, each rule backed by a published source.
-//! `main.rs` and the tests call the four functions below.
+//! `main.rs` and the tests call the four functions below, and `main.rs`
+//! styles its own lines with [`error_line`], [`warning_line`] and
+//! [`status_line`].
 use std::collections::BTreeSet;
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -20,7 +22,7 @@ mod script;
 mod text;
 
 pub use model::{Error, PathProblem, Summary, Warning};
-pub use output::Format;
+pub use output::{Format, error_line, status_line, warning_line};
 
 /// What a run found. Its `Display` is the `concise` format, and
 /// [`Outcome::display`] picks another. Both may hold ANSI styles.
@@ -70,8 +72,14 @@ impl fmt::Display for Formatted<'_> {
             writeln!(f, "{violations}")?;
         }
         writeln!(f)?;
+        let mut summary = String::new();
         let elapsed = self.outcome.started.elapsed();
-        output::summary_lines(f, &self.outcome.summary, elapsed)
+        output::summary_lines(&mut summary, &self.outcome.summary, elapsed)?;
+        if self.format == Format::Github {
+            // A CI log shows the summary as is, so it stays plain even when color is forced.
+            return write!(f, "{}", anstream::adapter::strip_str(&summary));
+        }
+        write!(f, "{summary}")
     }
 }
 
