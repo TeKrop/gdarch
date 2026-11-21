@@ -11,7 +11,8 @@ const CODE_INDENT: &str = "    ";
 
 /// `markdown` with styled headings, code blocks and quotes indented without
 /// fences or `>`, inline code styled without backticks, links as their text,
-/// and tables aligned. A `mermaid` block is left out, since a terminal can't draw it.
+/// and tables aligned. A `mermaid` block is left out, since a terminal can't draw it,
+/// and so is a heading whose section holds only that block.
 pub(crate) fn to_terminal(markdown: &str) -> String {
     let mut out = String::new();
     let mut lines = markdown.lines().peekable();
@@ -20,6 +21,8 @@ pub(crate) fn to_terminal(markdown: &str) -> String {
             code_block(&mut out, language, &mut lines);
         } else if line.starts_with('|') {
             table(&mut out, line, &mut lines);
+        } else if line.starts_with('#') && heads_only_a_diagram(&lines) {
+            lines.next();
         } else if line.starts_with('#')
             && let Some(heading) = line.trim_start_matches('#').strip_prefix(' ')
         {
@@ -35,6 +38,13 @@ pub(crate) fn to_terminal(markdown: &str) -> String {
         }
     }
     out
+}
+
+/// Whether `lines`, which follow a heading, start with a blank line and a
+/// `mermaid` fence, so the heading's section has nothing a terminal shows.
+fn heads_only_a_diagram(lines: &Peekable<Lines<'_>>) -> bool {
+    let mut after = lines.clone();
+    after.next() == Some("") && after.next() == Some("```mermaid")
 }
 
 /// Writes the code block whose opening fence came just before `lines`,
