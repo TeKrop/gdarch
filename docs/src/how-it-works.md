@@ -353,7 +353,9 @@ counts as a missing path.
 Extraction drops names the file itself declares in an enclosing scope (a
 parameter, a local variable, a member, an inner class, a value of the enum the
 name sits in), because those can't
-name another file. A called name like `foo()` is a function, never a class, so
+name another file. Inside an inner class, an enclosing class hides only its
+constants, enums and inner classes, since Godot rejects its other members
+there. A called name like `foo()` is a function, never a class, so
 it isn't a reference either. Nor is the key of a Lua-style dictionary entry,
 like `k` in `{k = 1}`.
 
@@ -422,7 +424,11 @@ Each reference resolves to zero or one dependency:
   type position, an ancestor's inner class, enum or constant resolves the name.
   As a value, like `position` or `queue_free`, any member does. A name inside
   an inner class walks that class's chain first, then each enclosing class's,
-  then the file's. When the walk meets a script that failed to parse, or a base
+  then the file's. In an enclosing class's chain, only a project script's inner
+  class, enum or constant resolves the name, and no engine member does, as in
+  Godot. `class B extends A` looks `A` up the same way, so `B` inherits the
+  members of a sibling inner class, and `extends A.Deep` continues inside
+  `A`. When the walk meets a script that failed to parse, or a base
   gdarch can't follow, the name isn't counted, since that class may declare it.
 - A reference is **unresolved** when a name resolves to none of the above, when a `load()` argument isn't a literal,
   when a path names a file that isn't on disk, or when an `ExtResource` id has

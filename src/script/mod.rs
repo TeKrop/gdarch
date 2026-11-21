@@ -124,8 +124,8 @@ fn is_export(annotation: &ast::Annotation) -> bool {
 /// `extends`, class names that no enclosing scope declares, and
 /// `preload`/`load` with a literal path.
 fn references(tree: &SyntaxTree, out: &mut Vec<Reference>) {
-    // One set of declared names per enclosing class or function.
-    let mut scopes: Vec<HashSet<String>> = Vec::new();
+    // One per enclosing file, class, enum or function.
+    let mut scopes: Vec<Scope> = Vec::new();
     // The names of the enclosing inner classes, outermost first.
     let mut classes: Vec<String> = Vec::new();
     for event in tree.root().preorder() {
@@ -137,7 +137,7 @@ fn references(tree: &SyntaxTree, out: &mut Vec<Reference>) {
             }
         };
         if is_scope(&node) {
-            scopes.push(scope_names(&node));
+            scopes.push(scope(&node, classes.len()));
         }
         if let Some(class) = ast::Class::cast(node.clone()) {
             let name = class
@@ -157,7 +157,7 @@ fn references(tree: &SyntaxTree, out: &mut Vec<Reference>) {
 }
 
 /// Pops the scope or the inner class that `node` opened, if any.
-fn leave(node: &SyntaxNode, scopes: &mut Vec<HashSet<String>>, classes: &mut Vec<String>) {
+fn leave(node: &SyntaxNode, scopes: &mut Vec<Scope>, classes: &mut Vec<String>) {
     if is_scope(node) {
         scopes.pop();
     }
@@ -167,10 +167,7 @@ fn leave(node: &SyntaxNode, scopes: &mut Vec<HashSet<String>>, classes: &mut Vec
 }
 
 /// The reference `node` makes, with the token whose line it reports.
-fn reference(
-    node: &SyntaxNode,
-    scopes: &[HashSet<String>],
-) -> Option<(Mechanism, Target, SyntaxToken)> {
+fn reference(node: &SyntaxNode, scopes: &[Scope]) -> Option<(Mechanism, Target, SyntaxToken)> {
     if let Some(extends) = ast::Extends::cast(node.clone()) {
         return extends_reference(&extends);
     }
@@ -243,7 +240,7 @@ fn value_reference(name: SyntaxToken) -> (Mechanism, Target, SyntaxToken) {
 
 fn load_reference(
     call: &ast::CallExpr,
-    scopes: &[HashSet<String>],
+    scopes: &[Scope],
 ) -> Option<(Mechanism, Target, SyntaxToken)> {
     let callee = call.callee().and_then(|callee| match callee {
         ast::Expr::Name(name) => name.name(),
@@ -259,8 +256,9 @@ fn load_reference(
     })
 }
 
-fn shadowed(scopes: &[HashSet<String>], name: &str) -> bool {
-    scopes.iter().any(|s| s.contains(name))
+fn shadowed(scopes: &[Scope], name: &str) -> bool {
+    let depth = scopes.last().map_or(0, |scope| scope.depth);
+    scopes.iter().any(|scope| scope.hides(name, depth))
 }
 
 fn string_literal(expr: &ast::Expr) -> Option<(String, SyntaxToken)> {
@@ -280,24 +278,67 @@ fn is_scope(node: &SyntaxNode) -> bool {
 }
 
 /// The names a file, class body, enum or function declares, which hide
-/// project classes inside it. A named enum's values are bare names only in
-/// its own value expressions.
+/// project classes inside it.
+struct Scope {
+    /// How many inner classes enclose it.
+    depth: usize,
+    names: HashSet<String>,
+    /// The names of `names` that an inner class inside it still sees: its
+    /// constants, enums and inner classes. Godot rejects the other members
+    /// there.
+    seen_inside: HashSet<String>,
+}
+
+impl Scope {
+    /// Whether it hides `name` in a scope that `depth` inner classes enclose.
+    fn hides(&self, name: &str, depth: usize) -> bool {
+        let names = if depth == self.depth {
+            &self.names
+        } else {
+            &self.seen_inside
+        };
+        names.contains(name)
+    }
+}
+
+/// The scope `node` opens, inside `depth` inner classes.
+fn scope(node: &SyntaxNode, depth: usize) -> Scope {
+    let members: Option<Vec<Member>> = ast::SourceFile::cast(node.clone())
+        .map(|file| file.members().collect())
+        .or_else(|| ast::ClassBody::cast(node.clone()).map(|body| body.members().collect()));
+    let Some(members) = members else {
+        return Scope {
+            depth,
+            names: scope_names(node),
+            seen_inside: HashSet::new(),
+        };
+    };
+    let seen_inside = members.iter().filter(|member| {
+        matches!(
+            member,
+            Member::Const(_) | Member::Enum(_) | Member::Class(_)
+        )
+    });
+    Scope {
+        depth,
+        names: texts(members.iter().flat_map(member_names)),
+        seen_inside: texts(seen_inside.flat_map(member_names)),
+    }
+}
+
+fn texts(tokens: impl Iterator<Item = SyntaxToken>) -> HashSet<String> {
+    tokens.map(|token| token.text().to_string()).collect()
+}
+
+/// The names an enum or function declares. A named enum's values are bare
+/// names only in its own value expressions.
 // shortcut: a function's locals hide a name in the whole function, not only
 // after their declaration. Upgrade if a false negative shows up in a corpus.
 fn scope_names(node: &SyntaxNode) -> HashSet<String> {
-    let tokens: Vec<SyntaxToken> = if let Some(file) = ast::SourceFile::cast(node.clone()) {
-        file.members().flat_map(|m| member_names(&m)).collect()
-    } else if let Some(body) = ast::ClassBody::cast(node.clone()) {
-        body.members().flat_map(|m| member_names(&m)).collect()
-    } else if let Some(enumeration) = ast::Enum::cast(node.clone()) {
-        enumeration
-            .values()
-            .filter_map(|value| value.name())
-            .collect()
-    } else {
-        node.descendants().filter_map(local_name).collect()
-    };
-    tokens.iter().map(|t| t.text().to_string()).collect()
+    match ast::Enum::cast(node.clone()) {
+        Some(enumeration) => texts(enumeration.values().filter_map(|value| value.name())),
+        None => texts(node.descendants().filter_map(local_name)),
+    }
 }
 
 /// The name a parameter, local `var` or `const`, `for` variable or `match`
@@ -428,6 +469,29 @@ mod tests {
             [
                 r#"PathClass { path: "res://lib.gd", class: "Inner.Deep" }"#,
                 r#"Class("int")"#,
+            ]
+        );
+    }
+
+    #[test]
+    fn extract_hides_only_an_enclosing_classs_constants_enums_and_inner_classes() {
+        let source = b"const C = 1\nenum E { X }\nenum { U }\nclass Other:\n\tpass\nvar v = 1\n\
+            static var sv = 1\nsignal sig\nfunc f(): pass\nclass Out:\n\tconst OC = 1\n\tvar ov = 1\n\
+            \tclass In:\n\t\tvar w = 1\n\t\tfunc g(): return [C, E, U, Other, v, sv, sig, f, OC, ov, w]\n";
+        let facts = extract("a.gd", source);
+        let targets: Vec<_> = facts
+            .references
+            .iter()
+            .map(|r| format!("{:?}", r.target))
+            .collect();
+        assert_eq!(
+            targets,
+            [
+                r#"Value("v")"#,
+                r#"Value("sv")"#,
+                r#"Value("sig")"#,
+                r#"Value("f")"#,
+                r#"Value("ov")"#,
             ]
         );
     }

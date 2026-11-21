@@ -1,6 +1,6 @@
 //! Resolves references across files into dependencies, and finds tangles.
 use std::collections::btree_map::Entry;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::iter;
 use std::ops::ControlFlow;
 use std::path::PathBuf;
@@ -30,6 +30,8 @@ pub(crate) fn build(
             .map(|script| (script.path.as_str(), script))
             .collect(),
         declared: declared(scripts),
+        inner_classes: inner_classes(scripts),
+        max_steps: class_count(scripts),
         classes: class_paths(scripts, &mut warnings),
         autoloads: autoload_paths(settings),
         uids: uid_paths(scenes, uid_files, &project_files, &mut warnings),
@@ -243,6 +245,12 @@ struct Resolver<'f> {
     scripts: BTreeMap<&'f str, &'f ScriptFacts>,
     /// The kind of each declaration, by script path, class and name.
     declared: HashMap<Declared<'f>, DeclarationKind>,
+    /// Each script's inner classes that hold a declaration or a reference,
+    /// as `Outer.Inner`, by script path.
+    inner_classes: HashMap<&'f str, HashSet<&'f str>>,
+    /// The most steps one walk up a chain takes: one per class of the
+    /// project. A walk that takes more loops, which Godot rejects.
+    max_steps: usize,
     classes: BTreeMap<&'f str, &'f str>,
     autoloads: BTreeMap<&'f str, &'f str>,
     uids: BTreeMap<&'f str, &'f str>,
@@ -307,30 +315,58 @@ impl<'f> Resolver<'f> {
         if engine::is_class(outer) || engine::is_singleton(outer) || engine::is_global(outer) {
             return Resolution::Ignored;
         }
-        let lookups = enclosing_classes(reference)
-            .into_iter()
-            .map(|class| self.inherited(ScriptClass { path: from, class }, outer, position));
-        match first_found(lookups) {
+        // An `extends` names its own class's base, so only enclosing classes hold it.
+        let own = (reference.mechanism != Mechanism::Extends).then(|| {
+            let class = reference.class.as_deref();
+            self.inherited(ScriptClass { path: from, class }, outer, position)
+        });
+        let enclosing = enclosing_classes(reference).map(|class| {
+            self.inherited(
+                ScriptClass { path: from, class },
+                outer,
+                Position::Enclosing,
+            )
+        });
+        match first_found(own.into_iter().chain(enclosing)) {
             Lookup::Missing => Resolution::Unresolved,
-            Lookup::Found | Lookup::Unknown => Resolution::Ignored,
+            Lookup::Declared(_) | Lookup::Engine | Lookup::Unknown => Resolution::Ignored,
         }
     }
 
     /// Whether `class`, or a class it inherits, declares `name`.
-    fn inherited(&self, class: ScriptClass<'_>, name: &str, position: Position) -> Lookup {
+    fn inherited<'s>(&self, class: ScriptClass<'s>, name: &str, position: Position) -> Lookup<'s>
+    where
+        'f: 's,
+    {
+        let mut steps = self.max_steps;
+        self.walk(class, name, position, &mut steps)
+    }
+
+    /// `inherited` with `steps` left, which the walks that look up a
+    /// sibling inner class base on the way share.
+    fn walk<'s>(
+        &self,
+        class: ScriptClass<'s>,
+        name: &str,
+        position: Position,
+        steps: &mut usize,
+    ) -> Lookup<'s>
+    where
+        'f: 's,
+    {
         let mut current = Parent::Script(class);
-        // More steps than scripts means the chain loops, which Godot rejects.
-        let mut steps = 0..=self.scripts.len();
         while let Parent::Script(class) = current
-            && steps.next().is_some()
+            && let Some(left) = steps.checked_sub(1)
         {
-            current = match self.step(class, name, position) {
+            *steps = left;
+            current = match self.step(class, name, position, steps) {
                 ControlFlow::Continue(parent) => parent,
                 ControlFlow::Break(found) => return found,
             };
         }
         match current {
-            Parent::Engine(parent) if engine::has_member(parent, name) => Lookup::Found,
+            Parent::Engine(_) if matches!(position, Position::Enclosing) => Lookup::Missing,
+            Parent::Engine(parent) if engine::has_member(parent, name) => Lookup::Engine,
             Parent::Engine(_) => Lookup::Missing,
             Parent::Script(_) | Parent::Unknown => Lookup::Unknown,
         }
@@ -339,12 +375,13 @@ impl<'f> Resolver<'f> {
     /// One step up a chain: the parent of `class`, or a break with what the
     /// walk found when `class` declares `name` or sits in a script gdarch
     /// can't read, missing or broken.
-    fn step(
+    fn step<'s>(
         &self,
-        class: ScriptClass<'_>,
+        class: ScriptClass<'s>,
         name: &str,
         position: Position,
-    ) -> ControlFlow<Lookup, Parent<'f>> {
+        steps: &mut usize,
+    ) -> ControlFlow<Lookup<'s>, Parent<'f>> {
         let readable = self
             .scripts
             .get(class.path)
@@ -354,20 +391,25 @@ impl<'f> Resolver<'f> {
         };
         let kind = self.declared.get(&(class.path, class.class, name));
         if kind.is_some_and(|&kind| position.allows(kind)) {
-            return ControlFlow::Break(Lookup::Found);
+            return ControlFlow::Break(Lookup::Declared(class));
         }
-        ControlFlow::Continue(self.parent(script, class.class))
+        ControlFlow::Continue(self.parent(script, class.class, steps))
     }
 
     /// What the class `class` of `script` extends. With no `extends`, it is
     /// `RefCounted`.
-    fn parent(&self, script: &'f ScriptFacts, class: Option<&str>) -> Parent<'f> {
+    fn parent(
+        &self,
+        script: &'f ScriptFacts,
+        class: Option<&str>,
+        steps: &mut usize,
+    ) -> Parent<'f> {
         let extends = script.references.iter().find(|r| extends_of(r, class));
         let Some(extends) = extends else {
             return Parent::Engine("RefCounted");
         };
         let (written, inner) = match &extends.target {
-            Target::Class(name) => return self.class_parent(name),
+            Target::Class(name) => return self.class_parent(&script.path, extends, name, steps),
             Target::Path(written) => (written, None),
             Target::PathClass { path, class } => (path, Some(class.as_str())),
             _ => return Parent::Unknown,
@@ -380,15 +422,80 @@ impl<'f> Resolver<'f> {
         })
     }
 
-    /// The class an `extends` names: a project class or one of its inner
-    /// classes, as in `Outer.Inner`, or an engine class.
-    fn class_parent(&self, name: &'f str) -> Parent<'f> {
+    /// The class `extends`, in the script at `from`, names as `name`: a
+    /// project class or one of its inner classes, as in `Outer.Inner`, an
+    /// engine class, or an inner class of an enclosing class.
+    fn class_parent(
+        &self,
+        from: &'f str,
+        extends: &'f Reference,
+        name: &'f str,
+        steps: &mut usize,
+    ) -> Parent<'f> {
         let (outer, inner) = split_outer(name);
         match self.classes.get(outer) {
             Some(path) => Parent::Script(ScriptClass { path, class: inner }),
             None if inner.is_none() && engine::is_class(outer) => Parent::Engine(outer),
-            // A sibling inner class, or a missing name.
-            None => Parent::Unknown,
+            None => self.sibling(from, extends, name, steps),
+        }
+    }
+
+    /// The inner class `name` that an enclosing class of `extends`, or one
+    /// of its parents, declares. Godot rejects an inner class named like a
+    /// `class_name`, so the class table goes first.
+    fn sibling(
+        &self,
+        from: &'f str,
+        extends: &'f Reference,
+        name: &str,
+        steps: &mut usize,
+    ) -> Parent<'f> {
+        let (outer, _) = split_outer(name);
+        let lookups = enclosing_classes(extends).map(|class| {
+            self.walk(
+                ScriptClass { path: from, class },
+                outer,
+                Position::Enclosing,
+                steps,
+            )
+        });
+        match first_found(lookups) {
+            Lookup::Declared(at) => self.inner_class(at, name),
+            Lookup::Engine | Lookup::Missing | Lookup::Unknown => Parent::Unknown,
+        }
+    }
+
+    /// The inner class `name`, as `A` or `A.Deep`, of the class `at`.
+    /// `Unknown` when `at` declares no such class, as when `A` is a
+    /// constant that may hold a script.
+    fn inner_class(&self, at: ScriptClass<'f>, name: &str) -> Parent<'f> {
+        let (first, rest) = split_outer(name);
+        let kind = self.declared.get(&(at.path, at.class, first));
+        if kind != Some(&DeclarationKind::Class) {
+            return Parent::Unknown;
+        }
+        let joined = at
+            .class
+            .map_or_else(|| first.to_string(), |outer| format!("{outer}.{first}"));
+        // The table's own string, so the walk borrows instead of copying.
+        let class = self
+            .inner_classes
+            .get(at.path)
+            .and_then(|classes| classes.get(joined.as_str()));
+        let Some(&class) = class else {
+            // No member and no `extends`: a bare `RefCounted`, with no `Deep`.
+            return match rest {
+                None => Parent::Engine("RefCounted"),
+                Some(_) => Parent::Unknown,
+            };
+        };
+        let found = ScriptClass {
+            path: at.path,
+            class: Some(class),
+        };
+        match rest {
+            Some(rest) => self.inner_class(found, rest),
+            None => Parent::Script(found),
         }
     }
 
@@ -455,13 +562,17 @@ enum Position {
     Type,
     /// A value: any member.
     Value,
+    /// A name an inner class reads from a class that encloses it: an inner
+    /// class, an enum or a constant a project script declares. No engine
+    /// member counts, since Godot rejects them all there.
+    Enclosing,
 }
 
 impl Position {
     /// Whether a project declaration of `kind` can be named here.
     const fn allows(self, kind: DeclarationKind) -> bool {
         match self {
-            Self::Type => matches!(
+            Self::Type | Self::Enclosing => matches!(
                 kind,
                 DeclarationKind::Class | DeclarationKind::Enum | DeclarationKind::Const
             ),
@@ -471,8 +582,11 @@ impl Position {
 }
 
 /// What a walk up an inheritance chain finds for a name.
-enum Lookup {
-    Found,
+enum Lookup<'s> {
+    /// This project class declares it.
+    Declared(ScriptClass<'s>),
+    /// The engine class at the end of the chain has it.
+    Engine,
     Missing,
     /// A class on the way may declare it, but gdarch can't read that class.
     Unknown,
@@ -493,13 +607,13 @@ struct ScriptClass<'s> {
     class: Option<&'s str>,
 }
 
-/// `Found` for the first walk that finds the name. Otherwise `Unknown` if
-/// any walk is, else `Missing`.
-fn first_found(lookups: impl Iterator<Item = Lookup>) -> Lookup {
+/// The first walk that finds the name. Otherwise `Unknown` if any walk
+/// is, else `Missing`.
+fn first_found<'s>(lookups: impl Iterator<Item = Lookup<'s>>) -> Lookup<'s> {
     let mut result = Lookup::Missing;
     for lookup in lookups {
         match lookup {
-            Lookup::Found => return Lookup::Found,
+            Lookup::Declared(_) | Lookup::Engine => return lookup,
             Lookup::Unknown => result = Lookup::Unknown,
             Lookup::Missing => {}
         }
@@ -520,19 +634,14 @@ fn extends_of(reference: &Reference, class: Option<&str>) -> bool {
     reference.mechanism == Mechanism::Extends && reference.class.as_deref() == class
 }
 
-/// The classes a name in `reference` resolves through, innermost first: its
-/// inner class, each enclosing class, then the file as `None`. An `extends`
-/// names its own class's base, so its walk starts at the enclosing class.
-fn enclosing_classes(reference: &Reference) -> Vec<Option<&str>> {
+/// The classes that enclose the inner class `reference` sits in, innermost
+/// first, then the file as `None`. None at file level.
+fn enclosing_classes(reference: &Reference) -> impl Iterator<Item = Option<&str>> {
     let inner = reference.class.as_deref();
     let outward = iter::successors(inner, |class| {
         class.rsplit_once('.').map(|(outer, _)| outer)
     });
-    let mut classes: Vec<Option<&str>> = outward.map(Some).chain([None]).collect();
-    if reference.mechanism == Mechanism::Extends {
-        classes.remove(0);
-    }
-    classes
+    outward.skip(1).map(Some).chain(inner.map(|_| None))
 }
 
 /// A declaration's script path, enclosing class and name.
@@ -553,6 +662,29 @@ fn declared(scripts: &[ScriptFacts]) -> HashMap<Declared<'_>, DeclarationKind> {
         })
     });
     declarations.collect()
+}
+
+/// Each script's inner classes that hold a declaration or a reference, as
+/// `Outer.Inner`, by script path.
+fn inner_classes(scripts: &[ScriptFacts]) -> HashMap<&str, HashSet<&str>> {
+    let classes = scripts.iter().map(|script| {
+        let declared = script
+            .declarations
+            .iter()
+            .filter_map(|d| d.class.as_deref());
+        let referenced = script.references.iter().filter_map(|r| r.class.as_deref());
+        (script.path.as_str(), declared.chain(referenced).collect())
+    });
+    classes.collect()
+}
+
+/// How many classes `scripts` hold: each file and each inner class.
+fn class_count(scripts: &[ScriptFacts]) -> usize {
+    let inner = scripts
+        .iter()
+        .flat_map(|script| &script.declarations)
+        .filter(|declaration| declaration.kind == DeclarationKind::Class);
+    scripts.len() + inner.count()
 }
 
 /// A path as a file writes it, as a project-relative path. `None` when a
@@ -1173,6 +1305,96 @@ mod tests {
         assert_eq!(unresolved(&[a, other]), ["a.gd hp"]);
     }
 
+    #[expect(clippy::too_many_lines, reason = "fixture data")]
+    #[test]
+    fn build_resolves_only_an_enclosing_classs_constants_enums_and_inner_classes() {
+        use DeclarationKind::{Class, Const, Enum, Func, Signal, StaticFunc, StaticVar, Var};
+        use Mechanism::{ClassRef, Extends};
+        let mut base = script("base.gd", None, vec![reference(Extends, class("Node"))]);
+        base.declarations.extend([
+            declared(Const, "BASE_C"),
+            declared(Enum, "BaseE"),
+            declared(Const, "BU"),
+            declared(Class, "BaseInner"),
+            declared(Var, "base_v"),
+            declared(Func, "base_f"),
+            declared(Signal, "base_sig"),
+            declared(StaticVar, "base_sv"),
+            declared(StaticFunc, "base_sf"),
+        ]);
+        let mut a = script(
+            "a.gd",
+            None,
+            vec![reference(Extends, Target::Path("base.gd".to_string()))],
+        );
+        a.declarations.extend([
+            declared(Const, "C"),
+            declared(Enum, "E"),
+            declared(Const, "UX"),
+            declared(Class, "Other"),
+            declared(Var, "v"),
+            declared(Func, "f"),
+            declared(Signal, "sig"),
+            declared(StaticVar, "sv"),
+            declared(StaticFunc, "sf"),
+        ]);
+        let names = [
+            "C",
+            "E",
+            "UX",
+            "Other",
+            "BASE_C",
+            "BaseE",
+            "BU",
+            "BaseInner",
+            "v",
+            "f",
+            "sig",
+            "sv",
+            "sf",
+            "base_v",
+            "base_f",
+            "base_sig",
+            "base_sv",
+            "base_sf",
+            // The engine base's constant, enum, enum value, property and signal.
+            "NOTIFICATION_READY",
+            "ProcessMode",
+            "PROCESS_MODE_INHERIT",
+            "name",
+            "ready",
+            // RefCounted's, through `In`'s own chain.
+            "reference",
+        ];
+        a.references
+            .extend(names.map(|name| inside("In", ClassRef, value(name))));
+        // Two levels deep, in type position.
+        a.references
+            .extend(["E", "v", "ProcessMode"].map(|name| inside("Out.In", ClassRef, class(name))));
+        let expected = [
+            "v",
+            "f",
+            "sig",
+            "sv",
+            "sf",
+            "base_v",
+            "base_f",
+            "base_sig",
+            "base_sv",
+            "base_sf",
+            "NOTIFICATION_READY",
+            "ProcessMode",
+            "PROCESS_MODE_INHERIT",
+            "name",
+            "ready",
+            "v",
+            "ProcessMode",
+        ];
+        let mut expected = expected.map(|name| format!("a.gd {name}"));
+        expected.sort();
+        assert_eq!(unresolved(&[a, base]), expected);
+    }
+
     #[test]
     fn build_resolves_values_through_engine_members_and_global_names() {
         use Mechanism::{ClassRef, Extends};
@@ -1269,6 +1491,110 @@ mod tests {
         );
         a.declarations.push(declared(DeclarationKind::Class, "Sib"));
         assert_eq!(unresolved(&[a, lib]), ["a.gd missing", "a.gd top"]);
+    }
+
+    /// A declaration inside the inner class `class`.
+    fn declared_in(class: &str, kind: DeclarationKind, name: &str) -> Declaration {
+        Declaration {
+            class: Some(class.to_string()),
+            ..declared(kind, name)
+        }
+    }
+
+    #[expect(clippy::too_many_lines, reason = "fixture data")]
+    #[test]
+    fn build_resolves_a_name_through_a_sibling_inner_class_base() {
+        use DeclarationKind::{Class, Const, Var};
+        use Mechanism::{ClassRef, Extends};
+        let mut base = script("base.gd", None, vec![reference(Extends, class("Node"))]);
+        base.declarations.extend([
+            declared(Class, "BaseInner"),
+            declared_in("BaseInner", Var, "bi"),
+        ]);
+        let refs = [
+            // Written before `A`, which sits at the same level.
+            ("B", Extends, class("A")),
+            ("B", ClassRef, value("a_v")),
+            ("B", ClassRef, value("missing_x")),
+            // `A` at file level, `B` inside `Outer`.
+            ("Outer.B", Extends, class("A")),
+            ("Outer.B", ClassRef, value("a_v")),
+            // Both inside `Outer`.
+            ("Outer.C", Extends, class("A2")),
+            ("Outer.C", ClassRef, value("a2_v")),
+            // Declared by the file's parent script.
+            ("D", Extends, class("BaseInner")),
+            ("D", ClassRef, value("bi")),
+            ("D", ClassRef, value("missing_y")),
+            // `Deep` doesn't inherit `A`'s members.
+            ("E", Extends, class("A.Deep")),
+            ("E", ClassRef, value("deep_v")),
+            ("E", ClassRef, value("a_v")),
+            // A class with no member and no `extends` is a bare RefCounted.
+            ("F", Extends, class("Bare")),
+            ("F", ClassRef, value("reference")),
+            ("F", ClassRef, value("position")),
+            // A chain of siblings.
+            ("H", Extends, class("B")),
+            ("H", ClassRef, value("a_v")),
+            // A constant may hold a script gdarch can't read.
+            ("G", Extends, class("K")),
+            ("G", ClassRef, value("anything")),
+        ];
+        let mut a = script(
+            "a.gd",
+            None,
+            vec![reference(Extends, Target::Path("base.gd".to_string()))],
+        );
+        a.references.extend(
+            refs.into_iter()
+                .map(|(class, mechanism, target)| inside(class, mechanism, target)),
+        );
+        a.declarations.extend([
+            declared(Class, "A"),
+            declared(Class, "B"),
+            declared_in("A", Var, "a_v"),
+            declared_in("A", Class, "Deep"),
+            declared_in("A.Deep", Var, "deep_v"),
+            declared(Class, "Outer"),
+            declared_in("Outer", Class, "A2"),
+            declared_in("Outer.A2", Var, "a2_v"),
+            declared(Class, "Bare"),
+            declared(Const, "K"),
+        ]);
+        assert_eq!(
+            unresolved(&[a, base]),
+            [
+                "a.gd a_v",
+                "a.gd missing_x",
+                "a.gd missing_y",
+                "a.gd position"
+            ]
+        );
+    }
+
+    #[test]
+    fn build_counts_nothing_for_a_chain_that_loops_through_a_sibling_base() {
+        use Mechanism::{ClassRef, Extends};
+        let a = script(
+            "a.gd",
+            None,
+            vec![
+                reference(Extends, class("Lib.Inner")),
+                reference(ClassRef, value("x")),
+            ],
+        );
+        let mut lib = script(
+            "lib.gd",
+            Some("Lib"),
+            vec![
+                reference(Extends, Target::Path("a.gd".to_string())),
+                inside("Inner", Extends, class("Sib")),
+            ],
+        );
+        lib.declarations
+            .push(declared(DeclarationKind::Class, "Inner"));
+        assert_eq!(unresolved(&[a, lib]), Vec::<String>::new());
     }
 
     #[test]
