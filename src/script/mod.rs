@@ -321,12 +321,12 @@ fn scope(node: &SyntaxNode, depth: usize) -> Scope {
     });
     Scope {
         depth,
-        names: texts(members.iter().flat_map(member_names)),
-        seen_inside: texts(seen_inside.flat_map(member_names)),
+        names: token_texts(members.iter().flat_map(member_names)),
+        seen_inside: token_texts(seen_inside.flat_map(member_names)),
     }
 }
 
-fn texts(tokens: impl Iterator<Item = SyntaxToken>) -> HashSet<String> {
+fn token_texts(tokens: impl Iterator<Item = SyntaxToken>) -> HashSet<String> {
     tokens.map(|token| token.text().to_string()).collect()
 }
 
@@ -336,8 +336,8 @@ fn texts(tokens: impl Iterator<Item = SyntaxToken>) -> HashSet<String> {
 // after their declaration. Upgrade if a false negative shows up in a corpus.
 fn scope_names(node: &SyntaxNode) -> HashSet<String> {
     match ast::Enum::cast(node.clone()) {
-        Some(enumeration) => texts(enumeration.values().filter_map(|value| value.name())),
-        None => texts(node.descendants().filter_map(local_name)),
+        Some(enumeration) => token_texts(enumeration.values().filter_map(|value| value.name())),
+        None => token_texts(node.descendants().filter_map(local_name)),
     }
 }
 
@@ -474,7 +474,7 @@ mod tests {
     }
 
     #[test]
-    fn extract_hides_only_an_enclosing_classs_constants_enums_and_inner_classes() {
+    fn extract_hides_only_an_enclosing_class_constants_enums_and_inner_classes() {
         let source = b"const C = 1\nenum E { X }\nenum { U }\nclass Other:\n\tpass\nvar v = 1\n\
             static var sv = 1\nsignal sig\nfunc f(): pass\nclass Out:\n\tconst OC = 1\n\tvar ov = 1\n\
             \tclass In:\n\t\tvar w = 1\n\t\tfunc g(): return [C, E, U, Other, v, sv, sig, f, OC, ov, w]\n";

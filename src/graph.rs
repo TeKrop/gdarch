@@ -250,6 +250,10 @@ struct Resolver<'f> {
     inner_classes: HashMap<&'f str, HashSet<&'f str>>,
     /// The most steps one walk up a chain takes: one per class of the
     /// project. A walk that takes more loops, which Godot rejects.
+    // shortcut: the walks that look up sibling bases share this budget, so a
+    // long legal chain through many of them can stop as unknown and hide a
+    // missing name. Give each lookup its own budget and a visited set if a
+    // corpus shows one.
     max_steps: usize,
     classes: BTreeMap<&'f str, &'f str>,
     autoloads: BTreeMap<&'f str, &'f str>,
@@ -320,12 +324,9 @@ impl<'f> Resolver<'f> {
             let class = reference.class.as_deref();
             self.inherited(ScriptClass { path: from, class }, outer, position)
         });
-        let enclosing = enclosing_classes(reference).map(|class| {
-            self.inherited(
-                ScriptClass { path: from, class },
-                outer,
-                Position::Enclosing,
-            )
+        let enclosing = iter::once_with(|| {
+            let mut steps = self.max_steps;
+            self.enclosing(from, reference, outer, &mut steps)
         });
         match first_found(own.into_iter().chain(enclosing)) {
             Lookup::Missing => Resolution::Unresolved,
@@ -342,8 +343,9 @@ impl<'f> Resolver<'f> {
         self.walk(class, name, position, &mut steps)
     }
 
-    /// `inherited` with `steps` left, which the walks that look up a
-    /// sibling inner class base on the way share.
+    /// Whether `class`, or a class it inherits, declares `name`, in at most
+    /// `steps` steps. A walk that looks up a sibling base on the way takes
+    /// its steps from the same budget.
     fn walk<'s>(
         &self,
         class: ScriptClass<'s>,
@@ -406,7 +408,7 @@ impl<'f> Resolver<'f> {
     ) -> Parent<'f> {
         let extends = script.references.iter().find(|r| extends_of(r, class));
         let Some(extends) = extends else {
-            return Parent::Engine("RefCounted");
+            return Parent::Engine(IMPLICIT_BASE);
         };
         let (written, inner) = match &extends.target {
             Target::Class(name) => return self.class_parent(&script.path, extends, name, steps),
@@ -451,18 +453,34 @@ impl<'f> Resolver<'f> {
         steps: &mut usize,
     ) -> Parent<'f> {
         let (outer, _) = split_outer(name);
-        let lookups = enclosing_classes(extends).map(|class| {
+        match self.enclosing(from, extends, outer, steps) {
+            Lookup::Declared(at) => self.inner_class(at, name),
+            Lookup::Engine | Lookup::Missing | Lookup::Unknown => Parent::Unknown,
+        }
+    }
+
+    /// Whether a class that encloses the class `reference` sits in, or a
+    /// project parent of it, declares `name` as an inner class can see it.
+    /// Every walk takes its steps from `steps`.
+    fn enclosing<'s>(
+        &self,
+        from: &'s str,
+        reference: &'s Reference,
+        name: &str,
+        steps: &mut usize,
+    ) -> Lookup<'s>
+    where
+        'f: 's,
+    {
+        let lookups = enclosing_classes(reference).map(|class| {
             self.walk(
                 ScriptClass { path: from, class },
-                outer,
+                name,
                 Position::Enclosing,
                 steps,
             )
         });
-        match first_found(lookups) {
-            Lookup::Declared(at) => self.inner_class(at, name),
-            Lookup::Engine | Lookup::Missing | Lookup::Unknown => Parent::Unknown,
-        }
+        first_found(lookups)
     }
 
     /// The inner class `name`, as `A` or `A.Deep`, of the class `at`.
@@ -485,7 +503,7 @@ impl<'f> Resolver<'f> {
         let Some(&class) = class else {
             // No member and no `extends`: a bare `RefCounted`, with no `Deep`.
             return match rest {
-                None => Parent::Engine("RefCounted"),
+                None => Parent::Engine(IMPLICIT_BASE),
                 Some(_) => Parent::Unknown,
             };
         };
@@ -587,6 +605,7 @@ enum Lookup<'s> {
     Declared(ScriptClass<'s>),
     /// The engine class at the end of the chain has it.
     Engine,
+    /// No class on the chain declares it.
     Missing,
     /// A class on the way may declare it, but gdarch can't read that class.
     Unknown,
@@ -620,6 +639,9 @@ fn first_found<'s>(lookups: impl Iterator<Item = Lookup<'s>>) -> Lookup<'s> {
     }
     result
 }
+
+/// The class a class with no `extends` inherits.
+const IMPLICIT_BASE: &str = "RefCounted";
 
 /// A dotted name's first part, and the rest when there is one.
 fn split_outer(name: &str) -> (&str, Option<&str>) {
@@ -1307,7 +1329,7 @@ mod tests {
 
     #[expect(clippy::too_many_lines, reason = "fixture data")]
     #[test]
-    fn build_resolves_only_an_enclosing_classs_constants_enums_and_inner_classes() {
+    fn build_resolves_only_an_enclosing_class_constants_enums_and_inner_classes() {
         use DeclarationKind::{Class, Const, Enum, Func, Signal, StaticFunc, StaticVar, Var};
         use Mechanism::{ClassRef, Extends};
         let mut base = script("base.gd", None, vec![reference(Extends, class("Node"))]);
