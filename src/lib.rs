@@ -1,8 +1,9 @@
 //! gdarch checks the architecture of a Godot 4.7+ project: dependency
 //! cycles, layers and node access, each rule backed by a published source.
 //! `main.rs` and the tests call the four functions below, and `main.rs`
-//! styles its own lines with [`error_line`], [`warning_line`] and
-//! [`status_line`].
+//! styles its own lines with [`error_line`], [`warning_line`],
+//! [`status_line`] and [`paint`], and its help screens with [`HEADING`],
+//! [`LITERAL`] and [`PLACEHOLDER`].
 use std::collections::BTreeSet;
 use std::fmt;
 use std::path::{Path, PathBuf};
