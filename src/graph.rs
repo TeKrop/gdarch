@@ -1,28 +1,35 @@
 //! Resolves references across files into dependencies, and finds tangles.
+use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
 
+use crate::engine;
 use crate::model::{
     Confidence, DeclarationKind, Dependency, FileKind, Mechanism, Project, ProjectSettings,
-    Reference, SceneFacts, ScriptFacts, ScriptValue, Target, UidFile,
+    Reference, SceneFacts, ScriptFacts, ScriptValue, Target, UidFile, Warning,
 };
 
 /// The analyzed project from every project file, the facts of its scripts,
-/// scenes and resources, its `.uid` files and `project.godot`.
+/// scenes and resources, its `.uid` files and `project.godot`. `existing`
+/// holds every file on disk that the walk reached, project file or not.
 pub(crate) fn build(
     files: Vec<String>,
+    existing: &BTreeSet<String>,
     scripts: &[ScriptFacts],
     scenes: &[SceneFacts],
     uid_files: &[UidFile],
     settings: &ProjectSettings,
 ) -> Project {
     let project_files: BTreeSet<&str> = files.iter().map(String::as_str).collect();
+    let mut warnings = Vec::new();
     let resolver = Resolver {
-        classes: class_paths(scripts),
+        classes: class_paths(scripts, &mut warnings),
         autoloads: autoload_paths(settings),
-        uids: uid_paths(scenes, uid_files, &project_files),
+        uids: uid_paths(scenes, uid_files, &project_files, &mut warnings),
         files: project_files,
+        existing,
     };
-    let mut dependencies = dependencies(scripts, scenes, &resolver);
+    let (mut dependencies, unresolved) = dependencies(scripts, scenes, &resolver);
     // The scene factory drop: a script may use the scene whose root it attaches to.
     let roots = root_scripts(scenes, &resolver);
     dependencies.retain(|d| roots.get(d.to.as_str()) != Some(&d.from));
@@ -32,29 +39,34 @@ pub(crate) fn build(
         files,
         dependencies,
         tangles,
+        unresolved,
+        warnings,
     }
 }
 
 /// The dependencies the references of every script and scene resolve to, in
-/// reference order. Skips unresolved references, self-references, and
-/// resource-refs to anything but a scene or resource.
+/// reference order, and how many references are unresolved. Skips
+/// self-references and resource-refs to anything but a scene or resource.
 fn dependencies(
     scripts: &[ScriptFacts],
     scenes: &[SceneFacts],
     resolver: &Resolver<'_>,
-) -> Vec<Dependency> {
+) -> (Vec<Dependency>, usize) {
     let script_references = scripts.iter().map(|s| (&s.path, &s.references));
     let scene_references = scenes.iter().map(|s| (&s.path, &s.references));
     let references = script_references
         .chain(scene_references)
         .flat_map(|(from, references)| references.iter().map(move |reference| (from, reference)));
     let mut dependencies = Vec::new();
+    let mut unresolved = 0;
     for (from, reference) in references {
-        let resolved = resolver
-            .resolve(from, reference)
-            .filter(|(to, _)| to != from);
-        let Some((to, mechanism)) = resolved else {
-            continue;
+        let (to, mechanism) = match resolver.resolve(from, reference) {
+            Resolution::File(to, mechanism) if to != *from => (to, mechanism),
+            Resolution::Unresolved => {
+                unresolved += 1;
+                continue;
+            }
+            Resolution::File(..) | Resolution::Nothing => continue,
         };
         // A resource-ref to anything but a scene or resource makes no dependency.
         if reference.mechanism == Mechanism::ResourceRef
@@ -70,13 +82,16 @@ fn dependencies(
             confidence: Confidence::Certain,
         });
     }
-    dependencies
+    (dependencies, unresolved)
 }
 
-/// The path of the script that declares each `class_name`.
-fn class_paths(scripts: &[ScriptFacts]) -> BTreeMap<&str, &str> {
-    // Godot rejects a duplicate class_name, so the first in path order wins.
-    // shortcut: a duplicate is silent, until #48 warns with both paths.
+/// The path of the script that declares each `class_name`. Godot rejects a
+/// duplicate, so the first in path order wins and each later one adds a
+/// warning to `warnings`.
+fn class_paths<'s>(
+    scripts: &'s [ScriptFacts],
+    warnings: &mut Vec<Warning>,
+) -> BTreeMap<&'s str, &'s str> {
     let class_names = scripts.iter().flat_map(|script| {
         script
             .declarations
@@ -86,17 +101,44 @@ fn class_paths(scripts: &[ScriptFacts]) -> BTreeMap<&str, &str> {
     });
     let mut classes: BTreeMap<&str, &str> = BTreeMap::new();
     for (name, path) in class_names {
-        classes.entry(name).or_insert(path);
+        first_wins(&mut classes, name, path, warnings, "declares class_name");
     }
     classes
 }
 
+/// Puts `path` in `table` under `name` unless a path is there already. A
+/// different path there wins, and `path` gets a warning that names it.
+fn first_wins<'s>(
+    table: &mut BTreeMap<&'s str, &'s str>,
+    name: &'s str,
+    path: &'s str,
+    warnings: &mut Vec<Warning>,
+    verb: &str,
+) {
+    match table.entry(name) {
+        Entry::Vacant(entry) => {
+            entry.insert(path);
+        }
+        Entry::Occupied(entry) if *entry.get() != path => warnings.push(Warning {
+            path: PathBuf::from(path),
+            position: None,
+            message: format!(
+                "{verb} {name} like {first}, so gdarch resolves {name} to {first}",
+                first = entry.get()
+            ),
+        }),
+        Entry::Occupied(_) => {}
+    }
+}
+
 /// The path of the file each `uid://` names: a scene's or resource's header,
-/// or a `.uid` file next to a project file. The first in path order wins.
+/// or a `.uid` file next to a project file. The first in path order wins,
+/// and each later one adds a warning to `warnings`.
 fn uid_paths<'f>(
     scenes: &'f [SceneFacts],
     uid_files: &'f [UidFile],
     files: &BTreeSet<&str>,
+    warnings: &mut Vec<Warning>,
 ) -> BTreeMap<&'f str, &'f str> {
     let headers = scenes
         .iter()
@@ -109,10 +151,9 @@ fn uid_paths<'f>(
         .map(|file| (file.uid.as_str(), file.path.as_str()));
     let mut pairs: Vec<(&str, &str)> = headers.chain(uid_files).collect();
     pairs.sort_by_key(|&(_, path)| path);
-    // shortcut: a duplicate uid is silent, until #48 warns with both paths.
     let mut uids = BTreeMap::new();
     for (uid, path) in pairs {
-        uids.entry(uid).or_insert(path);
+        first_wins(&mut uids, uid, path, warnings, "has");
     }
     uids
 }
@@ -176,44 +217,84 @@ struct Resolver<'f> {
     autoloads: BTreeMap<&'f str, &'f str>,
     uids: BTreeMap<&'f str, &'f str>,
     files: BTreeSet<&'f str>,
+    /// Every file on disk the walk reached, project file or not.
+    existing: &'f BTreeSet<String>,
+}
+
+/// What a reference points to.
+enum Resolution {
+    /// A project file, and the mechanism of the dependency it makes.
+    File(String, Mechanism),
+    /// Nothing gdarch follows: an engine name, a file that is no project
+    /// file, or a name used as a value that names no class or autoload.
+    Nothing,
+    /// A target gdarch can't find (SPEC.md §4.4).
+    Unresolved,
 }
 
 impl Resolver<'_> {
-    /// The project file that `reference` in the file `from` points to, and
-    /// the mechanism of the dependency it makes.
-    fn resolve(&self, from: &str, reference: &Reference) -> Option<(String, Mechanism)> {
-        // shortcut: names and paths that resolve to no project file are
-        // dropped, until #48 counts them as unresolved.
-        let with_mechanism = |path| (path, reference.mechanism);
+    /// What `reference` in the file `from` points to.
+    fn resolve(&self, from: &str, reference: &Reference) -> Resolution {
+        let mechanism = reference.mechanism;
         // Godot resolves a relative preload() against the script's folder,
         // and a relative load() against res://.
-        let base = if reference.mechanism == Mechanism::Load {
+        let base = if mechanism == Mechanism::Load {
             ""
         } else {
             from
         };
         match &reference.target {
-            Target::Class(name) => self.resolve_class(name, reference.mechanism),
-            Target::Path(path) => self.resolve_path(base, path).map(with_mechanism),
-            Target::Resource { uid, path } => self
-                .resolve_resource(from, uid.as_deref(), path)
-                .map(with_mechanism),
+            // shortcut: an enum or inner class inherited from a project parent
+            // counts as unresolved in type position. Walk the extends chain if
+            // a corpus shows it.
+            Target::Class(name) => self
+                .resolve_class(name, mechanism)
+                .unwrap_or_else(|| engine_or_unresolved(name)),
+            Target::Value(name) => self
+                .resolve_class(name, mechanism)
+                .unwrap_or(Resolution::Nothing),
+            Target::Path(path) => self.resolve_written_path(base, path, mechanism),
+            Target::Resource { uid, path } => {
+                match uid.as_deref().and_then(|uid| self.uids.get(uid)) {
+                    Some(found) => Resolution::File((*found).to_string(), mechanism),
+                    None => self.resolve_written_path(from, path, mechanism),
+                }
+            }
+            Target::Expression | Target::Undeclared(_) => Resolution::Unresolved,
         }
     }
 
     /// A name through the class table, else through the autoload table,
-    /// which makes an `autoload` dependency. Godot rejects a `class_name`
-    /// that hides an autoload, so the table order changes nothing, and
-    /// `extends` can't name an autoload.
-    fn resolve_class(&self, name: &str, mechanism: Mechanism) -> Option<(String, Mechanism)> {
+    /// which makes an `autoload` dependency. `None` when neither holds it.
+    /// Godot rejects a `class_name` that hides an autoload, so the table
+    /// order changes nothing, and `extends` can't name an autoload.
+    fn resolve_class(&self, name: &str, mechanism: Mechanism) -> Option<Resolution> {
         if let Some(path) = self.classes.get(name) {
-            return Some(((*path).to_string(), mechanism));
+            return Some(Resolution::File((*path).to_string(), mechanism));
         }
         if mechanism == Mechanism::Extends {
             return None;
         }
         let path = self.autoloads.get(name)?;
-        Some((self.resolve_path("", path)?, Mechanism::Autoload))
+        Some(self.resolve_written_path("", path, Mechanism::Autoload))
+    }
+
+    /// A path as a file writes it: a project file, a file on disk that is
+    /// no project file, or unresolved when it names a missing file.
+    fn resolve_written_path(&self, from: &str, path: &str, mechanism: Mechanism) -> Resolution {
+        if let Some(found) = self.resolve_path(from, path) {
+            return Resolution::File(found, mechanism);
+        }
+        // shortcut: an unknown uid:// counts as nothing, since textures and
+        // other imported files keep their uid in `.import` files gdarch
+        // doesn't read. Read them if a deleted file named by uid goes unseen.
+        let on_disk = path.starts_with("uid://")
+            || relative_path(from, path).is_some_and(|path| self.existing.contains(&path));
+        if on_disk {
+            Resolution::Nothing
+        } else {
+            Resolution::Unresolved
+        }
     }
 
     /// An `ext_resource`: by `uid` when the table holds it, else by `path`,
@@ -235,6 +316,15 @@ impl Resolver<'_> {
             relative_path(from, path)
         };
         resolved.filter(|path| self.files.contains(path.as_str()))
+    }
+}
+
+/// Nothing for an engine class or singleton, else unresolved.
+fn engine_or_unresolved(name: &str) -> Resolution {
+    if engine::is_class(name) || engine::is_singleton(name) {
+        Resolution::Nothing
+    } else {
+        Resolution::Unresolved
     }
 }
 
@@ -394,7 +484,7 @@ impl Tarjan<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Autoload, ExtResource, SceneNode};
+    use crate::model::{Autoload, Declaration, ExtResource, SceneNode};
 
     /// A scene with one `ext_resource` and one reference per entry. An
     /// `attaches` entry becomes the root node's script.
@@ -482,6 +572,7 @@ mod tests {
         let script = ScriptFacts {
             path: "enemy.gd".to_string(),
             declarations: Vec::new(),
+            parse_error: None,
             references: [
                 // The scene factory idiom: dropped.
                 (Preload, "res://enemy.tscn"),
@@ -508,6 +599,7 @@ mod tests {
         ];
         let project = build(
             files.map(str::to_string).to_vec(),
+            &BTreeSet::new(),
             &[script],
             &scenes,
             &uid_files,
@@ -559,6 +651,7 @@ mod tests {
         let script = ScriptFacts {
             path: "enemy.gd".to_string(),
             declarations: Vec::new(),
+            parse_error: None,
             references: ["res://boss.tscn", "res://cleared.tscn", "res://loop.tscn"]
                 .into_iter()
                 .map(|path| Reference {
@@ -570,6 +663,7 @@ mod tests {
         };
         let project = build(
             files.map(str::to_string).to_vec(),
+            &BTreeSet::new(),
             &[script],
             &[base, boss, cleared, looped],
             &[],
@@ -601,6 +695,7 @@ mod tests {
         let script = ScriptFacts {
             path: "hud.gd".to_string(),
             declarations: Vec::new(),
+            parse_error: None,
             references: [
                 (Mechanism::ClassRef, "Events"),
                 // No `*`: no global name, so `Save` stays unresolved.
@@ -635,6 +730,7 @@ mod tests {
         let music = scene("music.tscn", "uid://music", &[]);
         let project = build(
             files.map(str::to_string).to_vec(),
+            &BTreeSet::new(),
             &[script],
             &[music],
             &[],
@@ -650,6 +746,127 @@ mod tests {
             [
                 ("hud.gd", "events.gd", Mechanism::Autoload),
                 ("hud.gd", "music.tscn", Mechanism::Autoload),
+            ]
+        );
+    }
+
+    /// A script at `path` declaring `class_name`, if any, with `references`.
+    fn script(path: &str, class_name: Option<&str>, references: Vec<Reference>) -> ScriptFacts {
+        let declarations = class_name.map(|name| Declaration {
+            kind: DeclarationKind::ClassName,
+            name: name.to_string(),
+            line: 1,
+            public: true,
+            class: None,
+        });
+        ScriptFacts {
+            path: path.to_string(),
+            declarations: declarations.into_iter().collect(),
+            references,
+            parse_error: None,
+        }
+    }
+
+    fn reference(mechanism: Mechanism, target: Target) -> Reference {
+        Reference {
+            mechanism,
+            target,
+            line: 1,
+        }
+    }
+
+    #[expect(clippy::too_many_lines, reason = "fixture data")]
+    #[test]
+    fn build_counts_what_names_no_engine_name_project_class_or_file_on_disk() {
+        use Mechanism::{ClassRef, Extends, Load, Preload};
+        let path = |path: &str| Target::Path(path.to_string());
+        let class = |name: &str| Target::Class(name.to_string());
+        let value = |name: &str| Target::Value(name.to_string());
+        let a = script(
+            "a.gd",
+            None,
+            vec![
+                reference(Extends, class("Node2D")),
+                reference(ClassRef, class("Input")),
+                reference(ClassRef, class("B")),
+                reference(ClassRef, class("Missing")),
+                // Inherited members and constants look the same as a missing class.
+                reference(ClassRef, value("position")),
+                reference(ClassRef, value("Ghost")),
+                reference(Load, Target::Expression),
+                reference(Preload, path("res://icon.png")),
+                reference(Preload, path("res://gone.gd")),
+                reference(Preload, path("../above.gd")),
+                // An imported file keeps its uid in a `.import` file gdarch doesn't read.
+                reference(Preload, path("uid://imported")),
+            ],
+        );
+        let b = script("b.gd", Some("B"), Vec::new());
+        let mut c = scene(
+            "c.tscn",
+            "uid://c",
+            &[(Mechanism::ResourceRef, None, "gone.tres")],
+        );
+        c.references.push(reference(
+            Mechanism::Attaches,
+            Target::Undeclared("9".to_string()),
+        ));
+        let existing = ["a.gd", "b.gd", "c.tscn", "icon.png"]
+            .map(str::to_string)
+            .into();
+        let project = build(
+            ["a.gd", "b.gd", "c.tscn"].map(str::to_string).to_vec(),
+            &existing,
+            &[a, b],
+            &[c],
+            &[],
+            &ProjectSettings::default(),
+        );
+        let found: Vec<_> = project
+            .dependencies
+            .iter()
+            .map(|d| (d.from.as_str(), d.to.as_str(), d.mechanism))
+            .collect();
+        assert_eq!(found, [("a.gd", "b.gd", ClassRef)]);
+        // Missing, the load, gone.gd, above.gd, gone.tres and the id 9.
+        assert_eq!(project.unresolved, 6);
+    }
+
+    #[test]
+    fn build_warns_on_a_class_name_or_uid_that_an_earlier_file_declares() {
+        let user = script(
+            "c.gd",
+            None,
+            vec![reference(
+                Mechanism::ClassRef,
+                Target::Class("Board".to_string()),
+            )],
+        );
+        let scripts = [
+            script("a.gd", Some("Board"), Vec::new()),
+            script("b.gd", Some("Board"), Vec::new()),
+            user,
+        ];
+        let scenes = [
+            scene("x.tscn", "uid://x", &[]),
+            scene("y.tscn", "uid://x", &[]),
+        ];
+        let files = ["a.gd", "b.gd", "c.gd", "x.tscn", "y.tscn"].map(str::to_string);
+        let project = build(
+            files.to_vec(),
+            &files.into(),
+            &scripts,
+            &scenes,
+            &[],
+            &ProjectSettings::default(),
+        );
+        assert_eq!(project.dependencies[0].to, "a.gd");
+        let warnings: Vec<_> = project.warnings.iter().map(ToString::to_string).collect();
+        assert_eq!(
+            warnings,
+            [
+                "b.gd declares class_name Board like a.gd, so gdarch resolves Board to a.gd",
+                "y.tscn has uid://x like x.tscn, so gdarch resolves uid://x to x.tscn",
             ]
         );
     }

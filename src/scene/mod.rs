@@ -1,8 +1,8 @@
 //! Turns one `.tscn` or `.tres` file into owned, unresolved facts, and reads
 //! `.uid` files.
 use crate::model::{
-    Connection, ExtResource, Mechanism, NodePathValue, Reference, SceneFacts, SceneNode,
-    ScriptValue, SubResource, Target, UidFile,
+    Connection, ExtResource, Mechanism, NodePathValue, ParseError, Reference, SceneFacts,
+    SceneNode, ScriptValue, SubResource, Target, UidFile,
 };
 use crate::text::{self, Property, Section, Value};
 
@@ -17,9 +17,15 @@ pub(crate) fn extract(path: &str, bytes: &[u8]) -> SceneFacts {
         },
         uses: Vec::new(),
     };
-    for section in text::parse(&text) {
-        extractor.section(&section);
+    let (sections, error_line) = text::parse(&text);
+    for section in &sections {
+        extractor.section(section);
     }
+    extractor.facts.parse_error = error_line.map(|line| ParseError {
+        line,
+        column: 1,
+        message: "invalid syntax, so gdarch skips to the next section".to_string(),
+    });
     extractor.finish()
 }
 
@@ -221,21 +227,19 @@ impl Extractor {
             .nodes
             .first()
             .is_some_and(|root| root.instance.is_some());
-        // shortcut: a use of an id no ext_resource declares is dropped, until
-        // #48 counts it as unresolved.
         let references: Vec<Reference> = self
             .uses
             .into_iter()
-            .filter_map(|used| {
-                let entry = facts.ext_resource(&used.id)?;
-                Some(Reference {
-                    mechanism: used.mechanism,
-                    target: Target::Resource {
+            .map(|used| Reference {
+                mechanism: used.mechanism,
+                target: facts.ext_resource(&used.id).map_or_else(
+                    || Target::Undeclared(used.id.clone()),
+                    |entry| Target::Resource {
                         uid: entry.uid.clone(),
                         path: entry.path.clone(),
                     },
-                    line: used.line,
-                })
+                ),
+                line: used.line,
             })
             .collect();
         facts.references.extend(references);
@@ -314,6 +318,21 @@ mod tests {
         let facts = extract("boss.tscn", text.as_bytes());
         assert!(facts.inherited, "{facts:?}");
         assert_eq!(facts.references[0].mechanism, Mechanism::Instances);
+    }
+
+    #[test]
+    fn extract_reports_a_broken_section_and_keeps_the_rest() {
+        let text = "[gd_scene format=3]\n\n[node name=\"A\" type=\"Node\"]\nfoo = ]\n\n[node name=\"B\" parent=\".\"]\nscript = ExtResource(\"9\")\n";
+        let facts = extract("a.tscn", text.as_bytes());
+        let error = facts.parse_error.expect("`foo` has no value");
+        assert_eq!((error.line, error.column), (4, 1), "{}", error.message);
+        assert_eq!(facts.nodes.len(), 2, "B is still read");
+        let targets: Vec<_> = facts
+            .references
+            .iter()
+            .map(|r| format!("{:?}", r.target))
+            .collect();
+        assert_eq!(targets, [r#"Undeclared("9")"#]);
     }
 
     #[test]

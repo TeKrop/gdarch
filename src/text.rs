@@ -71,10 +71,10 @@ impl Value<'_> {
     }
 }
 
-/// Every section of `text`. A section with a syntax error is dropped up to
-/// the next line that starts with `[`.
-// shortcut: a syntax error is silent, until #48 turns it into a parse warning.
-pub(crate) fn parse(text: &str) -> Vec<Section<'_>> {
+/// Every section of `text`, and the line of the first syntax error. A
+/// section with a syntax error is dropped up to the next line that starts
+/// with `[`.
+pub(crate) fn parse(text: &str) -> (Vec<Section<'_>>, Option<usize>) {
     let mut cursor = Cursor {
         text,
         pos: 0,
@@ -82,22 +82,15 @@ pub(crate) fn parse(text: &str) -> Vec<Section<'_>> {
         depth: 0,
     };
     let mut sections: Vec<Section<'_>> = Vec::new();
+    let mut error_line = None;
     while cursor.skip_blank() {
-        if cursor.peek() == Some(b'[') {
-            match cursor.section() {
-                Some(section) => sections.push(section),
-                None => cursor.skip_to_next_section(),
-            }
-            continue;
-        }
-        match (cursor.property(), sections.last_mut()) {
-            (Some(property), Some(section)) => section.properties.push(property),
-            // A property above the first header has no section to join.
-            (Some(_), None) => {}
-            (None, _) => cursor.skip_to_next_section(),
+        let line = cursor.line;
+        if cursor.item(&mut sections).is_none() {
+            error_line.get_or_insert(line);
+            cursor.skip_to_next_section();
         }
     }
-    sections
+    (sections, error_line)
 }
 
 /// How deep `[`, `{` and `(` may nest. Godot writes a few levels; the limit
@@ -165,6 +158,21 @@ impl<'s> Cursor<'s> {
 
     fn word(&mut self) -> Option<&'s str> {
         self.take_while(|byte| byte.is_ascii_alphanumeric() || b"_.+-".contains(&byte))
+    }
+
+    /// Reads one section header into `sections`, or one property into its
+    /// last section. `None` on a syntax error.
+    fn item(&mut self, sections: &mut Vec<Section<'s>>) -> Option<()> {
+        if self.peek() == Some(b'[') {
+            sections.push(self.section()?);
+            return Some(());
+        }
+        let property = self.property()?;
+        // A property above the first header has no section to join.
+        if let Some(section) = sections.last_mut() {
+            section.properties.push(property);
+        }
+        Some(())
     }
 
     fn section(&mut self) -> Option<Section<'s>> {
@@ -335,7 +343,9 @@ mod tests {
 
     #[test]
     fn parse_skips_a_broken_section_and_keeps_the_next() {
-        let sections = parse("[node name=\"A\" (]\nx = 1\n[node name=\"B\"]\ny = [1,\n");
+        let (sections, error_line) =
+            parse("[node name=\"A\" (]\nx = 1\n[node name=\"B\"]\ny = [1,\n");
+        assert_eq!(error_line, Some(1), "the first error is A's header");
         let names: Vec<_> = sections.iter().filter_map(|s| s.text("name")).collect();
         assert_eq!(names, ["B"]);
         assert!(
@@ -346,13 +356,13 @@ mod tests {
 
     #[test]
     fn parse_unescapes_strings_and_keeps_utf8_after_a_backslash() {
-        let sections = parse(r#"[node name="a\"b\néabc\é"]"#);
+        let (sections, _) = parse(r#"[node name="a\"b\néabc\é"]"#);
         assert_eq!(sections[0].text("name").as_deref(), Some("a\"b\néabcé"));
     }
 
     #[test]
     fn parse_rejects_a_signed_unicode_escape() {
-        let sections = parse(r#"[node name="\u+041"]"#);
+        let (sections, _) = parse(r#"[node name="\u+041"]"#);
         assert!(sections.is_empty(), "the header is a syntax error");
     }
 
@@ -364,7 +374,7 @@ mod tests {
             "[".repeat(depth),
             "]".repeat(depth)
         );
-        let sections = parse(&text);
+        let (sections, _) = parse(&text);
         assert!(
             sections[0].properties.is_empty(),
             "the deep value is dropped"
@@ -379,6 +389,6 @@ mod tests {
             "[".repeat(MAX_DEPTH),
             "]".repeat(MAX_DEPTH)
         );
-        assert_eq!(parse(&text)[0].properties.len(), 1);
+        assert_eq!(parse(&text).0[0].properties.len(), 1);
     }
 }

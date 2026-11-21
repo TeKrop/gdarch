@@ -6,7 +6,9 @@ use crate::text;
 pub(crate) fn extract(bytes: &[u8]) -> ProjectSettings {
     let text = text::decode(bytes);
     let mut settings = ProjectSettings::default();
-    let sections = text::parse(&text);
+    // shortcut: a syntax error in project.godot is silent, since `unparsed`
+    // counts project files. Warn on it if a broken autoload goes unnoticed.
+    let (sections, _) = text::parse(&text);
     let properties = sections.iter().flat_map(|section| {
         section
             .properties

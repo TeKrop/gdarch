@@ -17,7 +17,7 @@ exit_code: 1
 ::error file=../same/a.gd,title=dependency-cycle::3 files depend on each other through 4 dependencies%0A../same/a.gd:3 -> ../same/b.gd (preload)%0A../same/b.gd:2 -> ../same/c.gd (preload)%0A../same/c.gd:2 -> ../same/a.gd (preload)%0A../same/c.gd:3 -> ../same/b.gd (preload)%0Ahttps://tekrop.github.io/gdarch/rules/dependency-cycle.html
 ::error file=../scenes/enemy.gd,title=dependency-cycle::3 files depend on each other through 3 dependencies%0A../scenes/enemy.gd:2 -> ../scenes/level.tscn (preload)%0A../scenes/enemy.tscn:7 -> ../scenes/enemy.gd (attaches)%0A../scenes/level.tscn:8 -> ../scenes/enemy.tscn (instances)%0Ahttps://tekrop.github.io/gdarch/rules/dependency-cycle.html
 
-Checked 21 files (18 gd, 3 tscn) in [TIME]
+Checked 21 files (18 gd, 3 tscn) in [TIME], 1 unresolved
 Found 6 errors
 
 ----- stderr -----

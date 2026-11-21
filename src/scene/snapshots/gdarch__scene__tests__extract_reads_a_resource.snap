@@ -30,6 +30,7 @@ expression: "fixture(\"stats.tres\")"
   "editable": [],
   "node_paths": [],
   "inherited": false,
+  "parse_error": null,
   "references": [
     {
       "mechanism": "attaches",

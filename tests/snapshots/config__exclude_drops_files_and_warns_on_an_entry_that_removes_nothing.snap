@@ -20,5 +20,5 @@ scenes/enemy.gd: error[dependency-cycle] 3 files depend on each other through 3 
     scenes/level.tscn:8 -> scenes/enemy.tscn (instances)
     scenes/enemy.tscn:7 -> scenes/enemy.gd (attaches)
 
-Checked 17 files (14 gd, 3 tscn) in [TIME]
+Checked 17 files (14 gd, 3 tscn) in [TIME], 1 unresolved
 Found 5 errors

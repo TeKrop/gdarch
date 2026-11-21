@@ -24,7 +24,7 @@ exit_code: 1
     "tscn": 3,
     "tres": 0,
     "unparsed": 0,
-    "unresolved": 0
+    "unresolved": 1
   },
   "violations": [
     {

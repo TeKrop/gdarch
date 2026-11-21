@@ -153,6 +153,7 @@ expression: "fixture(\"level.tscn\")"
     }
   ],
   "inherited": false,
+  "parse_error": null,
   "references": [
     {
       "mechanism": "instances",

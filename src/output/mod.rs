@@ -54,7 +54,12 @@ pub(crate) fn write(outcome: &Outcome, format: Format, out: &mut impl fmt::Write
         Format::Json => return json::write(outcome, out),
         Format::Concise => concise::write(&mut violations, &report.violations),
         Format::Full => full::write(&mut violations, &report.violations, &report.file_texts),
-        Format::Github => github::write(&mut violations, &report.violations, &report.root_from_cwd),
+        Format::Github => github::write(
+            &mut violations,
+            &report.violations,
+            &outcome.parse_warnings,
+            &report.root_from_cwd,
+        ),
     }?;
     // `full` ends a snippet with a blank line, and the summary needs exactly one.
     let violations = violations.trim_end_matches('\n');

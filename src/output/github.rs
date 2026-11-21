@@ -4,13 +4,14 @@ use std::{fmt, iter};
 
 use super::style::PLAIN;
 use super::{docs_url, note};
-use crate::model::Violation;
+use crate::model::{Violation, Warning};
 
-// shortcut: no parse warnings yet (unparsed files aren't reported) and no stale
-// entries until #66; print them here as `::warning` and `::error` when they exist.
+/// One annotation per violation, then one `::warning` per parse warning.
+// shortcut: no stale entries until #66; print them here as `::error` then.
 pub(super) fn write(
     out: &mut impl fmt::Write,
     violations: &[Violation],
+    parse_warnings: &[Warning],
     root_from_cwd: &str,
 ) -> fmt::Result {
     for violation in violations {
@@ -26,6 +27,14 @@ pub(super) fn write(
             ",title={title}::{}",
             escape_data(&message(violation, root_from_cwd))
         )?;
+    }
+    for warning in parse_warnings {
+        let file = format!("{root_from_cwd}{}", warning.path.display());
+        write!(out, "::warning file={}", escape_property(&file))?;
+        if let Some(position) = warning.position {
+            write!(out, ",line={},col={}", position.line, position.column)?;
+        }
+        writeln!(out, "::{}", escape_data(&warning.message))?;
     }
     Ok(())
 }
