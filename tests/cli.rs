@@ -350,7 +350,7 @@ fn rule_with_an_id_prints_no_markdown_syntax() {
         .output()
         .unwrap();
     let page = String::from_utf8(output.stdout).unwrap();
-    for syntax in ["# ", "```", "`", "|---|", "](", "mermaid"] {
+    for syntax in ["# ", "```", "`", "|---|", "](", "> ", "mermaid"] {
         assert!(!page.contains(syntax), "the page holds {syntax:?}:\n{page}");
     }
 }

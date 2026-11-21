@@ -9,9 +9,9 @@ use super::style::{HEADING, LITERAL, paint};
 /// The indent of a code block's lines, which replaces the fences.
 const CODE_INDENT: &str = "    ";
 
-/// `markdown` with styled headings, code blocks indented without fences,
-/// inline code styled without backticks, links as their text, and tables
-/// aligned. A `mermaid` block is left out, since a terminal can't draw it.
+/// `markdown` with styled headings, code blocks and quotes indented without
+/// fences or `>`, inline code styled without backticks, links as their text,
+/// and tables aligned. A `mermaid` block is left out, since a terminal can't draw it.
 pub(crate) fn to_terminal(markdown: &str) -> String {
     let mut out = String::new();
     let mut lines = markdown.lines().peekable();
@@ -24,6 +24,10 @@ pub(crate) fn to_terminal(markdown: &str) -> String {
             && let Some(heading) = line.trim_start_matches('#').strip_prefix(' ')
         {
             let _ = writeln!(out, "{}", paint(HEADING, heading.replace('`', "")));
+        } else if let Some(quote) = line.trim_start().strip_prefix("> ") {
+            // A quote keeps its indent and moves two columns further in.
+            let indent = &line[..line.len() - line.trim_start().len()];
+            let _ = writeln!(out, "{indent}  {}", inline(quote));
         } else {
             let _ = writeln!(out, "{}", inline(line));
         }

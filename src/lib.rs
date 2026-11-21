@@ -25,7 +25,8 @@ mod text;
 
 pub use model::{Error, PathProblem, Position, Summary, Warning};
 pub use output::{
-    Format, HEADING, LITERAL, PLACEHOLDER, SCHEMA_VERSION, error_line, status_line, warning_line,
+    Format, HEADING, LITERAL, PLACEHOLDER, SCHEMA_VERSION, error_line, paint, status_line,
+    warning_line,
 };
 
 /// What a run found. Its `Display` is the `concise` format, and

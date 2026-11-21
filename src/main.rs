@@ -104,14 +104,17 @@ fn long_help(description: &str, examples: &[(&str, &str)]) -> String {
         .map(|(command, _)| command.len())
         .max()
         .unwrap_or(0);
-    let mut help = format!("{description}\n\n{}", paint(gdarch::HEADING, "Examples:"));
+    let mut help = format!(
+        "{description}\n\n{}",
+        gdarch::paint(gdarch::HEADING, "Examples:")
+    );
     for (command, what) in examples {
         // Pad before painting, since the escapes take no columns.
         let padding = width - command.len();
         let _ = write!(
             help,
             "\n  {}{:padding$}  {what}",
-            paint(gdarch::LITERAL, command),
+            gdarch::paint(gdarch::LITERAL, command),
             ""
         );
     }
@@ -131,17 +134,12 @@ fn rule_help() -> String {
     let list = gdarch::rule_docs(None).unwrap_or_default();
     let mut help = format!(
         "{examples}\n\n{}",
-        paint(gdarch::HEADING, "Built-in rules:")
+        gdarch::paint(gdarch::HEADING, "Built-in rules:")
     );
     for line in list.lines() {
         let _ = write!(help, "\n  {line}");
     }
     help
-}
-
-/// `text` in `style`.
-fn paint(style: clap::builder::styling::Style, text: &str) -> String {
-    format!("{style}{text}{style:#}")
 }
 
 /// Prints the warnings, the parse warnings and the outcome, and fails if any

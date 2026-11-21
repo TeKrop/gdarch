@@ -14,8 +14,8 @@ use std::time::Duration;
 use annotate_snippets::renderer::Style;
 pub use json::SCHEMA_VERSION;
 pub(crate) use markdown::to_terminal;
-use style::{CAUTION, DIM, VERB, paint};
-pub use style::{HEADING, LITERAL, PLACEHOLDER, error_line, status_line, warning_line};
+use style::{CAUTION, DIM, VERB};
+pub use style::{HEADING, LITERAL, PLACEHOLDER, error_line, paint, status_line, warning_line};
 
 use crate::Outcome;
 use crate::model::{Level, Related, Summary, Unresolved, Violation};

@@ -37,7 +37,7 @@ pub(super) const fn level(level: Level) -> Style {
 }
 
 /// `text` in `style`.
-pub(super) fn paint(style: Style, text: impl fmt::Display) -> String {
+pub fn paint(style: Style, text: impl fmt::Display) -> String {
     format!("{style}{text}{style:#}")
 }
 
