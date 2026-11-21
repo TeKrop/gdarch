@@ -46,7 +46,8 @@ fix:
 lint:
     CARGO_BUILD_WARNINGS=deny cargo clippy --all-targets --all-features --locked
 
-# Fail on any function in src/ whose cognitive complexity is over 15.
+# Fail on any function in src/ whose cognitive complexity is over 15, and on any
+# file in src/ with more than 500 lines before its first top-level #[cfg(test)].
 # rust-code-analysis exits 0 even when it can't parse a file. It may drop the file,
 # which the file count catches, or keep it with functions missing, which nothing catches.
 complexity:
@@ -57,7 +58,13 @@ complexity:
     scored=$(jq -s length <<<"$report")
     [ "$files" -eq "$scored" ] || { echo "rust-code-analysis could not parse $((files - scored)) file(s)"; exit 1; }
     over=$(jq -r '. as $f | .. | objects | select(.kind? == "function" and .name != "<anonymous>" and .metrics.cognitive.sum > 15) | "\($f.name):\(.start_line): \(.name) has cognitive complexity \(.metrics.cognitive.sum) (max 15)"' <<<"$report")
-    [ -z "$over" ] || { echo "$over"; exit 1; }
+    # Tests next to the code don't count, so the limit doesn't push them out. Nor does
+    # anything below the first top-level #[cfg(test)], so keep code above test helpers.
+    long=$(find src -name '*.rs' | sort | while read -r file; do
+        lines=$(awk '/^#\[cfg\(test\)\]/ { exit } { n++ } END { print n + 0 }' "$file")
+        [ "$lines" -le 500 ] || echo "$file: $lines code lines (max 500)"
+    done)
+    [ -z "$over$long" ] || { printf '%s\n' "$over" "$long" | sed '/^$/d'; exit 1; }
 
 # Check that each module names only the modules strata.toml allows.
 arch:

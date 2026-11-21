@@ -1,0 +1,156 @@
+//! What a rule reports, and the counts of the summary.
+use std::cmp::Ordering;
+
+use serde::Serialize;
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(rename_all = "snake_case")
+)]
+pub(crate) enum Level {
+    Warn,
+    #[default]
+    Error,
+}
+
+impl Level {
+    /// The word `[rules]` and presets write for the level.
+    pub(crate) const fn name(self) -> &'static str {
+        match self {
+            Self::Error => "error",
+            Self::Warn => "warn",
+        }
+    }
+
+    /// The word the text formats print, and the GitHub annotation command.
+    pub(crate) const fn label(self) -> &'static str {
+        match self {
+            Self::Error => "error",
+            Self::Warn => "warning",
+        }
+    }
+}
+
+/// One place where a rule's check fails.
+#[derive(Debug, Default)]
+pub(crate) struct Violation {
+    pub(crate) rule: &'static str,
+    /// The engine sets it from the level config resolved for the rule.
+    pub(crate) level: Level,
+    pub(crate) path: String,
+    pub(crate) line: Option<usize>,
+    pub(crate) column: Option<usize>,
+    pub(crate) message: String,
+    /// The baseline entries this violation needs, each a `(path, key)` pair
+    /// (SPEC.md §9.2). Most rules set one at `path`. A tangle sets one per
+    /// inner file pair, from-file and to-file.
+    pub(crate) key: Vec<(String, String)>,
+    /// A tangle's member files, sorted. Empty for any other violation.
+    pub(crate) members: Vec<String>,
+    /// Other places the violation points to. For a tangle, every dependency
+    /// inside it, sorted.
+    pub(crate) related: Vec<Related>,
+}
+
+impl Violation {
+    /// The report order: path, line, column, rule, then message.
+    pub(crate) fn cmp_report_order(&self, other: &Self) -> Ordering {
+        (&self.path, self.line, self.column, self.rule, &self.message).cmp(&(
+            &other.path,
+            other.line,
+            other.column,
+            other.rule,
+            &other.message,
+        ))
+    }
+
+    /// Whether the violation's path or a related path lies inside `focus`,
+    /// project paths to files or folders. An empty `focus` is the whole project.
+    pub(crate) fn touches(&self, focus: &[String]) -> bool {
+        let related = self.related.iter().map(|related| related.path.as_str());
+        let mut paths = std::iter::once(self.path.as_str()).chain(related);
+        focus.is_empty()
+            || paths.any(|path| {
+                let mut focus_paths = focus.iter();
+                focus_paths.any(|focus_path| is_inside(path, focus_path))
+            })
+    }
+}
+
+/// Whether the project path `path` is `focus` or lies in the folder `focus`.
+/// The empty `focus` is the root, which holds every path.
+pub(crate) fn is_inside(path: &str, focus: &str) -> bool {
+    focus.is_empty()
+        || path
+            .strip_prefix(focus)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct Related {
+    pub(crate) path: String,
+    pub(crate) line: usize,
+    /// The file a related dependency points to. Reporters print it before
+    /// `note`, which then holds only the mechanism.
+    pub(crate) to: Option<String>,
+    pub(crate) note: String,
+}
+
+/// The counts the two summary lines of the text output print, and the
+/// `summary` of the `json` document.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+#[non_exhaustive]
+pub struct Summary {
+    /// Reported violations at `error` level.
+    pub errors: usize,
+    /// Reported violations at `warn` level.
+    pub warnings: usize,
+    /// Violations the baseline hides.
+    pub baselined: usize,
+    /// Project files analyzed: the sum of `gd`, `tscn` and `tres`.
+    pub files: usize,
+    /// `.gd` scripts analyzed.
+    pub gd: usize,
+    /// `.tscn` scenes analyzed.
+    pub tscn: usize,
+    /// `.tres` resources analyzed.
+    pub tres: usize,
+    /// Scripts, scenes and resources that failed to parse, whose facts are partial.
+    pub unparsed: usize,
+    /// References whose target gdarch couldn't resolve.
+    pub unresolved: usize,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_violation_touches_the_focus_through_its_path_or_a_related_path() {
+        let violation = Violation {
+            path: "game/board.gd".to_string(),
+            related: vec![Related {
+                path: "ui/hud.gd".to_string(),
+                ..Related::default()
+            }],
+            ..Violation::default()
+        };
+        let touches = |focus: &[&str]| {
+            let focus: Vec<String> = focus.iter().map(ToString::to_string).collect();
+            violation.touches(&focus)
+        };
+        assert!(touches(&[]), "no focus is the whole project");
+        assert!(touches(&[""]), "the root is the whole project");
+        assert!(touches(&["game/board.gd"]));
+        assert!(touches(&["game"]));
+        assert!(touches(&["ui"]), "a related path counts");
+        assert!(touches(&["other.gd", "ui/hud.gd"]));
+        assert!(!touches(&["game/b"]), "a focus path ends at a `/`");
+        assert!(!touches(&["game/board"]));
+        assert!(!touches(&["other.gd"]));
+    }
+}
