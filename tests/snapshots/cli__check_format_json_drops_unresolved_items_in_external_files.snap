@@ -1,0 +1,48 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/external
+    - "--format"
+    - json
+---
+success: true
+exit_code: 0
+----- stdout -----
+{
+  "tool": "gdarch",
+  "version": "[VERSION]",
+  "schema_version": 1,
+  "summary": {
+    "errors": 0,
+    "warnings": 0,
+    "baselined": 0,
+    "files": 3,
+    "gd": 3,
+    "tscn": 0,
+    "tres": 0,
+    "unparsed": 0,
+    "unresolved": 2
+  },
+  "violations": [],
+  "stale": [],
+  "warnings": [],
+  "parse_warnings": [],
+  "unresolved": [
+    {
+      "path": "app/a.gd",
+      "line": 5,
+      "mechanism": "load"
+    },
+    {
+      "path": "app/b.gd",
+      "line": 3,
+      "mechanism": "preload",
+      "target": "res://addons/missing.gd"
+    }
+  ]
+}
+
+----- stderr -----

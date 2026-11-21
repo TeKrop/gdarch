@@ -123,6 +123,10 @@ pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Ou
         files,
         parse_warnings,
     } = build_project(files, &existing, &settings, config.extension_classes());
+    // The user can't fix an addon's code, so its unresolved items don't count (§2.3).
+    project
+        .unresolved
+        .retain(|unresolved| !model::is_external(&unresolved.from));
     let mut violations = violations(&rules, &project);
     // shortcut: only violations follow the focus. Stale entries, unused allows and
     // unused per-rule excludes must too (§7.8, §11) once the baseline and allows land.

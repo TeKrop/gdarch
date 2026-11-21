@@ -76,7 +76,7 @@ The project root is the folder holding `project.godot`. gdarch finds it by searc
 ### 2.3 Project files and external files
 
 - A **project file** is a `.gd`, `.tscn` or `.tres` file that discovery keeps. It is one vertex of the dependency graph, identified by its project-relative path after uid resolution. An inner class belongs to its file.
-- An **external file** is a project file under `addons/`. Rules may count dependencies into it but never flag anything inside it. The engine drops violations whose `path` is an external file after all rules run.
+- An **external file** is a project file under `addons/`. Rules may count dependencies into it but never flag anything inside it. The engine drops violations whose `path` is an external file after all rules run, and drops unresolved items in an external file before it counts them. A reference from a non-external file into `addons/` still counts.
 - `project.godot` is not a vertex. It provides the autoload table, `[global_group]` and the main scene path.
 - A `.uid` file is not a vertex. Since Godot 4.4, `player.gd.uid` holds the uid of `player.gd`. Discovery reads its bytes, and the `scene` module parses it for the uid table.
 - Other files (`.png`, `.glb` and so on) are not vertices. A path to one still counts as existing for `missing-resource-path`.
@@ -172,7 +172,7 @@ Every `$`, `get_node()` and `%Name` lookup is recorded as a node access for the 
 
 gdarch embeds Godot 4.7's class, singleton and virtual method names in the binary, along with each class's parent and members and the global names, all from its `extension_api.json`.
 
-A name resolves the way GDScript resolves it at compile time: to a local, a value of the enum it sits in, an own or inherited member, an enclosing class's member, a project class, an autoload, an engine class or singleton, a class `extension_classes` lists (7.2), a global constant or enum value, or a utility function. Inherited members come from the `extends` chain through project scripts, then through engine classes. A listed extension class makes no dependency, and as a base it stops the walk, since gdarch can't see its members. A dependency is **unresolved** when its target name resolves to none of these, when a `load()` path is not a literal, or when a path names a missing file. A signal flow is unresolved when gdarch can't infer the receiver type of a `connect()` call. Unresolved items stay in the output and are counted in the summary.
+A name resolves the way GDScript resolves it at compile time: to a local, a value of the enum it sits in, an own or inherited member, an enclosing class's member, a project class, an autoload, an engine class or singleton, a class `extension_classes` lists (7.2), a global constant or enum value, or a utility function. Inherited members come from the `extends` chain through project scripts, then through engine classes. A listed extension class makes no dependency, and as a base it stops the walk, since gdarch can't see its members. A dependency is **unresolved** when its target name resolves to none of these, when a `load()` path is not a literal, or when a path names a missing file. A signal flow is unresolved when gdarch can't infer the receiver type of a `connect()` call. Unresolved items stay in the output and are counted in the summary, except those in an external file (2.3).
 
 ### 4.5 Tangles
 
@@ -746,7 +746,7 @@ The palette uses only the 16 basic ANSI colors, bold and dim. `src/output/style.
 - The fingerprint is rule, path and key, all readable. There is no hash.
 - Violations are sorted by path, line, column, rule ID, then message. Enum strings are snake_case. Mechanisms are names, like rule IDs, so they keep the kebab-case of section 4 (`class-ref`).
 - `warnings` holds the config warnings, then the focus warnings (11), then the duplicate `class_name` and uid warnings (4), which stderr prints too. `path` is the config file as given or found, or the focus path as given. A focus warning has no `line` or `column`.
-- `unresolved` lists every unresolved reference (4.4), sorted by path, line, mechanism, then target, with no focus applied. `target` is as the file writes it, and is left out for a `load()` whose argument isn't a literal. The text formats only count them.
+- `unresolved` lists every unresolved reference (4.4) outside external files (2.3), sorted by path, line, mechanism, then target, with no focus applied. `target` is as the file writes it, and is left out for a `load()` whose argument isn't a literal. The text formats only count them.
 - Adding a field keeps `schema_version`. Removing a field, renaming one or changing its meaning bumps it.
 - A committed `schemars` JSON Schema (`output-v1.json`) describes the document, and a test checks it.
 

@@ -325,3 +325,10 @@ fn schema_version_prints_the_output_schema_version() {
 fn schema_version_refuses_a_command() {
     assert_cmd_snapshot!(gdarch().args(["--schema-version", "check"]));
 }
+
+#[test]
+fn check_format_json_drops_unresolved_items_in_external_files() {
+    // addons/x/x.gd and app/a.gd both load a computed path. app/b.gd preloads
+    // a missing addon file, which counts: its path is the source, app/b.gd.
+    assert_check_snapshot!(check_json(&["tests/fixtures/external"]));
+}
