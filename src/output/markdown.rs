@@ -23,7 +23,9 @@ pub(crate) fn to_terminal(markdown: &str) -> String {
         } else if line.starts_with('#')
             && let Some(heading) = line.trim_start_matches('#').strip_prefix(' ')
         {
-            let _ = writeln!(out, "{}", paint(HEADING, heading.replace('`', "")));
+            // Inline styles would end the heading's style, so it keeps only their text.
+            let plain = anstream::adapter::strip_str(&inline(heading)).to_string();
+            let _ = writeln!(out, "{}", paint(HEADING, plain));
         } else if let Some(quote) = line.trim_start().strip_prefix("> ") {
             // A quote keeps its indent and moves two columns further in.
             let indent = &line[..line.len() - line.trim_start().len()];
@@ -95,10 +97,9 @@ fn cells(row: &str) -> Vec<String> {
 
 /// The columns `text` takes in a terminal, without its escapes.
 fn width(text: &str) -> usize {
-    anstream::adapter::strip_str(text)
-        .to_string()
-        .chars()
-        .count()
+    // shortcut: counts chars, so a wide character misaligns a table; use unicode-width when a page holds one.
+    let parts = anstream::adapter::strip_str(text);
+    parts.map(|part| part.chars().count()).sum()
 }
 
 /// `text` with inline code in [`LITERAL`] and without backticks, and each
