@@ -1,6 +1,6 @@
 //! Resolves references across files into dependencies, and finds tangles.
 use std::collections::btree_map::Entry;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::iter;
 use std::ops::ControlFlow;
 use std::path::PathBuf;
@@ -29,6 +29,7 @@ pub(crate) fn build(
             .iter()
             .map(|script| (script.path.as_str(), script))
             .collect(),
+        declared: declared(scripts),
         classes: class_paths(scripts, &mut warnings),
         autoloads: autoload_paths(settings),
         uids: uid_paths(scenes, uid_files, &project_files, &mut warnings),
@@ -240,6 +241,8 @@ fn root_script(
 struct Resolver<'f> {
     /// Every script's facts, by path.
     scripts: BTreeMap<&'f str, &'f ScriptFacts>,
+    /// The kind of each declaration, by script path, class and name.
+    declared: HashMap<Declared<'f>, DeclarationKind>,
     classes: BTreeMap<&'f str, &'f str>,
     autoloads: BTreeMap<&'f str, &'f str>,
     uids: BTreeMap<&'f str, &'f str>,
@@ -316,13 +319,13 @@ impl<'f> Resolver<'f> {
     /// Whether the class `class` of the script at `path`, or a class it
     /// inherits, declares `name`.
     fn inherited(&self, path: &str, class: Option<&str>, name: &str, position: Position) -> Lookup {
-        let mut at = Parent::Script(path.to_string(), class.map(str::to_string));
+        let mut at = Parent::Script { path, class };
         // More steps than scripts means the chain loops, which Godot rejects.
         let mut steps = 0..=self.scripts.len();
-        while let Parent::Script(path, class) = &at
+        while let Parent::Script { path, class } = &at
             && steps.next().is_some()
         {
-            at = match self.step(path, class.as_deref(), name, position) {
+            at = match self.step(path, *class, name, position) {
                 ControlFlow::Continue(parent) => parent,
                 ControlFlow::Break(found) => return found,
             };
@@ -330,7 +333,7 @@ impl<'f> Resolver<'f> {
         match at {
             Parent::Engine(parent) if engine::has_member(parent, name) => Lookup::Found,
             Parent::Engine(_) => Lookup::Missing,
-            Parent::Script(..) | Parent::Unknown => Lookup::Unknown,
+            Parent::Script { .. } | Parent::Unknown => Lookup::Unknown,
         }
     }
 
@@ -351,7 +354,8 @@ impl<'f> Resolver<'f> {
         let Some(script) = readable else {
             return ControlFlow::Break(Lookup::Unknown);
         };
-        if declares(script, class, name, position) {
+        let kind = self.declared.get(&(path, class, name));
+        if kind.is_some_and(|&kind| position.allows(kind)) {
             return ControlFlow::Break(Lookup::Found);
         }
         ControlFlow::Continue(self.parent(script, class))
@@ -367,11 +371,16 @@ impl<'f> Resolver<'f> {
         let (written, inner) = match &extends.target {
             Target::Class(name) => return self.class_parent(name),
             Target::Path(written) => (written, None),
-            Target::PathClass { path, class } => (path, Some(class.clone())),
+            Target::PathClass { path, class } => (path, Some(class.as_str())),
             _ => return Parent::Unknown,
         };
-        self.resolve_path(&script.path, written)
-            .map_or(Parent::Unknown, |path| Parent::Script(path, inner))
+        let found = self.resolve_path(&script.path, written);
+        // The scripts table's own key, so the walk borrows instead of copying.
+        let script = found.and_then(|path| self.scripts.get_key_value(path.as_str()));
+        script.map_or(Parent::Unknown, |(&path, _)| Parent::Script {
+            path,
+            class: inner,
+        })
     }
 
     /// The class an `extends` names: a project class or one of its inner
@@ -379,7 +388,7 @@ impl<'f> Resolver<'f> {
     fn class_parent(&self, name: &'f str) -> Parent<'f> {
         let (outer, inner) = split_outer(name);
         match self.classes.get(outer) {
-            Some(path) => Parent::Script((*path).to_string(), inner.map(str::to_string)),
+            Some(path) => Parent::Script { path, class: inner },
             None if inner.is_none() && engine::is_class(outer) => Parent::Engine(outer),
             // A sibling inner class, or a missing name.
             None => Parent::Unknown,
@@ -475,7 +484,10 @@ enum Lookup {
 /// The class a script's class extends.
 enum Parent<'s> {
     /// A project script's file, or its inner class as `Outer.Inner`.
-    Script(String, Option<String>),
+    Script {
+        path: &'s str,
+        class: Option<&'s str>,
+    },
     Engine(&'s str),
     Unknown,
 }
@@ -522,14 +534,24 @@ fn enclosing_classes(reference: &Reference) -> Vec<Option<&str>> {
     classes
 }
 
-/// Whether `script` declares `name` in its class `class`, as `position`
-/// allows.
-fn declares(script: &ScriptFacts, class: Option<&str>, name: &str, position: Position) -> bool {
-    let declarations = script.declarations.iter();
-    declarations
-        .filter(|declaration| declaration.class.as_deref() == class)
-        .filter(|declaration| declaration.name == name)
-        .any(|declaration| position.allows(declaration.kind))
+/// A declaration's script path, enclosing class and name.
+type Declared<'f> = (&'f str, Option<&'f str>, &'f str);
+
+/// The kind of every declaration of `scripts`. Godot rejects two members of
+/// one class with the same name, so the last one wins.
+fn declared(scripts: &[ScriptFacts]) -> HashMap<Declared<'_>, DeclarationKind> {
+    let declarations = scripts.iter().flat_map(|script| {
+        let path = script.path.as_str();
+        script.declarations.iter().map(move |declaration| {
+            let key = (
+                path,
+                declaration.class.as_deref(),
+                declaration.name.as_str(),
+            );
+            (key, declaration.kind)
+        })
+    });
+    declarations.collect()
 }
 
 /// A path as a file writes it, as a project-relative path. `None` when a
