@@ -1050,8 +1050,9 @@ Every recipe has a full-sentence comment above it. `check` is what CI runs, and 
 |---|---|
 | `help` | `just --list --unsorted` |
 | `install-tools` | `cargo bin --install` |
-| `build` | `cargo build --locked` |
+| `build profile="debug"` | `cargo build --locked`, with `--release` for `release` |
 | `run *args` | `cargo run --locked -- {{ args }}` |
+| `exec *args` | Runs `target/<profile>/gdarch` with the args, without building it. A first arg of `debug` or `release` picks the profile; the default is release. Fails with the `just build` command to run if the binary is missing. |
 | `format` | `cargo fmt --all` |
 | `fix` | `cargo clippy --fix --allow-dirty --allow-staged --all-targets --all-features --locked`, then `cargo fmt --all` |
 | `lint` | `CARGO_BUILD_WARNINGS=deny cargo clippy --all-targets --all-features --locked` |

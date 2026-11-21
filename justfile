@@ -6,13 +6,32 @@ help:
 install-tools:
     cargo bin --install
 
-# Build the debug binary.
-build:
-    cargo build --locked
+# Build the gdarch binary in the given profile, debug or release.
+[no-exit-message]
+build profile="debug":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    case "{{ profile }}" in
+        debug) cargo build --locked ;;
+        release) cargo build --locked --release ;;
+        *) echo "Unknown profile '{{ profile }}': use debug or release." >&2; exit 1 ;;
+    esac
 
 # Run gdarch with the given arguments.
 run *args:
     cargo run --locked -- {{ args }}
+
+# Run the built gdarch binary without building it. Start with `debug` or `release`; the default is release.
+[no-exit-message]
+exec *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    set -- {{ args }}
+    profile=release
+    case "${1:-}" in debug|release) profile=$1; shift ;; esac
+    bin="${CARGO_TARGET_DIR:-target}/$profile/gdarch"
+    [ -x "$bin" ] || { echo "No $profile binary at $bin. Build it with: just build $profile" >&2; exit 1; }
+    exec "$bin" "$@"
 
 # Format every Rust file in place.
 format:
@@ -107,7 +126,7 @@ site-serve:
 
 # Build the release binary. Timing it on the corpora comes with the corpora ticket.
 bench:
-    cargo build --release --locked
+    just build release
     @echo "The corpora at pinned commits arrive with the corpora ticket (#70)."
 
 # Run everything CI runs. This recipe changes no files.
