@@ -11,11 +11,18 @@
     --link-compile: #2563eb;
     --link-runtime: #ea580c;
     --link-wiring: #059669;
-    /* The neutral outline of how-it-works.md's diagrams. */
+    /* how-it-works.md's domains, and its neutral and error parts. */
+    --project: #3b82f6;
+    --facts: #a855f7;
+    --graph: #14b8a6;
+    --rules: #f59e0b;
+    --results: #ec4899;
+    --error: #ef4444;
     --neutral: #888888;
     /* `--help`, in the palette of gdarch's HEADING, LITERAL and PLACEHOLDER. */
     --help-heading: #1a7f37;
     --help-literal: #0b7285;
+    --help-placeholder: #0b7285;
 }
 
 html.coal, html.navy, html.ayu {
@@ -28,16 +35,18 @@ html.coal, html.navy, html.ayu {
     --link-wiring: #34d399;
     --help-heading: #4ade80;
     --help-literal: #22d3ee;
+    --help-placeholder: #22d3ee;
 }
 
 /* Domain colors for how-it-works.md. Its diagrams' `dProject` and other
-   classes take the same values. */
-.domain-project, .dProject { --domain: #3b82f6; }
-.domain-facts, .dFacts { --domain: #a855f7; }
-.domain-graph, .dGraph { --domain: #14b8a6; }
-.domain-rules, .dRules { --domain: #f59e0b; }
-.domain-results, .dResults { --domain: #ec4899; }
-.dError { --domain: #ef4444; }
+   classes take the same values. A sequence diagram's `box` and `rect` can't
+   take a class, so they name the variable: `box rgb(from var(--project) r g b / 0.16)`. */
+.domain-project, .dProject { --domain: var(--project); }
+.domain-facts, .dFacts { --domain: var(--facts); }
+.domain-graph, .dGraph { --domain: var(--graph); }
+.domain-rules, .dRules { --domain: var(--rules); }
+.domain-results, .dResults { --domain: var(--results); }
+.dError { --domain: var(--error); }
 
 pre.mermaid .script { --domain: var(--file-script); }
 pre.mermaid .scene { --domain: var(--file-scene); }
@@ -103,5 +112,5 @@ pre.help .literal {
 }
 
 pre.help .placeholder {
-    color: var(--help-literal);
+    color: var(--help-placeholder);
 }

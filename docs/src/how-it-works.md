@@ -58,20 +58,20 @@ The same run, as the calls between the parts:
 
 ```mermaid
 sequenceDiagram
-    box rgba(136,136,136,0.12) Entry point
+    box rgb(from var(--neutral) r g b / 0.12) Entry point
         participant cli as Command line
         participant check as Check
     end
-    box rgba(59,130,246,0.16) The project
+    box rgb(from var(--project) r g b / 0.16) The project
         participant discovery as Discovery
     end
-    box rgba(168,85,247,0.16) Script facts
+    box rgb(from var(--facts) r g b / 0.16) Script facts
         participant extraction as Extraction
     end
-    box rgba(20,184,166,0.16) Graph
+    box rgb(from var(--graph) r g b / 0.16) Graph
         participant resolution as Resolution
     end
-    box rgba(245,158,11,0.16) Rules
+    box rgb(from var(--rules) r g b / 0.16) Rules
         participant rules as Rules
     end
     cli->>check: check game/
@@ -81,7 +81,7 @@ sequenceDiagram
     rules-->>check: rules and their levels
     check->>discovery: discover files, minus exclude
     discovery-->>check: project files
-    rect rgba(239,68,68,0.14)
+    rect rgb(from var(--error) r g b / 0.14)
         break no single root, an invalid config, or a file can't be read
             check-->>cli: error, exit code 2
         end
@@ -270,11 +270,11 @@ from a local name:
 
 ```mermaid
 sequenceDiagram
-    box rgba(168,85,247,0.16) Script facts
+    box rgb(from var(--facts) r g b / 0.16) Script facts
         participant extraction as Extraction
         participant scopes as Scope stack
     end
-    box rgba(136,136,136,0.12) Outside gdarch
+    box rgb(from var(--neutral) r g b / 0.12) Outside gdarch
         participant parser as GDScript parser
     end
     extraction->>parser: parse the script's bytes
