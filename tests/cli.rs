@@ -328,7 +328,7 @@ fn schema_version_refuses_a_command() {
 
 #[test]
 fn check_format_json_drops_unresolved_items_in_external_files() {
-    // addons/x/x.gd and app/a.gd both load a computed path. app/b.gd preloads
-    // a missing addon file, which counts: its path is the source, app/b.gd.
+    // addons/x/x.gd and app/a.gd both load a computed path. An unresolved item's
+    // path is the file holding the reference, so app/b.gd's preload into addons/ counts.
     assert_check_snapshot!(check_json(&["tests/fixtures/external"]));
 }

@@ -435,8 +435,9 @@ Each reference resolves to zero or one dependency:
   `exclude` removes, resolves to nothing and isn't counted. An unknown
   `uid://` isn't counted either, because imported files keep their uid in
   `.import` files gdarch doesn't read. A path into a `.gdignore` or dot folder
-  counts, since Godot doesn't import those files. A reference in an external
-  file isn't counted, though one from your own code into `addons/` is. The
+  counts, since Godot doesn't import those files. gdarch doesn't count a
+  reference in an external file, but counts one from your own code into
+  `addons/`. The
   text formats print the count, and `json` lists each one in `unresolved`.
 - A dependency from a file to itself is dropped.
 - The scene factory drop: a script's dependency on a scene whose root node
