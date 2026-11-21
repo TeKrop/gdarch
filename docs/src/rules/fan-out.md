@@ -1,0 +1,79 @@
+# `fan-out`
+
+Flags a project file that depends on more than `max` distinct project
+files. A file that uses many others changes whenever any of them
+changes. Split it, or move what it coordinates behind fewer files.
+
+Each target counts once, however many times the file uses it, and a
+file using itself doesn't count. Targets matching an `exempt` glob
+don't count either, which suits a logger or a constants file that
+every file may use. The violation reports the measured count.
+
+In the fixture below, with `max = 2`, `hud.gd` uses `score.gd`,
+`clock.gd` and `lives.gd`, three files, so it is flagged. `menu.gd`
+uses `score.gd`, `clock.gd` and `log.gd`, but `log.gd` is exempt, so
+it counts two and passes.
+
+## Why
+
+Godot puts no limit on how many scripts, scenes and resources a file uses. Martin counts a package's efferent couplings, the classes it depends on outside itself, and calls a package with many of them unstable: any change around it forces a change in it. He gives no number, so the default of 10 is gdarch's, and the rule sits in `strict` at `warn`.
+
+## Fixture
+
+From the fixture project `tests/fixtures/fan-out/`.
+
+`gdarch.toml`:
+
+```ini
+preset = "only"
+
+[presets.only]
+
+[rules]
+fan-out = { level = "warn", max = 2, exempt = ["log.gd"] }
+```
+
+`hud.gd`:
+
+```gdscript
+extends Node
+const Score = preload("res://score.gd")
+const Clock = preload("res://clock.gd")
+const Lives = preload("res://lives.gd")
+```
+
+`menu.gd`:
+
+```gdscript
+extends Node
+const Score = preload("res://score.gd")
+const Clock = preload("res://clock.gd")
+const Log = preload("res://log.gd")
+```
+
+## Settings
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `max` | `10` | The most distinct project files a file may depend on. |
+| `exempt` | `[]` | Project-relative globs of targets that don't count. A directory stands for every file below it. |
+
+## Presets
+
+Family: coupling. Added in gdarch 0.1.0.
+
+| Preset | Level |
+|---|---|
+| [`strict`](../presets.md#strict) | warn |
+
+With no config, the rule's level is `off`.
+
+## Baseline
+
+A threshold entry with key `fan-out` that stores the measured count. The file passes while its count stays at or below the stored one.
+
+## Sources
+
+- Loose: [Robert C. Martin, OO Design Quality Metrics: An Analysis of Dependencies](http://www.objectmentor.com/resources/articles/oodmetrc.pdf). About C++ class categories, not Godot. No number.
+
+  > Ce : Efferent Couplings : The number of classes inside this category that depend upon classes outside this categories.

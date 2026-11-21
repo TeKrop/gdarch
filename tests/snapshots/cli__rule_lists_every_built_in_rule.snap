@@ -8,7 +8,10 @@ info:
 success: true
 exit_code: 0
 ----- stdout -----
-rule              family    presets              default
-dependency-cycle  coupling  recommended, strict  error
+rule               family    presets              default
+allowed-autoloads  coupling  none                 off
+dependency-cycle   coupling  recommended, strict  error
+fan-in             coupling  strict               off
+fan-out            coupling  strict               off
 
 ----- stderr -----

@@ -1,0 +1,12 @@
+; Engine configuration file.
+
+config_version=5
+
+[application]
+
+config/name="allowed-autoloads"
+
+[autoload]
+
+Events="*res://events.gd"
+Sound="*res://sound.gd"

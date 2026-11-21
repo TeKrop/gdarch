@@ -6,7 +6,10 @@ use serde::de::DeserializeOwned;
 use crate::config::{Config, Preset};
 use crate::model::{Error, Level, Project, Violation, Warning};
 
+mod allowed_autoloads;
 mod dependency_cycle;
+mod fan_in;
+mod fan_out;
 
 pub(crate) trait Rule {
     #[expect(dead_code, reason = "per-rule exclude finds rules by ID (#65)")]
@@ -80,12 +83,14 @@ pub(crate) struct Source {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Strength {
     Verified,
+    Loose,
 }
 
 impl Strength {
     pub(crate) const fn name(self) -> &'static str {
         match self {
             Self::Verified => "Verified",
+            Self::Loose => "Loose",
         }
     }
 }
@@ -169,9 +174,17 @@ fn registered<R: Builtin>() -> Registered {
 
 /// Every built-in rule, in ID order.
 pub(crate) fn builtins() -> Vec<Registered> {
+    use allowed_autoloads::AllowedAutoloads;
     use dependency_cycle::DependencyCycle;
+    use fan_in::FanIn;
+    use fan_out::FanOut;
 
-    vec![registered::<DependencyCycle>()]
+    vec![
+        registered::<AllowedAutoloads>(),
+        registered::<DependencyCycle>(),
+        registered::<FanIn>(),
+        registered::<FanOut>(),
+    ]
 }
 
 /// A rule that runs, at the level config resolved for it.
@@ -382,6 +395,34 @@ mod tests {
         assert!(
             error.to_string().contains("unknown rule `no-such-rule`"),
             "{error}"
+        );
+    }
+
+    /// The level `config` resolves for the built-in `id`.
+    fn level_of(id: &str, config: &str) -> Option<Level> {
+        let builtins = builtins();
+        let builtin = builtins.iter().find(|builtin| builtin.meta.id == id);
+        let config = crate::config::from_text(config).unwrap();
+        resolve(&builtin.unwrap().meta, &config).level
+    }
+
+    #[test]
+    fn presets_hold_fan_out_in_strict_only_and_allowed_autoloads_in_neither() {
+        let strict = "preset = \"strict\"\n";
+        assert_eq!(
+            level_of("fan-out", ""),
+            None,
+            "recommended leaves fan-out off"
+        );
+        assert_eq!(level_of("fan-out", strict), Some(Level::Warn));
+        assert_eq!(level_of("allowed-autoloads", ""), None);
+        assert_eq!(level_of("allowed-autoloads", strict), None);
+        let on = "[rules]\nallowed-autoloads = \"error\"\n";
+        assert_eq!(level_of("allowed-autoloads", on), Some(Level::Error));
+        let strict_on = format!("{strict}{on}");
+        assert_eq!(
+            level_of("allowed-autoloads", &strict_on),
+            Some(Level::Error)
         );
     }
 

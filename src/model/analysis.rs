@@ -1,6 +1,6 @@
 //! The analyzed project: its files, dependencies, tangles and unresolved
 //! references.
-use super::{Mechanism, Warning};
+use super::{Autoload, Mechanism, Warning};
 
 /// A file under `addons/`: rules count dependencies into it but never flag it.
 pub(crate) fn is_external(path: &str) -> bool {
@@ -47,6 +47,8 @@ pub(crate) struct Project {
     /// Every reference that names a class, file or `ext_resource` gdarch
     /// can't find, or `load()`s a path that is no literal, sorted.
     pub(crate) unresolved: Vec<Unresolved>,
+    /// Every `[autoload]` entry of `project.godot`, in file order.
+    pub(crate) autoloads: Vec<Autoload>,
     /// One per `class_name` or uid that an earlier file in path order
     /// already declares.
     pub(crate) warnings: Vec<Warning>,

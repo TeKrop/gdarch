@@ -13,3 +13,5 @@
 | Rule | Level |
 |---|---|
 | [`dependency-cycle`](rules/dependency-cycle.md) | error |
+| [`fan-in`](rules/fan-in.md) | warn |
+| [`fan-out`](rules/fan-out.md) | warn |

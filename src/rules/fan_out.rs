@@ -1,0 +1,165 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use ignore::gitignore::{Gitignore, GitignoreBuilder};
+use serde::{Deserialize, Deserializer};
+
+use super::{
+    Builtin, Family, FixtureFile, Meta, Preset, Rule, Setting, Source, Strength, declare_rule,
+};
+use crate::model::{Level, Project, Violation};
+
+/// The default for `max`.
+const fn default_max() -> usize {
+    10
+}
+
+declare_rule! {
+    /// Flags a project file that depends on more than `max` distinct project
+    /// files. A file that uses many others changes whenever any of them
+    /// changes. Split it, or move what it coordinates behind fewer files.
+    ///
+    /// Each target counts once, however many times the file uses it, and a
+    /// file using itself doesn't count. Targets matching an `exempt` glob
+    /// don't count either, which suits a logger or a constants file that
+    /// every file may use. The violation reports the measured count.
+    ///
+    /// In the fixture below, with `max = 2`, `hud.gd` uses `score.gd`,
+    /// `clock.gd` and `lives.gd`, three files, so it is flagged. `menu.gd`
+    /// uses `score.gd`, `clock.gd` and `log.gd`, but `log.gd` is exempt, so
+    /// it counts two and passes.
+    pub(crate) struct FanOut {
+        #[serde(default = "default_max")]
+        max: usize,
+        #[serde(default = "Gitignore::empty", deserialize_with = "exempt_matcher")]
+        #[cfg_attr(test, schemars(with = "Vec<String>"))]
+        exempt: Gitignore,
+    }
+    meta: Meta {
+        id: "fan-out",
+        family: Family::Coupling,
+        presets: &[(Preset::Strict, Level::Warn)],
+        settings: &[
+            Setting {
+                name: "max",
+                default: "10",
+                doc: "The most distinct project files a file may depend on.",
+            },
+            Setting {
+                name: "exempt",
+                default: "[]",
+                doc: "Project-relative globs of targets that don't count. A directory \
+                      stands for every file below it.",
+            },
+        ],
+        baseline: "A threshold entry with key `fan-out` that stores the measured \
+                   count. The file passes while its count stays at or below the stored one.",
+        why: "Godot puts no limit on how many scripts, scenes and resources a file \
+              uses. Martin counts a package's efferent couplings, the classes it \
+              depends on outside itself, and calls a package with many of them \
+              unstable: any change around it forces a change in it. He gives no \
+              number, so the default of 10 is gdarch's, and the rule sits in \
+              `strict` at `warn`.",
+        diagram: None,
+        fixture: &[
+            FixtureFile {
+                path: "gdarch.toml",
+                text: include_str!("../../tests/fixtures/fan-out/gdarch.toml"),
+            },
+            FixtureFile {
+                path: "hud.gd",
+                text: include_str!("../../tests/fixtures/fan-out/hud.gd"),
+            },
+            FixtureFile {
+                path: "menu.gd",
+                text: include_str!("../../tests/fixtures/fan-out/menu.gd"),
+            },
+        ],
+        since: "0.1.0",
+        sources: &[Source {
+            title: "Robert C. Martin, OO Design Quality Metrics: An Analysis of Dependencies",
+            url: "http://www.objectmentor.com/resources/articles/oodmetrc.pdf",
+            quote: "Ce : Efferent Couplings : The number of classes inside this category \
+                    that depend upon classes outside this categories.",
+            strength: Strength::Loose,
+            note: Some("About C++ class categories, not Godot. No number."),
+        }],
+    }
+}
+
+/// The `exempt` globs as one matcher rooted at the project root.
+fn exempt_matcher<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Gitignore, D::Error> {
+    let globs = Vec::<String>::deserialize(deserializer)?;
+    let mut builder = GitignoreBuilder::new("");
+    for glob in &globs {
+        if glob.contains("res://") {
+            return Err(serde::de::Error::custom(format!(
+                "`{glob}` is a res:// path, write it relative to the project root"
+            )));
+        }
+        builder
+            .add_line(None, glob)
+            .map_err(serde::de::Error::custom)?;
+    }
+    builder.build().map_err(serde::de::Error::custom)
+}
+
+impl Rule for FanOut {
+    fn id(&self) -> &str {
+        Self::META.id
+    }
+
+    fn check(&self, project: &Project, out: &mut Vec<Violation>) {
+        let mut targets: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+        let counted = project.dependencies.iter().filter(|d| {
+            d.from != d.to
+                && !self
+                    .exempt
+                    .matched_path_or_any_parents(&d.to, false)
+                    .is_ignore()
+        });
+        for d in counted {
+            targets.entry(&d.from).or_default().insert(&d.to);
+        }
+        let over = targets.into_iter().filter(|(_, to)| to.len() > self.max);
+        out.extend(over.map(|(path, to)| Violation {
+            rule: Self::META.id,
+            path: path.to_string(),
+            message: format!(
+                "depends on {} project files, more than the max of {}",
+                to.len(),
+                self.max
+            ),
+            key: vec![(path.to_string(), Self::META.id.to_string())],
+            ..Violation::default()
+        }));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn exempt(globs: &str) -> Result<FanOut, toml::de::Error> {
+        toml::from_str(&format!("exempt = {globs}"))
+    }
+
+    #[test]
+    fn exempt_matches_a_file_or_everything_below_a_folder() {
+        let rule = exempt(r#"["log.gd", "core"]"#).unwrap();
+        let is_exempt = |path| {
+            rule.exempt
+                .matched_path_or_any_parents(path, false)
+                .is_ignore()
+        };
+        assert!(is_exempt("log.gd"));
+        assert!(is_exempt("core/deep/util.gd"));
+        assert!(!is_exempt("game/board.gd"));
+        assert_eq!(rule.max, 10, "max keeps its default");
+    }
+
+    #[test]
+    fn exempt_rejects_a_res_path() {
+        let error = exempt(r#"["res://log.gd"]"#).err().unwrap();
+        assert!(error.message().contains("is a res:// path"), "{error}");
+    }
+}

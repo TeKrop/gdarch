@@ -17,3 +17,24 @@ fn dependency_cycle() {
         insta::assert_snapshot!(concise("dependency-cycle"));
     });
 }
+
+#[test]
+fn fan_out() {
+    insta::with_settings!({ filters => vec![common::TIME] }, {
+        insta::assert_snapshot!(concise("fan-out"));
+    });
+}
+
+#[test]
+fn fan_in() {
+    insta::with_settings!({ filters => vec![common::TIME] }, {
+        insta::assert_snapshot!(concise("fan-in"));
+    });
+}
+
+#[test]
+fn allowed_autoloads() {
+    insta::with_settings!({ filters => vec![common::TIME] }, {
+        insta::assert_snapshot!(concise("allowed-autoloads"));
+    });
+}

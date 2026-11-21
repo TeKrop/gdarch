@@ -1,0 +1,8 @@
+---
+source: tests/rules.rs
+expression: "concise(\"fan-in\")"
+---
+score.gd: warning[fan-in] 3 project files depend on it, more than the max of 2
+
+Checked 5 files (5 gd) in [TIME]
+Found 1 warning

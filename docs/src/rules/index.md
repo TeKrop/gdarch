@@ -4,4 +4,7 @@ Every built-in rule, with its family, the presets it's in and its level with no 
 
 | Rule | Family | Presets | Default level |
 |---|---|---|---|
+| [`allowed-autoloads`](allowed-autoloads.md) | coupling | none | off |
 | [`dependency-cycle`](dependency-cycle.md) | coupling | `recommended` (error), `strict` (error) | error |
+| [`fan-in`](fan-in.md) | coupling | `strict` (warn) | off |
+| [`fan-out`](fan-out.md) | coupling | `strict` (warn) | off |

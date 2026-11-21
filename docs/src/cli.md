@@ -102,6 +102,9 @@ Reads no project and no config, so the list holds only the built-in rules.
   <span class="literal">gdarch rule dependency-cycle</span>  Print the page of one rule
 
 <span class="heading">Built-in rules:</span>
-  rule              family    presets              default
-  dependency-cycle  coupling  recommended, strict  error
+  rule               family    presets              default
+  allowed-autoloads  coupling  none                 off
+  dependency-cycle   coupling  recommended, strict  error
+  fan-in             coupling  strict               off
+  fan-out            coupling  strict               off
 </pre>

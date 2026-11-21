@@ -288,7 +288,7 @@ pub(crate) struct ProjectSettings {
 }
 
 /// An `[autoload]` entry: `Name="*res://x.gd"`.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub(crate) struct Autoload {
     pub(crate) name: String,
     /// The `res://` or `uid://` path, without the `*`.
