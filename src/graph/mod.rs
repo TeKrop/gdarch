@@ -6,12 +6,13 @@ use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
+use resolver::{Resolution, Resolver, declared};
+use tangles::tangles;
+
 use crate::model::{
     Confidence, DeclarationKind, Dependency, FileKind, Mechanism, Project, ProjectSettings,
     SceneFacts, ScriptFacts, ScriptValue, UidFile, Unresolved, Warning,
 };
-use resolver::{Resolution, Resolver, declared};
-use tangles::tangles;
 
 /// The analyzed project from every project file, the facts of its scripts,
 /// scenes and resources, its `.uid` files and `project.godot`. `existing`

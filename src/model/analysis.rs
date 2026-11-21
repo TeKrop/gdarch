@@ -1,4 +1,5 @@
-//! The analyzed project: its files, dependencies, tangles and unresolved references.
+//! The analyzed project: its files, dependencies, tangles and unresolved
+//! references.
 use super::{Mechanism, Warning};
 
 /// A file under `addons/`: rules count dependencies into it but never flag it.

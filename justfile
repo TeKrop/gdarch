@@ -58,7 +58,8 @@ complexity:
     scored=$(jq -s length <<<"$report")
     [ "$files" -eq "$scored" ] || { echo "rust-code-analysis could not parse $((files - scored)) file(s)"; exit 1; }
     over=$(jq -r '. as $f | .. | objects | select(.kind? == "function" and .name != "<anonymous>" and .metrics.cognitive.sum > 15) | "\($f.name):\(.start_line): \(.name) has cognitive complexity \(.metrics.cognitive.sum) (max 15)"' <<<"$report")
-    # Tests next to the code don't count, so the limit doesn't push them out.
+    # Tests next to the code don't count, so the limit doesn't push them out. Nor does
+    # anything below the first top-level #[cfg(test)], so keep code above test helpers.
     long=$(find src -name '*.rs' | sort | while read -r file; do
         lines=$(awk '/^#\[cfg\(test\)\]/ { exit } { n++ } END { print n + 0 }' "$file")
         [ "$lines" -le 500 ] || echo "$file: $lines code lines (max 500)"
