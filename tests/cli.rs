@@ -223,6 +223,29 @@ fn check_format_github_climbs_out_of_a_subfolder_cwd() {
     );
 }
 
+#[test]
+fn check_warns_on_a_broken_script_and_counts_what_it_could_not_see() {
+    // broken.gd fails to parse, missing.gd preloads a missing file, and the
+    // a.gd and b.gd cycle still fails the run. engine.gd names only engine classes.
+    assert_check_snapshot!(gdarch().args(["check", "tests/fixtures/partial"]));
+}
+
+#[test]
+fn check_exits_0_when_only_a_broken_script_is_reported() {
+    // No violation touches broken.gd, so its parse warning alone sets no exit code.
+    assert_check_snapshot!(gdarch().args(["check", "tests/fixtures/partial/broken.gd"]));
+}
+
+#[test]
+fn check_format_github_annotates_a_broken_script() {
+    assert_check_snapshot!(gdarch().args([
+        "check",
+        "tests/fixtures/partial",
+        "--format",
+        "github"
+    ]));
+}
+
 /// `gdarch check <args> --format json`, after checking that its document
 /// matches the committed output schema.
 fn check_json(args: &[&str]) -> Command {
@@ -265,8 +288,19 @@ fn check_format_json_counts_each_file_kind() {
 }
 
 #[test]
+fn check_format_json_holds_the_parse_warnings() {
+    assert_check_snapshot!(check_json(&["tests/fixtures/partial"]));
+}
+
+#[test]
 fn check_format_json_is_the_same_bytes_on_every_run() {
-    for fixture in ["minimal", "facts", "dependency-cycle", "configured"] {
+    for fixture in [
+        "minimal",
+        "facts",
+        "dependency-cycle",
+        "configured",
+        "partial",
+    ] {
         let path = format!("tests/fixtures/{fixture}");
         let run = || {
             gdarch()

@@ -4,22 +4,22 @@ use std::{fmt, iter};
 
 use super::style::PLAIN;
 use super::{docs_url, note};
-use crate::model::Violation;
+use crate::model::{Violation, Warning};
 
-// shortcut: no parse warnings yet (unparsed files aren't reported) and no stale
-// entries until #66; print them here as `::warning` and `::error` when they exist.
+/// One annotation per violation, then one `::warning` per parse warning.
+// shortcut: no stale entries until #66; print them here as `::error` then.
 pub(super) fn write(
     out: &mut impl fmt::Write,
     violations: &[Violation],
+    parse_warnings: &[Warning],
     root_from_cwd: &str,
 ) -> fmt::Result {
     for violation in violations {
-        let command = violation.level.label();
         let file = format!("{root_from_cwd}{}", violation.path);
-        write!(out, "::{command} file={}", escape_property(&file))?;
-        if let Some(line) = violation.line {
-            write!(out, ",line={line},col={}", violation.column.unwrap_or(1))?;
-        }
+        let at = violation
+            .line
+            .map(|line| (line, violation.column.unwrap_or(1)));
+        annotation_start(out, violation.level.label(), &file, at)?;
         let title = escape_property(violation.rule);
         writeln!(
             out,
@@ -27,7 +27,28 @@ pub(super) fn write(
             escape_data(&message(violation, root_from_cwd))
         )?;
     }
+    for warning in parse_warnings {
+        let file = format!("{root_from_cwd}{}", warning.path.display());
+        let at = warning.position.map(|at| (at.line, at.column));
+        annotation_start(out, "warning", &file, at)?;
+        writeln!(out, "::{}", escape_data(&warning.message))?;
+    }
     Ok(())
+}
+
+/// `::command file=...`, then `,line=...,col=...` when there is a `(line,
+/// column)`.
+fn annotation_start(
+    out: &mut impl fmt::Write,
+    command: &str,
+    file: &str,
+    at: Option<(usize, usize)>,
+) -> fmt::Result {
+    write!(out, "::{command} file={}", escape_property(file))?;
+    match at {
+        Some((line, column)) => write!(out, ",line={line},col={column}"),
+        None => Ok(()),
+    }
 }
 
 /// The violation's message, one line per related entry, then its docs link.

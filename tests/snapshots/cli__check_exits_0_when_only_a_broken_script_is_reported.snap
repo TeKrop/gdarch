@@ -1,0 +1,18 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/partial/broken.gd
+---
+success: true
+exit_code: 0
+----- stdout -----
+
+Checked 6 files (6 gd) in [TIME], 1 unparsed, 1 unresolved
+All checks passed
+
+----- stderr -----
+warning: duplicate.gd declares class_name A like a.gd, so gdarch resolves A to a.gd
+warning: broken.gd:3:1: Expected function name after "func".

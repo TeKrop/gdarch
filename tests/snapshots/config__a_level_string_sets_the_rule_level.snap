@@ -25,5 +25,5 @@ scenes/enemy.gd: warning[dependency-cycle] 3 files depend on each other through 
     scenes/level.tscn:8 -> scenes/enemy.tscn (instances)
     scenes/enemy.tscn:7 -> scenes/enemy.gd (attaches)
 
-Checked 21 files (18 gd, 3 tscn) in [TIME]
+Checked 21 files (18 gd, 3 tscn) in [TIME], 1 unresolved
 Found 6 warnings

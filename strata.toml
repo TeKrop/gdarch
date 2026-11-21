@@ -19,9 +19,19 @@ depends_on = ["model", "text"]
 path = "project"
 depends_on = ["model", "text"]
 
+# The embedded engine names, which graph and rules read.
+[[crate.module]]
+path = "engine"
+depends_on = []
+
+[[crate.module]]
+path = "graph"
+depends_on = ["model", "engine"]   # engine names resolve to nothing
+
 [[crate.module]]
 path = "rules"
-depends_on = ["model", "config"]   # rule settings are built from config
+# Rule settings are built from config, and rules exempt engine names.
+depends_on = ["model", "config", "engine"]
 
 [[forbid]]
 name = "gdsyntax-in-script-only"

@@ -134,7 +134,7 @@ The `project` module reads `[autoload]` (`Name="*res://x.gd"`, where `*` means g
 
 The `graph` module builds the class table, the uid-to-path table and the autoload table from the full fact set, then resolves every open reference. It looks up `uid` before `path`. The uid table holds each scene's and resource's header `uid` and each `.uid` file whose file is a project file, the first in path order winning. Godot reads `a.gd.uid` only while `a.gd` exists, so a `.uid` file left behind by a move outside the editor names nothing.
 
-Godot rejects two scripts that declare the same `class_name`. gdarch resolves the name to the first of them in path order and, from #48 on, warns with both paths.
+Godot rejects two scripts that declare the same `class_name`. gdarch resolves the name to the first of them in path order and warns with both paths. Two files with the same uid get the same warning.
 
 ### 4.1 Dependencies
 
@@ -729,7 +729,8 @@ The palette uses only the 16 basic ANSI colors, bold and dim. `src/output/style.
   ],
   "stale": [ { "rule": "…", "path": "…", "key": "…", "count": 2 } ],
   "warnings": [ { "path": "…", "line": 2, "column": 12, "message": "…" } ],
-  "parse_warnings": [ { "path": "…", "line": 3, "column": 1, "message": "…" } ]
+  "parse_warnings": [ { "path": "…", "line": 3, "column": 1, "message": "…" } ],
+  "unresolved": [ { "path": "…", "line": 9, "mechanism": "class-ref", "target": "Health" } ]
 }
 ```
 
@@ -743,7 +744,8 @@ The palette uses only the 16 basic ANSI colors, bold and dim. `src/output/style.
 - A `related` entry for a dependency has `target` and `mechanism`, any other entry a `note`.
 - The fingerprint is rule, path and key, all readable. There is no hash.
 - Violations are sorted by path, line, column, rule ID, then message. Enum strings are snake_case. Mechanisms are names, like rule IDs, so they keep the kebab-case of section 4 (`class-ref`).
-- `warnings` holds the config warnings, then the focus warnings (11), which stderr prints too. `path` is the config file as given or found, or the focus path as given. A focus warning has no `line` or `column`.
+- `warnings` holds the config warnings, then the focus warnings (11), then the duplicate `class_name` and uid warnings (4), which stderr prints too. `path` is the config file as given or found, or the focus path as given. A focus warning has no `line` or `column`.
+- `unresolved` lists every unresolved reference (4.4), sorted by path, line, mechanism, then target, with no focus applied. `target` is as the file writes it, and is left out for a `load()` whose argument isn't a literal. The text formats only count them.
 - Adding a field keeps `schema_version`. Removing a field, renaming one or changing its meaning bumps it.
 - A committed `schemars` JSON Schema (`output-v1.json`) describes the document, and a test checks it.
 
@@ -774,7 +776,7 @@ Built with clap. A bare `gdarch` prints help and exits 2. `--version` and `--sch
 
 **Finding the project.** `PATH` defaults to `.`. gdarch searches from each path upward for the first `project.godot`. It exits 2 if a path doesn't exist, if no `project.godot` is found, or if the paths belong to different projects.
 
-**Focus.** The files and folders named on `check`'s command line. A focused check still analyzes the whole project. It reports a violation, a stale entry or an unused-suppression warning only when the item's `path` or any related location is inside the focus. A focus path that `exclude` or `.gdignore` removes gives one warning (`x.gd is not a project file`). With no path, or with the root's `project.godot` among the paths, the focus is the whole project.
+**Focus.** The files and folders named on `check`'s command line. A focused check still analyzes the whole project. It reports a violation, a stale entry or an unused-suppression warning only when the item's `path` or any related location is inside the focus. Parse warnings, duplicate `class_name` and uid warnings, and unresolved references always cover the whole project. A focus path that `exclude` or `.gdignore` removes gives one warning (`x.gd is not a project file`). With no path, or with the root's `project.godot` among the paths, the focus is the whole project.
 
 **`init`.** Writes `gdarch.toml` next to `project.godot` with `preset = "recommended"` and a comment linking the config reference. It refuses to overwrite an existing file (exit 2), prints a hint to run `gdarch baseline`, and doesn't write the baseline. There is no `--preset` flag.
 
@@ -795,14 +797,15 @@ One Cargo package with two crates: a library (`src/lib.rs`) that does all the wo
 | `script` | the gdsyntax adapter and per-file scopes |
 | `scene` | the `.tscn`, `.tres` and `.uid` reader |
 | `project` | the `project.godot` reader |
-| `graph` | cross-file resolution, dependencies, unresolved counts, tangles |
+| `graph` | cross-file resolution, dependencies, unresolved counts, duplicate warnings, tangles |
+| `engine` | the class, singleton and virtual method names embedded from `extension_api.json` (4.4) |
 | `config` | `gdarch.toml`, the preset name and custom preset tables, config errors and warnings, writing `init`'s file |
 | `rules` | the `Rule` trait, `declare_rule!`, the registry, which merges preset levels and settings, one file per built-in, `forbid.rs` |
 | `suppress` | inline allows and per-rule `exclude` |
 | `baseline` | reading, matching and writing the baseline |
 | `output` | the `Format` enum and one module per format |
 
-- Every module imports only `model`, except `rules`, which also imports `config` for rule settings, and `scene` and `project`, which also import `text`, the parser for the text format that `.tscn`, `.tres` and `project.godot` share. Stages never import each other. `lib.rs` passes each stage's output to the next.
+- Every module imports only `model`, except `rules`, which also imports `config` for rule settings, `graph` and `rules`, which also import `engine`, and `scene` and `project`, which also import `text`, the parser for the text format that `.tscn`, `.tres` and `project.godot` share. Stages never import each other. `lib.rs` passes each stage's output to the next.
 - The library's `pub` interface is four functions: `check`, `update_baseline`, `init_config` and `rule_docs`, plus the types they take and return. `main.rs` and the integration tests in `tests/` call the same four.
 - `update_baseline(root, config, update: BaselineUpdate) -> Result<BaselineChange, Error>`. `BaselineUpdate` is `Rewrite` or `Add`, and is `#[non_exhaustive]`, because `max-fn-params-bools = 0` bans `bool` parameters.
 - The library returns one hand-written `Error` enum: a config error with file and position, an I/O error, and a path error for a command-line path that locates no single project (missing, outside any project, or in a second project). It lives in `model`, so a stage that fails imports only `model`. `main.rs` maps it to exit 2, and an outcome with an `error`-level violation or a stale entry to exit 1. No `anyhow`, no `thiserror`.
@@ -1234,7 +1237,12 @@ Places where the tickets left a gap or disagreed, and the reading this spec take
 - **Config warnings in JSON** have `path` and `message`. The tickets name the `warnings` list but not its fields.
 - **Build order.** The code layers ticket's eight steps stop at the baseline. Steps 6, 11, 12 and 13 here add config, the other commands, docs and CI in pipeline order.
 - **`hyperfine`** is named for `just bench` but had no pin. It goes in `[package.metadata.bin]` with the version picked at implementation.
-- **Engine names.** gdarch embeds names from 4.7's `extension_api.json`. How the embedded list is generated is an implementation detail.
+- **Engine names.** gdarch embeds names from 4.7's `extension_api.json`. How the embedded list is generated is an implementation detail. The class list also holds the builtin types, the global enums and `Variant`, so `var e: Error` is no unresolved name.
+- **Unresolved names** (4.4). "A target name" is read as a name in type position: an `extends` target, a type hint, or the type after `is` or `as`. A name used as a value, like `Rocket.new()`, can't be told from an inherited member or a global constant without the `extends` chain, so it never counts when it names no class or autoload. One naming an autoload whose file is missing counts as a missing path. The user picked this reading in #48.
+- **Unresolved paths** (4.4). "A path names a missing file" is read as a file that isn't on disk. A file on disk that isn't a project file (`icon.png`, an excluded script) resolves to nothing. An unknown `uid://` counts as nothing, because imported files keep their uid in `.import` files.
+- **Unresolved in the output** (4.4). "Unresolved items stay in the output" is read as the `json` `unresolved` list (10.3). The user picked this in #48.
+- **`.gdignore` targets** (4.4). A path into a `.gdignore` or dot folder counts as unresolved even when the file is on disk, since Godot doesn't import it and an export leaves it out. The user picked this in #48.
+- **Unparsed scenes.** A syntax error in a `.tscn` or `.tres` file is a parse warning and counts as `unparsed`, like a script's. One in `project.godot` stays silent.
 - **Glob matching.** Only `ignore` is named, for the walk and gitignore patterns. Matching the other config globs is an implementation detail.
 - **Quotes** in every source still need checking against the `/en/4.7/` pages before a rule page cites them. The abmarnie quotes were checked on 2026-11-15.
 

@@ -1,6 +1,5 @@
 ---
 source: tests/cli.rs
-assertion_line: 241
 info:
   program: gdarch
   args:
@@ -35,7 +34,8 @@ exit_code: 0
       "message": "is not a project file"
     }
   ],
-  "parse_warnings": []
+  "parse_warnings": [],
+  "unresolved": []
 }
 
 ----- stderr -----

@@ -1,6 +1,5 @@
 ---
 source: tests/cli.rs
-assertion_line: 62
 info:
   program: gdarch
   args:
@@ -11,7 +10,7 @@ success: true
 exit_code: 0
 ----- stdout -----
 
-Checked 21 files (18 gd, 3 tscn) in [TIME]
+Checked 21 files (18 gd, 3 tscn) in [TIME], 1 unresolved
 All checks passed
 
 ----- stderr -----

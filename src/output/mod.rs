@@ -16,7 +16,7 @@ use style::{CAUTION, DIM, VERB, paint};
 pub use style::{error_line, status_line, warning_line};
 
 use crate::Outcome;
-use crate::model::{Level, Related, Summary, Violation};
+use crate::model::{Level, Related, Summary, Unresolved, Violation};
 
 /// How `check` writes its outcome.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -38,6 +38,8 @@ pub enum Format {
 pub(crate) struct Report {
     /// In report order.
     pub(crate) violations: Vec<Violation>,
+    /// Sorted. Only `json` lists them, the text formats count them.
+    pub(crate) unresolved: Vec<Unresolved>,
     /// The text of each file a violation's line points into, by project path.
     pub(crate) file_texts: BTreeMap<String, String>,
     /// The project root as seen from the cwd, joined with `/` and ending with
@@ -54,7 +56,12 @@ pub(crate) fn write(outcome: &Outcome, format: Format, out: &mut impl fmt::Write
         Format::Json => return json::write(outcome, out),
         Format::Concise => concise::write(&mut violations, &report.violations),
         Format::Full => full::write(&mut violations, &report.violations, &report.file_texts),
-        Format::Github => github::write(&mut violations, &report.violations, &report.root_from_cwd),
+        Format::Github => github::write(
+            &mut violations,
+            &report.violations,
+            &outcome.parse_warnings,
+            &report.root_from_cwd,
+        ),
     }?;
     // `full` ends a snippet with a blank line, and the summary needs exactly one.
     let violations = violations.trim_end_matches('\n');

@@ -52,6 +52,18 @@ pub(crate) struct ScriptFacts {
     pub(crate) path: String,
     pub(crate) declarations: Vec<Declaration>,
     pub(crate) references: Vec<Reference>,
+    /// The first error gdsyntax found. The facts above are what it recovered.
+    pub(crate) parse_error: Option<ParseError>,
+}
+
+/// Where and why a file first failed to parse.
+#[derive(Debug, Serialize)]
+pub(crate) struct ParseError {
+    /// 1-based.
+    pub(crate) line: usize,
+    /// 1-based.
+    pub(crate) column: usize,
+    pub(crate) message: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -93,11 +105,34 @@ pub(crate) struct Reference {
 pub(crate) enum Target {
     /// A path as written: `res://`, `uid://` or relative to the file's folder.
     Path(String),
-    /// A class name that no scope in the file declares.
+    /// A name in type position that no scope in the file declares: an
+    /// `extends` target, a type hint, or the type after `is` or `as`.
     Class(String),
+    /// Any other name that no scope in the file declares, used as a value:
+    /// `Board.new()`, `foo(Board)`. Inherited members and global constants
+    /// look the same, so a name that names no class or autoload is never
+    /// counted as unresolved. One naming an autoload whose file is missing is.
+    Value(String),
+    /// The argument of a `load()` that is not a string literal.
+    Expression,
+    /// An `ExtResource("id")` with an id that no `ext_resource` declares.
+    Undeclared(String),
     /// An `ext_resource` entry in a scene or resource. Its `path` is
     /// `res://` or relative to the file's folder.
     Resource { uid: Option<String>, path: String },
+}
+
+impl Target {
+    /// The target as the file writes it. `None` for a `load()` argument that
+    /// is not a string literal.
+    pub(crate) fn to_written(&self) -> Option<String> {
+        match self {
+            Self::Path(path) | Self::Resource { path, .. } => Some(path.clone()),
+            Self::Class(name) | Self::Value(name) => Some(name.clone()),
+            Self::Undeclared(id) => Some(format!("ExtResource(\"{id}\")")),
+            Self::Expression => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -147,6 +182,9 @@ pub(crate) struct SceneFacts {
     pub(crate) node_paths: Vec<NodePathValue>,
     /// The root node instances another scene.
     pub(crate) inherited: bool,
+    /// The first syntax error. A broken section is skipped up to the next
+    /// `[` line, and the facts hold the rest.
+    pub(crate) parse_error: Option<ParseError>,
     /// `attaches` for each `script`, `instances` for each `instance=` and
     /// `instance_placeholder=`, and
     /// `resource-ref` for every other `ExtResource(...)` in a property, of
@@ -278,6 +316,17 @@ pub(crate) struct Dependency {
     pub(crate) confidence: Confidence,
 }
 
+/// A reference gdarch can't resolve (SPEC.md §4.4).
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Unresolved {
+    pub(crate) from: String,
+    pub(crate) line: usize,
+    pub(crate) mechanism: Mechanism,
+    /// As the file writes it. `None` for a `load()` argument that is not a
+    /// string literal.
+    pub(crate) target: Option<String>,
+}
+
 /// The analyzed project that every rule reads.
 #[derive(Debug, Default)]
 pub(crate) struct Project {
@@ -287,6 +336,12 @@ pub(crate) struct Project {
     pub(crate) dependencies: Vec<Dependency>,
     /// Each tangle's member files, sorted, and the tangles sorted by first member.
     pub(crate) tangles: Vec<Vec<String>>,
+    /// Every reference that names a class, file or `ext_resource` gdarch
+    /// can't find, or `load()`s a path that is no literal, sorted.
+    pub(crate) unresolved: Vec<Unresolved>,
+    /// One per `class_name` or uid that an earlier file in path order
+    /// already declares.
+    pub(crate) warnings: Vec<Warning>,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -397,9 +452,9 @@ pub struct Summary {
     pub tscn: usize,
     /// `.tres` resources analyzed.
     pub tres: usize,
-    /// Scripts that failed to parse, whose facts are partial.
+    /// Scripts, scenes and resources that failed to parse, whose facts are partial.
     pub unparsed: usize,
-    /// Dependencies whose target gdarch couldn't resolve.
+    /// References whose target gdarch couldn't resolve.
     pub unresolved: usize,
 }
 

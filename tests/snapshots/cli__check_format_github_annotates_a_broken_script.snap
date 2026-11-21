@@ -1,0 +1,22 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/partial
+    - "--format"
+    - github
+---
+success: false
+exit_code: 1
+----- stdout -----
+::error file=tests/fixtures/partial/a.gd,title=dependency-cycle::2 files depend on each other through 2 dependencies%0Atests/fixtures/partial/a.gd:2 -> tests/fixtures/partial/b.gd (class-ref)%0Atests/fixtures/partial/b.gd:2 -> tests/fixtures/partial/a.gd (extends)%0Ahttps://tekrop.github.io/gdarch/rules/dependency-cycle.html
+::warning file=tests/fixtures/partial/broken.gd,line=3,col=1::Expected function name after "func".
+
+Checked 6 files (6 gd) in [TIME], 1 unparsed, 1 unresolved
+Found 1 error
+
+----- stderr -----
+warning: duplicate.gd declares class_name A like a.gd, so gdarch resolves A to a.gd
+warning: broken.gd:3:1: Expected function name after "func".

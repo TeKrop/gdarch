@@ -62,6 +62,20 @@ snapshots:
 generate:
     GDARCH_UPDATE_DOCS=1 cargo test --locked
 
+# Rewrite the engine names in src/engine/ from the given Godot binary's extension API.
+engine-names godot="godot":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    dir=$(mktemp -d)
+    trap 'rm -rf "$dir"' EXIT
+    (cd "$dir" && {{ godot }} --headless --dump-extension-api >/dev/null 2>&1)
+    api="$dir/extension_api.json"
+    jq -r '.header.version_full_name' "$api"
+    # `Variant` is a GDScript type that the extension API never names.
+    jq -r '(.classes, .builtin_classes, .global_enums, .native_structures)[].name, "Variant" | select(contains(".") | not)' "$api" | LC_ALL=C sort -u > src/engine/classes.txt
+    jq -r '.singletons[].name' "$api" | LC_ALL=C sort -u > src/engine/singletons.txt
+    jq -r '.classes[].methods[]? | select(.is_virtual) | .name' "$api" | LC_ALL=C sort -u > src/engine/virtual_methods.txt
+
 # Look for typos in the whole repo.
 typos:
     cargo bin typos

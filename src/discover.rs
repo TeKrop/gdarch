@@ -98,6 +98,8 @@ pub(crate) struct Discovered {
     pub(crate) files: Vec<SourceFile>,
     /// The `exclude` patterns that matched a file.
     pub(crate) used_excludes: BTreeSet<String>,
+    /// The path of every file the walk reached, of any kind, excluded or not.
+    pub(crate) existing: BTreeSet<String>,
 }
 
 /// Every `.gd`, `.tscn`, `.tres` and `.uid` file below `root` that `exclude`
@@ -112,6 +114,7 @@ pub(crate) fn discover(root: &Path, exclude: &Gitignore) -> Result<Discovered, E
         .build();
     let mut files = Vec::new();
     let mut used_excludes = BTreeSet::new();
+    let mut existing = BTreeSet::new();
     for entry in walk {
         let entry = entry.map_err(|error| walk_error(root, error))?;
         let path = entry.path();
@@ -119,6 +122,7 @@ pub(crate) fn discover(root: &Path, exclude: &Gitignore) -> Result<Discovered, E
             continue;
         }
         let relative_path = relative(root, path);
+        existing.insert(relative_path.clone());
         let Some(kind) = FileKind::of(&relative_path) else {
             continue;
         };
@@ -140,6 +144,7 @@ pub(crate) fn discover(root: &Path, exclude: &Gitignore) -> Result<Discovered, E
     Ok(Discovered {
         files,
         used_excludes,
+        existing,
     })
 }
 

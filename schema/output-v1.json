@@ -7,7 +7,7 @@
     "parse_warnings": {
       "type": "array",
       "items": {
-        "$ref": "#/$defs/ParseWarning"
+        "$ref": "#/$defs/JsonWarning"
       }
     },
     "schema_version": {
@@ -26,6 +26,12 @@
     },
     "tool": {
       "type": "string"
+    },
+    "unresolved": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/JsonUnresolved"
+      }
     },
     "version": {
       "type": "string"
@@ -51,7 +57,8 @@
     "violations",
     "stale",
     "warnings",
-    "parse_warnings"
+    "parse_warnings",
+    "unresolved"
   ],
   "$defs": {
     "JsonRelated": {
@@ -98,6 +105,35 @@
       "required": [
         "path",
         "line"
+      ]
+    },
+    "JsonUnresolved": {
+      "description": "A reference whose target gdarch couldn't find, or a `load()` whose\nargument is not a string literal.",
+      "type": "object",
+      "properties": {
+        "line": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "mechanism": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "target": {
+          "description": "As the file writes it. Left out for a `load()` argument that is not\na string literal.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "line",
+        "mechanism"
       ]
     },
     "JsonViolation": {
@@ -174,11 +210,11 @@
       ]
     },
     "JsonWarning": {
-      "description": "A config problem or a focus path that is no project file. Neither\nchanges the exit code.",
+      "description": "A config problem, a focus path that is no project file, a `class_name`\nor uid declared twice, or in `parse_warnings` a file that failed to\nparse at its first error. None changes the exit code.",
       "type": "object",
       "properties": {
         "column": {
-          "description": "1-based. Left out for a focus path.",
+          "description": "1-based. Left out for a focus path and a duplicate.",
           "type": [
             "integer",
             "null"
@@ -187,7 +223,7 @@
           "minimum": 0
         },
         "line": {
-          "description": "1-based. Left out for a focus path.",
+          "description": "1-based. Left out for a focus path and a duplicate.",
           "type": [
             "integer",
             "null"
@@ -228,38 +264,6 @@
       "enum": [
         "warn",
         "error"
-      ]
-    },
-    "ParseWarning": {
-      "description": "A file that failed to parse, at the place the parser stopped.",
-      "type": "object",
-      "properties": {
-        "column": {
-          "type": [
-            "integer",
-            "null"
-          ],
-          "format": "uint",
-          "minimum": 0
-        },
-        "line": {
-          "type": [
-            "integer",
-            "null"
-          ],
-          "format": "uint",
-          "minimum": 0
-        },
-        "message": {
-          "type": "string"
-        },
-        "path": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "path",
-        "message"
       ]
     },
     "Stale": {
@@ -329,13 +333,13 @@
           "minimum": 0
         },
         "unparsed": {
-          "description": "Scripts that failed to parse, whose facts are partial.",
+          "description": "Scripts, scenes and resources that failed to parse, whose facts are partial.",
           "type": "integer",
           "format": "uint",
           "minimum": 0
         },
         "unresolved": {
-          "description": "Dependencies whose target gdarch couldn't resolve.",
+          "description": "References whose target gdarch couldn't resolve.",
           "type": "integer",
           "format": "uint",
           "minimum": 0

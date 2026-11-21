@@ -7,7 +7,9 @@ use gdsyntax::kind::SyntaxKind;
 use gdsyntax::rowan::WalkEvent;
 use gdsyntax::{SyntaxNode, SyntaxToken, SyntaxTree};
 
-use crate::model::{Declaration, DeclarationKind, Mechanism, Reference, ScriptFacts, Target};
+use crate::model::{
+    Declaration, DeclarationKind, Mechanism, ParseError, Reference, ScriptFacts, Target,
+};
 
 /// Facts about the script at project-relative `path`.
 pub(crate) fn extract(path: &str, bytes: &[u8]) -> ScriptFacts {
@@ -16,6 +18,11 @@ pub(crate) fn extract(path: &str, bytes: &[u8]) -> ScriptFacts {
         path: path.to_string(),
         declarations: Vec::new(),
         references: Vec::new(),
+        parse_error: tree.errors().into_iter().next().map(|error| ParseError {
+            line: error.start.line,
+            column: error.start.column,
+            message: error.message,
+        }),
     };
     let file = tree.file();
     if let Some(name) = file.class_name().and_then(|class_name| class_name.name()) {
@@ -131,7 +138,7 @@ fn reference(
         // A called name is a function: GDScript never calls a class.
         let called = node.parent().is_some_and(|p| p.kind() == SyntaxKind::CALL)
             && node.prev_sibling().is_none();
-        return (!called && !shadowed(scopes, name.text())).then(|| class_reference(name));
+        return (!called && !shadowed(scopes, name.text())).then(|| value_reference(name));
     }
     if let Some(preload) = ast::PreloadExpr::cast(node.clone()) {
         let (path, token) = preload.path().as_ref().and_then(string_literal)?;
@@ -159,6 +166,14 @@ fn class_reference(name: SyntaxToken) -> (Mechanism, Target, SyntaxToken) {
     )
 }
 
+fn value_reference(name: SyntaxToken) -> (Mechanism, Target, SyntaxToken) {
+    (
+        Mechanism::ClassRef,
+        Target::Value(name.text().to_string()),
+        name,
+    )
+}
+
 fn load_reference(
     call: &ast::CallExpr,
     scopes: &[HashSet<String>],
@@ -170,9 +185,11 @@ fn load_reference(
     if callee.text() != "load" || shadowed(scopes, "load") {
         return None;
     }
-    // shortcut: a non-literal load() is skipped, until #48 counts it as unresolved.
-    let (path, token) = call.arguments().next().as_ref().and_then(string_literal)?;
-    Some((Mechanism::Load, Target::Path(path), token))
+    let literal = call.arguments().next().as_ref().and_then(string_literal);
+    Some(match literal {
+        Some((path, token)) => (Mechanism::Load, Target::Path(path), token),
+        None => (Mechanism::Load, Target::Expression, callee),
+    })
 }
 
 fn shadowed(scopes: &[HashSet<String>], name: &str) -> bool {
@@ -237,6 +254,36 @@ mod tests {
         );
         let facts = extract("player.gd", &std::fs::read(path).unwrap());
         insta::assert_json_snapshot!(facts);
+    }
+
+    #[test]
+    fn extract_reports_where_a_broken_file_first_fails_to_parse() {
+        let facts = extract("broken.gd", b"extends Base\nfunc (:\nvar x: Item\n");
+        let error = facts.parse_error.expect("the file is broken");
+        assert_eq!((error.line, error.column), (2, 1), "{}", error.message);
+        assert!(extract("ok.gd", b"extends Base\n").parse_error.is_none());
+    }
+
+    #[test]
+    fn extract_tells_names_in_type_position_from_names_used_as_values() {
+        let source =
+            b"extends Actor\nvar a: Health\nfunc f(p):\n\tif a is Boss: Rocket.new()\n\tload(p)\n";
+        let facts = extract("a.gd", source);
+        let targets: Vec<_> = facts
+            .references
+            .iter()
+            .map(|r| format!("{:?} {:?}", r.mechanism, r.target))
+            .collect();
+        assert_eq!(
+            targets,
+            [
+                r#"Extends Class("Actor")"#,
+                r#"ClassRef Class("Health")"#,
+                r#"ClassRef Class("Boss")"#,
+                r#"ClassRef Value("Rocket")"#,
+                "Load Expression",
+            ]
+        );
     }
 
     #[test]

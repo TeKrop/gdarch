@@ -1,3 +1,4 @@
 [files]
 # Vendored by mdbook-mermaid, minified.
-extend-exclude = ["docs/mermaid.min.js"]
+# Generated from Godot's extension API by `just engine-names`.
+extend-exclude = ["docs/mermaid.min.js", "src/engine/*.txt"]

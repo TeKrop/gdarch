@@ -1,0 +1,94 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/partial
+    - "--format"
+    - json
+---
+success: false
+exit_code: 1
+----- stdout -----
+{
+  "tool": "gdarch",
+  "version": "[VERSION]",
+  "schema_version": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "baselined": 0,
+    "files": 6,
+    "gd": 6,
+    "tscn": 0,
+    "tres": 0,
+    "unparsed": 1,
+    "unresolved": 1
+  },
+  "violations": [
+    {
+      "rule": "dependency-cycle",
+      "level": "error",
+      "path": "a.gd",
+      "message": "2 files depend on each other through 2 dependencies",
+      "docs_url": "https://tekrop.github.io/gdarch/rules/dependency-cycle.html",
+      "keys": [
+        {
+          "path": "a.gd",
+          "key": "b.gd"
+        },
+        {
+          "path": "b.gd",
+          "key": "a.gd"
+        }
+      ],
+      "baselined": false,
+      "members": [
+        "a.gd",
+        "b.gd"
+      ],
+      "related": [
+        {
+          "path": "a.gd",
+          "line": 2,
+          "target": "b.gd",
+          "mechanism": "class-ref"
+        },
+        {
+          "path": "b.gd",
+          "line": 2,
+          "target": "a.gd",
+          "mechanism": "extends"
+        }
+      ]
+    }
+  ],
+  "stale": [],
+  "warnings": [
+    {
+      "path": "duplicate.gd",
+      "message": "declares class_name A like a.gd, so gdarch resolves A to a.gd"
+    }
+  ],
+  "parse_warnings": [
+    {
+      "path": "broken.gd",
+      "line": 3,
+      "column": 1,
+      "message": "Expected function name after \"func\"."
+    }
+  ],
+  "unresolved": [
+    {
+      "path": "missing.gd",
+      "line": 3,
+      "mechanism": "preload",
+      "target": "res://gone.gd"
+    }
+  ]
+}
+
+----- stderr -----
+warning: duplicate.gd declares class_name A like a.gd, so gdarch resolves A to a.gd
+warning: broken.gd:3:1: Expected function name after "func".

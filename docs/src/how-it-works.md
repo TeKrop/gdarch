@@ -219,7 +219,9 @@ and what it refers to. It reads the file's bytes and nothing else, with no
 config and no other file. This means scripts can be extracted in any order, in
 parallel, and the results could be cached later.
 
-A script that fails to parse still yields whatever the parser recovered.
+A script that fails to parse still yields whatever the parser recovered, plus
+its first parse error. The error becomes a parse warning on stderr, and the
+summary counts the file as unparsed. The exit code doesn't change.
 
 ```mermaid
 classDiagram
@@ -327,7 +329,7 @@ exists. Resolution turns references into dependencies later.
 | Field | Meaning |
 |---|---|
 | mechanism | How the script uses the target, see below |
-| target | A path as written (`res://`, `uid://` or relative), a class name, or a scene's `ext_resource` entry with its `uid` and `path` |
+| target | A path as written (`res://`, `uid://` or relative), a name in type position, a name used as a value, a `load()` argument that isn't a literal, or a scene's `ext_resource` entry with its `uid` and `path` |
 | line | Where the use appears |
 
 | Mechanism | What the script writes |
@@ -335,7 +337,13 @@ exists. Resolution turns references into dependencies later.
 | `extends` | `extends Board` or `extends "res://game/board.gd"` |
 | `class-ref` | A class name used as a type or a value, as in `var pile: Pile`, `x is Pile` or `Pile.new()` |
 | `preload` | `preload("...")` with a literal path |
-| `load` | `load("...")` with a literal path |
+| `load` | `load("...")`, with a literal path or any other argument |
+
+A name is in type position after `extends`, in a type hint, and after `is` or
+`as`. Any other name is used as a value, as in `Pile.new()`. Inherited members
+and global constants, like `position` or `PI`, look the same as a value, so a
+value that names no class or autoload never counts as unresolved. One that
+names an autoload whose file is missing counts as a missing path.
 
 Extraction drops names the file itself declares in an enclosing scope (a
 parameter, a local variable, a member, an inner class), because those can't
@@ -360,13 +368,20 @@ mechanisms come from them:
 | `instances` | `instance=ExtResource("...")` on a node, or `instance_placeholder="res://..."` |
 | `resource-ref` | `ExtResource("...")` in any other property |
 
+An `ExtResource("...")` with an id that no `ext_resource` declares is still a
+reference, which resolution counts as unresolved. A section with a syntax error
+is skipped up to the next line that starts with `[`, and the file counts as
+unparsed.
+
 ## Domain 3: the dependency graph {.domain .domain-graph}
 
 ### Class table
 
 Resolution first builds a table from each `class_name` to the script that
 declares it. Godot rejects two scripts with the same `class_name`. When a
-project has one anyway, the first script in path order wins.
+project has one anyway, the first script in path order wins, and the others
+each get a warning on stderr that names both paths. A uid that two files share
+gets the same warning.
 
 ### Dependency
 
@@ -390,7 +405,18 @@ Each reference resolves to zero or one dependency:
   `path` otherwise, so a file moved outside the editor keeps its dependencies.
 - A `resource-ref` to anything but a `.tscn` or `.tres` makes no dependency.
 - A target that isn't a project file resolves to nothing. An engine class like
-  `Node` is the common case.
+  `Node` is the common case. gdarch embeds Godot 4.7's class, builtin type,
+  global enum, singleton and virtual method names, and `just engine-names`
+  regenerates them from a Godot binary.
+- A reference is **unresolved** when a name in type position is neither an
+  engine name nor a project class, when a `load()` argument isn't a literal,
+  when a path names a file that isn't on disk, or when an `ExtResource` id has
+  no entry. A file on disk that isn't a project file, like `icon.png` or a file
+  `exclude` removes, resolves to nothing and isn't counted. An unknown
+  `uid://` isn't counted either, because imported files keep their uid in
+  `.import` files gdarch doesn't read. A path into a `.gdignore` or dot folder
+  counts, since Godot doesn't import those files. The text formats print the
+  count, and `json` lists each one in `unresolved`.
 - A dependency from a file to itself is dropped.
 - The scene factory drop: a script's dependency on a scene whose root node
   attaches that same script is dropped, so a script can make its own scene.
@@ -502,6 +528,8 @@ The analyzed project bundles the graph that every rule reads.
 | files | Every project file, sorted |
 | dependencies | Every dependency, sorted by from, line, to, mechanism |
 | tangles | Each tangle's member files, sorted, and the tangles sorted by first member |
+| unresolved | Every unresolved reference, sorted, with the target as the file writes it |
+| warnings | One per `class_name` or uid that an earlier file declares |
 
 ## Domain 4: rules {.domain .domain-rules}
 
@@ -632,8 +660,8 @@ never depends on the order the rules ran in.
 | baselined | Violations the baseline hides, always 0 for now |
 | files | Project files analyzed |
 | gd, tscn, tres | Files of each kind, which add up to `files` |
-| unparsed | Scripts that failed to parse, always 0 for now |
-| unresolved | References gdarch couldn't resolve, always 0 for now |
+| unparsed | Scripts, scenes and resources that failed to parse |
+| unresolved | References gdarch couldn't resolve |
 
 ### Output
 
@@ -769,7 +797,9 @@ gdarch is written in Rust. Each stage is one module under `src/`. The types
 that pass between stages live in `src/model.rs`, which depends on no other
 module, and every stage depends only on it. The one exception is
 `src/text.rs`, the parser for the text format that scenes, resources and
-`project.godot` share, which both readers import. `just arch` checks this.
+`project.godot` share, which both readers import. The other is
+`src/engine.rs`, the embedded engine names, which `graph` and `rules` read.
+`just arch` checks this.
 
 | Stage or domain | Module | Main types |
 |---|---|---|
@@ -779,6 +809,7 @@ module, and every stage depends only on it. The one exception is
 | `project.godot` | `src/project.rs` | `ProjectSettings`, `Autoload` |
 | Scene extraction | `src/scene/` | `SceneFacts`, `ExtResource`, `SubResource`, `SceneNode`, `Connection`, `NodePathValue` |
 | Resolution and tangles | `src/graph.rs` | `Dependency`, `Confidence`, `Project` |
+| Engine names | `src/engine.rs`, `src/engine/*.txt` | |
 | Rules | `src/rules/` | `Rule`, `Meta`, `Source`, `Strength` |
 | Results | `src/model.rs` | `Violation`, `Related`, `Level` |
 | Output | `src/output.rs` | |
@@ -790,7 +821,6 @@ module, and every stage depends only on it. The one exception is
 The spec plans these, and this page will describe them once they exist:
 
 - The `signal-connect` and `node-path` mechanisms with the `inferred` confidence.
-- Counting unresolved references and unparsed scripts.
 - Signal flows and node accesses.
 - The other 22 built-in rules, and project rules.
 - Suppressions and per-rule exclusions.

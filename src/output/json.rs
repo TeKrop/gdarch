@@ -7,7 +7,7 @@ use serde::Serialize;
 
 use super::docs_url;
 use crate::Outcome;
-use crate::model::{Level, Related, Summary, Violation, Warning};
+use crate::model::{Level, Related, Summary, Unresolved, Violation, Warning};
 
 /// The version of the document's shape. Adding a field keeps it; removing,
 /// renaming or changing the meaning of one bumps it.
@@ -25,8 +25,22 @@ struct Document<'a> {
     // shortcut: always empty until the baseline lands (#66).
     stale: Vec<Stale>,
     warnings: Vec<JsonWarning<'a>>,
-    // shortcut: always empty until unparsed files are reported.
-    parse_warnings: Vec<ParseWarning>,
+    parse_warnings: Vec<JsonWarning<'a>>,
+    unresolved: Vec<JsonUnresolved<'a>>,
+}
+
+/// A reference whose target gdarch couldn't find, or a `load()` whose
+/// argument is not a string literal.
+#[derive(Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+struct JsonUnresolved<'a> {
+    path: &'a str,
+    line: usize,
+    mechanism: &'static str,
+    /// As the file writes it. Left out for a `load()` argument that is not
+    /// a string literal.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    target: Option<&'a str>,
 }
 
 /// One violation, baselined ones included.
@@ -91,31 +105,20 @@ struct Stale {
     count: usize,
 }
 
-/// A config problem or a focus path that is no project file. Neither
-/// changes the exit code.
+/// A config problem, a focus path that is no project file, a `class_name`
+/// or uid declared twice, or in `parse_warnings` a file that failed to
+/// parse at its first error. None changes the exit code.
 #[derive(Serialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 struct JsonWarning<'a> {
     path: String,
-    /// 1-based. Left out for a focus path.
+    /// 1-based. Left out for a focus path and a duplicate.
     #[serde(skip_serializing_if = "Option::is_none")]
     line: Option<usize>,
-    /// 1-based. Left out for a focus path.
+    /// 1-based. Left out for a focus path and a duplicate.
     #[serde(skip_serializing_if = "Option::is_none")]
     column: Option<usize>,
     message: &'a str,
-}
-
-/// A file that failed to parse, at the place the parser stopped.
-#[derive(Serialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema))]
-struct ParseWarning {
-    path: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    line: Option<usize>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    column: Option<usize>,
-    message: String,
 }
 
 /// Writes the document for `outcome`.
@@ -128,7 +131,8 @@ pub(super) fn write(outcome: &Outcome, out: &mut impl fmt::Write) -> fmt::Result
         violations: outcome.report.violations.iter().map(violation).collect(),
         stale: Vec::new(),
         warnings: outcome.warnings.iter().map(warning).collect(),
-        parse_warnings: Vec::new(),
+        parse_warnings: outcome.parse_warnings.iter().map(warning).collect(),
+        unresolved: outcome.report.unresolved.iter().map(unresolved).collect(),
     };
     // The document holds no map, so serde_json can't fail and has nothing to lose here.
     let text = serde_json::to_string_pretty(&document).map_err(|_| fmt::Error)?;
@@ -175,7 +179,17 @@ fn related(related: &Related) -> JsonRelated<'_> {
     }
 }
 
-/// The record of a warning, its path as given or found.
+/// The record of an unresolved reference.
+fn unresolved(unresolved: &Unresolved) -> JsonUnresolved<'_> {
+    JsonUnresolved {
+        path: &unresolved.from,
+        line: unresolved.line,
+        mechanism: unresolved.mechanism.as_str(),
+        target: unresolved.target.as_deref(),
+    }
+}
+
+/// The record of a warning, its path as given or found, or a project path.
 fn warning(warning: &Warning) -> JsonWarning<'_> {
     JsonWarning {
         path: warning.path.display().to_string(),

@@ -50,7 +50,8 @@ exit_code: 0
       "message": "exclude entry `nothing/` removes no file"
     }
   ],
-  "parse_warnings": []
+  "parse_warnings": [],
+  "unresolved": []
 }
 
 ----- stderr -----
