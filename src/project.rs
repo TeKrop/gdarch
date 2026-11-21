@@ -8,7 +8,7 @@ pub(crate) fn extract(bytes: &[u8]) -> ProjectSettings {
     let mut settings = ProjectSettings::default();
     // shortcut: a syntax error in project.godot is silent, since `unparsed`
     // counts project files. Warn on it if a broken autoload goes unnoticed.
-    let (sections, _) = text::parse(&text);
+    let sections = text::parse(&text).sections;
     let properties = sections.iter().flat_map(|section| {
         section
             .properties

@@ -231,6 +231,12 @@ fn check_warns_on_a_broken_script_and_counts_what_it_could_not_see() {
 }
 
 #[test]
+fn check_exits_0_when_only_a_broken_script_is_reported() {
+    // No violation touches broken.gd, so its parse warning alone sets no exit code.
+    assert_check_snapshot!(gdarch().args(["check", "tests/fixtures/partial/broken.gd"]));
+}
+
+#[test]
 fn check_format_github_annotates_a_broken_script() {
     assert_check_snapshot!(gdarch().args([
         "check",

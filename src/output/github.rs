@@ -15,12 +15,11 @@ pub(super) fn write(
     root_from_cwd: &str,
 ) -> fmt::Result {
     for violation in violations {
-        let command = violation.level.label();
         let file = format!("{root_from_cwd}{}", violation.path);
-        write!(out, "::{command} file={}", escape_property(&file))?;
-        if let Some(line) = violation.line {
-            write!(out, ",line={line},col={}", violation.column.unwrap_or(1))?;
-        }
+        let at = violation
+            .line
+            .map(|line| (line, violation.column.unwrap_or(1)));
+        head(out, violation.level.label(), &file, at)?;
         let title = escape_property(violation.rule);
         writeln!(
             out,
@@ -30,13 +29,26 @@ pub(super) fn write(
     }
     for warning in parse_warnings {
         let file = format!("{root_from_cwd}{}", warning.path.display());
-        write!(out, "::warning file={}", escape_property(&file))?;
-        if let Some(position) = warning.position {
-            write!(out, ",line={},col={}", position.line, position.column)?;
-        }
+        let at = warning.position.map(|at| (at.line, at.column));
+        head(out, "warning", &file, at)?;
         writeln!(out, "::{}", escape_data(&warning.message))?;
     }
     Ok(())
+}
+
+/// `::command file=...`, then `,line=...,col=...` when there is a `(line,
+/// column)`.
+fn head(
+    out: &mut impl fmt::Write,
+    command: &str,
+    file: &str,
+    at: Option<(usize, usize)>,
+) -> fmt::Result {
+    write!(out, "::{command} file={}", escape_property(file))?;
+    match at {
+        Some((line, column)) => write!(out, ",line={line},col={column}"),
+        None => Ok(()),
+    }
 }
 
 /// The violation's message, one line per related entry, then its docs link.

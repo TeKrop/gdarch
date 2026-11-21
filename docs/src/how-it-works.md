@@ -413,7 +413,9 @@ Each reference resolves to zero or one dependency:
   no entry. A file on disk that isn't a project file, like `icon.png` or a file
   `exclude` removes, resolves to nothing and isn't counted. An unknown
   `uid://` isn't counted either, because imported files keep their uid in
-  `.import` files gdarch doesn't read.
+  `.import` files gdarch doesn't read. A path into a `.gdignore` or dot folder
+  counts, since Godot doesn't import those files. The text formats print the
+  count, and `json` lists each one in `unresolved`.
 - A dependency from a file to itself is dropped.
 - The scene factory drop: a script's dependency on a scene whose root node
   attaches that same script is dropped, so a script can make its own scene.
@@ -525,7 +527,7 @@ The analyzed project bundles the graph that every rule reads.
 | files | Every project file, sorted |
 | dependencies | Every dependency, sorted by from, line, to, mechanism |
 | tangles | Each tangle's member files, sorted, and the tangles sorted by first member |
-| unresolved | How many references are unresolved |
+| unresolved | Every unresolved reference, sorted, with the target as the file writes it |
 | warnings | One per `class_name` or uid that an earlier file declares |
 
 ## Domain 4: rules {.domain .domain-rules}

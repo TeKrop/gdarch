@@ -1,8 +1,8 @@
 //! Turns one `.tscn` or `.tres` file into owned, unresolved facts, and reads
 //! `.uid` files.
 use crate::model::{
-    Connection, ExtResource, Mechanism, NodePathValue, ParseError, Reference, SceneFacts,
-    SceneNode, ScriptValue, SubResource, Target, UidFile,
+    Connection, ExtResource, Mechanism, NodePathValue, Reference, SceneFacts, SceneNode,
+    ScriptValue, SubResource, Target, UidFile,
 };
 use crate::text::{self, Property, Section, Value};
 
@@ -17,15 +17,11 @@ pub(crate) fn extract(path: &str, bytes: &[u8]) -> SceneFacts {
         },
         uses: Vec::new(),
     };
-    let (sections, error_line) = text::parse(&text);
-    for section in &sections {
+    let parsed = text::parse(&text);
+    for section in &parsed.sections {
         extractor.section(section);
     }
-    extractor.facts.parse_error = error_line.map(|line| ParseError {
-        line,
-        column: 1,
-        message: "invalid syntax, so gdarch skips to the next section".to_string(),
-    });
+    extractor.facts.parse_error = parsed.error;
     extractor.finish()
 }
 
@@ -230,20 +226,27 @@ impl Extractor {
         let references: Vec<Reference> = self
             .uses
             .into_iter()
-            .map(|used| Reference {
-                mechanism: used.mechanism,
-                target: facts.ext_resource(&used.id).map_or_else(
-                    || Target::Undeclared(used.id.clone()),
-                    |entry| Target::Resource {
-                        uid: entry.uid.clone(),
-                        path: entry.path.clone(),
-                    },
-                ),
-                line: used.line,
-            })
+            .map(|used| use_reference(facts, used))
             .collect();
         facts.references.extend(references);
         self.facts
+    }
+}
+
+/// The reference `used` makes: to its `ext_resource` entry in `facts`, or
+/// to the id alone when no entry declares it.
+fn use_reference(facts: &SceneFacts, used: Use) -> Reference {
+    let target = match facts.ext_resource(&used.id) {
+        Some(entry) => Target::Resource {
+            uid: entry.uid.clone(),
+            path: entry.path.clone(),
+        },
+        None => Target::Undeclared(used.id),
+    };
+    Reference {
+        mechanism: used.mechanism,
+        target,
+        line: used.line,
     }
 }
 

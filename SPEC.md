@@ -729,7 +729,8 @@ The palette uses only the 16 basic ANSI colors, bold and dim. `src/output/style.
   ],
   "stale": [ { "rule": "…", "path": "…", "key": "…", "count": 2 } ],
   "warnings": [ { "path": "…", "line": 2, "column": 12, "message": "…" } ],
-  "parse_warnings": [ { "path": "…", "line": 3, "column": 1, "message": "…" } ]
+  "parse_warnings": [ { "path": "…", "line": 3, "column": 1, "message": "…" } ],
+  "unresolved": [ { "path": "…", "line": 9, "mechanism": "class-ref", "target": "Health" } ]
 }
 ```
 
@@ -744,6 +745,7 @@ The palette uses only the 16 basic ANSI colors, bold and dim. `src/output/style.
 - The fingerprint is rule, path and key, all readable. There is no hash.
 - Violations are sorted by path, line, column, rule ID, then message. Enum strings are snake_case. Mechanisms are names, like rule IDs, so they keep the kebab-case of section 4 (`class-ref`).
 - `warnings` holds the config warnings, then the focus warnings (11), then the duplicate `class_name` and uid warnings (4), which stderr prints too. `path` is the config file as given or found, or the focus path as given. A focus warning has no `line` or `column`.
+- `unresolved` lists every unresolved reference (4.4), sorted by path, line, mechanism, then target, with no focus applied. `target` is as the file writes it, and is left out for a `load()` whose argument isn't a literal. The text formats only count them.
 - Adding a field keeps `schema_version`. Removing a field, renaming one or changing its meaning bumps it.
 - A committed `schemars` JSON Schema (`output-v1.json`) describes the document, and a test checks it.
 
@@ -1238,6 +1240,8 @@ Places where the tickets left a gap or disagreed, and the reading this spec take
 - **Engine names.** gdarch embeds names from 4.7's `extension_api.json`. How the embedded list is generated is an implementation detail. The class list also holds the builtin types, the global enums and `Variant`, so `var e: Error` is no unresolved name.
 - **Unresolved names** (4.4). "A target name" is read as a name in type position: an `extends` target, a type hint, or the type after `is` or `as`. A name used as a value, like `Rocket.new()`, can't be told from an inherited member or a global constant without the `extends` chain, so it never counts. The user picked this reading in #48.
 - **Unresolved paths** (4.4). "A path names a missing file" is read as a file that isn't on disk. A file on disk that isn't a project file (`icon.png`, an excluded script) resolves to nothing. An unknown `uid://` counts as nothing, because imported files keep their uid in `.import` files.
+- **Unresolved in the output** (4.4). "Unresolved items stay in the output" is read as the `json` `unresolved` list (10.3). The user picked this in #48.
+- **`.gdignore` targets** (4.4). A path into a `.gdignore` or dot folder counts as unresolved even when the file is on disk, since Godot doesn't import it and an export leaves it out. The user picked this in #48.
 - **Unparsed scenes.** A syntax error in a `.tscn` or `.tres` file is a parse warning and counts as `unparsed`, like a script's. One in `project.godot` stays silent.
 - **Glob matching.** Only `ignore` is named, for the walk and gitignore patterns. Matching the other config globs is an implementation detail.
 - **Quotes** in every source still need checking against the `/en/4.7/` pages before a rule page cites them. The abmarnie quotes were checked on 2026-11-15.

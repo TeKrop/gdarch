@@ -2,6 +2,8 @@
 //! share, Godot's `ResourceLoaderText`, `ConfigFile` and `VariantParser`.
 use std::borrow::Cow;
 
+use crate::model::ParseError;
+
 /// The text of a file's `bytes`, without a UTF-8 byte order mark.
 pub(crate) fn decode(bytes: &[u8]) -> Cow<'_, str> {
     let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
@@ -71,10 +73,16 @@ impl Value<'_> {
     }
 }
 
-/// Every section of `text`, and the line of the first syntax error. A
-/// section with a syntax error is dropped up to the next line that starts
-/// with `[`.
-pub(crate) fn parse(text: &str) -> (Vec<Section<'_>>, Option<usize>) {
+/// What [`parse`] read from a file.
+pub(crate) struct Parsed<'s> {
+    pub(crate) sections: Vec<Section<'s>>,
+    /// The first syntax error, at the start of its line.
+    pub(crate) error: Option<ParseError>,
+}
+
+/// Every section of `text`, and the first syntax error. A section with a
+/// syntax error is dropped up to the next line that starts with `[`.
+pub(crate) fn parse(text: &str) -> Parsed<'_> {
     let mut cursor = Cursor {
         text,
         pos: 0,
@@ -90,7 +98,14 @@ pub(crate) fn parse(text: &str) -> (Vec<Section<'_>>, Option<usize>) {
             cursor.skip_to_next_section();
         }
     }
-    (sections, error_line)
+    Parsed {
+        sections,
+        error: error_line.map(|line| ParseError {
+            line,
+            column: 1,
+            message: "invalid syntax, so gdarch skips to the next section".to_string(),
+        }),
+    }
 }
 
 /// How deep `[`, `{` and `(` may nest. Godot writes a few levels; the limit
@@ -343,9 +358,9 @@ mod tests {
 
     #[test]
     fn parse_skips_a_broken_section_and_keeps_the_next() {
-        let (sections, error_line) =
+        let Parsed { sections, error } =
             parse("[node name=\"A\" (]\nx = 1\n[node name=\"B\"]\ny = [1,\n");
-        assert_eq!(error_line, Some(1), "the first error is A's header");
+        assert_eq!(error.map(|error| error.line), Some(1), "A's header");
         let names: Vec<_> = sections.iter().filter_map(|s| s.text("name")).collect();
         assert_eq!(names, ["B"]);
         assert!(
@@ -356,13 +371,13 @@ mod tests {
 
     #[test]
     fn parse_unescapes_strings_and_keeps_utf8_after_a_backslash() {
-        let (sections, _) = parse(r#"[node name="a\"b\néabc\é"]"#);
+        let sections = parse(r#"[node name="a\"b\néabc\é"]"#).sections;
         assert_eq!(sections[0].text("name").as_deref(), Some("a\"b\néabcé"));
     }
 
     #[test]
     fn parse_rejects_a_signed_unicode_escape() {
-        let (sections, _) = parse(r#"[node name="\u+041"]"#);
+        let sections = parse(r#"[node name="\u+041"]"#).sections;
         assert!(sections.is_empty(), "the header is a syntax error");
     }
 
@@ -374,7 +389,7 @@ mod tests {
             "[".repeat(depth),
             "]".repeat(depth)
         );
-        let (sections, _) = parse(&text);
+        let sections = parse(&text).sections;
         assert!(
             sections[0].properties.is_empty(),
             "the deep value is dropped"
@@ -389,6 +404,6 @@ mod tests {
             "[".repeat(MAX_DEPTH),
             "]".repeat(MAX_DEPTH)
         );
-        assert_eq!(parse(&text).0[0].properties.len(), 1);
+        assert_eq!(parse(&text).sections[0].properties.len(), 1);
     }
 }

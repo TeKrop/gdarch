@@ -118,7 +118,11 @@ pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Ou
         used_excludes,
         existing,
     } = discover::discover(&root, config.exclude())?;
-    let (mut project, files, parse_warnings) = build_project(files, &existing, &settings);
+    let Built {
+        mut project,
+        files,
+        parse_warnings,
+    } = build_project(files, &existing, &settings);
     let mut violations = violations(&rules, &project);
     // shortcut: only violations follow the focus. Stale entries, unused allows and
     // unused per-rule excludes must too (§7.8, §11) once the baseline and allows land.
@@ -126,13 +130,12 @@ pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Ou
     warnings.extend(config.unused_excludes(&used_excludes));
     warnings.extend(not_project_files(&project, focus, &focus_paths));
     warnings.append(&mut project.warnings);
-    let mut summary = summary(&project, &violations);
-    summary.unparsed = parse_warnings.len();
+    let summary = summary(&project, &violations, parse_warnings.len());
     Ok(Outcome {
         summary,
         warnings,
         parse_warnings,
-        report: report(&root, files, violations),
+        report: report(&root, files, violations, project.unresolved),
         started,
     })
 }
@@ -147,14 +150,22 @@ fn root_if_project_godot(focus_path: String) -> String {
     }
 }
 
-/// The project graph built from every file in `files`, the files that are
-/// vertices, which are all but the `.uid` files, and one parse warning per
-/// file that failed to parse. `existing` holds every file on disk.
+/// What [`build_project`] makes of the project files.
+struct Built {
+    project: model::Project,
+    /// The files that are vertices, which are all but the `.uid` files.
+    files: Vec<model::SourceFile>,
+    /// One per file that failed to parse, by path.
+    parse_warnings: Vec<Warning>,
+}
+
+/// The project graph built from every file in `files`. `existing` holds
+/// every file on disk.
 fn build_project(
     files: Vec<model::SourceFile>,
     existing: &BTreeSet<String>,
     settings: &model::ProjectSettings,
-) -> (model::Project, Vec<model::SourceFile>, Vec<Warning>) {
+) -> Built {
     let scripts: Vec<model::ScriptFacts> = files
         .par_iter()
         .filter(|file| file.kind == model::FileKind::Script)
@@ -181,16 +192,24 @@ fn build_project(
         &uid_files,
         settings,
     );
-    let script_errors = scripts.iter().map(|s| (&s.path, s.parse_error.as_ref()));
-    let scene_errors = scenes.iter().map(|s| (&s.path, s.parse_error.as_ref()));
+    let script_errors = scripts
+        .iter()
+        .map(|s| (s.path.as_str(), s.parse_error.as_ref()));
+    let scene_errors = scenes
+        .iter()
+        .map(|s| (s.path.as_str(), s.parse_error.as_ref()));
     let mut errors: Vec<_> = script_errors.chain(scene_errors).collect();
     errors.sort_by_key(|&(path, _)| path);
     let parse_warnings = errors.into_iter().filter_map(parse_warning).collect();
-    (project, files, parse_warnings)
+    Built {
+        project,
+        files,
+        parse_warnings,
+    }
 }
 
 /// The warning for the file at `path`, at its first parse error, if it has one.
-fn parse_warning((path, error): (&String, Option<&model::ParseError>)) -> Option<Warning> {
+fn parse_warning((path, error): (&str, Option<&model::ParseError>)) -> Option<Warning> {
     let error = error?;
     Some(Warning {
         path: PathBuf::from(path),
@@ -228,13 +247,14 @@ fn holds_a_file(project: &model::Project, focus_path: &str) -> bool {
     focus_path.is_empty() || files.any(|file| model::is_inside(file, focus_path))
 }
 
-/// What the reporters need: `violations`, the paths from the cwd, and the
-/// text of each file in `files` that a violation with a line names, at that
-/// line or in its related entries.
+/// What the reporters need: `violations`, `unresolved`, the paths from the
+/// cwd, and the text of each file in `files` that a violation with a line
+/// names, at that line or in its related entries.
 fn report(
     root: &Path,
     files: Vec<model::SourceFile>,
     violations: Vec<model::Violation>,
+    unresolved: Vec<model::Unresolved>,
 ) -> output::Report {
     let named: BTreeSet<&str> = violations
         .iter()
@@ -254,6 +274,7 @@ fn report(
         .collect();
     output::Report {
         violations,
+        unresolved,
         file_texts,
         root_from_cwd: discover::root_from_cwd(root),
     }
@@ -276,8 +297,8 @@ fn violations(rules: &[rules::Enabled], project: &model::Project) -> Vec<model::
 }
 
 /// The counts of files in `project`, by kind, of its unresolved references,
-/// and of errors and warnings in `violations`.
-fn summary(project: &model::Project, violations: &[model::Violation]) -> Summary {
+/// of errors and warnings in `violations`, and `unparsed`.
+fn summary(project: &model::Project, violations: &[model::Violation], unparsed: usize) -> Summary {
     let count = |extension| {
         let paths = project.files.iter();
         paths.filter(|path| path.ends_with(extension)).count()
@@ -287,7 +308,8 @@ fn summary(project: &model::Project, violations: &[model::Violation]) -> Summary
         gd: count(".gd"),
         tscn: count(".tscn"),
         tres: count(".tres"),
-        unresolved: project.unresolved,
+        unparsed,
+        unresolved: project.unresolved.len(),
         ..Summary::default()
     };
     for violation in violations {

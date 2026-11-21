@@ -16,7 +16,7 @@ use style::{CAUTION, DIM, VERB, paint};
 pub use style::{error_line, status_line, warning_line};
 
 use crate::Outcome;
-use crate::model::{Level, Related, Summary, Violation};
+use crate::model::{Level, Related, Summary, Unresolved, Violation};
 
 /// How `check` writes its outcome.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -38,6 +38,8 @@ pub enum Format {
 pub(crate) struct Report {
     /// In report order.
     pub(crate) violations: Vec<Violation>,
+    /// Sorted. Only `json` lists them, the text formats count them.
+    pub(crate) unresolved: Vec<Unresolved>,
     /// The text of each file a violation's line points into, by project path.
     pub(crate) file_texts: BTreeMap<String, String>,
     /// The project root as seen from the cwd, joined with `/` and ending with

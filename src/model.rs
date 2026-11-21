@@ -121,6 +121,19 @@ pub(crate) enum Target {
     Resource { uid: Option<String>, path: String },
 }
 
+impl Target {
+    /// The target as the file writes it. `None` for a `load()` argument that
+    /// is not a string literal.
+    pub(crate) fn as_written(&self) -> Option<String> {
+        match self {
+            Self::Path(path) | Self::Resource { path, .. } => Some(path.clone()),
+            Self::Class(name) | Self::Value(name) => Some(name.clone()),
+            Self::Undeclared(id) => Some(format!("ExtResource(\"{id}\")")),
+            Self::Expression => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum Mechanism {
@@ -302,6 +315,17 @@ pub(crate) struct Dependency {
     pub(crate) confidence: Confidence,
 }
 
+/// A reference gdarch can't resolve (SPEC.md §4.4).
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Unresolved {
+    pub(crate) from: String,
+    pub(crate) line: usize,
+    pub(crate) mechanism: Mechanism,
+    /// As the file writes it. `None` for a `load()` argument that is not a
+    /// string literal.
+    pub(crate) target: Option<String>,
+}
+
 /// The analyzed project that every rule reads.
 #[derive(Debug, Default)]
 pub(crate) struct Project {
@@ -311,9 +335,9 @@ pub(crate) struct Project {
     pub(crate) dependencies: Vec<Dependency>,
     /// Each tangle's member files, sorted, and the tangles sorted by first member.
     pub(crate) tangles: Vec<Vec<String>>,
-    /// How many references name a class, file or `ext_resource` gdarch
-    /// can't find, or `load()` a path that is no literal.
-    pub(crate) unresolved: usize,
+    /// Every reference that names a class, file or `ext_resource` gdarch
+    /// can't find, or `load()`s a path that is no literal, sorted.
+    pub(crate) unresolved: Vec<Unresolved>,
     /// One per `class_name` or uid that an earlier file in path order
     /// already declares.
     pub(crate) warnings: Vec<Warning>,
@@ -429,7 +453,7 @@ pub struct Summary {
     pub tres: usize,
     /// Scripts, scenes and resources that failed to parse, whose facts are partial.
     pub unparsed: usize,
-    /// Dependencies whose target gdarch couldn't resolve.
+    /// References whose target gdarch couldn't resolve.
     pub unresolved: usize,
 }
 

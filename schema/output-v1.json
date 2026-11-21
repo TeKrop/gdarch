@@ -27,6 +27,12 @@
     "tool": {
       "type": "string"
     },
+    "unresolved": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/JsonUnresolved"
+      }
+    },
     "version": {
       "type": "string"
     },
@@ -51,7 +57,8 @@
     "violations",
     "stale",
     "warnings",
-    "parse_warnings"
+    "parse_warnings",
+    "unresolved"
   ],
   "$defs": {
     "JsonRelated": {
@@ -98,6 +105,35 @@
       "required": [
         "path",
         "line"
+      ]
+    },
+    "JsonUnresolved": {
+      "description": "A reference whose target gdarch couldn't find, or a `load()` whose\nargument is not a string literal.",
+      "type": "object",
+      "properties": {
+        "line": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "mechanism": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "target": {
+          "description": "As the file writes it. Left out for a `load()` argument that is not\na string literal.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "line",
+        "mechanism"
       ]
     },
     "JsonViolation": {
@@ -303,7 +339,7 @@
           "minimum": 0
         },
         "unresolved": {
-          "description": "Dependencies whose target gdarch couldn't resolve.",
+          "description": "References whose target gdarch couldn't resolve.",
           "type": "integer",
           "format": "uint",
           "minimum": 0

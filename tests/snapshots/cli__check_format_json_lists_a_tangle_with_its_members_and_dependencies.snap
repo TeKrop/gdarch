@@ -309,7 +309,15 @@ exit_code: 1
   ],
   "stale": [],
   "warnings": [],
-  "parse_warnings": []
+  "parse_warnings": [],
+  "unresolved": [
+    {
+      "path": "scenes/enemy.tscn",
+      "line": 8,
+      "mechanism": "resource-ref",
+      "target": "res://icon.png"
+    }
+  ]
 }
 
 ----- stderr -----

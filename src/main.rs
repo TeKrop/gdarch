@@ -65,7 +65,8 @@ impl From<Format> for gdarch::Format {
     }
 }
 
-/// Prints the warnings, the parse warnings and the outcome, and fails if any violation is an error.
+/// Prints the warnings, the parse warnings and the outcome, and fails if any
+/// violation is an error.
 fn report(outcome: &gdarch::Outcome, format: gdarch::Format) -> ExitCode {
     for warning in outcome.warnings.iter().chain(&outcome.parse_warnings) {
         let _ = writeln!(anstream::stderr(), "{}", gdarch::warning_line(warning));

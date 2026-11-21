@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use crate::engine;
 use crate::model::{
     Confidence, DeclarationKind, Dependency, FileKind, Mechanism, Project, ProjectSettings,
-    Reference, SceneFacts, ScriptFacts, ScriptValue, Target, UidFile, Warning,
+    Reference, SceneFacts, ScriptFacts, ScriptValue, Target, UidFile, Unresolved, Warning,
 };
 
 /// The analyzed project from every project file, the facts of its scripts,
@@ -29,11 +29,15 @@ pub(crate) fn build(
         files: project_files,
         existing,
     };
-    let (mut dependencies, unresolved) = dependencies(scripts, scenes, &resolver);
+    let Resolved {
+        mut dependencies,
+        mut unresolved,
+    } = resolve_all(scripts, scenes, &resolver);
     // The scene factory drop: a script may use the scene whose root it attaches to.
     let roots = root_scripts(scenes, &resolver);
     dependencies.retain(|d| roots.get(d.to.as_str()) != Some(&d.from));
     dependencies.sort();
+    unresolved.sort();
     let tangles = tangles(&files, &dependencies);
     Project {
         files,
@@ -44,29 +48,41 @@ pub(crate) fn build(
     }
 }
 
-/// The dependencies the references of every script and scene resolve to, in
-/// reference order, and how many references are unresolved. Skips
-/// self-references and resource-refs to anything but a scene or resource.
-fn dependencies(
+/// What the references of every script and scene resolve to, in reference
+/// order.
+struct Resolved {
+    /// Without self-references and resource-refs to anything but a scene or
+    /// resource.
+    dependencies: Vec<Dependency>,
+    unresolved: Vec<Unresolved>,
+}
+
+/// Resolves the references of every script and scene.
+fn resolve_all(
     scripts: &[ScriptFacts],
     scenes: &[SceneFacts],
     resolver: &Resolver<'_>,
-) -> (Vec<Dependency>, usize) {
+) -> Resolved {
     let script_references = scripts.iter().map(|s| (&s.path, &s.references));
     let scene_references = scenes.iter().map(|s| (&s.path, &s.references));
     let references = script_references
         .chain(scene_references)
         .flat_map(|(from, references)| references.iter().map(move |reference| (from, reference)));
     let mut dependencies = Vec::new();
-    let mut unresolved = 0;
+    let mut unresolved = Vec::new();
     for (from, reference) in references {
         let (to, mechanism) = match resolver.resolve(from, reference) {
             Resolution::File(to, mechanism) if to != *from => (to, mechanism),
             Resolution::Unresolved => {
-                unresolved += 1;
+                unresolved.push(Unresolved {
+                    from: from.clone(),
+                    line: reference.line,
+                    mechanism: reference.mechanism,
+                    target: reference.target.as_written(),
+                });
                 continue;
             }
-            Resolution::File(..) | Resolution::Nothing => continue,
+            Resolution::File(..) | Resolution::Ignored => continue,
         };
         // A resource-ref to anything but a scene or resource makes no dependency.
         if reference.mechanism == Mechanism::ResourceRef
@@ -82,7 +98,10 @@ fn dependencies(
             confidence: Confidence::Certain,
         });
     }
-    (dependencies, unresolved)
+    Resolved {
+        dependencies,
+        unresolved,
+    }
 }
 
 /// The path of the script that declares each `class_name`. Godot rejects a
@@ -225,9 +244,10 @@ struct Resolver<'f> {
 enum Resolution {
     /// A project file, and the mechanism of the dependency it makes.
     File(String, Mechanism),
-    /// Nothing gdarch follows: an engine name, a file that is no project
-    /// file, or a name used as a value that names no class or autoload.
-    Nothing,
+    /// Something gdarch doesn't follow: an engine name, a file that is no
+    /// project file, or a name used as a value that names no class or
+    /// autoload.
+    Ignored,
     /// A target gdarch can't find (SPEC.md §4.4).
     Unresolved,
 }
@@ -252,7 +272,7 @@ impl Resolver<'_> {
                 .unwrap_or_else(|| engine_or_unresolved(name)),
             Target::Value(name) => self
                 .resolve_class(name, mechanism)
-                .unwrap_or(Resolution::Nothing),
+                .unwrap_or(Resolution::Ignored),
             Target::Path(path) => self.resolve_written_path(base, path, mechanism),
             Target::Resource { uid, path } => {
                 match uid.as_deref().and_then(|uid| self.uids.get(uid)) {
@@ -291,7 +311,7 @@ impl Resolver<'_> {
         let on_disk = path.starts_with("uid://")
             || relative_path(from, path).is_some_and(|path| self.existing.contains(&path));
         if on_disk {
-            Resolution::Nothing
+            Resolution::Ignored
         } else {
             Resolution::Unresolved
         }
@@ -319,10 +339,10 @@ impl Resolver<'_> {
     }
 }
 
-/// Nothing for an engine class or singleton, else unresolved.
+/// Ignored for an engine class or singleton, else unresolved.
 fn engine_or_unresolved(name: &str) -> Resolution {
     if engine::is_class(name) || engine::is_singleton(name) {
-        Resolution::Nothing
+        Resolution::Ignored
     } else {
         Resolution::Unresolved
     }
@@ -767,6 +787,7 @@ mod tests {
         }
     }
 
+    /// A reference on line 1.
     fn reference(mechanism: Mechanism, target: Target) -> Reference {
         Reference {
             mechanism,
@@ -828,8 +849,23 @@ mod tests {
             .map(|d| (d.from.as_str(), d.to.as_str(), d.mechanism))
             .collect();
         assert_eq!(found, [("a.gd", "b.gd", ClassRef)]);
-        // Missing, the load, gone.gd, above.gd, gone.tres and the id 9.
-        assert_eq!(project.unresolved, 6);
+        let unresolved: Vec<_> = project
+            .unresolved
+            .iter()
+            .map(|u| (u.from.as_str(), u.mechanism, u.target.as_deref()))
+            .collect();
+        assert_eq!(
+            unresolved,
+            [
+                ("a.gd", ClassRef, Some("Missing")),
+                ("a.gd", Preload, Some("../above.gd")),
+                ("a.gd", Preload, Some("res://gone.gd")),
+                ("a.gd", Load, None),
+                // The helper puts its entries from line 0.
+                ("c.tscn", Mechanism::ResourceRef, Some("gone.tres")),
+                ("c.tscn", Mechanism::Attaches, Some(r#"ExtResource("9")"#)),
+            ]
+        );
     }
 
     #[test]

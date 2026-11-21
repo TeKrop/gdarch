@@ -7,7 +7,7 @@ use serde::Serialize;
 
 use super::docs_url;
 use crate::Outcome;
-use crate::model::{Level, Related, Summary, Violation, Warning};
+use crate::model::{Level, Related, Summary, Unresolved, Violation, Warning};
 
 /// The version of the document's shape. Adding a field keeps it; removing,
 /// renaming or changing the meaning of one bumps it.
@@ -26,6 +26,21 @@ struct Document<'a> {
     stale: Vec<Stale>,
     warnings: Vec<JsonWarning<'a>>,
     parse_warnings: Vec<JsonWarning<'a>>,
+    unresolved: Vec<JsonUnresolved<'a>>,
+}
+
+/// A reference whose target gdarch couldn't find, or a `load()` whose
+/// argument is not a string literal.
+#[derive(Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+struct JsonUnresolved<'a> {
+    path: &'a str,
+    line: usize,
+    mechanism: &'static str,
+    /// As the file writes it. Left out for a `load()` argument that is not
+    /// a string literal.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    target: Option<&'a str>,
 }
 
 /// One violation, baselined ones included.
@@ -117,6 +132,7 @@ pub(super) fn write(outcome: &Outcome, out: &mut impl fmt::Write) -> fmt::Result
         stale: Vec::new(),
         warnings: outcome.warnings.iter().map(warning).collect(),
         parse_warnings: outcome.parse_warnings.iter().map(warning).collect(),
+        unresolved: outcome.report.unresolved.iter().map(unresolved).collect(),
     };
     // The document holds no map, so serde_json can't fail and has nothing to lose here.
     let text = serde_json::to_string_pretty(&document).map_err(|_| fmt::Error)?;
@@ -160,6 +176,16 @@ fn related(related: &Related) -> JsonRelated<'_> {
         path: &related.path,
         line: related.line,
         link,
+    }
+}
+
+/// The record of an unresolved reference.
+fn unresolved(unresolved: &Unresolved) -> JsonUnresolved<'_> {
+    JsonUnresolved {
+        path: &unresolved.from,
+        line: unresolved.line,
+        mechanism: unresolved.mechanism.as_str(),
+        target: unresolved.target.as_deref(),
     }
 }
 
