@@ -326,6 +326,7 @@ fn scope(node: &SyntaxNode, depth: usize) -> Scope {
     }
 }
 
+/// The text of each token, as a set.
 fn token_texts(tokens: impl Iterator<Item = SyntaxToken>) -> HashSet<String> {
     tokens.map(|token| token.text().to_string()).collect()
 }

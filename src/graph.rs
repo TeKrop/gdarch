@@ -367,7 +367,7 @@ impl<'f> Resolver<'f> {
             };
         }
         match current {
-            Parent::Engine(_) if matches!(position, Position::Enclosing) => Lookup::Missing,
+            Parent::Engine(_) if !position.sees_engine_members() => Lookup::Missing,
             Parent::Engine(parent) if engine::has_member(parent, name) => Lookup::Engine,
             Parent::Engine(_) => Lookup::Missing,
             Parent::Script(_) | Parent::Unknown => Lookup::Unknown,
@@ -455,6 +455,7 @@ impl<'f> Resolver<'f> {
         let (outer, _) = split_outer(name);
         match self.enclosing(from, extends, outer, steps) {
             Lookup::Declared(at) => self.inner_class(at, name),
+            // A missing base already counts through the `extends` itself.
             Lookup::Engine | Lookup::Missing | Lookup::Unknown => Parent::Unknown,
         }
     }
@@ -587,6 +588,11 @@ enum Position {
 }
 
 impl Position {
+    /// Whether an engine member at the end of the chain can be named here.
+    const fn sees_engine_members(self) -> bool {
+        !matches!(self, Self::Enclosing)
+    }
+
     /// Whether a project declaration of `kind` can be named here.
     const fn allows(self, kind: DeclarationKind) -> bool {
         match self {
