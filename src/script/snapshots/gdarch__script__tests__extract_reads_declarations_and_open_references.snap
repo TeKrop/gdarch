@@ -192,14 +192,16 @@ expression: facts
       "target": {
         "path": "res://weapons/bullet.gd"
       },
-      "line": 30
+      "line": 30,
+      "class": "Inner"
     },
     {
       "mechanism": "class-ref",
       "target": {
         "class": "Item"
       },
-      "line": 31
+      "line": 31,
+      "class": "Inner"
     }
   ],
   "parse_error": null

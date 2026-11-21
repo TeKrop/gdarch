@@ -10,7 +10,7 @@ success: true
 exit_code: 0
 ----- stdout -----
 
-Checked 6 files (6 gd) in [TIME], 1 unparsed, 1 unresolved
+Checked 6 files (6 gd) in [TIME], 1 unparsed, 2 unresolved
 All checks passed
 
 ----- stderr -----

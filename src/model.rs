@@ -98,6 +98,10 @@ pub(crate) struct Reference {
     pub(crate) mechanism: Mechanism,
     pub(crate) target: Target,
     pub(crate) line: usize,
+    /// The inner class it sits in, as `Outer.Inner`, or `None` at file level
+    /// and in scenes. An inner class's own `extends` sits in that class.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) class: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -106,12 +110,12 @@ pub(crate) enum Target {
     /// A path as written: `res://`, `uid://` or relative to the file's folder.
     Path(String),
     /// A name in type position that no scope in the file declares: an
-    /// `extends` target, a type hint, or the type after `is` or `as`.
+    /// `extends` target, a type hint, or the type after `is` or `as`. An
+    /// `extends` keeps every part of a dotted name, as in `Outer.Inner`.
     Class(String),
     /// Any other name that no scope in the file declares, used as a value:
-    /// `Board.new()`, `foo(Board)`. Inherited members and global constants
-    /// look the same, so a name that names no class or autoload is never
-    /// counted as unresolved. One naming an autoload whose file is missing is.
+    /// `Board.new()`, `foo(Board)`, `position`. It may name a class, an
+    /// autoload, an inherited member or a global name.
     Value(String),
     /// The argument of a `load()` that is not a string literal.
     Expression,

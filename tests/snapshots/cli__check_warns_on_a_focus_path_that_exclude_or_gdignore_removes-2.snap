@@ -10,7 +10,7 @@ success: true
 exit_code: 0
 ----- stdout -----
 
-Checked 4 files (2 gd, 1 tscn, 1 tres) in [TIME], 11 unresolved
+Checked 4 files (2 gd, 1 tscn, 1 tres) in [TIME], 5 unresolved
 All checks passed
 
 ----- stderr -----

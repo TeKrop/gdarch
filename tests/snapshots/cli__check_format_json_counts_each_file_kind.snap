@@ -24,7 +24,7 @@ exit_code: 1
     "tscn": 1,
     "tres": 1,
     "unparsed": 0,
-    "unresolved": 11
+    "unresolved": 5
   },
   "violations": [
     {
@@ -94,50 +94,14 @@ exit_code: 1
     },
     {
       "path": "player.gd",
-      "line": 9,
-      "mechanism": "class-ref",
-      "target": "Health"
-    },
-    {
-      "path": "player.gd",
       "line": 10,
       "mechanism": "load",
       "target": "weapons/gun.gd"
     },
     {
       "path": "player.gd",
-      "line": 13,
-      "mechanism": "class-ref",
-      "target": "Enemy"
-    },
-    {
-      "path": "player.gd",
-      "line": 13,
-      "mechanism": "class-ref",
-      "target": "Projectile"
-    },
-    {
-      "path": "player.gd",
-      "line": 14,
-      "mechanism": "class-ref",
-      "target": "Boss"
-    },
-    {
-      "path": "player.gd",
-      "line": 16,
-      "mechanism": "class-ref",
-      "target": "Projectile"
-    },
-    {
-      "path": "player.gd",
       "line": 27,
       "mechanism": "load"
-    },
-    {
-      "path": "player.gd",
-      "line": 31,
-      "mechanism": "class-ref",
-      "target": "Item"
     }
   ]
 }
