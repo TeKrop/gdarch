@@ -27,7 +27,7 @@ pub(crate) struct Meta {
     /// What Godot does or doesn't prevent, what the sources mean for a Godot
     /// project, and gdarch's opinion. The page shows it as `## Why` after the prose.
     pub(crate) why: &'static str,
-    /// Mermaid source the site page draws after `## Why`. `gdarch rule` leaves it out.
+    /// Mermaid source the site page draws under `## Diagram`, after `## Why`. `gdarch rule` leaves it out.
     pub(crate) diagram: Option<&'static str>,
     /// For a rule whose check needs more than one file, the fixture files its page quotes.
     pub(crate) fixture: &'static [FixtureFile],

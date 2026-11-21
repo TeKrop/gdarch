@@ -85,7 +85,7 @@ fn rule_page(builtin: &Registered) -> String {
         meta.why
     );
     if let Some(diagram) = meta.diagram {
-        let _ = write!(page, "\n```mermaid\n{diagram}```\n");
+        let _ = write!(page, "\n## Diagram\n\n```mermaid\n{diagram}```\n");
     }
     fixture_section(&mut page, meta);
     settings_section(&mut page, meta);

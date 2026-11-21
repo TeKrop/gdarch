@@ -16,6 +16,8 @@ and `game/pile.gd` form a second one. `log.gd` passes: `Board` uses
 
 Godot doesn't stop most script cycles. GDScript 2.0 loads two scripts that type each other through `class_name`, two that `preload` each other, and a script that extends one that refers back to it. It rejects only an `extends` chain that loops back, and its editor refuses to instance a scene inside itself. A cycle couples its files, so you can't read, test, reuse or move one of them without the others. The Martin and import-linter sources state the rule for packages in other languages. gdarch applies it per file, since a Godot project has no package boundary.
 
+## Diagram
+
 ```mermaid
 flowchart LR
     subgraph first["First tangle"]
