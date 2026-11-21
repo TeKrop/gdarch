@@ -333,7 +333,7 @@ exists. Resolution turns references into dependencies later.
 | Field | Meaning |
 |---|---|
 | mechanism | How the script uses the target, see below |
-| target | A path as written (`res://`, `uid://` or relative), a name in type position, a name used as a value, a `load()` argument that isn't a literal, or a scene's `ext_resource` entry with its `uid` and `path` |
+| target | A path as written (`res://`, `uid://` or relative), an inner class of a script by path (`extends "x.gd".Inner`), a name in type position, a name used as a value, a `load()` argument that isn't a literal, or a scene's `ext_resource` entry with its `uid` and `path` |
 | line | Where the use appears |
 | enclosing class | The inner class it sits in, written `Outer.Inner`, or none at file level. An inner class's own `extends` sits in that class |
 

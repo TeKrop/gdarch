@@ -193,22 +193,36 @@ fn reference(
 }
 
 fn extends_reference(extends: &ast::Extends) -> Option<(Mechanism, Target, SyntaxToken)> {
+    let names: Vec<SyntaxToken> = extends.names().collect();
+    let class = names
+        .iter()
+        .map(SyntaxToken::text)
+        .collect::<Vec<_>>()
+        .join(".");
     if let Some(path) = extends.path() {
         let value = gdsyntax::literal::string_value(path.text())?;
-        return Some((Mechanism::Extends, Target::Path(value), path));
+        let target = if class.is_empty() {
+            Target::Path(value)
+        } else {
+            Target::PathClass { path: value, class }
+        };
+        return Some((Mechanism::Extends, target, path));
     }
-    let names: Vec<SyntaxToken> = extends.names().collect();
-    let written: Vec<&str> = names.iter().map(SyntaxToken::text).collect();
-    let first = names.first()?.clone();
-    Some((Mechanism::Extends, Target::Class(written.join(".")), first))
+    Some((
+        Mechanism::Extends,
+        Target::Class(class),
+        names.first()?.clone(),
+    ))
 }
 
 /// Whether `node` is the key of a Lua-style dictionary entry, `{key = 1}`,
 /// which names no value.
 fn is_lua_key(node: &SyntaxNode) -> bool {
-    node.parent()
+    let lua_entry = node
+        .parent()
         .and_then(ast::DictEntry::cast)
-        .is_some_and(|entry| entry.is_lua_style() && node.prev_sibling().is_none())
+        .is_some_and(|entry| entry.is_lua_style());
+    lua_entry && node.prev_sibling().is_none()
 }
 
 fn class_reference(name: SyntaxToken) -> (Mechanism, Target, SyntaxToken) {
@@ -258,8 +272,11 @@ fn string_literal(expr: &ast::Expr) -> Option<(String, SyntaxToken)> {
 }
 
 fn is_scope(node: &SyntaxNode) -> bool {
-    use SyntaxKind::{CLASS_BODY, FUNC, LAMBDA, SOURCE_FILE};
-    matches!(node.kind(), SOURCE_FILE | CLASS_BODY | FUNC | LAMBDA)
+    use SyntaxKind::{CLASS_BODY, FUNC, GETTER, LAMBDA, SETTER, SOURCE_FILE};
+    matches!(
+        node.kind(),
+        SOURCE_FILE | CLASS_BODY | FUNC | LAMBDA | SETTER | GETTER
+    )
 }
 
 /// The names a file, class body or function declares, which hide project
@@ -388,6 +405,25 @@ mod tests {
             .map(|r| format!("{:?}", r.target))
             .collect();
         assert_eq!(values, [r#"Value("C")"#, r#"Value("v")"#]);
+    }
+
+    #[test]
+    fn extract_hides_a_setter_parameter_and_keeps_a_dotted_path_extends() {
+        let source =
+            b"extends \"res://lib.gd\".Inner.Deep\nvar hp: int:\n\tset(value):\n\t\thp = value\n";
+        let facts = extract("a.gd", source);
+        let targets: Vec<_> = facts
+            .references
+            .iter()
+            .map(|r| format!("{:?}", r.target))
+            .collect();
+        assert_eq!(
+            targets,
+            [
+                r#"PathClass { path: "res://lib.gd", class: "Inner.Deep" }"#,
+                r#"Class("int")"#,
+            ]
+        );
     }
 
     #[test]

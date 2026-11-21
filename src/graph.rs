@@ -1,6 +1,8 @@
 //! Resolves references across files into dependencies, and finds tangles.
 use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
+use std::iter;
+use std::ops::ControlFlow;
 use std::path::PathBuf;
 
 use crate::engine;
@@ -272,7 +274,9 @@ impl<'f> Resolver<'f> {
         match &reference.target {
             Target::Class(name) => self.resolve_name(from, reference, name, Position::Type),
             Target::Value(name) => self.resolve_name(from, reference, name, Position::Value),
-            Target::Path(path) => self.resolve_written_path(base, path, mechanism),
+            Target::Path(path) | Target::PathClass { path, .. } => {
+                self.resolve_written_path(base, path, mechanism)
+            }
             Target::Resource { uid, path } => {
                 match uid.as_deref().and_then(|uid| self.uids.get(uid)) {
                     Some(found) => Resolution::File((*found).to_string(), mechanism),
@@ -293,15 +297,14 @@ impl<'f> Resolver<'f> {
         name: &str,
         position: Position,
     ) -> Resolution {
-        let (outer, _) = name.split_once('.').unwrap_or((name, ""));
+        let (outer, _) = split_outer(name);
         if let Some(found) = self.resolve_class(outer, reference.mechanism) {
             return found;
         }
-        let engine = engine::is_class(outer) || engine::is_singleton(outer);
-        if engine || engine::is_global(outer) {
+        if engine::is_class(outer) || engine::is_singleton(outer) || engine::is_global(outer) {
             return Resolution::Ignored;
         }
-        let lookups = contexts(reference)
+        let lookups = enclosing_classes(reference)
             .into_iter()
             .map(|class| self.inherited(from, class, outer, position));
         match first_found(lookups) {
@@ -313,78 +316,73 @@ impl<'f> Resolver<'f> {
     /// Whether the class `class` of the script at `path`, or a class it
     /// inherits, declares `name`.
     fn inherited(&self, path: &str, class: Option<&str>, name: &str, position: Position) -> Lookup {
-        let mut at = Base::Script(path.to_string(), class.map(str::to_string));
+        let mut at = Parent::Script(path.to_string(), class.map(str::to_string));
         // More steps than scripts means the chain loops, which Godot rejects.
         let mut steps = 0..=self.scripts.len();
-        while let Base::Script(path, class) = &at
+        while let Parent::Script(path, class) = &at
             && steps.next().is_some()
         {
             at = match self.step(path, class.as_deref(), name, position) {
-                Ok(base) => base,
-                Err(found) => return found,
+                ControlFlow::Continue(parent) => parent,
+                ControlFlow::Break(found) => return found,
             };
         }
         match at {
-            Base::Engine(base) if engine::has_member(base, name) => Lookup::Found,
-            Base::Engine(_) => Lookup::Missing,
-            Base::Script(..) | Base::Unknown => Lookup::Unknown,
+            Parent::Engine(parent) if engine::has_member(parent, name) => Lookup::Found,
+            Parent::Engine(_) => Lookup::Missing,
+            Parent::Script(..) | Parent::Unknown => Lookup::Unknown,
         }
     }
 
-    /// One step up a chain: the base of the class `class` of the script at
-    /// `path`, or what the walk found when that class declares `name` or is
-    /// a script gdarch can't read, missing or broken.
+    /// One step up a chain: the parent of the class `class` of the script at
+    /// `path`, or a break with what the walk found when that class declares
+    /// `name` or is in a script gdarch can't read, missing or broken.
     fn step(
         &self,
         path: &str,
         class: Option<&str>,
         name: &str,
         position: Position,
-    ) -> Result<Base<'f>, Lookup> {
-        let script = self
+    ) -> ControlFlow<Lookup, Parent<'f>> {
+        let readable = self
             .scripts
             .get(path)
-            .filter(|script| script.parse_error.is_none())
-            .ok_or(Lookup::Unknown)?;
+            .filter(|script| script.parse_error.is_none());
+        let Some(script) = readable else {
+            return ControlFlow::Break(Lookup::Unknown);
+        };
         if declares(script, class, name, position) {
-            return Err(Lookup::Found);
+            return ControlFlow::Break(Lookup::Found);
         }
-        Ok(self.base(script, class))
+        ControlFlow::Continue(self.parent(script, class))
     }
 
     /// What the class `class` of `script` extends. With no `extends`, it is
     /// `RefCounted`.
-    fn base(&self, script: &'f ScriptFacts, class: Option<&str>) -> Base<'f> {
-        let extends = script
-            .references
-            .iter()
-            .find(|r| r.mechanism == Mechanism::Extends && r.class.as_deref() == class);
+    fn parent(&self, script: &'f ScriptFacts, class: Option<&str>) -> Parent<'f> {
+        let extends = script.references.iter().find(|r| extends_of(r, class));
         let Some(extends) = extends else {
-            return Base::Engine("RefCounted");
+            return Parent::Engine("RefCounted");
         };
-        match &extends.target {
-            Target::Class(name) => self.class_base(name),
-            // shortcut: `extends "x.gd".Inner` reads x.gd's file level, since
-            // extraction drops `.Inner`. Keep it if a corpus shows the form.
-            Target::Path(written) => self
-                .resolve_path(&script.path, written)
-                .map_or(Base::Unknown, |path| Base::Script(path, None)),
-            _ => Base::Unknown,
-        }
+        let (written, inner) = match &extends.target {
+            Target::Class(name) => return self.class_parent(name),
+            Target::Path(written) => (written, None),
+            Target::PathClass { path, class } => (path, Some(class.clone())),
+            _ => return Parent::Unknown,
+        };
+        self.resolve_path(&script.path, written)
+            .map_or(Parent::Unknown, |path| Parent::Script(path, inner))
     }
 
     /// The class an `extends` names: a project class or one of its inner
     /// classes, as in `Outer.Inner`, or an engine class.
-    fn class_base(&self, name: &'f str) -> Base<'f> {
-        let (outer, inner) = match name.split_once('.') {
-            Some((outer, inner)) => (outer, Some(inner)),
-            None => (name, None),
-        };
+    fn class_parent(&self, name: &'f str) -> Parent<'f> {
+        let (outer, inner) = split_outer(name);
         match self.classes.get(outer) {
-            Some(path) => Base::Script((*path).to_string(), inner.map(str::to_string)),
-            None if inner.is_none() && engine::is_class(outer) => Base::Engine(outer),
+            Some(path) => Parent::Script((*path).to_string(), inner.map(str::to_string)),
+            None if inner.is_none() && engine::is_class(outer) => Parent::Engine(outer),
             // A sibling inner class, or a missing name.
-            None => Base::Unknown,
+            None => Parent::Unknown,
         }
     }
 
@@ -475,7 +473,7 @@ enum Lookup {
 }
 
 /// The class a script's class extends.
-enum Base<'s> {
+enum Parent<'s> {
     /// A project script's file, or its inner class as `Outer.Inner`.
     Script(String, Option<String>),
     Engine(&'s str),
@@ -485,41 +483,53 @@ enum Base<'s> {
 /// `Found` for the first walk that finds the name. Otherwise `Unknown` if
 /// any walk is, else `Missing`.
 fn first_found(lookups: impl Iterator<Item = Lookup>) -> Lookup {
-    let mut found = Lookup::Missing;
+    let mut result = Lookup::Missing;
     for lookup in lookups {
         match lookup {
             Lookup::Found => return Lookup::Found,
-            Lookup::Unknown => found = Lookup::Unknown,
+            Lookup::Unknown => result = Lookup::Unknown,
             Lookup::Missing => {}
         }
     }
-    found
+    result
+}
+
+/// A dotted name's first part, and the rest when there is one.
+fn split_outer(name: &str) -> (&str, Option<&str>) {
+    match name.split_once('.') {
+        Some((outer, rest)) => (outer, Some(rest)),
+        None => (name, None),
+    }
+}
+
+/// Whether `reference` is the `extends` of the class `class`.
+fn extends_of(reference: &Reference, class: Option<&str>) -> bool {
+    reference.mechanism == Mechanism::Extends && reference.class.as_deref() == class
 }
 
 /// The classes a name in `reference` resolves through, innermost first: its
 /// inner class, each enclosing class, then the file as `None`. An `extends`
 /// names its own class's base, so its walk starts at the enclosing class.
-fn contexts(reference: &Reference) -> Vec<Option<&str>> {
-    let mut contexts = vec![None];
-    if let Some(class) = reference.class.as_deref() {
-        contexts.extend(class.match_indices('.').map(|(at, _)| Some(&class[..at])));
-        contexts.push(Some(class));
-    }
+fn enclosing_classes(reference: &Reference) -> Vec<Option<&str>> {
+    let inner = reference.class.as_deref();
+    let outward = iter::successors(inner, |class| {
+        class.rsplit_once('.').map(|(outer, _)| outer)
+    });
+    let mut classes: Vec<Option<&str>> = outward.map(Some).chain([None]).collect();
     if reference.mechanism == Mechanism::Extends {
-        contexts.pop();
+        classes.remove(0);
     }
-    contexts.reverse();
-    contexts
+    classes
 }
 
 /// Whether `script` declares `name` in its class `class`, as `position`
 /// allows.
 fn declares(script: &ScriptFacts, class: Option<&str>, name: &str, position: Position) -> bool {
-    script.declarations.iter().any(|declaration| {
-        position.allows(declaration.kind)
-            && declaration.name == name
-            && declaration.class.as_deref() == class
-    })
+    let declarations = script.declarations.iter();
+    declarations
+        .filter(|declaration| declaration.class.as_deref() == class)
+        .filter(|declaration| declaration.name == name)
+        .any(|declaration| position.allows(declaration.kind))
 }
 
 /// A path as a file writes it, as a project-relative path. `None` when a
@@ -1222,10 +1232,20 @@ mod tests {
                 reference(ClassRef, value("top")),
                 // A sibling inner class, declared by the file.
                 inside("B", Extends, class("Sib")),
+                inside(
+                    "C",
+                    Extends,
+                    Target::PathClass {
+                        path: "lib.gd".to_string(),
+                        class: "Inner".to_string(),
+                    },
+                ),
+                inside("C", ClassRef, value("deep")),
+                inside("C", ClassRef, value("missing")),
             ],
         );
         a.declarations.push(declared(DeclarationKind::Class, "Sib"));
-        assert_eq!(unresolved(&[a, lib]), ["a.gd top"]);
+        assert_eq!(unresolved(&[a, lib]), ["a.gd missing", "a.gd top"]);
     }
 
     #[test]
