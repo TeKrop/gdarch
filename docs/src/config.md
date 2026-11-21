@@ -2,11 +2,27 @@
 
 gdarch reads `gdarch.toml` next to `project.godot`, and `--config` names another file. `gdarch init` writes a starter file whose first line links to this page. `schema/config-v1.json` describes the same keys for editors.
 
+This file holds every default, so gdarch runs the same with it as with no file:
+
+```toml
+exclude = []
+extension_classes = []
+preset = "recommended"
+
+[presets]
+
+[rules]
+```
+
 ## `exclude`
 
 Gitignore patterns, relative to the project root, for files gdarch leaves out.
 
 Default: `[]`.
+
+```toml
+exclude = ["addons/**", "tests/**/*_test.gd"]
+```
 
 ## `extension_classes`
 
@@ -15,11 +31,19 @@ engine classes it knows no members of.
 
 Default: `[]`.
 
+```toml
+extension_classes = ["Steam", "FMODStudio"]
+```
+
 ## `preset`
 
 The preset to start from: `recommended`, `strict` or a `[presets]` name.
 
 Default: `"recommended"`.
+
+```toml
+preset = "strict"
+```
 
 ## `presets`
 
@@ -27,11 +51,29 @@ Custom presets: an optional `extends` and rule entries like `[rules]`.
 
 Default: `{}`.
 
+```toml
+preset = "mine"
+
+[presets.mine]
+extends = "strict"
+dependency-cycle = "warn"
+```
+
 ## `rules`
 
 Rule entries keyed by rule ID.
 
 Default: `{}`.
+
+```toml
+[rules]
+dependency-cycle = "warn"
+```
+
+```toml
+[rules.dependency-cycle]
+level = "warn"
+```
 
 Built-in rule IDs: [`dependency-cycle`](rules/dependency-cycle.md).
 

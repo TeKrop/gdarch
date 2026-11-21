@@ -1,0 +1,37 @@
+---
+source: tests/cli.rs
+assertion_line: 382
+info:
+  program: gdarch
+  args:
+    - rule
+    - "--help"
+  env:
+    CLICOLOR_FORCE: "1"
+---
+success: true
+exit_code: 0
+----- stdout -----
+List the built-in rules, or print one rule's page
+
+[1m[32mUsage:[0m [1m[36mgdarch rule[0m [36m[ID][0m
+
+[1m[32mArguments:[0m
+  [36m[ID][0m
+          The rule to print, such as `dependency-cycle`
+
+[1m[32mOptions:[0m
+  [1m[36m-h[0m, [1m[36m--help[0m
+          Print help (see a summary with '-h')
+
+Reads no project and no config, so the list holds only the built-in rules.
+
+[1m[32mExamples:[0m
+  [1m[36mgdarch rule[0m                   List the built-in rules
+  [1m[36mgdarch rule dependency-cycle[0m  Print the page of one rule
+
+[1m[32mBuilt-in rules:[0m
+  rule              family    presets              default
+  dependency-cycle  coupling  recommended, strict  error
+
+----- stderr -----

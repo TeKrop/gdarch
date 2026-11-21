@@ -766,7 +766,7 @@ The palette uses only the 16 basic ANSI colors, bold and dim. `src/output/style.
 
 ## 11. Command-line interface
 
-Built with clap. A bare `gdarch` prints help and exits 2. `--version` and `--schema-version` (prints the JSON output schema version) are on the top-level command, and every command takes `--help`.
+Built with clap. A bare `gdarch` prints help and exits 2. `--version` and `--schema-version` (prints the JSON output schema version) are on the top-level command, and every command takes `--help`. Each command's `--help` ends with a description and example usages, from clap's `after_long_help`, so the CLI reference shows the same text. Help screens take their colors from the report palette, and color follows the report rules: off when piped, under `NO_COLOR` or with `TERM=dumb`.
 
 | Command | Arguments | Flags | Library function |
 |---|---|---|---|
@@ -781,7 +781,7 @@ Built with clap. A bare `gdarch` prints help and exits 2. `--version` and `--sch
 
 **`init`.** Writes `gdarch.toml` next to `project.godot` with `preset = "recommended"` and a comment linking the config reference. It refuses to overwrite an existing file (exit 2), prints a hint to run `gdarch baseline`, and doesn't write the baseline. There is no `--preset` flag.
 
-**`rule`.** With no ID, it lists every built-in rule with its family, presets and default level. With an ID, it prints that rule's page, the same Markdown the docs site generates. It reads no project and no config, so project rules aren't listed. An unknown ID exits 2. Output is plain text only.
+**`rule`.** With no ID, it lists every built-in rule with its family, presets and default level. With an ID, it prints that rule's page rendered for a terminal: the docs site's page without its diagram, with styled headings, code blocks indented without fences, quotes indented without `>`, inline code without backticks, links as their text (an absolute URL follows in parentheses) and aligned tables. It prints no Markdown syntax. It uses color in a terminal and the same layout as plain text when piped. It reads no project and no config, so project rules aren't listed. An unknown ID exits 2. `gdarch rule --help` ends with the same rule list.
 
 ## 12. Code architecture
 
@@ -805,10 +805,10 @@ One Cargo package with two crates: a library (`src/lib.rs`) that does all the wo
 | `docs` | the docs generator: the rule list and rule pages `gdarch rule` prints, and, in tests, the other generated pages and the config schema |
 | `suppress` | inline allows and per-rule `exclude` |
 | `baseline` | reading, matching and writing the baseline |
-| `output` | the `Format` enum and one module per format |
+| `output` | the `Format` enum, one module per format, the report palette, and the renderer that turns a rule's Markdown page into terminal text |
 
 - Every module imports only `model`, except `rules`, which also imports `config` for rule settings, `docs`, which also imports `config` and `rules` to render their metadata, `graph` and `rules`, which also import `engine`, and `scene` and `project`, which also import `text`, the parser for the text format that `.tscn`, `.tres` and `project.godot` share. Stages never import each other. `lib.rs` passes each stage's output to the next.
-- The library's `pub` interface is four functions: `check`, `update_baseline`, `init_config` and `rule_docs`, plus the types they take and return. `main.rs` and the integration tests in `tests/` call the same four.
+- The library's `pub` interface is four functions: `check`, `update_baseline`, `init_config` and `rule_docs`, plus the types they take and return. `main.rs` and the integration tests in `tests/` call the same four. Besides them, `main.rs` styles its own lines and help screens with `error_line`, `warning_line`, `status_line`, `paint` and the palette constants `HEADING`, `LITERAL` and `PLACEHOLDER`.
 - `update_baseline(root, config, update: BaselineUpdate) -> Result<BaselineChange, Error>`. `BaselineUpdate` is `Rewrite` or `Add`, and is `#[non_exhaustive]`, because `max-fn-params-bools = 0` bans `bool` parameters.
 - The library returns one hand-written `Error` enum: a config error with file and position, an I/O error, and a path error for a command-line path that locates no single project (missing, outside any project, or in a second project). It lives in `model`, so a stage that fails imports only `model`. `main.rs` maps it to exit 2, and an outcome with an `error`-level violation or a stale entry to exit 1. No `anyhow`, no `thiserror`.
 - No repositories, per-layer DTOs, interactors or DI container.
@@ -1101,15 +1101,15 @@ mdBook in `docs/` (`docs/book.toml`, pages in `docs/src/`), served at `https://t
 | Presets: what each preset contains, at which level | generated |
 | Sources: every source, with the rules that cite it | generated |
 | Project rules guide | hand |
-| Configuration reference, from doc comments on the config types | generated |
+| Configuration reference, from doc comments on the config types: a file with every default, then each key with an example | generated |
 | Suppressions and baseline | hand |
 | Output formats and exit codes, linking to the output schema | hand |
-| CLI reference, from clap | generated |
+| CLI reference, from clap: each command's help, with its description and examples | generated |
 | Contributor guide: the checklist in 12.4 | hand |
 | How gdarch works: the pipeline, the domains and their models, with Mermaid diagrams | hand |
 | `schema/config-v1.json` and `schema/output-v1.json`, from `schemars` | generated |
 
-A rule page shows the doc-comment prose, at least one flagged and one clean example (or the fixture files for a fixture rule), the settings with defaults, the presets and level, the baseline key, and each source as a line like `Verified: KidsCanCode, node communication 4.x`, followed by its note. The sources page groups sources and lists the rules that cite each one.
+A rule page shows the doc-comment prose, then the rule's optional Mermaid diagram (`diagram` in its `Meta`, left out of `gdarch rule <id>`), at least one flagged and one clean example (or the fixture files for a fixture rule), the settings with defaults, the presets and level, the baseline key, and each source as a line like `Verified: KidsCanCode, node communication 4.x`, followed by its note. The sources page groups sources and lists the rules that cite each one.
 
 ### 15.3 Generation and versions
 

@@ -12,6 +12,22 @@ variable as `B`, and `B` extends `A`. `game/board.gd`, `game/card.gd`
 and `game/pile.gd` form a second one. `log.gd` passes: `Board` uses
 `Log`, but `Log` uses nothing back.
 
+```mermaid
+flowchart LR
+    subgraph first["First tangle"]
+        a["a.gd"] -->|class-ref| b["b.gd"]
+        b -->|extends| a
+    end
+    subgraph second["Second tangle, in game/"]
+        board["game/board.gd"] -->|preload| card["game/card.gd"]
+        board -->|class-ref| pile["game/pile.gd"]
+        card -->|preload| pile
+        card -->|load| board
+        pile -->|extends| board
+    end
+    board -->|class-ref| log["log.gd"]
+```
+
 ## Fixture
 
 From the fixture project `tests/fixtures/dependency-cycle/`.

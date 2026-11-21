@@ -4,6 +4,7 @@ mod concise;
 mod full;
 mod github;
 mod json;
+mod markdown;
 mod style;
 
 use std::collections::BTreeMap;
@@ -12,8 +13,9 @@ use std::time::Duration;
 
 use annotate_snippets::renderer::Style;
 pub use json::SCHEMA_VERSION;
-use style::{CAUTION, DIM, VERB, paint};
-pub use style::{error_line, status_line, warning_line};
+pub(crate) use markdown::to_terminal;
+use style::{CAUTION, DIM, VERB};
+pub use style::{HEADING, LITERAL, PLACEHOLDER, error_line, paint, status_line, warning_line};
 
 use crate::Outcome;
 use crate::model::{Level, Related, Summary, Unresolved, Violation};

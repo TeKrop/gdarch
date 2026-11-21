@@ -344,6 +344,45 @@ fn rule_with_an_id_prints_the_rule_page() {
 }
 
 #[test]
+fn rule_with_an_id_prints_no_markdown_syntax() {
+    let output = gdarch()
+        .args(["rule", "dependency-cycle"])
+        .output()
+        .unwrap();
+    let page = String::from_utf8(output.stdout).unwrap();
+    for syntax in ["# ", "```", "`", "|---|", "](", "> ", "mermaid"] {
+        assert!(!page.contains(syntax), "the page holds {syntax:?}:\n{page}");
+    }
+}
+
+#[test]
+fn rule_with_an_id_uses_color_when_forced() {
+    assert_cmd_snapshot!(
+        gdarch()
+            .args(["rule", "dependency-cycle"])
+            .env("CLICOLOR_FORCE", "1")
+    );
+}
+
+#[test]
+fn rule_with_an_id_keeps_its_layout_without_color() {
+    let page = |cmd: &mut Command| String::from_utf8(cmd.output().unwrap().stdout).unwrap();
+    let colored = page(
+        gdarch()
+            .args(["rule", "dependency-cycle"])
+            .env("CLICOLOR_FORCE", "1"),
+    );
+    let plain = page(gdarch().args(["rule", "dependency-cycle"]));
+    assert_ne!(colored, plain, "forced color adds escapes");
+    assert_eq!(anstream::adapter::strip_str(&colored).to_string(), plain);
+}
+
+#[test]
+fn rule_help_lists_the_built_in_rules_in_color_when_forced() {
+    assert_cmd_snapshot!(gdarch().args(["rule", "--help"]).env("CLICOLOR_FORCE", "1"));
+}
+
+#[test]
 fn rule_exits_2_on_an_unknown_id() {
     assert_cmd_snapshot!(gdarch().args(["rule", "no-such-rule"]));
 }

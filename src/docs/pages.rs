@@ -165,11 +165,35 @@ fn rule_entry_schema(builtin: &Registered, settings: &Value) -> Value {
     })
 }
 
-/// The configuration reference: each top-level key, then each type, from
-/// the doc comments `schema` carries.
+/// Short examples of each top-level key, as TOML, in the order the page shows them.
+const EXAMPLES: &[(&str, &str)] = &[
+    (
+        "exclude",
+        "exclude = [\"addons/**\", \"tests/**/*_test.gd\"]\n",
+    ),
+    (
+        "extension_classes",
+        "extension_classes = [\"Steam\", \"FMODStudio\"]\n",
+    ),
+    ("preset", "preset = \"strict\"\n"),
+    (
+        "presets",
+        "preset = \"mine\"\n\n[presets.mine]\nextends = \"strict\"\ndependency-cycle = \"warn\"\n",
+    ),
+    ("rules", "[rules]\ndependency-cycle = \"warn\"\n"),
+    ("rules", "[rules.dependency-cycle]\nlevel = \"warn\"\n"),
+];
+
+/// The configuration reference: a file with every default, then each
+/// top-level key with its examples, then each type, from the doc comments
+/// `schema` carries.
 fn config_page(schema: &Value) -> String {
-    let mut page = "# Configuration\n\ngdarch reads `gdarch.toml` next to `project.godot`, and `--config` names another file. `gdarch init` writes a starter file whose first line links to this page. `schema/config-v1.json` describes the same keys for editors.\n".to_string();
-    for (key, property) in schema["properties"].as_object().unwrap() {
+    let properties = schema["properties"].as_object().unwrap();
+    let mut page = format!(
+        "# Configuration\n\ngdarch reads `gdarch.toml` next to `project.godot`, and `--config` names another file. `gdarch init` writes a starter file whose first line links to this page. `schema/config-v1.json` describes the same keys for editors.\n\nThis file holds every default, so gdarch runs the same with it as with no file:\n\n```toml\n{}```\n",
+        default_file(properties)
+    );
+    for (key, property) in properties {
         let _ = write!(
             page,
             "\n## `{key}`\n\n{}\n",
@@ -178,6 +202,7 @@ fn config_page(schema: &Value) -> String {
         if let Some(default) = property.get("default") {
             let _ = write!(page, "\nDefault: `{default}`.\n");
         }
+        examples_section(&mut page, key);
         if let Some(Value::Object(rules)) = property.get("properties") {
             let ids: Vec<String> = rules
                 .keys()
@@ -202,6 +227,28 @@ fn config_page(schema: &Value) -> String {
         }
     }
     page
+}
+
+/// The TOML file that sets each top-level key in `properties` to its default.
+fn default_file(properties: &serde_json::Map<String, Value>) -> String {
+    let defaults: serde_json::Map<String, Value> = properties
+        .iter()
+        .filter_map(|(key, property)| Some((key.clone(), property.get("default")?.clone())))
+        .collect();
+    toml::to_string(&defaults).unwrap()
+}
+
+/// The TOML blocks of `key`'s examples in [`EXAMPLES`].
+fn examples_section(page: &mut String, key: &str) {
+    let examples: Vec<&str> = EXAMPLES
+        .iter()
+        .filter(|(example_key, _)| *example_key == key)
+        .map(|(_, example)| *example)
+        .collect();
+    assert!(!examples.is_empty(), "EXAMPLES must show `{key}`");
+    for example in examples {
+        let _ = write!(page, "\n```toml\n{example}```\n");
+    }
 }
 
 /// The string in `value`, or nothing when it holds none.
@@ -274,4 +321,24 @@ fn the_starter_config_links_to_the_generated_config_page() {
         crate::config::STARTER.contains(url),
         "docs/src/config.md becomes {url}"
     );
+}
+
+#[test]
+fn each_toml_block_on_the_config_page_is_a_valid_config() {
+    let page = config_page(&config_schema(&builtins()));
+    let blocks: Vec<&str> = page
+        .split("```toml\n")
+        .skip(1)
+        .filter_map(|rest| rest.split_once("```"))
+        .map(|(block, _)| block)
+        .collect();
+    // The full default file, then at least one example per top-level key.
+    assert!(blocks.len() > 5, "{page}");
+    for block in blocks {
+        let config =
+            crate::config::from_text(block).unwrap_or_else(|error| panic!("{error}\n{block}"));
+        let (_, warnings) =
+            crate::rules::registry(&config).unwrap_or_else(|error| panic!("{error}\n{block}"));
+        assert!(warnings.is_empty(), "{warnings:?}\n{block}");
+    }
 }
