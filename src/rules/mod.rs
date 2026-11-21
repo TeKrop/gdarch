@@ -1,11 +1,11 @@
 //! The `Rule` trait, `declare_rule!`, the registry and one file per built-in.
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::ops::Range;
 
 use serde::de::DeserializeOwned;
 
 use crate::config::{Config, Preset};
-use crate::model::{Error, Level, Project, Violation, Warning};
+use crate::model::{Dependency, Error, Level, Project, Related, Violation, Warning};
 
 mod allowed_autoloads;
 mod dependency_cycle;
@@ -269,16 +269,43 @@ fn resolve(meta: &Meta, config: &Config) -> Resolved {
     resolved
 }
 
-/// The distinct other files of each file, from `(file, other)` pairs. A file
-/// paired with itself counts for nothing.
+/// Each file's distinct other files, each at its first dependency in sort
+/// order. `ends` gives a dependency's `(file, other)`. A file paired with
+/// itself counts for nothing.
 fn distinct_others<'p>(
-    pairs: impl Iterator<Item = (&'p str, &'p str)>,
-) -> BTreeMap<&'p str, BTreeSet<&'p str>> {
-    let mut others: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
-    for (file, other) in pairs.filter(|(file, other)| file != other) {
-        others.entry(file).or_default().insert(other);
+    dependencies: impl Iterator<Item = &'p Dependency>,
+    ends: fn(&'p Dependency) -> (&'p str, &'p str),
+) -> BTreeMap<&'p str, BTreeMap<&'p str, &'p Dependency>> {
+    let mut others: BTreeMap<&str, BTreeMap<&str, &Dependency>> = BTreeMap::new();
+    for d in dependencies {
+        let (file, other) = ends(d);
+        if file != other {
+            others.entry(file).or_default().entry(other).or_insert(d);
+        }
     }
     others
+}
+
+/// The threshold violation of `rule` at `path`, whose value is the count of
+/// `others` and whose related entries are their dependencies, by file and line.
+fn fan_violation(
+    rule: &'static str,
+    path: &str,
+    others: &BTreeMap<&str, &Dependency>,
+    message: String,
+) -> Violation {
+    // Sorted by file and line, so the listing reads top-down.
+    let mut dependencies: Vec<&Dependency> = others.values().copied().collect();
+    dependencies.sort();
+    Violation {
+        rule,
+        path: path.to_string(),
+        message,
+        key: vec![(path.to_string(), rule.to_string())],
+        value: Some(others.len()),
+        related: dependencies.into_iter().map(Related::dependency).collect(),
+        ..Violation::default()
+    }
 }
 
 impl Meta {
@@ -412,10 +439,26 @@ mod tests {
     }
 
     #[test]
-    fn distinct_others_counts_each_other_file_once_and_skips_self_use() {
-        let pairs = [("a", "b"), ("a", "b"), ("a", "a"), ("a", "c")];
-        let others = distinct_others(pairs.into_iter());
-        assert_eq!(others["a"], BTreeSet::from(["b", "c"]));
+    fn distinct_others_keeps_each_other_file_once_at_its_first_use_and_skips_self_use() {
+        let dependency = |from: &str, line, to: &str| Dependency {
+            from: from.to_string(),
+            line,
+            to: to.to_string(),
+            mechanism: crate::model::Mechanism::Preload,
+            confidence: crate::model::Confidence::Certain,
+        };
+        let dependencies = [
+            dependency("a", 1, "b"),
+            dependency("a", 2, "a"),
+            dependency("a", 3, "c"),
+            dependency("a", 4, "b"),
+        ];
+        let others = distinct_others(dependencies.iter(), |d| (&d.from, &d.to));
+        let lines: Vec<(&str, usize)> = others["a"]
+            .iter()
+            .map(|(other, d)| (*other, d.line))
+            .collect();
+        assert_eq!(lines, [("b", 1), ("c", 3)]);
         assert_eq!(others.len(), 1, "a self-use alone makes no entry");
     }
 

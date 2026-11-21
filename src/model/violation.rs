@@ -3,6 +3,8 @@ use std::cmp::Ordering;
 
 use serde::Serialize;
 
+use super::Dependency;
+
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 #[cfg_attr(
@@ -48,6 +50,10 @@ pub(crate) struct Violation {
     /// (SPEC.md §9.2). Most rules set one at `path`. A tangle sets one per
     /// inner file pair, from-file and to-file.
     pub(crate) key: Vec<(String, String)>,
+    /// The measured value of a threshold rule, such as a file count. The
+    /// baseline stores it (SPEC.md §9.3). `concise` leaves the related
+    /// entries of a violation with a value out, since they can run to hundreds.
+    pub(crate) value: Option<usize>,
     /// A tangle's member files, sorted. Empty for any other violation.
     pub(crate) members: Vec<String>,
     /// Other places the violation points to. For a tangle, every dependency
@@ -97,6 +103,19 @@ pub(crate) struct Related {
     /// `note`, which then holds only the mechanism.
     pub(crate) to: Option<String>,
     pub(crate) note: String,
+}
+
+impl Related {
+    /// The dependency `d` as a related entry: its file and line, its target
+    /// and its mechanism.
+    pub(crate) fn dependency(d: &Dependency) -> Self {
+        Self {
+            path: d.from.clone(),
+            line: d.line,
+            to: Some(d.to.clone()),
+            note: d.mechanism.as_str().to_string(),
+        }
+    }
 }
 
 /// The counts the two summary lines of the text output print, and the

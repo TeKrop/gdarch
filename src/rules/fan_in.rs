@@ -1,8 +1,27 @@
 use super::{
     Builtin, Family, FixtureFile, Meta, Preset, Rule, Setting, Source, Strength, declare_rule,
-    distinct_others,
+    distinct_others, fan_violation,
 };
 use crate::model::{Level, Project, Violation};
+
+/// The fixture's three users with `max = 2`. A link's id starts with its
+/// mechanism group, which `docs/gdarch.css` colors.
+const DIAGRAM: &str = r#"flowchart LR
+    hud["hud.gd"]:::script
+    menu["menu.gd"]:::script
+    level["level.gd"]:::script
+    subgraph flagged["Flagged, 3 users"]
+        score["score.gd"]:::script
+    end
+    subgraph clean["Passes, 2 users"]
+        lives["lives.gd"]:::script
+    end
+    hud compile1@-->|preload| score
+    menu compile2@-->|preload| score
+    level compile3@-->|preload| score
+    hud compile4@-->|preload| lives
+    level compile5@-->|preload| lives
+"#;
 
 /// The default for `max`.
 const fn default_max() -> usize {
@@ -44,7 +63,7 @@ declare_rule! {
               a fault. The source backs the measure only loosely and gives no \
               number, so the default of 8 is gdarch's, and the rule sits in \
               `strict` at `warn`.",
-        diagram: None,
+        diagram: Some(DIAGRAM),
         fixture: &[
             FixtureFile {
                 path: "gdarch.toml",
@@ -90,21 +109,15 @@ impl Rule for FanIn {
     }
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
-        let edges = project.dependencies.iter();
-        let users = distinct_others(edges.map(|d| (d.to.as_str(), d.from.as_str())));
-        let over = users
-            .into_iter()
-            .filter(|(_, users)| users.len() > self.max);
-        out.extend(over.map(|(path, users)| Violation {
-            rule: Self::META.id,
-            path: path.to_string(),
-            message: format!(
+        let users = distinct_others(project.dependencies.iter(), |d| (&d.to, &d.from));
+        let over = users.iter().filter(|(_, users)| users.len() > self.max);
+        out.extend(over.map(|(path, users)| {
+            let message = format!(
                 "{} project files depend on it, more than the max of {}",
                 users.len(),
                 self.max
-            ),
-            key: vec![(path.to_string(), Self::META.id.to_string())],
-            ..Violation::default()
+            );
+            fan_violation(Self::META.id, path, users, message)
         }));
     }
 }

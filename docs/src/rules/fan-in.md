@@ -16,6 +16,26 @@ is used by `hud.gd` and `level.gd` only, so it passes.
 
 Godot puts no limit on how many files use one script or scene. Martin counts a package's afferent couplings, the classes outside it that depend on it, and calls a heavily used package responsible. Such a package is hard to change, since every change reaches its users. He also calls that fine for code that rarely changes, so a high count isn't always a fault. The source backs the measure only loosely and gives no number, so the default of 8 is gdarch's, and the rule sits in `strict` at `warn`.
 
+## Diagram
+
+```mermaid
+flowchart LR
+    hud["hud.gd"]:::script
+    menu["menu.gd"]:::script
+    level["level.gd"]:::script
+    subgraph flagged["Flagged, 3 users"]
+        score["score.gd"]:::script
+    end
+    subgraph clean["Passes, 2 users"]
+        lives["lives.gd"]:::script
+    end
+    hud compile1@-->|preload| score
+    menu compile2@-->|preload| score
+    level compile3@-->|preload| score
+    hud compile4@-->|preload| lives
+    level compile5@-->|preload| lives
+```
+
 ## Fixture
 
 From the fixture project `tests/fixtures/fan-in/`.

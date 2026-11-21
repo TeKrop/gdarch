@@ -18,6 +18,28 @@ it counts two and passes.
 
 Godot puts no limit on how many scripts, scenes and resources a file uses. Martin counts a package's efferent couplings, the classes it depends on outside itself, and calls a package with many of them unstable, because any change around it forces a change in it. He gives no number, so the default of 10 is gdarch's, and the rule sits in `strict` at `warn`.
 
+## Diagram
+
+```mermaid
+flowchart LR
+    subgraph flagged["Flagged, 3 targets"]
+        hud["hud.gd"]:::script
+    end
+    subgraph clean["Passes, 2 targets counted"]
+        menu["menu.gd"]:::script
+    end
+    score["score.gd"]:::script
+    clock["clock.gd"]:::script
+    lives["lives.gd"]:::script
+    log["log.gd (exempt)"]:::script
+    hud compile1@-->|preload| score
+    hud compile2@-->|preload| clock
+    hud compile3@-->|preload| lives
+    menu compile4@-->|preload| score
+    menu compile5@-->|preload| clock
+    menu compile6@-.->|preload| log
+```
+
 ## Fixture
 
 From the fixture project `tests/fixtures/fan-out/`.

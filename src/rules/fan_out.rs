@@ -3,10 +3,32 @@ use serde::{Deserialize, Deserializer};
 
 use super::{
     Builtin, Family, FixtureFile, Meta, Preset, Rule, Setting, Source, Strength, declare_rule,
-    distinct_others,
+    distinct_others, fan_violation,
 };
 use crate::config::res_path_error;
 use crate::model::{Level, Project, Violation};
+
+/// The fixture's two files with `max = 2`. A link's id starts with its
+/// mechanism group, which `docs/gdarch.css` colors. The dashed link goes to
+/// the exempt target.
+const DIAGRAM: &str = r#"flowchart LR
+    subgraph flagged["Flagged, 3 targets"]
+        hud["hud.gd"]:::script
+    end
+    subgraph clean["Passes, 2 targets counted"]
+        menu["menu.gd"]:::script
+    end
+    score["score.gd"]:::script
+    clock["clock.gd"]:::script
+    lives["lives.gd"]:::script
+    log["log.gd (exempt)"]:::script
+    hud compile1@-->|preload| score
+    hud compile2@-->|preload| clock
+    hud compile3@-->|preload| lives
+    menu compile4@-->|preload| score
+    menu compile5@-->|preload| clock
+    menu compile6@-.->|preload| log
+"#;
 
 /// The default for `max`.
 const fn default_max() -> usize {
@@ -60,7 +82,7 @@ declare_rule! {
               unstable, because any change around it forces a change in it. He gives no \
               number, so the default of 10 is gdarch's, and the rule sits in \
               `strict` at `warn`.",
-        diagram: None,
+        diagram: Some(DIAGRAM),
         fixture: &[
             FixtureFile {
                 path: "gdarch.toml",
@@ -121,20 +143,17 @@ impl Rule for FanOut {
             .dependencies
             .iter()
             .filter(|d| !self.is_exempt(&d.to));
-        let targets = distinct_others(counted.map(|d| (d.from.as_str(), d.to.as_str())));
+        let targets = distinct_others(counted, |d| (&d.from, &d.to));
         let over = targets
-            .into_iter()
+            .iter()
             .filter(|(_, targets)| targets.len() > self.max);
-        out.extend(over.map(|(path, targets)| Violation {
-            rule: Self::META.id,
-            path: path.to_string(),
-            message: format!(
+        out.extend(over.map(|(path, targets)| {
+            let message = format!(
                 "depends on {} project files, more than the max of {}",
                 targets.len(),
                 self.max
-            ),
-            key: vec![(path.to_string(), Self::META.id.to_string())],
-            ..Violation::default()
+            );
+            fan_violation(Self::META.id, path, targets, message)
         }));
     }
 }

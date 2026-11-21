@@ -1,5 +1,6 @@
 //! `concise`: one line per violation, its related lines indented below. A
-//! tangle shows one shortest cycle through `path` and counts the rest.
+//! tangle shows one shortest cycle through `path` and counts the rest. A
+//! threshold violation shows only its first line.
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt;
 
@@ -12,6 +13,9 @@ pub(super) fn write(out: &mut impl fmt::Write, violations: &[Violation]) -> fmt:
         header(out, violation)?;
         if !violation.members.is_empty() {
             tangle(out, violation)?;
+            continue;
+        }
+        if violation.value.is_some() {
             continue;
         }
         for related in &violation.related {
