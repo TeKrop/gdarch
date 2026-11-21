@@ -3,6 +3,9 @@ source: tests/rules.rs
 expression: "concise(\"fan-out\")"
 ---
 hud.gd: warning[fan-out] depends on 3 project files, more than the max of 2
+    hud.gd:2 -> score.gd (preload)
+    hud.gd:3 -> clock.gd (preload)
+    hud.gd:4 -> lives.gd (preload)
 
 Checked 6 files (6 gd) in [TIME]
 Found 1 warning

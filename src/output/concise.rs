@@ -1,6 +1,6 @@
 //! `concise`: one line per violation, its related lines indented below. A
 //! tangle shows one shortest cycle through `path` and counts the rest. A
-//! threshold violation shows only its first line.
+//! threshold violation shows its first few related lines and counts the rest.
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt;
 
@@ -16,6 +16,7 @@ pub(super) fn write(out: &mut impl fmt::Write, violations: &[Violation]) -> fmt:
             continue;
         }
         if violation.value.is_some() {
+            threshold(out, violation)?;
             continue;
         }
         for related in &violation.related {
@@ -83,6 +84,27 @@ fn tangle(out: &mut impl fmt::Write, violation: &Violation) -> fmt::Result {
     writeln!(out, "    {}", paint(DIM, more))
 }
 
+/// The most related lines `concise` prints for a threshold violation, such
+/// as the files a `fan-in` counts. A hub file can have hundreds.
+const THRESHOLD_EXAMPLES: usize = 3;
+
+/// The first [`THRESHOLD_EXAMPLES`] related lines, then a line counting the
+/// files left out.
+fn threshold(out: &mut impl fmt::Write, violation: &Violation) -> fmt::Result {
+    for related in violation.related.iter().take(THRESHOLD_EXAMPLES) {
+        related_line(out, related)?;
+    }
+    let more = violation.related.len().saturating_sub(THRESHOLD_EXAMPLES);
+    if more == 0 {
+        return Ok(());
+    }
+    let more = format!(
+        "... {more} more {}, see --format full",
+        plural(more, "file", "files")
+    );
+    writeln!(out, "    {}", paint(DIM, more))
+}
+
 const fn plural<'a>(count: usize, one: &'a str, many: &'a str) -> &'a str {
     if count == 1 { one } else { many }
 }
@@ -123,6 +145,54 @@ fn trace_back<'a>(start: &'a str, last: &'a str, parent: &BTreeMap<&str, &'a str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A threshold violation whose related entries come from `users`.
+    fn threshold_violation(users: &[&str]) -> Violation {
+        let related = users.iter().map(|user| Related {
+            path: (*user).to_string(),
+            line: 2,
+            to: Some("score.gd".to_string()),
+            note: "preload".to_string(),
+        });
+        Violation {
+            rule: "fan-in",
+            path: "score.gd".to_string(),
+            message: "depends".to_string(),
+            value: Some(users.len()),
+            related: related.collect(),
+            ..Violation::default()
+        }
+    }
+
+    fn concise(violation: &Violation) -> String {
+        let mut out = String::new();
+        write(&mut out, std::slice::from_ref(violation)).unwrap();
+        anstream::adapter::strip_str(&out).to_string()
+    }
+
+    #[test]
+    fn a_threshold_violation_shows_three_files_and_counts_the_rest() {
+        let text = concise(&threshold_violation(&[
+            "a.gd", "b.gd", "c.gd", "d.gd", "e.gd",
+        ]));
+        let lines: Vec<&str> = text.lines().skip(1).collect();
+        assert_eq!(
+            lines,
+            [
+                "    a.gd:2 -> score.gd (preload)",
+                "    b.gd:2 -> score.gd (preload)",
+                "    c.gd:2 -> score.gd (preload)",
+                "    ... 2 more files, see --format full",
+            ]
+        );
+        let one_more = concise(&threshold_violation(&["a.gd", "b.gd", "c.gd", "d.gd"]));
+        assert!(
+            one_more.ends_with("... 1 more file, see --format full\n"),
+            "{one_more}"
+        );
+        let all = concise(&threshold_violation(&["a.gd", "b.gd", "c.gd"]));
+        assert!(!all.contains("more"), "{all}");
+    }
 
     #[test]
     fn shortest_cycle_takes_the_shortest_then_the_first_in_sort_order() {
