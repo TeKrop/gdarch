@@ -1,0 +1,14 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - rule
+    - no-such-rule
+---
+success: false
+exit_code: 2
+----- stdout -----
+
+----- stderr -----
+error: no built-in rule is called `no-such-rule`, `gdarch rule` lists them

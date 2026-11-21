@@ -12,6 +12,7 @@ use rayon::prelude::*;
 
 mod config;
 mod discover;
+mod docs;
 mod engine;
 mod graph;
 mod model;
@@ -352,15 +353,13 @@ pub fn init_config(root: &Path) -> Result<(), Error> {
     config::init(&discover::find_root(root, &[])?)
 }
 
-/// The rule list with no `id`, or one rule's page.
+/// With no `id`, one line per built-in rule with its family, presets and
+/// level with no config. With an `id`, that rule's Markdown page, the one the
+/// docs site holds. Reads no project and no config.
 ///
 /// # Errors
 ///
-/// When `id` names no built-in rule.
-#[expect(
-    clippy::missing_const_for_fn,
-    reason = "a stub until it does I/O, and dropping const later would break callers"
-)]
-pub fn rule_docs(_id: Option<&str>) -> Result<String, Error> {
-    Ok(String::new())
+/// [`Error::UnknownRule`] when `id` names no built-in rule.
+pub fn rule_docs(id: Option<&str>) -> Result<String, Error> {
+    docs::rule_docs(id)
 }

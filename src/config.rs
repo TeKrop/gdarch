@@ -17,7 +17,7 @@ use crate::model::{Error, Level, Position, Warning};
 
 const FILE_NAME: &str = "gdarch.toml";
 
-const STARTER: &str = "\
+pub(crate) const STARTER: &str = "\
 # The gdarch config. Every key is listed at https://tekrop.github.io/gdarch/config.html
 preset = \"recommended\"
 ";
@@ -65,10 +65,10 @@ pub(crate) enum Preset {
 }
 
 impl Preset {
-    const ALL: [Self; 2] = [Self::Recommended, Self::Strict];
+    pub(crate) const ALL: [Self; 2] = [Self::Recommended, Self::Strict];
 
     /// The name `gdarch.toml` writes in `preset`.
-    const fn name(self) -> &'static str {
+    pub(crate) const fn name(self) -> &'static str {
         match self {
             Self::Recommended => "recommended",
             Self::Strict => "strict",
@@ -524,6 +524,12 @@ mod schema {
     }
 }
 
+/// The schema of `gdarch.toml`, before the docs tests add each built-in's settings.
+#[cfg(test)]
+pub(crate) fn schema() -> schemars::Schema {
+    schemars::schema_for!(Raw)
+}
+
 /// The config in `text`, as if read from `gdarch.toml` in the current directory.
 #[cfg(test)]
 pub(crate) fn from_text(text: &str) -> Result<Config, Error> {
@@ -550,20 +556,6 @@ mod tests {
         for bad in ["", "9Video", "Audio Stream", "Outer.Inner"] {
             let text = format!("extension_classes = [{bad:?}]");
             assert!(from_text(&text).is_err(), "{bad:?} passed");
-        }
-    }
-
-    #[test]
-    fn the_committed_schema_matches_the_config_types() {
-        let schema = serde_json::to_string_pretty(&schemars::schema_for!(Raw)).unwrap();
-        let schema = format!("{schema}\n");
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/schema/config-v1.json");
-        if std::env::var_os("GDARCH_UPDATE_DOCS").is_some() {
-            std::fs::create_dir_all(Path::new(path).parent().unwrap()).unwrap();
-            std::fs::write(path, schema).unwrap();
-        } else {
-            let committed = std::fs::read_to_string(path).unwrap_or_default();
-            assert_eq!(committed, schema, "run `just generate` to rewrite {path}");
         }
     }
 }

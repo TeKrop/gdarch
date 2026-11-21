@@ -332,3 +332,30 @@ fn check_format_json_drops_unresolved_items_in_external_files() {
     // path is the file holding the reference, so app/b.gd's preload into addons/ counts.
     assert_check_snapshot!(check_json(&["tests/fixtures/external"]));
 }
+
+#[test]
+fn rule_lists_every_built_in_rule() {
+    assert_cmd_snapshot!(gdarch().arg("rule"));
+}
+
+#[test]
+fn rule_with_an_id_prints_the_rule_page() {
+    assert_cmd_snapshot!(gdarch().args(["rule", "dependency-cycle"]));
+}
+
+#[test]
+fn rule_exits_2_on_an_unknown_id() {
+    assert_cmd_snapshot!(gdarch().args(["rule", "no-such-rule"]));
+}
+
+#[test]
+fn rule_needs_no_project() {
+    // The temp dir holds no project.godot, so `check` would exit 2 there.
+    let output = gdarch()
+        .current_dir(std::env::temp_dir())
+        .arg("rule")
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    assert!(!output.stdout.is_empty(), "{output:?}");
+}

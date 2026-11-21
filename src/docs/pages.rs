@@ -1,0 +1,277 @@
+//! The generated pages besides the rule pages, and the drift tests that
+//! compare every generated page and the config schema with the committed files.
+#![expect(
+    clippy::disallowed_methods,
+    reason = "the drift tests read and write the committed docs"
+)]
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use serde_json::{Value, json};
+
+use super::*;
+
+/// Compares `text` with the committed file at `path`, relative to the
+/// crate root, or writes `text` there when `GDARCH_UPDATE_DOCS` is set.
+fn assert_generated(path: &str, text: &str) {
+    let full = Path::new(env!("CARGO_MANIFEST_DIR")).join(path);
+    if std::env::var_os("GDARCH_UPDATE_DOCS").is_some() {
+        std::fs::create_dir_all(full.parent().unwrap()).unwrap();
+        std::fs::write(&full, text).unwrap();
+    } else {
+        let committed = std::fs::read_to_string(&full).unwrap_or_default();
+        assert_eq!(committed, text, "run `just generate` to rewrite {path}");
+    }
+}
+
+/// The hand pages, then the generated ones with one entry per rule page.
+fn summary(builtins: &[Registered]) -> String {
+    let mut summary = "# Summary\n\n[Introduction](introduction.md)\n[How gdarch works](how-it-works.md)\n\n- [Rules](rules/index.md)\n".to_string();
+    for builtin in builtins {
+        let id = builtin.meta.id;
+        let _ = writeln!(summary, "  - [{id}](rules/{id}.md)");
+    }
+    summary.push_str("- [Presets](presets.md)\n- [Sources](sources.md)\n- [Configuration](config.md)\n- [Command line](cli.md)\n");
+    summary
+}
+
+/// The rules index: every rule with its family, presets and level with no config.
+fn rules_index(builtins: &[Registered]) -> String {
+    let mut page = "# Rules\n\nEvery built-in rule, with its family, the presets it's in and its level with no config. `gdarch rule` prints the same list, and `gdarch rule <id>` a rule's page.\n\n| Rule | Family | Presets | Default level |\n|---|---|---|---|\n".to_string();
+    for builtin in builtins {
+        let meta = &builtin.meta;
+        let presets: Vec<String> = meta
+            .presets
+            .iter()
+            .map(|&(preset, level)| format!("`{}` ({})", preset.name(), level.name()))
+            .collect();
+        let _ = writeln!(
+            page,
+            "| [`{id}`]({id}.md) | {} | {} | {} |",
+            meta.family.name(),
+            or_none(presets.join(", ")),
+            default_level(meta),
+            id = meta.id,
+        );
+    }
+    page
+}
+
+/// Each built-in preset with the rules it holds, at their levels.
+fn presets_page(builtins: &[Registered]) -> String {
+    let mut page = "# Presets\n\n`preset` in `gdarch.toml` picks one, and gdarch runs `recommended` when it's unset. `recommended` holds the rules with a verified source and few false positives. `strict` adds the rules with loose sources or thresholds nobody published, at `warn`.\n".to_string();
+    for preset in Preset::ALL {
+        let _ = write!(
+            page,
+            "\n## `{}`\n\n| Rule | Level |\n|---|---|\n",
+            preset.name()
+        );
+        let rules = builtins
+            .iter()
+            .filter_map(|builtin| row_in(builtin, preset));
+        for (id, level) in rules {
+            let _ = writeln!(page, "| [`{id}`](rules/{id}.md) | {level} |");
+        }
+    }
+    page
+}
+
+/// The rule's ID and its level in `preset`, or `None` when the preset leaves it out.
+fn row_in(builtin: &Registered, preset: Preset) -> Option<(&'static str, &'static str)> {
+    let level = builtin.meta.level_in(preset)?;
+    Some((builtin.meta.id, level.name()))
+}
+
+/// Every source, by title, with the rules that cite it.
+fn sources_page(builtins: &[Registered]) -> String {
+    let mut cited: BTreeMap<&str, (&Source, Vec<&str>)> = BTreeMap::new();
+    for builtin in builtins {
+        for source in builtin.meta.sources {
+            let entry = cited.entry(source.title).or_insert((source, Vec::new()));
+            entry.1.push(builtin.meta.id);
+        }
+    }
+    let mut page = "# Sources\n\nEvery published reference a built-in rule rests on, with the rules that cite it.\n".to_string();
+    for (title, (source, ids)) in cited {
+        let rules: Vec<String> = ids
+            .iter()
+            .map(|id| format!("[`{id}`](rules/{id}.md)"))
+            .collect();
+        let _ = write!(
+            page,
+            "\n## {title}\n\n<{}>\n\n> {}\n\n{}. Cited by {}.\n",
+            source.url,
+            source.quote,
+            source.strength.name(),
+            rules.join(", ")
+        );
+    }
+    page
+}
+
+/// The config schema with one `[rules]` property per built-in. Other IDs
+/// still match `additionalProperties`, for project rules.
+fn config_schema(builtins: &[Registered]) -> Value {
+    let mut schema = serde_json::to_value(crate::config::schema()).unwrap();
+    let mut properties = serde_json::Map::new();
+    for builtin in builtins {
+        let mut settings = serde_json::to_value((builtin.settings_schema)()).unwrap();
+        if let Some(Value::Object(defs)) = settings.get_mut("$defs").map(Value::take) {
+            schema["$defs"].as_object_mut().unwrap().extend(defs);
+        }
+        properties.insert(
+            builtin.meta.id.to_string(),
+            rule_entry_schema(builtin, &settings),
+        );
+    }
+    schema["properties"]["rules"]["properties"] = Value::Object(properties);
+    schema
+}
+
+/// A built-in's `[rules]` entry: a level, or a table of `level` and the
+/// settings in `settings`, the schema of the rule's struct.
+fn rule_entry_schema(builtin: &Registered, settings: &Value) -> Value {
+    let mut properties = settings["properties"]
+        .as_object()
+        .cloned()
+        .unwrap_or_default();
+    let mut names: Vec<&str> = builtin
+        .meta
+        .settings
+        .iter()
+        .map(|setting| setting.name)
+        .collect();
+    names.sort_unstable();
+    let fields: Vec<&str> = properties.keys().map(String::as_str).collect();
+    assert_eq!(
+        fields, names,
+        "{}: META.settings must name every field",
+        builtin.meta.id
+    );
+    // shortcut: no `exclude` yet, so editors flag one until per-rule exclude (#65) adds it here.
+    properties.insert("level".to_string(), json!({ "$ref": "#/$defs/RuleLevel" }));
+    let summary = prose(builtin.docs)
+        .split("\n\n")
+        .next()
+        .unwrap_or_default()
+        .replace('\n', " ");
+    json!({
+        "description": summary.trim(),
+        "anyOf": [
+            { "$ref": "#/$defs/RuleLevel" },
+            { "type": "object", "properties": properties, "additionalProperties": false },
+        ],
+    })
+}
+
+/// The configuration reference: each top-level key, then each type, from
+/// the doc comments `schema` carries.
+fn config_page(schema: &Value) -> String {
+    let mut page = "# Configuration\n\ngdarch reads `gdarch.toml` next to `project.godot`, and `--config` names another file. `gdarch init` writes a starter file whose first line links to this page. `schema/config-v1.json` describes the same keys for editors.\n".to_string();
+    for (key, property) in schema["properties"].as_object().unwrap() {
+        let _ = write!(
+            page,
+            "\n## `{key}`\n\n{}\n",
+            string_in(&property["description"])
+        );
+        if let Some(default) = property.get("default") {
+            let _ = write!(page, "\nDefault: `{default}`.\n");
+        }
+        if let Some(Value::Object(rules)) = property.get("properties") {
+            let ids: Vec<String> = rules
+                .keys()
+                .map(|id| format!("[`{id}`](rules/{id}.md)"))
+                .collect();
+            let _ = write!(page, "\nBuilt-in rule IDs: {}.\n", ids.join(", "));
+        }
+    }
+    page.push_str("\n## Types\n");
+    for (name, definition) in schema["$defs"].as_object().unwrap() {
+        let _ = write!(
+            page,
+            "\n### `{name}`\n\n{}\n",
+            string_in(&definition["description"])
+        );
+        if let Some(Value::Array(values)) = definition.get("enum") {
+            let values: Vec<String> = values
+                .iter()
+                .map(|value| format!("`{}`", string_in(value)))
+                .collect();
+            let _ = write!(page, "\nValues: {}.\n", values.join(", "));
+        }
+    }
+    page
+}
+
+/// The string in `value`, or nothing when it holds none.
+fn string_in(value: &Value) -> &str {
+    value.as_str().unwrap_or_default()
+}
+
+#[test]
+fn the_committed_rule_pages_match_the_rules() {
+    let builtins = builtins();
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/src/rules");
+    let mut pages = vec![("index.md".to_string(), rules_index(&builtins))];
+    pages.extend(
+        builtins
+            .iter()
+            .map(|builtin| (format!("{}.md", builtin.meta.id), rule_page(builtin))),
+    );
+    for (name, page) in &pages {
+        assert_generated(&format!("docs/src/rules/{name}"), page);
+    }
+    // A page no rule renders anymore is stale.
+    let entries = std::fs::read_dir(&dir).unwrap();
+    for entry in entries {
+        let name = entry.unwrap().file_name().to_string_lossy().into_owned();
+        if pages.iter().any(|(page, _)| *page == name) {
+            continue;
+        }
+        if std::env::var_os("GDARCH_UPDATE_DOCS").is_some() {
+            std::fs::remove_file(dir.join(&name)).unwrap();
+        } else {
+            panic!("docs/src/rules/{name} is no rule's page, run `just generate`");
+        }
+    }
+}
+
+#[test]
+fn the_committed_site_pages_match_the_code() {
+    let builtins = builtins();
+    assert_generated("docs/src/SUMMARY.md", &summary(&builtins));
+    assert_generated("docs/src/presets.md", &presets_page(&builtins));
+    assert_generated("docs/src/sources.md", &sources_page(&builtins));
+}
+
+#[test]
+fn the_committed_config_schema_and_reference_match_the_config_types() {
+    let schema = config_schema(&builtins());
+    // Back in a `Schema`, the keywords print in schemars' order again.
+    let ordered = schemars::Schema::try_from(schema.clone()).unwrap();
+    let text = format!("{}\n", serde_json::to_string_pretty(&ordered).unwrap());
+    assert_generated("schema/config-v1.json", &text);
+    assert_generated("docs/src/config.md", &config_page(&schema));
+}
+
+#[test]
+fn each_quoted_fixture_file_matches_the_file_on_disk() {
+    for builtin in builtins() {
+        for file in builtin.meta.fixture {
+            let path = format!("tests/fixtures/{}/{}", builtin.meta.id, file.path);
+            let on_disk =
+                std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(&path));
+            assert_eq!(on_disk.ok().as_deref(), Some(file.text), "{path}");
+        }
+    }
+}
+
+#[test]
+fn the_starter_config_links_to_the_generated_config_page() {
+    let url = "https://tekrop.github.io/gdarch/config.html";
+    assert!(
+        crate::config::STARTER.contains(url),
+        "docs/src/config.md becomes {url}"
+    );
+}

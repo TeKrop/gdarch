@@ -802,11 +802,12 @@ One Cargo package with two crates: a library (`src/lib.rs`) that does all the wo
 | `engine` | the class, singleton and virtual method names embedded from `extension_api.json` (4.4) |
 | `config` | `gdarch.toml`, the preset name and custom preset tables, config errors and warnings, writing `init`'s file |
 | `rules` | the `Rule` trait, `declare_rule!`, the registry, which merges preset levels and settings, one file per built-in, `forbid.rs` |
+| `docs` | the docs generator: the rule list and rule pages `gdarch rule` prints, and, in tests, the other generated pages and the config schema |
 | `suppress` | inline allows and per-rule `exclude` |
 | `baseline` | reading, matching and writing the baseline |
 | `output` | the `Format` enum and one module per format |
 
-- Every module imports only `model`, except `rules`, which also imports `config` for rule settings, `graph` and `rules`, which also import `engine`, and `scene` and `project`, which also import `text`, the parser for the text format that `.tscn`, `.tres` and `project.godot` share. Stages never import each other. `lib.rs` passes each stage's output to the next.
+- Every module imports only `model`, except `rules`, which also imports `config` for rule settings, `docs`, which also imports `config` and `rules` to render their metadata, `graph` and `rules`, which also import `engine`, and `scene` and `project`, which also import `text`, the parser for the text format that `.tscn`, `.tres` and `project.godot` share. Stages never import each other. `lib.rs` passes each stage's output to the next.
 - The library's `pub` interface is four functions: `check`, `update_baseline`, `init_config` and `rule_docs`, plus the types they take and return. `main.rs` and the integration tests in `tests/` call the same four.
 - `update_baseline(root, config, update: BaselineUpdate) -> Result<BaselineChange, Error>`. `BaselineUpdate` is `Rewrite` or `Add`, and is `#[non_exhaustive]`, because `max-fn-params-bools = 0` bans `bool` parameters.
 - The library returns one hand-written `Error` enum: a config error with file and position, an I/O error, and a path error for a command-line path that locates no single project (missing, outside any project, or in a second project). It lives in `model`, so a stage that fails imports only `model`. `main.rs` maps it to exit 2, and an outcome with an `error`-level violation or a stale entry to exit 1. No `anyhow`, no `thiserror`.
@@ -824,7 +825,7 @@ pub(crate) trait Rule {
 - The trait holds only what built-ins and project rules share. Docs metadata (family, presets with level, thresholds with defaults, sources, version added) is a `META` constant on each built-in, read only by the registry and the docs generator.
 - Rules are held as `Vec<Box<dyn Rule>>`. The registry is a hand-written function in `src/rules/mod.rs`. Each rule struct owns its settings struct, built from config when the registry builds the list.
 - Every rule receives the whole analyzed `&Project` and reads what it needs. Rules filter nothing. The engine applies the order in [8.4](#84-order) afterwards.
-- `declare_rule!` is a `macro_rules!` macro of about 20 lines. It wraps a built-in's struct and `META`, keeps the `///` doc comment on the struct, copies it into `const DOCS: &str` (Rust drops doc comments at compile time), and adds a `const` assert so a built-in with no source fails to compile. `impl Rule` sits outside the macro.
+- `declare_rule!` is a `macro_rules!` macro of about 35 lines. It wraps a built-in's struct and implements the `Builtin` trait with its `META`, keeps the `///` doc comment on the struct, copies it into `const DOCS: &str` (Rust drops doc comments at compile time), and adds a `const` assert so a built-in with no source fails to compile. `impl Rule` sits outside the macro.
 - Built-ins live flat in `src/rules/<id>.rs`, with dashes changed to underscores. There are no family folders.
 - A rule joins a preset through the `presets` field in its `META`. Preset contents are collected from the metas.
 
@@ -1113,6 +1114,7 @@ A rule page shows the doc-comment prose, at least one flagged and one clean exam
 ### 15.3 Generation and versions
 
 - Generated files are committed, and `cargo test` is the drift check (14). No `xtask` binary.
+- `SUMMARY.md` is generated too, so a new rule needs no hand edit. A new hand page goes in the list in `src/docs/pages.rs`.
 - There are no versioned docs. The site shows the latest release, and the footer names its version.
 - Each schema file has its version in its name and stays in the repo, so old schema URLs keep working when a deploy replaces the site.
 

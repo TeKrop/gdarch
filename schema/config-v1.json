@@ -36,6 +36,25 @@
     "rules": {
       "description": "Rule entries keyed by rule ID.",
       "type": "object",
+      "properties": {
+        "dependency-cycle": {
+          "description": "Flags each tangle: two or more project files that all reach each other through dependencies. Cut one dependency on every cycle to fix it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
       "additionalProperties": {
         "$ref": "#/$defs/RuleEntry"
       },
