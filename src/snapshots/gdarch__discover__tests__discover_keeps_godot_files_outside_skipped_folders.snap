@@ -3,6 +3,7 @@ source: src/discover.rs
 expression: paths
 ---
 [
+    "actor.gd",
     "level.tscn",
     "player.gd",
     "player.gd.uid",

@@ -61,7 +61,13 @@ fn declarations(
     out: &mut Vec<Declaration>,
 ) {
     for member in members {
-        let Some(name) = member.name() else { continue };
+        let Some(name) = member.name() else {
+            let values = unnamed_enum_values(&member).into_iter();
+            out.extend(
+                values.map(|value| declaration(tree, DeclarationKind::Const, &value, class)),
+            );
+            continue;
+        };
         let kind = match &member {
             Member::Var(var) if var.is_static() => DeclarationKind::StaticVar,
             Member::Var(_) if member.annotations().any(|a| is_export(&a)) => {
@@ -89,6 +95,26 @@ fn declarations(
     }
 }
 
+/// The values of `member` when it is an unnamed `enum { A, B }`, which
+/// declares them as constants of its class.
+fn unnamed_enum_values(member: &Member) -> Vec<SyntaxToken> {
+    match member {
+        Member::Enum(enumeration) if enumeration.name().is_none() => enumeration
+            .values()
+            .filter_map(|value| value.name())
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// The names `member` declares in its class: its own, or an unnamed enum's
+/// values.
+fn member_names(member: &Member) -> Vec<SyntaxToken> {
+    member
+        .name()
+        .map_or_else(|| unnamed_enum_values(member), |name| vec![name])
+}
+
 fn is_export(annotation: &ast::Annotation) -> bool {
     annotation
         .name()
@@ -100,25 +126,43 @@ fn is_export(annotation: &ast::Annotation) -> bool {
 fn references(tree: &SyntaxTree, out: &mut Vec<Reference>) {
     // One set of declared names per enclosing class or function.
     let mut scopes: Vec<HashSet<String>> = Vec::new();
+    // The names of the enclosing inner classes, outermost first.
+    let mut classes: Vec<String> = Vec::new();
     for event in tree.root().preorder() {
         let node = match event {
             WalkEvent::Enter(node) => node,
-            WalkEvent::Leave(node) if is_scope(&node) => {
-                scopes.pop();
+            WalkEvent::Leave(node) => {
+                leave(&node, &mut scopes, &mut classes);
                 continue;
             }
-            WalkEvent::Leave(_) => continue,
         };
         if is_scope(&node) {
             scopes.push(scope_names(&node));
+        }
+        if let Some(class) = ast::Class::cast(node.clone()) {
+            let name = class
+                .name()
+                .map_or_else(String::new, |name| name.text().to_string());
+            classes.push(name);
         }
         if let Some((mechanism, target, token)) = reference(&node, &scopes) {
             out.push(Reference {
                 mechanism,
                 target,
                 line: line(tree, &token),
+                class: (!classes.is_empty()).then(|| classes.join(".")),
             });
         }
+    }
+}
+
+/// Pops the scope or the inner class that `node` opened, if any.
+fn leave(node: &SyntaxNode, scopes: &mut Vec<HashSet<String>>, classes: &mut Vec<String>) {
+    if is_scope(node) {
+        scopes.pop();
+    }
+    if node.kind() == SyntaxKind::CLASS {
+        classes.pop();
     }
 }
 
@@ -138,7 +182,8 @@ fn reference(
         // A called name is a function: GDScript never calls a class.
         let called = node.parent().is_some_and(|p| p.kind() == SyntaxKind::CALL)
             && node.prev_sibling().is_none();
-        return (!called && !shadowed(scopes, name.text())).then(|| value_reference(name));
+        let kept = !called && !is_lua_key(node) && !shadowed(scopes, name.text());
+        return kept.then(|| value_reference(name));
     }
     if let Some(preload) = ast::PreloadExpr::cast(node.clone()) {
         let (path, token) = preload.path().as_ref().and_then(string_literal)?;
@@ -148,14 +193,36 @@ fn reference(
 }
 
 fn extends_reference(extends: &ast::Extends) -> Option<(Mechanism, Target, SyntaxToken)> {
+    let names: Vec<SyntaxToken> = extends.names().collect();
+    let class = names
+        .iter()
+        .map(SyntaxToken::text)
+        .collect::<Vec<_>>()
+        .join(".");
     if let Some(path) = extends.path() {
         let value = gdsyntax::literal::string_value(path.text())?;
-        return Some((Mechanism::Extends, Target::Path(value), path));
+        let target = if class.is_empty() {
+            Target::Path(value)
+        } else {
+            Target::PathClass { path: value, class }
+        };
+        return Some((Mechanism::Extends, target, path));
     }
-    extends.names().next().map(|name| {
-        let class = Target::Class(name.text().to_string());
-        (Mechanism::Extends, class, name)
-    })
+    Some((
+        Mechanism::Extends,
+        Target::Class(class),
+        names.first()?.clone(),
+    ))
+}
+
+/// Whether `node` is the key of a Lua-style dictionary entry, `{key = 1}`,
+/// which names no value.
+fn is_lua_key(node: &SyntaxNode) -> bool {
+    let lua_entry = node
+        .parent()
+        .and_then(ast::DictEntry::cast)
+        .is_some_and(|entry| entry.is_lua_style());
+    lua_entry && node.prev_sibling().is_none()
 }
 
 fn class_reference(name: SyntaxToken) -> (Mechanism, Target, SyntaxToken) {
@@ -205,19 +272,28 @@ fn string_literal(expr: &ast::Expr) -> Option<(String, SyntaxToken)> {
 }
 
 fn is_scope(node: &SyntaxNode) -> bool {
-    use SyntaxKind::{CLASS_BODY, FUNC, LAMBDA, SOURCE_FILE};
-    matches!(node.kind(), SOURCE_FILE | CLASS_BODY | FUNC | LAMBDA)
+    use SyntaxKind::{CLASS_BODY, ENUM, FUNC, GETTER, LAMBDA, SETTER, SOURCE_FILE};
+    matches!(
+        node.kind(),
+        SOURCE_FILE | CLASS_BODY | ENUM | FUNC | LAMBDA | SETTER | GETTER
+    )
 }
 
-/// The names a file, class body or function declares, which hide project
-/// classes inside it.
+/// The names a file, class body, enum or function declares, which hide
+/// project classes inside it. A named enum's values are bare names only in
+/// its own value expressions.
 // shortcut: a function's locals hide a name in the whole function, not only
 // after their declaration. Upgrade if a false negative shows up in a corpus.
 fn scope_names(node: &SyntaxNode) -> HashSet<String> {
     let tokens: Vec<SyntaxToken> = if let Some(file) = ast::SourceFile::cast(node.clone()) {
-        file.members().filter_map(|m| m.name()).collect()
+        file.members().flat_map(|m| member_names(&m)).collect()
     } else if let Some(body) = ast::ClassBody::cast(node.clone()) {
-        body.members().filter_map(|m| m.name()).collect()
+        body.members().flat_map(|m| member_names(&m)).collect()
+    } else if let Some(enumeration) = ast::Enum::cast(node.clone()) {
+        enumeration
+            .values()
+            .filter_map(|value| value.name())
+            .collect()
     } else {
         node.descendants().filter_map(local_name).collect()
     };
@@ -284,6 +360,87 @@ mod tests {
                 "Load Expression",
             ]
         );
+    }
+
+    #[test]
+    fn extract_records_the_inner_class_each_reference_sits_in() {
+        let source =
+            b"extends Outer.Base\nclass A extends B:\n\tclass C:\n\t\tvar x: D\n\tvar y = e\n";
+        let facts = extract("a.gd", source);
+        let found: Vec<_> = facts
+            .references
+            .iter()
+            .map(|r| format!("{:?} {:?}", r.target, r.class))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                r#"Class("Outer.Base") None"#,
+                r#"Class("B") Some("A")"#,
+                r#"Class("D") Some("A.C")"#,
+                r#"Value("e") Some("A")"#,
+            ]
+        );
+    }
+
+    #[test]
+    fn extract_declares_the_values_of_an_unnamed_enum_and_skips_lua_keys() {
+        let source =
+            b"enum { A, B }\nclass In:\n\tenum { C }\nvar d = {k = A, j = C}\nvar e = {B: v}\n";
+        let facts = extract("a.gd", source);
+        let declared: Vec<_> = facts
+            .declarations
+            .iter()
+            .map(|d| format!("{:?} {} {:?}", d.kind, d.name, d.class))
+            .collect();
+        assert_eq!(
+            declared,
+            [
+                "Const A None",
+                "Const B None",
+                "Class In None",
+                r#"Const C Some("In")"#,
+                "Var d None",
+                "Var e None",
+            ]
+        );
+        // `C` belongs to `In`, `v` to no one, and `k` and `j` are keys.
+        let values: Vec<_> = facts
+            .references
+            .iter()
+            .map(|r| format!("{:?}", r.target))
+            .collect();
+        assert_eq!(values, [r#"Value("C")"#, r#"Value("v")"#]);
+    }
+
+    #[test]
+    fn extract_hides_a_setter_parameter_and_keeps_a_dotted_path_extends() {
+        let source =
+            b"extends \"res://lib.gd\".Inner.Deep\nvar hp: int:\n\tset(value):\n\t\thp = value\n";
+        let facts = extract("a.gd", source);
+        let targets: Vec<_> = facts
+            .references
+            .iter()
+            .map(|r| format!("{:?}", r.target))
+            .collect();
+        assert_eq!(
+            targets,
+            [
+                r#"PathClass { path: "res://lib.gd", class: "Inner.Deep" }"#,
+                r#"Class("int")"#,
+            ]
+        );
+    }
+
+    #[test]
+    fn extract_hides_a_named_enum_value_inside_its_enum() {
+        let facts = extract("a.gd", b"enum Flags { A = 1, B = A * 2 }\nvar c = A\n");
+        let targets: Vec<_> = facts
+            .references
+            .iter()
+            .map(|r| format!("{:?}", r.target))
+            .collect();
+        assert_eq!(targets, [r#"Value("A")"#], "only the use outside the enum");
     }
 
     #[test]

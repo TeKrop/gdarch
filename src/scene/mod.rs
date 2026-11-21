@@ -117,6 +117,7 @@ impl Extractor {
                 mechanism: Mechanism::Instances,
                 target: Target::Path(path),
                 line: section.line,
+                class: None,
             });
         }
         let at = node_path(parent.as_deref(), &name);
@@ -247,6 +248,7 @@ fn use_reference(facts: &SceneFacts, used: Use) -> Reference {
         mechanism: used.mechanism,
         target,
         line: used.line,
+        class: None,
     }
 }
 

@@ -240,6 +240,7 @@ classDiagram
         mechanism
         target
         line
+        enclosing class
     }
     class kind["Declaration kind"] {
         <<enumeration>>
@@ -320,6 +321,9 @@ Something the script defines.
 | public | True when the name has no leading `_` |
 | enclosing class | The inner class it sits in, written `Outer.Inner`, or none at file level |
 
+Each value of an unnamed `enum { A, B }` is a constant of its class, so it is a
+constant declaration.
+
 ### Reference
 
 A place where the script uses another file, recorded exactly as the script
@@ -329,26 +333,29 @@ exists. Resolution turns references into dependencies later.
 | Field | Meaning |
 |---|---|
 | mechanism | How the script uses the target, see below |
-| target | A path as written (`res://`, `uid://` or relative), a name in type position, a name used as a value, a `load()` argument that isn't a literal, or a scene's `ext_resource` entry with its `uid` and `path` |
+| target | A path as written (`res://`, `uid://` or relative), an inner class of a script by path (`extends "x.gd".Inner`), a name in type position, a name used as a value, a `load()` argument that isn't a literal, or a scene's `ext_resource` entry with its `uid` and `path` |
 | line | Where the use appears |
+| enclosing class | The inner class it sits in, written `Outer.Inner`, or none at file level. An inner class's own `extends` sits in that class |
 
 | Mechanism | What the script writes |
 |---|---|
 | `extends` | `extends Board` or `extends "res://game/board.gd"` |
-| `class-ref` | A class name used as a type or a value, as in `var pile: Pile`, `x is Pile` or `Pile.new()` |
+| `class-ref` | A name used as a type or a value that isn't called, as in `var pile: Pile`, `x is Pile`, `Pile.new()` or `position` |
 | `preload` | `preload("...")` with a literal path |
 | `load` | `load("...")`, with a literal path or any other argument |
 
 A name is in type position after `extends`, in a type hint, and after `is` or
-`as`. Any other name is used as a value, as in `Pile.new()`. Inherited members
-and global constants, like `position` or `PI`, look the same as a value, so a
-value that names no class or autoload never counts as unresolved. One that
-names an autoload whose file is missing counts as a missing path.
+`as`. Any other name is used as a value, as in `Pile.new()` or `position`.
+Each reference records the inner class it sits in, so resolution can walk that
+class's own `extends` chain. One that names an autoload whose file is missing
+counts as a missing path.
 
 Extraction drops names the file itself declares in an enclosing scope (a
-parameter, a local variable, a member, an inner class), because those can't
+parameter, a local variable, a member, an inner class, a value of the enum the
+name sits in), because those can't
 name another file. A called name like `foo()` is a function, never a class, so
-it isn't a reference either.
+it isn't a reference either. Nor is the key of a Lua-style dictionary entry,
+like `k` in `{k = 1}`.
 
 ### Scene facts
 
@@ -406,10 +413,18 @@ Each reference resolves to zero or one dependency:
 - A `resource-ref` to anything but a `.tscn` or `.tres` makes no dependency.
 - A target that isn't a project file resolves to nothing. An engine class like
   `Node` is the common case. gdarch embeds Godot 4.7's class, builtin type,
-  global enum, singleton and virtual method names, and `just engine-names`
-  regenerates them from a Godot binary.
-- A reference is **unresolved** when a name in type position is neither an
-  engine name nor a project class, when a `load()` argument isn't a literal,
+  global enum, singleton and virtual method names, each class's parent and
+  members, and the global constants, global enum values and utility functions.
+  `just engine-names` regenerates them from a Godot binary.
+- A name that names no project class, autoload, engine class, singleton or
+  global name goes up the `extends` chain: through project scripts, then
+  through engine classes. A class with no `extends` inherits `RefCounted`. In
+  type position, an ancestor's inner class, enum or constant resolves the name.
+  As a value, like `position` or `queue_free`, any member does. A name inside
+  an inner class walks that class's chain first, then each enclosing class's,
+  then the file's. When the walk meets a script that failed to parse, or a base
+  gdarch can't follow, the name isn't counted, since that class may declare it.
+- A reference is **unresolved** when a name resolves to none of the above, when a `load()` argument isn't a literal,
   when a path names a file that isn't on disk, or when an `ExtResource` id has
   no entry. A file on disk that isn't a project file, like `icon.png` or a file
   `exclude` removes, resolves to nothing and isn't counted. An unknown

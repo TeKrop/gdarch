@@ -75,6 +75,9 @@ engine-names godot="godot":
     jq -r '(.classes, .builtin_classes, .global_enums, .native_structures)[].name, "Variant" | select(contains(".") | not)' "$api" | LC_ALL=C sort -u > src/engine/classes.txt
     jq -r '.singletons[].name' "$api" | LC_ALL=C sort -u > src/engine/singletons.txt
     jq -r '.classes[].methods[]? | select(.is_virtual) | .name' "$api" | LC_ALL=C sort -u > src/engine/virtual_methods.txt
+    # One line per class: its name, its parent or `-`, then its members in byte order.
+    jq -r '.classes[] | [.name, (.inherits // "-"), ([.methods[]?.name, .properties[]?.name, .signals[]?.name, .constants[]?.name, .enums[]?.name, .enums[]?.values[].name] | unique[])] | join(" ")' "$api" | LC_ALL=C sort > src/engine/members.txt
+    jq -r '.global_constants[].name, .global_enums[].values[].name, .utility_functions[].name' "$api" | LC_ALL=C sort -u > src/engine/globals.txt
 
 # Look for typos in the whole repo.
 typos:

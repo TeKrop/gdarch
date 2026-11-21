@@ -24,7 +24,7 @@ exit_code: 1
     "tscn": 0,
     "tres": 0,
     "unparsed": 1,
-    "unresolved": 1
+    "unresolved": 2
   },
   "violations": [
     {
@@ -80,6 +80,12 @@ exit_code: 1
     }
   ],
   "unresolved": [
+    {
+      "path": "b.gd",
+      "line": 8,
+      "mechanism": "class-ref",
+      "target": "ghost"
+    },
     {
       "path": "missing.gd",
       "line": 3,
