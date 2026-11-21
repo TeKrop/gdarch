@@ -26,7 +26,7 @@ fn assert_generated(path: &str, text: &str) {
 }
 
 /// The hand pages, then the generated ones with one entry per rule page.
-fn summary(builtins: &[Entry]) -> String {
+fn summary(builtins: &[Registered]) -> String {
     let mut summary = "# Summary\n\n[Introduction](introduction.md)\n[How gdarch works](how-it-works.md)\n\n- [Rules](rules/index.md)\n".to_string();
     for builtin in builtins {
         let id = builtin.meta.id;
@@ -37,14 +37,14 @@ fn summary(builtins: &[Entry]) -> String {
 }
 
 /// The rules index: every rule with its family, presets and level with no config.
-fn rules_index(builtins: &[Entry]) -> String {
+fn rules_index(builtins: &[Registered]) -> String {
     let mut page = "# Rules\n\nEvery built-in rule, with its family, the presets it's in and its level with no config. `gdarch rule` prints the same list, and `gdarch rule <id>` a rule's page.\n\n| Rule | Family | Presets | Default level |\n|---|---|---|---|\n".to_string();
     for builtin in builtins {
         let meta = &builtin.meta;
         let presets: Vec<String> = meta
             .presets
             .iter()
-            .map(|&(preset, level)| format!("`{}` ({})", preset.name(), level_word(level)))
+            .map(|&(preset, level)| format!("`{}` ({})", preset.name(), level.name()))
             .collect();
         let _ = writeln!(
             page,
@@ -59,7 +59,7 @@ fn rules_index(builtins: &[Entry]) -> String {
 }
 
 /// Each built-in preset with the rules it holds, at their levels.
-fn presets_page(builtins: &[Entry]) -> String {
+fn presets_page(builtins: &[Registered]) -> String {
     let mut page = "# Presets\n\n`preset` in `gdarch.toml` picks one, and gdarch runs `recommended` when it's unset. `recommended` holds the rules with a verified source and few false positives. `strict` adds the rules with loose sources or thresholds nobody published, at `warn`.\n".to_string();
     for preset in Preset::ALL {
         let _ = write!(
@@ -67,10 +67,9 @@ fn presets_page(builtins: &[Entry]) -> String {
             "\n## `{}`\n\n| Rule | Level |\n|---|---|\n",
             preset.name()
         );
-        let rules = builtins.iter().filter_map(|builtin| {
-            let level = builtin.meta.level_in(preset)?;
-            Some((builtin.meta.id, level_word(level)))
-        });
+        let rules = builtins
+            .iter()
+            .filter_map(|builtin| row_in(builtin, preset));
         for (id, level) in rules {
             let _ = writeln!(page, "| [`{id}`](rules/{id}.md) | {level} |");
         }
@@ -78,8 +77,14 @@ fn presets_page(builtins: &[Entry]) -> String {
     page
 }
 
+/// The rule's ID and its level in `preset`, or `None` when the preset leaves it out.
+fn row_in(builtin: &Registered, preset: Preset) -> Option<(&'static str, &'static str)> {
+    let level = builtin.meta.level_in(preset)?;
+    Some((builtin.meta.id, level.name()))
+}
+
 /// Every source, by title, with the rules that cite it.
-fn sources_page(builtins: &[Entry]) -> String {
+fn sources_page(builtins: &[Registered]) -> String {
     let mut cited: BTreeMap<&str, (&Source, Vec<&str>)> = BTreeMap::new();
     for builtin in builtins {
         for source in builtin.meta.sources {
@@ -107,7 +112,7 @@ fn sources_page(builtins: &[Entry]) -> String {
 
 /// The config schema with one `[rules]` property per built-in. Other IDs
 /// still match `additionalProperties`, for project rules.
-fn config_schema(builtins: &[Entry]) -> Value {
+fn config_schema(builtins: &[Registered]) -> Value {
     let mut schema = serde_json::to_value(crate::config::schema()).unwrap();
     let mut properties = serde_json::Map::new();
     for builtin in builtins {
@@ -126,7 +131,7 @@ fn config_schema(builtins: &[Entry]) -> Value {
 
 /// A built-in's `[rules]` entry: a level, or a table of `level` and the
 /// settings in `settings`, the schema of the rule's struct.
-fn rule_entry_schema(builtin: &Entry, settings: &Value) -> Value {
+fn rule_entry_schema(builtin: &Registered, settings: &Value) -> Value {
     let mut properties = settings["properties"]
         .as_object()
         .cloned()
@@ -144,6 +149,7 @@ fn rule_entry_schema(builtin: &Entry, settings: &Value) -> Value {
         "{}: META.settings must name every field",
         builtin.meta.id
     );
+    // shortcut: no `exclude` yet, so editors flag one until per-rule exclude (#65) adds it here.
     properties.insert("level".to_string(), json!({ "$ref": "#/$defs/RuleLevel" }));
     let summary = prose(builtin.docs)
         .split("\n\n")
@@ -164,7 +170,11 @@ fn rule_entry_schema(builtin: &Entry, settings: &Value) -> Value {
 fn config_page(schema: &Value) -> String {
     let mut page = "# Configuration\n\ngdarch reads `gdarch.toml` next to `project.godot`, and `--config` names another file. `gdarch init` writes a starter file whose first line links to this page. `schema/config-v1.json` describes the same keys for editors.\n".to_string();
     for (key, property) in schema["properties"].as_object().unwrap() {
-        let _ = write!(page, "\n## `{key}`\n\n{}\n", text(&property["description"]));
+        let _ = write!(
+            page,
+            "\n## `{key}`\n\n{}\n",
+            string_in(&property["description"])
+        );
         if let Some(default) = property.get("default") {
             let _ = write!(page, "\nDefault: `{default}`.\n");
         }
@@ -181,12 +191,12 @@ fn config_page(schema: &Value) -> String {
         let _ = write!(
             page,
             "\n### `{name}`\n\n{}\n",
-            text(&definition["description"])
+            string_in(&definition["description"])
         );
         if let Some(Value::Array(values)) = definition.get("enum") {
             let values: Vec<String> = values
                 .iter()
-                .map(|value| format!("`{}`", text(value)))
+                .map(|value| format!("`{}`", string_in(value)))
                 .collect();
             let _ = write!(page, "\nValues: {}.\n", values.join(", "));
         }
@@ -195,7 +205,7 @@ fn config_page(schema: &Value) -> String {
 }
 
 /// The string in `value`, or nothing when it holds none.
-fn text(value: &Value) -> &str {
+fn string_in(value: &Value) -> &str {
     value.as_str().unwrap_or_default()
 }
 

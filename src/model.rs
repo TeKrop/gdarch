@@ -367,6 +367,14 @@ pub(crate) enum Level {
 }
 
 impl Level {
+    /// The word `[rules]` and presets write for the level.
+    pub(crate) const fn name(self) -> &'static str {
+        match self {
+            Self::Error => "error",
+            Self::Warn => "warn",
+        }
+    }
+
     /// The word the text formats print, and the GitHub annotation command.
     pub(crate) const fn label(self) -> &'static str {
         match self {

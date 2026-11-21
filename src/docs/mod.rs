@@ -6,7 +6,7 @@ use std::path::Path;
 
 use crate::config::Preset;
 use crate::model::{Error, Level};
-use crate::rules::{Entry, Meta, Source, builtins};
+use crate::rules::{FixtureFile, Meta, Registered, Source, builtins};
 
 /// The rule list with no `id`, or the page of the built-in rule `id`.
 pub(crate) fn rule_docs(id: Option<&str>) -> Result<String, Error> {
@@ -22,7 +22,7 @@ pub(crate) fn rule_docs(id: Option<&str>) -> Result<String, Error> {
 }
 
 /// One aligned line per rule: its ID, family, presets and level with no config.
-fn rule_list(builtins: &[Entry]) -> String {
+fn rule_list(builtins: &[Registered]) -> String {
     let rows: Vec<[String; 4]> = builtins
         .iter()
         .map(|builtin| {
@@ -68,22 +68,15 @@ fn or_none(text: String) -> String {
     }
 }
 
-/// The level `[rules]` and presets write for `level`.
-const fn level_word(level: Level) -> &'static str {
-    match level {
-        Level::Error => "error",
-        Level::Warn => "warn",
-    }
-}
-
 /// The rule's level with no config, which is its level in `recommended`.
 fn default_level(meta: &Meta) -> &'static str {
-    meta.level_in(Preset::Recommended).map_or("off", level_word)
+    meta.level_in(Preset::Recommended)
+        .map_or("off", Level::name)
 }
 
 /// The Markdown page of one built-in: its prose, fixture, settings, presets,
 /// baseline key and sources.
-fn rule_page(builtin: &Entry) -> String {
+fn rule_page(builtin: &Registered) -> String {
     let meta = &builtin.meta;
     let mut page = format!("# `{}`\n\n{}", meta.id, prose(builtin.docs));
     fixture_section(&mut page, meta);
@@ -115,7 +108,7 @@ fn fixture_section(page: &mut String, meta: &Meta) {
         "\n## Fixture\n\nFrom the fixture project `tests/fixtures/{}/`.\n",
         meta.id
     );
-    for (path, text) in meta.fixture {
+    for FixtureFile { path, text } in meta.fixture {
         let language = if Path::new(path).extension().is_some_and(|ext| ext == "gd") {
             "gdscript"
         } else {
@@ -142,11 +135,16 @@ fn settings_section(page: &mut String, meta: &Meta) {
     }
 }
 
-/// The rule's family, the presets it's in at their levels, and its level with no config.
+/// The rule's family and version, the presets it's in at their levels, and its level with no config.
 fn presets_section(page: &mut String, meta: &Meta) {
-    let _ = write!(page, "\n## Presets\n\nFamily: {}.\n\n", meta.family.name());
+    let _ = write!(
+        page,
+        "\n## Presets\n\nFamily: {}. Added in gdarch {}.\n\n",
+        meta.family.name(),
+        meta.since
+    );
     if meta.presets.is_empty() {
-        page.push_str("The rule is in no preset.");
+        page.push_str("The rule is in no preset.\n");
     } else {
         page.push_str("| Preset | Level |\n|---|---|\n");
         for &(preset, level) in meta.presets {
@@ -154,7 +152,7 @@ fn presets_section(page: &mut String, meta: &Meta) {
             let _ = writeln!(
                 page,
                 "| [`{name}`](../presets.md#{name}) | {} |",
-                level_word(level)
+                level.name()
             );
         }
     }

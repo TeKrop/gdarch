@@ -24,9 +24,10 @@ pub(crate) struct Meta {
     pub(crate) settings: &'static [Setting],
     /// Which baseline entries a violation needs, as one or two sentences.
     pub(crate) baseline: &'static str,
-    /// For a rule whose check needs more than one file, the fixture files its
-    /// page quotes: each path inside `tests/fixtures/<id>/` and its text.
-    pub(crate) fixture: &'static [(&'static str, &'static str)],
+    /// For a rule whose check needs more than one file, the fixture files its page quotes.
+    pub(crate) fixture: &'static [FixtureFile],
+    /// The gdarch version that added the rule, such as `0.1.0`.
+    pub(crate) since: &'static str,
     pub(crate) sources: &'static [Source],
 }
 
@@ -42,6 +43,13 @@ impl Family {
             Self::Coupling => "coupling",
         }
     }
+}
+
+/// One file of a rule's fixture project, which the rule's page quotes.
+pub(crate) struct FixtureFile {
+    /// The path inside `tests/fixtures/<id>/`.
+    pub(crate) path: &'static str,
+    pub(crate) text: &'static str,
 }
 
 /// One setting of a built-in, as its `[rules]` entry spells it.
@@ -132,7 +140,7 @@ fn build<R: Rule + DeserializeOwned + 'static>(
 }
 
 /// One built-in in the registry: its `META`, its docs and its builder.
-pub(crate) struct Entry {
+pub(crate) struct Registered {
     pub(crate) meta: Meta,
     pub(crate) docs: &'static str,
     build: Build,
@@ -140,8 +148,8 @@ pub(crate) struct Entry {
     pub(crate) settings_schema: fn() -> schemars::Schema,
 }
 
-fn entry<R: Builtin>() -> Entry {
-    Entry {
+fn registered<R: Builtin>() -> Registered {
+    Registered {
         meta: R::META,
         docs: R::DOCS,
         build: build::<R>,
@@ -151,10 +159,10 @@ fn entry<R: Builtin>() -> Entry {
 }
 
 /// Every built-in rule, in ID order.
-pub(crate) fn builtins() -> Vec<Entry> {
+pub(crate) fn builtins() -> Vec<Registered> {
     use dependency_cycle::DependencyCycle;
 
-    vec![entry::<DependencyCycle>()]
+    vec![registered::<DependencyCycle>()]
 }
 
 /// A rule that runs, at the level config resolved for it.
@@ -170,7 +178,7 @@ pub(crate) fn registry(config: &Config) -> Result<(Vec<Enabled>, Vec<Warning>), 
 }
 
 /// The registry over `builtins`, which tests swap for stand-in rules.
-fn enable(builtins: &[Entry], config: &Config) -> Result<(Vec<Enabled>, Vec<Warning>), Error> {
+fn enable(builtins: &[Registered], config: &Config) -> Result<(Vec<Enabled>, Vec<Warning>), Error> {
     for entry in config.all_entries() {
         let id = entry.id.get_ref();
         if !builtins.iter().any(|builtin| builtin.meta.id == id) {
@@ -179,7 +187,7 @@ fn enable(builtins: &[Entry], config: &Config) -> Result<(Vec<Enabled>, Vec<Warn
     }
     let mut enabled = Vec::new();
     let mut warnings = Vec::new();
-    for Entry { meta, build, .. } in builtins {
+    for Registered { meta, build, .. } in builtins {
         let resolved = resolve(meta, config);
         // The last entry with settings is the likeliest culprit, else the rule's last entry.
         let culprit = resolved
@@ -260,12 +268,13 @@ mod tests {
         settings: &[],
         baseline: "",
         fixture: &[],
+        since: "0.1.0",
         sources: &[],
     };
 
     /// The registry entry for `FAN_OUT`.
-    fn fan_out_entry() -> Entry {
-        Entry {
+    fn fan_out_registered() -> Registered {
+        Registered {
             meta: FAN_OUT,
             docs: "",
             build: build::<FanOut>,
@@ -336,7 +345,7 @@ mod tests {
     fn a_setting_on_a_rule_that_resolves_to_off_is_a_config_warning() {
         let text = "[presets.unused]\nfan-out = \"error\"\n[rules]\nfan-out = { max = 12 }\n";
         let config = crate::config::from_text(text).unwrap();
-        let (enabled, warnings) = enable(&[fan_out_entry()], &config).unwrap();
+        let (enabled, warnings) = enable(&[fan_out_registered()], &config).unwrap();
         assert!(enabled.is_empty(), "recommended leaves fan-out out");
         let [warning] = warnings.as_slice() else {
             panic!("expected one warning, got {warnings:?}")
@@ -351,7 +360,7 @@ mod tests {
     #[test]
     fn a_missing_setting_points_at_the_rule_entry() {
         let config = crate::config::from_text("[rules]\nfan-out = \"warn\"\n").unwrap();
-        let error = enable(&[fan_out_entry()], &config).err().unwrap();
+        let error = enable(&[fan_out_registered()], &config).err().unwrap();
         assert!(error.to_string().contains("gdarch.toml:2:11"), "{error}");
     }
 

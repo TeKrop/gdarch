@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use super::{Builtin, Family, Meta, Preset, Rule, Source, Strength, declare_rule};
+use super::{Builtin, Family, FixtureFile, Meta, Preset, Rule, Source, Strength, declare_rule};
 use crate::model::{Dependency, Level, Project, Related, Violation, is_external};
 
 declare_rule! {
@@ -24,13 +24,32 @@ declare_rule! {
         baseline: "One entry per distinct file pair inside the tangle. A tangle \
                    passes only when every file pair inside it is baselined.",
         fixture: &[
-            ("a.gd", include_str!("../../tests/fixtures/dependency-cycle/a.gd")),
-            ("b.gd", include_str!("../../tests/fixtures/dependency-cycle/b.gd")),
-            ("game/board.gd", include_str!("../../tests/fixtures/dependency-cycle/game/board.gd")),
-            ("game/card.gd", include_str!("../../tests/fixtures/dependency-cycle/game/card.gd")),
-            ("game/pile.gd", include_str!("../../tests/fixtures/dependency-cycle/game/pile.gd")),
-            ("log.gd", include_str!("../../tests/fixtures/dependency-cycle/log.gd")),
+            FixtureFile {
+                path: "a.gd",
+                text: include_str!("../../tests/fixtures/dependency-cycle/a.gd"),
+            },
+            FixtureFile {
+                path: "b.gd",
+                text: include_str!("../../tests/fixtures/dependency-cycle/b.gd"),
+            },
+            FixtureFile {
+                path: "game/board.gd",
+                text: include_str!("../../tests/fixtures/dependency-cycle/game/board.gd"),
+            },
+            FixtureFile {
+                path: "game/card.gd",
+                text: include_str!("../../tests/fixtures/dependency-cycle/game/card.gd"),
+            },
+            FixtureFile {
+                path: "game/pile.gd",
+                text: include_str!("../../tests/fixtures/dependency-cycle/game/pile.gd"),
+            },
+            FixtureFile {
+                path: "log.gd",
+                text: include_str!("../../tests/fixtures/dependency-cycle/log.gd"),
+            },
         ],
+        since: "0.1.0",
         sources: &[
             Source {
                 title: "Robert C. Martin, Granularity, the Acyclic Dependencies Principle",
