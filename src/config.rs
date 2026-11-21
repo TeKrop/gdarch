@@ -425,7 +425,8 @@ fn exclude_matcher(
         .map_err(|error| file.error(&(0..0), error.to_string()))
 }
 
-/// The `extension_classes` names.
+/// The `extension_classes` names, or an error at the first one that isn't
+/// an identifier.
 fn extension_classes(
     file: &ConfigFile,
     entries: Vec<Spanned<String>>,

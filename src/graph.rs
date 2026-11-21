@@ -295,7 +295,8 @@ impl<'f> Resolver<'f> {
     }
 
     /// A name through the class and autoload tables, then the engine,
-    /// global and listed extension names, then the classes it may inherit (SPEC.md §4.4).
+    /// listed extension and global names, then the classes it may inherit
+    /// (SPEC.md §4.4).
     /// `extends Outer.Inner` depends on `Outer`'s file.
     fn resolve_name(
         &self,
@@ -310,8 +311,8 @@ impl<'f> Resolver<'f> {
         }
         if engine::is_class(outer)
             || engine::is_singleton(outer)
-            || engine::is_global(outer)
             || self.extension_classes.contains(outer)
+            || engine::is_global(outer)
         {
             return Resolution::Ignored;
         }
@@ -395,8 +396,9 @@ impl<'f> Resolver<'f> {
         match self.classes.get(outer) {
             Some(path) => Parent::Script(ScriptClass { path, class: inner }),
             None if inner.is_none() && engine::is_class(outer) => Parent::Engine(outer),
-            // A sibling inner class, a listed extension class, whose members
-            // gdarch can't see, or a missing name.
+            // A sibling inner class, a missing name, or a listed extension
+            // class, whose members gdarch can't see. A listed engine class
+            // took the arm above.
             None => Parent::Unknown,
         }
     }

@@ -419,11 +419,11 @@ Each reference resolves to zero or one dependency:
 - A name that `extension_classes` in `gdarch.toml` lists resolves to nothing,
   like an engine class. A GDExtension library registers these classes, and
   gdarch can't read the compiled library.
-- A name that names no project class, autoload, engine class, singleton,
-  listed extension class or global name goes up the `extends` chain: through project scripts, then
-  through engine classes. A class with no `extends` inherits `RefCounted`. In
-  type position, an ancestor's inner class, enum or constant resolves the name.
-  As a value, like `position` or `queue_free`, any member does. A name inside
+- Any other name that names no project class, autoload, engine class,
+  singleton or global name goes up the `extends` chain: through project
+  scripts, then through engine classes. A class with no `extends` inherits
+  `RefCounted`. In type position, an ancestor's inner class, enum or constant
+  resolves the name. As a value, like `position` or `queue_free`, any member does. A name inside
   an inner class walks that class's chain first, then each enclosing class's,
   then the file's. When the walk meets a script that failed to parse, or a base
   gdarch can't follow, such as a listed extension class whose members it can't
@@ -634,9 +634,8 @@ godot --headless --dump-extension-api
 jq -r '.classes[] | select(.api_type == "extension") | .name' extension_api.json
 ```
 
-A `[presets.<name>]` table is a custom
-preset: rule entries like `[rules]`, and an optional `extends` that names one
-other preset. Each rule setting resolves on its own, and a later step wins:
+A `[presets.<name>]` table is a custom preset: rule entries like `[rules]`,
+and an optional `extends` that names one other preset. Each rule setting resolves on its own, and a later step wins:
 the rule's default, the `extends` chain from its root down, the chosen preset,
 then `[rules]`. A list replaces the earlier list. A setting on a rule that
 resolves to `off` gives a config warning. An excluded file isn't a project file.
