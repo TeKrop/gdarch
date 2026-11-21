@@ -124,7 +124,7 @@ pub(crate) enum Target {
 impl Target {
     /// The target as the file writes it. `None` for a `load()` argument that
     /// is not a string literal.
-    pub(crate) fn as_written(&self) -> Option<String> {
+    pub(crate) fn to_written(&self) -> Option<String> {
         match self {
             Self::Path(path) | Self::Resource { path, .. } => Some(path.clone()),
             Self::Class(name) | Self::Value(name) => Some(name.clone()),

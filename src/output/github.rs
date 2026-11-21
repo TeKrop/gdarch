@@ -19,7 +19,7 @@ pub(super) fn write(
         let at = violation
             .line
             .map(|line| (line, violation.column.unwrap_or(1)));
-        head(out, violation.level.label(), &file, at)?;
+        annotation_start(out, violation.level.label(), &file, at)?;
         let title = escape_property(violation.rule);
         writeln!(
             out,
@@ -30,7 +30,7 @@ pub(super) fn write(
     for warning in parse_warnings {
         let file = format!("{root_from_cwd}{}", warning.path.display());
         let at = warning.position.map(|at| (at.line, at.column));
-        head(out, "warning", &file, at)?;
+        annotation_start(out, "warning", &file, at)?;
         writeln!(out, "::{}", escape_data(&warning.message))?;
     }
     Ok(())
@@ -38,7 +38,7 @@ pub(super) fn write(
 
 /// `::command file=...`, then `,line=...,col=...` when there is a `(line,
 /// column)`.
-fn head(
+fn annotation_start(
     out: &mut impl fmt::Write,
     command: &str,
     file: &str,

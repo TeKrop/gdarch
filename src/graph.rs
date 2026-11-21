@@ -78,7 +78,7 @@ fn resolve_all(
                     from: from.clone(),
                     line: reference.line,
                     mechanism: reference.mechanism,
-                    target: reference.target.as_written(),
+                    target: reference.target.to_written(),
                 });
                 continue;
             }

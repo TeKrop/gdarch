@@ -138,12 +138,7 @@ fn reference(
         // A called name is a function: GDScript never calls a class.
         let called = node.parent().is_some_and(|p| p.kind() == SyntaxKind::CALL)
             && node.prev_sibling().is_none();
-        let value = Target::Value(name.text().to_string());
-        return (!called && !shadowed(scopes, name.text())).then_some((
-            Mechanism::ClassRef,
-            value,
-            name,
-        ));
+        return (!called && !shadowed(scopes, name.text())).then(|| value_reference(name));
     }
     if let Some(preload) = ast::PreloadExpr::cast(node.clone()) {
         let (path, token) = preload.path().as_ref().and_then(string_literal)?;
@@ -167,6 +162,14 @@ fn class_reference(name: SyntaxToken) -> (Mechanism, Target, SyntaxToken) {
     (
         Mechanism::ClassRef,
         Target::Class(name.text().to_string()),
+        name,
+    )
+}
+
+fn value_reference(name: SyntaxToken) -> (Mechanism, Target, SyntaxToken) {
+    (
+        Mechanism::ClassRef,
+        Target::Value(name.text().to_string()),
         name,
     )
 }
