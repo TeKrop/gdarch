@@ -11,14 +11,14 @@ use std::process::Command;
 
 use insta_cmd::get_cargo_bin;
 
-/// The help `gdarch <args> --help` prints, with no color.
+/// The help `gdarch <args> --help` prints, in color.
 fn help(args: &[&str]) -> String {
     let mut cmd = Command::new(get_cargo_bin("gdarch"));
-    for var in ["CLICOLOR", "CLICOLOR_FORCE", "TERM"] {
+    for var in ["CLICOLOR", "NO_COLOR", "TERM"] {
         cmd.env_remove(var);
     }
     let output = cmd
-        .env("NO_COLOR", "1")
+        .env("CLICOLOR_FORCE", "1")
         .args(args)
         .arg("--help")
         .output()
@@ -38,20 +38,88 @@ fn commands(help: &str) -> Vec<String> {
         .collect()
 }
 
+/// `help` as the inside of a `<pre>`: `&`, `<` and `>` escaped, and each
+/// styled run in a `<span>` whose class `gdarch.css` colors.
+fn to_html(help: &str) -> String {
+    let mut segments = help.split("\x1b[");
+    let mut html = escape(segments.next().unwrap_or_default());
+    // The SGR codes since the last reset, which clap emits one per escape.
+    let mut codes: Vec<&str> = Vec::new();
+    for segment in segments {
+        let (code, text) = segment
+            .split_once('m')
+            .unwrap_or_else(|| panic!("an escape that isn't SGR: {segment:?}"));
+        if code == "0" {
+            codes.clear();
+        } else {
+            codes.push(code);
+        }
+        if text.is_empty() {
+            continue;
+        }
+        match class(&codes) {
+            Some(class) => {
+                let _ = write!(html, "<span class=\"{class}\">{}</span>", escape(text));
+            }
+            None => html.push_str(&escape(text)),
+        }
+    }
+    html
+}
+
+/// The class of the help style that `codes` set, or `None` for no style.
+/// Panics on any other style, so a palette change fails the drift test
+/// instead of losing its color on the site.
+fn class(codes: &[&str]) -> Option<&'static str> {
+    match codes {
+        [] => None,
+        ["1", "32"] => Some("heading"),
+        ["1", "36"] => Some("literal"),
+        ["36"] => Some("placeholder"),
+        _ => panic!("no class for the SGR codes {codes:?}: add one here and in gdarch.css"),
+    }
+}
+
+/// `text` with `&`, `<` and `>` escaped for HTML.
+fn escape(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
 /// The CLI reference: the top-level help, then each command's.
 fn cli_page() -> String {
     let top = help(&[]);
     let mut page = format!(
-        "# Command line\n\nEach section is what `--help` prints.\n\n## `gdarch`\n\n```text\n{top}```\n"
+        "# Command line\n\nEach section is what `--help` prints.\n\n## `gdarch`\n\n<pre class=\"help\">{}</pre>\n",
+        to_html(&top)
     );
-    for command in commands(&top) {
+    let plain = anstream::adapter::strip_str(&top).to_string();
+    for command in commands(&plain) {
         let _ = write!(
             page,
-            "\n## `gdarch {command}`\n\n```text\n{}```\n",
-            help(&[&command])
+            "\n## `gdarch {command}`\n\n<pre class=\"help\">{}</pre>\n",
+            to_html(&help(&[&command]))
         );
     }
     page
+}
+
+#[test]
+fn to_html_escapes_the_text_and_wraps_each_styled_run() {
+    let help =
+        "\x1b[1m\x1b[32mUsage:\x1b[0m \x1b[1m\x1b[36mgdarch\x1b[0m \x1b[36m<PATH>\x1b[0m & more\n";
+    assert_eq!(
+        to_html(help),
+        "<span class=\"heading\">Usage:</span> <span class=\"literal\">gdarch</span> \
+         <span class=\"placeholder\">&lt;PATH&gt;</span> &amp; more\n"
+    );
+}
+
+#[test]
+#[should_panic(expected = "no class for the SGR codes")]
+fn to_html_rejects_a_style_outside_the_help_palette() {
+    to_html("\x1b[31mred\x1b[0m");
 }
 
 #[test]

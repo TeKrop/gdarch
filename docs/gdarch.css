@@ -1,9 +1,47 @@
-/* Domain colors for how-it-works.md. Its Mermaid diagrams use the same values. */
-.domain-project { --domain: #3b82f6; }
-.domain-facts { --domain: #a855f7; }
-.domain-graph { --domain: #14b8a6; }
-.domain-rules { --domain: #f59e0b; }
-.domain-results { --domain: #ec4899; }
+/* Every color of the site's diagrams and help screens. A diagram names the
+   classes below and defines no color of its own. Light themes set the
+   defaults, and the dark ones override them. */
+:root {
+    /* Nodes, by file type. */
+    --file-script: #2f6fa8;
+    --file-scene: #b7791f;
+    --file-resource: #2f855a;
+    /* Links, by mechanism group. */
+    --link-inheritance: #9333ea;
+    --link-compile: #2563eb;
+    --link-runtime: #ea580c;
+    --link-wiring: #059669;
+    /* The neutral outline of how-it-works.md's diagrams. */
+    --neutral: #888888;
+    /* `--help`, in the palette of gdarch's HEADING, LITERAL and PLACEHOLDER. */
+    --help-heading: #1a7f37;
+    --help-literal: #0b7285;
+}
+
+html.coal, html.navy, html.ayu {
+    --file-script: #6cb2eb;
+    --file-scene: #f6c560;
+    --file-resource: #68d391;
+    --link-inheritance: #c084fc;
+    --link-compile: #60a5fa;
+    --link-runtime: #fb923c;
+    --link-wiring: #34d399;
+    --help-heading: #4ade80;
+    --help-literal: #22d3ee;
+}
+
+/* Domain colors for how-it-works.md. Its diagrams' `dProject` and other
+   classes take the same values. */
+.domain-project, .dProject { --domain: #3b82f6; }
+.domain-facts, .dFacts { --domain: #a855f7; }
+.domain-graph, .dGraph { --domain: #14b8a6; }
+.domain-rules, .dRules { --domain: #f59e0b; }
+.domain-results, .dResults { --domain: #ec4899; }
+.dError { --domain: #ef4444; }
+
+pre.mermaid .script { --domain: var(--file-script); }
+pre.mermaid .scene { --domain: var(--file-scene); }
+pre.mermaid .resource { --domain: var(--file-resource); }
 
 h2.domain {
     border-left: 6px solid var(--domain);
@@ -22,4 +60,44 @@ h2.domain {
 /* Wide diagrams scroll instead of shrinking their text. */
 pre.mermaid {
     overflow-x: auto;
+}
+
+/* Mermaid's own styles sit under the diagram's `#mermaid-N` id, which no
+   class selector outranks, so these take `!important`. */
+pre.mermaid .node:is(.dProject, .dFacts, .dGraph, .dRules, .dResults, .dError, .script, .scene, .resource) > :is(rect, polygon, circle, ellipse, path) {
+    fill: color-mix(in srgb, var(--domain) 20%, var(--bg)) !important;
+    stroke: var(--domain) !important;
+    stroke-width: 2px !important;
+}
+
+pre.mermaid .node.dNeutral > :is(rect, polygon, circle, ellipse, path) {
+    fill: transparent !important;
+    stroke: var(--neutral) !important;
+    stroke-dasharray: 4 3 !important;
+}
+
+/* A file under `addons/`. */
+pre.mermaid .node.addon > :is(rect, polygon, circle, ellipse, path) {
+    stroke-dasharray: 5 3 !important;
+}
+
+/* Mermaid 11.6 keeps a link's id but drops its classes, so a link names its
+   mechanism group in its id: `a compile1@-->|class-ref| b`. */
+pre.mermaid .flowchart-link[id^="inheritance"] { stroke: var(--link-inheritance) !important; }
+pre.mermaid .flowchart-link[id^="compile"] { stroke: var(--link-compile) !important; }
+pre.mermaid .flowchart-link[id^="runtime"] { stroke: var(--link-runtime) !important; }
+pre.mermaid .flowchart-link[id^="wiring"] { stroke: var(--link-wiring) !important; }
+
+pre.help .heading {
+    color: var(--help-heading);
+    font-weight: bold;
+}
+
+pre.help .literal {
+    color: var(--help-literal);
+    font-weight: bold;
+}
+
+pre.help .placeholder {
+    color: var(--help-literal);
 }

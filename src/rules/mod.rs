@@ -24,7 +24,10 @@ pub(crate) struct Meta {
     pub(crate) settings: &'static [Setting],
     /// Which baseline entries a violation needs, as one or two sentences.
     pub(crate) baseline: &'static str,
-    /// Mermaid source the site page draws after the prose. `gdarch rule` leaves it out.
+    /// What Godot does or doesn't prevent, what the sources mean for a Godot
+    /// project, and gdarch's opinion. The page shows it as `## Why` after the prose.
+    pub(crate) why: &'static str,
+    /// Mermaid source the site page draws after `## Why`. `gdarch rule` leaves it out.
     pub(crate) diagram: Option<&'static str>,
     /// For a rule whose check needs more than one file, the fixture files its page quotes.
     pub(crate) fixture: &'static [FixtureFile],
@@ -101,7 +104,7 @@ pub(crate) trait Builtin: Rule + DeserializeOwned + 'static {
 /// Wraps a built-in's struct and implements [`Builtin`] with its `META`,
 /// copying the struct's `///` comment into `DOCS`. The struct's fields are
 /// its settings, deserialized from its `[rules]` entry. A built-in with no
-/// source fails to compile.
+/// source or no `why` fails to compile.
 macro_rules! declare_rule {
     (
         $(#[doc = $doc:literal])*
@@ -127,6 +130,10 @@ macro_rules! declare_rule {
         const _: () = assert!(
             !<$name as $crate::rules::Builtin>::META.sources.is_empty(),
             "a built-in rule cites at least one source"
+        );
+        const _: () = assert!(
+            !<$name as $crate::rules::Builtin>::META.why.is_empty(),
+            "a built-in rule says why it exists"
         );
     };
 }
@@ -269,6 +276,7 @@ mod tests {
         presets: &[(Preset::Strict, Level::Warn)],
         settings: &[],
         baseline: "",
+        why: "",
         diagram: None,
         fixture: &[],
         since: "0.1.0",

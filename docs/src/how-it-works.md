@@ -46,13 +46,6 @@ flowchart TD
     counting --> outcome(["Outcome"])
     outcome --> output["8 · Output"]
     output --> result[/"Text on stdout<br>and an exit code"/]
-    classDef dProject fill:#3b82f633,stroke:#3b82f6,stroke-width:2px
-    classDef dFacts fill:#a855f733,stroke:#a855f7,stroke-width:2px
-    classDef dGraph fill:#14b8a633,stroke:#14b8a6,stroke-width:2px
-    classDef dRules fill:#f59e0b33,stroke:#f59e0b,stroke-width:2px
-    classDef dResults fill:#ec489933,stroke:#ec4899,stroke-width:2px
-    classDef dError fill:#ef444433,stroke:#ef4444,stroke-width:2px
-    classDef dNeutral fill:transparent,stroke:#888888,stroke-dasharray:4 3
     class findRoot,root,discovery,files dProject
     class extraction,facts dFacts
     class resolution,dependencies,tangleDetection,analyzed dGraph
@@ -152,11 +145,6 @@ erDiagram
     related |o--o| dependency : shows
     outcome ||--o{ violation : lists
     outcome ||--|| summary : has
-    classDef dProject fill:#3b82f633,stroke:#3b82f6,stroke-width:2px
-    classDef dFacts fill:#a855f733,stroke:#a855f7,stroke-width:2px
-    classDef dGraph fill:#14b8a633,stroke:#14b8a6,stroke-width:2px
-    classDef dRules fill:#f59e0b33,stroke:#f59e0b,stroke-width:2px
-    classDef dResults fill:#ec489933,stroke:#ec4899,stroke-width:2px
     class root,file dProject
     class facts,declaration,reference dFacts
     class dependency,tangle dGraph
@@ -383,76 +371,40 @@ unparsed.
 
 ## Domain 3: the dependency graph {.domain .domain-graph}
 
-### Class table
-
-Resolution first builds a table from each `class_name` to the script that
-declares it. Godot rejects two scripts with the same `class_name`. When a
-project has one anyway, the first script in path order wins, and the others
-each get a warning on stderr that names both paths. A uid that two files share
-gets the same warning.
-
 ### Dependency
 
 A dependency is one place where a project file uses another, after resolution.
-Each reference resolves to zero or one dependency:
+Each reference resolves to zero or one dependency.
 
-- A class name resolves through the class table, and otherwise through the
-  autoload table: each singleton autoload's name to its file. A name found
-  there makes an `autoload` dependency. Godot rejects a `class_name` that
-  hides an autoload, so the two tables never compete.
-- A `res://` path resolves from the project root.
-- A relative path resolves the way Godot resolves it. `preload()` and
-  `extends "..."` resolve it from the script's own folder, at compile time.
-  `load()` resolves it from `res://`, at run time.
-- A `..` that climbs above the project root resolves to nothing.
-- A `uid://` path resolves through the uid table: each scene's and resource's
-  own `uid`, and each `.uid` file whose file is a project file. The first in path order
-  wins. Godot ignores a `.uid` file left behind when its file moves outside the
-  editor, and so does gdarch.
-- An `ext_resource` resolves by its `uid` when the table holds it, and by its
-  `path` otherwise, so a file moved outside the editor keeps its dependencies.
-- A `resource-ref` to anything but a `.tscn` or `.tres` makes no dependency.
-- A target that isn't a project file resolves to nothing. An engine class like
-  `Node` is the common case. gdarch embeds Godot 4.7's class, builtin type,
-  global enum, singleton and virtual method names, each class's parent and
-  members, and the global constants, global enum values and utility functions.
-  `just engine-names` regenerates them from a Godot binary.
-- A name that `extension_classes` in `gdarch.toml` lists resolves to nothing,
-  like an engine class. A GDExtension library registers these classes, and
-  gdarch can't read the compiled library.
-- Any other name that names no project class, autoload, engine class,
-  singleton or global name goes up the `extends` chain: through project
-  scripts, then through engine classes. A class with no `extends` inherits
-  `RefCounted`. In type position, an ancestor's inner class, enum or constant
-  resolves the name. As a value, like `position` or `queue_free`, any member does. A name inside
-  an inner class walks that class's chain first, then each enclosing class's,
-  then the file's. When the walk meets a script that failed to parse, or a base
-  gdarch can't follow, such as a listed extension class whose members it can't
-  see, the name isn't counted, since that class may declare it.
-- A reference is **unresolved** when a name resolves to none of the above, when a `load()` argument isn't a literal,
-  when a path names a file that isn't on disk, or when an `ExtResource` id has
-  no entry. A file on disk that isn't a project file, like `icon.png` or a file
-  `exclude` removes, resolves to nothing and isn't counted. An unknown
-  `uid://` isn't counted either, because imported files keep their uid in
-  `.import` files gdarch doesn't read. A path into a `.gdignore` or dot folder
-  counts, since Godot doesn't import those files. gdarch doesn't count a
-  reference in an external file, but counts one from your own code into
-  `addons/`. The
-  text formats print the count, and `json` lists each one in `unresolved`.
-- A dependency from a file to itself is dropped.
-- The scene factory drop: a script's dependency on a scene whose root node
-  attaches that same script is dropped, so a script can make its own scene.
-  An inherited scene whose root sets no `script` runs its base scene's root
-  script, and the drop follows the chain to it.
+| Field | Meaning |
+|---|---|
+| from | The project file that uses the other |
+| line | Where, in `from` |
+| to | The project file being used |
+| mechanism | Copied from the reference |
+| confidence | How sure gdarch is that the dependency exists. Every mechanism built today is `certain`. |
+
+Every occurrence is kept. A script that uses `Pile` on three lines has three
+dependencies on `pile.gd`.
+
+### Resolution
+
+Resolution turns each reference into a dependency, into nothing, or into an
+unresolved reference. A name and a path take different routes.
 
 ```mermaid
 flowchart TD
     ref(["Reference"]) --> targetKind{"Target?"}
-    targetKind -->|"a class name"| inTable{"In the class table?"}
+    targetKind -->|"a name"| inTable{"In the class table?"}
     inTable -->|yes| named["The script that declares it"]
     inTable -->|no| isAutoload{"A singleton autoload?"}
     isAutoload -->|"yes, as autoload"| named
-    isAutoload -->|"no, an engine class like Node"| nothing(["Nothing"])
+    isAutoload -->|no| isEngine{"An engine name, or in extension_classes?"}
+    isEngine -->|yes| nothing(["Nothing"])
+    isEngine -->|no| walk{"Up the extends chain?"}
+    walk -->|"an ancestor declares it"| nothing
+    walk -->|"a base gdarch can't read"| nothing
+    walk -->|"no ancestor declares it"| unresolved(["Unresolved"])
     targetKind -->|"a path"| isUid{"Starts with uid://?"}
     isUid -->|yes| uidTable{"In the uid table?"}
     uidTable -->|yes| isFile
@@ -471,28 +423,96 @@ flowchart TD
     named --> itself{"The script itself?"}
     itself -->|yes| nothing
     itself -->|no| dep(["Dependency"])
-    classDef dProject fill:#3b82f633,stroke:#3b82f6,stroke-width:2px
-    classDef dFacts fill:#a855f733,stroke:#a855f7,stroke-width:2px
-    classDef dGraph fill:#14b8a633,stroke:#14b8a6,stroke-width:2px
-    classDef dRules fill:#f59e0b33,stroke:#f59e0b,stroke-width:2px
-    classDef dResults fill:#ec489933,stroke:#ec4899,stroke-width:2px
-    classDef dError fill:#ef444433,stroke:#ef4444,stroke-width:2px
-    classDef dNeutral fill:transparent,stroke:#888888,stroke-dasharray:4 3
     class ref dFacts
     class dep,named dGraph
-    class nothing dNeutral
+    class nothing,unresolved dNeutral
 ```
 
-| Field | Meaning |
-|---|---|
-| from | The project file that uses the other |
-| line | Where, in `from` |
-| to | The project file being used |
-| mechanism | Copied from the reference |
-| confidence | How sure gdarch is that the dependency exists. Every mechanism built today is `certain`. |
+#### Names
 
-Every occurrence is kept. A script that uses `Pile` on three lines has three
-dependencies on `pile.gd`.
+Resolution first builds a class table from each `class_name` to the script
+that declares it. Godot rejects two scripts with the same `class_name`. When a
+project has one anyway, the first script in path order wins. Each of the others
+gets a warning on stderr that names both paths.
+
+A class name resolves through the class table first. Otherwise it resolves
+through the autoload table, which maps each singleton autoload's name to its
+file. A name found there makes an `autoload` dependency. Godot rejects a
+`class_name` that hides an autoload, so the two tables never compete.
+
+Any other name that names no project class, autoload, engine class, singleton
+or global name goes up the `extends` chain. The walk goes through project
+scripts, then through engine classes. A class with no `extends` inherits
+`RefCounted`.
+
+- In type position, an ancestor's inner class, enum or constant resolves the
+  name.
+- As a value, like `position` or `queue_free`, any member of an ancestor does.
+- A name inside an inner class walks that class's chain first. Then it walks
+  each enclosing class's chain, then the file's.
+- The walk may meet a script that failed to parse. It may also meet a base
+  gdarch can't follow, such as a listed extension class whose members it can't
+  see. Then the name isn't counted, since that class may declare it.
+
+#### Paths
+
+- A `res://` path resolves from the project root.
+- A relative path resolves the way Godot resolves it. `preload()` and
+  `extends "..."` resolve it from the script's own folder, at compile time.
+  `load()` resolves it from `res://`, at run time.
+- A `..` that climbs above the project root resolves to nothing.
+- A `uid://` path resolves through the uid table. The table holds each scene's
+  and resource's own `uid`, and each `.uid` file whose file is a project file.
+  The first in path order wins. A uid that two files share gets the same
+  warning as a duplicate `class_name`.
+- Godot ignores a `.uid` file left behind when its file moves outside the
+  editor, and so does gdarch.
+- An `ext_resource` resolves by its `uid` when the table holds it, and by its
+  `path` otherwise. So a file moved outside the editor keeps its dependencies.
+- A `resource-ref` to anything but a `.tscn` or `.tres` makes no dependency.
+- A target that isn't a project file resolves to nothing.
+
+#### Engine and extension names
+
+An engine class like `Node` is the common target that isn't a project file, and
+it resolves to nothing. gdarch embeds Godot 4.7's class, builtin type, global
+enum, singleton and virtual method names. It also embeds each class's parent
+and members, and the global constants, global enum values and utility
+functions. `just engine-names` regenerates them from a Godot binary.
+
+A name that `extension_classes` in `gdarch.toml` lists resolves to nothing,
+like an engine class. A GDExtension library registers these classes, and gdarch
+can't read the compiled library.
+
+### Unresolved reference
+
+A reference is **unresolved** when:
+
+- a name resolves to none of the above,
+- a `load()` argument isn't a literal,
+- a path names a file that isn't on disk,
+- or an `ExtResource` id has no entry.
+
+These aren't counted:
+
+- A file on disk that isn't a project file, like `icon.png` or a file
+  `exclude` removes. It resolves to nothing.
+- An unknown `uid://`, because imported files keep their uid in `.import`
+  files gdarch doesn't read.
+- A reference in an external file.
+
+A path into a `.gdignore` or dot folder counts, since Godot doesn't import
+those files. A reference from your own code into `addons/` counts too. The text
+formats print the count, and `json` lists each one in `unresolved`.
+
+### Dropped dependencies
+
+A dependency from a file to itself is dropped.
+
+The scene factory drop removes a script's dependency on a scene whose root node
+attaches that same script, so a script can make its own scene. An inherited
+scene whose root sets no `script` runs its base scene's root script. The drop
+follows the chain to it.
 
 ### Tangle
 
@@ -524,13 +544,6 @@ stateDiagram-v2
     alone: In no tangle
     tangle --> [*]
     alone --> [*]
-    classDef dProject fill:#3b82f633,stroke:#3b82f6,stroke-width:2px
-    classDef dFacts fill:#a855f733,stroke:#a855f7,stroke-width:2px
-    classDef dGraph fill:#14b8a633,stroke:#14b8a6,stroke-width:2px
-    classDef dRules fill:#f59e0b33,stroke:#f59e0b,stroke-width:2px
-    classDef dResults fill:#ec489933,stroke:#ec4899,stroke-width:2px
-    classDef dError fill:#ef444433,stroke:#ef4444,stroke-width:2px
-    classDef dNeutral fill:transparent,stroke:#888888,stroke-dasharray:4 3
     class unvisited,alone dNeutral
     class visiting,waiting,placed,tangle dGraph
 ```
@@ -737,13 +750,6 @@ stateDiagram-v2
     exit0 --> [*]
     exit1 --> [*]
     exit2 --> [*]
-    classDef dProject fill:#3b82f633,stroke:#3b82f6,stroke-width:2px
-    classDef dFacts fill:#a855f733,stroke:#a855f7,stroke-width:2px
-    classDef dGraph fill:#14b8a633,stroke:#14b8a6,stroke-width:2px
-    classDef dRules fill:#f59e0b33,stroke:#f59e0b,stroke-width:2px
-    classDef dResults fill:#ec489933,stroke:#ec4899,stroke-width:2px
-    classDef dError fill:#ef444433,stroke:#ef4444,stroke-width:2px
-    classDef dNeutral fill:transparent,stroke:#888888,stroke-dasharray:4 3
     class finding,discovering dProject
     class analyzing dGraph
     class checking dRules

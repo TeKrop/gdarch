@@ -26,6 +26,10 @@ variable as [1m[36mB[0m, and [1m[36mB[0m extends [1m[36mA[0m. [1m[36m
 and [1m[36mgame/pile.gd[0m form a second one. [1m[36mlog.gd[0m passes: [1m[36mBoard[0m uses
 [1m[36mLog[0m, but [1m[36mLog[0m uses nothing back.
 
+[1m[32mWhy[0m
+
+Godot doesn't stop most script cycles. GDScript 2.0 loads two scripts that type each other through [1m[36mclass_name[0m, two that [1m[36mpreload[0m each other, and a script that extends one that refers back to it. It rejects only an [1m[36mextends[0m chain that loops back, and its editor refuses to instance a scene inside itself. A cycle couples its files, so you can't read, test, reuse or move one of them without the others. The Martin and import-linter sources state the rule for packages in other languages. gdarch applies it per file, since a Godot project has no package boundary.
+
 [1m[32mFixture[0m
 
 From the fixture project [1m[36mtests/fixtures/dependency-cycle/[0m.
@@ -84,12 +88,20 @@ One entry per distinct file pair inside the tangle. A tangle passes only when ev
 
 [1m[32mSources[0m
 
-- Verified: Robert C. Martin, Granularity, the Acyclic Dependencies Principle (https://web.archive.org/web/20151130032005/http://www.objectmentor.com/resources/articles/granularity.pdf)
+- Verified: Robert C. Martin, Granularity, the Acyclic Dependencies Principle (https://web.archive.org/web/20151130032005/http://www.objectmentor.com/resources/articles/granularity.pdf). About C++ packages, not Godot.
 
     THE DEPENDENCY STRUCTURE BETWEEN PACKAGES MUST BE A DIRECTED ACYCLIC GRAPH (DAG). THAT IS, THERE MUST BE NO CYCLES IN THE DEPENDENCY STRUCTURE.
 
-- Verified: import-linter, Acyclic siblings contract (https://import-linter.readthedocs.io/en/stable/contract_types/acyclic_siblings/)
+- Verified: import-linter, Acyclic siblings contract (https://import-linter.readthedocs.io/en/stable/contract_types/acyclic_siblings/). About Python packages, not Godot.
 
     An acyclic siblings contract forbids dependency cycles between siblings.
+
+- Verified: Godot 4.7 source, the GDScript analyzer (https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_analyzer.cpp#L613). The only cycle GDScript rejects is an [1m[36mextends[0m chain that loops back.
+
+    Cyclic inheritance.
+
+- Verified: Godot 4.7 source, the scene tree dock (https://github.com/godotengine/godot/blob/4.7-stable/editor/docks/scene_tree_dock.cpp#L345). The editor refuses to instance a scene inside itself.
+
+    Cannot instantiate the scene '%s' because the current scene exists within one of its nodes.
 
 ----- stderr -----

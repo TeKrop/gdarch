@@ -822,16 +822,16 @@ pub(crate) trait Rule {
 }
 ```
 
-- The trait holds only what built-ins and project rules share. Docs metadata (family, presets with level, thresholds with defaults, sources, version added) is a `META` constant on each built-in, read only by the registry and the docs generator.
+- The trait holds only what built-ins and project rules share. Docs metadata (family, presets with level, thresholds with defaults, `why`, sources, version added) is a `META` constant on each built-in, read only by the registry and the docs generator.
 - Rules are held as `Vec<Box<dyn Rule>>`. The registry is a hand-written function in `src/rules/mod.rs`. Each rule struct owns its settings struct, built from config when the registry builds the list.
 - Every rule receives the whole analyzed `&Project` and reads what it needs. Rules filter nothing. The engine applies the order in [8.4](#84-order) afterwards.
-- `declare_rule!` is a `macro_rules!` macro of about 35 lines. It wraps a built-in's struct and implements the `Builtin` trait with its `META`, keeps the `///` doc comment on the struct, copies it into `const DOCS: &str` (Rust drops doc comments at compile time), and adds a `const` assert so a built-in with no source fails to compile. `impl Rule` sits outside the macro.
+- `declare_rule!` is a `macro_rules!` macro of about 35 lines. It wraps a built-in's struct and implements the `Builtin` trait with its `META`, keeps the `///` doc comment on the struct, copies it into `const DOCS: &str` (Rust drops doc comments at compile time), and adds `const` asserts so a built-in with no source or an empty `why` fails to compile. `impl Rule` sits outside the macro.
 - Built-ins live flat in `src/rules/<id>.rs`, with dashes changed to underscores. There are no family folders.
 - A rule joins a preset through the `presets` field in its `META`. Preset contents are collected from the metas.
 
 ### 12.4 Adding a rule
 
-1. Copy a similar rule to `src/rules/<id>.rs`, then fill in `declare_rule!` with at least one flagged example, one clean example and one source.
+1. Copy a similar rule to `src/rules/<id>.rs`, then fill in `declare_rule!` with at least one flagged example, one clean example, a `why` and one source. `why` says what Godot does or doesn't prevent, what the sources mean for a Godot project, and gdarch's opinion. Each source that isn't about Godot gets a `note` saying so.
 2. Write `check`.
 3. Add one line to the registry.
 4. Fixture rule only: add `tests/fixtures/<rule-id>/` and accept the snapshot with `cargo insta review`.
@@ -1105,12 +1105,14 @@ mdBook in `docs/` (`docs/book.toml`, pages in `docs/src/`), served at `https://t
 | Configuration reference, from doc comments on the config types: a file with every default, then each key with an example | generated |
 | Suppressions and baseline | hand |
 | Output formats and exit codes, linking to the output schema | hand |
-| CLI reference, from clap: each command's help, with its description and examples | generated |
+| CLI reference, from clap: each command's help, with its description and examples, in the terminal palette | generated |
 | Contributor guide: the checklist in 12.4 | hand |
 | How gdarch works: the pipeline, the domains and their models, with Mermaid diagrams | hand |
 | `schema/config-v1.json` and `schema/output-v1.json`, from `schemars` | generated |
 
-A rule page shows the doc-comment prose, then the rule's optional Mermaid diagram (`diagram` in its `Meta`, left out of `gdarch rule <id>`), at least one flagged and one clean example (or the fixture files for a fixture rule), the settings with defaults, the presets and level, the baseline key, and each source as a line like `Verified: KidsCanCode, node communication 4.x`, followed by its note. The sources page groups sources and lists the rules that cite each one.
+A rule page shows the doc-comment prose, then `## Why` with the `why` from its `Meta` (also in `gdarch rule <id>`), then the rule's optional Mermaid diagram (`diagram` in its `Meta`, left out of `gdarch rule <id>`), at least one flagged and one clean example (or the fixture files for a fixture rule), the settings with defaults, the presets and level, the baseline key, and each source as a line like `Verified: KidsCanCode, node communication 4.x`, followed by its note. The sources page groups sources and lists the rules that cite each one.
+
+The CLI reference renders each help screen with color forced and turns clap's SGR codes into `<span>` classes inside a raw `<pre>`. `docs/gdarch.css` holds every color of the site, for light and dark themes: the help palette, the domain colors and the diagram colors. A diagram names classes and defines none. A node takes its file type with `:::script`, `:::scene` or `:::resource`, and a file under `addons/` also takes `addon`. A link keeps its mechanism label and names its group at the start of its id, since Mermaid 11.6 drops a link's classes: `inheritance` (`extends`), `compile` (`class-ref`, `preload`), `runtime` (`load`, `autoload`) or `wiring` (`attaches`, `instances`, `resource-ref`), as in `a compile1@-->|class-ref| b`.
 
 ### 15.3 Generation and versions
 
