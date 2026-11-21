@@ -449,8 +449,8 @@ fn extension_class(file: &ConfigFile, entry: Spanned<String>) -> Result<String, 
 /// Whether `name` is a `GDScript` identifier: a letter or `_`, then letters,
 /// digits or `_`. Godot accepts Unicode letters and digits.
 fn is_identifier(name: &str) -> bool {
-    // shortcut: `is_alphabetic` is a bit wider than Godot's XID_Start, so a rare
-    // non-XID letter passes. Switch to XID checks if a user hits one.
+    // shortcut: Unicode letter and digit classes, not Godot's XID_Start and
+    // XID_Continue, so rare marks are judged differently. Switch if a user hits one.
     let mut chars = name.chars();
     chars
         .next()
