@@ -64,20 +64,24 @@ pre.mermaid {
 
 /* Mermaid's own styles sit under the diagram's `#mermaid-N` id, which no
    class selector outranks, so these take `!important`. */
-pre.mermaid .node:is(.dProject, .dFacts, .dGraph, .dRules, .dResults, .dError, .script, .scene, .resource) > :is(rect, polygon, circle, ellipse, path) {
+/* A class diagram's box sits one group deeper than a flowchart's. */
+pre.mermaid .node:is(.dProject, .dFacts, .dGraph, .dRules, .dResults, .dError, .script, .scene, .resource) > :is(rect, polygon, circle, ellipse, path),
+pre.mermaid .node:is(.dProject, .dFacts, .dGraph, .dRules, .dResults, .dError, .script, .scene, .resource) > .label-container > path {
     fill: color-mix(in srgb, var(--domain) 20%, var(--bg)) !important;
     stroke: var(--domain) !important;
     stroke-width: 2px !important;
 }
 
-pre.mermaid .node.dNeutral > :is(rect, polygon, circle, ellipse, path) {
+pre.mermaid .node.dNeutral > :is(rect, polygon, circle, ellipse, path),
+pre.mermaid .node.dNeutral > .label-container > path {
     fill: transparent !important;
     stroke: var(--neutral) !important;
     stroke-dasharray: 4 3 !important;
 }
 
 /* A file under `addons/`. */
-pre.mermaid .node.addon > :is(rect, polygon, circle, ellipse, path) {
+pre.mermaid .node.addon > :is(rect, polygon, circle, ellipse, path),
+pre.mermaid .node.addon > .label-container > path {
     stroke-dasharray: 5 3 !important;
 }
 

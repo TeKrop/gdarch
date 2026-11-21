@@ -261,12 +261,7 @@ classDiagram
     declaration --> kind
     reference --> mechanism
     reference --> target
-    style facts fill:#a855f733,stroke:#a855f7,stroke-width:2px
-    style declaration fill:#a855f733,stroke:#a855f7,stroke-width:2px
-    style reference fill:#a855f733,stroke:#a855f7,stroke-width:2px
-    style kind fill:#a855f733,stroke:#a855f7,stroke-width:2px
-    style mechanism fill:#a855f733,stroke:#a855f7,stroke-width:2px
-    style target fill:#a855f733,stroke:#a855f7,stroke-width:2px
+    cssClass "facts,declaration,reference,kind,mechanism,target" dFacts
 ```
 
 Extraction walks the parsed script once, from top to bottom. It keeps a stack
@@ -620,11 +615,7 @@ classDiagram
     builtIn <|-- cycle
     builtIn "*" --> "1..*" source : cites
     source --> strength
-    style rule fill:#f59e0b33,stroke:#f59e0b,stroke-width:2px
-    style builtIn fill:#f59e0b33,stroke:#f59e0b,stroke-width:2px
-    style cycle fill:#f59e0b33,stroke:#f59e0b,stroke-width:2px
-    style source fill:#f59e0b33,stroke:#f59e0b,stroke-width:2px
-    style strength fill:#f59e0b33,stroke:#f59e0b,stroke-width:2px
+    cssClass "rule,builtIn,cycle,source,strength" dRules
 ```
 
 Project rules, which users will write in their config, are the other kind of
