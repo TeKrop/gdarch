@@ -110,7 +110,8 @@ pub(crate) enum Target {
     Class(String),
     /// Any other name that no scope in the file declares, used as a value:
     /// `Board.new()`, `foo(Board)`. Inherited members and global constants
-    /// look the same, so it is never counted as unresolved.
+    /// look the same, so a name that names no class or autoload is never
+    /// counted as unresolved. One naming an autoload whose file is missing is.
     Value(String),
     /// The argument of a `load()` that is not a string literal.
     Expression,

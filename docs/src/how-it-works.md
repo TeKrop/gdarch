@@ -341,8 +341,9 @@ exists. Resolution turns references into dependencies later.
 
 A name is in type position after `extends`, in a type hint, and after `is` or
 `as`. Any other name is used as a value, as in `Pile.new()`. Inherited members
-and global constants, like `position` or `PI`, look the same as a value, so
-only a name in type position can count as unresolved.
+and global constants, like `position` or `PI`, look the same as a value, so a
+value that names no class or autoload never counts as unresolved. One that
+names an autoload whose file is missing counts as a missing path.
 
 Extraction drops names the file itself declares in an enclosing scope (a
 parameter, a local variable, a member, an inner class), because those can't
