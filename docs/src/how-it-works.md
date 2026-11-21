@@ -416,14 +416,18 @@ Each reference resolves to zero or one dependency:
   global enum, singleton and virtual method names, each class's parent and
   members, and the global constants, global enum values and utility functions.
   `just engine-names` regenerates them from a Godot binary.
-- A name that names no project class, autoload, engine class, singleton or
-  global name goes up the `extends` chain: through project scripts, then
-  through engine classes. A class with no `extends` inherits `RefCounted`. In
-  type position, an ancestor's inner class, enum or constant resolves the name.
-  As a value, like `position` or `queue_free`, any member does. A name inside
+- A name that `extension_classes` in `gdarch.toml` lists resolves to nothing,
+  like an engine class. A GDExtension library registers these classes, and
+  gdarch can't read the compiled library.
+- Any other name that names no project class, autoload, engine class,
+  singleton or global name goes up the `extends` chain: through project
+  scripts, then through engine classes. A class with no `extends` inherits
+  `RefCounted`. In type position, an ancestor's inner class, enum or constant
+  resolves the name. As a value, like `position` or `queue_free`, any member does. A name inside
   an inner class walks that class's chain first, then each enclosing class's,
   then the file's. When the walk meets a script that failed to parse, or a base
-  gdarch can't follow, the name isn't counted, since that class may declare it.
+  gdarch can't follow, such as a listed extension class whose members it can't
+  see, the name isn't counted, since that class may declare it.
 - A reference is **unresolved** when a name resolves to none of the above, when a `load()` argument isn't a literal,
   when a path names a file that isn't on disk, or when an `ExtResource` id has
   no entry. A file on disk that isn't a project file, like `icon.png` or a file
@@ -621,9 +625,17 @@ its level in each one. A rule outside the chosen preset is `off`.
 `gdarch.toml` sits next to `project.godot`, or at the path `--config` gives.
 With no file, gdarch runs the `recommended` preset. The file sets the
 `preset`, gives rules a level or settings under `[rules]`, and lists
-gitignore patterns under `exclude`. A `[presets.<name>]` table is a custom
-preset: rule entries like `[rules]`, and an optional `extends` that names one
-other preset. Each rule setting resolves on its own, and a later step wins:
+gitignore patterns under `exclude` and GDExtension class names under
+`extension_classes`. A dump fills that list. Run it in the project folder once
+the library is built and the project is imported:
+
+```sh
+godot --headless --dump-extension-api
+jq -r '.classes[] | select(.api_type == "extension") | .name' extension_api.json
+```
+
+A `[presets.<name>]` table is a custom preset: rule entries like `[rules]`,
+and an optional `extends` that names one other preset. Each rule setting resolves on its own, and a later step wins:
 the rule's default, the `extends` chain from its root down, the chosen preset,
 then `[rules]`. A list replaces the earlier list. A setting on a rule that
 resolves to `off` gives a config warning. An excluded file isn't a project file.

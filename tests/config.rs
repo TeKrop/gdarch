@@ -89,6 +89,7 @@ fn config_mistakes_are_errors_with_a_position() {
         "preset-unknown-parent",
         "preset-cycle",
         "preset-extends-list",
+        "extension-class",
     ];
     let root = fixture("config").display().to_string();
     let errors: Vec<String> = names

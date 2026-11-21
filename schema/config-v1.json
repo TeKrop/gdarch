@@ -12,6 +12,14 @@
         "type": "string"
       }
     },
+    "extension_classes": {
+      "description": "Class names a `GDExtension` library registers, which gdarch resolves as\nengine classes it knows no members of.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "string"
+      }
+    },
     "preset": {
       "description": "The preset to start from: `recommended`, `strict` or a `[presets]` name.",
       "$ref": "#/$defs/PresetName",
