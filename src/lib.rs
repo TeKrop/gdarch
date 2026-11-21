@@ -24,7 +24,9 @@ mod script;
 mod text;
 
 pub use model::{Error, PathProblem, Position, Summary, Warning};
-pub use output::{Format, SCHEMA_VERSION, error_line, status_line, warning_line};
+pub use output::{
+    Format, HEADING, LITERAL, PLACEHOLDER, SCHEMA_VERSION, error_line, status_line, warning_line,
+};
 
 /// What a run found. Its `Display` is the `concise` format, and
 /// [`Outcome::display`] picks another. Both may hold ANSI styles.
@@ -354,12 +356,14 @@ pub fn init_config(root: &Path) -> Result<(), Error> {
 }
 
 /// With no `id`, one line per built-in rule with its family, presets and
-/// level with no config. With an `id`, that rule's Markdown page, the one the
-/// docs site holds. Reads no project and no config.
+/// level with no config. With an `id`, that rule's page for a terminal: the
+/// docs site's page without its diagram or Markdown syntax, styled with ANSI
+/// escapes that `anstream` drops off a terminal. Reads no project and no config.
 ///
 /// # Errors
 ///
 /// [`Error::UnknownRule`] when `id` names no built-in rule.
 pub fn rule_docs(id: Option<&str>) -> Result<String, Error> {
-    docs::rule_docs(id)
+    // The list holds no Markdown, so only a page changes.
+    docs::rule_docs(id).map(|docs| output::to_terminal(&docs))
 }

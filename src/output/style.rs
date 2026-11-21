@@ -13,7 +13,13 @@ pub(super) const COLON: Style = AnsiColor::Cyan.on_default();
 /// What a reader may skip: arrows, dependency kinds, counts of the rest.
 pub(super) const DIM: Style = Style::new().effects(Effects::DIMMED);
 /// The verb that starts a status line, and `All checks passed`.
-pub(super) const VERB: Style = AnsiColor::Green.on_default().effects(Effects::BOLD);
+pub(super) const VERB: Style = HEADING;
+/// A heading of `--help` or of a rule page, and the usage line of `--help`.
+pub const HEADING: Style = AnsiColor::Green.on_default().effects(Effects::BOLD);
+/// A command, flag or value in `--help`, and inline code in a rule page.
+pub const LITERAL: Style = AnsiColor::Cyan.on_default().effects(Effects::BOLD);
+/// A value to fill in, such as `<PATH>` in `--help`.
+pub const PLACEHOLDER: Style = COLON;
 /// No style, for text that a format must keep free of escapes.
 pub(super) const PLAIN: Style = Style::new();
 /// Counts of files `check` could only partly read.

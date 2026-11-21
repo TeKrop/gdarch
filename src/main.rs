@@ -1,14 +1,24 @@
 //! The `gdarch` command line: parses arguments, calls the library, and sets
 //! the exit code.
+use std::fmt::Write as _;
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use clap::builder::Styles;
 use clap::{Parser, Subcommand, ValueEnum};
+
+/// The help screens' styles, from the palette of gdarch's reports.
+const STYLES: Styles = Styles::styled()
+    .header(gdarch::HEADING)
+    .usage(gdarch::HEADING)
+    .literal(gdarch::LITERAL)
+    .placeholder(gdarch::PLACEHOLDER);
 
 #[derive(Parser)]
 #[command(
     version,
+    styles = STYLES,
     arg_required_else_help = true,
     args_conflicts_with_subcommands = true
 )]
@@ -23,6 +33,14 @@ struct Cli {
 #[derive(Subcommand)]
 enum Command {
     /// Check a project's architecture.
+    #[command(after_long_help = long_help(
+        "Analyzes the whole project, then reports the violations that touch the given\npaths, or every violation with no path. Exits 1 when a violation is an error,\nand 2 when the check can't run.",
+        &[
+            ("gdarch check", "Check the project in the current folder"),
+            ("gdarch check scenes/player.gd", "Report only what touches one file"),
+            ("gdarch check --format github", "Write GitHub Actions annotations"),
+        ],
+    ))]
     Check {
         /// Files and folders to report on. The whole project is still analyzed.
         paths: Vec<PathBuf>,
@@ -34,12 +52,20 @@ enum Command {
         format: Format,
     },
     /// Write a starter `gdarch.toml` next to `project.godot`.
+    #[command(after_long_help = long_help(
+        "Writes `gdarch.toml` with `preset = \"recommended\"` next to the `project.godot`\nthat PATH is in. It never overwrites an existing file.",
+        &[
+            ("gdarch init", "Write the config of the project in the current folder"),
+            ("gdarch init ../my-game", "Write the config of another project"),
+        ],
+    ))]
     Init {
         /// A path inside the project.
         #[arg(default_value = ".")]
         path: PathBuf,
     },
     /// List the built-in rules, or print one rule's page.
+    #[command(after_long_help = rule_help())]
     Rule {
         /// The rule to print, such as `dependency-cycle`.
         id: Option<String>,
@@ -68,6 +94,54 @@ impl From<Format> for gdarch::Format {
             Format::Json => Self::Json,
         }
     }
+}
+
+/// The text after a command's `--help`: `description`, then each example
+/// command with what it does, the commands aligned.
+fn long_help(description: &str, examples: &[(&str, &str)]) -> String {
+    let width = examples
+        .iter()
+        .map(|(command, _)| command.len())
+        .max()
+        .unwrap_or(0);
+    let mut help = format!("{description}\n\n{}", paint(gdarch::HEADING, "Examples:"));
+    for (command, what) in examples {
+        // Pad before painting, since the escapes take no columns.
+        let padding = width - command.len();
+        let _ = write!(
+            help,
+            "\n  {}{:padding$}  {what}",
+            paint(gdarch::LITERAL, command),
+            ""
+        );
+    }
+    help
+}
+
+/// `rule`'s long help, which ends with the list `gdarch rule` prints.
+fn rule_help() -> String {
+    let examples = long_help(
+        "Reads no project and no config, so the list holds only the built-in rules.",
+        &[
+            ("gdarch rule", "List the built-in rules"),
+            ("gdarch rule dependency-cycle", "Print the page of one rule"),
+        ],
+    );
+    // The list can't fail: only an unknown ID does.
+    let list = gdarch::rule_docs(None).unwrap_or_default();
+    let mut help = format!(
+        "{examples}\n\n{}",
+        paint(gdarch::HEADING, "Built-in rules:")
+    );
+    for line in list.lines() {
+        let _ = write!(help, "\n  {line}");
+    }
+    help
+}
+
+/// `text` in `style`.
+fn paint(style: clap::builder::styling::Style, text: &str) -> String {
+    format!("{style}{text}{style:#}")
 }
 
 /// Prints the warnings, the parse warnings and the outcome, and fails if any

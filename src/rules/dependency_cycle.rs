@@ -3,6 +3,23 @@ use std::collections::BTreeSet;
 use super::{Builtin, Family, FixtureFile, Meta, Preset, Rule, Source, Strength, declare_rule};
 use crate::model::{Dependency, Level, Project, Related, Violation, is_external};
 
+/// The fixture's two tangles, and `log.gd`, which `game/board.gd` uses but
+/// which uses nothing back.
+const DIAGRAM: &str = r#"flowchart LR
+    subgraph first["First tangle"]
+        a["a.gd"] -->|class-ref| b["b.gd"]
+        b -->|extends| a
+    end
+    subgraph second["Second tangle, in game/"]
+        board["game/board.gd"] -->|preload| card["game/card.gd"]
+        board -->|class-ref| pile["game/pile.gd"]
+        card -->|preload| pile
+        card -->|load| board
+        pile -->|extends| board
+    end
+    board -->|class-ref| log["log.gd"]
+"#;
+
 declare_rule! {
     /// Flags each tangle: two or more project files that all reach each
     /// other through dependencies. Cut one dependency on every cycle to fix it.
@@ -23,6 +40,7 @@ declare_rule! {
         settings: &[],
         baseline: "One entry per distinct file pair inside the tangle. A tangle \
                    passes only when every file pair inside it is baselined.",
+        diagram: Some(DIAGRAM),
         fixture: &[
             FixtureFile {
                 path: "a.gd",

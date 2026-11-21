@@ -24,6 +24,8 @@ pub(crate) struct Meta {
     pub(crate) settings: &'static [Setting],
     /// Which baseline entries a violation needs, as one or two sentences.
     pub(crate) baseline: &'static str,
+    /// Mermaid source the site page draws after the prose. `gdarch rule` leaves it out.
+    pub(crate) diagram: Option<&'static str>,
     /// For a rule whose check needs more than one file, the fixture files its page quotes.
     pub(crate) fixture: &'static [FixtureFile],
     /// The gdarch version that added the rule, such as `0.1.0`.
@@ -267,6 +269,7 @@ mod tests {
         presets: &[(Preset::Strict, Level::Warn)],
         settings: &[],
         baseline: "",
+        diagram: None,
         fixture: &[],
         since: "0.1.0",
         sources: &[],

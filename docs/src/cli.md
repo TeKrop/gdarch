@@ -48,6 +48,15 @@ Options:
 
   -h, --help
           Print help (see a summary with '-h')
+
+Analyzes the whole project, then reports the violations that touch the given
+paths, or every violation with no path. Exits 1 when a violation is an error,
+and 2 when the check can't run.
+
+Examples:
+  gdarch check                   Check the project in the current folder
+  gdarch check scenes/player.gd  Report only what touches one file
+  gdarch check --format github   Write GitHub Actions annotations
 ```
 
 ## `gdarch init`
@@ -58,10 +67,21 @@ Write a starter `gdarch.toml` next to `project.godot`
 Usage: gdarch init [PATH]
 
 Arguments:
-  [PATH]  A path inside the project [default: .]
+  [PATH]
+          A path inside the project
+          
+          [default: .]
 
 Options:
-  -h, --help  Print help
+  -h, --help
+          Print help (see a summary with '-h')
+
+Writes `gdarch.toml` with `preset = "recommended"` next to the `project.godot`
+that PATH is in. It never overwrites an existing file.
+
+Examples:
+  gdarch init             Write the config of the project in the current folder
+  gdarch init ../my-game  Write the config of another project
 ```
 
 ## `gdarch rule`
@@ -72,8 +92,20 @@ List the built-in rules, or print one rule's page
 Usage: gdarch rule [ID]
 
 Arguments:
-  [ID]  The rule to print, such as `dependency-cycle`
+  [ID]
+          The rule to print, such as `dependency-cycle`
 
 Options:
-  -h, --help  Print help
+  -h, --help
+          Print help (see a summary with '-h')
+
+Reads no project and no config, so the list holds only the built-in rules.
+
+Examples:
+  gdarch rule                   List the built-in rules
+  gdarch rule dependency-cycle  Print the page of one rule
+
+Built-in rules:
+  rule              family    presets              default
+  dependency-cycle  coupling  recommended, strict  error
 ```
