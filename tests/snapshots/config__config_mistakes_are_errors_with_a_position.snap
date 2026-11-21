@@ -3,7 +3,7 @@ source: tests/config.rs
 expression: "errors.join(\"\\n\")"
 ---
 [CONFIG]/bad-toml.toml:1:17: invalid basic string, expected `"`
-[CONFIG]/unknown-key.toml:1:1: unknown field `presett`, expected one of `preset`, `exclude`, `presets`, `rules`
+[CONFIG]/unknown-key.toml:1:1: unknown field `presett`, expected one of `preset`, `exclude`, `extension_classes`, `presets`, `rules`
 [CONFIG]/unknown-preset.toml:1:10: unknown preset `loose`, expected one of `recommended`, `strict`
 [CONFIG]/preset-list.toml:1:10: invalid type: sequence, expected a string
 [CONFIG]/res-path.toml:1:21: `res://same` is a res:// path, write it relative to the project root
@@ -14,3 +14,4 @@ expression: "errors.join(\"\\n\")"
 [CONFIG]/preset-unknown-parent.toml:4:11: unknown preset `nope`, expected one of `recommended`, `strict`, `mine`
 [CONFIG]/preset-cycle.toml:7:11: preset `a` extends itself through its `extends` chain
 [CONFIG]/preset-extends-list.toml:2:11: extends: expected one preset name
+[CONFIG]/extension-class.toml:1:31: `Audio Stream` is no GDScript identifier

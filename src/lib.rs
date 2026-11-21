@@ -122,7 +122,7 @@ pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Ou
         mut project,
         files,
         parse_warnings,
-    } = build_project(files, &existing, &settings);
+    } = build_project(files, &existing, &settings, config.extension_classes());
     let mut violations = violations(&rules, &project);
     // shortcut: only violations follow the focus. Stale entries, unused allows and
     // unused per-rule excludes must too (§7.8, §11) once the baseline and allows land.
@@ -160,11 +160,13 @@ struct Built {
 }
 
 /// The project graph built from every file in `files`. `existing` holds
-/// every file on disk.
+/// every file on disk, and `extension_classes` the `GDExtension` class names
+/// the config lists.
 fn build_project(
     files: Vec<model::SourceFile>,
     existing: &BTreeSet<String>,
     settings: &model::ProjectSettings,
+    extension_classes: &BTreeSet<String>,
 ) -> Built {
     let scripts: Vec<model::ScriptFacts> = files
         .par_iter()
@@ -191,6 +193,7 @@ fn build_project(
         &scenes,
         &uid_files,
         settings,
+        extension_classes,
     );
     let script_errors = scripts
         .iter()

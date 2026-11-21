@@ -38,6 +38,11 @@ struct Raw {
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "Vec<String>"))]
     exclude: Vec<Spanned<String>>,
+    /// Class names a `GDExtension` library registers, which gdarch resolves as
+    /// engine classes it knows no members of.
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "Vec<String>"))]
+    extension_classes: Vec<Spanned<String>>,
     /// Custom presets: an optional `extends` and rule entries like `[rules]`.
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "BTreeMap<String, schema::CustomPreset>"))]
@@ -169,12 +174,18 @@ pub(crate) struct Config {
     unchosen_entries: Vec<RuleEntry>,
     exclude_entries: Vec<Spanned<String>>,
     exclude: Gitignore,
+    extension_classes: BTreeSet<String>,
 }
 
 impl Config {
     /// The top-level `exclude` patterns, rooted at the project root.
     pub(crate) const fn exclude(&self) -> &Gitignore {
         &self.exclude
+    }
+
+    /// The `extension_classes` names.
+    pub(crate) const fn extension_classes(&self) -> &BTreeSet<String> {
+        &self.extension_classes
     }
 
     /// The built-in preset the rule levels start from, or `None` when the
@@ -254,6 +265,7 @@ fn parse(root: &Path, file: ConfigFile) -> Result<Config, Error> {
         .collect();
     entries.extend(rules);
     let exclude = exclude_matcher(&file, root, &raw.exclude)?;
+    let extension_classes = extension_classes(&file, raw.extension_classes)?;
     Ok(Config {
         file,
         built_in,
@@ -264,6 +276,7 @@ fn parse(root: &Path, file: ConfigFile) -> Result<Config, Error> {
             .collect(),
         exclude_entries: raw.exclude,
         exclude,
+        extension_classes,
     })
 }
 
@@ -412,6 +425,36 @@ fn exclude_matcher(
         .map_err(|error| file.error(&(0..0), error.to_string()))
 }
 
+/// The `extension_classes` names.
+fn extension_classes(
+    file: &ConfigFile,
+    entries: Vec<Spanned<String>>,
+) -> Result<BTreeSet<String>, Error> {
+    entries
+        .into_iter()
+        .map(|entry| extension_class(file, entry))
+        .collect()
+}
+
+/// The name in `entry`, or an error at it when it isn't a `GDScript` identifier.
+fn extension_class(file: &ConfigFile, entry: Spanned<String>) -> Result<String, Error> {
+    if is_identifier(entry.get_ref()) {
+        return Ok(entry.into_inner());
+    }
+    let message = format!("`{}` is no GDScript identifier", entry.get_ref());
+    Err(file.error(&entry.span(), message))
+}
+
+/// Whether `name` is a `GDScript` identifier: a letter or `_`, then letters,
+/// digits or `_`. Godot accepts Unicode letters and digits.
+fn is_identifier(name: &str) -> bool {
+    let mut chars = name.chars();
+    chars
+        .next()
+        .is_some_and(|first| first == '_' || first.is_alphabetic())
+        && chars.all(|c| c == '_' || c.is_alphanumeric())
+}
+
 /// Writes the starter `gdarch.toml` in `root`, never over an existing one.
 pub(crate) fn init(root: &Path) -> Result<(), Error> {
     let path = root.join(FILE_NAME);
@@ -491,6 +534,21 @@ pub(crate) fn from_text(text: &str) -> Result<Config, Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn extension_classes_take_gdscript_identifiers() {
+        let config = from_text(r#"extension_classes = ["Video", "_Ä2", "FFmpeg"]"#).unwrap();
+        let names: Vec<&str> = config
+            .extension_classes()
+            .iter()
+            .map(String::as_str)
+            .collect();
+        assert_eq!(names, ["FFmpeg", "Video", "_Ä2"]);
+        for bad in ["", "9Video", "Audio Stream", "Outer.Inner"] {
+            let text = format!("extension_classes = [{bad:?}]");
+            assert!(from_text(&text).is_err(), "{bad:?} passed");
+        }
+    }
 
     #[test]
     fn the_committed_schema_matches_the_config_types() {

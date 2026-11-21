@@ -21,6 +21,7 @@ pub(crate) fn build(
     scenes: &[SceneFacts],
     uid_files: &[UidFile],
     settings: &ProjectSettings,
+    extension_classes: &BTreeSet<String>,
 ) -> Project {
     let project_files: BTreeSet<&str> = files.iter().map(String::as_str).collect();
     let mut warnings = Vec::new();
@@ -35,6 +36,7 @@ pub(crate) fn build(
         uids: uid_paths(scenes, uid_files, &project_files, &mut warnings),
         files: project_files,
         existing,
+        extension_classes,
     };
     let Resolved {
         mut dependencies,
@@ -249,6 +251,8 @@ struct Resolver<'f> {
     files: BTreeSet<&'f str>,
     /// Every file on disk the walk reached, project file or not.
     existing: &'f BTreeSet<String>,
+    /// The `GDExtension` class names `gdarch.toml` lists.
+    extension_classes: &'f BTreeSet<String>,
 }
 
 /// What a reference points to.
@@ -290,8 +294,8 @@ impl<'f> Resolver<'f> {
         }
     }
 
-    /// A name through the class and autoload tables, then the engine and
-    /// global names, then the classes it may inherit (SPEC.md §4.4).
+    /// A name through the class and autoload tables, then the engine,
+    /// global and listed extension names, then the classes it may inherit (SPEC.md §4.4).
     /// `extends Outer.Inner` depends on `Outer`'s file.
     fn resolve_name(
         &self,
@@ -304,7 +308,11 @@ impl<'f> Resolver<'f> {
         if let Some(found) = self.resolve_class(outer, reference.mechanism) {
             return found;
         }
-        if engine::is_class(outer) || engine::is_singleton(outer) || engine::is_global(outer) {
+        if engine::is_class(outer)
+            || engine::is_singleton(outer)
+            || engine::is_global(outer)
+            || self.extension_classes.contains(outer)
+        {
             return Resolution::Ignored;
         }
         let lookups = enclosing_classes(reference)
@@ -387,7 +395,8 @@ impl<'f> Resolver<'f> {
         match self.classes.get(outer) {
             Some(path) => Parent::Script(ScriptClass { path, class: inner }),
             None if inner.is_none() && engine::is_class(outer) => Parent::Engine(outer),
-            // A sibling inner class, or a missing name.
+            // A sibling inner class, a listed extension class, whose members
+            // gdarch can't see, or a missing name.
             None => Parent::Unknown,
         }
     }
@@ -833,6 +842,7 @@ mod tests {
             &scenes,
             &uid_files,
             &ProjectSettings::default(),
+            &BTreeSet::new(),
         );
         let found: Vec<_> = project
             .dependencies
@@ -898,6 +908,7 @@ mod tests {
             &[base, boss, cleared, looped],
             &[],
             &ProjectSettings::default(),
+            &BTreeSet::new(),
         );
         let found: Vec<_> = project
             .dependencies
@@ -966,6 +977,7 @@ mod tests {
             &[music],
             &[],
             &settings,
+            &BTreeSet::new(),
         );
         let found: Vec<_> = project
             .dependencies
@@ -1052,6 +1064,7 @@ mod tests {
             &[c],
             &[],
             &ProjectSettings::default(),
+            &BTreeSet::new(),
         );
         let found: Vec<_> = project
             .dependencies
@@ -1108,6 +1121,14 @@ mod tests {
 
     /// The targets `scripts` leave unresolved, in order.
     fn unresolved(scripts: &[ScriptFacts]) -> Vec<String> {
+        unresolved_with(scripts, &BTreeSet::new())
+    }
+
+    /// The targets `scripts` leave unresolved with `extension_classes` listed.
+    fn unresolved_with(
+        scripts: &[ScriptFacts],
+        extension_classes: &BTreeSet<String>,
+    ) -> Vec<String> {
         let files: Vec<String> = scripts.iter().map(|s| s.path.clone()).collect();
         let existing = files.iter().cloned().collect();
         let project = build(
@@ -1117,6 +1138,7 @@ mod tests {
             &[],
             &[],
             &ProjectSettings::default(),
+            extension_classes,
         );
         project
             .unresolved
@@ -1200,6 +1222,30 @@ mod tests {
             unresolved(&[bare, node]),
             ["bare.gd position", "node.gd ghost"]
         );
+    }
+
+    #[test]
+    fn build_resolves_listed_extension_classes_and_stops_at_one_as_a_base() {
+        use Mechanism::{ClassRef, Extends};
+        let a = script(
+            "a.gd",
+            None,
+            vec![
+                reference(ClassRef, class("Video")),
+                reference(ClassRef, value("Video")),
+                reference(ClassRef, value("Videos")),
+            ],
+        );
+        let x = script(
+            "x.gd",
+            Some("X"),
+            vec![
+                reference(Extends, class("Video")),
+                reference(ClassRef, value("frame_count")),
+            ],
+        );
+        let listed = BTreeSet::from(["Video".to_string()]);
+        assert_eq!(unresolved_with(&[a, x], &listed), ["a.gd Videos"]);
     }
 
     #[test]
@@ -1298,6 +1344,7 @@ mod tests {
             &scenes,
             &[],
             &ProjectSettings::default(),
+            &BTreeSet::new(),
         );
         assert_eq!(project.dependencies[0].to, "a.gd");
         let warnings: Vec<_> = project.warnings.iter().map(ToString::to_string).collect();
