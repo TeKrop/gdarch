@@ -496,6 +496,11 @@ pub enum Error {
         /// Why it locates no single project.
         problem: PathProblem,
     },
+    /// `gdarch rule` got an ID that names no built-in rule.
+    UnknownRule {
+        /// The ID as given.
+        id: String,
+    },
 }
 
 /// A problem that doesn't stop the run or change the exit code: one in the
@@ -577,6 +582,12 @@ impl fmt::Display for Error {
             }
             Self::Io { path, source } => write!(f, "{}: {source}", path.display()),
             Self::Path { path, problem } => write!(f, "{} {problem}", path.display()),
+            Self::UnknownRule { id } => {
+                write!(
+                    f,
+                    "no built-in rule is called `{id}`, `gdarch rule` lists them"
+                )
+            }
         }
     }
 }
@@ -584,7 +595,7 @@ impl fmt::Display for Error {
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Config { .. } | Self::Path { .. } => None,
+            Self::Config { .. } | Self::Path { .. } | Self::UnknownRule { .. } => None,
             Self::Io { source, .. } => Some(source),
         }
     }

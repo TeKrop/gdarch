@@ -33,6 +33,11 @@ path = "rules"
 # Rule settings are built from config, and rules exempt engine names.
 depends_on = ["model", "config", "engine"]
 
+[[crate.module]]
+path = "docs"
+# The docs generator renders the registry's metadata and the config schema.
+depends_on = ["model", "config", "rules"]
+
 [[forbid]]
 name = "gdsyntax-in-script-only"
 patterns = ["gdsyntax"]

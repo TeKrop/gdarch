@@ -12,3 +12,7 @@ site-url = "/gdarch/"
 # delete both files and rerun it: install skips files that exist.
 additional-js = ["mermaid.min.js", "mermaid-init.js"]
 additional-css = ["gdarch.css"]
+
+[build]
+# A SUMMARY entry with no file fails the build instead of becoming an empty page.
+create-missing = false

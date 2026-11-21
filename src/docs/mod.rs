@@ -1,0 +1,184 @@
+//! The rule list and the rule pages that `gdarch rule` prints and the docs
+//! site holds. The tests render the site's other generated pages and fail
+//! when a committed page or schema drifts from the code.
+use std::fmt::Write;
+use std::path::Path;
+
+use crate::config::Preset;
+use crate::model::{Error, Level};
+use crate::rules::{Entry, Meta, Source, builtins};
+
+/// The rule list with no `id`, or the page of the built-in rule `id`.
+pub(crate) fn rule_docs(id: Option<&str>) -> Result<String, Error> {
+    let builtins = builtins();
+    let Some(id) = id else {
+        return Ok(rule_list(&builtins));
+    };
+    builtins
+        .iter()
+        .find(|builtin| builtin.meta.id == id)
+        .map(rule_page)
+        .ok_or_else(|| Error::UnknownRule { id: id.to_string() })
+}
+
+/// One aligned line per rule: its ID, family, presets and level with no config.
+fn rule_list(builtins: &[Entry]) -> String {
+    let rows: Vec<[String; 4]> = builtins
+        .iter()
+        .map(|builtin| {
+            let meta = &builtin.meta;
+            let presets: Vec<&str> = meta
+                .presets
+                .iter()
+                .map(|(preset, _)| preset.name())
+                .collect();
+            [
+                meta.id.to_string(),
+                meta.family.name().to_string(),
+                or_none(presets.join(", ")),
+                default_level(meta).to_string(),
+            ]
+        })
+        .collect();
+    let header = ["rule", "family", "presets", "default"].map(String::from);
+    let widths: [usize; 3] = std::array::from_fn(|column| {
+        rows.iter()
+            .chain([&header])
+            .map(|row| row[column].len())
+            .max()
+            .unwrap_or(0)
+    });
+    let mut list = String::new();
+    for [id, family, presets, level] in [header].iter().chain(&rows) {
+        let [id_width, family_width, presets_width] = widths;
+        let _ = writeln!(
+            list,
+            "{id:id_width$}  {family:family_width$}  {presets:presets_width$}  {level}"
+        );
+    }
+    list
+}
+
+/// `text`, or `none` when it is empty.
+fn or_none(text: String) -> String {
+    if text.is_empty() {
+        "none".to_string()
+    } else {
+        text
+    }
+}
+
+/// The level `[rules]` and presets write for `level`.
+const fn level_word(level: Level) -> &'static str {
+    match level {
+        Level::Error => "error",
+        Level::Warn => "warn",
+    }
+}
+
+/// The rule's level with no config, which is its level in `recommended`.
+fn default_level(meta: &Meta) -> &'static str {
+    meta.level_in(Preset::Recommended).map_or("off", level_word)
+}
+
+/// The Markdown page of one built-in: its prose, fixture, settings, presets,
+/// baseline key and sources.
+fn rule_page(builtin: &Entry) -> String {
+    let meta = &builtin.meta;
+    let mut page = format!("# `{}`\n\n{}", meta.id, prose(builtin.docs));
+    fixture_section(&mut page, meta);
+    settings_section(&mut page, meta);
+    presets_section(&mut page, meta);
+    let _ = write!(page, "\n## Baseline\n\n{}\n\n## Sources\n\n", meta.baseline);
+    let sources: Vec<String> = meta.sources.iter().map(source_item).collect();
+    page.push_str(&sources.join("\n"));
+    page
+}
+
+/// `docs`, a `///` comment copied line by line, without the space after each `///`.
+fn prose(docs: &str) -> String {
+    let mut prose = String::new();
+    for line in docs.lines() {
+        prose.push_str(line.strip_prefix(' ').unwrap_or(line));
+        prose.push('\n');
+    }
+    prose
+}
+
+/// The quoted fixture files, for a rule whose check needs more than one file.
+fn fixture_section(page: &mut String, meta: &Meta) {
+    if meta.fixture.is_empty() {
+        return;
+    }
+    let _ = write!(
+        page,
+        "\n## Fixture\n\nFrom the fixture project `tests/fixtures/{}/`.\n",
+        meta.id
+    );
+    for (path, text) in meta.fixture {
+        let language = if Path::new(path).extension().is_some_and(|ext| ext == "gd") {
+            "gdscript"
+        } else {
+            "ini"
+        };
+        let _ = write!(page, "\n`{path}`:\n\n```{language}\n{text}```\n");
+    }
+}
+
+/// The settings besides `level`, with their defaults.
+fn settings_section(page: &mut String, meta: &Meta) {
+    page.push_str("\n## Settings\n\n");
+    if meta.settings.is_empty() {
+        page.push_str("None besides `level`.\n");
+        return;
+    }
+    page.push_str("| Setting | Default | Meaning |\n|---|---|---|\n");
+    for setting in meta.settings {
+        let _ = writeln!(
+            page,
+            "| `{}` | `{}` | {} |",
+            setting.name, setting.default, setting.doc
+        );
+    }
+}
+
+/// The rule's family, the presets it's in at their levels, and its level with no config.
+fn presets_section(page: &mut String, meta: &Meta) {
+    let _ = write!(page, "\n## Presets\n\nFamily: {}.\n\n", meta.family.name());
+    if meta.presets.is_empty() {
+        page.push_str("The rule is in no preset.");
+    } else {
+        page.push_str("| Preset | Level |\n|---|---|\n");
+        for &(preset, level) in meta.presets {
+            let name = preset.name();
+            let _ = writeln!(
+                page,
+                "| [`{name}`](../presets.md#{name}) | {} |",
+                level_word(level)
+            );
+        }
+    }
+    let _ = writeln!(
+        page,
+        "\nWith no config, the rule's level is `{}`.",
+        default_level(meta)
+    );
+}
+
+/// One list item: the strength and the linked title, then the note and the quote.
+fn source_item(source: &Source) -> String {
+    let mut item = format!(
+        "- {}: [{}]({})",
+        source.strength.name(),
+        source.title,
+        source.url
+    );
+    if let Some(note) = source.note {
+        let _ = write!(item, ". {note}");
+    }
+    let _ = write!(item, "\n\n  > {}\n", source.quote);
+    item
+}
+
+#[cfg(test)]
+mod pages;

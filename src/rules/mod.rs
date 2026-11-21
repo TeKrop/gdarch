@@ -17,27 +17,81 @@ pub(crate) trait Rule {
 /// What the registry and the docs generator know about a built-in.
 pub(crate) struct Meta {
     pub(crate) id: &'static str,
+    pub(crate) family: Family,
     /// Each preset the rule is in, with its level there.
     pub(crate) presets: &'static [(Preset, Level)],
+    /// The rule's settings besides `level`, as its page lists them.
+    pub(crate) settings: &'static [Setting],
+    /// Which baseline entries a violation needs, as one or two sentences.
+    pub(crate) baseline: &'static str,
+    /// For a rule whose check needs more than one file, the fixture files its
+    /// page quotes: each path inside `tests/fixtures/<id>/` and its text.
+    pub(crate) fixture: &'static [(&'static str, &'static str)],
     pub(crate) sources: &'static [Source],
 }
 
+/// The group a rule's page and the rules index file it under.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Family {
+    Coupling,
+}
+
+impl Family {
+    pub(crate) const fn name(self) -> &'static str {
+        match self {
+            Self::Coupling => "coupling",
+        }
+    }
+}
+
+/// One setting of a built-in, as its `[rules]` entry spells it.
+pub(crate) struct Setting {
+    /// The kebab-case key, such as `max-methods`.
+    pub(crate) name: &'static str,
+    /// The default as TOML, such as `10` or `[]`.
+    pub(crate) default: &'static str,
+    pub(crate) doc: &'static str,
+}
+
 /// A published reference a built-in rests on.
-#[expect(dead_code, reason = "the docs generator reads sources (#51)")]
 pub(crate) struct Source {
     pub(crate) title: &'static str,
     pub(crate) url: &'static str,
     pub(crate) quote: &'static str,
     pub(crate) strength: Strength,
+    /// What the reader should know about how the source backs the rule, such as "no number".
+    pub(crate) note: Option<&'static str>,
 }
 
+/// How closely a source backs a rule.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Strength {
     Verified,
 }
 
-/// Wraps a built-in's struct and its `META`, and copies the struct's `///`
-/// comment into `DOCS`. The struct's fields are its settings, deserialized
-/// from its `[rules]` entry. A built-in with no source fails to compile.
+impl Strength {
+    pub(crate) const fn name(self) -> &'static str {
+        match self {
+            Self::Verified => "Verified",
+        }
+    }
+}
+
+/// A built-in rule: what `declare_rule!` adds to the rule's struct.
+pub(crate) trait Builtin: Rule + DeserializeOwned + 'static {
+    const META: Meta;
+    /// The struct's `///` comment, the prose of the rule's page.
+    const DOCS: &'static str;
+
+    /// The settings schema `schema/config-v1.json` gives the rule's `[rules]` entry.
+    #[cfg(test)]
+    fn settings_schema() -> schemars::Schema;
+}
+
+/// Wraps a built-in's struct and implements [`Builtin`] with its `META`,
+/// copying the struct's `///` comment into `DOCS`. The struct's fields are
+/// its settings, deserialized from its `[rules]` entry. A built-in with no
+/// source fails to compile.
 macro_rules! declare_rule {
     (
         $(#[doc = $doc:literal])*
@@ -46,17 +100,22 @@ macro_rules! declare_rule {
     ) => {
         $(#[doc = $doc])*
         #[derive(serde::Deserialize)]
+        #[cfg_attr(test, derive(schemars::JsonSchema))]
         #[serde(deny_unknown_fields, rename_all = "kebab-case")]
         pub(crate) struct $name { $($fields)* }
 
-        impl $name {
-            pub(crate) const META: $crate::rules::Meta = $meta;
-            #[expect(dead_code, reason = "the docs generator reads DOCS (#51)")]
-            pub(crate) const DOCS: &str = concat!($($doc, "\n"),*);
+        impl $crate::rules::Builtin for $name {
+            const META: $crate::rules::Meta = $meta;
+            const DOCS: &str = concat!($($doc, "\n"),*);
+
+            #[cfg(test)]
+            fn settings_schema() -> schemars::Schema {
+                schemars::schema_for!($name)
+            }
         }
 
         const _: () = assert!(
-            !$name::META.sources.is_empty(),
+            !<$name as $crate::rules::Builtin>::META.sources.is_empty(),
             "a built-in rule cites at least one source"
         );
     };
@@ -72,11 +131,30 @@ fn build<R: Rule + DeserializeOwned + 'static>(
     Ok(Box::new(toml::Value::Table(settings).try_into::<R>()?))
 }
 
-/// Every built-in rule's `META` and its builder.
-fn builtins() -> Vec<(&'static Meta, Build)> {
+/// One built-in in the registry: its `META`, its docs and its builder.
+pub(crate) struct Entry {
+    pub(crate) meta: Meta,
+    pub(crate) docs: &'static str,
+    build: Build,
+    #[cfg(test)]
+    pub(crate) settings_schema: fn() -> schemars::Schema,
+}
+
+fn entry<R: Builtin>() -> Entry {
+    Entry {
+        meta: R::META,
+        docs: R::DOCS,
+        build: build::<R>,
+        #[cfg(test)]
+        settings_schema: R::settings_schema,
+    }
+}
+
+/// Every built-in rule, in ID order.
+pub(crate) fn builtins() -> Vec<Entry> {
     use dependency_cycle::DependencyCycle;
 
-    vec![(&DependencyCycle::META, build::<DependencyCycle>)]
+    vec![entry::<DependencyCycle>()]
 }
 
 /// A rule that runs, at the level config resolved for it.
@@ -92,19 +170,16 @@ pub(crate) fn registry(config: &Config) -> Result<(Vec<Enabled>, Vec<Warning>), 
 }
 
 /// The registry over `builtins`, which tests swap for stand-in rules.
-fn enable(
-    builtins: &[(&Meta, Build)],
-    config: &Config,
-) -> Result<(Vec<Enabled>, Vec<Warning>), Error> {
+fn enable(builtins: &[Entry], config: &Config) -> Result<(Vec<Enabled>, Vec<Warning>), Error> {
     for entry in config.all_entries() {
         let id = entry.id.get_ref();
-        if !builtins.iter().any(|(meta, _)| meta.id == id) {
+        if !builtins.iter().any(|builtin| builtin.meta.id == id) {
             return Err(config.error(&entry.id.span(), format!("unknown rule `{id}`")));
         }
     }
     let mut enabled = Vec::new();
     let mut warnings = Vec::new();
-    for &(meta, build) in builtins {
+    for Entry { meta, build, .. } in builtins {
         let resolved = resolve(meta, config);
         // The last entry with settings is the likeliest culprit, else the rule's last entry.
         let culprit = resolved
@@ -165,7 +240,7 @@ fn resolve(meta: &Meta, config: &Config) -> Resolved {
 
 impl Meta {
     /// The rule's level in `preset`, or `None` when the preset leaves it out.
-    fn level_in(&self, preset: Preset) -> Option<Level> {
+    pub(crate) fn level_in(&self, preset: Preset) -> Option<Level> {
         self.presets
             .iter()
             .find(|(name, _)| *name == preset)
@@ -180,9 +255,23 @@ mod tests {
     /// A stand-in for `fan-out`, which `strict` sets to `warn` (SPEC.md §7.5).
     const FAN_OUT: Meta = Meta {
         id: "fan-out",
+        family: Family::Coupling,
         presets: &[(Preset::Strict, Level::Warn)],
+        settings: &[],
+        baseline: "",
+        fixture: &[],
         sources: &[],
     };
+
+    /// The registry entry for `FAN_OUT`.
+    fn fan_out_entry() -> Entry {
+        Entry {
+            meta: FAN_OUT,
+            docs: "",
+            build: build::<FanOut>,
+            settings_schema: || schemars::json_schema!({}),
+        }
+    }
 
     fn fan_out(text: &str) -> Resolved {
         resolve(&FAN_OUT, &crate::config::from_text(text).unwrap())
@@ -247,7 +336,7 @@ mod tests {
     fn a_setting_on_a_rule_that_resolves_to_off_is_a_config_warning() {
         let text = "[presets.unused]\nfan-out = \"error\"\n[rules]\nfan-out = { max = 12 }\n";
         let config = crate::config::from_text(text).unwrap();
-        let (enabled, warnings) = enable(&[(&FAN_OUT, build::<FanOut>)], &config).unwrap();
+        let (enabled, warnings) = enable(&[fan_out_entry()], &config).unwrap();
         assert!(enabled.is_empty(), "recommended leaves fan-out out");
         let [warning] = warnings.as_slice() else {
             panic!("expected one warning, got {warnings:?}")
@@ -262,9 +351,7 @@ mod tests {
     #[test]
     fn a_missing_setting_points_at_the_rule_entry() {
         let config = crate::config::from_text("[rules]\nfan-out = \"warn\"\n").unwrap();
-        let error = enable(&[(&FAN_OUT, build::<FanOut>)], &config)
-            .err()
-            .unwrap();
+        let error = enable(&[fan_out_entry()], &config).err().unwrap();
         assert!(error.to_string().contains("gdarch.toml:2:11"), "{error}");
     }
 
@@ -295,7 +382,8 @@ mod tests {
             .filter(|name| name != "mod.rs" && name != "forbid.rs")
             .collect();
         files.sort();
-        let mut ids: Vec<&str> = builtins().iter().map(|(meta, _)| meta.id).collect();
+        let builtins = builtins();
+        let mut ids: Vec<&str> = builtins.iter().map(|builtin| builtin.meta.id).collect();
         for id in &ids {
             assert!(id.split('-').all(is_kebab_part), "{id} is not kebab-case");
         }

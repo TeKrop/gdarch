@@ -39,6 +39,11 @@ enum Command {
         #[arg(default_value = ".")]
         path: PathBuf,
     },
+    /// List the built-in rules, or print one rule's page.
+    Rule {
+        /// The rule to print, such as `dependency-cycle`.
+        id: Option<String>,
+    },
 }
 
 /// The `--format` values. The library's `Format` stays free of clap.
@@ -107,6 +112,13 @@ fn main() -> ExitCode {
                     "{}",
                     gdarch::status_line("Wrote", message)
                 );
+                ExitCode::SUCCESS
+            }
+            Err(error) => fail(&error),
+        },
+        Command::Rule { id } => match gdarch::rule_docs(id.as_deref()) {
+            Ok(docs) => {
+                let _ = write!(anstream::stdout(), "{docs}");
                 ExitCode::SUCCESS
             }
             Err(error) => fail(&error),

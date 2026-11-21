@@ -1,15 +1,36 @@
 use std::collections::BTreeSet;
 
-use super::{Meta, Preset, Rule, Source, Strength, declare_rule};
+use super::{Builtin, Family, Meta, Preset, Rule, Source, Strength, declare_rule};
 use crate::model::{Dependency, Level, Project, Related, Violation, is_external};
 
 declare_rule! {
     /// Flags each tangle: two or more project files that all reach each
     /// other through dependencies. Cut one dependency on every cycle to fix it.
+    ///
+    /// The violation sits on the tangle's first file in path order and lists
+    /// every dependency inside the tangle. A tangle made only of files under
+    /// `addons/` isn't reported, because the project can't fix it.
+    ///
+    /// In the fixture below, `a.gd` and `b.gd` form a tangle: `A` types a
+    /// variable as `B`, and `B` extends `A`. `game/board.gd`, `game/card.gd`
+    /// and `game/pile.gd` form a second one. `log.gd` passes: `Board` uses
+    /// `Log`, but `Log` uses nothing back.
     pub(crate) struct DependencyCycle {}
     meta: Meta {
         id: "dependency-cycle",
+        family: Family::Coupling,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],
+        settings: &[],
+        baseline: "One entry per distinct file pair inside the tangle. A tangle \
+                   passes only when every file pair inside it is baselined.",
+        fixture: &[
+            ("a.gd", include_str!("../../tests/fixtures/dependency-cycle/a.gd")),
+            ("b.gd", include_str!("../../tests/fixtures/dependency-cycle/b.gd")),
+            ("game/board.gd", include_str!("../../tests/fixtures/dependency-cycle/game/board.gd")),
+            ("game/card.gd", include_str!("../../tests/fixtures/dependency-cycle/game/card.gd")),
+            ("game/pile.gd", include_str!("../../tests/fixtures/dependency-cycle/game/pile.gd")),
+            ("log.gd", include_str!("../../tests/fixtures/dependency-cycle/log.gd")),
+        ],
         sources: &[
             Source {
                 title: "Robert C. Martin, Granularity, the Acyclic Dependencies Principle",
@@ -17,12 +38,14 @@ declare_rule! {
                 quote: "THE DEPENDENCY STRUCTURE BETWEEN PACKAGES MUST BE A DIRECTED ACYCLIC GRAPH (DAG). \
                         THAT IS, THERE MUST BE NO CYCLES IN THE DEPENDENCY STRUCTURE.",
                 strength: Strength::Verified,
+                note: None,
             },
             Source {
                 title: "import-linter, Acyclic siblings contract",
                 url: "https://import-linter.readthedocs.io/en/stable/contract_types/acyclic_siblings/",
                 quote: "An acyclic siblings contract forbids dependency cycles between siblings.",
                 strength: Strength::Verified,
+                note: None,
             },
         ],
     }
