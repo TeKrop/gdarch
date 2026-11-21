@@ -340,7 +340,7 @@ exists. Resolution turns references into dependencies later.
 | Mechanism | What the script writes |
 |---|---|
 | `extends` | `extends Board` or `extends "res://game/board.gd"` |
-| `class-ref` | A class name used as a type or a value, as in `var pile: Pile`, `x is Pile` or `Pile.new()` |
+| `class-ref` | A name used as a type or a value that isn't called, as in `var pile: Pile`, `x is Pile`, `Pile.new()` or `position` |
 | `preload` | `preload("...")` with a literal path |
 | `load` | `load("...")`, with a literal path or any other argument |
 
@@ -351,7 +351,8 @@ class's own `extends` chain. One that names an autoload whose file is missing
 counts as a missing path.
 
 Extraction drops names the file itself declares in an enclosing scope (a
-parameter, a local variable, a member, an inner class), because those can't
+parameter, a local variable, a member, an inner class, a value of the enum the
+name sits in), because those can't
 name another file. A called name like `foo()` is a function, never a class, so
 it isn't a reference either. Nor is the key of a Lua-style dictionary entry,
 like `k` in `{k = 1}`.

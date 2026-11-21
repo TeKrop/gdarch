@@ -309,56 +309,54 @@ impl<'f> Resolver<'f> {
         }
         let lookups = enclosing_classes(reference)
             .into_iter()
-            .map(|class| self.inherited(from, class, outer, position));
+            .map(|class| self.inherited(ScriptClass { path: from, class }, outer, position));
         match first_found(lookups) {
             Lookup::Missing => Resolution::Unresolved,
             Lookup::Found | Lookup::Unknown => Resolution::Ignored,
         }
     }
 
-    /// Whether the class `class` of the script at `path`, or a class it
-    /// inherits, declares `name`.
-    fn inherited(&self, path: &str, class: Option<&str>, name: &str, position: Position) -> Lookup {
-        let mut at = Parent::Script { path, class };
+    /// Whether `class`, or a class it inherits, declares `name`.
+    fn inherited(&self, class: ScriptClass<'_>, name: &str, position: Position) -> Lookup {
+        let mut current = Parent::Script(class);
         // More steps than scripts means the chain loops, which Godot rejects.
         let mut steps = 0..=self.scripts.len();
-        while let Parent::Script { path, class } = &at
+        while let Parent::Script(class) = current
             && steps.next().is_some()
         {
-            at = match self.step(path, *class, name, position) {
+            current = match self.step(class, name, position) {
                 ControlFlow::Continue(parent) => parent,
                 ControlFlow::Break(found) => return found,
             };
         }
-        match at {
+        match current {
             Parent::Engine(parent) if engine::has_member(parent, name) => Lookup::Found,
             Parent::Engine(_) => Lookup::Missing,
-            Parent::Script { .. } | Parent::Unknown => Lookup::Unknown,
+            Parent::Script(_) | Parent::Unknown => Lookup::Unknown,
         }
     }
 
-    /// One step up a chain: the parent of the class `class` of the script at
-    /// `path`, or a break with what the walk found when that class declares
-    /// `name` or is in a script gdarch can't read, missing or broken.
+    /// One step up a chain: the parent of `class`, or a break with what the
+    /// walk found when `class` declares `name` or sits in a script gdarch
+    /// can't read, missing or broken.
     fn step(
         &self,
-        path: &str,
-        class: Option<&str>,
+        class: ScriptClass<'_>,
         name: &str,
         position: Position,
     ) -> ControlFlow<Lookup, Parent<'f>> {
         let readable = self
             .scripts
-            .get(path)
+            .get(class.path)
             .filter(|script| script.parse_error.is_none());
         let Some(script) = readable else {
             return ControlFlow::Break(Lookup::Unknown);
         };
-        let kind = self.declared.get(&(path, class, name));
+        let kind = self.declared.get(&(class.path, class.class, name));
         if kind.is_some_and(|&kind| position.allows(kind)) {
             return ControlFlow::Break(Lookup::Found);
         }
-        ControlFlow::Continue(self.parent(script, class))
+        ControlFlow::Continue(self.parent(script, class.class))
     }
 
     /// What the class `class` of `script` extends. With no `extends`, it is
@@ -377,9 +375,8 @@ impl<'f> Resolver<'f> {
         let found = self.resolve_path(&script.path, written);
         // The scripts table's own key, so the walk borrows instead of copying.
         let script = found.and_then(|path| self.scripts.get_key_value(path.as_str()));
-        script.map_or(Parent::Unknown, |(&path, _)| Parent::Script {
-            path,
-            class: inner,
+        script.map_or(Parent::Unknown, |(&path, _)| {
+            Parent::Script(ScriptClass { path, class: inner })
         })
     }
 
@@ -388,7 +385,7 @@ impl<'f> Resolver<'f> {
     fn class_parent(&self, name: &'f str) -> Parent<'f> {
         let (outer, inner) = split_outer(name);
         match self.classes.get(outer) {
-            Some(path) => Parent::Script { path, class: inner },
+            Some(path) => Parent::Script(ScriptClass { path, class: inner }),
             None if inner.is_none() && engine::is_class(outer) => Parent::Engine(outer),
             // A sibling inner class, or a missing name.
             None => Parent::Unknown,
@@ -483,13 +480,17 @@ enum Lookup {
 
 /// The class a script's class extends.
 enum Parent<'s> {
-    /// A project script's file, or its inner class as `Outer.Inner`.
-    Script {
-        path: &'s str,
-        class: Option<&'s str>,
-    },
+    Script(ScriptClass<'s>),
     Engine(&'s str),
     Unknown,
+}
+
+/// A class of a project script: the file itself, or an inner class of it.
+#[derive(Clone, Copy)]
+struct ScriptClass<'s> {
+    path: &'s str,
+    /// As `Outer.Inner`, or `None` for the file.
+    class: Option<&'s str>,
 }
 
 /// `Found` for the first walk that finds the name. Otherwise `Unknown` if

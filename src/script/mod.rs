@@ -272,15 +272,16 @@ fn string_literal(expr: &ast::Expr) -> Option<(String, SyntaxToken)> {
 }
 
 fn is_scope(node: &SyntaxNode) -> bool {
-    use SyntaxKind::{CLASS_BODY, FUNC, GETTER, LAMBDA, SETTER, SOURCE_FILE};
+    use SyntaxKind::{CLASS_BODY, ENUM, FUNC, GETTER, LAMBDA, SETTER, SOURCE_FILE};
     matches!(
         node.kind(),
-        SOURCE_FILE | CLASS_BODY | FUNC | LAMBDA | SETTER | GETTER
+        SOURCE_FILE | CLASS_BODY | ENUM | FUNC | LAMBDA | SETTER | GETTER
     )
 }
 
-/// The names a file, class body or function declares, which hide project
-/// classes inside it.
+/// The names a file, class body, enum or function declares, which hide
+/// project classes inside it. A named enum's values are bare names only in
+/// its own value expressions.
 // shortcut: a function's locals hide a name in the whole function, not only
 // after their declaration. Upgrade if a false negative shows up in a corpus.
 fn scope_names(node: &SyntaxNode) -> HashSet<String> {
@@ -288,6 +289,11 @@ fn scope_names(node: &SyntaxNode) -> HashSet<String> {
         file.members().flat_map(|m| member_names(&m)).collect()
     } else if let Some(body) = ast::ClassBody::cast(node.clone()) {
         body.members().flat_map(|m| member_names(&m)).collect()
+    } else if let Some(enumeration) = ast::Enum::cast(node.clone()) {
+        enumeration
+            .values()
+            .filter_map(|value| value.name())
+            .collect()
     } else {
         node.descendants().filter_map(local_name).collect()
     };
@@ -424,6 +430,17 @@ mod tests {
                 r#"Class("int")"#,
             ]
         );
+    }
+
+    #[test]
+    fn extract_hides_a_named_enum_value_inside_its_enum() {
+        let facts = extract("a.gd", b"enum Flags { A = 1, B = A * 2 }\nvar c = A\n");
+        let targets: Vec<_> = facts
+            .references
+            .iter()
+            .map(|r| format!("{:?}", r.target))
+            .collect();
+        assert_eq!(targets, [r#"Value("A")"#], "only the use outside the enum");
     }
 
     #[test]
