@@ -43,21 +43,21 @@ fn commands(help: &str) -> Vec<String> {
 fn to_html(help: &str) -> String {
     let mut segments = help.split("\x1b[");
     let mut html = escape(segments.next().unwrap_or_default());
-    // The SGR codes since the last reset, which clap emits one per escape.
-    let mut codes: Vec<&str> = Vec::new();
+    // The escapes since the last reset, which together render one style.
+    let mut style = String::new();
     for segment in segments {
         let (code, text) = segment
             .split_once('m')
             .unwrap_or_else(|| panic!("an escape that isn't SGR: {segment:?}"));
         if code == "0" {
-            codes.clear();
+            style.clear();
         } else {
-            codes.push(code);
+            let _ = write!(style, "\x1b[{code}m");
         }
         if text.is_empty() {
             continue;
         }
-        match class(&codes) {
+        match span_class(&style) {
             Some(class) => {
                 let _ = write!(html, "<span class=\"{class}\">{}</span>", escape(text));
             }
@@ -67,17 +67,25 @@ fn to_html(help: &str) -> String {
     html
 }
 
-/// The class of the help style that `codes` set, or `None` for no style.
-/// Panics on any other style, so a palette change fails the drift test
-/// instead of losing its color on the site.
-fn class(codes: &[&str]) -> Option<&'static str> {
-    match codes {
-        [] => None,
-        ["1", "32"] => Some("heading"),
-        ["1", "36"] => Some("literal"),
-        ["36"] => Some("placeholder"),
-        _ => panic!("no class for the SGR codes {codes:?}: add one here and in gdarch.css"),
+/// The class of the help style that the escapes `style` render, or `None`
+/// for no style. Panics on a style outside the help palette, so a new style
+/// fails the drift test instead of losing its color on the site.
+fn span_class(style: &str) -> Option<&'static str> {
+    if style.is_empty() {
+        return None;
     }
+    let classes = [
+        (gdarch::HEADING, "heading"),
+        (gdarch::LITERAL, "literal"),
+        (gdarch::PLACEHOLDER, "placeholder"),
+    ];
+    let class = classes
+        .iter()
+        .find(|(palette, _)| palette.to_string() == style)
+        .map(|&(_, class)| class);
+    Some(class.unwrap_or_else(|| {
+        panic!("no class for the style {style:?}: add one here and in gdarch.css")
+    }))
 }
 
 /// `text` with `&`, `<` and `>` escaped for HTML.
@@ -117,7 +125,7 @@ fn to_html_escapes_the_text_and_wraps_each_styled_run() {
 }
 
 #[test]
-#[should_panic(expected = "no class for the SGR codes")]
+#[should_panic(expected = "no class for the style")]
 fn to_html_rejects_a_style_outside_the_help_palette() {
     to_html("\x1b[31mred\x1b[0m");
 }
