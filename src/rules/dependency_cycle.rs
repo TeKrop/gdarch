@@ -162,15 +162,7 @@ fn violation(members: &[String], dependencies: &[Dependency]) -> Violation {
             .map(|&(from, to)| (from.to_string(), to.to_string()))
             .collect(),
         members: members.to_vec(),
-        related: inner
-            .iter()
-            .map(|d| Related {
-                path: d.from.clone(),
-                line: d.line,
-                to: Some(d.to.clone()),
-                note: d.mechanism.as_str().to_string(),
-            })
-            .collect(),
+        related: inner.iter().map(|d| Related::dependency(d)).collect(),
         ..Violation::default()
     }
 }

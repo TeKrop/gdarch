@@ -1,6 +1,5 @@
 ---
 source: tests/cli.rs
-assertion_line: 382
 info:
   program: gdarch
   args:
@@ -31,7 +30,10 @@ Reads no project and no config, so the list holds only the built-in rules.
   [1m[36mgdarch rule dependency-cycle[0m  Print the page of one rule
 
 [1m[32mBuilt-in rules:[0m
-  rule              family    presets              default
-  dependency-cycle  coupling  recommended, strict  error
+  rule               family    presets              default
+  allowed-autoloads  coupling  none                 off
+  dependency-cycle   coupling  recommended, strict  error
+  fan-in             coupling  strict               off
+  fan-out            coupling  strict               off
 
 ----- stderr -----

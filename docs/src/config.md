@@ -75,7 +75,7 @@ dependency-cycle = "warn"
 level = "warn"
 ```
 
-Built-in rule IDs: [`dependency-cycle`](rules/dependency-cycle.md).
+Built-in rule IDs: [`allowed-autoloads`](rules/allowed-autoloads.md), [`dependency-cycle`](rules/dependency-cycle.md), [`fan-in`](rules/fan-in.md), [`fan-out`](rules/fan-out.md).
 
 ## Types
 

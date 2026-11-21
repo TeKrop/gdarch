@@ -4,16 +4,49 @@ mod common;
 use std::path::Path;
 
 fn concise(fixture: &str) -> String {
+    output(fixture, gdarch::Format::Concise)
+}
+
+/// The `full` output, which lists each file a threshold violation counts.
+fn full(fixture: &str) -> String {
+    output(fixture, gdarch::Format::Full)
+}
+
+fn output(fixture: &str, format: gdarch::Format) -> String {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures")
         .join(fixture);
-    let outcome = gdarch::check(&root, None, &[]).unwrap().to_string();
-    anstream::adapter::strip_str(&outcome).to_string()
+    let outcome = gdarch::check(&root, None, &[]).unwrap();
+    let text = outcome.display(format).to_string();
+    anstream::adapter::strip_str(&text).to_string()
 }
 
 #[test]
 fn dependency_cycle() {
     insta::with_settings!({ filters => vec![common::TIME] }, {
         insta::assert_snapshot!(concise("dependency-cycle"));
+    });
+}
+
+#[test]
+fn fan_out() {
+    insta::with_settings!({ filters => vec![common::TIME] }, {
+        insta::assert_snapshot!(concise("fan-out"));
+        insta::assert_snapshot!("fan_out_full", full("fan-out"));
+    });
+}
+
+#[test]
+fn fan_in() {
+    insta::with_settings!({ filters => vec![common::TIME] }, {
+        insta::assert_snapshot!(concise("fan-in"));
+        insta::assert_snapshot!("fan_in_full", full("fan-in"));
+    });
+}
+
+#[test]
+fn allowed_autoloads() {
+    insta::with_settings!({ filters => vec![common::TIME] }, {
+        insta::assert_snapshot!(concise("allowed-autoloads"));
     });
 }

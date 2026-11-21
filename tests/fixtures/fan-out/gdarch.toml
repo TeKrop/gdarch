@@ -1,0 +1,6 @@
+preset = "only"
+
+[presets.only]
+
+[rules]
+fan-out = { level = "warn", max = 2, exempt = ["log.gd"] }

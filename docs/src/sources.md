@@ -2,6 +2,14 @@
 
 Every published reference a built-in rule rests on, with the rules that cite it.
 
+## Godot 4.7 docs, Autoloads versus regular nodes
+
+<https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html>
+
+> Godot offers many ways to avoid global state thanks to the node tree and signals.
+
+Loose. Cited by [`allowed-autoloads`](rules/allowed-autoloads.md).
+
 ## Godot 4.7 source, the GDScript analyzer
 
 <https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_analyzer.cpp#L613>
@@ -25,6 +33,14 @@ Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md).
 > THE DEPENDENCY STRUCTURE BETWEEN PACKAGES MUST BE A DIRECTED ACYCLIC GRAPH (DAG). THAT IS, THERE MUST BE NO CYCLES IN THE DEPENDENCY STRUCTURE.
 
 Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md).
+
+## Robert C. Martin, OO Design Quality Metrics: An Analysis of Dependencies
+
+<http://www.objectmentor.com/resources/articles/oodmetrc.pdf>
+
+> Ca : Afferent Couplings : The number of classes outside this category that depend upon classes within this category.
+
+Loose. Cited by [`fan-in`](rules/fan-in.md), [`fan-in`](rules/fan-in.md), [`fan-out`](rules/fan-out.md).
 
 ## import-linter, Acyclic siblings contract
 

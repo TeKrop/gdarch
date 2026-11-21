@@ -37,6 +37,30 @@
       "description": "Rule entries keyed by rule ID.",
       "type": "object",
       "properties": {
+        "allowed-autoloads": {
+          "description": "Flags an autoload in `project.godot` whose name isn't in `allow`. Every autoload is global state that any file can reach, so this rule keeps the set to the ones the team agreed on.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "allow": {
+                  "type": "array",
+                  "default": [],
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "dependency-cycle": {
           "description": "Flags each tangle: two or more project files that all reach each other through dependencies. Cut one dependency on every cycle to fix it.",
           "anyOf": [
@@ -48,6 +72,59 @@
               "properties": {
                 "level": {
                   "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "fan-in": {
+          "description": "Flags a project file that more than `max` distinct project files depend on. Every change to such a file can break all of them, so it is hard to change.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                },
+                "max": {
+                  "type": "integer",
+                  "format": "uint",
+                  "default": 8,
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "fan-out": {
+          "description": "Flags a project file that depends on more than `max` distinct project files. A file that uses many others changes whenever any of them changes. Split it, or move what it coordinates behind fewer files.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "exempt": {
+                  "type": "array",
+                  "default": [],
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                },
+                "max": {
+                  "type": "integer",
+                  "format": "uint",
+                  "default": 10,
+                  "minimum": 0
                 }
               },
               "additionalProperties": false

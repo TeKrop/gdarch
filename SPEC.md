@@ -256,13 +256,15 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 #### `fan-out`
 
-- **Flags** a project file that depends on more than `max` distinct project files. Targets matching `exempt` globs don't count.
+- **Flags** a project file that depends on more than `max` distinct project files. Targets matching `exempt` globs don't count. `path` is the file, with no line. `related` holds the first dependency on each counted target, by line.
+- **concise:** the summary line, the first 3 `related` entries, then `... N more files, see --format full` when there are more (`1 more file` in the singular). **full**, `json` and `github` list every `related` entry.
 - **Source:** Martin, package metrics (loose: no number).
 - **Baseline:** threshold rule, key `fan-out`, stores `value`.
 
 #### `fan-in`
 
-- **Flags** a project file that more than `max` distinct project files depend on. Use `exclude` for files used everywhere on purpose.
+- **Flags** a project file that more than `max` distinct project files depend on. Use `exclude` for files used everywhere on purpose. `path` is the file, with no line. `related` holds each user's first dependency on it, by file and line.
+- **concise:** the summary line, the first 3 `related` entries, then `... N more files, see --format full` when there are more (`1 more file` in the singular). **full**, `json` and `github` list every `related` entry.
 - **Source:** Martin, package metrics (loose: Martin calls high fan-in fine for stable code).
 - **Baseline:** threshold rule, key `fan-in`, stores `value`.
 
@@ -673,7 +675,7 @@ Accepted cost: moving or renaming a file churns its entries.
 
 `--format concise|full|json|github`, default `concise`. The output goes to stdout. Parse warnings, config warnings and config errors go to stderr.
 
-- **`concise`:** one line per violation, `path:line:col: error[rule-id] message`, with `related` entries on indented lines below. A tangle prints one shortest cycle and a count of the rest instead (see 5.3). A violation with no line prints `path: error[rule-id] message`. Text formats print `error` and `warning`.
+- **`concise`:** one line per violation, `path:line:col: error[rule-id] message`, with `related` entries on indented lines below. A tangle prints one shortest cycle and a count of the rest instead (see 5.3). A threshold violation prints its first 3 related entries and a count of the rest (see 5.3). A violation with no line prints `path: error[rule-id] message`. Text formats print `error` and `warning`.
 - **`full`:** rustc-style snippets with carets, rendered with `annotate-snippets`. A violation with no line prints its concise lines, then every inner dependency (see 5.3).
 - **`json`:** one pretty-printed document (10.3).
 - **`github`:** `error` becomes `::error` and `warn` becomes `::warning`. `title=` holds the rule ID, and the message ends with `docs_url`. `related` entries are extra lines (`%0A`) in the same annotation, so they don't use up GitHub's 10 error and 10 warning annotations per step. Parse warnings become `::warning`. A stale entry becomes `::error file=<path>,title=stale-baseline-entry::...` with no line, telling the reader to run `gdarch baseline`. The same two summary lines follow, without color.

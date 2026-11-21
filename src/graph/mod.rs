@@ -56,6 +56,7 @@ pub(crate) fn build(
         dependencies,
         tangles,
         unresolved,
+        autoloads: settings.autoloads.clone(),
         warnings,
     }
 }

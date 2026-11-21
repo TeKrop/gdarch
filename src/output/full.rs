@@ -129,6 +129,7 @@ mod tests {
             column: Some(5),
             message: "hud.gd reaches its parent".to_string(),
             key: Vec::new(),
+            value: None,
             members: Vec::new(),
             related: vec![Related {
                 path: "main.tscn".to_string(),
