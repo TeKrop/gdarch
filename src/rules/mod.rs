@@ -1,4 +1,5 @@
 //! The `Rule` trait, `declare_rule!`, the registry and one file per built-in.
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
 use serde::de::DeserializeOwned;
@@ -268,6 +269,18 @@ fn resolve(meta: &Meta, config: &Config) -> Resolved {
     resolved
 }
 
+/// The distinct other files of each file, from `(file, other)` pairs. A file
+/// paired with itself counts for nothing.
+fn distinct_others<'p>(
+    pairs: impl Iterator<Item = (&'p str, &'p str)>,
+) -> BTreeMap<&'p str, BTreeSet<&'p str>> {
+    let mut others: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    for (file, other) in pairs.filter(|(file, other)| file != other) {
+        others.entry(file).or_default().insert(other);
+    }
+    others
+}
+
 impl Meta {
     /// The rule's level in `preset`, or `None` when the preset leaves it out.
     pub(crate) fn level_in(&self, preset: Preset) -> Option<Level> {
@@ -407,14 +420,12 @@ mod tests {
     }
 
     #[test]
-    fn presets_hold_fan_out_in_strict_only_and_allowed_autoloads_in_neither() {
+    fn presets_hold_the_fan_rules_in_strict_only_and_allowed_autoloads_in_neither() {
         let strict = "preset = \"strict\"\n";
-        assert_eq!(
-            level_of("fan-out", ""),
-            None,
-            "recommended leaves fan-out off"
-        );
-        assert_eq!(level_of("fan-out", strict), Some(Level::Warn));
+        for id in ["fan-out", "fan-in"] {
+            assert_eq!(level_of(id, ""), None, "recommended leaves {id} off");
+            assert_eq!(level_of(id, strict), Some(Level::Warn), "{id}");
+        }
         assert_eq!(level_of("allowed-autoloads", ""), None);
         assert_eq!(level_of("allowed-autoloads", strict), None);
         let on = "[rules]\nallowed-autoloads = \"error\"\n";

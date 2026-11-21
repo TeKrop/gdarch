@@ -112,6 +112,7 @@
               "properties": {
                 "exempt": {
                   "type": "array",
+                  "default": [],
                   "items": {
                     "type": "string"
                   }

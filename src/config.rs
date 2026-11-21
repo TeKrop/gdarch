@@ -401,6 +401,13 @@ fn rule_level(
         .map_err(|error: toml::de::Error| file.error(span, format!("level: {}", error.message())))
 }
 
+/// The error for a glob written as a `res://` path, which config globs never are.
+pub(crate) fn res_path_error(pattern: &str) -> Option<String> {
+    pattern
+        .contains("res://")
+        .then(|| format!("`{pattern}` is a res:// path, write it relative to the project root"))
+}
+
 /// The matcher for the top-level `exclude` patterns.
 fn exclude_matcher(
     file: &ConfigFile,
@@ -410,11 +417,8 @@ fn exclude_matcher(
     let mut builder = GitignoreBuilder::new(root);
     for entry in entries {
         let pattern = entry.get_ref();
-        if pattern.contains("res://") {
-            return Err(file.error(
-                &entry.span(),
-                format!("`{pattern}` is a res:// path, write it relative to the project root"),
-            ));
+        if let Some(message) = res_path_error(pattern) {
+            return Err(file.error(&entry.span(), message));
         }
         builder
             .add_line(None, pattern)

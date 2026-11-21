@@ -16,7 +16,7 @@ it counts two and passes.
 
 ## Why
 
-Godot puts no limit on how many scripts, scenes and resources a file uses. Martin counts a package's efferent couplings, the classes it depends on outside itself, and calls a package with many of them unstable: any change around it forces a change in it. He gives no number, so the default of 10 is gdarch's, and the rule sits in `strict` at `warn`.
+Godot puts no limit on how many scripts, scenes and resources a file uses. Martin counts a package's efferent couplings, the classes it depends on outside itself, and calls a package with many of them unstable, because any change around it forces a change in it. He gives no number, so the default of 10 is gdarch's, and the rule sits in `strict` at `warn`.
 
 ## Fixture
 
@@ -56,7 +56,7 @@ const Log = preload("res://log.gd")
 | Setting | Default | Meaning |
 |---|---|---|
 | `max` | `10` | The most distinct project files a file may depend on. |
-| `exempt` | `[]` | Project-relative globs of targets that don't count. A directory stands for every file below it. |
+| `exempt` | `[]` | Project-relative globs of targets that don't count, in the gitignore syntax of the top-level `exclude`. A directory stands for every file below it, and a glob with no `/` matches at any depth. |
 
 ## Presets
 

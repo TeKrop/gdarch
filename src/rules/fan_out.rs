@@ -1,11 +1,11 @@
-use std::collections::{BTreeMap, BTreeSet};
-
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use serde::{Deserialize, Deserializer};
 
 use super::{
     Builtin, Family, FixtureFile, Meta, Preset, Rule, Setting, Source, Strength, declare_rule,
+    distinct_others,
 };
+use crate::config::res_path_error;
 use crate::model::{Level, Project, Violation};
 
 /// The default for `max`.
@@ -31,7 +31,7 @@ declare_rule! {
         #[serde(default = "default_max")]
         max: usize,
         #[serde(default = "Gitignore::empty", deserialize_with = "exempt_matcher")]
-        #[cfg_attr(test, schemars(with = "Vec<String>"))]
+        #[cfg_attr(test, schemars(with = "Vec<String>", extend("default" = [])))]
         exempt: Gitignore,
     }
     meta: Meta {
@@ -47,8 +47,9 @@ declare_rule! {
             Setting {
                 name: "exempt",
                 default: "[]",
-                doc: "Project-relative globs of targets that don't count. A directory \
-                      stands for every file below it.",
+                doc: "Project-relative globs of targets that don't count, in the gitignore \
+                      syntax of the top-level `exclude`. A directory stands for every \
+                      file below it, and a glob with no `/` matches at any depth.",
             },
         ],
         baseline: "A threshold entry with key `fan-out` that stores the measured \
@@ -56,7 +57,7 @@ declare_rule! {
         why: "Godot puts no limit on how many scripts, scenes and resources a file \
               uses. Martin counts a package's efferent couplings, the classes it \
               depends on outside itself, and calls a package with many of them \
-              unstable: any change around it forces a change in it. He gives no \
+              unstable, because any change around it forces a change in it. He gives no \
               number, so the default of 10 is gdarch's, and the rule sits in \
               `strict` at `warn`.",
         diagram: None,
@@ -91,10 +92,8 @@ fn exempt_matcher<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Gitignor
     let globs = Vec::<String>::deserialize(deserializer)?;
     let mut builder = GitignoreBuilder::new("");
     for glob in &globs {
-        if glob.contains("res://") {
-            return Err(serde::de::Error::custom(format!(
-                "`{glob}` is a res:// path, write it relative to the project root"
-            )));
+        if let Some(message) = res_path_error(glob) {
+            return Err(serde::de::Error::custom(message));
         }
         builder
             .add_line(None, glob)
@@ -103,30 +102,35 @@ fn exempt_matcher<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Gitignor
     builder.build().map_err(serde::de::Error::custom)
 }
 
+impl FanOut {
+    /// Whether the target `path` matches an `exempt` glob, so it doesn't count.
+    fn is_exempt(&self, path: &str) -> bool {
+        self.exempt
+            .matched_path_or_any_parents(path, false)
+            .is_ignore()
+    }
+}
+
 impl Rule for FanOut {
     fn id(&self) -> &str {
         Self::META.id
     }
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
-        let mut targets: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
-        let counted = project.dependencies.iter().filter(|d| {
-            d.from != d.to
-                && !self
-                    .exempt
-                    .matched_path_or_any_parents(&d.to, false)
-                    .is_ignore()
-        });
-        for d in counted {
-            targets.entry(&d.from).or_default().insert(&d.to);
-        }
-        let over = targets.into_iter().filter(|(_, to)| to.len() > self.max);
-        out.extend(over.map(|(path, to)| Violation {
+        let counted = project
+            .dependencies
+            .iter()
+            .filter(|d| !self.is_exempt(&d.to));
+        let targets = distinct_others(counted.map(|d| (d.from.as_str(), d.to.as_str())));
+        let over = targets
+            .into_iter()
+            .filter(|(_, targets)| targets.len() > self.max);
+        out.extend(over.map(|(path, targets)| Violation {
             rule: Self::META.id,
             path: path.to_string(),
             message: format!(
                 "depends on {} project files, more than the max of {}",
-                to.len(),
+                targets.len(),
                 self.max
             ),
             key: vec![(path.to_string(), Self::META.id.to_string())],
@@ -146,14 +150,9 @@ mod tests {
     #[test]
     fn exempt_matches_a_file_or_everything_below_a_folder() {
         let rule = exempt(r#"["log.gd", "core"]"#).unwrap();
-        let is_exempt = |path| {
-            rule.exempt
-                .matched_path_or_any_parents(path, false)
-                .is_ignore()
-        };
-        assert!(is_exempt("log.gd"));
-        assert!(is_exempt("core/deep/util.gd"));
-        assert!(!is_exempt("game/board.gd"));
+        assert!(rule.is_exempt("log.gd"));
+        assert!(rule.is_exempt("core/deep/util.gd"));
+        assert!(!rule.is_exempt("game/board.gd"));
         assert_eq!(rule.max, 10, "max keeps its default");
     }
 

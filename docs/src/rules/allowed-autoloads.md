@@ -13,7 +13,7 @@ autoload passes and the `Sound` autoload is flagged.
 
 ## Why
 
-Godot lets any project add autoloads, and every script reaches one by name from anywhere. The Godot docs show how a global sound manager makes bugs hard to trace, and point to the node tree and signals instead. They don't propose a list of allowed autoloads: that is gdarch's way to make each new one a reviewed decision.
+Godot lets any project add autoloads, and every script reaches one by name from anywhere. The Godot docs show how a global sound manager makes bugs hard to trace, and point to the node tree and signals instead. They don't propose a list of allowed autoloads. The list is gdarch's way to make each new autoload a reviewed decision.
 
 ## Fixture
 

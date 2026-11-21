@@ -6,8 +6,7 @@ is hard to change.
 
 Each user counts once, however many times it uses the file, and a
 file using itself doesn't count. A file under `addons/` is never
-flagged. A file meant to be used everywhere, such as a logger, belongs
-in `exclude`. The violation reports the measured count.
+flagged. The violation reports the measured count.
 
 In the fixture below, with `max = 2`, `score.gd` is used by `hud.gd`,
 `menu.gd` and `level.gd`, three files, so it is flagged. `lives.gd`
@@ -15,7 +14,7 @@ is used by `hud.gd` and `level.gd` only, so it passes.
 
 ## Why
 
-Godot puts no limit on how many files use one script or scene. Martin counts a package's afferent couplings, the classes outside it that depend on it, and calls a heavily used package responsible: hard to change, since every change reaches its users. He also calls that fine for code that rarely changes, so a high count isn't always a fault. The source backs the measure only loosely and gives no number, so the default of 8 is gdarch's, and the rule sits in `strict` at `warn`.
+Godot puts no limit on how many files use one script or scene. Martin counts a package's afferent couplings, the classes outside it that depend on it, and calls a heavily used package responsible. Such a package is hard to change, since every change reaches its users. He also calls that fine for code that rarely changes, so a high count isn't always a fault. The source backs the measure only loosely and gives no number, so the default of 8 is gdarch's, and the rule sits in `strict` at `warn`.
 
 ## Fixture
 

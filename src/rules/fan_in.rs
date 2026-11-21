@@ -1,7 +1,6 @@
-use std::collections::{BTreeMap, BTreeSet};
-
 use super::{
     Builtin, Family, FixtureFile, Meta, Preset, Rule, Setting, Source, Strength, declare_rule,
+    distinct_others,
 };
 use crate::model::{Level, Project, Violation};
 
@@ -17,8 +16,7 @@ declare_rule! {
     ///
     /// Each user counts once, however many times it uses the file, and a
     /// file using itself doesn't count. A file under `addons/` is never
-    /// flagged. A file meant to be used everywhere, such as a logger, belongs
-    /// in `exclude`. The violation reports the measured count.
+    /// flagged. The violation reports the measured count.
     ///
     /// In the fixture below, with `max = 2`, `score.gd` is used by `hud.gd`,
     /// `menu.gd` and `level.gd`, three files, so it is flagged. `lives.gd`
@@ -40,8 +38,8 @@ declare_rule! {
                    count. The file passes while its count stays at or below the stored one.",
         why: "Godot puts no limit on how many files use one script or scene. \
               Martin counts a package's afferent couplings, the classes outside it \
-              that depend on it, and calls a heavily used package responsible: \
-              hard to change, since every change reaches its users. He also calls \
+              that depend on it, and calls a heavily used package responsible. \
+              Such a package is hard to change, since every change reaches its users. He also calls \
               that fine for code that rarely changes, so a high count isn't always \
               a fault. The source backs the measure only loosely and gives no \
               number, so the default of 8 is gdarch's, and the rule sits in \
@@ -92,18 +90,17 @@ impl Rule for FanIn {
     }
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
-        let mut users: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
-        let counted = project.dependencies.iter().filter(|d| d.from != d.to);
-        for d in counted {
-            users.entry(&d.to).or_default().insert(&d.from);
-        }
-        let over = users.into_iter().filter(|(_, from)| from.len() > self.max);
-        out.extend(over.map(|(path, from)| Violation {
+        let edges = project.dependencies.iter();
+        let users = distinct_others(edges.map(|d| (d.to.as_str(), d.from.as_str())));
+        let over = users
+            .into_iter()
+            .filter(|(_, users)| users.len() > self.max);
+        out.extend(over.map(|(path, users)| Violation {
             rule: Self::META.id,
             path: path.to_string(),
             message: format!(
                 "{} project files depend on it, more than the max of {}",
-                from.len(),
+                users.len(),
                 self.max
             ),
             key: vec![(path.to_string(), Self::META.id.to_string())],

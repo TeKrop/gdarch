@@ -1,6 +1,9 @@
 use super::{Builtin, Family, FixtureFile, Meta, Rule, Setting, Source, Strength, declare_rule};
 use crate::model::{Project, Violation};
 
+/// The file that declares the autoloads, where each violation sits.
+const PROJECT_GODOT: &str = "project.godot";
+
 declare_rule! {
     /// Flags an autoload in `project.godot` whose name isn't in `allow`.
     /// Every autoload is global state that any file can reach, so this rule
@@ -29,8 +32,8 @@ declare_rule! {
         why: "Godot lets any project add autoloads, and every script reaches one \
               by name from anywhere. The Godot docs show how a global sound \
               manager makes bugs hard to trace, and point to the node tree and \
-              signals instead. They don't propose a list of allowed autoloads: \
-              that is gdarch's way to make each new one a reviewed decision.",
+              signals instead. They don't propose a list of allowed autoloads. \
+              The list is gdarch's way to make each new autoload a reviewed decision.",
         diagram: None,
         fixture: &[
             FixtureFile {
@@ -65,10 +68,10 @@ impl Rule for AllowedAutoloads {
             .filter(|autoload| !self.allow.contains(&autoload.name));
         out.extend(unlisted.map(|autoload| Violation {
             rule: Self::META.id,
-            path: "project.godot".to_string(),
+            path: PROJECT_GODOT.to_string(),
             line: Some(autoload.line),
             message: format!("autoload `{}` isn't in `allow`", autoload.name),
-            key: vec![("project.godot".to_string(), autoload.name.clone())],
+            key: vec![(PROJECT_GODOT.to_string(), autoload.name.clone())],
             ..Violation::default()
         }));
     }
