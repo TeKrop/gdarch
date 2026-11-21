@@ -1,0 +1,137 @@
+//! The library's `Error` and `Warning`, and the types they carry.
+use std::fmt;
+use std::path::PathBuf;
+
+/// Every failure the library returns. `main.rs` maps each one to exit 2.
+#[derive(Debug)]
+#[non_exhaustive]
+pub enum Error {
+    /// `gdarch.toml` is invalid at a position.
+    Config {
+        /// The config file, as given or found.
+        file: PathBuf,
+        /// 1-based.
+        line: usize,
+        /// 1-based.
+        column: usize,
+        /// What is wrong, naming the key or value.
+        message: String,
+    },
+    /// Reading or writing a file failed.
+    Io {
+        /// The file or folder the operation touched.
+        path: PathBuf,
+        /// The cause from the OS.
+        source: std::io::Error,
+    },
+    /// A command-line path that locates no single project.
+    Path {
+        /// The path as given.
+        path: PathBuf,
+        /// Why it locates no single project.
+        problem: PathProblem,
+    },
+    /// `gdarch rule` got an ID that names no built-in rule.
+    UnknownRule {
+        /// The ID as given.
+        id: String,
+    },
+}
+
+/// A problem that doesn't stop the run or change the exit code: one in the
+/// config file, or a focus path that is no project file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Warning {
+    /// The config file, as given or found, or the focus path as given.
+    pub path: PathBuf,
+    /// Where in the config file. `None` for a focus path.
+    pub position: Option<Position>,
+    /// What is wrong, naming the key or value.
+    pub message: String,
+}
+
+/// A place in a text file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Position {
+    /// 1-based.
+    pub line: usize,
+    /// 1-based.
+    pub column: usize,
+}
+
+impl fmt::Display for Warning {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self {
+            path,
+            position,
+            message,
+        } = self;
+        let path = path.display();
+        match position {
+            Some(Position { line, column }) => write!(f, "{path}:{line}:{column}: {message}"),
+            // Reads as one sentence, like `Error::Path`.
+            None => write!(f, "{path} {message}"),
+        }
+    }
+}
+
+/// Why a command-line path locates no single project.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum PathProblem {
+    /// The path doesn't exist.
+    Missing,
+    /// No folder at or above the path holds a `project.godot`.
+    NoProject,
+    /// The path lies in another project than the first path given.
+    OtherProject {
+        /// The first path given, which set the project.
+        first: PathBuf,
+    },
+}
+
+impl fmt::Display for PathProblem {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Missing => f.write_str("does not exist"),
+            Self::NoProject => f.write_str("is in no folder with a project.godot"),
+            Self::OtherProject { first } => {
+                write!(f, "belongs to a different project than {}", first.display())
+            }
+        }
+    }
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Config {
+                file,
+                line,
+                column,
+                message,
+            } => {
+                write!(f, "{}:{line}:{column}: {message}", file.display())
+            }
+            Self::Io { path, source } => write!(f, "{}: {source}", path.display()),
+            Self::Path { path, problem } => write!(f, "{} {problem}", path.display()),
+            Self::UnknownRule { id } => {
+                write!(
+                    f,
+                    "no built-in rule is called `{id}`, `gdarch rule` lists them"
+                )
+            }
+        }
+    }
+}
+
+impl std::error::Error for Error {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Config { .. } | Self::Path { .. } | Self::UnknownRule { .. } => None,
+            Self::Io { source, .. } => Some(source),
+        }
+    }
+}

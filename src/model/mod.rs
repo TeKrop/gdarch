@@ -1,0 +1,16 @@
+//! Every fact type, and the library's `Error`. This module imports nothing
+//! from the crate.
+mod analysis;
+mod error;
+mod facts;
+mod violation;
+
+pub(crate) use analysis::{Confidence, Dependency, Project, Unresolved, is_external};
+pub use error::{Error, PathProblem, Position, Warning};
+pub(crate) use facts::{
+    Autoload, Connection, Declaration, DeclarationKind, ExtResource, FileKind, Mechanism,
+    NodePathValue, ParseError, ProjectSettings, Reference, SceneFacts, SceneNode, ScriptFacts,
+    ScriptValue, SourceFile, SubResource, Target, UidFile,
+};
+pub use violation::Summary;
+pub(crate) use violation::{Level, Related, Violation, is_inside};

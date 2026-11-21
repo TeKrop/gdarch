@@ -1,0 +1,299 @@
+//! The facts discovery and the parsers read from each file, unresolved.
+use serde::Serialize;
+
+/// A project file as discovery read it.
+#[derive(Debug)]
+pub(crate) struct SourceFile {
+    /// Relative to the project root, with `/` and no `res://`.
+    pub(crate) path: String,
+    pub(crate) kind: FileKind,
+    pub(crate) bytes: Vec<u8>,
+}
+
+/// The kind of a file gdarch reads, by its extension.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FileKind {
+    /// A `.gd` script.
+    Script,
+    /// A `.tscn` scene or a `.tres` resource, which share one text format.
+    Scene,
+    /// A `.uid` file, which holds the uid of the file it sits next to.
+    Uid,
+}
+
+impl FileKind {
+    /// The kind of the file at `path`, or `None` for a file gdarch doesn't read.
+    pub(crate) fn of(path: &str) -> Option<Self> {
+        match path.rsplit_once('.')?.1 {
+            "gd" => Some(Self::Script),
+            "tscn" | "tres" => Some(Self::Scene),
+            "uid" => Some(Self::Uid),
+            _ => None,
+        }
+    }
+}
+
+/// The uid a `.uid` file gives: `player.gd.uid` holds the uid of `player.gd`.
+#[derive(Debug)]
+pub(crate) struct UidFile {
+    pub(crate) uid: String,
+    /// The file the uid names, not the `.uid` file itself.
+    pub(crate) path: String,
+}
+
+/// What one `.gd` file declares and references, unresolved.
+#[derive(Debug, Serialize)]
+pub(crate) struct ScriptFacts {
+    pub(crate) path: String,
+    pub(crate) declarations: Vec<Declaration>,
+    pub(crate) references: Vec<Reference>,
+    /// The first error gdsyntax found. The facts above are what it recovered.
+    pub(crate) parse_error: Option<ParseError>,
+}
+
+/// Where and why a file first failed to parse.
+#[derive(Debug, Serialize)]
+pub(crate) struct ParseError {
+    /// 1-based.
+    pub(crate) line: usize,
+    /// 1-based.
+    pub(crate) column: usize,
+    pub(crate) message: String,
+}
+
+#[derive(Debug, Serialize)]
+pub(crate) struct Declaration {
+    pub(crate) kind: DeclarationKind,
+    pub(crate) name: String,
+    pub(crate) line: usize,
+    /// No leading `_`.
+    pub(crate) public: bool,
+    /// The inner class it sits in, as `Outer.Inner`, or `None` at file level.
+    pub(crate) class: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum DeclarationKind {
+    ClassName,
+    Class,
+    Func,
+    StaticFunc,
+    Var,
+    ExportVar,
+    StaticVar,
+    Const,
+    Enum,
+    Signal,
+}
+
+/// A use of another file, as the file writes it.
+#[derive(Debug, Serialize)]
+pub(crate) struct Reference {
+    pub(crate) mechanism: Mechanism,
+    pub(crate) target: Target,
+    pub(crate) line: usize,
+    /// The inner class it sits in, as `Outer.Inner`, or `None` at file level
+    /// and in scenes. An inner class's own `extends` sits in that class.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) class: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Target {
+    /// A path as written: `res://`, `uid://` or relative to the file's folder.
+    Path(String),
+    /// A name in type position that no scope in the file declares: an
+    /// `extends` target, a type hint, or the type after `is` or `as`. An
+    /// `extends` keeps every part of a dotted name, as in `Outer.Inner`.
+    Class(String),
+    /// Any other name that no scope in the file declares, used as a value:
+    /// `Board.new()`, `foo(Board)`, `position`. It may name a class, an
+    /// autoload, an inherited member or a global name.
+    Value(String),
+    /// An inner class of the script at a path, as in `extends
+    /// "res://x.gd".Inner`. `class` keeps every part after the path.
+    PathClass { path: String, class: String },
+    /// The argument of a `load()` that is not a string literal.
+    Expression,
+    /// An `ExtResource("id")` with an id that no `ext_resource` declares.
+    Undeclared(String),
+    /// An `ext_resource` entry in a scene or resource. Its `path` is
+    /// `res://` or relative to the file's folder.
+    Resource { uid: Option<String>, path: String },
+}
+
+impl Target {
+    /// The target as the file writes it. `None` for a `load()` argument that
+    /// is not a string literal.
+    pub(crate) fn to_written(&self) -> Option<String> {
+        match self {
+            Self::Path(path) | Self::PathClass { path, .. } | Self::Resource { path, .. } => {
+                Some(path.clone())
+            }
+            Self::Class(name) | Self::Value(name) => Some(name.clone()),
+            Self::Undeclared(id) => Some(format!("ExtResource(\"{id}\")")),
+            Self::Expression => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum Mechanism {
+    Extends,
+    ClassRef,
+    Preload,
+    Load,
+    Autoload,
+    Attaches,
+    Instances,
+    ResourceRef,
+}
+
+impl Mechanism {
+    pub(crate) const fn as_str(self) -> &'static str {
+        match self {
+            Self::Extends => "extends",
+            Self::ClassRef => "class-ref",
+            Self::Preload => "preload",
+            Self::Load => "load",
+            Self::Autoload => "autoload",
+            Self::Attaches => "attaches",
+            Self::Instances => "instances",
+            Self::ResourceRef => "resource-ref",
+        }
+    }
+}
+
+/// What one `.tscn` or `.tres` file holds, unresolved.
+#[derive(Debug, Default, Serialize)]
+pub(crate) struct SceneFacts {
+    pub(crate) path: String,
+    /// The `uid` in the file's own header.
+    pub(crate) uid: Option<String>,
+    pub(crate) ext_resources: Vec<ExtResource>,
+    pub(crate) sub_resources: Vec<SubResource>,
+    /// Root first, in file order.
+    pub(crate) nodes: Vec<SceneNode>,
+    /// The `script` of a `.tres` file's `[resource]` section.
+    pub(crate) script: Option<ScriptValue>,
+    pub(crate) connections: Vec<Connection>,
+    /// The node paths of `[editable path=]` entries.
+    pub(crate) editable: Vec<String>,
+    /// `NodePath(...)` property values on nodes.
+    pub(crate) node_paths: Vec<NodePathValue>,
+    /// The root node instances another scene.
+    pub(crate) inherited: bool,
+    /// The first syntax error. A broken section is skipped up to the next
+    /// `[` line, and the facts hold the rest.
+    pub(crate) parse_error: Option<ParseError>,
+    /// `attaches` for each `script`, `instances` for each `instance=` and
+    /// `instance_placeholder=`, and
+    /// `resource-ref` for every other `ExtResource(...)` in a property, of
+    /// any file type: `graph` keeps only scenes and resources.
+    pub(crate) references: Vec<Reference>,
+}
+
+impl SceneFacts {
+    /// The `ext_resource` entry with `id`.
+    pub(crate) fn ext_resource(&self, id: &str) -> Option<&ExtResource> {
+        self.ext_resources.iter().find(|entry| entry.id == id)
+    }
+}
+
+/// An `[ext_resource]` entry: a file the scene loads, by `uid` and `path`.
+#[derive(Debug, Serialize)]
+pub(crate) struct ExtResource {
+    pub(crate) id: String,
+    pub(crate) uid: Option<String>,
+    pub(crate) path: String,
+    #[serde(rename = "type")]
+    pub(crate) kind: Option<String>,
+    pub(crate) line: usize,
+}
+
+/// A `[sub_resource]` entry: a resource stored inside the file.
+#[derive(Debug, Serialize)]
+pub(crate) struct SubResource {
+    pub(crate) id: String,
+    #[serde(rename = "type")]
+    pub(crate) kind: Option<String>,
+    pub(crate) line: usize,
+    pub(crate) script: Option<ScriptValue>,
+    /// `script/source`: the code of a built-in script.
+    pub(crate) source: Option<String>,
+}
+
+/// A `script` value: `ExtResource("id")`, `SubResource("id")` or `null`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum ScriptValue {
+    Ext(String),
+    Sub(String),
+    /// `script = null`: clears the script an inherited scene's root would get.
+    Null,
+}
+
+/// A `[node]` entry of the scene tree.
+#[derive(Debug, Serialize)]
+pub(crate) struct SceneNode {
+    pub(crate) name: String,
+    /// As written: `None` for the root, `.` for its children.
+    pub(crate) parent: Option<String>,
+    #[serde(rename = "type")]
+    pub(crate) kind: Option<String>,
+    /// The `ext_resource` id of `instance=ExtResource(...)`.
+    pub(crate) instance: Option<String>,
+    pub(crate) groups: Vec<String>,
+    pub(crate) unique_name: bool,
+    pub(crate) script: Option<ScriptValue>,
+    pub(crate) line: usize,
+}
+
+/// A `[connection]` entry: a signal the scene connects in the editor.
+#[derive(Debug, Serialize)]
+pub(crate) struct Connection {
+    pub(crate) signal: String,
+    pub(crate) from: String,
+    pub(crate) to: String,
+    pub(crate) method: String,
+    pub(crate) flags: Option<u32>,
+    /// How many values `binds=[...]` holds.
+    pub(crate) binds: usize,
+    pub(crate) unbinds: Option<u32>,
+    pub(crate) line: usize,
+}
+
+/// A node property set to a `NodePath(...)`, an exported node path.
+#[derive(Debug, Serialize)]
+pub(crate) struct NodePathValue {
+    /// The node holding the property, as a path from the root: `.` for the root.
+    pub(crate) node: String,
+    pub(crate) property: String,
+    pub(crate) path: String,
+    pub(crate) line: usize,
+}
+
+/// What `project.godot` declares, unresolved.
+#[derive(Debug, Default, Serialize)]
+pub(crate) struct ProjectSettings {
+    /// Every `[autoload]` entry, in file order.
+    pub(crate) autoloads: Vec<Autoload>,
+    /// The names of the `[global_group]` entries.
+    pub(crate) global_groups: Vec<String>,
+    /// `application/run/main_scene`: a `res://` or `uid://` path.
+    pub(crate) main_scene: Option<String>,
+}
+
+/// An `[autoload]` entry: `Name="*res://x.gd"`.
+#[derive(Debug, Serialize)]
+pub(crate) struct Autoload {
+    pub(crate) name: String,
+    /// The `res://` or `uid://` path, without the `*`.
+    pub(crate) path: String,
+    /// The `*` marker: scripts reach the autoload by its name.
+    pub(crate) singleton: bool,
+    pub(crate) line: usize,
+}

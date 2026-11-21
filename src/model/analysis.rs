@@ -1,0 +1,65 @@
+//! The analyzed project: its files, dependencies, tangles and unresolved references.
+use super::{Mechanism, Warning};
+
+/// A file under `addons/`: rules count dependencies into it but never flag it.
+pub(crate) fn is_external(path: &str) -> bool {
+    path.starts_with("addons/")
+}
+
+/// How sure gdarch is that a dependency exists. Code `signal-connect` and
+/// `node-path` add `inferred`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Confidence {
+    Certain,
+}
+
+/// One occurrence of a project file using another.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Dependency {
+    pub(crate) from: String,
+    pub(crate) line: usize,
+    pub(crate) to: String,
+    pub(crate) mechanism: Mechanism,
+    pub(crate) confidence: Confidence,
+}
+
+/// A reference gdarch can't resolve (SPEC.md §4.4).
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Unresolved {
+    pub(crate) from: String,
+    pub(crate) line: usize,
+    pub(crate) mechanism: Mechanism,
+    /// As the file writes it. `None` for a `load()` argument that is not a
+    /// string literal.
+    pub(crate) target: Option<String>,
+}
+
+/// The analyzed project that every rule reads.
+#[derive(Debug, Default)]
+pub(crate) struct Project {
+    /// Every project file, sorted.
+    pub(crate) files: Vec<String>,
+    /// Every resolved dependency, sorted, every occurrence kept.
+    pub(crate) dependencies: Vec<Dependency>,
+    /// Each tangle's member files, sorted, and the tangles sorted by first member.
+    pub(crate) tangles: Vec<Vec<String>>,
+    /// Every reference that names a class, file or `ext_resource` gdarch
+    /// can't find, or `load()`s a path that is no literal, sorted.
+    pub(crate) unresolved: Vec<Unresolved>,
+    /// One per `class_name` or uid that an earlier file in path order
+    /// already declares.
+    pub(crate) warnings: Vec<Warning>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn is_external_matches_only_the_root_addons_folder() {
+        assert!(is_external("addons/dialog/dialog.gd"));
+        assert!(!is_external("game/addons/dialog.gd"));
+        assert!(!is_external("addons.gd"));
+        assert!(!is_external("addons_old/dialog.gd"));
+    }
+}
