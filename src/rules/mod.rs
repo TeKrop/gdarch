@@ -411,6 +411,14 @@ mod tests {
         );
     }
 
+    #[test]
+    fn distinct_others_counts_each_other_file_once_and_skips_self_use() {
+        let pairs = [("a", "b"), ("a", "b"), ("a", "a"), ("a", "c")];
+        let others = distinct_others(pairs.into_iter());
+        assert_eq!(others["a"], BTreeSet::from(["b", "c"]));
+        assert_eq!(others.len(), 1, "a self-use alone makes no entry");
+    }
+
     /// The level `config` resolves for the built-in `id`.
     fn level_of(id: &str, config: &str) -> Option<Level> {
         let builtins = builtins();
