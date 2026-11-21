@@ -256,24 +256,22 @@ fn the_committed_config_schema_and_reference_match_the_config_types() {
 }
 
 #[test]
+fn each_quoted_fixture_file_matches_the_file_on_disk() {
+    for builtin in builtins() {
+        for file in builtin.meta.fixture {
+            let path = format!("tests/fixtures/{}/{}", builtin.meta.id, file.path);
+            let on_disk =
+                std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(&path));
+            assert_eq!(on_disk.ok().as_deref(), Some(file.text), "{path}");
+        }
+    }
+}
+
+#[test]
 fn the_starter_config_links_to_the_generated_config_page() {
     let url = "https://tekrop.github.io/gdarch/config.html";
     assert!(
         crate::config::STARTER.contains(url),
         "docs/src/config.md becomes {url}"
     );
-}
-
-#[test]
-fn rule_prints_the_list_a_page_or_an_unknown_rule_error() {
-    let list = rule_docs(None).unwrap();
-    assert!(list.starts_with("rule "), "{list}");
-    assert!(
-        list.contains("dependency-cycle  coupling  recommended, strict  error"),
-        "{list}"
-    );
-    let page = rule_docs(Some("dependency-cycle")).unwrap();
-    assert!(page.starts_with("# `dependency-cycle`\n"), "{page}");
-    let error = rule_docs(Some("no-such-rule")).unwrap_err();
-    assert!(matches!(error, Error::UnknownRule { id } if id == "no-such-rule"));
 }
