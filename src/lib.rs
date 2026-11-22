@@ -107,7 +107,8 @@ pub enum BaselineUpdate {
 /// # Errors
 ///
 /// [`Error::Path`] when a path is missing, lies outside any project or in a
-/// second one, [`Error::Config`] when the config file is invalid, and
+/// second one, [`Error::Config`] when the config file is invalid or a rule
+/// setting doesn't fit the project's files, and
 /// [`Error::Io`] when the config or a project file can't be read.
 pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Outcome, Error> {
     let started = Instant::now();
