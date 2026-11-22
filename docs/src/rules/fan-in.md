@@ -37,7 +37,7 @@ First decide whether the file is a utility that rarely changes, such as a consta
 
 Below, with `max = 2`, `hud.gd`, `menu.gd` and `level.gd` all preload `game_state.gd`, which holds the score and the high score in [static variables](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_basics.html#static-variables). After the fix, `score.gd` and `high_score.gd` hold one each. `hud.gd` preloads only `score.gd`, `menu.gd` only `high_score.gd`, and `level.gd` both, so each file has two users.
 
-### Before
+### ❌ Before
 
 `game_state.gd`:
 
@@ -59,7 +59,7 @@ func _process(_delta: float) -> void:
 	text = "Score: %d" % GameState.score
 ```
 
-### After
+### ✅ After
 
 `score.gd`:
 

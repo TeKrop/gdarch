@@ -1,4 +1,4 @@
-# How gdarch works
+# 🧠 How gdarch works
 
 This page describes what happens during one `gdarch check`, and names every
 entity involved along the way. It's for anyone who wants to understand the tool

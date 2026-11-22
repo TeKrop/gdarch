@@ -100,7 +100,7 @@ fn escape(text: &str) -> String {
 fn cli_page() -> String {
     let top = help(&[]);
     let mut page = format!(
-        "# Command line\n\nEach section is what `--help` prints.\n\n## `gdarch`\n\n<pre class=\"help\">{}</pre>\n",
+        "# 💻 Command line\n\nEach section is what `--help` prints.\n\n## `gdarch`\n\n<pre class=\"help\">{}</pre>\n",
         to_html(&top)
     );
     let plain = anstream::adapter::strip_str(&top).to_string();

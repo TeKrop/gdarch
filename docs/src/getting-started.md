@@ -1,4 +1,4 @@
-# Getting started
+# 🚀 Getting started
 
 This page walks through a first run on a project that already exists.
 
@@ -20,6 +20,7 @@ gdarch prints a warning for a file it can't parse and counts the file as `unpars
 
 ## Adopt a baseline
 
+> [!NOTE]
 > The baseline arrives with [issue #66](https://github.com/TeKrop/gdarch/issues/66). The `gdarch baseline` command below doesn't exist yet.
 
 A project that has run without gdarch often has many violations on its first run, and fixing them all before CI can pass isn't realistic. A baseline records the violations the project has today, so only new ones fail the run.

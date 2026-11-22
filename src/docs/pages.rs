@@ -27,18 +27,18 @@ fn assert_generated(path: &str, text: &str) {
 
 /// The hand pages, then the generated ones with one entry per rule page.
 fn summary(builtins: &[Registered]) -> String {
-    let mut summary = "# Summary\n\n[Introduction](introduction.md)\n\n# User guide\n\n- [Getting started](getting-started.md)\n- [Rules](rules/index.md)\n".to_string();
+    let mut summary = "# Summary\n\n[👋 Introduction](introduction.md)\n\n# User guide\n\n- [🚀 Getting started](getting-started.md)\n- [📏 Rules](rules/index.md)\n".to_string();
     for builtin in builtins {
         let id = builtin.meta.id;
         let _ = writeln!(summary, "  - [{id}](rules/{id}.md)");
     }
-    summary.push_str("- [Presets](presets.md)\n- [Configuration](config.md)\n- [Command line](cli.md)\n\n# Internals\n\n- [How gdarch works](how-it-works.md)\n- [Sources](sources.md)\n");
+    summary.push_str("- [📦 Presets](presets.md)\n- [⚙️ Configuration](config.md)\n- [💻 Command line](cli.md)\n\n# Internals\n\n- [🧠 How gdarch works](how-it-works.md)\n- [📚 Sources](sources.md)\n");
     summary
 }
 
 /// The rules index: every rule with its family, presets and level with no config.
 fn rules_index(builtins: &[Registered]) -> String {
-    let mut page = "# Rules\n\nEvery built-in rule, with its family, the presets it's in and its level with no config. `gdarch rule` prints the same list, and `gdarch rule <id>` a rule's page.\n\n| Rule | Family | Presets | Default level |\n|---|---|---|---|\n".to_string();
+    let mut page = "# 📏 Rules\n\nEvery built-in rule, with its family, the presets it's in and its level with no config. `gdarch rule` prints the same list, and `gdarch rule <id>` a rule's page.\n\n| Rule | Family | Presets | Default level |\n|---|---|---|---|\n".to_string();
     for builtin in builtins {
         let meta = &builtin.meta;
         let presets: Vec<String> = meta
@@ -60,7 +60,7 @@ fn rules_index(builtins: &[Registered]) -> String {
 
 /// Each built-in preset with the rules it holds, at their levels.
 fn presets_page(builtins: &[Registered]) -> String {
-    let mut page = "# Presets\n\n`preset` in `gdarch.toml` picks one, and gdarch runs `recommended` when it's unset. `recommended` holds the rules with a verified source and few false positives. `strict` adds the rules with loose sources or thresholds nobody published, at `warn`.\n".to_string();
+    let mut page = "# 📦 Presets\n\n`preset` in `gdarch.toml` picks one, and gdarch runs `recommended` when it's unset. `recommended` holds the rules with a verified source and few false positives. `strict` adds the rules with loose sources or thresholds nobody published, at `warn`.\n".to_string();
     for preset in Preset::ALL {
         let _ = write!(
             page,
@@ -92,7 +92,7 @@ fn sources_page(builtins: &[Registered]) -> String {
             entry.1.push(builtin.meta.id);
         }
     }
-    let mut page = "# Sources\n\nEvery published reference a built-in rule rests on, with the rules that cite it.\n".to_string();
+    let mut page = "# 📚 Sources\n\nEvery published reference a built-in rule rests on, with the rules that cite it.\n".to_string();
     for (title, (source, mut ids)) in cited {
         // A rule quoting one source twice pushed its id twice in a row.
         ids.dedup();
@@ -192,7 +192,7 @@ const EXAMPLES: &[(&str, &str)] = &[
 fn config_page(schema: &Value) -> String {
     let properties = schema["properties"].as_object().unwrap();
     let mut page = format!(
-        "# Configuration\n\ngdarch reads `gdarch.toml` next to `project.godot`, and `--config` names another file. `gdarch init` writes a starter file whose first line links to this page. `schema/config-v1.json` describes the same keys for editors.\n\nThis file holds every default, so gdarch runs the same with it as with no file:\n\n```toml\n{}```\n",
+        "# ⚙️ Configuration\n\ngdarch reads `gdarch.toml` next to `project.godot`, and `--config` names another file. `gdarch init` writes a starter file whose first line links to this page. `schema/config-v1.json` describes the same keys for editors.\n\nThis file holds every default, so gdarch runs the same with it as with no file:\n\n```toml\n{}```\n",
         default_file(properties)
     );
     for (key, property) in properties {

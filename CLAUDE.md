@@ -14,3 +14,13 @@ When you write Rust code through `/implement`:
 
 - Keep a closure to one step: an expression, or a `let` or two that build the value it returns. When a closure needs an early `return` or several conditions, move it to a named `fn` with a doc comment and pass it by name (`.filter_entry(is_walked)`). A comment saying why is fine in a closure. No clippy lint catches a long closure: `excessive_nesting` counts the closure body as one level only.
 - Name a closure parameter (`|used| used.id`) instead of destructuring a struct in it (`|Use { id, .. }| id`) when the pattern would not fit on one line. rustfmt keeps a struct pattern on one line only up to 18 characters, and splits a longer one into one field per line.
+
+## Docs style
+
+The mdBook in `docs/src` is the one place where emoji are allowed, as an exception to unslop rule 18. Most of its pages are generated, so change a title in the generator (`src/docs/`, `tests/docs.rs`) and run `just generate`.
+
+- Each guide page has one emoji, in its `#` title and in its `SUMMARY.md` entry: 👋 Introduction, 🚀 Getting started, 📏 Rules, 📦 Presets, ⚙️ Configuration, 💻 Command line, 🧠 How gdarch works, 📚 Sources. A new page gets one too.
+- Rule pages, part headers, section headings, bullets and prose get no emoji.
+- A rule page's fix shows `### ❌ Before` and `### ✅ After`. `gdarch rule <id>` prints the same headings without the marks.
+- Notes, warnings and tips use mdBook admonitions (`> [!NOTE]`, `> [!WARNING]`, `> [!TIP]`), with no emoji inside.
+- The README, SPEC, GLOSSARY, rustdoc and CLI output get no emoji.

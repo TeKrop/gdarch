@@ -1,4 +1,4 @@
-# Command line
+# 💻 Command line
 
 Each section is what `--help` prints.
 

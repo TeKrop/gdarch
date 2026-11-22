@@ -12,7 +12,8 @@ const CODE_INDENT: &str = "    ";
 /// `markdown` with styled headings, code blocks and quotes indented without
 /// fences or `>`, inline code styled without backticks, links as their text,
 /// and tables aligned. A `mermaid` block is left out, since a terminal can't draw it,
-/// and so is a heading whose section holds only that block.
+/// and so is a heading whose section holds only that block. A heading drops the
+/// site's leading ❌ or ✅ mark.
 pub(crate) fn to_terminal(markdown: &str) -> String {
     let mut out = String::new();
     let mut lines = markdown.lines().peekable();
@@ -26,6 +27,8 @@ pub(crate) fn to_terminal(markdown: &str) -> String {
         } else if line.starts_with('#')
             && let Some(heading) = line.trim_start_matches('#').strip_prefix(' ')
         {
+            // The site's Before and After marks stay off the terminal.
+            let heading = heading.trim_start_matches(['❌', '✅']).trim_start();
             // Inline styles would end the heading's style, so it keeps only their text.
             let plain = anstream::adapter::strip_str(&inline(heading)).to_string();
             let _ = writeln!(out, "{}", paint(HEADING, plain));
