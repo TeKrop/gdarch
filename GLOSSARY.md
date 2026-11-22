@@ -73,7 +73,7 @@ The link from the project file that declares a signal to the project file that h
 One `$`, `get_node()` or `%Name` lookup in a script.
 
 **Layer**
-A named group of project files, declared by the user as one entry in an ordered stack. Its files may depend on files in the layers below it, and in any layer above it that it names as an exception. In an ordinary layer they may also depend on each other. An independent layer splits into layer items, which must not depend on each other. A file in no layer is unrestricted.
+A named group of project files, declared by the user as one entry in an ordered stack. Its files may depend on files in the layers below it, never on a layer above it. In an ordinary layer they may also depend on each other. An independent layer splits into layer items, which must not depend on each other. A file in no layer is unrestricted.
 _Avoid_: tag, module, package
 
 **Layer item**
@@ -83,6 +83,16 @@ _Avoid_: module, member, sibling
 **Protected files**
 Project files that only the files allowed to use them, and the protected files themselves, may depend on.
 _Avoid_: private module, internal files
+
+**Port**
+A script that says what the game needs, such as saving a score, declared in `port-only-use`. Code names the port, never the adapter behind it.
+
+**Adapter**
+A script that `extends` a port, directly or through another adapter, and does the work with one technology.
+
+**Wiring script**
+A script that chooses adapters: it creates them and hands them to the code that uses them, which is dependency injection. Seemann calls such a place the composition root. Scenes and autoloads also choose adapters.
+_Avoid_: factory
 
 **Folder group**
 One of the parts of a folder that are compared with each other: a subfolder together with every project file below it, or the project files sitting directly in the folder. Every folder, the project root included, splits into folder groups this way. External files are in no folder group.

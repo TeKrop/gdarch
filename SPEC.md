@@ -280,19 +280,19 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 #### `layer-dependency`
 
 - **Flags** a direct dependency, of any mechanism (`autoload` and `signal-connect` included):
-  - from a file in one layer to a layer listed before it, unless the source layer names that layer in `also_use`;
-  - from one layer item of an independent layer to another item of the same layer. There is no exception for this case.
+  - from a file in one layer to a layer listed before it;
+  - from one layer item of an independent layer to another item of the same layer.
 - A file in no layer is unrestricted. Paths through unlayered files aren't followed. The config is in [7.6](#76-layers).
 - **Message** for an independent layer: `app/ui/hud.gd depends on app/gameplay/score.gd, but the items of layer "features" must not depend on each other`.
 - **Sources:** import-linter layers and independence contracts (verified): "Layers contracts enforce a 'layered architecture', where higher layers may depend on lower layers, but not the other way around." and "Independence contracts check that a set of modules do not depend on each other." An ordinary layer is import-linter's `:` siblings, and an independent layer its `|` siblings. Note: import-linter also checks indirect imports, and gdarch checks direct dependencies only. Martin, Dependency Rule (loose).
-- **Docs examples:** one per use of the settings, each a config and a diagram: a stack of three layers, a lower layer with `also_use`, `app/features/*/` in an independent layer above a shared layer, and a folder in a lower layer than its parent. The page also has a table of a layer's fields.
+- **Docs examples:** one per use of the settings, each a config and a diagram: a stack of three layers, `app/features/*/` in an independent layer above a shared layer, and a folder in a lower layer than its parent. The page also has a table of a layer's fields.
 - **Baseline:** key is the target file.
 
 #### `port-only-use`
 
 - **Flags** code that names an adapter of a declared port outside the adapter's own file and the `wiring` scripts, `.new()` included. Adapters are the subclasses of a port, found through `extends`. An `extends` of an adapter, a scene or resource that uses one, and a use through an autoload name pass. Ports and wiring scripts are listed in the rule's settings (see [7.7](#77-ports)).
 - **Message:** `names storage/file_storage.gd, an adapter of the port storage/storage.gd, outside its own file and the wiring scripts`.
-- **Source:** Cockburn, Hexagonal architecture, 2005 (verified for the core; the `wiring` setting is gdarch's choice).
+- **Sources:** Cockburn, Hexagonal architecture, 2005 (verified for the core; the `wiring` setting is gdarch's choice). Fowler, Inversion of Control Containers and the Dependency Injection pattern (verified): "The names I'm using for them are Constructor Injection, Setter Injection, and Interface Injection." Seemann, Composition Root (loose: one root per application, where `wiring` may list several scripts).
 - **Docs examples:** a wiring script that creates the adapter and passes it to `_init`, a scene that sets it on an `@export` variable, and every port in one folder.
 - **Baseline:** key is the target file.
 
@@ -554,15 +554,14 @@ paths = ["app/game", "app/magik", "app/hud"]
 [[rules.layer-dependency.layers]]
 name = "model"
 paths = ["app/solver", "app/rules", "app/referee", "app/leaderboard"]
-also_use = ["board"]   # the magik knot, until the split
 
 [[rules.layer-dependency.layers]]
 name = "base"
 paths = ["app/log", "app/card", "app/pile", "app/ui", "app/board"]
 ```
 
-- A file in a layer may depend on files in the same layer and in any layer listed after it. A dependency to a layer listed before it is a violation, unless the source layer names that layer in `also_use`.
-- `also_use` names whole layers, never single files.
+- A file in a layer may depend on files in the same layer and in any layer listed after it. A dependency to a layer listed before it is a violation.
+- Layers have no exception setting. A dependency up means the layers are in the wrong order or two layers form a cycle, so the fix is to reorder the layers or break the cycle. Known debt goes in the baseline or in per-rule `exclude`, and a deliberate exception gets an inline allow with its reason.
 - A file in no layer is unrestricted, and paths through unlayered files aren't followed.
 - When two layers' paths match a file, the deepest match wins. Two matches at the same depth are a config error.
 - A layer is ordinary by default: its files may depend on each other, and a cycle between its folders still fails `folder-cycle`. To order folders inside a tier, give each folder its own layer.
@@ -570,7 +569,6 @@ paths = ["app/log", "app/card", "app/pile", "app/ui", "app/board"]
 - Layer items of an independent layer:
   - each `paths` entry is one item. Messages name the two files and the layer, as in 5.3;
   - an entry whose last segment is a glob gives one item per match. `app/features/*/` gives one item per folder, following the gitignore rule for a trailing slash, and loose files next to those folders stay out of the layer. `app/features/*` also makes each loose file an item.
-- No exception exists between the items of one layer. Known debt goes in the baseline or in per-rule `exclude`.
 
 ```toml
 [[rules.layer-dependency.layers]]
@@ -583,7 +581,7 @@ name = "shared"
 paths = ["app/shared"]
 ```
 
-- Config errors: a layer name that isn't kebab-case or isn't unique, a layer with no `paths`, a path that matches no project file, an `also_use` entry naming an unknown layer, the layer itself, or a layer listed after it, and an independent layer whose entries give fewer than two items.
+- Config errors: a layer name that isn't kebab-case or isn't unique, a layer with no `paths`, a path that matches no project file, and an independent layer whose entries give fewer than two items.
 
 ### 7.7 Ports
 
@@ -607,10 +605,9 @@ Config errors: an entry with no `paths`, a `paths` or `allow` entry that matches
 
 ### 7.9 Config warnings
 
-Config warnings print on stderr like parse warnings. They aren't violations, they don't change the exit code, they never go into the baseline, and in `json` they go in the `warnings` list. The first six below always show, even with a focus. Unused allows and unused per-rule `exclude` entries follow the focus (see [11](#11-command-line-interface)).
+Config warnings print on stderr like parse warnings. They aren't violations, they don't change the exit code, they never go into the baseline, and in `json` they go in the `warnings` list. The first five below always show, even with a focus. Unused allows and unused per-rule `exclude` entries follow the focus (see [11](#11-command-line-interface)).
 
 - a setting on a rule that resolves to `off`;
-- an `also_use` entry that no dependency uses in this run;
 - a `protected-use` `allow` entry that no dependency into its protected files uses in this run;
 - a port that no script extends;
 - a top-level `exclude` entry that removes nothing;

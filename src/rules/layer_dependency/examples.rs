@@ -28,34 +28,6 @@ pub(super) const STACK_DIAGRAM: &str = r#"flowchart TB
     stats compile3@-.->|"class-ref (flagged)"| player
 "#;
 
-pub(super) const ALSO_USE: &str = r#"[[rules.layer-dependency.layers]]
-name = "ui"
-paths = ["ui"]
-
-[[rules.layer-dependency.layers]]
-name = "gameplay"
-paths = ["gameplay"]
-also_use = ["ui"]
-
-[[rules.layer-dependency.layers]]
-name = "data"
-paths = ["data"]
-"#;
-
-pub(super) const ALSO_USE_DIAGRAM: &str = r#"flowchart TB
-    subgraph ui["Layer ui"]
-        menu["ui/pause_menu.gd"]:::script
-    end
-    subgraph gameplay["Layer gameplay, also_use ui"]
-        level["gameplay/level.gd"]:::script
-    end
-    subgraph data["Layer data"]
-        save["data/save.gd"]:::script
-    end
-    level compile1@-->|preload| menu
-    save compile2@-.->|"preload (flagged)"| menu
-"#;
-
 pub(super) const INDEPENDENT: &str = r#"[[rules.layer-dependency.layers]]
 name = "features"
 paths = ["features/*/"]

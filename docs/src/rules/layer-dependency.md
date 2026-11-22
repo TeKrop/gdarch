@@ -3,8 +3,7 @@
 Flags a dependency that goes against the layers in `layers`. The list
 runs from the top layer to the bottom one. A file may depend on files
 in its own layer and in any layer listed after it. A dependency on a
-layer listed before it is flagged, unless the file's layer names that
-layer in `also_use`.
+layer listed before it is flagged.
 
 Each layer is a `name` and the `paths` of its files. When the paths of
 two layers match a file, the deepest match wins, so `app/ui/debug`
@@ -14,7 +13,7 @@ mechanism counts, `autoload` included, and each dependency is one
 violation.
 
 With `independent = true`, the items of a layer may not depend on each
-other, with no exception. Each `paths` entry is one item. An entry
+other. Each `paths` entry is one item. An entry
 whose last segment is a glob gives one item per match: `app/features/*/`
 gives one per folder, and `app/features/*` also makes each loose file an
 item. Items may still depend on the layers listed after them.
@@ -28,7 +27,7 @@ flowchart TB
     subgraph board["Layer board"]
         hud["board/hud.gd"]:::script
     end
-    subgraph model["Layer model, also_use board"]
+    subgraph model["Layer model"]
         rules["model/rules.gd"]:::script
     end
     subgraph base["Layer base"]
@@ -73,40 +72,6 @@ flowchart TB
     hud compile1@-->|class-ref| player
     player compile2@-->|class-ref| stats
     stats compile3@-.->|"class-ref (flagged)"| player
-```
-
-### A lower layer that uses an upper one
-
-`gameplay` names `ui` in `also_use`, so `gameplay/level.gd` may open `ui/pause_menu.gd`. `data` has no such entry, so its dependency on `ui` is still flagged. Remove the entry once the code moves.
-
-```toml
-[[rules.layer-dependency.layers]]
-name = "ui"
-paths = ["ui"]
-
-[[rules.layer-dependency.layers]]
-name = "gameplay"
-paths = ["gameplay"]
-also_use = ["ui"]
-
-[[rules.layer-dependency.layers]]
-name = "data"
-paths = ["data"]
-```
-
-```mermaid
-flowchart TB
-    subgraph ui["Layer ui"]
-        menu["ui/pause_menu.gd"]:::script
-    end
-    subgraph gameplay["Layer gameplay, also_use ui"]
-        level["gameplay/level.gd"]:::script
-    end
-    subgraph data["Layer data"]
-        save["data/save.gd"]:::script
-    end
-    level compile1@-->|preload| menu
-    save compile2@-.->|"preload (flagged)"| menu
 ```
 
 ### Features that don't know each other
@@ -166,7 +131,7 @@ flowchart TB
 
 ## How to fix
 
-Move the code the lower layer needs down into it, or let the upper layer pass it in. A [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) lets a lower file announce an event without naming the file that handles it.
+When the upper layer never uses the lower one, swap their order. Otherwise move the code the lower layer needs down into it, or let the upper layer pass it in, which is dependency injection. A [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) lets a lower file announce an event without naming the file that handles it.
 
 Below, `base/card.gd` in the bottom layer types a variable with `Hud` from the top layer to refresh it. After the fix, `card.gd` emits a `flipped` signal, and `hud.gd` connects to it.
 
@@ -238,7 +203,7 @@ Godot puts no boundary between folders: any script can name any `class_name` or 
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `layers` | `[]` | The layers from top to bottom, each a `[[rules.layer-dependency.layers]]` table with the fields below. A path that matches no project file, two layers matching a file at the same depth, and an independent layer with fewer than two items are config errors. An `also_use` entry that no dependency uses gives a config warning. |
+| `layers` | `[]` | The layers from top to bottom, each a `[[rules.layer-dependency.layers]]` table with the fields below. A path that matches no project file, two layers matching a file at the same depth, and an independent layer with fewer than two items are config errors. |
 
 ### Fields of a `layers` entry
 
@@ -246,7 +211,6 @@ Godot puts no boundary between folders: any script can name any `class_name` or 
 |---|---|---|
 | `name` | required | A kebab-case name, unique among the layers. |
 | `paths` | required | Project-relative globs of the layer's files, in gitignore syntax. They are anchored at the project root, so `ui` matches the folder `ui` and never `app/ui`. Each entry is one item of an independent layer. |
-| `also_use` | `[]` | Names of layers listed before this one that its files may depend on anyway. Naming the layer itself or a layer after it is a config error. |
 | `independent` | `false` | `true` forbids dependencies between the layer's items. Files of one item may still depend on each other. |
 
 ## Presets

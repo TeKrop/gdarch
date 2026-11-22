@@ -1,12 +1,3 @@
-# The `also_use` entry and the port are both unused.
-[[rules.layer-dependency.layers]]
-name = "game"
-paths = ["game"]
-
-[[rules.layer-dependency.layers]]
-name = "log"
-paths = ["log.gd"]
-also_use = ["game"]
-
+# The port is unused.
 [rules.port-only-use]
 ports = ["log.gd"]

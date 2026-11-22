@@ -167,9 +167,11 @@ declare_rule! {
               architecture keeps the application ignorant of what sits behind each \
               port, so an adapter can change without the application changing. In \
               GDScript a port is a base script and an adapter extends it, so gdarch \
-              finds adapters through `extends`. Some place has to choose the adapter: \
-              in Godot that is a scene, an autoload or a script that creates it, and \
-              gdarch's `wiring` setting names those scripts.",
+              finds adapters through `extends`. Handing a script the adapter it uses, \
+              instead of letting it create one, is Fowler's dependency injection. \
+              Some place has to choose the adapter, and Seemann calls it the \
+              composition root. In Godot it is a scene, an autoload or a script that \
+              creates the adapter, and gdarch's `wiring` setting names those scripts.",
         diagram: Some(DIAGRAM),
         fix: Fix {
             prose: "Type the variable, parameter or return value with the port's \
@@ -177,9 +179,14 @@ declare_rule! {
                      in a scene. The [GDScript reference](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_basics.html#inheritance) \
                      shows how a script extends another, and how a value of the child \
                      class fits a variable typed with the parent.\n\n\
+                     This is dependency injection, since `game.gd` gets its storage \
+                     from outside instead of creating it. Constructor injection passes \
+                     the adapter to `_init()`, and setter injection sets a variable \
+                     after `new()`.\n\n\
                      Below, `game.gd` creates a `FileStorage` and types its `storage` \
                      variable with it. After the fix, `game.gd` types it with the port \
-                     `Storage`, and `main.gd`, listed in `wiring`, creates the adapter.",
+                     `Storage`, and `main.gd`, listed in `wiring`, creates the adapter \
+                     and sets it.",
             before: &[FixtureFile {
                 path: "game.gd",
                 text: include_str!("../../tests/fixtures/port-only-use-fix/before/game.gd"),
@@ -206,6 +213,20 @@ declare_rule! {
             quote: "The application is blissfully ignorant of the nature of the input device.",
             strength: Strength::Verified,
             note: Some("Verified for ports and adapters. The `wiring` setting is gdarch's choice."),
+        }, Source {
+            title: "Martin Fowler, Inversion of Control Containers and the Dependency Injection pattern",
+            url: "https://martinfowler.com/articles/injection.html",
+            quote: "The names I'm using for them are Constructor Injection, Setter Injection, \
+                    and Interface Injection.",
+            strength: Strength::Verified,
+            note: Some("About Java containers. GDScript has no interfaces, so a port is a base script."),
+        }, Source {
+            title: "Mark Seemann, Composition Root",
+            url: "https://blog.ploeh.dk/2011/07/28/CompositionRoot/",
+            quote: "A Composition Root is a (preferably) unique location in an application \
+                    where modules are composed together.",
+            strength: Strength::Loose,
+            note: Some("About .NET applications, which have one root. `wiring` may list several scripts, and scenes also choose adapters."),
         }],
     }
 }
