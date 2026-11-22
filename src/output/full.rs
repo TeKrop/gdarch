@@ -1,16 +1,16 @@
 //! `full`: rustc-style snippets with carets. A violation with no line prints
 //! its concise header, then every related entry, so a tangle lists every
-//! dependency inside it.
+//! dependency inside it. A folder tangle groups them by folder dependency.
 use std::collections::BTreeMap;
 use std::fmt;
 use std::ops::Range;
 
 use annotate_snippets::{AnnotationKind, Element, Group, Renderer, Snippet};
 
-use super::concise::{header, related_line};
+use super::concise::{folder_dependencies, folder_dependency_line, header, related_line};
 use super::note;
 use super::style::{self, COLON, PLAIN};
-use crate::model::{Level, Related, Violation};
+use crate::model::{Level, MemberKind, Related, Violation};
 
 pub(super) fn write(
     out: &mut impl fmt::Write,
@@ -27,10 +27,28 @@ pub(super) fn write(
             continue;
         }
         header(out, violation)?;
+        related_lines(out, violation)?;
+        writeln!(out)?;
+    }
+    Ok(())
+}
+
+/// Every related entry of a violation with no snippet. A `folder-cycle`
+/// violation shows each folder dependency, then its file dependencies
+/// indented below it.
+fn related_lines(out: &mut impl fmt::Write, violation: &Violation) -> fmt::Result {
+    if violation.member_kind == MemberKind::File {
         for related in &violation.related {
             related_line(out, related)?;
         }
-        writeln!(out)?;
+        return Ok(());
+    }
+    for ((from, to), related) in folder_dependencies(violation) {
+        folder_dependency_line(out, from, to, &related)?;
+        for related in related {
+            write!(out, "    ")?;
+            related_line(out, related)?;
+        }
     }
     Ok(())
 }
@@ -131,6 +149,7 @@ mod tests {
             key: Vec::new(),
             value: None,
             members: Vec::new(),
+            member_kind: crate::model::MemberKind::File,
             related: vec![Related {
                 path: "main.tscn".to_string(),
                 line: 1,

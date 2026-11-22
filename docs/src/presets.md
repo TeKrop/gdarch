@@ -18,6 +18,7 @@
 | [`dependency-cycle`](rules/dependency-cycle.md) | error |
 | [`fan-in`](rules/fan-in.md) | warn |
 | [`fan-out`](rules/fan-out.md) | warn |
+| [`folder-cycle`](rules/folder-cycle.md) | warn |
 | [`layer-dependency`](rules/layer-dependency.md) | error |
 | [`port-only-use`](rules/port-only-use.md) | error |
 | [`protected-use`](rules/protected-use.md) | error |

@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use resolver::{Resolution, Resolver, declared};
+pub(crate) use tangles::components;
 use tangles::tangles;
 
 use crate::model::{

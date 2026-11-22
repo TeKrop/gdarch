@@ -13,6 +13,7 @@ mod allowed_autoloads;
 mod dependency_cycle;
 mod fan_in;
 mod fan_out;
+mod folder_cycle;
 mod layer_dependency;
 mod port_only_use;
 mod protected_use;
@@ -232,6 +233,7 @@ pub(crate) fn builtins() -> Vec<Registered> {
     use dependency_cycle::DependencyCycle;
     use fan_in::FanIn;
     use fan_out::FanOut;
+    use folder_cycle::FolderCycle;
     use layer_dependency::LayerDependency;
     use port_only_use::PortOnlyUse;
     use protected_use::ProtectedUse;
@@ -241,6 +243,7 @@ pub(crate) fn builtins() -> Vec<Registered> {
         registered::<DependencyCycle>(),
         registered::<FanIn>(),
         registered::<FanOut>(),
+        registered::<FolderCycle>(),
         registered::<LayerDependency>(),
         registered::<PortOnlyUse>(),
         registered::<ProtectedUse>(),

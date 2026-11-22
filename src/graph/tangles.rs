@@ -40,7 +40,7 @@ pub(super) fn tangles(files: &[String], dependencies: &[Dependency]) -> Vec<Vec<
 
 /// The strongly connected components of a graph given as successor lists.
 /// Iterative, so a long chain of files can't overflow the stack.
-fn components(successors: &[Vec<usize>]) -> Vec<Vec<usize>> {
+pub(crate) fn components(successors: &[Vec<usize>]) -> Vec<Vec<usize>> {
     let mut tarjan = Tarjan {
         successors,
         order: vec![usize::MAX; successors.len()],

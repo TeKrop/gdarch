@@ -176,7 +176,7 @@
           "minimum": 0
         },
         "members": {
-          "description": "A tangle's member files, sorted. Left out for any other violation.",
+          "description": "A tangle's member files or folder groups, sorted. Left out for any other violation.",
           "type": "array",
           "items": {
             "type": "string"

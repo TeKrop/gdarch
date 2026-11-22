@@ -1,0 +1,273 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use super::{
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Source, Strength, declare_rule,
+};
+use crate::graph::components;
+use crate::model::{Dependency, Level, MemberKind, Project, Related, Violation, is_external};
+
+/// A tangle between `app/magik` and its subfolder `spells` that no file pair
+/// closes, and `ui`, which uses `app/magik` but which it doesn't use back. A
+/// link's id starts with its mechanism group, which `docs/gdarch.css` colors.
+const DIAGRAM: &str = r#"flowchart LR
+    subgraph flagged["Tangle in app/magik"]
+        subgraph loose["app/magik"]
+            magik["app/magik/magik.gd"]:::script
+            base["app/magik/base.gd"]:::script
+        end
+        subgraph spells["app/magik/spells"]
+            fire["app/magik/spells/fire.gd"]:::script
+            ice["app/magik/spells/ice.gd"]:::script
+        end
+        magik compile1@-->|preload| fire
+        ice inheritance1@-->|extends| base
+    end
+    subgraph clean["Passes"]
+        hud["ui/hud.gd"]:::script
+    end
+    hud compile2@-->|preload| magik
+"#;
+
+declare_rule! {
+    /// Flags each tangle of folder groups: two or more groups in the same
+    /// folder that all reach each other through dependencies, even when no
+    /// file pair forms a cycle. Cut or move dependencies until the groups
+    /// depend one way.
+    ///
+    /// Every folder, the project root included, splits into folder groups:
+    /// each subfolder with every file below it, and the files directly in
+    /// the folder as one more group, named after the folder (`.` for the
+    /// root). A file pair is compared only in the deepest folder that holds
+    /// both files. `addons/` is never a folder group, and dependencies to or
+    /// from it don't count.
+    ///
+    /// For example, `app/magik/magik.gd` preloads `app/magik/spells/fire.gd`,
+    /// and `app/magik/spells/ice.gd` extends `app/magik/base.gd`. No file
+    /// reaches back to the file that uses it, but the group `app/magik` and
+    /// the group `app/magik/spells` depend on each other. `ui/hud.gd` uses
+    /// `app/magik` too, and stays out of the tangle because nothing in `app`
+    /// uses `ui`.
+    pub(crate) struct FolderCycle {}
+    meta: Meta {
+        id: "folder-cycle",
+        family: Family::Coupling,
+        presets: &[(Preset::Strict, Level::Warn)],
+        settings: &[],
+        baseline: "One entry per distinct file pair between the tangle's folder \
+                   groups. A tangle passes only when every such file pair is baselined.",
+        why: "Godot has no packages, so nothing stops two folders from using each \
+              other. A folder is the closest thing a Godot project has to a package: \
+              you move it, reuse it in another project or hand it to another team as \
+              a whole. When two folders depend on each other, you can't do any of that \
+              to one of them without the other. The Martin and import-linter sources \
+              state the rule for packages in other languages. gdarch compares sibling \
+              folders at every depth, as import-linter's acyclic siblings contract does.",
+        diagram: Some(DIAGRAM),
+        examples: &[],
+        fix: Fix {
+            prose: "Find the dependency that points the wrong way, and move the file it \
+                     points to into a folder that both sides may use. A script with a \
+                     [`class_name`](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_basics.html#registering-named-classes) \
+                     keeps its name when it moves, so the scripts that use it by name \
+                     don't change.\n\n\
+                     Below, `ui/health_bar.gd` uses `Damage` from `combat`, and `Damage` \
+                     uses `Palette` from `ui`, so `combat` and `ui` depend on each other. \
+                     After the fix, `palette.gd` sits in `theme`, and `ui` depends on \
+                     `combat`, which depends on `theme`.",
+            before: &[
+                FixtureFile {
+                    path: "combat/damage.gd",
+                    text: include_str!("../../tests/fixtures/folder-cycle-fix/before/combat/damage.gd"),
+                },
+                FixtureFile {
+                    path: "ui/health_bar.gd",
+                    text: include_str!("../../tests/fixtures/folder-cycle-fix/before/ui/health_bar.gd"),
+                },
+                FixtureFile {
+                    path: "ui/palette.gd",
+                    text: include_str!("../../tests/fixtures/folder-cycle-fix/before/ui/palette.gd"),
+                },
+            ],
+            after: &[
+                FixtureFile {
+                    path: "combat/damage.gd",
+                    text: include_str!("../../tests/fixtures/folder-cycle-fix/after/combat/damage.gd"),
+                },
+                FixtureFile {
+                    path: "ui/health_bar.gd",
+                    text: include_str!("../../tests/fixtures/folder-cycle-fix/after/ui/health_bar.gd"),
+                },
+                FixtureFile {
+                    path: "theme/palette.gd",
+                    text: include_str!("../../tests/fixtures/folder-cycle-fix/after/theme/palette.gd"),
+                },
+            ],
+        },
+        since: "0.1.0",
+        sources: &[
+            Source {
+                title: "Robert C. Martin, Granularity, the Acyclic Dependencies Principle",
+                url: "https://web.archive.org/web/20151130032005/http://www.objectmentor.com/resources/articles/granularity.pdf",
+                quote: "THE DEPENDENCY STRUCTURE BETWEEN PACKAGES MUST BE A DIRECTED ACYCLIC GRAPH (DAG). \
+                        THAT IS, THERE MUST BE NO CYCLES IN THE DEPENDENCY STRUCTURE.",
+                strength: Strength::Verified,
+                note: Some("About C++ packages, not Godot."),
+            },
+            Source {
+                title: "import-linter, Acyclic siblings contract",
+                url: "https://import-linter.readthedocs.io/en/stable/contract_types/acyclic_siblings/",
+                quote: "An acyclic siblings contract forbids dependency cycles between siblings.",
+                strength: Strength::Verified,
+                note: Some(
+                    "About Python packages, not Godot. gdarch has none of the contract's \
+                     `ancestors`, `depth` or `skip_descendants` settings: `exclude` and \
+                     the baseline do their job.",
+                ),
+            },
+        ],
+    }
+}
+
+/// The file dependencies between each ordered pair of folder groups, keyed
+/// by the folder that compares them.
+type Crossings<'p> = BTreeMap<&'p str, BTreeMap<(&'p str, &'p str), Vec<&'p Dependency>>>;
+
+impl Rule for FolderCycle {
+    fn id(&self) -> &str {
+        Self::META.id
+    }
+
+    fn check(&self, project: &Project, out: &mut Vec<Violation>) {
+        let mut crossings: Crossings<'_> = BTreeMap::new();
+        let dependencies = project.dependencies.iter();
+        let compared = dependencies.filter_map(|d| Some((compared_at(&d.from, &d.to)?, d)));
+        for ((folder, from, to), d) in compared {
+            let groups = crossings.entry(folder).or_default();
+            groups.entry((from, to)).or_default().push(d);
+        }
+        for groups in crossings.values() {
+            out.extend(
+                tangles(groups)
+                    .into_iter()
+                    .map(|members| violation(&members, groups)),
+            );
+        }
+    }
+}
+
+/// The deepest folder holding both project files, `""` for the root, and
+/// each file's folder group in it. `None` when either file is external or
+/// both fall in the same group.
+fn compared_at<'p>(from: &'p str, to: &'p str) -> Option<(&'p str, &'p str, &'p str)> {
+    if is_external(from) || is_external(to) {
+        return None;
+    }
+    let shared = from.bytes().zip(to.bytes()).take_while(|(a, b)| a == b);
+    let folder_len = shared
+        .enumerate()
+        .filter(|&(_, (byte, _))| byte == b'/')
+        .last()
+        .map_or(0, |(slash, _)| slash);
+    let (from_group, to_group) = (group(from, folder_len), group(to, folder_len));
+    (from_group != to_group).then(|| (&from[..folder_len], from_group, to_group))
+}
+
+/// The folder group of `file` in its folder whose path is `folder_len`
+/// bytes long: the subfolder holding it, or the folder itself, `.` for the
+/// root, when `file` sits directly in it.
+fn group(file: &str, folder_len: usize) -> &str {
+    let start = if folder_len == 0 { 0 } else { folder_len + 1 };
+    match file[start..].find('/') {
+        Some(slash) => &file[..start + slash],
+        None if folder_len == 0 => ".",
+        None => &file[..folder_len],
+    }
+}
+
+/// Tarjan's algorithm over one folder's groups: each set of two or more
+/// groups that all reach each other, sorted.
+fn tangles<'p>(groups: &BTreeMap<(&'p str, &'p str), Vec<&Dependency>>) -> Vec<Vec<&'p str>> {
+    let names: BTreeSet<&str> = groups.keys().flat_map(|&(from, to)| [from, to]).collect();
+    let names: Vec<&str> = names.into_iter().collect();
+    let index = |name: &str| names.binary_search(&name).unwrap_or_default();
+    let mut successors = vec![Vec::new(); names.len()];
+    for &(from, to) in groups.keys() {
+        successors[index(from)].push(index(to));
+    }
+    let tangles = components(&successors).into_iter().filter(|c| c.len() > 1);
+    let mut tangles: Vec<Vec<&str>> = tangles
+        .map(|component| component.into_iter().map(|i| names[i]).collect())
+        .collect();
+    for members in &mut tangles {
+        members.sort_unstable();
+    }
+    tangles
+}
+
+/// The violation for the tangle `members`, keyed by the file pairs between them.
+fn violation(members: &[&str], groups: &BTreeMap<(&str, &str), Vec<&Dependency>>) -> Violation {
+    let inner: Vec<(&(&str, &str), &Vec<&Dependency>)> = groups
+        .iter()
+        .filter(|((from, to), _)| members.contains(from) && members.contains(to))
+        .collect();
+    let mut dependencies: Vec<&Dependency> = inner
+        .iter()
+        .flat_map(|(_, deps)| deps.iter().copied())
+        .collect();
+    dependencies.sort();
+    let pairs: BTreeSet<(&str, &str)> = dependencies
+        .iter()
+        .map(|d| (d.from.as_str(), d.to.as_str()))
+        .collect();
+    Violation {
+        rule: FolderCycle::META.id,
+        path: members[0].to_string(),
+        message: format!(
+            "{} folder groups depend on each other through {} folder dependencies ({} file pairs)",
+            members.len(),
+            inner.len(),
+            pairs.len()
+        ),
+        key: pairs
+            .iter()
+            .map(|&(from, to)| (from.to_string(), to.to_string()))
+            .collect(),
+        members: members.iter().map(ToString::to_string).collect(),
+        member_kind: MemberKind::FolderGroup,
+        related: dependencies.into_iter().map(Related::dependency).collect(),
+        ..Violation::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_pair_is_compared_in_the_deepest_folder_holding_both() {
+        assert_eq!(
+            compared_at("app/magik/magik.gd", "app/magik/spells/fire.gd"),
+            Some(("app/magik", "app/magik", "app/magik/spells"))
+        );
+        assert_eq!(
+            compared_at("app/magik/spells/fire.gd", "app/menu.gd"),
+            Some(("app", "app/magik", "app"))
+        );
+        assert_eq!(
+            compared_at("main.gd", "game/rules.gd"),
+            Some(("", ".", "game"))
+        );
+        assert_eq!(
+            compared_at("app/x.gd", "apple/y.gd"),
+            Some(("", "app", "apple")),
+            "a shared name prefix is no shared folder"
+        );
+        assert_eq!(compared_at("ui/a.gd", "ui/b.gd"), None, "same group");
+        assert_eq!(
+            compared_at("a.gd", "b.gd"),
+            None,
+            "both in the root's own files"
+        );
+        assert_eq!(compared_at("app/a.gd", "addons/lib/b.gd"), None);
+    }
+}

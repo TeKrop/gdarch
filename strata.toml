@@ -30,8 +30,9 @@ depends_on = ["model", "engine"]   # engine names resolve to nothing
 
 [[crate.module]]
 path = "rules"
-# Rule settings are built from config, and rules exempt engine names.
-depends_on = ["model", "config", "engine"]
+# Rule settings are built from config, rules exempt engine names, and
+# folder-cycle runs graph's Tarjan over folder groups.
+depends_on = ["model", "config", "engine", "graph"]
 
 [[crate.module]]
 path = "docs"
