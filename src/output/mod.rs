@@ -125,7 +125,7 @@ fn rules_line(out: &mut impl fmt::Write, violations: &[Violation]) -> fmt::Resul
     let line = match rules.as_slice() {
         [] => return Ok(()),
         [rule] => format!("Read the rule with gdarch rule {rule}"),
-        rules => format!("Read a rule with gdarch rule <id>: {}", rules.join(", ")),
+        several => format!("Read a rule with gdarch rule <id>: {}", several.join(", ")),
     };
     writeln!(out, "{}", paint(DIM, line))
 }
@@ -293,8 +293,8 @@ mod tests {
         assert_eq!(found(warnings), "Found 2 warnings");
     }
 
-    fn rules(rules: &[&'static str]) -> String {
-        let violations: Vec<Violation> = rules
+    fn rules(ids: &[&'static str]) -> String {
+        let violations: Vec<Violation> = ids
             .iter()
             .map(|&rule| Violation {
                 rule,
