@@ -318,7 +318,7 @@ fn violation(d: &Dependency, port: &str) -> Violation {
         path: d.from.clone(),
         line: Some(d.line),
         message: format!(
-            "names `{}`, an adapter of the port `{port}`, in a script not listed in `wiring`",
+            "names `{}`, an adapter of the port `{port}`, outside its own file and the `wiring` scripts",
             d.to
         ),
         key: vec![(d.from.clone(), d.to.clone())],

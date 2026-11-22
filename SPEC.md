@@ -199,7 +199,7 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 |---|---|---|---|
 | `dependency-cycle` | coupling | none | recommended |
 | `layer-dependency` | boundaries | `layers = []` | recommended |
-| `port-only-use` | boundaries | `ports = []` | recommended |
+| `port-only-use` | boundaries | `ports = []`, `wiring = []` | recommended |
 | `protected-use` | boundaries | `protected = []` | recommended |
 | `missing-resource-path` | boundaries | none | recommended |
 | `upward-node-access` | node access | `max = 0` | recommended |
@@ -291,7 +291,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 #### `port-only-use`
 
 - **Flags** code that names an adapter of a declared port outside the adapter's own file and the `wiring` scripts, `.new()` included. Adapters are the subclasses of a port, found through `extends`. An `extends` of an adapter, a scene or resource that uses one, and a use through an autoload name pass. Ports and wiring scripts are listed in the rule's settings (see [7.7](#77-ports)).
-- **Message:** `names storage/file_storage.gd, an adapter of the port storage/storage.gd, in a script not listed in wiring`.
+- **Message:** `names storage/file_storage.gd, an adapter of the port storage/storage.gd, outside its own file and the wiring scripts`.
 - **Source:** Cockburn, Hexagonal architecture, 2005 (verified for the core; the `wiring` setting is gdarch's choice).
 - **Docs examples:** a wiring script that creates the adapter and passes it to `_init`, a scene that sets it on an `@export` variable, and every port in one folder.
 - **Baseline:** key is the target file.
