@@ -13,7 +13,7 @@ mechanism counts, `autoload` included, and each dependency is one
 violation.
 
 With `independent = true`, the items of a layer may not depend on each
-other, with no exception. Each `paths` entry is one item. An entry
+other. Each `paths` entry is one item. An entry
 whose last segment is a glob gives one item per match: `app/features/*/`
 gives one per folder, and `app/features/*` also makes each loose file an
 item. Items may still depend on the layers listed after them.

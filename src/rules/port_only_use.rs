@@ -169,9 +169,9 @@ declare_rule! {
               GDScript a port is a base script and an adapter extends it, so gdarch \
               finds adapters through `extends`. Handing a script the adapter it uses, \
               instead of letting it create one, is Fowler's dependency injection. \
-              Some place has to choose the adapter, which Seemann calls the \
-              composition root: in Godot that is a scene, an autoload or a script \
-              that creates it, and gdarch's `wiring` setting names those scripts.",
+              Some place has to choose the adapter, and Seemann calls it the \
+              composition root. In Godot it is a scene, an autoload or a script that \
+              creates the adapter, and gdarch's `wiring` setting names those scripts.",
         diagram: Some(DIAGRAM),
         fix: Fix {
             prose: "Type the variable, parameter or return value with the port's \
@@ -179,10 +179,10 @@ declare_rule! {
                      in a scene. The [GDScript reference](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_basics.html#inheritance) \
                      shows how a script extends another, and how a value of the child \
                      class fits a variable typed with the parent.\n\n\
-                     This is dependency injection: `game.gd` gets its storage from \
-                     outside instead of creating it. Pass the adapter to `_init()` \
-                     (constructor injection) or set a variable after `new()` (setter \
-                     injection).\n\n\
+                     This is dependency injection, since `game.gd` gets its storage \
+                     from outside instead of creating it. Constructor injection passes \
+                     the adapter to `_init()`, and setter injection sets a variable \
+                     after `new()`.\n\n\
                      Below, `game.gd` creates a `FileStorage` and types its `storage` \
                      variable with it. After the fix, `game.gd` types it with the port \
                      `Storage`, and `main.gd`, listed in `wiring`, creates the adapter \

@@ -292,7 +292,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 - **Flags** code that names an adapter of a declared port outside the adapter's own file and the `wiring` scripts, `.new()` included. Adapters are the subclasses of a port, found through `extends`. An `extends` of an adapter, a scene or resource that uses one, and a use through an autoload name pass. Ports and wiring scripts are listed in the rule's settings (see [7.7](#77-ports)).
 - **Message:** `names storage/file_storage.gd, an adapter of the port storage/storage.gd, outside its own file and the wiring scripts`.
-- **Source:** Cockburn, Hexagonal architecture, 2005 (verified for the core; the `wiring` setting is gdarch's choice).
+- **Sources:** Cockburn, Hexagonal architecture, 2005 (verified for the core; the `wiring` setting is gdarch's choice). Fowler, Inversion of Control Containers and the Dependency Injection pattern (verified): "The names I'm using for them are Constructor Injection, Setter Injection, and Interface Injection." Seemann, Composition Root (loose: one root per application, where `wiring` may list several scripts).
 - **Docs examples:** a wiring script that creates the adapter and passes it to `_init`, a scene that sets it on an `@export` variable, and every port in one folder.
 - **Baseline:** key is the target file.
 
@@ -560,7 +560,8 @@ name = "base"
 paths = ["app/log", "app/card", "app/pile", "app/ui", "app/board"]
 ```
 
-- A file in a layer may depend on files in the same layer and in any layer listed after it. A dependency to a layer listed before it is a violation. Layers have no exception setting: a dependency up is a wrong order or a cycle between layers, so fix it by reordering the layers or breaking the cycle. Known debt goes in the baseline, and a deliberate exception gets an inline allow with its reason.
+- A file in a layer may depend on files in the same layer and in any layer listed after it. A dependency to a layer listed before it is a violation.
+- Layers have no exception setting. A dependency up means the layers are in the wrong order or two layers form a cycle, so the fix is to reorder the layers or break the cycle. Known debt goes in the baseline or in per-rule `exclude`, and a deliberate exception gets an inline allow with its reason.
 - A file in no layer is unrestricted, and paths through unlayered files aren't followed.
 - When two layers' paths match a file, the deepest match wins. Two matches at the same depth are a config error.
 - A layer is ordinary by default: its files may depend on each other, and a cycle between its folders still fails `folder-cycle`. To order folders inside a tier, give each folder its own layer.

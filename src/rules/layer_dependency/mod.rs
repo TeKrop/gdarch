@@ -43,7 +43,7 @@ declare_rule! {
     /// violation.
     ///
     /// With `independent = true`, the items of a layer may not depend on each
-    /// other, with no exception. Each `paths` entry is one item. An entry
+    /// other. Each `paths` entry is one item. An entry
     /// whose last segment is a glob gives one item per match: `app/features/*/`
     /// gives one per folder, and `app/features/*` also makes each loose file an
     /// item. Items may still depend on the layers listed after them.
@@ -411,6 +411,7 @@ impl Rule for LayerDependency {
         }));
     }
 
+    /// Reports the config errors that need the project's files, and no warning.
     fn review(&self, project: &Project) -> Result<Vec<String>, String> {
         self.places(project).map(|_| Vec::new())
     }

@@ -84,6 +84,16 @@ _Avoid_: module, member, sibling
 Project files that only the files allowed to use them, and the protected files themselves, may depend on.
 _Avoid_: private module, internal files
 
+**Port**
+A script that says what the game needs, such as saving a score, declared in `port-only-use`. Code names the port, never the adapter behind it.
+
+**Adapter**
+A script that `extends` a port, directly or through another adapter, and does the work with one technology.
+
+**Wiring script**
+A script that chooses adapters: it creates them and hands them to the code that uses them, which is dependency injection. Seemann calls such a place the composition root. Scenes and autoloads also choose adapters.
+_Avoid_: factory
+
 **Folder group**
 One of the parts of a folder that are compared with each other: a subfolder together with every project file below it, or the project files sitting directly in the folder. Every folder, the project root included, splits into folder groups this way. External files are in no folder group.
 _Avoid_: group, package, module
