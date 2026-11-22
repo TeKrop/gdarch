@@ -149,7 +149,7 @@ mod tests {
             key: Vec::new(),
             value: None,
             members: Vec::new(),
-            member_kind: crate::model::MemberKind::File,
+            member_kind: MemberKind::File,
             related: vec![Related {
                 path: "main.tscn".to_string(),
                 line: 1,

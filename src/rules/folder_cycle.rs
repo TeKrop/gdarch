@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::{
     Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Source, Strength, declare_rule,
 };
-use crate::graph::components;
+use crate::graph::strongly_connected;
 use crate::model::{Dependency, Level, MemberKind, Project, Related, Violation, is_external};
 
 /// A tangle between `app/magik` and its subfolder `spells` that no file pair
@@ -141,24 +141,33 @@ impl Rule for FolderCycle {
         let mut crossings: Crossings<'_> = BTreeMap::new();
         let dependencies = project.dependencies.iter();
         let compared = dependencies.filter_map(|d| Some((compared_at(&d.from, &d.to)?, d)));
-        for ((folder, from, to), d) in compared {
-            let groups = crossings.entry(folder).or_default();
-            groups.entry((from, to)).or_default().push(d);
+        for (at, d) in compared {
+            let folder_groups = crossings.entry(at.folder).or_default();
+            folder_groups.entry((at.from, at.to)).or_default().push(d);
         }
-        for groups in crossings.values() {
+        for folder_groups in crossings.values() {
+            let tangles = strongly_connected(folder_groups.keys().copied());
             out.extend(
-                tangles(groups)
-                    .into_iter()
-                    .map(|members| violation(&members, groups)),
+                tangles
+                    .iter()
+                    .map(|members| violation(members, folder_groups)),
             );
         }
     }
 }
 
-/// The deepest folder holding both project files, `""` for the root, and
-/// each file's folder group in it. `None` when either file is external or
-/// both fall in the same group.
-fn compared_at<'p>(from: &'p str, to: &'p str) -> Option<(&'p str, &'p str, &'p str)> {
+/// Where `folder-cycle` compares a file pair, and the folder group of each file there.
+#[derive(Debug, PartialEq, Eq)]
+struct Comparison<'p> {
+    /// The deepest folder holding both files, `""` for the root.
+    folder: &'p str,
+    from: &'p str,
+    to: &'p str,
+}
+
+/// Where the project files `from` and `to` are compared. `None` when either
+/// file is external or both fall in the same folder group.
+fn compared_at<'p>(from: &'p str, to: &'p str) -> Option<Comparison<'p>> {
     if is_external(from) || is_external(to) {
         return None;
     }
@@ -168,14 +177,18 @@ fn compared_at<'p>(from: &'p str, to: &'p str) -> Option<(&'p str, &'p str, &'p 
         .filter(|&(_, (byte, _))| byte == b'/')
         .last()
         .map_or(0, |(slash, _)| slash);
-    let (from_group, to_group) = (group(from, folder_len), group(to, folder_len));
-    (from_group != to_group).then(|| (&from[..folder_len], from_group, to_group))
+    let comparison = Comparison {
+        folder: &from[..folder_len],
+        from: folder_group(from, folder_len),
+        to: folder_group(to, folder_len),
+    };
+    (comparison.from != comparison.to).then_some(comparison)
 }
 
 /// The folder group of `file` in its folder whose path is `folder_len`
 /// bytes long: the subfolder holding it, or the folder itself, `.` for the
 /// root, when `file` sits directly in it.
-fn group(file: &str, folder_len: usize) -> &str {
+fn folder_group(file: &str, folder_len: usize) -> &str {
     let start = if folder_len == 0 { 0 } else { folder_len + 1 };
     match file[start..].find('/') {
         Some(slash) => &file[..start + slash],
@@ -184,29 +197,12 @@ fn group(file: &str, folder_len: usize) -> &str {
     }
 }
 
-/// Tarjan's algorithm over one folder's groups: each set of two or more
-/// groups that all reach each other, sorted.
-fn tangles<'p>(groups: &BTreeMap<(&'p str, &'p str), Vec<&Dependency>>) -> Vec<Vec<&'p str>> {
-    let names: BTreeSet<&str> = groups.keys().flat_map(|&(from, to)| [from, to]).collect();
-    let names: Vec<&str> = names.into_iter().collect();
-    let index = |name: &str| names.binary_search(&name).unwrap_or_default();
-    let mut successors = vec![Vec::new(); names.len()];
-    for &(from, to) in groups.keys() {
-        successors[index(from)].push(index(to));
-    }
-    let tangles = components(&successors).into_iter().filter(|c| c.len() > 1);
-    let mut tangles: Vec<Vec<&str>> = tangles
-        .map(|component| component.into_iter().map(|i| names[i]).collect())
-        .collect();
-    for members in &mut tangles {
-        members.sort_unstable();
-    }
-    tangles
-}
-
 /// The violation for the tangle `members`, keyed by the file pairs between them.
-fn violation(members: &[&str], groups: &BTreeMap<(&str, &str), Vec<&Dependency>>) -> Violation {
-    let inner: Vec<(&(&str, &str), &Vec<&Dependency>)> = groups
+fn violation(
+    members: &[&str],
+    folder_groups: &BTreeMap<(&str, &str), Vec<&Dependency>>,
+) -> Violation {
+    let inner: Vec<(&(&str, &str), &Vec<&Dependency>)> = folder_groups
         .iter()
         .filter(|((from, to), _)| members.contains(from) && members.contains(to))
         .collect();
@@ -247,19 +243,35 @@ mod tests {
     fn a_file_pair_is_compared_in_the_deepest_folder_holding_both() {
         assert_eq!(
             compared_at("app/magik/magik.gd", "app/magik/spells/fire.gd"),
-            Some(("app/magik", "app/magik", "app/magik/spells"))
+            Some(Comparison {
+                folder: "app/magik",
+                from: "app/magik",
+                to: "app/magik/spells"
+            })
         );
         assert_eq!(
             compared_at("app/magik/spells/fire.gd", "app/menu.gd"),
-            Some(("app", "app/magik", "app"))
+            Some(Comparison {
+                folder: "app",
+                from: "app/magik",
+                to: "app"
+            })
         );
         assert_eq!(
             compared_at("main.gd", "game/rules.gd"),
-            Some(("", ".", "game"))
+            Some(Comparison {
+                folder: "",
+                from: ".",
+                to: "game"
+            })
         );
         assert_eq!(
             compared_at("app/x.gd", "apple/y.gd"),
-            Some(("", "app", "apple")),
+            Some(Comparison {
+                folder: "",
+                from: "app",
+                to: "apple"
+            }),
             "a shared name prefix is no shared folder"
         );
         assert_eq!(compared_at("ui/a.gd", "ui/b.gd"), None, "same group");

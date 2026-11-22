@@ -1,6 +1,7 @@
 //! `concise`: one line per violation, its related lines indented below. A
 //! tangle shows one shortest cycle through `path` and counts the rest, by
-//! file or by folder group. A threshold violation shows its first few related lines and counts the rest.
+//! file or by folder group. A threshold violation shows its first few
+//! related lines and counts the rest.
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt;
 
@@ -71,7 +72,7 @@ fn tangle(out: &mut impl fmt::Write, violation: &Violation) -> fmt::Result {
             related_line(out, related)?;
         }
     }
-    rest(out, violation, pairs.len(), cycle.len())
+    more_line(out, violation, pairs.len(), cycle.len())
 }
 
 /// Each hop of one shortest folder cycle with its count of file pairs, then
@@ -84,13 +85,13 @@ fn folder_tangle(out: &mut impl fmt::Write, violation: &Violation) -> fmt::Resul
         let related = folder_dependencies.get(&(hop[0], hop[1]));
         folder_dependency_line(out, hop[0], hop[1], related.map_or(&[], Vec::as_slice))?;
     }
-    rest(out, violation, pairs.len(), cycle.len())
+    more_line(out, violation, pairs.len(), cycle.len())
 }
 
-/// The line counting the `dependencies` of a tangle that its shown `cycle`
-/// of `cycle_len` members, start counted twice, leaves out. Nothing when the
-/// cycle shows them all.
-fn rest(
+/// The line counting what the shown cycle of `cycle_len` members, its
+/// start counted twice, leaves out of a tangle with `dependencies`. Nothing
+/// when the cycle shows every dependency.
+fn more_line(
     out: &mut impl fmt::Write,
     violation: &Violation,
     dependencies: usize,
@@ -122,23 +123,26 @@ fn rest(
 /// The related dependencies of a `folder-cycle` violation, by the ordered
 /// pair of its folder groups they run between.
 pub(super) fn folder_dependencies(violation: &Violation) -> BTreeMap<(&str, &str), Vec<&Related>> {
-    let mut by_groups: BTreeMap<(&str, &str), Vec<&Related>> = BTreeMap::new();
+    let mut by_folder_groups: BTreeMap<(&str, &str), Vec<&Related>> = BTreeMap::new();
     for related in &violation.related {
         let Some(to) = related.to.as_deref() else {
             continue;
         };
-        let groups = (
-            group_of(&violation.members, &related.path),
-            group_of(&violation.members, to),
+        let folder_groups = (
+            folder_group_of(&violation.members, &related.path),
+            folder_group_of(&violation.members, to),
         );
-        by_groups.entry(groups).or_default().push(related);
+        by_folder_groups
+            .entry(folder_groups)
+            .or_default()
+            .push(related);
     }
-    by_groups
+    by_folder_groups
 }
 
 /// The deepest of the folder groups `members` that holds `file`. The root's
 /// own files, `.`, hold only files no other group does.
-fn group_of<'v>(members: &'v [String], file: &str) -> &'v str {
+fn folder_group_of<'v>(members: &'v [String], file: &str) -> &'v str {
     let holding = members
         .iter()
         .filter(|member| member.as_str() == "." || is_inside(file, member));
