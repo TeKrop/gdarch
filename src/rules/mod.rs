@@ -367,6 +367,14 @@ fn fan_violation(
     }
 }
 
+/// Drops each violation in `violations` that repeats the one before it at the
+/// same path, line and key, as two uses of one file on one line make.
+fn drop_repeats(violations: &mut Vec<Violation>) {
+    violations.dedup_by(|later, earlier| {
+        (&later.path, later.line, &later.key) == (&earlier.path, earlier.line, &earlier.key)
+    });
+}
+
 /// One glob of a rule setting, in the gitignore syntax of the top-level
 /// `exclude` but always anchored at the project root, as written and as a
 /// matcher. `ui` matches the root's `ui` folder, never `app/ui`.
