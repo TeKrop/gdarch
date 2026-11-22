@@ -1,6 +1,5 @@
 ---
 source: tests/cli.rs
-assertion_line: 360
 info:
   program: gdarch
   args:
@@ -21,10 +20,71 @@ The violation sits on the tangle's first file in path order and lists
 every dependency inside the tangle. A tangle made only of files under
 [1m[36maddons/[0m isn't reported, because the project can't fix it.
 
-In the fixture below, [1m[36ma.gd[0m and [1m[36mb.gd[0m form a tangle: [1m[36mA[0m types a
+In the fixture further down, [1m[36ma.gd[0m and [1m[36mb.gd[0m form a tangle: [1m[36mA[0m types a
 variable as [1m[36mB[0m, and [1m[36mB[0m extends [1m[36mA[0m. [1m[36mgame/board.gd[0m, [1m[36mgame/card.gd[0m
 and [1m[36mgame/pile.gd[0m form a second one. [1m[36mlog.gd[0m passes: [1m[36mBoard[0m uses
 [1m[36mLog[0m, but [1m[36mLog[0m uses nothing back.
+
+[1m[32mHow to fix[0m
+
+Find a dependency on the cycle that you can cut. When a child node calls its parent, give the child a signal (https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) to emit instead, and let the parent connect to it. The child then no longer refers to the parent's script. When two scripts share code, move that code into a third script that both use.
+
+Below, [1m[36mPlayer[0m casts its parent to [1m[36mLevel[0m to add a point, and [1m[36mLevel[0m types its child as [1m[36mPlayer[0m. After the fix, [1m[36mPlayer[0m emits [1m[36mcoin_collected[0m and [1m[36mLevel[0m connects to it, so only [1m[36mLevel[0m depends on [1m[36mPlayer[0m.
+
+Before, from [1m[36mtests/fixtures/dependency-cycle-fix/before/[0m:
+
+[1m[36mplayer.gd[0m:
+
+    class_name Player
+    extends CharacterBody2D
+
+
+    func collect_coin() -> void:
+    	var level := get_parent() as Level
+    	level.add_score(1)
+
+[1m[36mlevel.gd[0m:
+
+    class_name Level
+    extends Node2D
+
+    var score := 0
+
+    @onready var player: Player = $Player
+
+
+    func add_score(points: int) -> void:
+    	score += points
+
+After, from [1m[36mtests/fixtures/dependency-cycle-fix/after/[0m:
+
+[1m[36mplayer.gd[0m:
+
+    class_name Player
+    extends CharacterBody2D
+
+    signal coin_collected
+
+
+    func collect_coin() -> void:
+    	coin_collected.emit()
+
+[1m[36mlevel.gd[0m:
+
+    class_name Level
+    extends Node2D
+
+    var score := 0
+
+    @onready var player: Player = $Player
+
+
+    func _ready() -> void:
+    	player.coin_collected.connect(_on_player_coin_collected)
+
+
+    func _on_player_coin_collected() -> void:
+    	score += 1
 
 [1m[32mWhy[0m
 

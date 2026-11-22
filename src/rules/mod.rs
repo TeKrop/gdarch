@@ -35,6 +35,8 @@ pub(crate) struct Meta {
     pub(crate) diagram: Option<&'static str>,
     /// For a rule whose check needs more than one file, the fixture files its page quotes.
     pub(crate) fixture: &'static [FixtureFile],
+    /// The page's `## How to fix`, between the prose and `## Why`.
+    pub(crate) fix: Fix,
     /// The gdarch version that added the rule, such as `0.1.0`.
     pub(crate) since: &'static str,
     pub(crate) sources: &'static [Source],
@@ -54,11 +56,21 @@ impl Family {
     }
 }
 
-/// One file of a rule's fixture project, which the rule's page quotes.
+/// One file of a fixture project, which a rule's page quotes.
 pub(crate) struct FixtureFile {
-    /// The path inside `tests/fixtures/<id>/`.
+    /// The path inside the fixture project.
     pub(crate) path: &'static str,
     pub(crate) text: &'static str,
+}
+
+/// How to fix a built-in's violation, with code that fails the rule and the same code fixed.
+pub(crate) struct Fix {
+    /// Markdown that names the Godot feature the fix uses and links its Godot 4.7 docs page.
+    pub(crate) prose: &'static str,
+    /// Files of `tests/fixtures/<id>-fix/before/`, which the rule flags.
+    pub(crate) before: &'static [FixtureFile],
+    /// Files of `tests/fixtures/<id>-fix/after/`, which the rule passes.
+    pub(crate) after: &'static [FixtureFile],
 }
 
 /// One setting of a built-in, as its `[rules]` entry spells it.
@@ -110,7 +122,7 @@ pub(crate) trait Builtin: Rule + DeserializeOwned + 'static {
 /// Wraps a built-in's struct and implements [`Builtin`] with its `META`,
 /// copying the struct's `///` comment into `DOCS`. The struct's fields are
 /// its settings, deserialized from its `[rules]` entry. A built-in with no
-/// source or no `why` fails to compile.
+/// source, no `why` or no fix fails to compile.
 macro_rules! declare_rule {
     (
         $(#[doc = $doc:literal])*
@@ -140,6 +152,12 @@ macro_rules! declare_rule {
         const _: () = assert!(
             !<$name as $crate::rules::Builtin>::META.why.is_empty(),
             "a built-in rule says why it exists"
+        );
+        const _: () = assert!(
+            !<$name as $crate::rules::Builtin>::META.fix.prose.is_empty()
+                && !<$name as $crate::rules::Builtin>::META.fix.before.is_empty()
+                && !<$name as $crate::rules::Builtin>::META.fix.after.is_empty(),
+            "a built-in rule shows how to fix it"
         );
     };
 }
@@ -320,6 +338,8 @@ impl Meta {
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
     use super::*;
 
     /// A stand-in for `fan-out`, which `strict` sets to `warn` (SPEC.md §7.5).
@@ -332,6 +352,11 @@ mod tests {
         why: "",
         diagram: None,
         fixture: &[],
+        fix: Fix {
+            prose: "",
+            before: &[],
+            after: &[],
+        },
         since: "0.1.0",
         sources: &[],
     };
@@ -519,5 +544,27 @@ mod tests {
             .map(|id| format!("{}.rs", id.replace('-', "_")))
             .collect();
         assert_eq!(files, expected);
+    }
+
+    /// How many violations of the rule `id` `check` reports on the fixture project `dir`.
+    fn violations_of(id: &str, dir: &str) -> usize {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures")
+            .join(dir);
+        let outcome =
+            crate::check(&root, None, &[]).unwrap_or_else(|error| panic!("{dir}: {error}"));
+        let violations = outcome.report.violations.iter();
+        violations.filter(|violation| violation.rule == id).count()
+    }
+
+    #[test]
+    fn each_rule_flags_its_fix_before_and_passes_it_after() {
+        for builtin in builtins() {
+            let id = builtin.meta.id;
+            let before = format!("{id}-fix/before");
+            assert_ne!(violations_of(id, &before), 0, "{before} passes {id}");
+            let after = format!("{id}-fix/after");
+            assert_eq!(violations_of(id, &after), 0, "{after} fails {id}");
+        }
     }
 }

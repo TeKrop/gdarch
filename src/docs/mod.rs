@@ -6,7 +6,7 @@ use std::path::Path;
 
 use crate::config::Preset;
 use crate::model::{Error, Level};
-use crate::rules::{FixtureFile, Meta, Registered, Source, builtins};
+use crate::rules::{Fix, FixtureFile, Meta, Registered, Source, builtins};
 
 /// The rule list with no `id`, or the page of the built-in rule `id`.
 pub(crate) fn rule_docs(id: Option<&str>) -> Result<String, Error> {
@@ -74,16 +74,13 @@ fn default_level(meta: &Meta) -> &'static str {
         .map_or("off", Level::name)
 }
 
-/// The Markdown page of one built-in: its prose, why it exists, diagram, fixture,
-/// settings, presets, baseline key and sources.
+/// The Markdown page of one built-in: its prose, how to fix it, why it exists,
+/// diagram, fixture, settings, presets, baseline key and sources.
 fn rule_page(builtin: &Registered) -> String {
     let meta = &builtin.meta;
-    let mut page = format!(
-        "# `{}`\n\n{}\n## Why\n\n{}\n",
-        meta.id,
-        prose(builtin.docs),
-        meta.why
-    );
+    let mut page = format!("# `{}`\n\n{}", meta.id, prose(builtin.docs));
+    fix_section(&mut page, meta);
+    let _ = write!(page, "\n## Why\n\n{}\n", meta.why);
     if let Some(diagram) = meta.diagram {
         let _ = write!(page, "\n## Diagram\n\n```mermaid\n{diagram}```\n");
     }
@@ -106,6 +103,23 @@ fn prose(docs: &str) -> String {
     prose
 }
 
+/// The fix prose, then the quoted files before and after the fix.
+fn fix_section(page: &mut String, meta: &Meta) {
+    let Fix {
+        prose,
+        before,
+        after,
+    } = &meta.fix;
+    let id = meta.id;
+    let _ = write!(
+        page,
+        "\n## How to fix\n\n{prose}\n\nBefore, from `tests/fixtures/{id}-fix/before/`:\n"
+    );
+    quote_files(page, before);
+    let _ = write!(page, "\nAfter, from `tests/fixtures/{id}-fix/after/`:\n");
+    quote_files(page, after);
+}
+
 /// The quoted fixture files, for a rule whose check needs more than one file.
 fn fixture_section(page: &mut String, meta: &Meta) {
     if meta.fixture.is_empty() {
@@ -116,7 +130,12 @@ fn fixture_section(page: &mut String, meta: &Meta) {
         "\n## Fixture\n\nFrom the fixture project `tests/fixtures/{}/`.\n",
         meta.id
     );
-    for FixtureFile { path, text } in meta.fixture {
+    quote_files(page, meta.fixture);
+}
+
+/// Each file as its path, then its text in a fenced block.
+fn quote_files(page: &mut String, files: &[FixtureFile]) {
+    for FixtureFile { path, text } in files {
         let language = if Path::new(path).extension().is_some_and(|ext| ext == "gd") {
             "gdscript"
         } else {

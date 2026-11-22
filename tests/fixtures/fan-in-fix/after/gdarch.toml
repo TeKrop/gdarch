@@ -1,0 +1,6 @@
+preset = "only"
+
+[presets.only]
+
+[rules]
+fan-in = { level = "warn", max = 2 }

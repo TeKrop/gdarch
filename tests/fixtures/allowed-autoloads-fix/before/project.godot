@@ -1,0 +1,11 @@
+; Engine configuration file.
+
+config_version=5
+
+[application]
+
+config/name="allowed-autoloads-fix"
+
+[autoload]
+
+Sound="*res://sound.gd"

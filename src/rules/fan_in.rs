@@ -1,5 +1,5 @@
 use super::{
-    Builtin, Family, FixtureFile, Meta, Preset, Rule, Setting, Source, Strength, declare_rule,
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Setting, Source, Strength, declare_rule,
     distinct_others, fan_violation,
 };
 use crate::model::{Level, Project, Violation};
@@ -37,7 +37,7 @@ declare_rule! {
     /// file using itself doesn't count. A file under `addons/` is never
     /// flagged. The violation reports the measured count.
     ///
-    /// In the fixture below, with `max = 2`, `score.gd` is used by `hud.gd`,
+    /// In the fixture further down, with `max = 2`, `score.gd` is used by `hud.gd`,
     /// `menu.gd` and `level.gd`, three files, so it is flagged. `lives.gd`
     /// is used by `hud.gd` and `level.gd` only, so it passes.
     pub(crate) struct FanIn {
@@ -82,6 +82,42 @@ declare_rule! {
                 text: include_str!("../../tests/fixtures/fan-in/level.gd"),
             },
         ],
+        fix: Fix {
+            prose: "First decide whether the file is a utility that rarely changes, such as \
+                     a constants file. Many users are then fine, as the Why section explains, so \
+                     keep the warning or raise `max`. Otherwise split the file so each part \
+                     serves fewer files.\n\n\
+                     Below, with `max = 2`, `hud.gd`, `menu.gd` and `level.gd` all preload \
+                     `game_state.gd`, which holds the score and the high score in \
+                     [static variables](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_basics.html#static-variables). \
+                     After the fix, `score.gd` and `high_score.gd` hold one each. `hud.gd` \
+                     preloads only `score.gd` and `menu.gd` only `high_score.gd`, so each \
+                     file has two users.",
+            before: &[
+                FixtureFile {
+                    path: "game_state.gd",
+                    text: include_str!("../../tests/fixtures/fan-in-fix/before/game_state.gd"),
+                },
+                FixtureFile {
+                    path: "hud.gd",
+                    text: include_str!("../../tests/fixtures/fan-in-fix/before/hud.gd"),
+                },
+            ],
+            after: &[
+                FixtureFile {
+                    path: "score.gd",
+                    text: include_str!("../../tests/fixtures/fan-in-fix/after/score.gd"),
+                },
+                FixtureFile {
+                    path: "high_score.gd",
+                    text: include_str!("../../tests/fixtures/fan-in-fix/after/high_score.gd"),
+                },
+                FixtureFile {
+                    path: "hud.gd",
+                    text: include_str!("../../tests/fixtures/fan-in-fix/after/hud.gd"),
+                },
+            ],
+        },
         since: "0.1.0",
         sources: &[
             Source {

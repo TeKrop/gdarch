@@ -7,10 +7,79 @@ The violation sits on the tangle's first file in path order and lists
 every dependency inside the tangle. A tangle made only of files under
 `addons/` isn't reported, because the project can't fix it.
 
-In the fixture below, `a.gd` and `b.gd` form a tangle: `A` types a
+In the fixture further down, `a.gd` and `b.gd` form a tangle: `A` types a
 variable as `B`, and `B` extends `A`. `game/board.gd`, `game/card.gd`
 and `game/pile.gd` form a second one. `log.gd` passes: `Board` uses
 `Log`, but `Log` uses nothing back.
+
+## How to fix
+
+Find a dependency on the cycle that you can cut. When a child node calls its parent, give the child a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) to emit instead, and let the parent connect to it. The child then no longer refers to the parent's script. When two scripts share code, move that code into a third script that both use.
+
+Below, `Player` casts its parent to `Level` to add a point, and `Level` types its child as `Player`. After the fix, `Player` emits `coin_collected` and `Level` connects to it, so only `Level` depends on `Player`.
+
+Before, from `tests/fixtures/dependency-cycle-fix/before/`:
+
+`player.gd`:
+
+```gdscript
+class_name Player
+extends CharacterBody2D
+
+
+func collect_coin() -> void:
+	var level := get_parent() as Level
+	level.add_score(1)
+```
+
+`level.gd`:
+
+```gdscript
+class_name Level
+extends Node2D
+
+var score := 0
+
+@onready var player: Player = $Player
+
+
+func add_score(points: int) -> void:
+	score += points
+```
+
+After, from `tests/fixtures/dependency-cycle-fix/after/`:
+
+`player.gd`:
+
+```gdscript
+class_name Player
+extends CharacterBody2D
+
+signal coin_collected
+
+
+func collect_coin() -> void:
+	coin_collected.emit()
+```
+
+`level.gd`:
+
+```gdscript
+class_name Level
+extends Node2D
+
+var score := 0
+
+@onready var player: Player = $Player
+
+
+func _ready() -> void:
+	player.coin_collected.connect(_on_player_coin_collected)
+
+
+func _on_player_coin_collected() -> void:
+	score += 1
+```
 
 ## Why
 

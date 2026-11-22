@@ -9,10 +9,77 @@ file using itself doesn't count. Targets matching an `exempt` glob
 don't count either, which suits a logger or a constants file that
 every file may use. The violation reports the measured count.
 
-In the fixture below, with `max = 2`, `hud.gd` uses `score.gd`,
+In the fixture further down, with `max = 2`, `hud.gd` uses `score.gd`,
 `clock.gd` and `lives.gd`, three files, so it is flagged. `menu.gd`
 uses `score.gd`, `clock.gd` and `log.gd`, but `log.gd` is exempt, so
 it counts two and passes.
+
+## How to fix
+
+Split the file so each part uses fewer files. In a scene, give each part its own node and script, as the [scene organization guide](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html) suggests. Passing dependencies in through [exported node references](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_exports.html#nodes) also takes them off the file, but the scene that wires the nodes then depends on each node's script.
+
+Below, with `max = 2`, `hud.gd` uses three files. After the fix, `stats_label.gd` uses `score.gd` and `lives.gd`, `clock_label.gd` uses `clock.gd`, and `hud.tscn` puts each script on its own `Label`.
+
+Before, from `tests/fixtures/fan-out-fix/before/`:
+
+`hud.gd`:
+
+```gdscript
+extends Control
+
+const Score = preload("res://score.gd")
+const Lives = preload("res://lives.gd")
+const Clock = preload("res://clock.gd")
+
+
+func _process(_delta: float) -> void:
+	$Stats.text = "Score: %d  Lives: %d" % [Score.value, Lives.value]
+	$Clock.text = "%d s" % Clock.value
+```
+
+After, from `tests/fixtures/fan-out-fix/after/`:
+
+`stats_label.gd`:
+
+```gdscript
+extends Label
+
+const Score = preload("res://score.gd")
+const Lives = preload("res://lives.gd")
+
+
+func _process(_delta: float) -> void:
+	text = "Score: %d  Lives: %d" % [Score.value, Lives.value]
+```
+
+`clock_label.gd`:
+
+```gdscript
+extends Label
+
+const Clock = preload("res://clock.gd")
+
+
+func _process(_delta: float) -> void:
+	text = "%d s" % Clock.value
+```
+
+`hud.tscn`:
+
+```ini
+[gd_scene format=3 uid="uid://hud_scene"]
+
+[ext_resource type="Script" path="res://stats_label.gd" id="1_stats"]
+[ext_resource type="Script" path="res://clock_label.gd" id="2_clock"]
+
+[node name="Hud" type="Control"]
+
+[node name="Stats" type="Label" parent="."]
+script = ExtResource("1_stats")
+
+[node name="Clock" type="Label" parent="."]
+script = ExtResource("2_clock")
+```
 
 ## Why
 
