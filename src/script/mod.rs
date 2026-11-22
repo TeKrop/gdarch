@@ -256,9 +256,9 @@ fn load_reference(
     })
 }
 
-/// The token naming the function when `callee` is `load`,
-/// `ResourceLoader.load` or `ResourceLoader.load_threaded_request`, with the
-/// engine name that a declared name of the same text would hide.
+/// The function's name token when `callee` is `load`, `ResourceLoader.load`
+/// or `ResourceLoader.load_threaded_request`, and the name a script
+/// declaration would shadow (`load` or `ResourceLoader`).
 fn load_callee(callee: ast::Expr) -> Option<(SyntaxToken, &'static str)> {
     match callee {
         ast::Expr::Name(name) => Some((name.name().filter(|n| n.text() == "load")?, "load")),
@@ -498,7 +498,14 @@ mod tests {
     fn extract_makes_no_dependency_from_a_scene_change() {
         // A menu and the level it opens would form a false cycle.
         let source = b"func f():\n\tget_tree().change_scene_to_file(\"res://level.tscn\")\n";
-        assert_eq!(loads(source), Vec::<String>::new());
+        let facts = extract("a.gd", source);
+        let paths: Vec<_> = facts
+            .references
+            .iter()
+            .filter(|r| matches!(r.target, Target::Path(_)))
+            .map(|r| format!("{:?} {:?}", r.mechanism, r.target))
+            .collect();
+        assert_eq!(paths, Vec::<String>::new());
     }
 
     #[test]

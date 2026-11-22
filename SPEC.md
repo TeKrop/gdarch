@@ -144,7 +144,7 @@ A **dependency** is one occurrence, with file, line, mechanism and confidence. E
 |---|---|---|
 | `extends` | script → parent script, by path or `class_name` | certain |
 | `class-ref` | script → script whose `class_name` appears in a type hint or as a name that isn't called: `is`, `as`, `.new()`, a static call, a constant, or a value such as `foo(Board)` or `var t = Board`, after filtering shadowed names | certain |
-| `preload` / `load` | script → file at a literal path or `uid://` | certain |
+| `preload` / `load` | script → file at a literal path or `uid://`, from `preload()`, `load()`, `ResourceLoader.load()` or `ResourceLoader.load_threaded_request()` | certain |
 | `autoload` | script → the autoload's file | certain |
 | `attaches` | scene or resource → script in `script = ExtResource(...)` | certain |
 | `instances` | scene → sub-scene from `instance=`, or from `instance_placeholder=` by path | certain |
@@ -152,7 +152,7 @@ A **dependency** is one occurrence, with file, line, mechanism and confidence. E
 | `signal-connect` | connecting place → declaring file, and connecting place → handler file | certain in `.tscn`, inferred in code |
 | `node-path` | script → file at the resolved node | inferred |
 
-These make no dependency: a `load()` with a non-literal path, `get_tree().change_scene_to_file()`, which would make a false cycle between a menu and the level it opens, `add_child()`, group calls, method calls on untyped values, non-vertex files, and engine classes and singletons.
+These make no dependency: a `load` with a non-literal path, `get_tree().change_scene_to_file()`, `add_child()`, group calls, method calls on untyped values, non-vertex files, and engine classes and singletons. A scene change makes none because a menu and the level it opens would form a false cycle.
 
 A relative path resolves the way Godot resolves it. `load()` resolves it against `res://` at run time (`ResourceLoader::_validate_local_path`). `preload()` and `extends "..."` resolve it against the script's own folder at compile time (`GDScriptAnalyzer::reduce_preload` and `resolve_class_inheritance`). A `..` that climbs above the project root resolves to nothing.
 
@@ -172,7 +172,7 @@ Every `$`, `get_node()` and `%Name` lookup is recorded as a node access for the 
 
 gdarch embeds Godot 4.7's class, singleton and virtual method names in the binary, along with each class's parent and members and the global names, all from its `extension_api.json`.
 
-A name resolves the way GDScript resolves it at compile time: to a local, a value of the enum it sits in, an own or inherited member, an enclosing class's member, a project class, an autoload, an engine class or singleton, a class `extension_classes` lists (7.2), a global constant or enum value, or a utility function. Inherited members come from the `extends` chain through project scripts, then through engine classes. A listed extension class makes no dependency, and as a base it stops the walk, since gdarch can't see its members. A dependency is **unresolved** when its target name resolves to none of these, when a `load()` path is not a literal, or when a path names a missing file. A signal flow is unresolved when gdarch can't infer the receiver type of a `connect()` call. Unresolved items stay in the output and are counted in the summary, except those in an external file (2.3).
+A name resolves the way GDScript resolves it at compile time: to a local, a value of the enum it sits in, an own or inherited member, an enclosing class's member, a project class, an autoload, an engine class or singleton, a class `extension_classes` lists (7.2), a global constant or enum value, or a utility function. Inherited members come from the `extends` chain through project scripts, then through engine classes. A listed extension class makes no dependency, and as a base it stops the walk, since gdarch can't see its members. A dependency is **unresolved** when its target name resolves to none of these, when a `load` path is not a literal, or when a path names a missing file. A signal flow is unresolved when gdarch can't infer the receiver type of a `connect()` call. Unresolved items stay in the output and are counted in the summary, except those in an external file (2.3).
 
 ### 4.5 Tangles
 
@@ -748,7 +748,7 @@ The palette uses only the 16 basic ANSI colors, bold and dim. `src/output/style.
 - The fingerprint is rule, path and key, all readable. There is no hash.
 - Violations are sorted by path, line, column, rule ID, then message. Enum strings are snake_case. Mechanisms are names, like rule IDs, so they keep the kebab-case of section 4 (`class-ref`).
 - `warnings` holds the config warnings, then the focus warnings (11), then the duplicate `class_name` and uid warnings (4), which stderr prints too. `path` is the config file as given or found, or the focus path as given. A focus warning has no `line` or `column`.
-- `unresolved` lists every unresolved reference (4.4) outside external files (2.3), sorted by path, line, mechanism, then target, with no focus applied. `target` is as the file writes it, and is left out for a `load()` whose argument isn't a literal. The text formats only count them.
+- `unresolved` lists every unresolved reference (4.4) outside external files (2.3), sorted by path, line, mechanism, then target, with no focus applied. `target` is as the file writes it, and is left out for a `load` whose argument isn't a literal. The text formats only count them.
 - Adding a field keeps `schema_version`. Removing a field, renaming one or changing its meaning bumps it.
 - A committed `schemars` JSON Schema (`output-v1.json`) describes the document, and a test checks it.
 
