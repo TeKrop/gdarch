@@ -27,12 +27,12 @@ fn assert_generated(path: &str, text: &str) {
 
 /// The hand pages, then the generated ones with one entry per rule page.
 fn summary(builtins: &[Registered]) -> String {
-    let mut summary = "# Summary\n\n[Introduction](introduction.md)\n[How gdarch works](how-it-works.md)\n\n- [Rules](rules/index.md)\n".to_string();
+    let mut summary = "# Summary\n\n[Introduction](introduction.md)\n\n# User guide\n\n- [Getting started](getting-started.md)\n- [Rules](rules/index.md)\n".to_string();
     for builtin in builtins {
         let id = builtin.meta.id;
         let _ = writeln!(summary, "  - [{id}](rules/{id}.md)");
     }
-    summary.push_str("- [Presets](presets.md)\n- [Sources](sources.md)\n- [Configuration](config.md)\n- [Command line](cli.md)\n");
+    summary.push_str("- [Presets](presets.md)\n- [Configuration](config.md)\n- [Command line](cli.md)\n\n# Internals\n\n- [How gdarch works](how-it-works.md)\n- [Sources](sources.md)\n");
     summary
 }
 
