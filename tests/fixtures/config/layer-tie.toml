@@ -1,0 +1,8 @@
+# Both layers match every file in game/ at the folder game.
+[[rules.layer-dependency.layers]]
+name = "game"
+paths = ["game"]
+
+[[rules.layer-dependency.layers]]
+name = "board"
+paths = ["game/"]

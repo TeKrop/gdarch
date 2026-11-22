@@ -2,6 +2,14 @@
 
 Every published reference a built-in rule rests on, with the rules that cite it.
 
+## Alistair Cockburn, Hexagonal architecture
+
+<https://alistair.cockburn.us/hexagonal-architecture/>
+
+> The application is blissfully ignorant of the nature of the input device.
+
+Verified. Cited by [`port-only-use`](rules/port-only-use.md).
+
 ## Godot 4.7 docs, Autoloads versus regular nodes
 
 <https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html>
@@ -50,6 +58,14 @@ Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md).
 
 Loose. Cited by [`fan-in`](rules/fan-in.md), [`fan-out`](rules/fan-out.md).
 
+## Robert C. Martin, The Clean Architecture
+
+<https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html>
+
+> This rule says that source code dependencies can only point inwards.
+
+Loose. Cited by [`layer-dependency`](rules/layer-dependency.md).
+
 ## import-linter, Acyclic siblings contract
 
 <https://import-linter.readthedocs.io/en/stable/contract_types/acyclic_siblings/>
@@ -57,3 +73,19 @@ Loose. Cited by [`fan-in`](rules/fan-in.md), [`fan-out`](rules/fan-out.md).
 > An acyclic siblings contract forbids dependency cycles between siblings.
 
 Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md).
+
+## import-linter, Independence contract
+
+<https://import-linter.readthedocs.io/en/stable/contract_types/independence/>
+
+> Independence contracts check that a set of modules do not depend on each other.
+
+Verified. Cited by [`layer-dependency`](rules/layer-dependency.md).
+
+## import-linter, Layers contract
+
+<https://import-linter.readthedocs.io/en/stable/contract_types/layers/>
+
+> Layers contracts enforce a 'layered architecture', where higher layers may depend on lower layers, but not the other way around.
+
+Verified. Cited by [`layer-dependency`](rules/layer-dependency.md).

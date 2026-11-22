@@ -199,7 +199,7 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 |---|---|---|---|
 | `dependency-cycle` | coupling | none | recommended |
 | `layer-dependency` | boundaries | `layers = []` | recommended |
-| `port-only-use` | boundaries | `ports = []` | recommended |
+| `port-only-use` | boundaries | `ports = []`, `wiring = []` | recommended |
 | `protected-use` | boundaries | `protected = []` | recommended |
 | `missing-resource-path` | boundaries | none | recommended |
 | `upward-node-access` | node access | `max = 0` | recommended |
@@ -285,13 +285,15 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 - A file in no layer is unrestricted. Paths through unlayered files aren't followed. The config is in [7.6](#76-layers).
 - **Message** for an independent layer: `app/ui/hud.gd depends on app/gameplay/score.gd, but the items of layer "features" must not depend on each other`.
 - **Sources:** import-linter layers and independence contracts (verified): "Layers contracts enforce a 'layered architecture', where higher layers may depend on lower layers, but not the other way around." and "Independence contracts check that a set of modules do not depend on each other." An ordinary layer is import-linter's `:` siblings, and an independent layer its `|` siblings. Note: import-linter also checks indirect imports, and gdarch checks direct dependencies only. Martin, Dependency Rule (loose).
-- **Docs example:** godot-master's four layers as one example scheme with no published source. `presentation` may use `logic`, `data` and `infrastructure`. `logic` may use `data` and `infrastructure`. `infrastructure` may use `data`. `data` may use nothing. A second example puts `app/features/*/` in an independent layer above `app/shared`.
+- **Docs examples:** one per use of the settings, each a config and a diagram: a stack of three layers, a lower layer with `also_use`, `app/features/*/` in an independent layer above a shared layer, and a folder in a lower layer than its parent. The page also has a table of a layer's fields.
 - **Baseline:** key is the target file.
 
 #### `port-only-use`
 
-- **Flags** code that names an adapter of a declared port outside the adapter's own file, except in `X.new()`. Adapters are the subclasses of a port, found through `extends`. Ports are listed by project-relative path in `ports` (see [7.7](#77-ports)).
-- **Source:** Cockburn, Hexagonal architecture, 2005 (verified for the core; allowing `.new()` anywhere is gdarch's choice).
+- **Flags** code that names an adapter of a declared port outside the adapter's own file and the `wiring` scripts, `.new()` included. Adapters are the subclasses of a port, found through `extends`. An `extends` of an adapter, a scene or resource that uses one, and a use through an autoload name pass. Ports and wiring scripts are listed in the rule's settings (see [7.7](#77-ports)).
+- **Message:** `names storage/file_storage.gd, an adapter of the port storage/storage.gd, outside its own file and the wiring scripts`.
+- **Source:** Cockburn, Hexagonal architecture, 2005 (verified for the core; the `wiring` setting is gdarch's choice).
+- **Docs examples:** a wiring script that creates the adapter and passes it to `_init`, a scene that sets it on an `@export` variable, and every port in one folder.
 - **Baseline:** key is the target file.
 
 #### `protected-use`
@@ -566,7 +568,7 @@ paths = ["app/log", "app/card", "app/pile", "app/ui", "app/board"]
 - A layer is ordinary by default: its files may depend on each other, and a cycle between its folders still fails `folder-cycle`. To order folders inside a tier, give each folder its own layer.
 - `independent = true` makes the layer's items independent: no layer item may depend on another item of the same layer. Items may still depend on the layers listed after them. A single independent layer gives independence with no order.
 - Layer items of an independent layer:
-  - each `paths` entry is one item, named by the entry in messages;
+  - each `paths` entry is one item. Messages name the two files and the layer, as in 5.3;
   - an entry whose last segment is a glob gives one item per match. `app/features/*/` gives one item per folder, following the gitignore rule for a trailing slash, and loose files next to those folders stay out of the layer. `app/features/*` also makes each loose file an item.
 - No exception exists between the items of one layer. Known debt goes in the baseline or in per-rule `exclude`.
 
@@ -585,7 +587,7 @@ paths = ["app/shared"]
 
 ### 7.7 Ports
 
-`[rules.port-only-use] ports = [...]` lists port scripts by project-relative path, such as `"app/storage/storage.gd"`. A path that matches no file, or a file that isn't `.gd`, is a config error.
+`[rules.port-only-use] ports = [...]` lists the port scripts by project-relative glob, such as `"app/storage/storage.gd"` or `"ports/*.gd"`. `wiring = [...]` lists the scripts that choose adapters, such as `"main.gd"`: they create adapters and hand them to the code that uses them, so they may name adapters. With no `wiring`, only scenes, resources and autoloads choose adapters, since `instantiate()` calls `_init()` with no arguments and a scene sets an adapter on an `@export` variable instead. Both settings are anchored at the project root. A glob that matches no file, or matches a file that isn't `.gd`, is a config error. A port that no script extends is a config warning.
 
 ### 7.8 Protected files
 

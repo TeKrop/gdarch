@@ -90,6 +90,14 @@ fn config_mistakes_are_errors_with_a_position() {
         "preset-cycle",
         "preset-extends-list",
         "extension-class",
+        "layer-name",
+        "layer-no-file",
+        "layer-tie",
+        "layer-one-item",
+        "port-no-file",
+        "port-not-script",
+        "wiring-no-file",
+        "wiring-not-script",
     ];
     let root = fixture("config").display().to_string();
     let errors: Vec<String> = names
@@ -100,6 +108,15 @@ fn config_mistakes_are_errors_with_a_position() {
         })
         .collect();
     insta::assert_snapshot!(errors.join("\n"));
+}
+
+#[test]
+fn boundary_rules_warn_on_an_unused_also_use_entry_and_an_unextended_port() {
+    let report = report(&check_with("boundary-warnings").unwrap());
+    let root = fixture("config").display().to_string();
+    insta::with_settings!({ filters => vec![TIME] }, {
+        insta::assert_snapshot!(report.replace(&root, "[CONFIG]"));
+    });
 }
 
 #[test]

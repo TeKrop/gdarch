@@ -2,20 +2,30 @@
 use std::collections::BTreeMap;
 use std::ops::Range;
 
+use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Deserializer};
 
-use crate::config::{Config, Preset};
+use crate::config::{Config, Preset, res_path_error};
 use crate::model::{Dependency, Error, Level, Project, Related, Violation, Warning};
 
 mod allowed_autoloads;
 mod dependency_cycle;
 mod fan_in;
 mod fan_out;
+mod layer_dependency;
+mod port_only_use;
 
 pub(crate) trait Rule {
-    #[expect(dead_code, reason = "per-rule exclude finds rules by ID (#65)")]
     fn id(&self) -> &str;
     fn check(&self, project: &Project, out: &mut Vec<Violation>);
+
+    /// The config warnings the rule's settings give on `project`, or the
+    /// config error when they don't fit its files. `check` runs only after
+    /// this passes.
+    fn review(&self, _project: &Project) -> Result<Vec<String>, String> {
+        Ok(Vec::new())
+    }
 }
 
 /// What the registry and the docs generator know about a built-in.
@@ -33,6 +43,8 @@ pub(crate) struct Meta {
     pub(crate) why: &'static str,
     /// Mermaid source the site page draws under `## Diagram`, after the prose. `gdarch rule` leaves it out.
     pub(crate) diagram: Option<&'static str>,
+    /// One config per use of the rule's settings, which the page shows under `## Examples`.
+    pub(crate) examples: &'static [Example],
     /// How to fix the rule's violations.
     pub(crate) fix: Fix,
     /// The gdarch version that added the rule, such as `0.1.0`.
@@ -44,12 +56,14 @@ pub(crate) struct Meta {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Family {
     Coupling,
+    Boundaries,
 }
 
 impl Family {
     pub(crate) const fn name(self) -> &'static str {
         match self {
             Self::Coupling => "coupling",
+            Self::Boundaries => "boundaries",
         }
     }
 }
@@ -78,6 +92,27 @@ pub(crate) struct Setting {
     /// The default as TOML, such as `10` or `[]`.
     pub(crate) default: &'static str,
     pub(crate) doc: &'static str,
+    /// The fields of each table in a setting that is a list of tables, such as `layers`.
+    pub(crate) fields: &'static [Field],
+}
+
+/// One field of the tables in a setting, as its table spells it.
+pub(crate) struct Field {
+    pub(crate) name: &'static str,
+    /// The default as TOML, or `None` when the field is required.
+    pub(crate) default: Option<&'static str>,
+    pub(crate) doc: &'static str,
+}
+
+/// One use of a built-in's settings, as its page shows it.
+pub(crate) struct Example {
+    pub(crate) title: &'static str,
+    /// Markdown on what the config does.
+    pub(crate) prose: &'static str,
+    /// The rule's `[rules]` entry as TOML, which a test loads.
+    pub(crate) config: &'static str,
+    /// Mermaid source of what passes and what is flagged. `gdarch rule` leaves it out.
+    pub(crate) diagram: &'static str,
 }
 
 /// A published reference a built-in rests on.
@@ -196,12 +231,16 @@ pub(crate) fn builtins() -> Vec<Registered> {
     use dependency_cycle::DependencyCycle;
     use fan_in::FanIn;
     use fan_out::FanOut;
+    use layer_dependency::LayerDependency;
+    use port_only_use::PortOnlyUse;
 
     vec![
         registered::<AllowedAutoloads>(),
         registered::<DependencyCycle>(),
         registered::<FanIn>(),
         registered::<FanOut>(),
+        registered::<LayerDependency>(),
+        registered::<PortOnlyUse>(),
     ]
 }
 
@@ -209,6 +248,32 @@ pub(crate) fn builtins() -> Vec<Registered> {
 pub(crate) struct Enabled {
     pub(crate) rule: Box<dyn Rule>,
     pub(crate) level: Level,
+    /// Where the rule's settings sit in the config, for what `review` finds.
+    span: Range<usize>,
+}
+
+/// The config warnings every rule's `review` gives on `project`, each at its
+/// rule's settings in `config`.
+// shortcut: a warning or error points at the rule entry, not at the setting it
+// names, because settings deserialize from a plain table. Keep spans in the
+// settings if users can't find the entry.
+pub(crate) fn review(
+    rules: &[Enabled],
+    project: &Project,
+    config: &Config,
+) -> Result<Vec<Warning>, Error> {
+    let mut warnings = Vec::new();
+    for enabled in rules {
+        let id = enabled.rule.id();
+        let found = enabled
+            .rule
+            .review(project)
+            .map_err(|message| config.error(&enabled.span, format!("{id}: {message}")))?;
+        let found = found.into_iter();
+        warnings
+            .extend(found.map(|message| config.warning(&enabled.span, format!("{id}: {message}"))));
+    }
+    Ok(warnings)
 }
 
 /// The rules that run under `config`, each at its resolved level and
@@ -238,7 +303,7 @@ fn enable(builtins: &[Registered], config: &Config) -> Result<(Vec<Enabled>, Vec
         let rule = build(resolved.settings)
             .map_err(|error| config.error(&span, format!("{}: {}", meta.id, error.message())))?;
         match resolved.level {
-            Some(level) => enabled.push(Enabled { rule, level }),
+            Some(level) => enabled.push(Enabled { rule, level, span }),
             None => warnings.extend(resolved.setting_spans.iter().map(|span| {
                 config.warning(
                     span,
@@ -325,6 +390,72 @@ fn fan_violation(
     }
 }
 
+/// One glob of a rule setting, in the gitignore syntax of the top-level
+/// `exclude` but always anchored at the project root, as written and as a
+/// matcher. `ui` matches the root's `ui` folder, never `app/ui`.
+#[derive(Debug)]
+pub(crate) struct Glob {
+    /// The glob as the config writes it.
+    pub(crate) text: String,
+    matcher: Gitignore,
+}
+
+impl<'de> Deserialize<'de> for Glob {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        if let Some(message) = res_path_error(&text) {
+            return Err(serde::de::Error::custom(message));
+        }
+        let mut builder = GitignoreBuilder::new("");
+        builder
+            .add_line(None, &anchored(&text))
+            .map_err(serde::de::Error::custom)?;
+        let matcher = builder.build().map_err(serde::de::Error::custom)?;
+        Ok(Self { text, matcher })
+    }
+}
+
+/// `glob` anchored at the project root. Gitignore anchors a pattern with a
+/// `/` before its last character already, and lets any other match at any depth.
+fn anchored(glob: &str) -> String {
+    if glob.starts_with('/') || glob.trim_end_matches('/').contains('/') {
+        glob.to_string()
+    } else {
+        format!("/{glob}")
+    }
+}
+
+impl Glob {
+    /// The deepest of the project file `file` and its folders that the glob
+    /// matches: `app/ui` for `app/ui/hud.gd` and the glob `app/ui`.
+    pub(crate) fn matched_prefix<'p>(&self, file: &'p str) -> Option<&'p str> {
+        let folders = file.rmatch_indices('/').map(|(slash, _)| &file[..slash]);
+        let mut prefixes =
+            std::iter::once((file, false)).chain(folders.map(|folder| (folder, true)));
+        prefixes
+            .find(|&(prefix, is_dir)| self.matcher.matched(prefix, is_dir).is_ignore())
+            .map(|(prefix, _)| prefix)
+    }
+
+    /// Whether the glob matches the project file `file` or a folder holding it.
+    pub(crate) fn matches(&self, file: &str) -> bool {
+        self.matched_prefix(file).is_some()
+    }
+}
+
+/// Whether `id` is kebab-case: `-`-separated parts of lowercase letters and digits.
+pub(crate) fn is_kebab_case(id: &str) -> bool {
+    id.split('-').all(is_kebab_part)
+}
+
+/// One `-`-separated part of a kebab-case ID: lowercase letters and digits.
+fn is_kebab_part(part: &str) -> bool {
+    !part.is_empty()
+        && part
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+}
+
 impl Meta {
     /// The rule's level in `preset`, or `None` when the preset leaves it out.
     pub(crate) fn level_in(&self, preset: Preset) -> Option<Level> {
@@ -350,6 +481,7 @@ mod tests {
         baseline: "",
         why: "",
         diagram: None,
+        examples: &[],
         fix: Fix {
             prose: "",
             before: &[],
@@ -371,6 +503,23 @@ mod tests {
 
     fn fan_out(text: &str) -> Resolved {
         resolve(&FAN_OUT, &crate::config::from_text(text).unwrap())
+    }
+
+    #[test]
+    fn every_example_config_loads_and_builds_its_rule() {
+        let builtins = builtins();
+        let examples = builtins
+            .iter()
+            .flat_map(|builtin| builtin.meta.examples.iter().map(|e| (builtin.meta.id, e)));
+        for (id, example) in examples {
+            let loaded = crate::config::from_text(example.config).and_then(|c| registry(&c));
+            assert!(
+                loaded.is_ok(),
+                "{id}: example `{}` doesn't load: {:?}",
+                example.title,
+                loaded.err()
+            );
+        }
     }
 
     #[test]
@@ -461,6 +610,45 @@ mod tests {
         );
     }
 
+    fn glob(text: &str) -> Glob {
+        toml::Value::String(text.to_string()).try_into().unwrap()
+    }
+
+    #[test]
+    fn a_glob_finds_the_deepest_prefix_it_matches() {
+        assert_eq!(
+            glob("app/ui").matched_prefix("app/ui/hud/hud.gd"),
+            Some("app/ui")
+        );
+        assert_eq!(
+            glob("app/features/*/").matched_prefix("app/features/map/deep/map.gd"),
+            Some("app/features/map")
+        );
+        assert_eq!(
+            glob("app/features/*/").matched_prefix("app/features/loose.gd"),
+            None
+        );
+        assert_eq!(
+            glob("app/features/*").matched_prefix("app/features/loose.gd"),
+            Some("app/features/loose.gd")
+        );
+        assert_eq!(glob("log.gd").matched_prefix("log.gd"), Some("log.gd"));
+        assert_eq!(glob("app/").matched_prefix("app/ui/hud.gd"), Some("app"));
+        assert!(!glob("app/ui").matches("app/uix/a.gd"));
+        assert!(
+            !glob("log.gd").matches("app/log.gd"),
+            "a glob is anchored at the root"
+        );
+        assert!(!glob("ui/").matches("app/ui/hud.gd"));
+        assert!(!glob("*.gd").matches("app/a.gd"));
+    }
+
+    #[test]
+    fn a_glob_rejects_a_res_path() {
+        let glob: Result<Glob, _> = toml::Value::String("res://a.gd".into()).try_into();
+        assert!(glob.err().unwrap().message().contains("res:// path"));
+    }
+
     #[test]
     fn distinct_others_keeps_each_other_file_once_at_its_first_use_and_skips_self_use() {
         let dependency = |from: &str, line, to: &str| Dependency {
@@ -511,36 +699,27 @@ mod tests {
         );
     }
 
-    /// One `-`-separated part of a kebab-case ID: lowercase letters and digits.
-    fn is_kebab_part(part: &str) -> bool {
-        !part.is_empty()
-            && part
-                .chars()
-                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
-    }
-
     #[test]
     fn every_rule_file_is_registered_once_with_a_kebab_case_id() {
         #[expect(clippy::disallowed_methods, reason = "the test lists the rule files")]
         let entries = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/src/rules")).unwrap();
+        // A rule is a file `x.rs`, or a folder `x` when it has submodules.
         let mut files: Vec<String> = entries
             .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
             .filter(|name| name != "mod.rs" && name != "forbid.rs")
+            .map(|name| name.trim_end_matches(".rs").to_string())
             .collect();
         files.sort();
         let builtins = builtins();
         let mut ids: Vec<&str> = builtins.iter().map(|builtin| builtin.meta.id).collect();
         for id in &ids {
-            assert!(id.split('-').all(is_kebab_part), "{id} is not kebab-case");
+            assert!(is_kebab_case(id), "{id} is not kebab-case");
         }
         ids.sort_unstable();
         let unique = ids.len();
         ids.dedup();
         assert_eq!(ids.len(), unique, "duplicate rule IDs");
-        let expected: Vec<String> = ids
-            .iter()
-            .map(|id| format!("{}.rs", id.replace('-', "_")))
-            .collect();
+        let expected: Vec<String> = ids.iter().map(|id| id.replace('-', "_")).collect();
         assert_eq!(files, expected);
     }
 

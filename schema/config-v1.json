@@ -130,6 +130,61 @@
               "additionalProperties": false
             }
           ]
+        },
+        "layer-dependency": {
+          "description": "Flags a dependency that goes against the layers in `layers`. The list runs from the top layer to the bottom one. A file may depend on files in its own layer and in any layer listed after it. A dependency on a layer listed before it is flagged, unless the file's layer names that layer in `also_use`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "layers": {
+                  "type": "array",
+                  "default": [],
+                  "items": {
+                    "$ref": "#/$defs/Layer"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "port-only-use": {
+          "description": "Flags code that names an adapter of a declared port, outside the adapter's own file and the `wiring` scripts. A port is a script that says what the game needs, such as saving and loading a score. An adapter is a script that `extends` the port, directly or through another adapter, and does the work with one technology. Code that names the port keeps working when the adapter changes, and code that names the adapter doesn't.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                },
+                "ports": {
+                  "type": "array",
+                  "default": [],
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "wiring": {
+                  "type": "array",
+                  "default": [],
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
         }
       },
       "additionalProperties": {
@@ -158,6 +213,41 @@
       "additionalProperties": {
         "$ref": "#/$defs/RuleEntry"
       }
+    },
+    "Layer": {
+      "description": "One `[[rules.layer-dependency.layers]]` table.",
+      "type": "object",
+      "properties": {
+        "also_use": {
+          "description": "Layers listed before this one that its files may use.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "independent": {
+          "description": "Whether the layer's items may not depend on each other.",
+          "type": "boolean",
+          "default": false
+        },
+        "name": {
+          "description": "A kebab-case name, unique among the layers.",
+          "type": "string"
+        },
+        "paths": {
+          "description": "Project-relative globs of the layer's files.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "paths"
+      ]
     },
     "Preset": {
       "description": "A built-in preset. gdarch runs `recommended` with no `preset` key.",

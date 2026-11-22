@@ -51,6 +51,7 @@ declare_rule! {
             name: "max",
             default: "8",
             doc: "The most distinct project files that may depend on a file.",
+            fields: &[],
         }],
         baseline: "A threshold entry with key `fan-in` that stores the measured \
                    count. The file passes while its count stays at or below the stored one.",
@@ -63,6 +64,7 @@ declare_rule! {
               number, so the default of 8 is gdarch's, and the rule sits in \
               `strict` at `warn`.",
         diagram: Some(DIAGRAM),
+        examples: &[],
         fix: Fix {
             prose: "First decide whether the file is a utility that rarely changes, such as \
                      a constants file. Many users are then fine, as the Why section explains, so \

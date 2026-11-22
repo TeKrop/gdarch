@@ -75,13 +75,17 @@ dependency-cycle = "warn"
 level = "warn"
 ```
 
-Built-in rule IDs: [`allowed-autoloads`](rules/allowed-autoloads.md), [`dependency-cycle`](rules/dependency-cycle.md), [`fan-in`](rules/fan-in.md), [`fan-out`](rules/fan-out.md).
+Built-in rule IDs: [`allowed-autoloads`](rules/allowed-autoloads.md), [`dependency-cycle`](rules/dependency-cycle.md), [`fan-in`](rules/fan-in.md), [`fan-out`](rules/fan-out.md), [`layer-dependency`](rules/layer-dependency.md), [`port-only-use`](rules/port-only-use.md).
 
 ## Types
 
 ### `CustomPreset`
 
 A custom preset: the preset it extends, and rule entries keyed by rule ID.
+
+### `Layer`
+
+One `[[rules.layer-dependency.layers]]` table.
 
 ### `Preset`
 

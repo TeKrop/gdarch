@@ -58,6 +58,7 @@ declare_rule! {
               packages in other languages. gdarch applies it per file, since a \
               Godot project has no package boundary.",
         diagram: Some(DIAGRAM),
+        examples: &[],
         fix: Fix {
             prose: "Find a dependency on the cycle that you can cut. When a child node calls its parent, \
                      give the child a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) \

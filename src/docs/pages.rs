@@ -119,6 +119,7 @@ fn config_schema(builtins: &[Registered]) -> Value {
     let mut properties = serde_json::Map::new();
     for builtin in builtins {
         let mut settings = serde_json::to_value((builtin.settings_schema)()).unwrap();
+        check_fields(builtin, &settings);
         if let Some(Value::Object(defs)) = settings.get_mut("$defs").map(Value::take) {
             schema["$defs"].as_object_mut().unwrap().extend(defs);
         }
@@ -129,6 +130,46 @@ fn config_schema(builtins: &[Registered]) -> Value {
     }
     schema["properties"]["rules"]["properties"] = Value::Object(properties);
     schema
+}
+
+/// Panics unless each setting's `fields` name the fields of its tables in
+/// `settings`, the schema of the rule's struct, and give a default to exactly
+/// the optional ones.
+fn check_fields(builtin: &Registered, settings: &Value) {
+    let tabled = builtin
+        .meta
+        .settings
+        .iter()
+        .filter(|setting| !setting.fields.is_empty());
+    for setting in tabled {
+        let reference = string_in(&settings["properties"][setting.name]["items"]["$ref"]);
+        let table = &settings["$defs"][reference.trim_start_matches("#/$defs/")];
+        let mut fields: Vec<(&str, bool)> = setting
+            .fields
+            .iter()
+            .map(|field| (field.name, field.default.is_none()))
+            .collect();
+        fields.sort_unstable();
+        assert_eq!(
+            fields,
+            table_fields(table),
+            "{}: the fields of `{}` must name every field of its tables, with no default when required",
+            builtin.meta.id,
+            setting.name
+        );
+    }
+}
+
+/// Each property of the object schema `table`, in name order, with whether it is required.
+fn table_fields(table: &Value) -> Vec<(&str, bool)> {
+    let required = table["required"].as_array().cloned().unwrap_or_default();
+    let Some(properties) = table["properties"].as_object() else {
+        return Vec::new();
+    };
+    let names = properties.keys().map(String::as_str);
+    names
+        .map(|name| (name, required.contains(&Value::from(name))))
+        .collect()
 }
 
 /// A built-in's `[rules]` entry: a level, or a table of `level` and the
