@@ -1,6 +1,6 @@
 # Introduction
 
-gdarch checks the architecture of a Godot 4.7+ project. It reads every `.gd`, `.tscn` and `.tres` file and `project.godot`, builds the graph of which files depend on which, and flags the structure that published Godot advice warns against, such as files that depend on each other in a cycle. It never runs the game, and the same project always gives the same report.
+gdarch checks the architecture of a Godot 4.7+ project. It reads the project's `.gd`, `.tscn` and `.tres` files and `project.godot`, builds the graph of which files depend on which, and flags the structure that published Godot advice warns against, such as files that depend on each other in a cycle. It never runs the game, and the same project always gives the same report.
 
 Here an autoload, `events.gd`, preloads the HUD script, and the HUD script uses the autoload by its name, `Events`:
 
@@ -14,7 +14,7 @@ Checked 21 files (18 gd, 3 tscn) in 0.00s, 1 unresolved
 Found 1 error
 ```
 
-Naming `hud.gd` makes gdarch report only the violations that touch it, so this one sits on `events.gd`, the first file of the cycle. The check still reads the whole project.
+Naming `hud.gd` makes gdarch report only the violations that touch it, so this one sits on `events.gd`, the first file of the tangle. The check still reads the whole project.
 
 ## Install
 
