@@ -9,7 +9,9 @@ the adapter changes, and code that names the adapter doesn't.
 
 A script names an adapter through its `class_name` in a type hint or
 a value, or through its path in `preload()` or `load()`. `X.new()` is
-allowed anywhere, because some file has to create the adapter. An
+allowed anywhere, because some file has to create the adapter, but
+`preload("adapter.gd").new()` names the path and is flagged. Using the
+adapter through an autoload name isn't flagged. An
 adapter that `extends` another adapter is an adapter itself, so
 `extends` is allowed too. Scenes and resources are no code, so a scene
 may attach an adapter.

@@ -119,7 +119,7 @@ Godot puts no boundary between folders: any script can name any `class_name` or 
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `layers` | `[]` | The layers from top to bottom. Each is a table of `name`, a kebab-case name, `paths`, project-relative globs of its files, `also_use`, the names of layers listed before it that its files may use, and `independent`, `true` to forbid dependencies between its items. A path that matches no project file, two layers matching a file at the same depth, and an independent layer with fewer than two items are config errors. An `also_use` entry that no dependency uses gives a config warning. |
+| `layers` | `[]` | The layers from top to bottom. Each is a table of `name`, a kebab-case name, `paths`, project-relative globs of its files, `also_use`, the names of layers listed before it that its files may use, and `independent`, `true` to forbid dependencies between its items. Paths are anchored at the project root, so `ui` never matches `app/ui`. A path that matches no project file, two layers matching a file at the same depth, and an independent layer with fewer than two items are config errors. An `also_use` entry that no dependency uses gives a config warning. |
 
 ## Presets
 

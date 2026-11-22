@@ -16,7 +16,9 @@ declare_rule! {
     ///
     /// A script names an adapter through its `class_name` in a type hint or
     /// a value, or through its path in `preload()` or `load()`. `X.new()` is
-    /// allowed anywhere, because some file has to create the adapter. An
+    /// allowed anywhere, because some file has to create the adapter, but
+    /// `preload("adapter.gd").new()` names the path and is flagged. Using the
+    /// adapter through an autoload name isn't flagged. An
     /// adapter that `extends` another adapter is an adapter itself, so
     /// `extends` is allowed too. Scenes and resources are no code, so a scene
     /// may attach an adapter.
@@ -112,8 +114,7 @@ impl PortOnlyUse {
         Ok(files)
     }
 
-    /// Every port file, or an empty list when a port is misconfigured, which
-    /// `review` reports.
+    /// Every port file, or the config error of the first misconfigured port.
     fn all_port_files<'p>(&self, project: &'p Project) -> Result<Vec<&'p str>, String> {
         let mut files = Vec::new();
         for port in &self.ports {
@@ -155,14 +156,12 @@ fn adapters<'p>(project: &'p Project, ports: &[&'p str]) -> BTreeMap<&'p str, &'
     let mut adapters: BTreeMap<&str, &str> = BTreeMap::new();
     let mut parents: Vec<(&str, &str)> = ports.iter().map(|&port| (port, port)).collect();
     while let Some((parent, port)) = parents.pop() {
-        let extends = project
-            .dependencies
-            .iter()
-            .filter(|d| d.mechanism == Mechanism::Extends && d.to == parent);
+        let extends = project.dependencies.iter().filter(|d| is_extends(d));
+        let children = extends.filter(|d| d.to == parent).map(|d| d.from.as_str());
         // A port that extends a port stays a port, and a loop ends.
-        let children: Vec<&str> = extends
-            .map(|d| d.from.as_str())
-            .filter(|child| !ports.contains(child) && !adapters.contains_key(child))
+        let children: Vec<&str> = children
+            .filter(|child| !ports.contains(child))
+            .filter(|child| !adapters.contains_key(child))
             .collect();
         for child in children {
             adapters.insert(child, port);
@@ -170,6 +169,11 @@ fn adapters<'p>(project: &'p Project, ports: &[&'p str]) -> BTreeMap<&'p str, &'
         }
     }
     adapters
+}
+
+/// Whether `d` is an `extends`, which makes its file a subclass of its target.
+fn is_extends(d: &Dependency) -> bool {
+    d.mechanism == Mechanism::Extends
 }
 
 /// The violation for `d`, which names an adapter of `port`.

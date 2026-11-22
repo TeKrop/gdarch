@@ -367,10 +367,12 @@ fn fan_violation(
     }
 }
 
-/// One project-relative glob of a rule setting, in the gitignore syntax of
-/// the top-level `exclude`, as written and as a matcher.
+/// One glob of a rule setting, in the gitignore syntax of the top-level
+/// `exclude` but always anchored at the project root, as written and as a
+/// matcher. `ui` matches the root's `ui` folder, never `app/ui`.
 #[derive(Debug)]
 pub(crate) struct Glob {
+    /// The glob as the config writes it.
     pub(crate) text: String,
     matcher: Gitignore,
 }
@@ -383,10 +385,20 @@ impl<'de> Deserialize<'de> for Glob {
         }
         let mut builder = GitignoreBuilder::new("");
         builder
-            .add_line(None, &text)
+            .add_line(None, &anchored(&text))
             .map_err(serde::de::Error::custom)?;
         let matcher = builder.build().map_err(serde::de::Error::custom)?;
         Ok(Self { text, matcher })
+    }
+}
+
+/// `glob` anchored at the project root. Gitignore anchors a pattern with a
+/// `/` before its last character already, and lets any other match at any depth.
+fn anchored(glob: &str) -> String {
+    if glob.starts_with('/') || glob.trim_end_matches('/').contains('/') {
+        glob.to_string()
+    } else {
+        format!("/{glob}")
     }
 }
 
@@ -410,12 +422,15 @@ impl Glob {
 
 /// Whether `id` is kebab-case: `-`-separated parts of lowercase letters and digits.
 pub(crate) fn is_kebab_case(id: &str) -> bool {
-    id.split('-').all(|part| {
-        !part.is_empty()
-            && part
-                .chars()
-                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
-    })
+    id.split('-').all(is_kebab_part)
+}
+
+/// One `-`-separated part of a kebab-case ID: lowercase letters and digits.
+fn is_kebab_part(part: &str) -> bool {
+    !part.is_empty()
+        && part
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
 }
 
 impl Meta {
@@ -576,11 +591,15 @@ mod tests {
             glob("app/features/*").matched_prefix("app/features/loose.gd"),
             Some("app/features/loose.gd")
         );
-        assert_eq!(
-            glob("log.gd").matched_prefix("app/log.gd"),
-            Some("app/log.gd")
-        );
+        assert_eq!(glob("log.gd").matched_prefix("log.gd"), Some("log.gd"));
+        assert_eq!(glob("app/").matched_prefix("app/ui/hud.gd"), Some("app"));
         assert!(!glob("app/ui").matches("app/uix/a.gd"));
+        assert!(
+            !glob("log.gd").matches("app/log.gd"),
+            "a glob is anchored at the root"
+        );
+        assert!(!glob("ui/").matches("app/ui/hud.gd"));
+        assert!(!glob("*.gd").matches("app/a.gd"));
     }
 
     #[test]

@@ -67,7 +67,8 @@ declare_rule! {
             doc: "The layers from top to bottom. Each is a table of `name`, a kebab-case \
                   name, `paths`, project-relative globs of its files, `also_use`, the \
                   names of layers listed before it that its files may use, and \
-                  `independent`, `true` to forbid dependencies between its items. A path \
+                  `independent`, `true` to forbid dependencies between its items. Paths are \
+                  anchored at the project root, so `ui` never matches `app/ui`. A path \
                   that matches no project file, two layers matching a file at the same \
                   depth, and an independent layer with fewer than two items are config \
                   errors. An `also_use` entry that no dependency uses gives a config \
@@ -210,7 +211,7 @@ enum Crossing {
 }
 
 /// The place in `layer` of a file that `entry` matches at `prefix`.
-fn place<'l>(layer: usize, entry: &'l Glob, prefix: &'l str) -> Place<'l> {
+fn place_in<'l>(layer: usize, entry: &'l Glob, prefix: &'l str) -> Place<'l> {
     let item = if ends_in_glob(&entry.text) {
         prefix
     } else {
@@ -267,7 +268,9 @@ impl LayerDependency {
         let matches: Vec<(usize, Place<'p>)> = self
             .entries()
             .filter_map(|(layer, entry)| Some((layer, entry, entry.matched_prefix(file)?)))
-            .map(|(layer, entry, prefix)| (prefix.split('/').count(), place(layer, entry, prefix)))
+            .map(|(layer, entry, prefix)| {
+                (prefix.split('/').count(), place_in(layer, entry, prefix))
+            })
             .collect();
         let deepest = matches.iter().map(|&(depth, _)| depth).max();
         let mut at_deepest = matches
@@ -339,11 +342,15 @@ impl LayerDependency {
         project: &'p Project,
         places: &'p BTreeMap<&'p str, Place<'p>>,
     ) -> impl Iterator<Item = (&'p Dependency, Crossing)> + 'p {
-        project.dependencies.iter().filter_map(move |d| {
-            let from = places.get(d.from.as_str())?;
-            let to = places.get(d.to.as_str())?;
-            self.crossing(from, to).map(|crossing| (d, crossing))
-        })
+        let dependencies = project.dependencies.iter();
+        dependencies.filter_map(move |d| Some((d, self.crossing_of(places, d)?)))
+    }
+
+    /// What `d` crosses, if both its files sit in a layer.
+    fn crossing_of(&self, places: &BTreeMap<&str, Place<'_>>, d: &Dependency) -> Option<Crossing> {
+        let from = places.get(d.from.as_str())?;
+        let to = places.get(d.to.as_str())?;
+        self.crossing(from, to)
     }
 
     /// What a dependency from `from` to `to` crosses, if anything.
