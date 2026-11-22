@@ -331,7 +331,7 @@ mod tests {
     }
 
     #[test]
-    fn discover_skips_nothing_for_a_missing_root_or_outside_templates_folder() {
+    fn discover_skips_nothing_when_the_templates_folder_is_missing_or_not_below_the_root() {
         let settings = ["res://missing_tpl", "res://", "user://tpl", "/tmp/tpl"];
         for (index, setting) in settings.into_iter().enumerate() {
             let root = templates_project(&format!("templates-none-{index}"), "tpl/my_node.gd");
