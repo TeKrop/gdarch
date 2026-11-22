@@ -1,0 +1,13 @@
+[gd_scene format=3 uid="uid://level_scene"]
+
+[ext_resource type="Script" path="res://sound.gd" id="1_sound"]
+[ext_resource type="Script" path="res://player.gd" id="2_player"]
+
+[node name="Level" type="Node2D"]
+
+[node name="Sound" type="AudioStreamPlayer" parent="."]
+script = ExtResource("1_sound")
+
+[node name="Player" type="CharacterBody2D" parent="." node_paths=PackedStringArray("sound")]
+script = ExtResource("2_player")
+sound = NodePath("../Sound")

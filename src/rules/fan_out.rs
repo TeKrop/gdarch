@@ -2,7 +2,7 @@ use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use serde::{Deserialize, Deserializer};
 
 use super::{
-    Builtin, Family, FixtureFile, Meta, Preset, Rule, Setting, Source, Strength, declare_rule,
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Setting, Source, Strength, declare_rule,
     distinct_others, fan_violation,
 };
 use crate::config::res_path_error;
@@ -45,10 +45,9 @@ declare_rule! {
     /// don't count either, which suits a logger or a constants file that
     /// every file may use. The violation reports the measured count.
     ///
-    /// In the fixture below, with `max = 2`, `hud.gd` uses `score.gd`,
-    /// `clock.gd` and `lives.gd`, three files, so it is flagged. `menu.gd`
-    /// uses `score.gd`, `clock.gd` and `log.gd`, but `log.gd` is exempt, so
-    /// it counts two and passes.
+    /// For example, with `max = 2`, a file that uses `score.gd`, `clock.gd`
+    /// and `lives.gd` is flagged. With `exempt = ["log.gd"]`, a file that uses
+    /// `score.gd`, `clock.gd` and `log.gd` counts two and passes.
     pub(crate) struct FanOut {
         #[serde(default = "default_max")]
         max: usize,
@@ -84,20 +83,38 @@ declare_rule! {
               number, so the default of 10 is gdarch's, and the rule sits in \
               `strict` at `warn`.",
         diagram: Some(DIAGRAM),
-        fixture: &[
-            FixtureFile {
-                path: "gdarch.toml",
-                text: include_str!("../../tests/fixtures/fan-out/gdarch.toml"),
-            },
-            FixtureFile {
-                path: "hud.gd",
-                text: include_str!("../../tests/fixtures/fan-out/hud.gd"),
-            },
-            FixtureFile {
-                path: "menu.gd",
-                text: include_str!("../../tests/fixtures/fan-out/menu.gd"),
-            },
-        ],
+        fix: Fix {
+            prose: "Split the file so each part uses fewer files. In a scene, give each \
+                     part its own node and script, as the \
+                     [scene organization guide](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html) \
+                     suggests. Passing dependencies in through \
+                     [exported node references](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_exports.html#nodes) \
+                     also takes them off the file, but the scene that wires the nodes then \
+                     depends on each node's script.\n\n\
+                     Below, with `max = 2`, `hud.gd` uses three files. After the fix, \
+                     `stats_label.gd` uses `score.gd` and `lives.gd`, `clock_label.gd` uses \
+                     `clock.gd`, and `hud.tscn` puts each script on its own `Label`.",
+            before: &[
+                FixtureFile {
+                    path: "hud.gd",
+                    text: include_str!("../../tests/fixtures/fan-out-fix/before/hud.gd"),
+                },
+            ],
+            after: &[
+                FixtureFile {
+                    path: "stats_label.gd",
+                    text: include_str!("../../tests/fixtures/fan-out-fix/after/stats_label.gd"),
+                },
+                FixtureFile {
+                    path: "clock_label.gd",
+                    text: include_str!("../../tests/fixtures/fan-out-fix/after/clock_label.gd"),
+                },
+                FixtureFile {
+                    path: "hud.tscn",
+                    text: include_str!("../../tests/fixtures/fan-out-fix/after/hud.tscn"),
+                },
+            ],
+        },
         since: "0.1.0",
         sources: &[
             Source {

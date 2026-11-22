@@ -350,9 +350,14 @@ fn rule_with_an_id_prints_no_markdown_syntax() {
         .output()
         .unwrap();
     let page = String::from_utf8(output.stdout).unwrap();
-    for syntax in ["# ", "```", "`", "|---|", "](", "> ", "mermaid"] {
+    for syntax in ["# ", "```", "`", "|---|", "](", "mermaid"] {
         assert!(!page.contains(syntax), "the page holds {syntax:?}:\n{page}");
     }
+    // A quote starts a line, and GDScript's `-> void` isn't one.
+    let quote = page
+        .lines()
+        .find(|line| line.trim_start().starts_with("> "));
+    assert_eq!(quote, None, "the page holds a quote:\n{page}");
 }
 
 #[test]

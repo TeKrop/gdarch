@@ -74,20 +74,16 @@ fn default_level(meta: &Meta) -> &'static str {
         .map_or("off", Level::name)
 }
 
-/// The Markdown page of one built-in: its prose, why it exists, diagram, fixture,
-/// settings, presets, baseline key and sources.
+/// The Markdown page of one built-in: its prose, diagram, how to fix it, why it
+/// exists, settings, presets, baseline key and sources.
 fn rule_page(builtin: &Registered) -> String {
     let meta = &builtin.meta;
-    let mut page = format!(
-        "# `{}`\n\n{}\n## Why\n\n{}\n",
-        meta.id,
-        prose(builtin.docs),
-        meta.why
-    );
+    let mut page = format!("# `{}`\n\n{}", meta.id, prose(builtin.docs));
     if let Some(diagram) = meta.diagram {
         let _ = write!(page, "\n## Diagram\n\n```mermaid\n{diagram}```\n");
     }
-    fixture_section(&mut page, meta);
+    fix_section(&mut page, meta);
+    let _ = write!(page, "\n## Why\n\n{}\n", meta.why);
     settings_section(&mut page, meta);
     presets_section(&mut page, meta);
     let _ = write!(page, "\n## Baseline\n\n{}\n\n## Sources\n\n", meta.baseline);
@@ -106,17 +102,18 @@ fn prose(docs: &str) -> String {
     prose
 }
 
-/// The quoted fixture files, for a rule whose check needs more than one file.
-fn fixture_section(page: &mut String, meta: &Meta) {
-    if meta.fixture.is_empty() {
-        return;
-    }
-    let _ = write!(
-        page,
-        "\n## Fixture\n\nFrom the fixture project `tests/fixtures/{}/`.\n",
-        meta.id
-    );
-    for FixtureFile { path, text } in meta.fixture {
+/// The fix prose, then the quoted files before and after the fix.
+fn fix_section(page: &mut String, meta: &Meta) {
+    let fix = &meta.fix;
+    let _ = write!(page, "\n## How to fix\n\n{}\n\n### Before\n", fix.prose);
+    quote_files(page, fix.before);
+    page.push_str("\n### After\n");
+    quote_files(page, fix.after);
+}
+
+/// Each file as its path, then its text in a fenced block.
+fn quote_files(page: &mut String, files: &[FixtureFile]) {
+    for FixtureFile { path, text } in files {
         let language = if Path::new(path).extension().is_some_and(|ext| ext == "gd") {
             "gdscript"
         } else {

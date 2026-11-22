@@ -7,14 +7,9 @@ The violation sits on the tangle's first file in path order and lists
 every dependency inside the tangle. A tangle made only of files under
 `addons/` isn't reported, because the project can't fix it.
 
-In the fixture below, `a.gd` and `b.gd` form a tangle: `A` types a
-variable as `B`, and `B` extends `A`. `game/board.gd`, `game/card.gd`
-and `game/pile.gd` form a second one. `log.gd` passes: `Board` uses
-`Log`, but `Log` uses nothing back.
-
-## Why
-
-Godot doesn't stop most script cycles. GDScript 2.0 loads two scripts that type each other through `class_name`, two that `preload` each other, and a script that extends one that refers back to it. It rejects only an `extends` chain that loops back, and its editor refuses to instance a scene inside itself. A cycle couples its files, so you can't read, test, reuse or move one of them without the others. The Martin and import-linter sources state the rule for packages in other languages. gdarch applies it per file, since a Godot project has no package boundary.
+For example, `a.gd` and `b.gd` form a tangle when `A` types a variable
+as `B` and `B` extends `A`. A file that others use but that uses none
+of them back, such as a logger, stays out of every tangle.
 
 ## Diagram
 
@@ -40,55 +35,78 @@ flowchart LR
     board compile5@-->|class-ref| log
 ```
 
-## Fixture
+## How to fix
 
-From the fixture project `tests/fixtures/dependency-cycle/`.
+Find a dependency on the cycle that you can cut. When a child node calls its parent, give the child a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) to emit instead, and let the parent connect to it. The child then no longer refers to the parent's script. When two scripts share code, move that code into a third script that both use.
 
-`a.gd`:
+Below, `Player` casts its parent to `Level` to add a point, and `Level` types its child as `Player`. After the fix, `Player` emits `coin_collected` and `Level` connects to it, so only `Level` depends on `Player`.
 
-```gdscript
-class_name A
-var b: B
-```
+### Before
 
-`b.gd`:
+`player.gd`:
 
 ```gdscript
-class_name B
-extends A
+class_name Player
+extends CharacterBody2D
+
+
+func collect_coin() -> void:
+	var level := get_parent() as Level
+	level.add_score(1)
 ```
 
-`game/board.gd`:
+`level.gd`:
 
 ```gdscript
-class_name Board
-extends Node
-const Card = preload("res://game/card.gd")
-var pile: Pile
-var log: Log
+class_name Level
+extends Node2D
+
+var score := 0
+
+@onready var player: Player = $Player
+
+
+func add_score(points: int) -> void:
+	score += points
 ```
 
-`game/card.gd`:
+### After
+
+`player.gd`:
 
 ```gdscript
-extends Node
-const PileScript = preload("pile.gd")
-var board = load("game/board.gd")
+class_name Player
+extends CharacterBody2D
+
+signal coin_collected
+
+
+func collect_coin() -> void:
+	coin_collected.emit()
 ```
 
-`game/pile.gd`:
+`level.gd`:
 
 ```gdscript
-class_name Pile
-extends "res://game/board.gd"
+class_name Level
+extends Node2D
+
+var score := 0
+
+@onready var player: Player = $Player
+
+
+func _ready() -> void:
+	player.coin_collected.connect(_on_player_coin_collected)
+
+
+func _on_player_coin_collected() -> void:
+	score += 1
 ```
 
-`log.gd`:
+## Why
 
-```gdscript
-class_name Log
-extends RefCounted
-```
+Godot doesn't stop most script cycles. GDScript 2.0 loads two scripts that type each other through `class_name`, two that `preload` each other, and a script that extends one that refers back to it. It rejects only an `extends` chain that loops back, and its editor refuses to instance a scene inside itself. A cycle couples its files, so you can't read, test, reuse or move one of them without the others. The Martin and import-linter sources state the rule for packages in other languages. gdarch applies it per file, since a Godot project has no package boundary.
 
 ## Settings
 

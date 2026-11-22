@@ -31,10 +31,10 @@ pub(crate) struct Meta {
     /// What Godot does or doesn't prevent, what the sources mean for a Godot
     /// project, and gdarch's opinion. The page shows it as `## Why` after the prose.
     pub(crate) why: &'static str,
-    /// Mermaid source the site page draws under `## Diagram`, after `## Why`. `gdarch rule` leaves it out.
+    /// Mermaid source the site page draws under `## Diagram`, after the prose. `gdarch rule` leaves it out.
     pub(crate) diagram: Option<&'static str>,
-    /// For a rule whose check needs more than one file, the fixture files its page quotes.
-    pub(crate) fixture: &'static [FixtureFile],
+    /// How to fix the rule's violations.
+    pub(crate) fix: Fix,
     /// The gdarch version that added the rule, such as `0.1.0`.
     pub(crate) since: &'static str,
     pub(crate) sources: &'static [Source],
@@ -54,11 +54,21 @@ impl Family {
     }
 }
 
-/// One file of a rule's fixture project, which the rule's page quotes.
+/// One file of a fix's fixture project, which the rule's page quotes.
 pub(crate) struct FixtureFile {
-    /// The path inside `tests/fixtures/<id>/`.
+    /// The path inside the fixture project.
     pub(crate) path: &'static str,
     pub(crate) text: &'static str,
+}
+
+/// How to fix a built-in's violation, with code that fails the rule and the same code fixed.
+pub(crate) struct Fix {
+    /// Markdown that names the Godot feature the fix uses and links its Godot 4.7 docs page.
+    pub(crate) prose: &'static str,
+    /// Files of `tests/fixtures/<id>-fix/before/`, which the rule flags.
+    pub(crate) before: &'static [FixtureFile],
+    /// Files of `tests/fixtures/<id>-fix/after/`, which the rule passes.
+    pub(crate) after: &'static [FixtureFile],
 }
 
 /// One setting of a built-in, as its `[rules]` entry spells it.
@@ -110,7 +120,7 @@ pub(crate) trait Builtin: Rule + DeserializeOwned + 'static {
 /// Wraps a built-in's struct and implements [`Builtin`] with its `META`,
 /// copying the struct's `///` comment into `DOCS`. The struct's fields are
 /// its settings, deserialized from its `[rules]` entry. A built-in with no
-/// source or no `why` fails to compile.
+/// source, no `why` or no fix fails to compile.
 macro_rules! declare_rule {
     (
         $(#[doc = $doc:literal])*
@@ -141,6 +151,13 @@ macro_rules! declare_rule {
             !<$name as $crate::rules::Builtin>::META.why.is_empty(),
             "a built-in rule says why it exists"
         );
+        const _: () = {
+            let fix = &<$name as $crate::rules::Builtin>::META.fix;
+            assert!(
+                !fix.prose.is_empty() && !fix.before.is_empty() && !fix.after.is_empty(),
+                "a built-in rule shows how to fix it"
+            );
+        };
     };
 }
 use declare_rule;
@@ -320,6 +337,8 @@ impl Meta {
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
     use super::*;
 
     /// A stand-in for `fan-out`, which `strict` sets to `warn` (SPEC.md §7.5).
@@ -331,7 +350,11 @@ mod tests {
         baseline: "",
         why: "",
         diagram: None,
-        fixture: &[],
+        fix: Fix {
+            prose: "",
+            before: &[],
+            after: &[],
+        },
         since: "0.1.0",
         sources: &[],
     };
@@ -519,5 +542,45 @@ mod tests {
             .map(|id| format!("{}.rs", id.replace('-', "_")))
             .collect();
         assert_eq!(files, expected);
+    }
+
+    /// How many violations of the rule `id` `check` reports on the fixture project `dir`.
+    fn violations_of(id: &str, dir: &str) -> usize {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures")
+            .join(dir);
+        let outcome =
+            crate::check(&root, None, &[]).unwrap_or_else(|error| panic!("{dir}: {error}"));
+        let violations = outcome.report.violations.iter();
+        violations.filter(|violation| violation.rule == id).count()
+    }
+
+    /// Asserts that each of `files` holds the text of its path in the fixture project `dir`.
+    fn assert_quotes(dir: &str, files: &[FixtureFile]) {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures")
+            .join(dir);
+        for file in files {
+            #[expect(
+                clippy::disallowed_methods,
+                reason = "the test reads the quoted fixture"
+            )]
+            let text = std::fs::read_to_string(root.join(file.path));
+            let text = text.unwrap_or_else(|error| panic!("{dir}/{}: {error}", file.path));
+            assert_eq!(file.text, text, "{dir}/{} isn't the quoted file", file.path);
+        }
+    }
+
+    #[test]
+    fn each_rule_flags_the_fix_before_and_passes_it_after_as_its_page_quotes() {
+        for builtin in builtins() {
+            let (id, fix) = (builtin.meta.id, &builtin.meta.fix);
+            let before = format!("{id}-fix/before");
+            assert_ne!(violations_of(id, &before), 0, "{before} passes {id}");
+            assert_quotes(&before, fix.before);
+            let after = format!("{id}-fix/after");
+            assert_eq!(violations_of(id, &after), 0, "{after} fails {id}");
+            assert_quotes(&after, fix.after);
+        }
     }
 }

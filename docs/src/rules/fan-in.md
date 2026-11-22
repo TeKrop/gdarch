@@ -8,13 +8,8 @@ Each user counts once, however many times it uses the file, and a
 file using itself doesn't count. A file under `addons/` is never
 flagged. The violation reports the measured count.
 
-In the fixture below, with `max = 2`, `score.gd` is used by `hud.gd`,
-`menu.gd` and `level.gd`, three files, so it is flagged. `lives.gd`
-is used by `hud.gd` and `level.gd` only, so it passes.
-
-## Why
-
-Godot puts no limit on how many files use one script or scene. Martin counts a package's afferent couplings, the classes outside it that depend on it, and calls a heavily used package responsible. Such a package is hard to change, since every change reaches its users. He also calls that fine for code that rarely changes, so a high count isn't always a fault. The source backs the measure only loosely and gives no number, so the default of 8 is gdarch's, and the rule sits in `strict` at `warn`.
+For example, with `max = 2`, a file that three files use is flagged,
+and a file that two files use passes.
 
 ## Diagram
 
@@ -36,43 +31,79 @@ flowchart LR
     level compile5@-->|preload| lives
 ```
 
-## Fixture
+## How to fix
 
-From the fixture project `tests/fixtures/fan-in/`.
+First decide whether the file is a utility that rarely changes, such as a constants file. Many users are then fine, as the Why section explains, so keep the warning or raise `max`. Otherwise split the file so each part serves fewer files.
 
-`gdarch.toml`:
+Below, with `max = 2`, `hud.gd`, `menu.gd` and `level.gd` all preload `game_state.gd`, which holds the score and the high score in [static variables](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_basics.html#static-variables). After the fix, `score.gd` and `high_score.gd` hold one each. `hud.gd` preloads only `score.gd`, `menu.gd` only `high_score.gd`, and `level.gd` both, so each file has two users.
 
-```ini
-preset = "only"
+### Before
 
-[presets.only]
+`game_state.gd`:
 
-[rules]
-fan-in = { level = "warn", max = 2 }
+```gdscript
+
+static var score := 0
+static var high_score := 0
 ```
 
 `hud.gd`:
 
 ```gdscript
-extends Node
-const Score = preload("res://score.gd")
-const Lives = preload("res://lives.gd")
+extends Label
+
+const GameState = preload("res://game_state.gd")
+
+
+func _process(_delta: float) -> void:
+	text = "Score: %d" % GameState.score
 ```
 
-`menu.gd`:
+### After
+
+`score.gd`:
 
 ```gdscript
-extends Node
+
+static var value := 0
+```
+
+`high_score.gd`:
+
+```gdscript
+
+static var value := 0
+```
+
+`hud.gd`:
+
+```gdscript
+extends Label
+
 const Score = preload("res://score.gd")
+
+
+func _process(_delta: float) -> void:
+	text = "Score: %d" % Score.value
 ```
 
 `level.gd`:
 
 ```gdscript
-extends Node
+extends Node2D
+
 const Score = preload("res://score.gd")
-const Lives = preload("res://lives.gd")
+const HighScore = preload("res://high_score.gd")
+
+
+func add_score(points: int) -> void:
+	Score.value += points
+	HighScore.value = maxi(HighScore.value, Score.value)
 ```
+
+## Why
+
+Godot puts no limit on how many files use one script or scene. Martin counts a package's afferent couplings, the classes outside it that depend on it, and calls a heavily used package responsible. Such a package is hard to change, since every change reaches its users. He also calls that fine for code that rarely changes, so a high count isn't always a fault. The source backs the measure only loosely and gives no number, so the default of 8 is gdarch's, and the rule sits in `strict` at `warn`.
 
 ## Settings
 

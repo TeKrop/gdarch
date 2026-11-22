@@ -1,0 +1,12 @@
+[gd_scene format=3 uid="uid://hud_scene"]
+
+[ext_resource type="Script" path="res://stats_label.gd" id="1_stats"]
+[ext_resource type="Script" path="res://clock_label.gd" id="2_clock"]
+
+[node name="Hud" type="Control"]
+
+[node name="Stats" type="Label" parent="."]
+script = ExtResource("1_stats")
+
+[node name="Clock" type="Label" parent="."]
+script = ExtResource("2_clock")
