@@ -235,10 +235,10 @@ impl Protected {
     /// The config error for the first `paths` or `allow` entry that matches
     /// no project file, or an `allow` entry inside the entry's paths.
     fn error(&self, project: &Project) -> Option<String> {
-        if let Some(glob) = self.paths.iter().find(|glob| matches_none(glob, project)) {
+        if let Some(glob) = self.paths.iter().find(|glob| glob.matches_no_file(project)) {
             return Some(format!("path `{}` matches no project file", glob.text));
         }
-        if let Some(glob) = self.allow.iter().find(|glob| matches_none(glob, project)) {
+        if let Some(glob) = self.allow.iter().find(|glob| glob.matches_no_file(project)) {
             return Some(format!("allow `{}` matches no project file", glob.text));
         }
         let inside = self
@@ -287,11 +287,6 @@ impl Protected {
 fn is_within(prefix: &str, path: &str) -> bool {
     let below = prefix.strip_prefix(path);
     below.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
-}
-
-/// Whether `glob` matches no file of `project`.
-fn matches_none(glob: &Glob, project: &Project) -> bool {
-    !project.files.iter().any(|file| glob.matches(file))
 }
 
 impl ProtectedUse {

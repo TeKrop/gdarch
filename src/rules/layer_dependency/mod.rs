@@ -333,8 +333,9 @@ impl LayerDependency {
 
     /// The error for the first `paths` entry that matches no project file.
     fn unmatched(&self, project: &Project) -> Option<String> {
-        let matches_none = |entry: &Glob| !project.files.iter().any(|file| entry.matches(file));
-        let (layer, entry) = self.entries().find(|(_, entry)| matches_none(entry))?;
+        let (layer, entry) = self
+            .entries()
+            .find(|(_, entry)| entry.matches_no_file(project))?;
         Some(format!(
             "layer `{}` path `{}` matches no project file",
             self.layers[layer].name, entry.text
