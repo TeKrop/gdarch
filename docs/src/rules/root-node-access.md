@@ -1,7 +1,9 @@
 # `root-node-access`
 
 Flags `get_tree().root` and `get_tree().get_root()`, and a node path
-that starts at `/root`. A path to an autoload, `/root/<Name>` with
+that starts at `/root`. A lookup called on the root, as in
+`get_tree().root.get_node("Main")`, is one violation. A path to an
+autoload, `/root/<Name>` or `get_tree().root.get_node("<Name>")` with
 nothing after the name, passes, because Godot adds each autoload as a
 child of the root.
 

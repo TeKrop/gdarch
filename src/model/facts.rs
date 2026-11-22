@@ -176,9 +176,9 @@ pub(crate) struct NodeAccess {
     /// `$Hud` in `$Hud.get_node("Label")`. `None` when `self` is implied.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) receiver: Option<String>,
-    /// The node path as Godot reads it: `A/B` for `$A/B`, `$"A/B"`, `%A/B`
-    /// and `get_node("A/B")`. `None` for a lookup without a literal path,
-    /// and for every kind that takes no path.
+    /// The node path as written, in the syntax `get_node()` takes: `A/B` for
+    /// `$A/B`, `$"A/B"` and `get_node("A/B")`, and `%A/B` for `%A/B`. `None`
+    /// for a lookup without a literal path, and for every kind that takes no path.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) path: Option<String>,
     /// The whole lookup as written, receiver included, whitespace collapsed.

@@ -1,12 +1,16 @@
+use std::collections::BTreeSet;
+
 use super::{
     Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Source, Strength, declare_rule,
-    node_accesses, node_violation,
+    node_violation,
 };
 use crate::model::{Level, NodeAccess, NodeAccessKind, Project, Violation};
 
 declare_rule! {
     /// Flags `get_tree().root` and `get_tree().get_root()`, and a node path
-    /// that starts at `/root`. A path to an autoload, `/root/<Name>` with
+    /// that starts at `/root`. A lookup called on the root, as in
+    /// `get_tree().root.get_node("Main")`, is one violation. A path to an
+    /// autoload, `/root/<Name>` or `get_tree().root.get_node("<Name>")` with
     /// nothing after the name, passes, because Godot adds each autoload as a
     /// child of the root.
     ///
@@ -105,36 +109,67 @@ impl Rule for RootNodeAccess {
     }
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
-        for (file, access) in node_accesses(project) {
-            let message = message(project, access);
-            out.extend(
-                message.map(|m| node_violation(Self::META.id, file, access, m, &access.text)),
-            );
+        for (file, accesses) in &project.node_accesses {
+            check_script(project, file, accesses, out);
         }
     }
 }
 
-/// Why `access` reaches the root of the scene tree, or `None` when it
-/// doesn't or when it names an autoload of `project`.
-fn message(project: &Project, access: &NodeAccess) -> Option<String> {
-    if access.kind == NodeAccessKind::TreeRoot {
-        return Some(format!(
-            "`{}` reaches the root of the scene tree",
-            access.text
-        ));
+/// The violations among `accesses`, the lookups of the script `file`.
+fn check_script(project: &Project, file: &str, accesses: &[NodeAccess], out: &mut Vec<Violation>) {
+    let tree_roots = accesses
+        .iter()
+        .filter(|a| a.kind == NodeAccessKind::TreeRoot);
+    let tree_roots: BTreeSet<At<'_>> = tree_roots.map(|a| (a.line, a.text.as_str())).collect();
+    let receivers = accesses
+        .iter()
+        .filter_map(|a| Some((a.line, a.receiver.as_deref()?)));
+    let receivers: BTreeSet<At<'_>> = receivers.collect();
+    for access in accesses {
+        let message = message(project, access, &tree_roots, &receivers);
+        out.extend(
+            message.map(|m| node_violation(RootNodeAccess::META.id, file, access, m, &access.text)),
+        );
     }
-    let child = root_child(access)?;
-    let is_autoload = project.autoloads.iter().any(|a| a.name == child);
-    (!is_autoload).then(|| format!("`{}` looks a node up from `/root`", access.text))
 }
 
-/// What the node path of `access` names after `/root/`: an empty string for
-/// `/root` itself, and `None` when the path doesn't start at the root.
-fn root_child(access: &NodeAccess) -> Option<&str> {
-    let path = access
-        .path
-        .as_deref()
-        .filter(|_| access.kind.takes_path())?;
+/// An expression of a script by its line and its text as written, which
+/// tells which lookup another one is called on.
+type At<'p> = (usize, &'p str);
+
+/// Why `access` reaches the root of the scene tree, or `None` when it
+/// doesn't or when it names an autoload of `project`. `tree_roots` holds the
+/// script's `get_tree().root` expressions and `receivers` what its lookups
+/// are called on.
+fn message(
+    project: &Project,
+    access: &NodeAccess,
+    tree_roots: &BTreeSet<At<'_>>,
+    receivers: &BTreeSet<At<'_>>,
+) -> Option<String> {
+    if access.kind == NodeAccessKind::TreeRoot {
+        // A lookup called on the root reports it once, keyed by the whole call.
+        let looked_up = receivers.contains(&(access.line, access.text.as_str()));
+        return (!looked_up)
+            .then(|| format!("`{}` reaches the root of the scene tree", access.text));
+    }
+    let receiver = access.receiver.as_deref();
+    let on_root = receiver.is_some_and(|r| tree_roots.contains(&(access.line, r)));
+    let path = access.path.as_deref();
+    // A path that isn't a literal names no autoload, so the empty name flags it.
+    let child = if on_root && !path.is_some_and(|path| path.starts_with('/')) {
+        path.unwrap_or_default()
+    } else {
+        under_root(path?)?
+    };
+    let is_autoload = project.autoloads.iter().any(|a| a.name == child);
+    (!is_autoload).then(|| format!("`{}` looks a node up from the root", access.text))
+}
+
+/// What the absolute node path `path` names under the root: `Main/Hud`
+/// for `/root/Main/Hud`, an empty string for `/root` itself, and `None` for
+/// a path that doesn't start at the root.
+fn under_root(path: &str) -> Option<&str> {
     let rest = path.strip_prefix("/root")?;
     match rest.strip_prefix('/') {
         Some(rest) => Some(rest),
@@ -157,6 +192,35 @@ mod tests {
         }
     }
 
+    fn project(accesses: Vec<NodeAccess>) -> Project {
+        Project {
+            autoloads: vec![Autoload {
+                name: "Events".to_string(),
+                path: "res://events.gd".to_string(),
+                singleton: true,
+                line: 1,
+            }],
+            node_accesses: [("a.gd".to_string(), accesses)].into(),
+            ..Project::default()
+        }
+    }
+
+    fn keys(project: &Project) -> Vec<String> {
+        let mut out = Vec::new();
+        RootNodeAccess {}.check(project, &mut out);
+        out.into_iter().map(|v| v.key[0].1.clone()).collect()
+    }
+
+    #[test]
+    fn a_lookup_on_the_tree_root_is_one_violation_and_may_name_an_autoload() {
+        let source = "func f():\n\tget_tree().root.get_node(\"Main\")\n\tget_tree().root.get_node(\"Events\")\n\tget_tree().root.add_child(self)\n";
+        let facts = crate::script::extract("a.gd", source.as_bytes());
+        assert_eq!(
+            keys(&project(facts.node_accesses)),
+            [r#"get_tree().root.get_node("Main")"#, "get_tree().root"]
+        );
+    }
+
     #[test]
     fn an_autoload_path_passes_and_anything_deeper_or_unknown_is_flagged() {
         let paths = [
@@ -167,21 +231,8 @@ mod tests {
             "/rooted",
             "A",
         ];
-        let project = Project {
-            autoloads: vec![Autoload {
-                name: "Events".to_string(),
-                path: "res://events.gd".to_string(),
-                singleton: true,
-                line: 1,
-            }],
-            node_accesses: [("a.gd".to_string(), paths.map(lookup).to_vec())].into(),
-            ..Project::default()
-        };
-        let mut out = Vec::new();
-        RootNodeAccess {}.check(&project, &mut out);
-        let keys: Vec<&str> = out.iter().map(|v| v.key[0].1.as_str()).collect();
         assert_eq!(
-            keys,
+            keys(&project(paths.map(lookup).to_vec())),
             [
                 r#"get_node("/root/Events/Bus")"#,
                 r#"get_node("/root/Main")"#,

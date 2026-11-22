@@ -306,7 +306,7 @@ fn node_access(tree: &SyntaxTree, node: &SyntaxNode) -> Option<NodeAccess> {
         } else {
             NodeAccessKind::Dollar
         };
-        (kind, None, get.path())
+        (kind, None, written_path(&get))
     } else if let Some(call) = ast::CallExpr::cast(node.clone()) {
         call_access(&call)?
     } else {
@@ -344,10 +344,10 @@ fn call_access(call: &ast::CallExpr) -> Option<(NodeAccessKind, Option<String>, 
         return Some((NodeAccessKind::TreeRoot, receiver, None));
     }
     let kind = NodeAccessKind::of_method(name.text())?;
-    let path = kind
-        .takes_path()
-        .then(|| call.arguments().next().as_ref().and_then(path_literal))
-        .flatten();
+    let mut path = None;
+    if kind.takes_path() {
+        path = call.arguments().next().as_ref().and_then(path_literal);
+    }
     Some((kind, receiver.map(|base| collapsed(base.syntax())), path))
 }
 
@@ -375,10 +375,40 @@ fn path_literal(expr: &ast::Expr) -> Option<String> {
     gdsyntax::literal::string_value(token.text())
 }
 
-/// The text of `node` with each run of whitespace as one space.
+/// The text of `node` with each run of whitespace, line breaks and comments
+/// between its tokens as one space. Strings keep their own spaces.
 fn collapsed(node: &SyntaxNode) -> String {
-    let text = node.text().to_string();
-    text.split_whitespace().collect::<Vec<_>>().join(" ")
+    let mut text = String::new();
+    for token in node
+        .descendants_with_tokens()
+        .filter_map(NodeOrToken::into_token)
+    {
+        if !token.kind().is_trivia() {
+            text.push_str(token.text());
+        } else if !text.is_empty() && !text.ends_with(' ') {
+            text.push(' ');
+        }
+    }
+    text.truncate(text.trim_end().len());
+    text
+}
+
+/// The path of `$Path`, `$"Path"` or `%Name` as `get_node()` would take
+/// it: quotes dropped and `%` kept, so `$%A/%B` gives `%A/%B`.
+fn written_path(get: &ast::GetNodeExpr) -> Option<String> {
+    let tokens = get
+        .syntax()
+        .children_with_tokens()
+        .filter_map(NodeOrToken::into_token);
+    let mut path = String::new();
+    for token in tokens.filter(|t| !t.kind().is_trivia() && t.kind() != SyntaxKind::DOLLAR) {
+        if token.kind() == SyntaxKind::STRING {
+            path.push_str(&gdsyntax::literal::string_value(token.text())?);
+        } else {
+            path.push_str(token.text());
+        }
+    }
+    Some(path)
 }
 
 fn is_scope(node: &SyntaxNode) -> bool {
@@ -622,7 +652,7 @@ mod tests {
             [
                 r#"2 Dollar None Some("A/B") $A/B"#,
                 r#"3 GetNode Some("%Hud") Some("Label") %Hud.get_node("Label")"#,
-                r#"3 Unique None Some("Hud") %Hud"#,
+                r#"3 Unique None Some("%Hud") %Hud"#,
                 r#"4 GetParent Some("get_parent()") None get_parent().get_parent()"#,
                 "4 GetParent None None get_parent()",
                 r#"5 GetNodeOrNull Some("self") Some("../X") self.get_node_or_null( "../X" )"#,
@@ -632,7 +662,7 @@ mod tests {
                 r#"9 TreeRoot Some("get_tree()") None get_tree().root"#,
                 r#"10 TreeRoot Some("get_tree()") None get_tree().get_root()"#,
                 r#"11 Dollar None Some("../Y") $"../Y""#,
-                r#"12 Unique None Some("A/B") $%A/%B"#,
+                r#"12 Unique None Some("%A/%B") $%A/%B"#,
                 r#"13 GetNode None Some("C") get_node(^"C")"#,
             ]
         );
@@ -647,10 +677,11 @@ mod tests {
 
     #[test]
     fn extract_collapses_whitespace_in_a_lookup_over_several_lines() {
-        let source = "func f():\n\tget_node(\n\t\t\"A\"\n\t)\n";
+        let source = "func f():\n\tget_node( # the label\n\t\t\"A  B\"\n\t)\n";
         assert_eq!(
             accesses(source),
-            [r#"2 GetNode None Some("A") get_node( "A" )"#]
+            [r#"2 GetNode None Some("A  B") get_node( "A  B" )"#],
+            "a comment goes and a string keeps its spaces"
         );
     }
 
