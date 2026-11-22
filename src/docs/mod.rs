@@ -75,7 +75,7 @@ fn default_level(meta: &Meta) -> &'static str {
 }
 
 /// The Markdown page of one built-in: its prose, diagram, how to fix it, why it
-/// exists, fixture, settings, presets, baseline key and sources.
+/// exists, settings, presets, baseline key and sources.
 fn rule_page(builtin: &Registered) -> String {
     let meta = &builtin.meta;
     let mut page = format!("# `{}`\n\n{}", meta.id, prose(builtin.docs));
@@ -84,7 +84,6 @@ fn rule_page(builtin: &Registered) -> String {
     }
     fix_section(&mut page, meta);
     let _ = write!(page, "\n## Why\n\n{}\n", meta.why);
-    fixture_section(&mut page, meta);
     settings_section(&mut page, meta);
     presets_section(&mut page, meta);
     let _ = write!(page, "\n## Baseline\n\n{}\n\n## Sources\n\n", meta.baseline);
@@ -110,19 +109,6 @@ fn fix_section(page: &mut String, meta: &Meta) {
     quote_files(page, fix.before);
     page.push_str("\n### After\n");
     quote_files(page, fix.after);
-}
-
-/// The quoted fixture files, for a rule whose check needs more than one file.
-fn fixture_section(page: &mut String, meta: &Meta) {
-    if meta.fixture.is_empty() {
-        return;
-    }
-    let _ = write!(
-        page,
-        "\n## Fixture\n\nFrom the fixture project `tests/fixtures/{}/`.\n",
-        meta.id
-    );
-    quote_files(page, meta.fixture);
 }
 
 /// Each file as its path, then its text in a fenced block.

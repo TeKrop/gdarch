@@ -9,10 +9,9 @@ file using itself doesn't count. Targets matching an `exempt` glob
 don't count either, which suits a logger or a constants file that
 every file may use. The violation reports the measured count.
 
-In the fixture further down, with `max = 2`, `hud.gd` uses `score.gd`,
-`clock.gd` and `lives.gd`, three files, so it is flagged. `menu.gd`
-uses `score.gd`, `clock.gd` and `log.gd`, but `log.gd` is exempt, so
-it counts two and passes.
+For example, with `max = 2`, a file that uses `score.gd`, `clock.gd`
+and `lives.gd` is flagged. With `exempt = ["log.gd"]`, a file that uses
+`score.gd`, `clock.gd` and `log.gd` counts two and passes.
 
 ## Diagram
 
@@ -106,39 +105,6 @@ script = ExtResource("2_clock")
 ## Why
 
 Godot puts no limit on how many scripts, scenes and resources a file uses, but its scene organization guide asks for scenes with no dependencies, and for injecting the ones a scene can't avoid. Martin counts a package's efferent couplings, the classes it depends on outside itself, and calls a package with many of them unstable, because any change around it forces a change in it. He gives no number, so the default of 10 is gdarch's, and the rule sits in `strict` at `warn`.
-
-## Fixture
-
-From the fixture project `tests/fixtures/fan-out/`.
-
-`gdarch.toml`:
-
-```ini
-preset = "only"
-
-[presets.only]
-
-[rules]
-fan-out = { level = "warn", max = 2, exempt = ["log.gd"] }
-```
-
-`hud.gd`:
-
-```gdscript
-extends Node
-const Score = preload("res://score.gd")
-const Clock = preload("res://clock.gd")
-const Lives = preload("res://lives.gd")
-```
-
-`menu.gd`:
-
-```gdscript
-extends Node
-const Score = preload("res://score.gd")
-const Clock = preload("res://clock.gd")
-const Log = preload("res://log.gd")
-```
 
 ## Settings
 

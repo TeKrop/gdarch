@@ -33,8 +33,6 @@ pub(crate) struct Meta {
     pub(crate) why: &'static str,
     /// Mermaid source the site page draws under `## Diagram`, after the prose. `gdarch rule` leaves it out.
     pub(crate) diagram: Option<&'static str>,
-    /// For a rule whose check needs more than one file, the fixture files its page quotes.
-    pub(crate) fixture: &'static [FixtureFile],
     /// How to fix the rule's violations.
     pub(crate) fix: Fix,
     /// The gdarch version that added the rule, such as `0.1.0`.
@@ -56,7 +54,7 @@ impl Family {
     }
 }
 
-/// One file of a fixture project, which a rule's page quotes.
+/// One file of a fix's fixture project, which the rule's page quotes.
 pub(crate) struct FixtureFile {
     /// The path inside the fixture project.
     pub(crate) path: &'static str,
@@ -352,7 +350,6 @@ mod tests {
         baseline: "",
         why: "",
         diagram: None,
-        fixture: &[],
         fix: Fix {
             prose: "",
             before: &[],

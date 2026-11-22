@@ -15,8 +15,8 @@ declare_rule! {
     /// flag every autoload. Turn it on in `[rules]` with the list. The
     /// violation sits on the autoload's line in `project.godot`.
     ///
-    /// In the fixture further down, `allow` lists `Events`, so the `Events`
-    /// autoload passes and the `Sound` autoload is flagged.
+    /// For example, with `allow = ["Events"]`, an `Events` autoload passes
+    /// and a `Sound` autoload is flagged.
     pub(crate) struct AllowedAutoloads {
         #[serde(default)]
         allow: Vec<String>,
@@ -37,16 +37,6 @@ declare_rule! {
               signals instead. They don't propose a list of allowed autoloads. \
               The list is gdarch's way to make each new autoload a reviewed decision.",
         diagram: None,
-        fixture: &[
-            FixtureFile {
-                path: "gdarch.toml",
-                text: include_str!("../../tests/fixtures/allowed-autoloads/gdarch.toml"),
-            },
-            FixtureFile {
-                path: "project.godot",
-                text: include_str!("../../tests/fixtures/allowed-autoloads/project.godot"),
-            },
-        ],
         fix: Fix {
             prose: "If the team agrees that the autoload stays, add its name to `allow`. \
                      Otherwise make it a node that the scene owns, and pass it to the nodes \

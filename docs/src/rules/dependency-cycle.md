@@ -7,10 +7,9 @@ The violation sits on the tangle's first file in path order and lists
 every dependency inside the tangle. A tangle made only of files under
 `addons/` isn't reported, because the project can't fix it.
 
-In the fixture further down, `a.gd` and `b.gd` form a tangle: `A` types a
-variable as `B`, and `B` extends `A`. `game/board.gd`, `game/card.gd`
-and `game/pile.gd` form a second one. `log.gd` passes: `Board` uses
-`Log`, but `Log` uses nothing back.
+For example, `a.gd` and `b.gd` form a tangle when `A` types a variable
+as `B` and `B` extends `A`. A file that others use but that uses none
+of them back, such as a logger, stays out of every tangle.
 
 ## Diagram
 
@@ -108,56 +107,6 @@ func _on_player_coin_collected() -> void:
 ## Why
 
 Godot doesn't stop most script cycles. GDScript 2.0 loads two scripts that type each other through `class_name`, two that `preload` each other, and a script that extends one that refers back to it. It rejects only an `extends` chain that loops back, and its editor refuses to instance a scene inside itself. A cycle couples its files, so you can't read, test, reuse or move one of them without the others. The Martin and import-linter sources state the rule for packages in other languages. gdarch applies it per file, since a Godot project has no package boundary.
-
-## Fixture
-
-From the fixture project `tests/fixtures/dependency-cycle/`.
-
-`a.gd`:
-
-```gdscript
-class_name A
-var b: B
-```
-
-`b.gd`:
-
-```gdscript
-class_name B
-extends A
-```
-
-`game/board.gd`:
-
-```gdscript
-class_name Board
-extends Node
-const Card = preload("res://game/card.gd")
-var pile: Pile
-var log: Log
-```
-
-`game/card.gd`:
-
-```gdscript
-extends Node
-const PileScript = preload("pile.gd")
-var board = load("game/board.gd")
-```
-
-`game/pile.gd`:
-
-```gdscript
-class_name Pile
-extends "res://game/board.gd"
-```
-
-`log.gd`:
-
-```gdscript
-class_name Log
-extends RefCounted
-```
 
 ## Settings
 

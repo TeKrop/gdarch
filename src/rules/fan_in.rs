@@ -37,9 +37,8 @@ declare_rule! {
     /// file using itself doesn't count. A file under `addons/` is never
     /// flagged. The violation reports the measured count.
     ///
-    /// In the fixture further down, with `max = 2`, `score.gd` is used by `hud.gd`,
-    /// `menu.gd` and `level.gd`, three files, so it is flagged. `lives.gd`
-    /// is used by `hud.gd` and `level.gd` only, so it passes.
+    /// For example, with `max = 2`, a file that three files use is flagged,
+    /// and a file that two files use passes.
     pub(crate) struct FanIn {
         #[serde(default = "default_max")]
         max: usize,
@@ -64,24 +63,6 @@ declare_rule! {
               number, so the default of 8 is gdarch's, and the rule sits in \
               `strict` at `warn`.",
         diagram: Some(DIAGRAM),
-        fixture: &[
-            FixtureFile {
-                path: "gdarch.toml",
-                text: include_str!("../../tests/fixtures/fan-in/gdarch.toml"),
-            },
-            FixtureFile {
-                path: "hud.gd",
-                text: include_str!("../../tests/fixtures/fan-in/hud.gd"),
-            },
-            FixtureFile {
-                path: "menu.gd",
-                text: include_str!("../../tests/fixtures/fan-in/menu.gd"),
-            },
-            FixtureFile {
-                path: "level.gd",
-                text: include_str!("../../tests/fixtures/fan-in/level.gd"),
-            },
-        ],
         fix: Fix {
             prose: "First decide whether the file is a utility that rarely changes, such as \
                      a constants file. Many users are then fine, as the Why section explains, so \

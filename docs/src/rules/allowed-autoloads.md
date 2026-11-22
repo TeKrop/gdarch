@@ -8,8 +8,8 @@ The rule is in no preset, because its empty default `allow` would
 flag every autoload. Turn it on in `[rules]` with the list. The
 violation sits on the autoload's line in `project.godot`.
 
-In the fixture further down, `allow` lists `Events`, so the `Events`
-autoload passes and the `Sound` autoload is flagged.
+For example, with `allow = ["Events"]`, an `Events` autoload passes
+and a `Sound` autoload is flagged.
 
 ## How to fix
 
@@ -107,38 +107,6 @@ sound = NodePath("../Sound")
 ## Why
 
 Godot lets any project add autoloads, and every script reaches one by name from anywhere. The Godot docs show how a global sound manager makes bugs hard to trace, and point to the node tree and signals instead. They don't propose a list of allowed autoloads. The list is gdarch's way to make each new autoload a reviewed decision.
-
-## Fixture
-
-From the fixture project `tests/fixtures/allowed-autoloads/`.
-
-`gdarch.toml`:
-
-```ini
-preset = "only"
-
-[presets.only]
-
-[rules]
-allowed-autoloads = { level = "error", allow = ["Events"] }
-```
-
-`project.godot`:
-
-```ini
-; Engine configuration file.
-
-config_version=5
-
-[application]
-
-config/name="allowed-autoloads"
-
-[autoload]
-
-Events="*res://events.gd"
-Sound="*res://sound.gd"
-```
 
 ## Settings
 

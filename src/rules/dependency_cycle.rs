@@ -37,10 +37,9 @@ declare_rule! {
     /// every dependency inside the tangle. A tangle made only of files under
     /// `addons/` isn't reported, because the project can't fix it.
     ///
-    /// In the fixture further down, `a.gd` and `b.gd` form a tangle: `A` types a
-    /// variable as `B`, and `B` extends `A`. `game/board.gd`, `game/card.gd`
-    /// and `game/pile.gd` form a second one. `log.gd` passes: `Board` uses
-    /// `Log`, but `Log` uses nothing back.
+    /// For example, `a.gd` and `b.gd` form a tangle when `A` types a variable
+    /// as `B` and `B` extends `A`. A file that others use but that uses none
+    /// of them back, such as a logger, stays out of every tangle.
     pub(crate) struct DependencyCycle {}
     meta: Meta {
         id: "dependency-cycle",
@@ -59,32 +58,6 @@ declare_rule! {
               packages in other languages. gdarch applies it per file, since a \
               Godot project has no package boundary.",
         diagram: Some(DIAGRAM),
-        fixture: &[
-            FixtureFile {
-                path: "a.gd",
-                text: include_str!("../../tests/fixtures/dependency-cycle/a.gd"),
-            },
-            FixtureFile {
-                path: "b.gd",
-                text: include_str!("../../tests/fixtures/dependency-cycle/b.gd"),
-            },
-            FixtureFile {
-                path: "game/board.gd",
-                text: include_str!("../../tests/fixtures/dependency-cycle/game/board.gd"),
-            },
-            FixtureFile {
-                path: "game/card.gd",
-                text: include_str!("../../tests/fixtures/dependency-cycle/game/card.gd"),
-            },
-            FixtureFile {
-                path: "game/pile.gd",
-                text: include_str!("../../tests/fixtures/dependency-cycle/game/pile.gd"),
-            },
-            FixtureFile {
-                path: "log.gd",
-                text: include_str!("../../tests/fixtures/dependency-cycle/log.gd"),
-            },
-        ],
         fix: Fix {
             prose: "Find a dependency on the cycle that you can cut. When a child node calls its parent, \
                      give the child a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) \
