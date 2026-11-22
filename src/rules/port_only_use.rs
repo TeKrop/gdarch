@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
     Builtin, Family, Fix, FixtureFile, Glob, Meta, Preset, Rule, Setting, Source, Strength,
-    declare_rule, drop_repeats,
+    declare_rule,
 };
 use crate::model::{Dependency, FileKind, Level, Mechanism, Project, Violation};
 
@@ -137,9 +137,7 @@ impl Rule for PortOnlyUse {
         let adapters = adapters(project, &ports);
         let named = project.dependencies.iter().filter(|d| names_in_code(d));
         let found = named.filter_map(|d| Some((d, *adapters.get(d.to.as_str())?)));
-        let mut found: Vec<Violation> = found.map(|(d, port)| violation(d, port)).collect();
-        drop_repeats(&mut found);
-        out.append(&mut found);
+        out.extend(found.map(|(d, port)| violation(d, port)));
     }
 
     fn review(&self, project: &Project) -> Result<Vec<String>, String> {

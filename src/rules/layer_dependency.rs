@@ -4,7 +4,7 @@ use serde::{Deserialize, Deserializer};
 
 use super::{
     Builtin, Family, Fix, FixtureFile, Glob, Meta, Preset, Rule, Setting, Source, Strength,
-    declare_rule, drop_repeats, is_kebab_case,
+    declare_rule, is_kebab_case,
 };
 use crate::model::{Dependency, Level, Project, Violation};
 
@@ -403,18 +403,14 @@ impl Rule for LayerDependency {
         };
         let crossings = self.crossings(project, &places);
         let flagged = crossings.filter_map(|(d, crossing)| Some((d, self.message(d, &crossing)?)));
-        let mut found: Vec<Violation> = flagged
-            .map(|(d, message)| Violation {
-                rule: Self::META.id,
-                path: d.from.clone(),
-                line: Some(d.line),
-                message,
-                key: vec![(d.from.clone(), d.to.clone())],
-                ..Violation::default()
-            })
-            .collect();
-        drop_repeats(&mut found);
-        out.append(&mut found);
+        out.extend(flagged.map(|(d, message)| Violation {
+            rule: Self::META.id,
+            path: d.from.clone(),
+            line: Some(d.line),
+            message,
+            key: vec![(d.from.clone(), d.to.clone())],
+            ..Violation::default()
+        }));
     }
 
     fn review(&self, project: &Project) -> Result<Vec<String>, String> {

@@ -3,10 +3,8 @@ source: tests/rules.rs
 expression: "concise(\"layer-dependency\")"
 ---
 base/card.gd:6:1: error[layer-dependency] base/card.gd depends on board/hud.gd, but layer "base" must not depend on layer "board" above it
-base/card.gd:10:1: error[layer-dependency] base/card.gd depends on board/hud.gd, but layer "base" must not depend on layer "board" above it
-base/card.gd:11:1: error[layer-dependency] base/card.gd depends on board/hud.gd, but layer "base" must not depend on layer "board" above it
 features/map/map.gd:3:1: error[layer-dependency] features/map/map.gd depends on features/shop/shop.gd, but the items of layer "features" must not depend on each other
 
 Checked 6 files (6 gd) in [TIME]
-Found 4 errors
+Found 2 errors
 Read the rule with gdarch rule layer-dependency
