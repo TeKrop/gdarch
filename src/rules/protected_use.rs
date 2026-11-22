@@ -43,16 +43,15 @@ const ADDON_DIAGRAM: &str = r#"flowchart TB
 
 const PRIVATE: &str = r#"[[rules.protected-use.protected]]
 paths = ["app/magik/internal"]
-allow = ["app/magik"]
+allow = []
 "#;
 
 const PRIVATE_DIAGRAM: &str = r#"flowchart TB
-    hud["app/hud.gd"]:::script
     spell["app/magik/spell.gd"]:::script
     rune["app/magik/internal/rune.gd"]:::script
-    hud compile1@-->|class-ref| spell
-    spell compile2@-->|class-ref| rune
-    hud compile3@-.->|"class-ref (flagged)"| rune
+    glyph["app/magik/internal/glyph.gd"]:::script
+    glyph compile1@-->|class-ref| rune
+    spell compile2@-.->|"class-ref (flagged)"| rune
 "#;
 
 declare_rule! {
@@ -75,7 +74,7 @@ declare_rule! {
     pub(crate) struct ProtectedUse {
         #[serde(default, deserialize_with = "entries")]
         #[cfg_attr(test, schemars(extend("default" = [])))]
-        protected: Vec<Entry>,
+        protected: Vec<Protected>,
     }
     meta: Meta {
         id: "protected-use",
@@ -115,10 +114,11 @@ declare_rule! {
                 diagram: ADDON_DIAGRAM,
             },
             Example {
-                title: "The internals of a folder",
-                prose: "`app/magik/internal` is for `app/magik` alone. Files elsewhere \
-                        use what `app/magik` offers, and `app/magik` can change its \
-                        internals without breaking them.",
+                title: "A private folder",
+                prose: "`allow = []` keeps the files of `app/magik/internal` to \
+                        themselves: `glyph.gd` may use `rune.gd`, and `spell.gd`, one \
+                        folder up, may not. To let `app/magik` use them too, write \
+                        `allow = [\"app/magik\"]`.",
                 config: PRIVATE,
                 diagram: PRIVATE_DIAGRAM,
             },
@@ -178,7 +178,7 @@ declare_rule! {
 #[derive(Debug, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
-struct Entry {
+struct Protected {
     /// Project-relative globs of the protected files.
     #[cfg_attr(test, schemars(with = "Vec<String>"))]
     paths: Vec<Glob>,
@@ -188,25 +188,32 @@ struct Entry {
 }
 
 /// The `protected` list, or the error for an entry with no `paths`.
-fn entries<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<Entry>, D::Error> {
-    let entries = Vec::<Entry>::deserialize(deserializer)?;
-    if entries.iter().any(|entry| entry.paths.is_empty()) {
-        return Err(serde::de::Error::custom("a protected entry has no paths"));
+fn entries<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<Protected>, D::Error> {
+    let entries = Vec::<Protected>::deserialize(deserializer)?;
+    match entries.iter().position(|entry| entry.paths.is_empty()) {
+        Some(index) => Err(serde::de::Error::custom(format!(
+            "protected entry {} has no paths",
+            index + 1
+        ))),
+        None => Ok(entries),
     }
-    Ok(entries)
 }
 
-impl Entry {
+impl Protected {
     /// Whether `file` is one of the entry's protected files.
     fn covers(&self, file: &str) -> bool {
         self.paths.iter().any(|glob| glob.matches(file))
     }
 
-    /// Whether the entry forbids `d`: its target is protected, and its file
-    /// is neither protected by the entry nor allowed.
+    /// Whether `d` goes into the entry's protected files from outside them.
+    fn enters(&self, d: &Dependency) -> bool {
+        self.covers(&d.to) && !self.covers(&d.from)
+    }
+
+    /// Whether the entry forbids `d`: it enters the protected files from a
+    /// file no `allow` entry matches.
     fn forbids(&self, d: &Dependency) -> bool {
-        let allowed = self.allow.iter().any(|glob| glob.matches(&d.from));
-        self.covers(&d.to) && !self.covers(&d.from) && !allowed
+        self.enters(d) && !self.allow.iter().any(|glob| glob.matches(&d.from))
     }
 
     /// Whether a dependency of `project` uses the `allow` entry `allow`.
@@ -217,31 +224,39 @@ impl Entry {
             .any(|d| self.uses_allow(allow, d))
     }
 
-    /// Whether `d` goes into the entry's files from a file `allow` matches,
+    /// Whether `d` enters the protected files from a file `allow` matches,
     /// so the `allow` entry is in use.
     fn uses_allow(&self, allow: &Glob, d: &Dependency) -> bool {
-        self.covers(&d.to) && !self.covers(&d.from) && allow.matches(&d.from)
+        self.enters(d) && allow.matches(&d.from)
     }
 
     /// The config error for the first `paths` or `allow` entry that matches
     /// no project file, or an `allow` entry whose files are all protected.
     fn error(&self, project: &Project) -> Option<String> {
-        let paths = self.paths.iter().map(|glob| ("path", glob));
-        let mut globs = paths.chain(self.allow.iter().map(|glob| ("allow", glob)));
-        if let Some((setting, glob)) = globs.find(|(_, glob)| matches_none(glob, project)) {
-            return Some(format!("{setting} `{}` matches no project file", glob.text));
+        if let Some(glob) = self.paths.iter().find(|glob| matches_none(glob, project)) {
+            return Some(format!("path `{}` matches no project file", glob.text));
         }
-        let inside = self.allow.iter().find(|glob| self.holds(glob, project))?;
+        if let Some(glob) = self.allow.iter().find(|glob| matches_none(glob, project)) {
+            return Some(format!("allow `{}` matches no project file", glob.text));
+        }
+        let inside = self
+            .allow
+            .iter()
+            .find(|glob| self.holds_inside(glob, project))?;
         Some(format!(
             "allow `{}` sits inside its own entry's paths",
             inside.text
         ))
     }
 
-    /// Whether every project file `allow` matches is protected by the entry.
-    fn holds(&self, allow: &Glob, project: &Project) -> bool {
-        let mut matched = project.files.iter().filter(|file| allow.matches(file));
-        matched.all(|file| self.covers(file))
+    /// Whether `allow` sits inside the entry's paths: each file or folder
+    /// it matches is protected. `addons` holds `addons/fmod` and isn't inside it.
+    fn holds_inside(&self, allow: &Glob, project: &Project) -> bool {
+        let mut prefixes = project
+            .files
+            .iter()
+            .filter_map(|file| allow.matched_prefix(file));
+        prefixes.all(|prefix| self.covers(prefix))
     }
 
     /// The violation message for `d`, which the entry forbids.
@@ -263,7 +278,7 @@ fn matches_none(glob: &Glob, project: &Project) -> bool {
 
 impl ProtectedUse {
     /// The first entry that forbids `d`, if any.
-    fn forbidding(&self, d: &Dependency) -> Option<&Entry> {
+    fn forbidding(&self, d: &Dependency) -> Option<&Protected> {
         self.protected.iter().find(|entry| entry.forbids(d))
     }
 }
@@ -330,7 +345,31 @@ mod tests {
     #[test]
     fn an_entry_with_no_paths_fails_to_deserialize() {
         let error = rule("[[protected]]\npaths = []\nallow = []\n").err();
-        assert_eq!(error.as_deref(), Some("a protected entry has no paths"));
+        assert_eq!(error.as_deref(), Some("protected entry 1 has no paths"));
+    }
+
+    fn project(files: &[&str]) -> Project {
+        Project {
+            files: files.iter().map(ToString::to_string).collect(),
+            ..Project::default()
+        }
+    }
+
+    #[test]
+    fn an_allow_is_inside_paths_only_when_its_matches_are_protected() {
+        let rule = rule(
+            "[[protected]]\npaths = [\"addons/fmod\"]\nallow = [\"addons\", \"addons/fmod/a.gd\"]\n",
+        )
+        .unwrap();
+        let [entry] = rule.protected.as_slice() else {
+            panic!("expected one entry")
+        };
+        let project = project(&["addons/fmod/a.gd"]);
+        assert!(
+            !entry.holds_inside(&entry.allow[0], &project),
+            "addons holds the paths"
+        );
+        assert!(entry.holds_inside(&entry.allow[1], &project));
     }
 
     #[test]

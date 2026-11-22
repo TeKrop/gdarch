@@ -61,24 +61,23 @@ flowchart TB
     game compile3@-.->|"preload (flagged)"| api
 ```
 
-### The internals of a folder
+### A private folder
 
-`app/magik/internal` is for `app/magik` alone. Files elsewhere use what `app/magik` offers, and `app/magik` can change its internals without breaking them.
+`allow = []` keeps the files of `app/magik/internal` to themselves: `glyph.gd` may use `rune.gd`, and `spell.gd`, one folder up, may not. To let `app/magik` use them too, write `allow = ["app/magik"]`.
 
 ```toml
 [[rules.protected-use.protected]]
 paths = ["app/magik/internal"]
-allow = ["app/magik"]
+allow = []
 ```
 
 ```mermaid
 flowchart TB
-    hud["app/hud.gd"]:::script
     spell["app/magik/spell.gd"]:::script
     rune["app/magik/internal/rune.gd"]:::script
-    hud compile1@-->|class-ref| spell
-    spell compile2@-->|class-ref| rune
-    hud compile3@-.->|"class-ref (flagged)"| rune
+    glyph["app/magik/internal/glyph.gd"]:::script
+    glyph compile1@-->|class-ref| rune
+    spell compile2@-.->|"class-ref (flagged)"| rune
 ```
 
 ## How to fix

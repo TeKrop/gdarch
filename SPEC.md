@@ -590,7 +590,7 @@ paths = ["app/shared"]
 
 ### 7.8 Protected files
 
-`protected-use` takes a list of entries. Each has `paths`, the protected files, and `allow`, the files that may depend on them besides the protected files themselves. `allow = []` makes the files private to their own entry.
+`protected-use` takes a list of entries. Each has two required fields: `paths`, the protected files, and `allow`, the files that may depend on them besides the protected files themselves. `allow = []` makes the files private to their own entry.
 
 ```toml
 [[rules.protected-use.protected]]
@@ -602,7 +602,7 @@ paths = ["app/magik/internal"]
 allow = ["app/magik"]
 ```
 
-Config errors: an entry with no `paths`, a `paths` or `allow` entry that matches no project file, and an `allow` entry inside its own entry's `paths`.
+Config errors: an entry with no `paths`, a `paths` or `allow` entry that matches no project file, and an `allow` entry inside its own entry's `paths`, where every file or folder it matches is protected.
 
 ### 7.9 Config warnings
 

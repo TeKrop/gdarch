@@ -83,10 +83,6 @@ Built-in rule IDs: [`allowed-autoloads`](rules/allowed-autoloads.md), [`dependen
 
 A custom preset: the preset it extends, and rule entries keyed by rule ID.
 
-### `Entry`
-
-One `[[rules.protected-use.protected]]` table.
-
 ### `Layer`
 
 One `[[rules.layer-dependency.layers]]` table.
@@ -100,6 +96,10 @@ Values: `recommended`, `strict`.
 ### `PresetName`
 
 A built-in preset, or the name of a custom one.
+
+### `Protected`
+
+One `[[rules.protected-use.protected]]` table.
 
 ### `RuleEntry`
 
