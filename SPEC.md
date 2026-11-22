@@ -97,7 +97,7 @@ Facts:
 The parser is **gdsyntax**, pinned to an exact version. The `script` module is the only code that names gdsyntax. It produces `ScriptFacts`:
 
 - declarations: `class_name`, inner classes, functions (`func`, `static func`), variables (`var`, `@export var`, `static var`), constants, enums, signals, each with line and whether it is public (no leading `_`);
-- references with file and line: the `extends` target, by path or class name (a reference, never a declaration), type hints, `is`, `as`, `.new()`, static calls, constant uses, `preload` and `load` arguments, autoload-looking names, string literals that are complete `res://` or `uid://` paths;
+- references with file and line: the `extends` target, by path or class name (a reference, never a declaration), type hints, `is`, `as`, `.new()`, static calls, constant uses, `preload`, `load`, `ResourceLoader.load` and `ResourceLoader.load_threaded_request` arguments, autoload-looking names, string literals that are complete `res://` or `uid://` paths;
 - node accesses: every `$Path`, `%Name`, `get_node()`, `get_node_or_null()`, `has_node()`, `get_parent()`, `find_child()`, `find_children()`, `get_tree().root` and `/root/` path, with the receiver expression and the path as written;
 - signal connections and emits: `connect()` and `emit()` calls, `emit_signal()`, `connect` with a string first argument, and handler bodies that consist of one `emit`;
 - private member accesses `x._name` with the receiver;
@@ -152,7 +152,7 @@ A **dependency** is one occurrence, with file, line, mechanism and confidence. E
 | `signal-connect` | connecting place → declaring file, and connecting place → handler file | certain in `.tscn`, inferred in code |
 | `node-path` | script → file at the resolved node | inferred |
 
-These make no dependency: a `load()` with a non-literal path, `add_child()`, group calls, method calls on untyped values, non-vertex files, and engine classes and singletons.
+These make no dependency: a `load()` with a non-literal path, `get_tree().change_scene_to_file()`, which would make a false cycle between a menu and the level it opens, `add_child()`, group calls, method calls on untyped values, non-vertex files, and engine classes and singletons.
 
 A relative path resolves the way Godot resolves it. `load()` resolves it against `res://` at run time (`ResourceLoader::_validate_local_path`). `preload()` and `extends "..."` resolve it against the script's own folder at compile time (`GDScriptAnalyzer::reduce_preload` and `resolve_class_inheritance`). A `..` that climbs above the project root resolves to nothing.
 

@@ -245,11 +245,8 @@ fn load_reference(
     call: &ast::CallExpr,
     scopes: &[HashSet<String>],
 ) -> Option<(Mechanism, Target, SyntaxToken)> {
-    let callee = call.callee().and_then(|callee| match callee {
-        ast::Expr::Name(name) => name.name(),
-        _ => None,
-    })?;
-    if callee.text() != "load" || shadowed(scopes, "load") {
+    let (callee, engine_name) = call.callee().and_then(load_callee)?;
+    if shadowed(scopes, engine_name) {
         return None;
     }
     let literal = call.arguments().next().as_ref().and_then(string_literal);
@@ -257,6 +254,26 @@ fn load_reference(
         Some((path, token)) => (Mechanism::Load, Target::Path(path), token),
         None => (Mechanism::Load, Target::Expression, callee),
     })
+}
+
+/// The token naming the function when `callee` is `load`,
+/// `ResourceLoader.load` or `ResourceLoader.load_threaded_request`, with the
+/// engine name that a declared name of the same text would hide.
+fn load_callee(callee: ast::Expr) -> Option<(SyntaxToken, &'static str)> {
+    match callee {
+        ast::Expr::Name(name) => Some((name.name().filter(|n| n.text() == "load")?, "load")),
+        ast::Expr::Attribute(attribute) => {
+            let ast::Expr::Name(base) = attribute.base()? else {
+                return None;
+            };
+            base.name().filter(|b| b.text() == "ResourceLoader")?;
+            let method = attribute
+                .name()
+                .filter(|m| matches!(m.text(), "load" | "load_threaded_request"))?;
+            Some((method, "ResourceLoader"))
+        }
+        _ => None,
+    }
 }
 
 fn shadowed(scopes: &[HashSet<String>], name: &str) -> bool {
@@ -441,6 +458,47 @@ mod tests {
             .map(|r| format!("{:?}", r.target))
             .collect();
         assert_eq!(targets, [r#"Value("A")"#], "only the use outside the enum");
+    }
+
+    fn loads(source: &[u8]) -> Vec<String> {
+        extract("a.gd", source)
+            .references
+            .iter()
+            .filter(|r| r.mechanism == Mechanism::Load)
+            .map(|r| format!("{:?} {}", r.target, r.line))
+            .collect()
+    }
+
+    #[test]
+    fn extract_reads_resource_loader_calls_as_loads() {
+        let source = b"func f():\n\tResourceLoader.load(\"res://a.tscn\")\n\tResourceLoader.load_threaded_request(\"res://b.tscn\")\n";
+        assert_eq!(
+            loads(source),
+            [r#"Path("res://a.tscn") 2"#, r#"Path("res://b.tscn") 3"#]
+        );
+    }
+
+    #[test]
+    fn extract_counts_a_resource_loader_call_on_a_variable_as_unresolved() {
+        let source =
+            b"func f(p):\n\tResourceLoader.load(p)\n\tResourceLoader.load_threaded_request(p)\n";
+        assert_eq!(loads(source), ["Expression 2", "Expression 3"]);
+    }
+
+    #[test]
+    fn extract_skips_a_resource_loader_that_a_script_declares() {
+        let member = b"var ResourceLoader\nfunc f():\n\tResourceLoader.load(\"res://a.tscn\")\n";
+        let local =
+            b"func f(ResourceLoader):\n\tResourceLoader.load_threaded_request(\"res://a.tscn\")\n";
+        assert_eq!(loads(member), Vec::<String>::new());
+        assert_eq!(loads(local), Vec::<String>::new());
+    }
+
+    #[test]
+    fn extract_makes_no_dependency_from_a_scene_change() {
+        // A menu and the level it opens would form a false cycle.
+        let source = b"func f():\n\tget_tree().change_scene_to_file(\"res://level.tscn\")\n";
+        assert_eq!(loads(source), Vec::<String>::new());
     }
 
     #[test]
