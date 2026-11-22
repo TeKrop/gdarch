@@ -153,12 +153,13 @@ macro_rules! declare_rule {
             !<$name as $crate::rules::Builtin>::META.why.is_empty(),
             "a built-in rule says why it exists"
         );
-        const _: () = assert!(
-            !<$name as $crate::rules::Builtin>::META.fix.prose.is_empty()
-                && !<$name as $crate::rules::Builtin>::META.fix.before.is_empty()
-                && !<$name as $crate::rules::Builtin>::META.fix.after.is_empty(),
-            "a built-in rule shows how to fix it"
-        );
+        const _: () = {
+            let fix = &<$name as $crate::rules::Builtin>::META.fix;
+            assert!(
+                !fix.prose.is_empty() && !fix.before.is_empty() && !fix.after.is_empty(),
+                "a built-in rule shows how to fix it"
+            );
+        };
     };
 }
 use declare_rule;
@@ -557,14 +558,32 @@ mod tests {
         violations.filter(|violation| violation.rule == id).count()
     }
 
+    /// Asserts that each of `files` holds the text of its path in the fixture project `dir`.
+    fn assert_quotes(dir: &str, files: &[FixtureFile]) {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures")
+            .join(dir);
+        for file in files {
+            #[expect(
+                clippy::disallowed_methods,
+                reason = "the test reads the quoted fixture"
+            )]
+            let text = std::fs::read_to_string(root.join(file.path));
+            let text = text.unwrap_or_else(|error| panic!("{dir}/{}: {error}", file.path));
+            assert_eq!(file.text, text, "{dir}/{} isn't the quoted file", file.path);
+        }
+    }
+
     #[test]
-    fn each_rule_flags_its_fix_before_and_passes_it_after() {
+    fn each_rule_flags_the_fix_before_and_passes_it_after_as_its_page_quotes() {
         for builtin in builtins() {
-            let id = builtin.meta.id;
+            let (id, fix) = (builtin.meta.id, &builtin.meta.fix);
             let before = format!("{id}-fix/before");
             assert_ne!(violations_of(id, &before), 0, "{before} passes {id}");
+            assert_quotes(&before, fix.before);
             let after = format!("{id}-fix/after");
             assert_eq!(violations_of(id, &after), 0, "{after} fails {id}");
+            assert_quotes(&after, fix.after);
         }
     }
 }
