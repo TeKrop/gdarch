@@ -26,6 +26,8 @@
     /* `gdarch check`, in the palette of its CAUTION and error styles. */
     --check-caution: #9a6700;
     --check-error: #cf222e;
+    /* A code block's background, from the theme's highlight CSS. */
+    --code-block-bg: #f6f7f6;
 }
 
 html.coal, html.navy, html.ayu {
@@ -41,6 +43,11 @@ html.coal, html.navy, html.ayu {
     --help-placeholder: #22d3ee;
     --check-caution: #facc15;
     --check-error: #f87171;
+    --code-block-bg: #1d1f21;
+}
+
+html.ayu {
+    --code-block-bg: #191f26;
 }
 
 /* Domain colors for how-it-works.md. Its diagrams' `dProject` and other
@@ -105,6 +112,13 @@ pre.mermaid .flowchart-link[id^="inheritance"] { stroke: var(--link-inheritance)
 pre.mermaid .flowchart-link[id^="compile"] { stroke: var(--link-compile) !important; }
 pre.mermaid .flowchart-link[id^="runtime"] { stroke: var(--link-runtime) !important; }
 pre.mermaid .flowchart-link[id^="wiring"] { stroke: var(--link-wiring) !important; }
+
+/* Laid out like a highlighted code block, which mdBook pads inside its `<code>`. */
+pre.help {
+    background: var(--code-block-bg);
+    padding: 1rem;
+    overflow-x: auto;
+}
 
 pre.help .heading {
     color: var(--help-heading);
