@@ -188,18 +188,19 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 - IDs are flat. Each rule's family (coupling, boundaries, node access, signals) is metadata.
 - Every built-in cites at least one **source**: a published reference with a title, a URL (Godot docs pinned to `/en/4.7/`), a quoted sentence, a **strength** (`verified` or `loose`) and an optional note such as "no number". teklondike, broquel, agent skills and blog posts like dredyson.com are not sources.
 - `recommended` holds rules with a verified source and few false positives, all at `error`. `strict` is `recommended` plus the rules with loose sources or thresholds nobody published, which it adds at `warn`. There is no "all" preset.
-- Rules that do nothing without user data (`layer-dependency`, `port-only-use`) sit in `recommended` and pass when nothing is declared.
+- Rules that do nothing without user data (`layer-dependency`, `port-only-use`, `protected-use`) sit in `recommended` and pass when nothing is declared.
 - Every rule has an `exclude` setting (see [8.2](#82-per-rule-exclude)) and a `level`.
 
-### 5.2 The 23 rules
+### 5.2 The 24 rules
 
-`recommended` has 9 rules at `error`. `strict` adds 13 at `warn`. `allowed-autoloads` is in no preset.
+`recommended` has 10 rules at `error`. `strict` adds 13 at `warn`. `allowed-autoloads` is in no preset.
 
 | ID | Family | Settings and defaults | Preset |
 |---|---|---|---|
 | `dependency-cycle` | coupling | none | recommended |
 | `layer-dependency` | boundaries | `layers = []` | recommended |
 | `port-only-use` | boundaries | `ports = []` | recommended |
+| `protected-use` | boundaries | `protected = []` | recommended |
 | `missing-resource-path` | boundaries | none | recommended |
 | `upward-node-access` | node access | `max = 0` | recommended |
 | `root-node-access` | node access | none | recommended |
@@ -252,7 +253,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
   ```
 
 - **full:** every folder dependency with its file dependencies (file, line, mechanism).
-- **Sources:** same as `dependency-cycle`.
+- **Sources:** Martin, acyclic dependencies principle; import-linter acyclic siblings contract (verified for packages): "An *acyclic siblings* contract forbids dependency cycles between siblings." gdarch checks siblings at every depth and has none of the contract's `ancestors`, `depth` or `skip_descendants` settings: `exclude` and the baseline do their job.
 - **Baseline:** one entry per inner file pair, the same key as `dependency-cycle`.
 - **Corpus:** with no config, 2 tangles on teklondike `5fd4750`, 2 on material-maker `7d6daae`, 3 on Pixelorama `6e76284`.
 
@@ -278,15 +279,26 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 #### `layer-dependency`
 
-- **Flags** a direct dependency, `signal-connect` included, from a file in one layer to a layer listed before it, unless the source layer names that layer in `also_use`. A file in no layer is unrestricted. Paths through unlayered files aren't followed. The config is in [7.6](#76-layers).
-- **Sources:** import-linter layers and independence contracts (verified); Martin, Dependency Rule (loose).
-- **Docs example:** godot-master's four layers as one example scheme with no published source. `presentation` may use `logic`, `data` and `infrastructure`. `logic` may use `data` and `infrastructure`. `infrastructure` may use `data`. `data` may use nothing.
+- **Flags** a direct dependency, of any mechanism (`autoload` and `signal-connect` included):
+  - from a file in one layer to a layer listed before it, unless the source layer names that layer in `also_use`;
+  - from one layer item of an independent layer to another item of the same layer. There is no exception for this case.
+- A file in no layer is unrestricted. Paths through unlayered files aren't followed. The config is in [7.6](#76-layers).
+- **Message** for an independent layer: `app/ui/hud.gd depends on app/gameplay/score.gd, but the items of layer "features" must not depend on each other`.
+- **Sources:** import-linter layers and independence contracts (verified): "Layers contracts enforce a 'layered architecture', where higher layers may depend on lower layers, but not the other way around." and "Independence contracts check that a set of modules do not depend on each other." An ordinary layer is import-linter's `:` siblings, and an independent layer its `|` siblings. Note: import-linter also checks indirect imports, and gdarch checks direct dependencies only. Martin, Dependency Rule (loose).
+- **Docs example:** godot-master's four layers as one example scheme with no published source. `presentation` may use `logic`, `data` and `infrastructure`. `logic` may use `data` and `infrastructure`. `infrastructure` may use `data`. `data` may use nothing. A second example puts `app/features/*/` in an independent layer above `app/shared`.
 - **Baseline:** key is the target file.
 
 #### `port-only-use`
 
 - **Flags** code that names an adapter of a declared port outside the adapter's own file, except in `X.new()`. Adapters are the subclasses of a port, found through `extends`. Ports are listed by project-relative path in `ports` (see [7.7](#77-ports)).
 - **Source:** Cockburn, Hexagonal architecture, 2005 (verified for the core; allowing `.new()` anywhere is gdarch's choice).
+- **Baseline:** key is the target file.
+
+#### `protected-use`
+
+- **Flags** a direct dependency, of any mechanism, into the protected files of an entry from a file that is neither in that entry's `paths` nor in its `allow`. The protected files of one entry may always depend on each other. When several entries cover a target, the dependency must pass every one. The config is in [7.8](#78-protected-files).
+- A dependency that also breaks `layer-dependency` gives one violation in each rule.
+- **Source:** import-linter protected contract (verified): "Protected contracts prevent modules from being directly imported, except by modules in an allow-list." Files inside `paths` using each other is the contract's `as_packages` default.
 - **Baseline:** key is the target file.
 
 #### `missing-resource-path`
@@ -405,6 +417,9 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 - `call("m")` and `call_deferred("m")`, unknown group names, `_get_configuration_warnings()` presence, the instability metric, and folder versus community mismatch. Some of these can be project rules.
 - Never emitting an engine signal. The `Timer.stop()` docs say to emit `timeout` by hand.
 - `literal-resource-path`. Godot's "Logic preferences" page recommends preloaded constants.
+- import-linter's `forbidden` contract. Layer order says "A must not use B" whenever both fit in one stack, and `[[forbid]]` covers text bans.
+- import-linter's `containers` and `exhaustive` layer options. None of nine checked Godot projects keeps layer subfolders inside feature folders, and the Godot docs group files "as close to scenes as possible". `exhaustive` would also force every file into a layer, which 7.6 rejects.
+- Following indirect dependencies in `layer-dependency`. One unlayered helper that touches a top-layer file would flag every lower-layer file that calls it, with no single line to fix. A team that wants the helper checked puts it in a layer.
 - Single field owner, "only these files call this API" and word bans, which are left to project rules.
 
 ## 6. Project rules
@@ -548,19 +563,53 @@ paths = ["app/log", "app/card", "app/pile", "app/ui", "app/board"]
 - `also_use` names whole layers, never single files.
 - A file in no layer is unrestricted, and paths through unlayered files aren't followed.
 - When two layers' paths match a file, the deepest match wins. Two matches at the same depth are a config error.
-- To order folders inside a tier, give each folder its own layer. Sibling folders under one layer may use each other, and a cycle between them still fails `folder-cycle`.
-- Config errors: a layer name that isn't kebab-case or isn't unique, a layer with no `paths`, a path that matches no project file, and an `also_use` entry naming an unknown layer, the layer itself, or a layer listed after it.
+- A layer is ordinary by default: its files may depend on each other, and a cycle between its folders still fails `folder-cycle`. To order folders inside a tier, give each folder its own layer.
+- `independent = true` makes the layer's items independent: no layer item may depend on another item of the same layer. Items may still depend on the layers listed after them. A single independent layer gives independence with no order.
+- Layer items of an independent layer:
+  - each `paths` entry is one item, named by the entry in messages;
+  - an entry whose last segment is a glob gives one item per match. `app/features/*/` gives one item per folder, following the gitignore rule for a trailing slash, and loose files next to those folders stay out of the layer. `app/features/*` also makes each loose file an item.
+- No exception exists between the items of one layer. Known debt goes in the baseline or in per-rule `exclude`.
+
+```toml
+[[rules.layer-dependency.layers]]
+name = "features"
+paths = ["app/features/*/"]
+independent = true
+
+[[rules.layer-dependency.layers]]
+name = "shared"
+paths = ["app/shared"]
+```
+
+- Config errors: a layer name that isn't kebab-case or isn't unique, a layer with no `paths`, a path that matches no project file, an `also_use` entry naming an unknown layer, the layer itself, or a layer listed after it, and an independent layer whose entries give fewer than two items.
 
 ### 7.7 Ports
 
 `[rules.port-only-use] ports = [...]` lists port scripts by project-relative path, such as `"app/storage/storage.gd"`. A path that matches no file, or a file that isn't `.gd`, is a config error.
 
-### 7.8 Config warnings
+### 7.8 Protected files
 
-Config warnings print on stderr like parse warnings. They aren't violations, they don't change the exit code, they never go into the baseline, and in `json` they go in the `warnings` list. The first five below always show, even with a focus. Unused allows and unused per-rule `exclude` entries follow the focus (see [11](#11-command-line-interface)).
+`protected-use` takes a list of entries. Each has `paths`, the protected files, and `allow`, the files that may depend on them besides the protected files themselves. `allow = []` makes the files private to their own entry.
+
+```toml
+[[rules.protected-use.protected]]
+paths = ["addons/fmod"]
+allow = ["app/audio"]
+
+[[rules.protected-use.protected]]
+paths = ["app/magik/internal"]
+allow = ["app/magik"]
+```
+
+Config errors: an entry with no `paths`, a `paths` or `allow` entry that matches no project file, and an `allow` entry inside its own entry's `paths`.
+
+### 7.9 Config warnings
+
+Config warnings print on stderr like parse warnings. They aren't violations, they don't change the exit code, they never go into the baseline, and in `json` they go in the `warnings` list. The first six below always show, even with a focus. Unused allows and unused per-rule `exclude` entries follow the focus (see [11](#11-command-line-interface)).
 
 - a setting on a rule that resolves to `off`;
 - an `also_use` entry that no dependency uses in this run;
+- a `protected-use` `allow` entry that no dependency into its protected files uses in this run;
 - a port that no script extends;
 - a top-level `exclude` entry that removes nothing;
 - a project rule's `exclude` entry that removes nothing;
@@ -1081,7 +1130,7 @@ No aliases, no `watch` and no `new-rule` scaffold.
 
 - **Runner.** `cargo insta test --unreferenced reject` runs unit tests, integration tests and doctests, and fails when a `.snap` file belongs to no test.
 - **Script rules** are tested by their doc-comment examples. A test pulls each `gdscript` block out of `DOCS` and expects at least one violation of that rule for a flagged block and none for a clean one.
-- **Fixture rules.** A rule whose check needs more than one file has `tests/fixtures/<rule-id>/` with a `project.godot`, a `gdarch.toml` that enables only that rule, and the files. An integration test runs `gdarch::check` on each fixture and snapshots the `concise` output. These rules are `dependency-cycle`, `folder-cycle`, `layer-dependency`, `fan-in`, `fan-out`, `port-only-use`, `local-bus-signal`, `node-path-leaves-scene`, `scene-inheritance-depth`, `editable-children`, `signal-bubbling`, `allowed-autoloads` and `missing-resource-path`.
+- **Fixture rules.** A rule whose check needs more than one file has `tests/fixtures/<rule-id>/` with a `project.godot`, a `gdarch.toml` that enables only that rule, and the files. An integration test runs `gdarch::check` on each fixture and snapshots the `concise` output. These rules are `dependency-cycle`, `folder-cycle`, `layer-dependency`, `fan-in`, `fan-out`, `port-only-use`, `protected-use`, `local-bus-signal`, `node-path-leaves-scene`, `scene-inheritance-depth`, `editable-children`, `signal-bubbling`, `allowed-autoloads` and `missing-resource-path`.
 - **Facts.** Extraction of `discover`, `script`, `scene` and `project` is snapshot-tested on a fixture.
 - **Formats.** Each output format has its own snapshot tests, and `json` is checked against `output-v1.json`.
 - **Baseline.** Snapshot tests on a fixture cover a grown count, a swap, a stale entry and a lowered threshold value.
@@ -1231,7 +1280,7 @@ The day v1 ships:
 
 Places where the tickets left a gap or disagreed, and the reading this spec takes.
 
-- **23 rules, not 22.** [Rules for the gaps in the teklondike audit](https://github.com/TeKrop/gdarch/issues/17) counted "18 to 22, strict adds 12" without `folder-cycle`, which [Folder-level dependency cycles](https://github.com/TeKrop/gdarch/issues/16) had added. Every amendment together gives 9 in `recommended`, 13 more in `strict`, and `allowed-autoloads`.
+- **24 rules, not 22.** [Rules for the gaps in the teklondike audit](https://github.com/TeKrop/gdarch/issues/17) counted "18 to 22, strict adds 12" without `folder-cycle`, which [Folder-level dependency cycles](https://github.com/TeKrop/gdarch/issues/16) had added. [Which import-linter contracts gdarch offers](https://github.com/TeKrop/gdarch/issues/109) added `protected-use`. Every amendment together gives 10 in `recommended`, 13 more in `strict`, and `allowed-autoloads`.
 - **The `std::fs` ban** was handed to [Speed targets and a cache-ready pipeline](https://github.com/TeKrop/gdarch/issues/27) after it closed, and nobody decided it. The user decided it while this spec was written: ban, with `discover`, `config` and `baseline` exempt (12.7, 13.4).
 - **Threshold key names.** Config uses `max` for every single-threshold rule, following the `fan-out = { max = 12 }` example and the "named after the threshold" rule in [Config format and preset selection](https://github.com/TeKrop/gdarch/issues/7).
 - **Cycle baseline entries.** "Keyed by rule ID, from-file and to-file" maps to the entry shape as `path` = from-file and `key` = to-file.
@@ -1293,3 +1342,4 @@ Places where the tickets left a gap or disagreed, and the reading this spec take
 | [The command-line interface](https://github.com/TeKrop/gdarch/issues/38) | commands, focus |
 | [Folder cycles as tangles](https://github.com/TeKrop/gdarch/issues/39) | folder tangles |
 | [What folder-cycle compares by default](https://github.com/TeKrop/gdarch/issues/40) | siblings at every depth |
+| [Which import-linter contracts gdarch offers](https://github.com/TeKrop/gdarch/issues/109) | independent layers, `protected-use` |

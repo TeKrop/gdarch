@@ -73,8 +73,16 @@ The link from the project file that declares a signal to the project file that h
 One `$`, `get_node()` or `%Name` lookup in a script.
 
 **Layer**
-A named group of project files, declared by the user as one entry in an ordered stack. Its files may depend on files in the same layer, in the layers below it, and in any layer above it that it names as an exception. A file in no layer is unrestricted.
+A named group of project files, declared by the user as one entry in an ordered stack. Its files may depend on files in the layers below it, and in any layer above it that it names as an exception. In an ordinary layer they may also depend on each other. An independent layer splits into layer items, which must not depend on each other. A file in no layer is unrestricted.
 _Avoid_: tag, module, package
+
+**Layer item**
+One part of an independent layer: a folder or file the layer lists, or each folder or file that a listed pattern matches. A layer item must not depend on another item of the same layer.
+_Avoid_: module, member, sibling
+
+**Protected files**
+Project files that only the files allowed to use them, and the protected files themselves, may depend on.
+_Avoid_: private module, internal files
 
 **Folder group**
 One of the parts of a folder that are compared with each other: a subfolder together with every project file below it, or the project files sitting directly in the folder. Every folder, the project root included, splits into folder groups this way. External files are in no folder group.
