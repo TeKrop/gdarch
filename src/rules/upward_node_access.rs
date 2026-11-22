@@ -162,8 +162,10 @@ fn is_own_parent(access: &NodeAccess) -> bool {
     access.kind == NodeAccessKind::GetParent && receiver.is_none_or(is_self_or_viewport)
 }
 
-/// Whether the receiver `receiver` is `self` or a `get_viewport()` call.
+/// Whether the receiver `receiver` is `self` or a `get_viewport()` call,
+/// whatever spaces it has between its tokens.
 fn is_self_or_viewport(receiver: &str) -> bool {
+    let receiver: String = receiver.split_whitespace().collect();
     receiver == "self" || receiver == "get_viewport()" || receiver.ends_with(".get_viewport()")
 }
 
@@ -172,4 +174,23 @@ fn climbed(access: &NodeAccess) -> usize {
     access.path.as_deref().map_or(0, |path| {
         path.split('/').filter(|segment| *segment == "..").count()
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn get_parent_on_the_viewport_is_flagged_whatever_its_spaces() {
+        let source = "func f():\n\tget_viewport( ).get_parent()\n\towner.get_parent()\n";
+        let facts = crate::script::extract("a.gd", source.as_bytes());
+        let project = Project {
+            node_accesses: [("a.gd".to_string(), facts.node_accesses)].into(),
+            ..Project::default()
+        };
+        let mut out = Vec::new();
+        UpwardNodeAccess { max: 0 }.check(&project, &mut out);
+        let keys: Vec<&str> = out.iter().map(|v| v.key[0].1.as_str()).collect();
+        assert_eq!(keys, ["get_viewport( ).get_parent()"]);
+    }
 }

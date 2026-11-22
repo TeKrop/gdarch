@@ -300,55 +300,74 @@ fn string_literal(expr: &ast::Expr) -> Option<(String, SyntaxToken)> {
 /// The node lookup `node` is: a `$` or `%` path, a lookup call such as
 /// `get_node()`, or `get_tree().root`.
 fn node_access(tree: &SyntaxTree, node: &SyntaxNode) -> Option<NodeAccess> {
-    let (kind, receiver, path) = if let Some(get) = ast::GetNodeExpr::cast(node.clone()) {
+    let lookup = if let Some(get) = ast::GetNodeExpr::cast(node.clone()) {
         let kind = if get.is_unique() {
             NodeAccessKind::Unique
         } else {
             NodeAccessKind::Dollar
         };
-        (kind, None, written_path(&get))
+        Lookup {
+            kind,
+            receiver: None,
+            path: written_path(&get),
+        }
     } else if let Some(call) = ast::CallExpr::cast(node.clone()) {
         call_access(&call)?
     } else {
         let attribute = ast::AttributeExpr::cast(node.clone())?;
         let base = attribute.base().filter(is_get_tree_call)?;
         attribute.name().filter(|name| name.text() == "root")?;
-        (
-            NodeAccessKind::TreeRoot,
-            Some(collapsed(base.syntax())),
-            None,
-        )
+        Lookup {
+            kind: NodeAccessKind::TreeRoot,
+            receiver: Some(collapsed(base.syntax())),
+            path: None,
+        }
     };
     let mut first = node
         .descendants_with_tokens()
         .filter_map(NodeOrToken::into_token);
     let first = first.find(|token| !token.kind().is_trivia())?;
     Some(NodeAccess {
-        kind,
-        receiver,
-        path,
+        kind: lookup.kind,
+        receiver: lookup.receiver,
+        path: lookup.path,
         text: collapsed(node),
         line: line(tree, &first),
     })
 }
 
-/// The kind, receiver and literal path of a call that looks a node up.
-fn call_access(call: &ast::CallExpr) -> Option<(NodeAccessKind, Option<String>, Option<String>)> {
+/// What a node lookup is, before its text and line: the fields of
+/// [`NodeAccess`] that differ by the kind of expression.
+struct Lookup {
+    kind: NodeAccessKind,
+    receiver: Option<String>,
+    path: Option<String>,
+}
+
+/// The lookup a call makes, if it looks a node up.
+fn call_access(call: &ast::CallExpr) -> Option<Lookup> {
     let (name, receiver) = match call.callee()? {
         ast::Expr::Name(name) => (name.name()?, None),
         ast::Expr::Attribute(attribute) => (attribute.name()?, Some(attribute.base()?)),
         _ => return None,
     };
     if name.text() == "get_root" && receiver.as_ref().is_some_and(is_get_tree_call) {
-        let receiver = receiver.map(|base| collapsed(base.syntax()));
-        return Some((NodeAccessKind::TreeRoot, receiver, None));
+        return Some(Lookup {
+            kind: NodeAccessKind::TreeRoot,
+            receiver: receiver.map(|base| collapsed(base.syntax())),
+            path: None,
+        });
     }
     let kind = NodeAccessKind::of_method(name.text())?;
     let mut path = None;
     if kind.takes_path() {
         path = call.arguments().next().as_ref().and_then(path_literal);
     }
-    Some((kind, receiver.map(|base| collapsed(base.syntax())), path))
+    Some(Lookup {
+        kind,
+        receiver: receiver.map(|base| collapsed(base.syntax())),
+        path,
+    })
 }
 
 /// Whether `expr` is a `get_tree()` call, on `self` or on another node.
