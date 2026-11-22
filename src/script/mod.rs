@@ -261,12 +261,17 @@ fn load_reference(
 /// declaration would shadow (`load` or `ResourceLoader`).
 fn load_callee(callee: ast::Expr) -> Option<(SyntaxToken, &'static str)> {
     match callee {
-        ast::Expr::Name(name) => Some((name.name().filter(|n| n.text() == "load")?, "load")),
+        ast::Expr::Name(name) => name
+            .name()
+            .filter(|n| n.text() == "load")
+            .map(|n| (n, "load")),
         ast::Expr::Attribute(attribute) => {
-            let ast::Expr::Name(base) = attribute.base()? else {
+            let Some(ast::Expr::Name(base)) = attribute.base() else {
                 return None;
             };
-            base.name().filter(|b| b.text() == "ResourceLoader")?;
+            if base.name().is_none_or(|b| b.text() != "ResourceLoader") {
+                return None;
+            }
             let method = attribute
                 .name()
                 .filter(|m| matches!(m.text(), "load" | "load_threaded_request"))?;
