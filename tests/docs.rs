@@ -207,13 +207,15 @@ fn the_title_page_sample_matches_a_fixture_run() {
         .expect("introduction.md has a console block");
     let (sample, _) = sample.split_once("```").unwrap();
     let (command, shown) = sample.split_once('\n').unwrap();
-    let args: Vec<&str> = command.split_whitespace().skip(1).collect();
+    let args = command
+        .strip_prefix("gdarch ")
+        .unwrap_or_else(|| panic!("the sample runs {command:?}, not gdarch"));
     let mut cmd = Command::new(get_cargo_bin("gdarch"));
     for var in ["NO_COLOR", "CLICOLOR", "CLICOLOR_FORCE", "TERM"] {
         cmd.env_remove(var);
     }
     let output = cmd
-        .args(&args)
+        .args(args.split_whitespace())
         .current_dir(root.join("tests/fixtures/dependency-cycle"))
         .output()
         .unwrap();
