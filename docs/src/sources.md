@@ -64,7 +64,7 @@ Verified. Cited by [`port-only-use`](rules/port-only-use.md).
 
 > THE DEPENDENCY STRUCTURE BETWEEN PACKAGES MUST BE A DIRECTED ACYCLIC GRAPH (DAG). THAT IS, THERE MUST BE NO CYCLES IN THE DEPENDENCY STRUCTURE.
 
-Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md).
+Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md), [`folder-cycle`](rules/folder-cycle.md).
 
 ## Robert C. Martin, OO Design Quality Metrics: An Analysis of Dependencies
 
@@ -88,7 +88,7 @@ Loose. Cited by [`layer-dependency`](rules/layer-dependency.md).
 
 > An acyclic siblings contract forbids dependency cycles between siblings.
 
-Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md).
+Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md), [`folder-cycle`](rules/folder-cycle.md).
 
 ## import-linter, Independence contract
 

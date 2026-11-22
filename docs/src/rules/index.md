@@ -8,6 +8,7 @@ Every built-in rule, with its family, the presets it's in and its level with no 
 | [`dependency-cycle`](dependency-cycle.md) | coupling | `recommended` (error), `strict` (error) | error |
 | [`fan-in`](fan-in.md) | coupling | `strict` (warn) | off |
 | [`fan-out`](fan-out.md) | coupling | `strict` (warn) | off |
+| [`folder-cycle`](folder-cycle.md) | coupling | `recommended` (error), `strict` (error) | error |
 | [`layer-dependency`](layer-dependency.md) | boundaries | `recommended` (error), `strict` (error) | error |
 | [`port-only-use`](port-only-use.md) | boundaries | `recommended` (error), `strict` (error) | error |
 | [`protected-use`](protected-use.md) | boundaries | `recommended` (error), `strict` (error) | error |

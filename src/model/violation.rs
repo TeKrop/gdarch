@@ -36,6 +36,16 @@ impl Level {
     }
 }
 
+/// What a tangle's members are.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum MemberKind {
+    #[default]
+    File,
+    /// A folder group of `folder-cycle` (SPEC.md §5.3), named by its folder,
+    /// or `.` for the root's own files.
+    FolderGroup,
+}
+
 /// One place where a rule's check fails.
 #[derive(Debug, Default)]
 pub(crate) struct Violation {
@@ -54,8 +64,11 @@ pub(crate) struct Violation {
     /// baseline stores it (SPEC.md §9.3). `concise` prints only the first
     /// related entries of a violation with a value, since they can run to hundreds.
     pub(crate) value: Option<usize>,
-    /// A tangle's member files, sorted. Empty for any other violation.
+    /// A tangle's members, sorted: files, or folder groups for `folder-cycle`.
+    /// Empty for any other violation.
     pub(crate) members: Vec<String>,
+    /// What `members` holds, which picks how the text formats show the tangle.
+    pub(crate) member_kind: MemberKind,
     /// Other places the violation points to. For a tangle, every dependency
     /// inside it, sorted.
     pub(crate) related: Vec<Related>,

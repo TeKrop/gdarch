@@ -1,18 +1,22 @@
 //! `concise`: one line per violation, its related lines indented below. A
-//! tangle shows one shortest cycle through `path` and counts the rest. A
-//! threshold violation shows its first few related lines and counts the rest.
+//! tangle shows one shortest cycle through `path` and counts the rest, by
+//! file or by folder group. A threshold violation shows its first few
+//! related lines and counts the rest.
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt;
 
 use super::note;
 use super::style::{self, DIM, PATH, paint};
-use crate::model::{Related, Violation};
+use crate::model::{MemberKind, Related, Violation, is_inside};
 
 pub(super) fn write(out: &mut impl fmt::Write, violations: &[Violation]) -> fmt::Result {
     for violation in violations {
         header(out, violation)?;
         if !violation.members.is_empty() {
-            tangle(out, violation)?;
+            match violation.member_kind {
+                MemberKind::File => tangle(out, violation)?,
+                MemberKind::FolderGroup => folder_tangle(out, violation)?,
+            }
             continue;
         }
         if violation.value.is_some() {
@@ -68,20 +72,112 @@ fn tangle(out: &mut impl fmt::Write, violation: &Violation) -> fmt::Result {
             related_line(out, related)?;
         }
     }
-    let hops = cycle.len().saturating_sub(1);
-    let more_pairs = pairs.len().saturating_sub(hops);
-    if more_pairs == 0 {
+    more_line(out, violation, pairs.len(), cycle.len())
+}
+
+/// Each hop of one shortest folder cycle with its count of file pairs, then
+/// a line counting the folder dependencies and groups the cycle leaves out.
+fn folder_tangle(out: &mut impl fmt::Write, violation: &Violation) -> fmt::Result {
+    let folder_dependencies = folder_dependencies(violation);
+    let pairs: BTreeSet<(&str, &str)> = folder_dependencies.keys().copied().collect();
+    let cycle = shortest_cycle(&violation.path, &pairs);
+    for hop in cycle.windows(2) {
+        let related = folder_dependencies.get(&(hop[0], hop[1]));
+        folder_dependency_line(out, hop[0], hop[1], related.map_or(&[], Vec::as_slice))?;
+    }
+    more_line(out, violation, pairs.len(), cycle.len())
+}
+
+/// The line counting what the shown cycle of `cycle_len` members, its
+/// start counted twice, leaves out of a tangle with `dependencies`. Nothing
+/// when the cycle shows every dependency.
+fn more_line(
+    out: &mut impl fmt::Write,
+    violation: &Violation,
+    dependencies: usize,
+    cycle_len: usize,
+) -> fmt::Result {
+    let hops = cycle_len.saturating_sub(1);
+    let more_dependencies = dependencies.saturating_sub(hops);
+    if more_dependencies == 0 {
         return Ok(());
     }
-    let files = match violation.members.len().saturating_sub(hops) {
-        0 => "the same files".to_string(),
-        n => format!("{n} more {}", plural(n, "file", "files")),
+    let (dependency, member) = match violation.member_kind {
+        MemberKind::File => (["dependency", "dependencies"], ["file", "files"]),
+        MemberKind::FolderGroup => (
+            ["folder dependency", "folder dependencies"],
+            ["folder group", "folder groups"],
+        ),
+    };
+    let members = match violation.members.len().saturating_sub(hops) {
+        0 => format!("the same {}", member[1]),
+        n => format!("{n} more {}", plural(n, member[0], member[1])),
     };
     let more = format!(
-        "... {more_pairs} more {} between {files}, see --format full",
-        plural(more_pairs, "dependency", "dependencies")
+        "... {more_dependencies} more {} between {members}, see --format full",
+        plural(more_dependencies, dependency[0], dependency[1])
     );
     writeln!(out, "    {}", paint(DIM, more))
+}
+
+/// The related dependencies of a `folder-cycle` violation, by the ordered
+/// pair of its folder groups they run between.
+pub(super) fn folder_dependencies(violation: &Violation) -> BTreeMap<(&str, &str), Vec<&Related>> {
+    let mut by_folder_groups: BTreeMap<(&str, &str), Vec<&Related>> = BTreeMap::new();
+    for related in &violation.related {
+        let Some(to) = related.to.as_deref() else {
+            continue;
+        };
+        let folder_groups = (
+            folder_group_of(&violation.members, &related.path),
+            folder_group_of(&violation.members, to),
+        );
+        by_folder_groups
+            .entry(folder_groups)
+            .or_default()
+            .push(related);
+    }
+    by_folder_groups
+}
+
+/// The deepest of the folder groups `members` that holds `file`. The root's
+/// own files, `.`, hold only files no other group does.
+fn folder_group_of<'v>(members: &'v [String], file: &str) -> &'v str {
+    let holding = members
+        .iter()
+        .filter(|member| member.as_str() == "." || is_inside(file, member));
+    let deepest = holding.max_by_key(|member| {
+        if member.as_str() == "." {
+            0
+        } else {
+            member.len()
+        }
+    });
+    deepest.map_or("", String::as_str)
+}
+
+/// `    from -> to (N file pairs)`, the arrow and the count dimmed.
+pub(super) fn folder_dependency_line(
+    out: &mut impl fmt::Write,
+    from: &str,
+    to: &str,
+    related: &[&Related],
+) -> fmt::Result {
+    let pairs: BTreeSet<(&str, Option<&str>)> = related
+        .iter()
+        .map(|related| (related.path.as_str(), related.to.as_deref()))
+        .collect();
+    let count = format!(
+        "({} {})",
+        pairs.len(),
+        plural(pairs.len(), "file pair", "file pairs")
+    );
+    writeln!(
+        out,
+        "    {from} {} {to} {}",
+        paint(DIM, "->"),
+        paint(DIM, count)
+    )
 }
 
 /// The most related lines `concise` prints for a threshold violation, such
@@ -192,6 +288,42 @@ mod tests {
         );
         let all = concise(&threshold_violation(&["a.gd", "b.gd", "c.gd"]));
         assert!(!all.contains("more"), "{all}");
+    }
+
+    #[test]
+    fn a_folder_tangle_counts_file_pairs_per_hop_and_the_folder_dependencies_left_out() {
+        let dependency = |from: &str, to: &str| Related {
+            path: from.to_string(),
+            line: 1,
+            to: Some(to.to_string()),
+            note: "preload".to_string(),
+        };
+        let violation = Violation {
+            rule: "folder-cycle",
+            path: ".".to_string(),
+            message: "depends".to_string(),
+            members: vec![".".into(), "game".into(), "ui".into()],
+            member_kind: MemberKind::FolderGroup,
+            related: vec![
+                dependency("main.gd", "game/a.gd"),
+                dependency("game/a.gd", "ui/a.gd"),
+                dependency("game/b.gd", "ui/a.gd"),
+                dependency("ui/a.gd", "main.gd"),
+                dependency("ui/b.gd", "game/a.gd"),
+            ],
+            ..Violation::default()
+        };
+        let text = concise(&violation);
+        let lines: Vec<&str> = text.lines().skip(1).collect();
+        assert_eq!(
+            lines,
+            [
+                "    . -> game (1 file pair)",
+                "    game -> ui (2 file pairs)",
+                "    ui -> . (1 file pair)",
+                "    ... 1 more folder dependency between the same folder groups, see --format full",
+            ]
+        );
     }
 
     #[test]

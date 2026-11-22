@@ -71,3 +71,11 @@ fn protected_use() {
         insta::assert_snapshot!(concise("protected-use"));
     });
 }
+
+#[test]
+fn folder_cycle() {
+    insta::with_settings!({ filters => vec![common::TIME] }, {
+        insta::assert_snapshot!(concise("folder-cycle"));
+        insta::assert_snapshot!("folder_cycle_full", full("folder-cycle"));
+    });
+}

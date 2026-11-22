@@ -131,6 +131,23 @@
             }
           ]
         },
+        "folder-cycle": {
+          "description": "Flags each tangle of folder groups: two or more groups in the same folder that all reach each other through dependencies, even when no file pair forms a cycle. Cut or move dependencies until the groups depend one way.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "layer-dependency": {
           "description": "Flags a dependency that goes against the layers in `layers`. The list runs from the top layer to the bottom one. A file may depend on files in its own layer and in any layer listed after it. A dependency on a layer listed before it is flagged.",
           "anyOf": [

@@ -193,11 +193,12 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 
 ### 5.2 The 24 rules
 
-`recommended` has 10 rules at `error`. `strict` adds 13 at `warn`. `allowed-autoloads` is in no preset.
+`recommended` has 11 rules at `error`. `strict` adds 12 at `warn`. `allowed-autoloads` is in no preset.
 
 | ID | Family | Settings and defaults | Preset |
 |---|---|---|---|
 | `dependency-cycle` | coupling | none | recommended |
+| `folder-cycle` | coupling | none | recommended |
 | `layer-dependency` | boundaries | `layers = []` | recommended |
 | `port-only-use` | boundaries | `ports = []`, `wiring = []` | recommended |
 | `protected-use` | boundaries | `protected = []` | recommended |
@@ -209,7 +210,6 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 | `signal-by-name` | signals | none | recommended |
 | `fan-out` | coupling | `max = 10`, `exempt = []` | strict |
 | `fan-in` | coupling | `max = 8` | strict |
-| `folder-cycle` | coupling | none | strict |
 | `script-inheritance-depth` | coupling | `max = 3` | strict |
 | `scene-inheritance-depth` | coupling | `max = 1` | strict |
 | `static-var` | coupling | `allow = []` | strict |
@@ -1288,7 +1288,7 @@ The day v1 ships:
 
 Places where the tickets left a gap or disagreed, and the reading this spec takes.
 
-- **24 rules, not 22.** [Rules for the gaps in the teklondike audit](https://github.com/TeKrop/gdarch/issues/17) counted "18 to 22, strict adds 12" without `folder-cycle`, which [Folder-level dependency cycles](https://github.com/TeKrop/gdarch/issues/16) had added. [Which import-linter contracts gdarch offers](https://github.com/TeKrop/gdarch/issues/109) added `protected-use`. Every amendment together gives 10 in `recommended`, 13 more in `strict`, and `allowed-autoloads`.
+- **24 rules, not 22.** [Rules for the gaps in the teklondike audit](https://github.com/TeKrop/gdarch/issues/17) counted "18 to 22, strict adds 12" without `folder-cycle`, which [Folder-level dependency cycles](https://github.com/TeKrop/gdarch/issues/16) had added. [Which import-linter contracts gdarch offers](https://github.com/TeKrop/gdarch/issues/109) added `protected-use`. Every amendment together gives 11 in `recommended`, 12 more in `strict`, and `allowed-autoloads`. `folder-cycle` moved from `strict` to `recommended` because its sources are verified, as `dependency-cycle`'s are.
 - **The `std::fs` ban** was handed to [Speed targets and a cache-ready pipeline](https://github.com/TeKrop/gdarch/issues/27) after it closed, and nobody decided it. The user decided it while this spec was written: ban, with `discover`, `config` and `baseline` exempt (12.7, 13.4).
 - **Threshold key names.** Config uses `max` for every single-threshold rule, following the `fan-out = { max = 12 }` example and the "named after the threshold" rule in [Config format and preset selection](https://github.com/TeKrop/gdarch/issues/7).
 - **Cycle baseline entries.** "Keyed by rule ID, from-file and to-file" maps to the entry shape as `path` = from-file and `key` = to-file.

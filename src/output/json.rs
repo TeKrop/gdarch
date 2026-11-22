@@ -62,7 +62,8 @@ struct JsonViolation<'a> {
     /// The baseline entries the violation needs.
     keys: Vec<Key<'a>>,
     baselined: bool,
-    /// A tangle's member files, sorted. Left out for any other violation.
+    /// A tangle's member files or folder groups, sorted. Left out for any
+    /// other violation.
     #[serde(default, skip_serializing_if = "<[_]>::is_empty")]
     members: &'a [String],
     related: Vec<JsonRelated<'a>>,

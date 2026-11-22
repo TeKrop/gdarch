@@ -13,4 +13,4 @@ pub(crate) use facts::{
     ScriptValue, SourceFile, SubResource, Target, UidFile,
 };
 pub use violation::Summary;
-pub(crate) use violation::{Level, Related, Violation, is_inside};
+pub(crate) use violation::{Level, MemberKind, Related, Violation, is_inside};

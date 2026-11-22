@@ -6,36 +6,46 @@ use crate::model::Dependency;
 /// Tarjan's algorithm over the files: each set of two or more files that all
 /// reach each other, sorted.
 pub(super) fn tangles(files: &[String], dependencies: &[Dependency]) -> Vec<Vec<String>> {
-    let index: BTreeMap<&str, usize> = files
+    let known: BTreeSet<&str> = files.iter().map(String::as_str).collect();
+    let edges = dependencies
         .iter()
-        .enumerate()
-        .map(|(i, f)| (f.as_str(), i))
-        .collect();
-    let mut successors = vec![BTreeSet::new(); files.len()];
-    for dependency in dependencies {
-        if let (Some(&from), Some(&to)) = (
-            index.get(dependency.from.as_str()),
-            index.get(dependency.to.as_str()),
-        ) {
-            successors[from].insert(to);
-        }
-    }
-    let successors: Vec<Vec<usize>> = successors
-        .into_iter()
-        .map(|s| s.into_iter().collect())
-        .collect();
-    let mut tangles: Vec<Vec<String>> = components(&successors)
-        .into_iter()
-        .filter(|component| component.len() > 1)
-        .map(|component| {
-            let mut members: Vec<String> =
-                component.into_iter().map(|i| files[i].clone()).collect();
-            members.sort();
-            members
-        })
-        .collect();
-    tangles.sort();
+        .map(|d| (d.from.as_str(), d.to.as_str()))
+        .filter(|(from, to)| known.contains(from) && known.contains(to));
+    let tangles = strongly_connected(edges).into_iter();
     tangles
+        .map(|members| members.into_iter().map(String::from).collect())
+        .collect()
+}
+
+/// Tarjan's algorithm over the graph `edges`: each set of two or more nodes
+/// that all reach each other, sorted, and the sets sorted by first node.
+pub(crate) fn strongly_connected<'n>(
+    edges: impl IntoIterator<Item = (&'n str, &'n str)>,
+) -> Vec<Vec<&'n str>> {
+    let mut successors: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    for (from, to) in edges {
+        successors.entry(from).or_default().insert(to);
+        successors.entry(to).or_default();
+    }
+    let names: Vec<&str> = successors.keys().copied().collect();
+    let index: BTreeMap<&str, usize> = (0..)
+        .zip(names.iter().copied())
+        .map(|(i, n)| (n, i))
+        .collect();
+    let successors: Vec<Vec<usize>> = successors
+        .values()
+        .map(|tos| tos.iter().map(|to| index[to]).collect())
+        .collect();
+    let components = components(&successors).into_iter();
+    let mut found: Vec<Vec<&str>> = components
+        .filter(|component| component.len() > 1)
+        .map(|component| component.into_iter().map(|i| names[i]).collect())
+        .collect();
+    for members in &mut found {
+        members.sort_unstable();
+    }
+    found.sort();
+    found
 }
 
 /// The strongly connected components of a graph given as successor lists.
