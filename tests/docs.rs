@@ -1,8 +1,9 @@
-//! Renders the CLI reference from the binary's help and checks that each
-//! violation's `docs_url` names a committed rule page.
+//! Renders the CLI reference from the binary's help, checks that each
+//! violation's `docs_url` names a committed rule page, and checks the title
+//! page's sample output against a fixture run.
 #![expect(
     clippy::disallowed_methods,
-    reason = "the drift test reads and writes the committed CLI reference"
+    reason = "the drift tests read the committed docs pages and write the CLI reference"
 )]
 
 use std::fmt::Write;
@@ -170,4 +171,60 @@ fn each_docs_url_names_a_committed_rule_page() {
         let file = root.join("docs/src").join(format!("{page}.md"));
         assert!(file.exists(), "{url} has no page at {}", file.display());
     }
+}
+
+/// `output` with the run time on its `Checked` line replaced by `[TIME]`,
+/// since it changes from run to run.
+fn without_time(output: &str) -> String {
+    let mut masked = String::new();
+    for line in output.lines() {
+        match line.split_once(" in ") {
+            Some((head, tail)) if line.starts_with("Checked ") => {
+                let rest = tail.split_once('s').map_or("", |(_, rest)| rest);
+                let _ = writeln!(masked, "{head} in [TIME]{rest}");
+            }
+            _ => {
+                let _ = writeln!(masked, "{line}");
+            }
+        }
+    }
+    masked
+}
+
+#[test]
+fn without_time_masks_only_the_run_time() {
+    assert_eq!(
+        without_time("a.gd: in 2s\nChecked 2 files (2 gd) in 0.12s, 1 unresolved\n"),
+        "a.gd: in 2s\nChecked 2 files (2 gd) in [TIME], 1 unresolved\n"
+    );
+}
+
+#[test]
+fn the_title_page_sample_matches_a_fixture_run() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let page = std::fs::read_to_string(root.join("docs/src/introduction.md")).unwrap();
+    let (_, sample) = page
+        .split_once("```console\n$ ")
+        .expect("introduction.md has a console block");
+    let (sample, _) = sample.split_once("```").unwrap();
+    let (command, shown) = sample.split_once('\n').unwrap();
+    let args = command
+        .strip_prefix("gdarch ")
+        .unwrap_or_else(|| panic!("the sample runs {command:?}, not gdarch"));
+    let mut cmd = Command::new(get_cargo_bin("gdarch"));
+    for var in ["NO_COLOR", "CLICOLOR", "CLICOLOR_FORCE", "TERM"] {
+        cmd.env_remove(var);
+    }
+    let output = cmd
+        .args(args.split_whitespace())
+        .current_dir(root.join("tests/fixtures/dependency-cycle"))
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(
+        without_time(shown),
+        without_time(&stdout),
+        "update the sample in docs/src/introduction.md"
+    );
 }
