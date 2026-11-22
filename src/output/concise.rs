@@ -291,6 +291,42 @@ mod tests {
     }
 
     #[test]
+    fn a_folder_tangle_counts_file_pairs_per_hop_and_the_folder_dependencies_left_out() {
+        let dependency = |from: &str, to: &str| Related {
+            path: from.to_string(),
+            line: 1,
+            to: Some(to.to_string()),
+            note: "preload".to_string(),
+        };
+        let violation = Violation {
+            rule: "folder-cycle",
+            path: ".".to_string(),
+            message: "depends".to_string(),
+            members: vec![".".into(), "game".into(), "ui".into()],
+            member_kind: MemberKind::FolderGroup,
+            related: vec![
+                dependency("main.gd", "game/a.gd"),
+                dependency("game/a.gd", "ui/a.gd"),
+                dependency("game/b.gd", "ui/a.gd"),
+                dependency("ui/a.gd", "main.gd"),
+                dependency("ui/b.gd", "game/a.gd"),
+            ],
+            ..Violation::default()
+        };
+        let text = concise(&violation);
+        let lines: Vec<&str> = text.lines().skip(1).collect();
+        assert_eq!(
+            lines,
+            [
+                "    . -> game (1 file pair)",
+                "    game -> ui (2 file pairs)",
+                "    ui -> . (1 file pair)",
+                "    ... 1 more folder dependency between the same folder groups, see --format full",
+            ]
+        );
+    }
+
+    #[test]
     fn shortest_cycle_takes_the_shortest_then_the_first_in_sort_order() {
         let pairs = BTreeSet::from([
             ("a", "b"),
