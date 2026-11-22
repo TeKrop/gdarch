@@ -12,6 +12,7 @@ events.gd: error[dependency-cycle] 2 files depend on each other through 2 depend
 
 Checked 21 files (18 gd, 3 tscn) in 0.00s, 1 unresolved
 Found 1 error
+Read a rule with gdarch rule <id>: dependency-cycle
 ```
 
 Naming `hud.gd` makes gdarch report only the violations that touch it, so this one sits on `events.gd`, the first file of the tangle. The check still reads the whole project.
@@ -28,7 +29,7 @@ cargo install --git https://github.com/TeKrop/gdarch
 
 1. Run `gdarch check` in the folder that holds `project.godot`, or in any folder below it.
 2. Read a violation. Its first line gives the file, the level, the rule ID in brackets and a message. The indented lines below it are the dependencies involved, each with the file and line it comes from.
-3. Open the rule's page to see why the rule exists and how to fix the violation. `gdarch rule dependency-cycle` prints it in the terminal, and [Rules](rules/index.md) lists every page on this site.
+3. Open the rule's page to see why the rule exists and how to fix the violation. The last line of the output names the rules it reported. `gdarch rule dependency-cycle` prints that rule's page in the terminal, and [Rules](rules/index.md) lists every page on this site.
 
 ## User guide
 

@@ -6,3 +6,4 @@ project.godot:12:1: error[allowed-autoloads] autoload `Sound` isn't in `allow`
 
 Checked 2 files (2 gd) in [TIME]
 Found 1 error
+Read a rule with gdarch rule <id>: allowed-autoloads

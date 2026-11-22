@@ -742,6 +742,12 @@ Found 3 errors and 1 warning (40 baselined)
 - The time is wall-clock, from the start of `check` to the end of reporting. Under 1 second it has two decimals (`0.12s`), above it one (`3.4s`). A time that would round to `1.00s` prints `1.0s`.
 - The `Found` line lists only the nonzero counts, in the singular at 1: `Found 1 warning`. With no errors and no warnings shown it reads `All checks passed`. `(N baselined)` follows either one when N is above 0.
 
+When they show a violation, `concise` and `full` add a third line that names each rule they reported, sorted and once each, so the reader can open its page (`docs_url` in `json` and `github`):
+
+```
+Read a rule with gdarch rule <id>: dependency-cycle, fan-in
+```
+
 Text formats hide baselined violations. Color follows anstream's defaults: on for a terminal that supports it, off when piped, when `NO_COLOR` is set or when `TERM=dumb`. Without color the text keeps the same spacing. `json` and `github` never use color.
 
 Spacing: `concise` puts no blank line between violations, and `full` puts one between them. One blank line goes before the summary. There is no spinner or progress bar.
@@ -761,6 +767,7 @@ The palette uses only the 16 basic ANSI colors, bold and dim. `src/output/style.
 | The error count and word on the `Found` line | bold bright red |
 | The warning count and word on the `Found` line | bold bright yellow |
 | `(N baselined)` | dim |
+| The `Read a rule` line | dim |
 
 `full` keeps annotate-snippets' layout and its other styles. Its level words and rule IDs take the styles above, and its gutter and `-->` arrow are cyan. On stderr, warnings start with `warning:` in bold bright yellow and errors with `error:` in bold bright red. A command that writes a file prints a status line that starts with its verb in bold green: `Wrote gdarch.toml`.
 
