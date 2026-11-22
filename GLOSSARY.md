@@ -73,7 +73,7 @@ The link from the project file that declares a signal to the project file that h
 One `$`, `get_node()` or `%Name` lookup in a script.
 
 **Layer**
-A named group of project files, declared by the user as one entry in an ordered stack. Its files may depend on files in the layers below it, and in any layer above it that it names as an exception. In an ordinary layer they may also depend on each other. An independent layer splits into layer items, which must not depend on each other. A file in no layer is unrestricted.
+A named group of project files, declared by the user as one entry in an ordered stack. Its files may depend on files in the layers below it, never on a layer above it. In an ordinary layer they may also depend on each other. An independent layer splits into layer items, which must not depend on each other. A file in no layer is unrestricted.
 _Avoid_: tag, module, package
 
 **Layer item**

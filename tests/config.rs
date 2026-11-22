@@ -111,7 +111,7 @@ fn config_mistakes_are_errors_with_a_position() {
 }
 
 #[test]
-fn boundary_rules_warn_on_an_unused_also_use_entry_and_an_unextended_port() {
+fn port_only_use_warns_on_a_port_no_script_extends() {
     let report = report(&check_with("boundary-warnings").unwrap());
     let root = fixture("config").display().to_string();
     insta::with_settings!({ filters => vec![TIME] }, {

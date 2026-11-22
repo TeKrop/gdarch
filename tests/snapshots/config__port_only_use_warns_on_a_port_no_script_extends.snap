@@ -2,8 +2,7 @@
 source: tests/config.rs
 expression: "report.replace(&root, \"[CONFIG]\")"
 ---
-warning: [CONFIG]/boundary-warnings.toml:2:9: layer-dependency: layer `log` names `game` in `also_use`, but no dependency uses it
-warning: [CONFIG]/boundary-warnings.toml:11:1: port-only-use: no script extends the port `log.gd`
+warning: [CONFIG]/boundary-warnings.toml:2:1: port-only-use: no script extends the port `log.gd`
 a.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies
     a.gd:2 -> b.gd (class-ref)
     b.gd:2 -> a.gd (extends)

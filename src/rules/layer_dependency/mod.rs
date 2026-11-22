@@ -10,10 +10,7 @@ use crate::model::{Dependency, Level, Project, Violation};
 
 mod examples;
 
-use examples::{
-    ALSO_USE, ALSO_USE_DIAGRAM, DEEPEST, DEEPEST_DIAGRAM, INDEPENDENT, INDEPENDENT_DIAGRAM, STACK,
-    STACK_DIAGRAM,
-};
+use examples::{DEEPEST, DEEPEST_DIAGRAM, INDEPENDENT, INDEPENDENT_DIAGRAM, STACK, STACK_DIAGRAM};
 
 /// The fixture's three layers, top to bottom. A link's id starts with its
 /// mechanism group, which `docs/gdarch.css` colors. The flagged link goes up.
@@ -21,7 +18,7 @@ const DIAGRAM: &str = r#"flowchart TB
     subgraph board["Layer board"]
         hud["board/hud.gd"]:::script
     end
-    subgraph model["Layer model, also_use board"]
+    subgraph model["Layer model"]
         rules["model/rules.gd"]:::script
     end
     subgraph base["Layer base"]
@@ -36,8 +33,7 @@ declare_rule! {
     /// Flags a dependency that goes against the layers in `layers`. The list
     /// runs from the top layer to the bottom one. A file may depend on files
     /// in its own layer and in any layer listed after it. A dependency on a
-    /// layer listed before it is flagged, unless the file's layer names that
-    /// layer in `also_use`.
+    /// layer listed before it is flagged.
     ///
     /// Each layer is a `name` and the `paths` of its files. When the paths of
     /// two layers match a file, the deepest match wins, so `app/ui/debug`
@@ -68,8 +64,7 @@ declare_rule! {
             doc: "The layers from top to bottom, each a `[[rules.layer-dependency.layers]]` \
                   table with the fields below. A path that matches no project file, two \
                   layers matching a file at the same depth, and an independent layer with \
-                  fewer than two items are config errors. An `also_use` entry that no \
-                  dependency uses gives a config warning.",
+                  fewer than two items are config errors.",
             fields: &[
                 Field {
                     name: "name",
@@ -83,13 +78,6 @@ declare_rule! {
                           They are anchored at the project root, so `ui` matches the \
                           folder `ui` and never `app/ui`. Each entry is one item of an \
                           independent layer.",
-                },
-                Field {
-                    name: "also_use",
-                    default: Some("[]"),
-                    doc: "Names of layers listed before this one that its files may \
-                          depend on anyway. Naming the layer itself or a layer after it \
-                          is a config error.",
                 },
                 Field {
                     name: "independent",
@@ -106,15 +94,6 @@ declare_rule! {
                         `gameplay` may use `data`, and `data` may use neither.",
                 config: STACK,
                 diagram: STACK_DIAGRAM,
-            },
-            Example {
-                title: "A lower layer that uses an upper one",
-                prose: "`gameplay` names `ui` in `also_use`, so `gameplay/level.gd` may \
-                        open `ui/pause_menu.gd`. `data` has no such entry, so its \
-                        dependency on `ui` is still flagged. Remove the entry once the \
-                        code moves.",
-                config: ALSO_USE,
-                diagram: ALSO_USE_DIAGRAM,
             },
             Example {
                 title: "Features that don't know each other",
@@ -144,8 +123,9 @@ declare_rule! {
               the same direction in his clean architecture.",
         diagram: Some(DIAGRAM),
         fix: Fix {
-            prose: "Move the code the lower layer needs down into it, or let the upper \
-                     layer pass it in. A [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) \
+            prose: "When the upper layer never uses the lower one, swap their order. \
+                     Otherwise move the code the lower layer needs down into it, or let \
+                     the upper layer pass it in, which is dependency injection. A [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) \
                      lets a lower file announce an event without naming the file that \
                      handles it.\n\n\
                      Below, `base/card.gd` in the bottom layer types a variable with \
@@ -211,9 +191,6 @@ struct Layer {
     /// Project-relative globs of the layer's files.
     #[cfg_attr(test, schemars(with = "Vec<String>"))]
     paths: Vec<Glob>,
-    /// Layers listed before this one that its files may use.
-    #[serde(default)]
-    also_use: Vec<String>,
     /// Whether the layer's items may not depend on each other.
     #[serde(default)]
     independent: bool,
@@ -230,7 +207,7 @@ fn layers<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<Layer>, D::E
     Ok(layers)
 }
 
-/// The mistake in `layer`, whose name, paths and `also_use` need no project
+/// The mistake in `layer`, whose name and paths need no project
 /// files to check, given the layers listed `above` it.
 fn layer_error(above: &[Layer], layer: &Layer) -> Option<String> {
     let name = &layer.name;
@@ -240,16 +217,10 @@ fn layer_error(above: &[Layer], layer: &Layer) -> Option<String> {
     if above.iter().any(|other| other.name == *name) {
         return Some(format!("two layers are named `{name}`"));
     }
-    if layer.paths.is_empty() {
-        return Some(format!("layer `{name}` has no paths"));
-    }
-    let not_above = layer
-        .also_use
-        .iter()
-        .find(|used| !above.iter().any(|other| other.name == **used))?;
-    Some(format!(
-        "layer `{name}` names `{not_above}` in `also_use`, which is no layer listed before it"
-    ))
+    layer
+        .paths
+        .is_empty()
+        .then(|| format!("layer `{name}` has no paths"))
 }
 
 /// Where a file sits: the index of its layer, and its item there.
@@ -260,7 +231,7 @@ struct Place<'l> {
     item: &'l str,
 }
 
-/// A dependency the layers forbid, or one that `also_use` allows.
+/// A dependency the layers forbid.
 enum Crossing {
     /// From the layer `from` up to the layer `to`.
     Up { from: usize, to: usize },
@@ -278,35 +249,11 @@ fn place_in<'l>(layer: usize, entry: &'l Glob, prefix: &'l str) -> Place<'l> {
     Place { layer, item }
 }
 
-impl Crossing {
-    /// The layers a dependency up goes from and to.
-    const fn up(&self) -> Option<(usize, usize)> {
-        match *self {
-            Self::Up { from, to } => Some((from, to)),
-            Self::Items { .. } => None,
-        }
-    }
-}
-
 /// How many items of the layer `layer` hold a file in `places`.
 fn item_count(places: &BTreeMap<&str, Place<'_>>, layer: usize) -> usize {
     let items = places.values().filter(|place| place.layer == layer);
     let items: BTreeSet<&str> = items.map(|place| place.item).collect();
     items.len()
-}
-
-/// Each `also_use` entry: the index of its layer, the index of the layer
-/// it names, and the name.
-fn also_use_entries(layers: &[Layer]) -> Vec<(usize, usize, &str)> {
-    let mut entries = Vec::new();
-    for (from, layer) in layers.iter().enumerate() {
-        let named = layer.also_use.iter().filter_map(|name| {
-            let to = layers.iter().position(|other| other.name == *name);
-            Some((from, to?, name.as_str()))
-        });
-        entries.extend(named);
-    }
-    entries
 }
 
 /// Whether the last segment of `glob` is a glob, as in `app/features/*/`.
@@ -424,27 +371,21 @@ impl LayerDependency {
             .then_some(Crossing::Items { layer: from.layer })
     }
 
-    /// Whether the layer `from` names the layer `to` in `also_use`.
-    fn also_uses(&self, from: usize, to: usize) -> bool {
-        self.layers[from].also_use.contains(&self.layers[to].name)
-    }
-
-    /// The violation message for `d`, or `None` when `also_use` allows it.
-    fn message(&self, d: &Dependency, crossing: &Crossing) -> Option<String> {
+    /// The violation message for `d`.
+    fn message(&self, d: &Dependency, crossing: &Crossing) -> String {
         let (from, to) = (&d.from, &d.to);
         match *crossing {
             Crossing::Up {
                 from: low,
                 to: high,
-            } if !self.also_uses(low, high) => Some(format!(
+            } => format!(
                 "{from} depends on {to}, but layer \"{}\" must not depend on layer \"{}\" above it",
                 self.layers[low].name, self.layers[high].name
-            )),
-            Crossing::Up { .. } => None,
-            Crossing::Items { layer } => Some(format!(
+            ),
+            Crossing::Items { layer } => format!(
                 "{from} depends on {to}, but the items of layer \"{}\" must not depend on each other",
                 self.layers[layer].name
-            )),
+            ),
         }
     }
 }
@@ -460,31 +401,18 @@ impl Rule for LayerDependency {
             return;
         };
         let crossings = self.crossings(project, &places);
-        let flagged = crossings.filter_map(|(d, crossing)| Some((d, self.message(d, &crossing)?)));
-        out.extend(flagged.map(|(d, message)| Violation {
+        out.extend(crossings.map(|(d, crossing)| Violation {
             rule: Self::META.id,
             path: d.from.clone(),
             line: Some(d.line),
-            message,
+            message: self.message(d, &crossing),
             key: vec![(d.from.clone(), d.to.clone())],
             ..Violation::default()
         }));
     }
 
     fn review(&self, project: &Project) -> Result<Vec<String>, String> {
-        let places = self.places(project)?;
-        let crossings = self.crossings(project, &places);
-        let used: BTreeSet<(usize, usize)> = crossings
-            .filter_map(|(_, crossing)| crossing.up())
-            .collect();
-        let entries = also_use_entries(&self.layers).into_iter();
-        let unused = entries.filter(|&(from, to, _)| !used.contains(&(from, to)));
-        Ok(unused
-            .map(|(from, _, name)| {
-                let layer = &self.layers[from].name;
-                format!("layer `{layer}` names `{name}` in `also_use`, but no dependency uses it")
-            })
-            .collect())
+        self.places(project).map(|_| Vec::new())
     }
 }
 
@@ -504,7 +432,7 @@ mod tests {
     }
 
     /// Layer lists with a mistake that needs no files, and a part of the error.
-    const MISTAKES: [(&str, &str); 6] = [
+    const MISTAKES: [(&str, &str); 4] = [
         (
             r#"[[layers]]
 name = "Top"
@@ -530,24 +458,7 @@ paths = []"#,
             r#"[[layers]]
 name = "a"
 paths = ["a"]
-also_use = ["a"]"#,
-            "no layer listed before it",
-        ),
-        (
-            r#"[[layers]]
-name = "a"
-paths = ["a"]
-also_use = ["b"]
-[[layers]]
-name = "b"
-paths = ["b"]"#,
-            "no layer listed before it",
-        ),
-        (
-            r#"[[layers]]
-name = "a"
-paths = ["a"]
-also-use = ["b"]"#,
+also_use = ["b"]"#,
             "unknown field",
         ),
     ];

@@ -42,6 +42,22 @@ Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md).
 
 Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md).
 
+## Mark Seemann, Composition Root
+
+<https://blog.ploeh.dk/2011/07/28/CompositionRoot/>
+
+> A Composition Root is a (preferably) unique location in an application where modules are composed together.
+
+Loose. Cited by [`port-only-use`](rules/port-only-use.md).
+
+## Martin Fowler, Inversion of Control Containers and the Dependency Injection pattern
+
+<https://martinfowler.com/articles/injection.html>
+
+> The names I'm using for them are Constructor Injection, Setter Injection, and Interface Injection.
+
+Verified. Cited by [`port-only-use`](rules/port-only-use.md).
+
 ## Robert C. Martin, Granularity, the Acyclic Dependencies Principle
 
 <https://web.archive.org/web/20151130032005/http://www.objectmentor.com/resources/articles/granularity.pdf>

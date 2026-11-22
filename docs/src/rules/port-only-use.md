@@ -118,7 +118,9 @@ flowchart TB
 
 Type the variable, parameter or return value with the port's `class_name`, and create the adapter in a `wiring` script or set it in a scene. The [GDScript reference](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_basics.html#inheritance) shows how a script extends another, and how a value of the child class fits a variable typed with the parent.
 
-Below, `game.gd` creates a `FileStorage` and types its `storage` variable with it. After the fix, `game.gd` types it with the port `Storage`, and `main.gd`, listed in `wiring`, creates the adapter.
+This is dependency injection: `game.gd` gets its storage from outside instead of creating it. Pass the adapter to `_init()` (constructor injection) or set a variable after `new()` (setter injection).
+
+Below, `game.gd` creates a `FileStorage` and types its `storage` variable with it. After the fix, `game.gd` types it with the port `Storage`, and `main.gd`, listed in `wiring`, creates the adapter and sets it.
 
 ### ❌ Before
 
@@ -175,7 +177,7 @@ func _ready() -> void:
 
 ## Why
 
-Godot lets any script name any `class_name`, so nothing stops game code from reaching past a port to the adapter behind it. Cockburn's hexagonal architecture keeps the application ignorant of what sits behind each port, so an adapter can change without the application changing. In GDScript a port is a base script and an adapter extends it, so gdarch finds adapters through `extends`. Some place has to choose the adapter: in Godot that is a scene, an autoload or a script that creates it, and gdarch's `wiring` setting names those scripts.
+Godot lets any script name any `class_name`, so nothing stops game code from reaching past a port to the adapter behind it. Cockburn's hexagonal architecture keeps the application ignorant of what sits behind each port, so an adapter can change without the application changing. In GDScript a port is a base script and an adapter extends it, so gdarch finds adapters through `extends`. Handing a script the adapter it uses, instead of letting it create one, is Fowler's dependency injection. Some place has to choose the adapter, which Seemann calls the composition root: in Godot that is a scene, an autoload or a script that creates it, and gdarch's `wiring` setting names those scripts.
 
 ## Settings
 
@@ -204,3 +206,11 @@ One entry keyed by the adapter's path, at the file that names it.
 - Verified: [Alistair Cockburn, Hexagonal architecture](https://alistair.cockburn.us/hexagonal-architecture/). Verified for ports and adapters. The `wiring` setting is gdarch's choice.
 
   > The application is blissfully ignorant of the nature of the input device.
+
+- Verified: [Martin Fowler, Inversion of Control Containers and the Dependency Injection pattern](https://martinfowler.com/articles/injection.html). About Java containers. GDScript has no interfaces, so a port is a base script.
+
+  > The names I'm using for them are Constructor Injection, Setter Injection, and Interface Injection.
+
+- Loose: [Mark Seemann, Composition Root](https://blog.ploeh.dk/2011/07/28/CompositionRoot/). About .NET applications, which have one root. `wiring` may list several scripts, and scenes also choose adapters.
+
+  > A Composition Root is a (preferably) unique location in an application where modules are composed together.

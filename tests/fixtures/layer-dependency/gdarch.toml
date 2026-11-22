@@ -12,7 +12,6 @@ paths = ["board"]
 [[rules.layer-dependency.layers]]
 name = "model"
 paths = ["model"]
-also_use = ["board"]
 
 [[rules.layer-dependency.layers]]
 name = "features"
