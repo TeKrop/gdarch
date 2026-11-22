@@ -94,7 +94,7 @@ fn rule_page(builtin: &Registered) -> String {
 }
 
 /// `docs`, a `///` comment copied line by line, without the space after each `///`.
-fn prose(docs: &str) -> String {
+pub(crate) fn prose(docs: &str) -> String {
     let mut prose = String::new();
     for line in docs.lines() {
         prose.push_str(line.strip_prefix(' ').unwrap_or(line));
@@ -233,7 +233,7 @@ mod tests {
         let list = rule_docs(None).unwrap();
         assert!(list.starts_with("rule "), "{list}");
         assert!(
-            list.contains("dependency-cycle   coupling    recommended, strict  error"),
+            list.contains("dependency-cycle    coupling     recommended, strict  error"),
             "{list}"
         );
         let page = rule_docs(Some("dependency-cycle")).unwrap();

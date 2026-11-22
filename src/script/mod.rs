@@ -4,11 +4,12 @@ use std::collections::HashSet;
 
 use gdsyntax::ast::{self, AstNode, Member};
 use gdsyntax::kind::SyntaxKind;
-use gdsyntax::rowan::WalkEvent;
+use gdsyntax::rowan::{NodeOrToken, WalkEvent};
 use gdsyntax::{SyntaxNode, SyntaxToken, SyntaxTree};
 
 use crate::model::{
-    Declaration, DeclarationKind, Mechanism, ParseError, Reference, ScriptFacts, Target,
+    Declaration, DeclarationKind, Mechanism, NodeAccess, NodeAccessKind, ParseError, Reference,
+    ScriptFacts, Target,
 };
 
 /// Facts about the script at project-relative `path`.
@@ -18,6 +19,7 @@ pub(crate) fn extract(path: &str, bytes: &[u8]) -> ScriptFacts {
         path: path.to_string(),
         declarations: Vec::new(),
         references: Vec::new(),
+        node_accesses: Vec::new(),
         parse_error: tree.errors().into_iter().next().map(|error| ParseError {
             line: error.start.line,
             column: error.start.column,
@@ -32,6 +34,8 @@ pub(crate) fn extract(path: &str, bytes: &[u8]) -> ScriptFacts {
     }
     declarations(&tree, file.members(), None, &mut facts.declarations);
     references(&tree, &mut facts.references);
+    let nodes = tree.root().descendants();
+    facts.node_accesses = nodes.filter_map(|node| node_access(&tree, &node)).collect();
     facts
 }
 
@@ -293,6 +297,90 @@ fn string_literal(expr: &ast::Expr) -> Option<(String, SyntaxToken)> {
     Some((gdsyntax::literal::string_value(token.text())?, token))
 }
 
+/// The node lookup `node` is: a `$` or `%` path, a lookup call such as
+/// `get_node()`, or `get_tree().root`.
+fn node_access(tree: &SyntaxTree, node: &SyntaxNode) -> Option<NodeAccess> {
+    let (kind, receiver, path) = if let Some(get) = ast::GetNodeExpr::cast(node.clone()) {
+        let kind = if get.is_unique() {
+            NodeAccessKind::Unique
+        } else {
+            NodeAccessKind::Dollar
+        };
+        (kind, None, get.path())
+    } else if let Some(call) = ast::CallExpr::cast(node.clone()) {
+        call_access(&call)?
+    } else {
+        let attribute = ast::AttributeExpr::cast(node.clone())?;
+        let base = attribute.base().filter(is_get_tree_call)?;
+        attribute.name().filter(|name| name.text() == "root")?;
+        (
+            NodeAccessKind::TreeRoot,
+            Some(collapsed(base.syntax())),
+            None,
+        )
+    };
+    let mut first = node
+        .descendants_with_tokens()
+        .filter_map(NodeOrToken::into_token);
+    let first = first.find(|token| !token.kind().is_trivia())?;
+    Some(NodeAccess {
+        kind,
+        receiver,
+        path,
+        text: collapsed(node),
+        line: line(tree, &first),
+    })
+}
+
+/// The kind, receiver and literal path of a call that looks a node up.
+fn call_access(call: &ast::CallExpr) -> Option<(NodeAccessKind, Option<String>, Option<String>)> {
+    let (name, receiver) = match call.callee()? {
+        ast::Expr::Name(name) => (name.name()?, None),
+        ast::Expr::Attribute(attribute) => (attribute.name()?, Some(attribute.base()?)),
+        _ => return None,
+    };
+    if name.text() == "get_root" && receiver.as_ref().is_some_and(is_get_tree_call) {
+        let receiver = receiver.map(|base| collapsed(base.syntax()));
+        return Some((NodeAccessKind::TreeRoot, receiver, None));
+    }
+    let kind = NodeAccessKind::of_method(name.text())?;
+    let path = kind
+        .takes_path()
+        .then(|| call.arguments().next().as_ref().and_then(path_literal))
+        .flatten();
+    Some((kind, receiver.map(|base| collapsed(base.syntax())), path))
+}
+
+/// Whether `expr` is a `get_tree()` call, on `self` or on another node.
+fn is_get_tree_call(expr: &ast::Expr) -> bool {
+    let ast::Expr::Call(call) = expr else {
+        return false;
+    };
+    let name = match call.callee() {
+        Some(ast::Expr::Name(name)) => name.name(),
+        Some(ast::Expr::Attribute(attribute)) => attribute.name(),
+        _ => None,
+    };
+    name.is_some_and(|name| name.text() == "get_tree")
+}
+
+/// The value of a string or `^"..."` node path literal.
+fn path_literal(expr: &ast::Expr) -> Option<String> {
+    let ast::Expr::Literal(literal) = expr else {
+        return None;
+    };
+    let token = literal
+        .token()
+        .filter(|t| matches!(t.kind(), SyntaxKind::STRING | SyntaxKind::NODE_PATH))?;
+    gdsyntax::literal::string_value(token.text())
+}
+
+/// The text of `node` with each run of whitespace as one space.
+fn collapsed(node: &SyntaxNode) -> String {
+    let text = node.text().to_string();
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 fn is_scope(node: &SyntaxNode) -> bool {
     use SyntaxKind::{CLASS_BODY, ENUM, FUNC, GETTER, LAMBDA, SETTER, SOURCE_FILE};
     matches!(
@@ -511,6 +599,59 @@ mod tests {
             .map(|r| format!("{:?} {:?}", r.mechanism, r.target))
             .collect();
         assert_eq!(paths, Vec::<String>::new());
+    }
+
+    fn accesses(source: &str) -> Vec<String> {
+        let facts = extract("a.gd", source.as_bytes());
+        let accesses = facts.node_accesses.iter();
+        accesses
+            .map(|a| {
+                format!(
+                    "{} {:?} {:?} {:?} {}",
+                    a.line, a.kind, a.receiver, a.path, a.text
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn extract_records_each_node_lookup_with_its_receiver_and_path() {
+        let source = "func f(path):\n\t$A/B\n\t%Hud.get_node(\"Label\")\n\tget_parent().get_parent()\n\tself.get_node_or_null(  \"../X\" )\n\thas_node(path)\n\tfind_child(\"x\")\n\towner.find_children(\"*\")\n\tget_tree().root\n\tget_tree().get_root()\n\t$\"../Y\"\n\t$%A/%B\n\tget_node(^\"C\")\n";
+        assert_eq!(
+            accesses(source),
+            [
+                r#"2 Dollar None Some("A/B") $A/B"#,
+                r#"3 GetNode Some("%Hud") Some("Label") %Hud.get_node("Label")"#,
+                r#"3 Unique None Some("Hud") %Hud"#,
+                r#"4 GetParent Some("get_parent()") None get_parent().get_parent()"#,
+                "4 GetParent None None get_parent()",
+                r#"5 GetNodeOrNull Some("self") Some("../X") self.get_node_or_null( "../X" )"#,
+                "6 HasNode None None has_node(path)",
+                r#"7 FindChild None None find_child("x")"#,
+                r#"8 FindChildren Some("owner") None owner.find_children("*")"#,
+                r#"9 TreeRoot Some("get_tree()") None get_tree().root"#,
+                r#"10 TreeRoot Some("get_tree()") None get_tree().get_root()"#,
+                r#"11 Dollar None Some("../Y") $"../Y""#,
+                r#"12 Unique None Some("A/B") $%A/%B"#,
+                r#"13 GetNode None Some("C") get_node(^"C")"#,
+            ]
+        );
+    }
+
+    #[test]
+    fn extract_records_no_lookup_for_a_node_path_string_or_owner() {
+        let source =
+            "func f():\n\t$Child.target_path = \"..\"\n\towner.hide()\n\tvar p := ^\"../A\"\n";
+        assert_eq!(accesses(source), [r#"2 Dollar None Some("Child") $Child"#]);
+    }
+
+    #[test]
+    fn extract_collapses_whitespace_in_a_lookup_over_several_lines() {
+        let source = "func f():\n\tget_node(\n\t\t\"A\"\n\t)\n";
+        assert_eq!(
+            accesses(source),
+            [r#"2 GetNode None Some("A") get_node( "A" )"#]
+        );
     }
 
     #[test]

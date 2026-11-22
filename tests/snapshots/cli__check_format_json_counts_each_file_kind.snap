@@ -135,7 +135,7 @@ exit_code: 1
     },
     {
       "path": "player.gd",
-      "line": 31,
+      "line": 33,
       "mechanism": "class-ref",
       "target": "Item"
     }

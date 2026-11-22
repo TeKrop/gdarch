@@ -1,0 +1,141 @@
+# `upward-node-access`
+
+Flags a script that reaches up the scene tree: a `get_parent()` call
+on the node itself or on `get_viewport()`, and a node path that
+climbs more than `max` levels with `..`. A sibling path such as
+`$"../Hud"` climbs one level, so siblings count too.
+
+`owner` passes, because the scene root sets it. A parent that writes
+`".."` into a child's property, as in `$Arrow.target_path = ".."`,
+looks no node up and passes too.
+
+```gdscript
+# Flagged
+extends Area2D
+
+func _on_body_entered(_body: Node2D) -> void:
+    get_parent().add_score(1)
+```
+
+```gdscript
+# Flagged
+extends Area2D
+
+func _on_body_entered(_body: Node2D) -> void:
+    $"../Hud".show_message("Coin!")
+```
+
+```gdscript
+# Passes
+extends Area2D
+
+signal collected(points: int)
+
+func _ready() -> void:
+    owner.get_node("Hud").show()
+    $Arrow.target_path = ".."
+
+func _on_body_entered(_body: Node2D) -> void:
+    collected.emit(1)
+```
+
+## How to fix
+
+Emit a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) and let the parent connect it, so the child calls nothing above it.
+
+Below, `coin.gd` adds to the score through its parent. After the fix, the coin emits `collected`, and `level.gd` connects it to `add_score`.
+
+### ❌ Before
+
+`coin.gd`:
+
+```gdscript
+extends Area2D
+
+
+func _on_body_entered(_body: Node2D) -> void:
+	get_parent().add_score(1)
+	queue_free()
+```
+
+`level.gd`:
+
+```gdscript
+extends Node2D
+
+var score := 0
+
+
+func add_score(points: int) -> void:
+	score += points
+```
+
+### ✅ After
+
+`coin.gd`:
+
+```gdscript
+extends Area2D
+
+signal collected(points: int)
+
+
+func _on_body_entered(_body: Node2D) -> void:
+	collected.emit(1)
+	queue_free()
+```
+
+`level.gd`:
+
+```gdscript
+extends Node2D
+
+var score := 0
+
+
+func _ready() -> void:
+	$Coin.collected.connect(add_score)
+
+
+func add_score(points: int) -> void:
+	score += points
+```
+
+## Why
+
+Godot lets any node call `get_parent()` or climb the tree with `..`, and a wrong path fails only when the line runs. A node that reaches up works only under the parent it expects, so moving it breaks the scene. KidsCanCode and the Godot docs both name `get_parent()` as the sign of this problem, and both point to signals. gdarch sets `max` to 0, because a path to a sibling climbs too.
+
+## Settings
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `max` | `0` | How many levels a node path may climb with `..`. |
+
+## Presets
+
+Family: node access. Added in gdarch 0.1.0.
+
+| Preset | Level |
+|---|---|
+| [`recommended`](../presets.md#recommended) | error |
+| [`strict`](../presets.md#strict) | error |
+
+With no config, the rule's level is `error`.
+
+## Baseline
+
+One entry per lookup, keyed by the call as written with whitespace collapsed.
+
+## Sources
+
+- Verified: [KidsCanCode, Node communication (the right way)](https://kidscancode.org/godot_recipes/4.x/basics/node_communication/index.html)
+
+  > If you're using `get_parent()` or `get_node("..")`, then you're probably headed for trouble.
+
+- Verified: [Godot 4.7 docs, Instancing with signals](https://docs.godotengine.org/en/4.7/tutorials/scripting/instancing_with_signals.html)
+
+  > Referring directly to a node's parent means that you can't easily move that node to another location in the scene tree.
+
+- Loose: [abmarnie, Game Project Architecture and Organization Advice for Godot 4.0+](https://github.com/abmarnie/godot-architecture-organization-advice)
+
+  > The controller script attached to the root node should only directly reference their children (or descendants); otherwise dependencies need to be externally injected

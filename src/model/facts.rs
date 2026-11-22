@@ -47,6 +47,7 @@ pub(crate) struct ScriptFacts {
     pub(crate) path: String,
     pub(crate) declarations: Vec<Declaration>,
     pub(crate) references: Vec<Reference>,
+    pub(crate) node_accesses: Vec<NodeAccess>,
     /// The first error gdsyntax found. The facts above are what it recovered.
     pub(crate) parse_error: Option<ParseError>,
 }
@@ -164,6 +165,66 @@ impl Mechanism {
             Self::Instances => "instances",
             Self::ResourceRef => "resource-ref",
         }
+    }
+}
+
+/// A node lookup in a script, as the script writes it (SPEC.md §3.1).
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct NodeAccess {
+    pub(crate) kind: NodeAccessKind,
+    /// The expression the lookup is called on, whitespace collapsed:
+    /// `$Hud` in `$Hud.get_node("Label")`. `None` when `self` is implied.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) receiver: Option<String>,
+    /// The node path as Godot reads it: `A/B` for `$A/B`, `$"A/B"`, `%A/B`
+    /// and `get_node("A/B")`. `None` for a lookup without a literal path,
+    /// and for every kind that takes no path.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) path: Option<String>,
+    /// The whole lookup as written, receiver included, whitespace collapsed.
+    pub(crate) text: String,
+    pub(crate) line: usize,
+}
+
+/// How a script looks a node up.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum NodeAccessKind {
+    /// `$Path` or `$"Path"`.
+    Dollar,
+    /// `%Name`, a scene unique node.
+    Unique,
+    GetNode,
+    GetNodeOrNull,
+    HasNode,
+    GetParent,
+    FindChild,
+    FindChildren,
+    /// `get_tree().root` or `get_tree().get_root()`.
+    TreeRoot,
+}
+
+impl NodeAccessKind {
+    /// The kind of a call to the method `name`, if it looks a node up.
+    pub(crate) fn of_method(name: &str) -> Option<Self> {
+        Some(match name {
+            "get_node" => Self::GetNode,
+            "get_node_or_null" => Self::GetNodeOrNull,
+            "has_node" => Self::HasNode,
+            "get_parent" => Self::GetParent,
+            "find_child" => Self::FindChild,
+            "find_children" => Self::FindChildren,
+            _ => return None,
+        })
+    }
+
+    /// Whether the lookup takes a node path: `$`, `%`, `get_node()`,
+    /// `get_node_or_null()` and `has_node()`.
+    pub(crate) const fn takes_path(self) -> bool {
+        matches!(
+            self,
+            Self::Dollar | Self::Unique | Self::GetNode | Self::GetNodeOrNull | Self::HasNode
+        )
     }
 }
 

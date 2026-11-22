@@ -1,0 +1,13 @@
+[gd_scene format=3 uid="uid://hud_scene"]
+
+[ext_resource type="Script" path="res://hud.gd" id="1_hud"]
+
+[node name="Hud" type="Control"]
+script = ExtResource("1_hud")
+
+[node name="Margin" type="MarginContainer" parent="."]
+
+[node name="Panel" type="PanelContainer" parent="Margin"]
+
+[node name="Score" type="Label" parent="Margin/Panel"]
+unique_name_in_owner = true

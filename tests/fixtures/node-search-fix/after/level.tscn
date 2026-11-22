@@ -1,0 +1,13 @@
+[gd_scene format=3 uid="uid://level_scene"]
+
+[ext_resource type="Script" path="res://player.gd" id="1_player"]
+[ext_resource type="Script" path="res://game_over.gd" id="2_game_over"]
+
+[node name="Level" type="Node2D"]
+
+[node name="Player" type="CharacterBody2D" parent="."]
+script = ExtResource("1_player")
+
+[node name="GameOver" type="Control" parent="." node_paths=PackedStringArray("player")]
+script = ExtResource("2_game_over")
+player = NodePath("../Player")

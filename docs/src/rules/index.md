@@ -10,5 +10,9 @@ Every built-in rule, with its family, the presets it's in and its level with no 
 | [`fan-out`](fan-out.md) | coupling | `strict` (warn) | off |
 | [`folder-cycle`](folder-cycle.md) | coupling | `recommended` (error), `strict` (error) | error |
 | [`layer-dependency`](layer-dependency.md) | boundaries | `recommended` (error), `strict` (error) | error |
+| [`long-node-path`](long-node-path.md) | node access | `strict` (warn) | off |
+| [`node-search`](node-search.md) | node access | `strict` (warn) | off |
 | [`port-only-use`](port-only-use.md) | boundaries | `recommended` (error), `strict` (error) | error |
 | [`protected-use`](protected-use.md) | boundaries | `recommended` (error), `strict` (error) | error |
+| [`root-node-access`](root-node-access.md) | node access | `recommended` (error), `strict` (error) | error |
+| [`upward-node-access`](upward-node-access.md) | node access | `recommended` (error), `strict` (error) | error |

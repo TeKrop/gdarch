@@ -58,6 +58,10 @@ pub(crate) fn build(
         tangles,
         unresolved,
         autoloads: settings.autoloads.clone(),
+        node_accesses: scripts
+            .iter()
+            .map(|script| (script.path.clone(), script.node_accesses.clone()))
+            .collect(),
         warnings,
     }
 }
@@ -339,6 +343,7 @@ mod tests {
             path: "enemy.gd".to_string(),
             declarations: Vec::new(),
             parse_error: None,
+            node_accesses: Vec::new(),
             references: [
                 // The scene factory idiom: dropped.
                 (Preload, "res://enemy.tscn"),
@@ -420,6 +425,7 @@ mod tests {
             path: "enemy.gd".to_string(),
             declarations: Vec::new(),
             parse_error: None,
+            node_accesses: Vec::new(),
             references: ["res://boss.tscn", "res://cleared.tscn", "res://loop.tscn"]
                 .into_iter()
                 .map(|path| Reference {
@@ -466,6 +472,7 @@ mod tests {
             path: "hud.gd".to_string(),
             declarations: Vec::new(),
             parse_error: None,
+            node_accesses: Vec::new(),
             references: [
                 (Mechanism::ClassRef, "Events"),
                 // No `*`: no global name, so `Save` stays unresolved.
@@ -535,6 +542,7 @@ mod tests {
             path: path.to_string(),
             declarations: declarations.into_iter().collect(),
             references,
+            node_accesses: Vec::new(),
             parse_error: None,
         }
     }

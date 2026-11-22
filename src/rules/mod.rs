@@ -7,7 +7,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer};
 
 use crate::config::{Config, Preset, res_path_error};
-use crate::model::{Dependency, Error, Level, Project, Related, Violation, Warning};
+use crate::model::{Dependency, Error, Level, NodeAccess, Project, Related, Violation, Warning};
 
 mod allowed_autoloads;
 mod dependency_cycle;
@@ -15,8 +15,12 @@ mod fan_in;
 mod fan_out;
 mod folder_cycle;
 mod layer_dependency;
+mod long_node_path;
+mod node_search;
 mod port_only_use;
 mod protected_use;
+mod root_node_access;
+mod upward_node_access;
 
 pub(crate) trait Rule {
     fn id(&self) -> &str;
@@ -59,6 +63,7 @@ pub(crate) struct Meta {
 pub(crate) enum Family {
     Coupling,
     Boundaries,
+    NodeAccess,
 }
 
 impl Family {
@@ -66,6 +71,7 @@ impl Family {
         match self {
             Self::Coupling => "coupling",
             Self::Boundaries => "boundaries",
+            Self::NodeAccess => "node access",
         }
     }
 }
@@ -235,8 +241,12 @@ pub(crate) fn builtins() -> Vec<Registered> {
     use fan_out::FanOut;
     use folder_cycle::FolderCycle;
     use layer_dependency::LayerDependency;
+    use long_node_path::LongNodePath;
+    use node_search::NodeSearch;
     use port_only_use::PortOnlyUse;
     use protected_use::ProtectedUse;
+    use root_node_access::RootNodeAccess;
+    use upward_node_access::UpwardNodeAccess;
 
     vec![
         registered::<AllowedAutoloads>(),
@@ -245,8 +255,12 @@ pub(crate) fn builtins() -> Vec<Registered> {
         registered::<FanOut>(),
         registered::<FolderCycle>(),
         registered::<LayerDependency>(),
+        registered::<LongNodePath>(),
+        registered::<NodeSearch>(),
         registered::<PortOnlyUse>(),
         registered::<ProtectedUse>(),
+        registered::<RootNodeAccess>(),
+        registered::<UpwardNodeAccess>(),
     ]
 }
 
@@ -392,6 +406,30 @@ fn fan_violation(
         key: vec![(path.to_string(), rule.to_string())],
         value: Some(others.len()),
         related: dependencies.into_iter().map(Related::dependency).collect(),
+        ..Violation::default()
+    }
+}
+
+/// Every node lookup of `project`, with the path of the script it sits in.
+fn node_accesses(project: &Project) -> impl Iterator<Item = (&str, &NodeAccess)> {
+    let scripts = project.node_accesses.iter();
+    scripts.flat_map(|(file, accesses)| accesses.iter().map(move |access| (file.as_str(), access)))
+}
+
+/// The violation of `rule` at the lookup `access` in `file`, with its baseline `key`.
+fn node_violation(
+    rule: &'static str,
+    file: &str,
+    access: &NodeAccess,
+    message: String,
+    key: &str,
+) -> Violation {
+    Violation {
+        rule,
+        path: file.to_string(),
+        line: Some(access.line),
+        message,
+        key: vec![(file.to_string(), key.to_string())],
         ..Violation::default()
     }
 }
@@ -777,6 +815,70 @@ mod tests {
             let text = std::fs::read_to_string(root.join(file.path));
             let text = text.unwrap_or_else(|error| panic!("{dir}/{}: {error}", file.path));
             assert_eq!(file.text, text, "{dir}/{} isn't the quoted file", file.path);
+        }
+    }
+
+    /// The `gdscript` blocks of a rule's `DOCS`, each with whether its first
+    /// line marks it `# Flagged` rather than `# Passes`.
+    fn doc_examples(id: &str, docs: &str) -> Vec<(bool, String)> {
+        let prose = crate::docs::prose(docs);
+        let blocks = prose.split("```gdscript\n").skip(1);
+        let blocks = blocks.map(|rest| rest.split_once("```").map_or(rest, |(block, _)| block));
+        blocks.map(|block| marked(id, block)).collect()
+    }
+
+    /// Whether the doc example `block` of the rule `id` is flagged, by its first line.
+    fn marked(id: &str, block: &str) -> (bool, String) {
+        match block.lines().next() {
+            Some("# Flagged") => (true, block.to_string()),
+            Some("# Passes") => (false, block.to_string()),
+            first => panic!("{id}: a doc example starts with {first:?}, not a marker"),
+        }
+    }
+
+    /// How many violations `builtin`, at its defaults, reports on `source` as
+    /// the one script of a project.
+    fn violations_in(builtin: &Registered, source: &str) -> usize {
+        let path = "example.gd".to_string();
+        let facts = crate::script::extract(&path, source.as_bytes());
+        let existing = std::collections::BTreeSet::from([path.clone()]);
+        let project = crate::graph::build(
+            vec![path],
+            &existing,
+            &[facts],
+            &[],
+            &[],
+            &crate::model::ProjectSettings::default(),
+            &std::collections::BTreeSet::new(),
+        );
+        let rule = (builtin.build)(toml::Table::new()).expect("the defaults build the rule");
+        let mut violations = Vec::new();
+        rule.check(&project, &mut violations);
+        violations.len()
+    }
+
+    #[test]
+    fn each_doc_example_is_flagged_or_passes_as_it_says() {
+        for builtin in builtins() {
+            assert_doc_examples(&builtin);
+        }
+    }
+
+    /// Asserts that each doc example of `builtin` gets a violation when it's
+    /// marked flagged and none when it's marked passing, and that a script
+    /// rule has both.
+    fn assert_doc_examples(builtin: &Registered) {
+        let id = builtin.meta.id;
+        let examples = doc_examples(id, builtin.docs);
+        let has = |flagged: bool| examples.iter().any(|example| example.0 == flagged);
+        let script_rule = builtin.meta.family == Family::NodeAccess;
+        assert!(
+            !script_rule || (has(true) && has(false)),
+            "{id}: a script rule needs a flagged and a passing doc example"
+        );
+        for (flagged, source) in &examples {
+            let found = violations_in(builtin, source);
+            assert_eq!(found > 0, *flagged, "{id}: {found} violations on\n{source}");
         }
     }
 

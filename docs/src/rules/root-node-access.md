@@ -1,0 +1,117 @@
+# `root-node-access`
+
+Flags `get_tree().root` and `get_tree().get_root()`, and a node path
+that starts at `/root`. A path to an autoload, `/root/<Name>` with
+nothing after the name, passes, because Godot adds each autoload as a
+child of the root.
+
+```gdscript
+# Flagged
+extends CharacterBody2D
+
+func take_damage(health: int) -> void:
+    get_tree().root.get_node("Main/Hud").update_health(health)
+```
+
+```gdscript
+# Flagged
+extends CharacterBody2D
+
+func take_damage(health: int) -> void:
+    get_node("/root/Main/Hud").update_health(health)
+```
+
+```gdscript
+# Passes
+extends CharacterBody2D
+
+signal health_changed(health: int)
+
+func take_damage(health: int) -> void:
+    health_changed.emit(health)
+```
+
+## How to fix
+
+Emit a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) and let the scene that holds both nodes connect it.
+
+Below, `player.gd` finds the HUD from the root. After the fix, the player emits `health_changed`, and `main.gd` connects it to the HUD.
+
+### ❌ Before
+
+`player.gd`:
+
+```gdscript
+extends CharacterBody2D
+
+var health := 3
+
+
+func take_damage(amount: int) -> void:
+	health -= amount
+	get_tree().root.get_node("Main/Hud").update_health(health)
+```
+
+### ✅ After
+
+`player.gd`:
+
+```gdscript
+extends CharacterBody2D
+
+signal health_changed(health: int)
+
+var health := 3
+
+
+func take_damage(amount: int) -> void:
+	health -= amount
+	health_changed.emit(health)
+```
+
+`main.gd`:
+
+```gdscript
+extends Node
+
+
+func _ready() -> void:
+	$Player.health_changed.connect($Hud.update_health)
+```
+
+## Why
+
+Godot lets any script start a lookup at the root of the scene tree. The path then names every node between the root and the target, so a change anywhere in the main scene breaks it, and only when the line runs. KidsCanCode shows such a lookup and says these references break easily. An autoload is the one node whose place under the root is fixed, so `/root/<Name>` passes.
+
+## Settings
+
+None besides `level`.
+
+## Presets
+
+Family: node access. Added in gdarch 0.1.0.
+
+| Preset | Level |
+|---|---|
+| [`recommended`](../presets.md#recommended) | error |
+| [`strict`](../presets.md#strict) | error |
+
+With no config, the rule's level is `error`.
+
+## Baseline
+
+One entry per lookup, keyed by the call as written with whitespace collapsed.
+
+## Sources
+
+- Loose: [KidsCanCode, Node communication (the right way)](https://kidscancode.org/godot_recipes/4.x/basics/node_communication/index.html). The sentence follows an example that calls `get_tree().get_root().get_node()`.
+
+  > If you do this, you'll soon find that node references like this break easily.
+
+- Loose: [abmarnie, Game Project Architecture and Organization Advice for Godot 4.0+](https://github.com/abmarnie/godot-architecture-organization-advice). About a scene's own root, not the root of the tree.
+
+  > The controller script attached to the root node should only directly reference their children (or descendants); otherwise dependencies need to be externally injected
+
+- Loose: [Godot 4.7 docs, Singletons (Autoload)](https://docs.godotengine.org/en/4.7/tutorials/scripting/singletons_autoload.html). Its C# sample reaches an autoload at `/root/Global`, hence the exemption.
+
+  > Note that autoload objects (scripts and/or scenes) are accessed just like any other node in the scene tree.
