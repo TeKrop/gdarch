@@ -93,7 +93,9 @@ fn sources_page(builtins: &[Registered]) -> String {
         }
     }
     let mut page = "# Sources\n\nEvery published reference a built-in rule rests on, with the rules that cite it.\n".to_string();
-    for (title, (source, ids)) in cited {
+    for (title, (source, mut ids)) in cited {
+        // A rule quoting one source twice pushed its id twice in a row.
+        ids.dedup();
         let rules: Vec<String> = ids
             .iter()
             .map(|id| format!("[`{id}`](rules/{id}.md)"))

@@ -86,7 +86,7 @@ declare_rule! {
         sources: &[
             Source {
                 title: "Robert C. Martin, OO Design Quality Metrics: An Analysis of Dependencies",
-                url: "http://www.objectmentor.com/resources/articles/oodmetrc.pdf",
+                url: "https://web.archive.org/web/20020904021210/http://www.objectmentor.com/resources/articles/oodmetrc.pdf",
                 quote: "Ca : Afferent Couplings : The number of classes outside this category \
                         that depend upon classes within this category.",
                 strength: Strength::Loose,
@@ -94,7 +94,7 @@ declare_rule! {
             },
             Source {
                 title: "Robert C. Martin, OO Design Quality Metrics: An Analysis of Dependencies",
-                url: "http://www.objectmentor.com/resources/articles/oodmetrc.pdf",
+                url: "https://web.archive.org/web/20020904021210/http://www.objectmentor.com/resources/articles/oodmetrc.pdf",
                 quote: "Responsible classes tend to be stable because any change has a large impact.",
                 strength: Strength::Loose,
                 note: Some("Martin calls high fan-in fine for stable code."),

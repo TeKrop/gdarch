@@ -10,6 +10,14 @@ Every published reference a built-in rule rests on, with the rules that cite it.
 
 Loose. Cited by [`allowed-autoloads`](rules/allowed-autoloads.md).
 
+## Godot 4.7 docs, Scene organization
+
+<https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html>
+
+> If at all possible, you should design scenes to have no dependencies.
+
+Loose. Cited by [`fan-out`](rules/fan-out.md).
+
 ## Godot 4.7 source, the GDScript analyzer
 
 <https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_analyzer.cpp#L613>
@@ -36,11 +44,11 @@ Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md).
 
 ## Robert C. Martin, OO Design Quality Metrics: An Analysis of Dependencies
 
-<http://www.objectmentor.com/resources/articles/oodmetrc.pdf>
+<https://web.archive.org/web/20020904021210/http://www.objectmentor.com/resources/articles/oodmetrc.pdf>
 
 > Ca : Afferent Couplings : The number of classes outside this category that depend upon classes within this category.
 
-Loose. Cited by [`fan-in`](rules/fan-in.md), [`fan-in`](rules/fan-in.md), [`fan-out`](rules/fan-out.md).
+Loose. Cited by [`fan-in`](rules/fan-in.md), [`fan-out`](rules/fan-out.md).
 
 ## import-linter, Acyclic siblings contract
 

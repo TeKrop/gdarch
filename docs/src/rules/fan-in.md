@@ -96,10 +96,10 @@ A threshold entry with key `fan-in` that stores the measured count. The file pas
 
 ## Sources
 
-- Loose: [Robert C. Martin, OO Design Quality Metrics: An Analysis of Dependencies](http://www.objectmentor.com/resources/articles/oodmetrc.pdf). About C++ class categories, not Godot. No number.
+- Loose: [Robert C. Martin, OO Design Quality Metrics: An Analysis of Dependencies](https://web.archive.org/web/20020904021210/http://www.objectmentor.com/resources/articles/oodmetrc.pdf). About C++ class categories, not Godot. No number.
 
   > Ca : Afferent Couplings : The number of classes outside this category that depend upon classes within this category.
 
-- Loose: [Robert C. Martin, OO Design Quality Metrics: An Analysis of Dependencies](http://www.objectmentor.com/resources/articles/oodmetrc.pdf). Martin calls high fan-in fine for stable code.
+- Loose: [Robert C. Martin, OO Design Quality Metrics: An Analysis of Dependencies](https://web.archive.org/web/20020904021210/http://www.objectmentor.com/resources/articles/oodmetrc.pdf). Martin calls high fan-in fine for stable code.
 
   > Responsible classes tend to be stable because any change has a large impact.

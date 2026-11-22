@@ -77,7 +77,8 @@ declare_rule! {
         baseline: "A threshold entry with key `fan-out` that stores the measured \
                    count. The file passes while its count stays at or below the stored one.",
         why: "Godot puts no limit on how many scripts, scenes and resources a file \
-              uses. Martin counts a package's efferent couplings, the classes it \
+              uses, but its scene organization guide asks for scenes with no \
+              dependencies, and for injecting the ones a scene can't avoid. Martin counts a package's efferent couplings, the classes it \
               depends on outside itself, and calls a package with many of them \
               unstable, because any change around it forces a change in it. He gives no \
               number, so the default of 10 is gdarch's, and the rule sits in \
@@ -98,14 +99,23 @@ declare_rule! {
             },
         ],
         since: "0.1.0",
-        sources: &[Source {
-            title: "Robert C. Martin, OO Design Quality Metrics: An Analysis of Dependencies",
-            url: "http://www.objectmentor.com/resources/articles/oodmetrc.pdf",
-            quote: "Ce : Efferent Couplings : The number of classes inside this category \
-                    that depend upon classes outside this categories.",
-            strength: Strength::Loose,
-            note: Some("About C++ class categories, not Godot. No number."),
-        }],
+        sources: &[
+            Source {
+                title: "Godot 4.7 docs, Scene organization",
+                url: "https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html",
+                quote: "If at all possible, you should design scenes to have no dependencies.",
+                strength: Strength::Loose,
+                note: Some("About scenes, not every file. No number."),
+            },
+            Source {
+                title: "Robert C. Martin, OO Design Quality Metrics: An Analysis of Dependencies",
+                url: "https://web.archive.org/web/20020904021210/http://www.objectmentor.com/resources/articles/oodmetrc.pdf",
+                quote: "Ce : Efferent Couplings : The number of classes inside this category \
+                        that depend upon classes outside this categories.",
+                strength: Strength::Loose,
+                note: Some("About C++ class categories, not Godot. No number."),
+            },
+        ],
     }
 }
 
