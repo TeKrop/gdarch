@@ -23,6 +23,9 @@
     --help-heading: #1a7f37;
     --help-literal: #0b7285;
     --help-placeholder: #0b7285;
+    /* `gdarch check`, in the palette of its CAUTION and error styles. */
+    --check-caution: #9a6700;
+    --check-error: #cf222e;
 }
 
 html.coal, html.navy, html.ayu {
@@ -36,6 +39,8 @@ html.coal, html.navy, html.ayu {
     --help-heading: #4ade80;
     --help-literal: #22d3ee;
     --help-placeholder: #22d3ee;
+    --check-caution: #facc15;
+    --check-error: #f87171;
 }
 
 /* Domain colors for how-it-works.md. Its diagrams' `dProject` and other
@@ -113,4 +118,22 @@ pre.help .literal {
 
 pre.help .placeholder {
     color: var(--help-placeholder);
+}
+
+/* `gdarch check`, in the palette of its output's PATH, DIM, CAUTION and error styles. */
+pre.help .path {
+    font-weight: bold;
+}
+
+pre.help .dim {
+    opacity: 0.6;
+}
+
+pre.help .caution {
+    color: var(--check-caution);
+}
+
+pre.help .error {
+    color: var(--check-error);
+    font-weight: bold;
 }

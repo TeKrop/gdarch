@@ -4,16 +4,15 @@ gdarch checks the architecture of a Godot 4.7+ project. It reads the project's `
 
 Here an autoload, `events.gd`, preloads the HUD script, and the HUD script uses the autoload by its name, `Events`:
 
-```console
-$ gdarch check hud.gd
-events.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies
-    events.gd:2 -> hud.gd (preload)
-    hud.gd:4 -> events.gd (autoload)
+<pre class="help">$ gdarch check hud.gd
+<span class="path">events.gd</span><span class="placeholder">:</span> <span class="error">error[dependency-cycle]</span> 2 files depend on each other through 2 dependencies
+    events.gd<span class="placeholder">:</span>2 <span class="dim">-&gt;</span> hud.gd <span class="dim">(preload)</span>
+    hud.gd<span class="placeholder">:</span>4 <span class="dim">-&gt;</span> events.gd <span class="dim">(autoload)</span>
 
-Checked 21 files (18 gd, 3 tscn) in 0.00s, 1 unresolved
-Found 1 error
-Read the rule with gdarch rule dependency-cycle
-```
+<span class="heading">Checked</span> 21 files (18 gd, 3 tscn) in 0.00s, <span class="caution">1 unresolved</span>
+Found <span class="error">1 error</span>
+<span class="dim">Read the rule with gdarch rule dependency-cycle</span>
+</pre>
 
 Naming `hud.gd` makes gdarch report only the violations that touch it, so this one sits on `events.gd`, the first file of the tangle. The check still reads the whole project.
 

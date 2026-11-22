@@ -68,8 +68,8 @@ fn to_html(help: &str) -> String {
     html
 }
 
-/// The class of the help style that the escapes `style` render, or `None`
-/// for no style. Panics on a style outside the help palette, so a new style
+/// The class of the help or check style that the escapes `style` render, or
+/// `None` for no style. Panics on a style outside the palette, so a new style
 /// fails the drift test instead of losing its color on the site.
 fn span_class(style: &str) -> Option<&'static str> {
     if style.is_empty() {
@@ -80,10 +80,19 @@ fn span_class(style: &str) -> Option<&'static str> {
         (gdarch::LITERAL, "literal"),
         (gdarch::PLACEHOLDER, "placeholder"),
     ];
+    // The check output's own styles, which the crate keeps private.
+    let check = [
+        ("\x1b[1m", "path"),
+        ("\x1b[2m", "dim"),
+        ("\x1b[33m", "caution"),
+        ("\x1b[1m\x1b[91m", "error"),
+    ];
     let class = classes
         .iter()
-        .find(|(palette, _)| palette.to_string() == style)
-        .map(|&(_, class)| class);
+        .map(|&(palette, class)| (palette.to_string(), class))
+        .chain(check.map(|(escapes, class)| (escapes.to_string(), class)))
+        .find(|(escapes, _)| escapes == style)
+        .map(|(_, class)| class);
     Some(class.unwrap_or_else(|| {
         panic!("no class for the style {style:?}: add one here and in gdarch.css")
     }))
@@ -179,7 +188,8 @@ fn without_time(output: &str) -> String {
     let mut masked = String::new();
     for line in output.lines() {
         match line.split_once(" in ") {
-            Some((head, tail)) if line.starts_with("Checked ") => {
+            // `contains`, since a colored `Checked` starts with its `<span>`.
+            Some((head, tail)) if line.contains("Checked") => {
                 let rest = tail.split_once('s').map_or("", |(_, rest)| rest);
                 let _ = writeln!(masked, "{head} in [TIME]{rest}");
             }
@@ -204,18 +214,19 @@ fn the_title_page_sample_matches_a_fixture_run() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let page = std::fs::read_to_string(root.join("docs/src/introduction.md")).unwrap();
     let (_, sample) = page
-        .split_once("```console\n$ ")
-        .expect("introduction.md has a console block");
-    let (sample, _) = sample.split_once("```").unwrap();
+        .split_once("<pre class=\"help\">$ ")
+        .expect("introduction.md has a sample run");
+    let (sample, _) = sample.split_once("</pre>").unwrap();
     let (command, shown) = sample.split_once('\n').unwrap();
     let args = command
         .strip_prefix("gdarch ")
         .unwrap_or_else(|| panic!("the sample runs {command:?}, not gdarch"));
     let mut cmd = Command::new(get_cargo_bin("gdarch"));
-    for var in ["NO_COLOR", "CLICOLOR", "CLICOLOR_FORCE", "TERM"] {
+    for var in ["NO_COLOR", "CLICOLOR", "TERM"] {
         cmd.env_remove(var);
     }
     let output = cmd
+        .env("CLICOLOR_FORCE", "1")
         .args(args.split_whitespace())
         .current_dir(root.join("tests/fixtures/dependency-cycle"))
         .output()
@@ -224,7 +235,7 @@ fn the_title_page_sample_matches_a_fixture_run() {
     let stdout = String::from_utf8(output.stdout).unwrap();
     assert_eq!(
         without_time(shown),
-        without_time(&stdout),
+        without_time(&to_html(&stdout)),
         "update the sample in docs/src/introduction.md"
     );
 }
