@@ -27,3 +27,4 @@ scenes/enemy.gd: warning[dependency-cycle] 3 files depend on each other through 
 
 Checked 21 files (18 gd, 3 tscn) in [TIME], 1 unresolved
 Found 6 warnings
+Read the rule with gdarch rule dependency-cycle

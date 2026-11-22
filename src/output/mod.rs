@@ -7,7 +7,7 @@ mod json;
 mod markdown;
 mod style;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::time::Duration;
 
@@ -50,7 +50,8 @@ pub(crate) struct Report {
 }
 
 /// Writes `outcome` in `format`: the violations, then the two summary lines
-/// with the time since `check` began, or for `json` one document.
+/// with the time since `check` began, or for `json` one document. `concise`
+/// and `full` end with the line that names each reported rule.
 pub(crate) fn write(outcome: &Outcome, format: Format, out: &mut impl fmt::Write) -> fmt::Result {
     let report = &outcome.report;
     let mut violations = String::new();
@@ -77,7 +78,8 @@ pub(crate) fn write(outcome: &Outcome, format: Format, out: &mut impl fmt::Write
     if format == Format::Github {
         write!(out, "{}", anstream::adapter::strip_str(&lines))
     } else {
-        write!(out, "{lines}")
+        write!(out, "{lines}")?;
+        rules_line(out, &report.violations)
     }
 }
 
@@ -111,6 +113,21 @@ fn summary_lines(out: &mut impl fmt::Write, summary: &Summary, elapsed: Duration
     }
     writeln!(out)?;
     found_line(out, summary)
+}
+
+/// The command that prints the page of the one rule in `violations`, or
+/// `gdarch rule <id>` and the IDs of several, sorted and once each, dimmed.
+/// Nothing when `violations` is empty.
+// shortcut: reads every violation; skip the baselined ones once the baseline lands (#66).
+fn rules_line(out: &mut impl fmt::Write, violations: &[Violation]) -> fmt::Result {
+    let rules: BTreeSet<&str> = violations.iter().map(|violation| violation.rule).collect();
+    let rules: Vec<&str> = rules.into_iter().collect();
+    let line = match rules.as_slice() {
+        [] => return Ok(()),
+        [rule] => format!("Read the rule with gdarch rule {rule}"),
+        several => format!("Read a rule with gdarch rule <id>: {}", several.join(", ")),
+    };
+    writeln!(out, "{}", paint(DIM, line))
 }
 
 /// `Found 3 errors and 1 warning`, or `All checks passed` when neither is
@@ -274,6 +291,40 @@ mod tests {
         };
         assert_eq!(found(errors), "Found 1 error");
         assert_eq!(found(warnings), "Found 2 warnings");
+    }
+
+    fn rules(ids: &[&'static str]) -> String {
+        let violations: Vec<Violation> = ids
+            .iter()
+            .map(|&rule| Violation {
+                rule,
+                ..Violation::default()
+            })
+            .collect();
+        let mut out = String::new();
+        rules_line(&mut out, &violations).unwrap();
+        anstream::adapter::strip_str(&out).to_string()
+    }
+
+    #[test]
+    fn the_rules_line_names_each_reported_rule_once_in_sort_order() {
+        assert_eq!(
+            rules(&["fan-in", "dependency-cycle", "fan-in"]),
+            "Read a rule with gdarch rule <id>: dependency-cycle, fan-in\n"
+        );
+    }
+
+    #[test]
+    fn one_reported_rule_gets_the_full_command() {
+        assert_eq!(
+            rules(&["fan-in", "fan-in"]),
+            "Read the rule with gdarch rule fan-in\n"
+        );
+    }
+
+    #[test]
+    fn no_violations_print_no_rules_line() {
+        assert_eq!(rules(&[]), "");
     }
 
     #[test]
