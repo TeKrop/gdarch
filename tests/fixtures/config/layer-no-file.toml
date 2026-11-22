@@ -1,0 +1,3 @@
+[[rules.layer-dependency.layers]]
+name = "game"
+paths = ["game", "nothing"]

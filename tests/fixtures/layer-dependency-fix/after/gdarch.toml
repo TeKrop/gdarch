@@ -1,0 +1,14 @@
+preset = "only"
+
+[presets.only]
+
+[rules.layer-dependency]
+level = "error"
+
+[[rules.layer-dependency.layers]]
+name = "board"
+paths = ["board"]
+
+[[rules.layer-dependency.layers]]
+name = "base"
+paths = ["base"]

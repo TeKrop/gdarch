@@ -11,7 +11,7 @@ use tangles::tangles;
 
 use crate::model::{
     Confidence, DeclarationKind, Dependency, FileKind, Mechanism, Project, ProjectSettings,
-    SceneFacts, ScriptFacts, ScriptValue, UidFile, Unresolved, Warning,
+    SceneFacts, ScriptFacts, ScriptValue, Target, UidFile, Unresolved, Warning,
 };
 
 /// The analyzed project from every project file, the facts of its scripts,
@@ -109,6 +109,7 @@ fn resolve_all(
             to,
             mechanism,
             confidence: Confidence::Certain,
+            constructs: matches!(reference.target, Target::New(_)),
         });
     }
     Resolved {

@@ -1,0 +1,24 @@
+preset = "only"
+
+[presets.only]
+
+[rules.layer-dependency]
+level = "error"
+
+[[rules.layer-dependency.layers]]
+name = "board"
+paths = ["board"]
+
+[[rules.layer-dependency.layers]]
+name = "model"
+paths = ["model"]
+also_use = ["board"]
+
+[[rules.layer-dependency.layers]]
+name = "features"
+paths = ["features/*/"]
+independent = true
+
+[[rules.layer-dependency.layers]]
+name = "base"
+paths = ["base"]

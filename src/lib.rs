@@ -137,6 +137,7 @@ pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Ou
     project
         .unresolved
         .retain(|unresolved| !model::is_external(&unresolved.from));
+    warnings.extend(rules::review(&rules, &project, &config)?);
     let mut violations = violations(&rules, &project);
     // shortcut: only violations follow the focus. Stale entries, unused allows and
     // unused per-rule excludes must too (§7.8, §11) once the baseline and allows land.

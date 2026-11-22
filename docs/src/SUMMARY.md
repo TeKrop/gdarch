@@ -10,6 +10,8 @@
   - [dependency-cycle](rules/dependency-cycle.md)
   - [fan-in](rules/fan-in.md)
   - [fan-out](rules/fan-out.md)
+  - [layer-dependency](rules/layer-dependency.md)
+  - [port-only-use](rules/port-only-use.md)
 - [📦 Presets](presets.md)
 - [⚙️ Configuration](config.md)
 - [💻 Command line](cli.md)

@@ -195,7 +195,7 @@ mod tests {
         let list = rule_docs(None).unwrap();
         assert!(list.starts_with("rule "), "{list}");
         assert!(
-            list.contains("dependency-cycle   coupling  recommended, strict  error"),
+            list.contains("dependency-cycle   coupling    recommended, strict  error"),
             "{list}"
         );
         let page = rule_docs(Some("dependency-cycle")).unwrap();

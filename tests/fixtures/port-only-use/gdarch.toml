@@ -1,0 +1,6 @@
+preset = "only"
+
+[presets.only]
+
+[rules]
+port-only-use = { level = "error", ports = ["storage/storage.gd"] }

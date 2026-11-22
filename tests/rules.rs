@@ -50,3 +50,17 @@ fn allowed_autoloads() {
         insta::assert_snapshot!(concise("allowed-autoloads"));
     });
 }
+
+#[test]
+fn layer_dependency() {
+    insta::with_settings!({ filters => vec![common::TIME] }, {
+        insta::assert_snapshot!(concise("layer-dependency"));
+    });
+}
+
+#[test]
+fn port_only_use() {
+    insta::with_settings!({ filters => vec![common::TIME] }, {
+        insta::assert_snapshot!(concise("port-only-use"));
+    });
+}

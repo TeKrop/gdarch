@@ -22,6 +22,8 @@ pub(crate) struct Dependency {
     pub(crate) to: String,
     pub(crate) mechanism: Mechanism,
     pub(crate) confidence: Confidence,
+    /// The dependency is a `X.new()` call, which `port-only-use` allows.
+    pub(crate) constructs: bool,
 }
 
 /// A reference gdarch can't resolve (SPEC.md §4.4).
