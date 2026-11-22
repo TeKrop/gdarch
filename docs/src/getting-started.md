@@ -12,8 +12,8 @@ CI can gate on the exit code of `gdarch check`:
 
 | Code | Meaning |
 |---|---|
-| 0 | No `error`-level violation. Warnings don't fail the run. |
-| 1 | At least one `error`-level violation. |
+| 0 | No `error`-level violation and, once the baseline lands, no stale baseline entry. Warnings don't fail the run. |
+| 1 | At least one `error`-level violation, or, once the baseline lands, a stale baseline entry. |
 | 2 | The check couldn't run, for example because no folder above the path holds a `project.godot`, or because `gdarch.toml` has an unknown key. |
 
 gdarch prints a warning for a file it can't parse and counts the file as `unparsed` on the `Checked` line. The warning doesn't change the exit code. When you name files or folders, only the violations that touch them count. [Command line](cli.md#gdarch-check) lists the options of `gdarch check`.

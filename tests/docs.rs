@@ -1,8 +1,9 @@
-//! Renders the CLI reference from the binary's help and checks that each
-//! violation's `docs_url` names a committed rule page.
+//! Renders the CLI reference from the binary's help, checks that each
+//! violation's `docs_url` names a committed rule page, and checks the title
+//! page's sample output against a fixture run.
 #![expect(
     clippy::disallowed_methods,
-    reason = "the drift test reads and writes the committed CLI reference"
+    reason = "the drift tests read the committed docs pages and write the CLI reference"
 )]
 
 use std::fmt::Write;
