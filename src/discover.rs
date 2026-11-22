@@ -104,8 +104,8 @@ pub(crate) struct Discovered {
 
 /// Every `.gd`, `.tscn`, `.tres` and `.uid` file below `root` that `exclude`
 /// keeps. Skips dot-named files and folders, folders holding a `.gdignore`,
-/// nested projects and the script templates folder, which the
-/// `editor/script/templates_search_path` setting `templates` names.
+/// nested projects and the script templates folder. `templates` is the
+/// `editor/script/templates_search_path` setting of `project.godot`.
 pub(crate) fn discover(
     root: &Path,
     exclude: &Gitignore,
@@ -116,7 +116,7 @@ pub(crate) fn discover(
         // Only Godot's own skips apply, never .gitignore files.
         .standard_filters(false)
         .sort_by_file_name(Ord::cmp)
-        .filter_entry(move |entry| is_walked(entry) && Some(entry.path()) != templates.as_deref())
+        .filter_entry(move |entry| is_walked(entry, templates.as_deref()))
         .build();
     let mut files = Vec::new();
     let mut used_excludes = BTreeSet::new();
@@ -155,10 +155,14 @@ pub(crate) fn discover(
 }
 
 /// Whether the walk keeps `entry`. Skips dot-named entries below the root,
-/// and folders holding a `.gdignore` or a nested `project.godot`.
-fn is_walked(entry: &ignore::DirEntry) -> bool {
+/// the `templates` folder, and folders holding a `.gdignore` or a nested
+/// `project.godot`.
+fn is_walked(entry: &ignore::DirEntry, templates: Option<&Path>) -> bool {
     if entry.depth() == 0 {
         return true;
+    }
+    if Some(entry.path()) == templates {
+        return false;
     }
     // By name, not ignore's hidden filter, which also skips Windows hidden-attribute files.
     if entry.file_name().as_encoded_bytes().starts_with(b".") {
@@ -171,11 +175,14 @@ fn is_walked(entry: &ignore::DirEntry) -> bool {
     !(entry.path().join(".gdignore").exists() || entry.path().join("project.godot").exists())
 }
 
-/// The script templates folder below `root` that the setting `templates`
-/// names, `res://script_templates` when it is absent. `None` when the setting
-/// names `root` itself or a folder outside the project.
+/// Godot's script templates folder when `project.godot` doesn't set one.
+const DEFAULT_TEMPLATES: &str = "res://script_templates";
+
+/// The script templates folder that the setting `templates` names, joined to
+/// `root`. `None` when the setting names `root` itself or is not a `res://`
+/// path. A setting with `..` parts gives a path the walk never reaches.
 fn templates_folder(root: &Path, templates: Option<&str>) -> Option<PathBuf> {
-    let folder = templates.unwrap_or("res://script_templates");
+    let folder = templates.unwrap_or(DEFAULT_TEMPLATES);
     let relative = folder.strip_prefix("res://")?.trim_matches('/');
     (!relative.is_empty()).then(|| root.join(relative))
 }
@@ -300,8 +307,8 @@ mod tests {
     }
 
     /// The project file paths `discover` finds below `root` with the templates
-    /// setting `templates`. Removes `root` afterwards.
-    fn discovered_paths(root: &Path, templates: Option<&str>) -> Vec<String> {
+    /// setting `templates`, after which it deletes `root`.
+    fn discover_and_delete(root: &Path, templates: Option<&str>) -> Vec<String> {
         let result = discover(root, &Gitignore::empty(), templates);
         std::fs::remove_dir_all(root).unwrap();
         let files = result.unwrap().files;
@@ -311,27 +318,29 @@ mod tests {
     #[test]
     fn discover_skips_the_default_script_templates_folder() {
         let root = templates_project("templates-default", "script_templates/Node/my_node.gd");
-        assert_eq!(discovered_paths(&root, None), ["scripts/a.gd"]);
+        assert_eq!(discover_and_delete(&root, None), ["scripts/a.gd"]);
     }
 
     #[test]
     fn discover_skips_the_script_templates_folder_the_setting_names() {
         let root = templates_project("templates-custom", "tpl/Node/my_node.gd");
         assert_eq!(
-            discovered_paths(&root, Some("res://tpl/")),
+            discover_and_delete(&root, Some("res://tpl/")),
             ["scripts/a.gd"]
         );
     }
 
     #[test]
-    fn discover_skips_nothing_for_a_templates_setting_outside_the_project() {
-        let root = templates_project("templates-root", "tpl/my_node.gd");
-        for setting in ["res://", "user://tpl", "/tmp/tpl"] {
-            let paths =
-                discover(&root, &Gitignore::empty(), Some(setting)).map(|found| found.files.len());
-            assert_eq!(paths.ok(), Some(2), "setting {setting:?}");
+    fn discover_skips_nothing_for_a_missing_root_or_outside_templates_folder() {
+        let settings = ["res://missing_tpl", "res://", "user://tpl", "/tmp/tpl"];
+        for (index, setting) in settings.into_iter().enumerate() {
+            let root = templates_project(&format!("templates-none-{index}"), "tpl/my_node.gd");
+            assert_eq!(
+                discover_and_delete(&root, Some(setting)),
+                ["scripts/a.gd", "tpl/my_node.gd"],
+                "setting {setting:?}"
+            );
         }
-        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
