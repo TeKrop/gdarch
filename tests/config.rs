@@ -144,3 +144,14 @@ fn init_writes_a_starter_file_once() {
     assert!(second.is_err(), "init overwrote gdarch.toml");
     checked.unwrap();
 }
+
+#[test]
+fn a_dependency_that_breaks_layers_and_protected_files_fails_both_rules() {
+    let report = report(&check_with("protected-and-layers").unwrap());
+    for rule in ["layer-dependency", "protected-use"] {
+        assert!(
+            report.contains(&format!("a.gd:2:1: error[{rule}]")),
+            "{rule} misses a.gd:2: {report}"
+        );
+    }
+}

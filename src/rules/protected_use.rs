@@ -25,6 +25,7 @@ const DIAGRAM: &str = r#"flowchart TB
     glyph compile3@-->|class-ref| rune
     game runtime1@-.->|"autoload (flagged)"| api
     spell compile4@-.->|"class-ref (flagged)"| rune
+    class api,bank addon
 "#;
 
 const ADDON: &str = r#"[[rules.protected-use.protected]]
@@ -39,6 +40,7 @@ const ADDON_DIAGRAM: &str = r#"flowchart TB
     game compile1@-->|class-ref| music
     music compile2@-->|preload| api
     game compile3@-.->|"preload (flagged)"| api
+    class api addon
 "#;
 
 const PRIVATE: &str = r#"[[rules.protected-use.protected]]
@@ -249,16 +251,26 @@ impl Protected {
         ))
     }
 
-    /// Whether `allow` sits inside the entry's paths: each file or folder
-    /// it matches is protected. `addons` holds `addons/fmod` and isn't inside it.
+    /// Whether `allow` sits inside the entry's paths: at each file it
+    /// matches, a path glob matches the same file or folder, or one above it.
+    /// `addons` holds `addons/fmod` and isn't inside it.
     fn holds_inside(&self, allow: &Glob, project: &Project) -> bool {
-        let mut prefixes = project
+        let mut matched = project
             .files
             .iter()
-            .filter_map(|file| allow.matched_prefix(file));
-        prefixes.all(|prefix| self.covers(prefix))
+            .filter_map(|file| Some((file, allow.matched_prefix(file)?)));
+        matched.all(|(file, prefix)| self.contains(file, prefix))
     }
 
+    /// Whether a path glob matches the project file `file` at `prefix`, one
+    /// of its folders, or at a folder above `prefix`.
+    fn contains(&self, file: &str, prefix: &str) -> bool {
+        let mut paths = self
+            .paths
+            .iter()
+            .filter_map(|glob| glob.matched_prefix(file));
+        paths.any(|path| is_within(prefix, path))
+    }
     /// The violation message for `d`, which the entry forbids.
     fn message(&self, d: &Dependency) -> String {
         let globs = self.paths.iter().chain(&self.allow);
@@ -269,6 +281,12 @@ impl Protected {
             names.join(" or ")
         )
     }
+}
+
+/// Whether `prefix` is `path` or sits below it.
+fn is_within(prefix: &str, path: &str) -> bool {
+    let below = prefix.strip_prefix(path);
+    below.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
 }
 
 /// Whether `glob` matches no file of `project`.
@@ -357,19 +375,20 @@ mod tests {
 
     #[test]
     fn an_allow_is_inside_paths_only_when_its_matches_are_protected() {
-        let rule = rule(
-            "[[protected]]\npaths = [\"addons/fmod\"]\nallow = [\"addons\", \"addons/fmod/a.gd\"]\n",
-        )
-        .unwrap();
-        let [entry] = rule.protected.as_slice() else {
-            panic!("expected one entry")
-        };
-        let project = project(&["addons/fmod/a.gd"]);
-        assert!(
-            !entry.holds_inside(&entry.allow[0], &project),
-            "addons holds the paths"
-        );
-        assert!(entry.holds_inside(&entry.allow[1], &project));
+        let cases = [
+            ("addons/fmod", "addons", false),
+            ("addons/fmod", "addons/fmod/a.gd", true),
+            ("addons/fmod/", "addons/fmod", true),
+            ("addons/fmod", "addons/fmodx", false),
+        ];
+        let project = project(&["addons/fmod/a.gd", "addons/fmodx/b.gd"]);
+        for (paths, allow, inside) in cases {
+            let text = format!("[[protected]]\npaths = [\"{paths}\"]\nallow = [\"{allow}\"]\n");
+            let rule = rule(&text).unwrap();
+            let entry = &rule.protected[0];
+            let found = entry.holds_inside(&entry.allow[0], &project);
+            assert_eq!(found, inside, "paths {paths}, allow {allow}");
+        }
     }
 
     #[test]

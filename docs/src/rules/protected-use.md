@@ -37,6 +37,7 @@ flowchart TB
     glyph compile3@-->|class-ref| rune
     game runtime1@-.->|"autoload (flagged)"| api
     spell compile4@-.->|"class-ref (flagged)"| rune
+    class api,bank addon
 ```
 
 ## Examples
@@ -59,6 +60,7 @@ flowchart TB
     game compile1@-->|class-ref| music
     music compile2@-->|preload| api
     game compile3@-.->|"preload (flagged)"| api
+    class api addon
 ```
 
 ### A private folder
