@@ -3,4 +3,4 @@ preset = "only"
 [presets.only]
 
 [rules]
-folder-cycle = "warn"
+folder-cycle = "error"

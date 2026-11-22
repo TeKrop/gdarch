@@ -51,7 +51,7 @@ declare_rule! {
     meta: Meta {
         id: "folder-cycle",
         family: Family::Coupling,
-        presets: &[(Preset::Strict, Level::Warn)],
+        presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],
         settings: &[],
         baseline: "One entry per distinct file pair between the tangle's folder \
                    groups. A tangle passes only when every such file pair is baselined.",

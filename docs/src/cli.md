@@ -107,7 +107,7 @@ Reads no project and no config, so the list holds only the built-in rules.
   dependency-cycle   coupling    recommended, strict  error
   fan-in             coupling    strict               off
   fan-out            coupling    strict               off
-  folder-cycle       coupling    strict               off
+  folder-cycle       coupling    recommended, strict  error
   layer-dependency   boundaries  recommended, strict  error
   port-only-use      boundaries  recommended, strict  error
   protected-use      boundaries  recommended, strict  error

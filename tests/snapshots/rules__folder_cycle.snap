@@ -2,17 +2,17 @@
 source: tests/rules.rs
 expression: "concise(\"folder-cycle\")"
 ---
-.: warning[folder-cycle] 3 folder groups depend on each other through 5 folder dependencies (5 file pairs)
+.: error[folder-cycle] 3 folder groups depend on each other through 5 folder dependencies (5 file pairs)
     . -> game (1 file pair)
     game -> . (1 file pair)
     ... 3 more folder dependencies between 1 more folder group, see --format full
-app: warning[folder-cycle] 2 folder groups depend on each other through 2 folder dependencies (2 file pairs)
+app: error[folder-cycle] 2 folder groups depend on each other through 2 folder dependencies (2 file pairs)
     app -> app/magik (1 file pair)
     app/magik -> app (1 file pair)
-app/magik: warning[folder-cycle] 2 folder groups depend on each other through 2 folder dependencies (3 file pairs)
+app/magik: error[folder-cycle] 2 folder groups depend on each other through 2 folder dependencies (3 file pairs)
     app/magik -> app/magik/spells (2 file pairs)
     app/magik/spells -> app/magik (1 file pair)
 
 Checked 12 files (12 gd) in [TIME]
-Found 3 warnings
+Found 3 errors
 Read the rule with gdarch rule folder-cycle

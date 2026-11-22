@@ -129,9 +129,10 @@ Family: coupling. Added in gdarch 0.1.0.
 
 | Preset | Level |
 |---|---|
-| [`strict`](../presets.md#strict) | warn |
+| [`recommended`](../presets.md#recommended) | error |
+| [`strict`](../presets.md#strict) | error |
 
-With no config, the rule's level is `off`.
+With no config, the rule's level is `error`.
 
 ## Baseline
 
