@@ -105,14 +105,10 @@ fn prose(docs: &str) -> String {
 
 /// The fix prose, then the quoted files before and after the fix.
 fn fix_section(page: &mut String, meta: &Meta) {
-    let (id, fix) = (meta.id, &meta.fix);
-    let _ = write!(
-        page,
-        "\n## How to fix\n\n{}\n\nBefore, from `tests/fixtures/{id}-fix/before/`:\n",
-        fix.prose
-    );
+    let fix = &meta.fix;
+    let _ = write!(page, "\n## How to fix\n\n{}\n\n### Before\n", fix.prose);
     quote_files(page, fix.before);
-    let _ = write!(page, "\nAfter, from `tests/fixtures/{id}-fix/after/`:\n");
+    page.push_str("\n### After\n");
     quote_files(page, fix.after);
 }
 

@@ -18,7 +18,7 @@ Find a dependency on the cycle that you can cut. When a child node calls its par
 
 Below, `Player` casts its parent to `Level` to add a point, and `Level` types its child as `Player`. After the fix, `Player` emits `coin_collected` and `Level` connects to it, so only `Level` depends on `Player`.
 
-Before, from `tests/fixtures/dependency-cycle-fix/before/`:
+### Before
 
 `player.gd`:
 
@@ -47,7 +47,7 @@ func add_score(points: int) -> void:
 	score += points
 ```
 
-After, from `tests/fixtures/dependency-cycle-fix/after/`:
+### After
 
 `player.gd`:
 

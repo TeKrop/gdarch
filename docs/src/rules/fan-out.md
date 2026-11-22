@@ -20,7 +20,7 @@ Split the file so each part uses fewer files. In a scene, give each part its own
 
 Below, with `max = 2`, `hud.gd` uses three files. After the fix, `stats_label.gd` uses `score.gd` and `lives.gd`, `clock_label.gd` uses `clock.gd`, and `hud.tscn` puts each script on its own `Label`.
 
-Before, from `tests/fixtures/fan-out-fix/before/`:
+### Before
 
 `hud.gd`:
 
@@ -37,7 +37,7 @@ func _process(_delta: float) -> void:
 	$Clock.text = "%d s" % Clock.value
 ```
 
-After, from `tests/fixtures/fan-out-fix/after/`:
+### After
 
 `stats_label.gd`:
 

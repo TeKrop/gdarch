@@ -17,7 +17,7 @@ If the team agrees that the autoload stays, add its name to `allow`. Otherwise m
 
 Below, `player.gd` plays its jump sound through the `Sound` autoload. After the fix, `project.godot` declares no autoload, `level.tscn` holds a `Sound` node, and the `Player` node gets it through its exported `sound` property.
 
-Before, from `tests/fixtures/allowed-autoloads-fix/before/`:
+### Before
 
 `project.godot`:
 
@@ -47,7 +47,7 @@ func jump() -> void:
 	Sound.play_effect(jump_sound)
 ```
 
-After, from `tests/fixtures/allowed-autoloads-fix/after/`:
+### After
 
 `project.godot`:
 

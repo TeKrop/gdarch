@@ -31,7 +31,7 @@ Find a dependency on the cycle that you can cut. When a child node calls its par
 
 Below, [1m[36mPlayer[0m casts its parent to [1m[36mLevel[0m to add a point, and [1m[36mLevel[0m types its child as [1m[36mPlayer[0m. After the fix, [1m[36mPlayer[0m emits [1m[36mcoin_collected[0m and [1m[36mLevel[0m connects to it, so only [1m[36mLevel[0m depends on [1m[36mPlayer[0m.
 
-Before, from [1m[36mtests/fixtures/dependency-cycle-fix/before/[0m:
+[1m[32mBefore[0m
 
 [1m[36mplayer.gd[0m:
 
@@ -56,7 +56,7 @@ Before, from [1m[36mtests/fixtures/dependency-cycle-fix/before/[0m:
     func add_score(points: int) -> void:
     	score += points
 
-After, from [1m[36mtests/fixtures/dependency-cycle-fix/after/[0m:
+[1m[32mAfter[0m
 
 [1m[36mplayer.gd[0m:
 
