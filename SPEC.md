@@ -566,7 +566,7 @@ paths = ["app/log", "app/card", "app/pile", "app/ui", "app/board"]
 - A layer is ordinary by default: its files may depend on each other, and a cycle between its folders still fails `folder-cycle`. To order folders inside a tier, give each folder its own layer.
 - `independent = true` makes the layer's items independent: no layer item may depend on another item of the same layer. Items may still depend on the layers listed after them. A single independent layer gives independence with no order.
 - Layer items of an independent layer:
-  - each `paths` entry is one item, named by the entry in messages;
+  - each `paths` entry is one item. Messages name the two files and the layer, as in 5.3;
   - an entry whose last segment is a glob gives one item per match. `app/features/*/` gives one item per folder, following the gitignore rule for a trailing slash, and loose files next to those folders stay out of the layer. `app/features/*` also makes each loose file an item.
 - No exception exists between the items of one layer. Known debt goes in the baseline or in per-rule `exclude`.
 
