@@ -231,7 +231,7 @@ impl Protected {
     }
 
     /// The config error for the first `paths` or `allow` entry that matches
-    /// no project file, or an `allow` entry whose files are all protected.
+    /// no project file, or an `allow` entry inside the entry's paths.
     fn error(&self, project: &Project) -> Option<String> {
         if let Some(glob) = self.paths.iter().find(|glob| matches_none(glob, project)) {
             return Some(format!("path `{}` matches no project file", glob.text));
