@@ -6,7 +6,7 @@ use std::path::Path;
 
 use crate::config::Preset;
 use crate::model::{Error, Level};
-use crate::rules::{Fix, FixtureFile, Meta, Registered, Source, builtins};
+use crate::rules::{FixtureFile, Meta, Registered, Source, builtins};
 
 /// The rule list with no `id`, or the page of the built-in rule `id`.
 pub(crate) fn rule_docs(id: Option<&str>) -> Result<String, Error> {
@@ -105,19 +105,15 @@ fn prose(docs: &str) -> String {
 
 /// The fix prose, then the quoted files before and after the fix.
 fn fix_section(page: &mut String, meta: &Meta) {
-    let Fix {
-        prose,
-        before,
-        after,
-    } = &meta.fix;
-    let id = meta.id;
+    let (id, fix) = (meta.id, &meta.fix);
     let _ = write!(
         page,
-        "\n## How to fix\n\n{prose}\n\nBefore, from `tests/fixtures/{id}-fix/before/`:\n"
+        "\n## How to fix\n\n{}\n\nBefore, from `tests/fixtures/{id}-fix/before/`:\n",
+        fix.prose
     );
-    quote_files(page, before);
+    quote_files(page, fix.before);
     let _ = write!(page, "\nAfter, from `tests/fixtures/{id}-fix/after/`:\n");
-    quote_files(page, after);
+    quote_files(page, fix.after);
 }
 
 /// The quoted fixture files, for a rule whose check needs more than one file.

@@ -35,7 +35,7 @@ pub(crate) struct Meta {
     pub(crate) diagram: Option<&'static str>,
     /// For a rule whose check needs more than one file, the fixture files its page quotes.
     pub(crate) fixture: &'static [FixtureFile],
-    /// The page's `## How to fix`, between the prose and `## Why`.
+    /// How to fix the rule's violations.
     pub(crate) fix: Fix,
     /// The gdarch version that added the rule, such as `0.1.0`.
     pub(crate) since: &'static str,

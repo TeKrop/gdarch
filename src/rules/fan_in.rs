@@ -91,8 +91,8 @@ declare_rule! {
                      `game_state.gd`, which holds the score and the high score in \
                      [static variables](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_basics.html#static-variables). \
                      After the fix, `score.gd` and `high_score.gd` hold one each. `hud.gd` \
-                     preloads only `score.gd` and `menu.gd` only `high_score.gd`, so each \
-                     file has two users.",
+                     preloads only `score.gd`, `menu.gd` only `high_score.gd`, and `level.gd` \
+                     both, so each file has two users.",
             before: &[
                 FixtureFile {
                     path: "game_state.gd",
@@ -115,6 +115,10 @@ declare_rule! {
                 FixtureFile {
                     path: "hud.gd",
                     text: include_str!("../../tests/fixtures/fan-in-fix/after/hud.gd"),
+                },
+                FixtureFile {
+                    path: "level.gd",
+                    text: include_str!("../../tests/fixtures/fan-in-fix/after/level.gd"),
                 },
             ],
         },
