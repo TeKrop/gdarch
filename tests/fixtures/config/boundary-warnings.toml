@@ -1,3 +1,8 @@
 # The port is unused.
 [rules.port-only-use]
 ports = ["log.gd"]
+
+# quest.gd uses the addon, and log.gd doesn't.
+[[rules.protected-use.protected]]
+paths = ["addons/dialog"]
+allow = ["quest.gd", "log.gd"]

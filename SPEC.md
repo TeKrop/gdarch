@@ -300,6 +300,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 - **Flags** a direct dependency, of any mechanism, into the protected files of an entry from a file that is neither in that entry's `paths` nor in its `allow`. The protected files of one entry may always depend on each other. When several entries cover a target, the dependency must pass every one. The config is in [7.8](#78-protected-files).
 - A dependency that also breaks `layer-dependency` gives one violation in each rule.
+- **Message:** `depends on addons/fmod/fmod.gd, which only files in addons/fmod or app/audio may use`, naming the `paths` and `allow` of the first entry the dependency fails.
 - **Source:** import-linter protected contract (verified): "Protected contracts prevent modules from being directly imported, except by modules in an allow-list." Files inside `paths` using each other is the contract's `as_packages` default.
 - **Baseline:** key is the target file.
 

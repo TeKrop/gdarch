@@ -185,6 +185,30 @@
               "additionalProperties": false
             }
           ]
+        },
+        "protected-use": {
+          "description": "Flags a direct dependency into protected files from a file that may not use them. Each entry of `protected` lists its protected files in `paths` and the files that may use them in `allow`. The protected files of one entry may always use each other, and `allow = []` makes them private to that entry.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                },
+                "protected": {
+                  "type": "array",
+                  "default": [],
+                  "items": {
+                    "$ref": "#/$defs/Entry"
+                  }
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
         }
       },
       "additionalProperties": {
@@ -213,6 +237,31 @@
       "additionalProperties": {
         "$ref": "#/$defs/RuleEntry"
       }
+    },
+    "Entry": {
+      "description": "One `[[rules.protected-use.protected]]` table.",
+      "type": "object",
+      "properties": {
+        "allow": {
+          "description": "Project-relative globs of the other files that may use them.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "paths": {
+          "description": "Project-relative globs of the protected files.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "paths",
+        "allow"
+      ]
     },
     "Layer": {
       "description": "One `[[rules.layer-dependency.layers]]` table.",

@@ -1,0 +1,176 @@
+# `protected-use`
+
+Flags a direct dependency into protected files from a file that may
+not use them. Each entry of `protected` lists its protected files in
+`paths` and the files that may use them in `allow`. The protected
+files of one entry may always use each other, and `allow = []` makes
+them private to that entry.
+
+When several entries cover a file, a dependency on it must pass every
+one. Every mechanism counts, `autoload` included, and each dependency
+is one violation. A dependency that also goes against the layers of
+`layer-dependency` is flagged by both rules.
+
+For example, with `paths = ["addons/fmod"]` and `allow = ["app/audio"]`,
+`app/game.gd` preloading `addons/fmod/fmod.gd` is flagged, and
+`app/audio/music.gd` doing the same passes.
+
+The rule passes when `protected` is empty.
+
+## Diagram
+
+```mermaid
+flowchart TB
+    game["app/game.gd"]:::script
+    music["app/audio/music.gd"]:::script
+    spell["app/magik/spell.gd"]:::script
+    subgraph fmod["Protected: addons/fmod"]
+        api["addons/fmod/fmod.gd"]:::script
+        bank["addons/fmod/bank.gd"]:::script
+    end
+    subgraph internal["Protected: app/magik/internal"]
+        rune["app/magik/internal/rune.gd"]:::script
+        glyph["app/magik/internal/glyph.gd"]:::script
+    end
+    music compile1@-->|preload| api
+    bank compile2@-->|preload| api
+    glyph compile3@-->|class-ref| rune
+    game runtime1@-.->|"autoload (flagged)"| api
+    spell compile4@-.->|"class-ref (flagged)"| rune
+```
+
+## Examples
+
+### An addon behind one folder
+
+Only `app/audio` may use the `addons/fmod` addon, so the rest of the game goes through `app/audio`, and replacing the addon changes that folder alone.
+
+```toml
+[[rules.protected-use.protected]]
+paths = ["addons/fmod"]
+allow = ["app/audio"]
+```
+
+```mermaid
+flowchart TB
+    game["app/game.gd"]:::script
+    music["app/audio/music.gd"]:::script
+    api["addons/fmod/fmod.gd"]:::script
+    game compile1@-->|class-ref| music
+    music compile2@-->|preload| api
+    game compile3@-.->|"preload (flagged)"| api
+```
+
+### The internals of a folder
+
+`app/magik/internal` is for `app/magik` alone. Files elsewhere use what `app/magik` offers, and `app/magik` can change its internals without breaking them.
+
+```toml
+[[rules.protected-use.protected]]
+paths = ["app/magik/internal"]
+allow = ["app/magik"]
+```
+
+```mermaid
+flowchart TB
+    hud["app/hud.gd"]:::script
+    spell["app/magik/spell.gd"]:::script
+    rune["app/magik/internal/rune.gd"]:::script
+    hud compile1@-->|class-ref| spell
+    spell compile2@-->|class-ref| rune
+    hud compile3@-.->|"class-ref (flagged)"| rune
+```
+
+## How to fix
+
+Use what an allowed file offers instead of the protected file. When no allowed file offers it yet, add a function there that does the work, or emit a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) that an allowed file handles.
+
+Below, `app/game.gd` calls the `fmod` addon's `FmodApi` to play a sound. After the fix, `app/audio/audio.gd`, which `allow` lists, wraps the addon, and `game.gd` calls it.
+
+### ❌ Before
+
+`gdarch.toml`:
+
+```ini
+preset = "only"
+
+[presets.only]
+
+[rules.protected-use]
+level = "error"
+
+[[rules.protected-use.protected]]
+paths = ["addons/fmod"]
+allow = ["app/audio"]
+```
+
+`app/game.gd`:
+
+```gdscript
+extends Node
+
+
+func _ready() -> void:
+	FmodApi.play("start")
+```
+
+### ✅ After
+
+`app/game.gd`:
+
+```gdscript
+extends Node
+
+
+func _ready() -> void:
+	Audio.play("start")
+```
+
+`app/audio/audio.gd`:
+
+```gdscript
+class_name Audio
+extends RefCounted
+
+
+static func play(event: String) -> void:
+	FmodApi.play(event)
+```
+
+## Why
+
+Godot lets any script name any `class_name`, preload any path and call any autoload, so an addon or a folder's internals end up used all over the project. import-linter's protected contract keeps a Python module to the importers on its allow-list, and gdarch applies it to Godot files. With one folder in front of an addon, an addon update or swap touches that folder only.
+
+## Settings
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `protected` | `[]` | The protected entries, each a `[[rules.protected-use.protected]]` table with the fields below. An entry with no `paths`, a `paths` or `allow` entry that matches no project file, and an `allow` entry inside its own entry's `paths` are config errors. An `allow` entry that no dependency into the protected files uses gives a config warning. |
+
+### Fields of a `protected` entry
+
+| Field | Default | Meaning |
+|---|---|---|
+| `paths` | required | Project-relative globs of the protected files, in gitignore syntax, anchored at the project root. These files may use each other. |
+| `allow` | required | Project-relative globs of the other files that may use the protected files. `[]` makes them private. |
+
+## Presets
+
+Family: boundaries. Added in gdarch 0.1.0.
+
+| Preset | Level |
+|---|---|
+| [`recommended`](../presets.md#recommended) | error |
+| [`strict`](../presets.md#strict) | error |
+
+With no config, the rule's level is `error`.
+
+## Baseline
+
+One entry per dependency, keyed by its target's path, at the file that depends.
+
+## Sources
+
+- Verified: [import-linter, Protected contract](https://import-linter.readthedocs.io/en/stable/contract_types/protected/). About Python packages. Files inside `paths` using each other is the contract's `as_packages` default.
+
+  > Protected contracts prevent modules from being directly imported, except by modules in an allow-list.

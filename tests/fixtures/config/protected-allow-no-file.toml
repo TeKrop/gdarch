@@ -1,0 +1,3 @@
+[[rules.protected-use.protected]]
+paths = ["game"]
+allow = ["nothing"]

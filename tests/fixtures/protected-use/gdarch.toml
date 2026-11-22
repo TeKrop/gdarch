@@ -1,0 +1,14 @@
+preset = "only"
+
+[presets.only]
+
+[rules.protected-use]
+level = "error"
+
+[[rules.protected-use.protected]]
+paths = ["addons/fmod"]
+allow = ["app/audio"]
+
+[[rules.protected-use.protected]]
+paths = ["app/magik/internal"]
+allow = []

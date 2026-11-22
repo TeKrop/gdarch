@@ -15,6 +15,7 @@ mod fan_in;
 mod fan_out;
 mod layer_dependency;
 mod port_only_use;
+mod protected_use;
 
 pub(crate) trait Rule {
     fn id(&self) -> &str;
@@ -233,6 +234,7 @@ pub(crate) fn builtins() -> Vec<Registered> {
     use fan_out::FanOut;
     use layer_dependency::LayerDependency;
     use port_only_use::PortOnlyUse;
+    use protected_use::ProtectedUse;
 
     vec![
         registered::<AllowedAutoloads>(),
@@ -241,6 +243,7 @@ pub(crate) fn builtins() -> Vec<Registered> {
         registered::<FanOut>(),
         registered::<LayerDependency>(),
         registered::<PortOnlyUse>(),
+        registered::<ProtectedUse>(),
     ]
 }
 
