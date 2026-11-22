@@ -232,6 +232,7 @@ struct Place<'l> {
 }
 
 /// A dependency the layers forbid.
+#[derive(Debug, Clone, Copy)]
 enum Crossing {
     /// From the layer `from` up to the layer `to`.
     Up { from: usize, to: usize },
@@ -372,9 +373,9 @@ impl LayerDependency {
     }
 
     /// The violation message for `d`.
-    fn message(&self, d: &Dependency, crossing: &Crossing) -> String {
+    fn message(&self, d: &Dependency, crossing: Crossing) -> String {
         let (from, to) = (&d.from, &d.to);
-        match *crossing {
+        match crossing {
             Crossing::Up {
                 from: low,
                 to: high,
@@ -405,7 +406,7 @@ impl Rule for LayerDependency {
             rule: Self::META.id,
             path: d.from.clone(),
             line: Some(d.line),
-            message: self.message(d, &crossing),
+            message: self.message(d, crossing),
             key: vec![(d.from.clone(), d.to.clone())],
             ..Violation::default()
         }));
