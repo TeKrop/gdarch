@@ -9,4 +9,4 @@ score.gd: warning[fan-in] 3 project files depend on it, more than the max of 2
 
 Checked 5 files (5 gd) in [TIME]
 Found 1 warning
-Read a rule with gdarch rule <id>: fan-in
+Read the rule with gdarch rule fan-in

@@ -15,6 +15,6 @@ level.tscn: error[dependency-cycle] 2 files depend on each other through 2 depen
 
 Checked 5 files (3 gd, 1 tscn, 1 tres) in [TIME], 11 unresolved
 Found 1 error
-Read a rule with gdarch rule <id>: dependency-cycle
+Read the rule with gdarch rule dependency-cycle
 
 ----- stderr -----

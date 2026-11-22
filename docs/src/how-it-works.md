@@ -705,7 +705,8 @@ never depends on the order the rules ran in.
 
 The default format, `concise`, prints one line per violation, then the
 related places indented below it, then a blank line and two summary lines:
-what gdarch read and how long it took, then what it found. A tangle can hold
+what gdarch read and how long it took, then what it found. A last line names
+the rules it reported, so the reader can open their pages with `gdarch rule`. A tangle can hold
 many dependencies, so `concise` prints one shortest cycle through the
 violation's file and counts the dependencies it leaves out. When two cycles
 are equally short, the one that comes first in path order wins, so the choice

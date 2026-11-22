@@ -45,6 +45,6 @@ exit_code: 1
 
 [1m[32mChecked[0m 21 files (18 gd, 3 tscn) in [TIME], [33m1 unresolved[0m
 Found [1m[91m6 errors[0m
-[2mRead a rule with gdarch rule <id>: dependency-cycle[0m
+[2mRead the rule with gdarch rule dependency-cycle[0m
 
 ----- stderr -----

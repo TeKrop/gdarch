@@ -50,8 +50,8 @@ pub(crate) struct Report {
 }
 
 /// Writes `outcome` in `format`: the violations, then the two summary lines
-/// with the time since `check` began, or for `json` one document. The text
-/// formats end with the line that names each reported rule.
+/// with the time since `check` began, or for `json` one document. `concise`
+/// and `full` end with the line that names each reported rule.
 pub(crate) fn write(outcome: &Outcome, format: Format, out: &mut impl fmt::Write) -> fmt::Result {
     let report = &outcome.report;
     let mut violations = String::new();
@@ -115,15 +115,18 @@ fn summary_lines(out: &mut impl fmt::Write, summary: &Summary, elapsed: Duration
     found_line(out, summary)
 }
 
-/// `Read a rule with gdarch rule <id>: ` and the IDs of the rules in
-/// `violations`, sorted and once each, dimmed. Nothing when it's empty.
+/// The command that prints the page of the one rule in `violations`, or
+/// `gdarch rule <id>` and the IDs of several, sorted and once each, dimmed.
+/// Nothing when `violations` is empty.
+// shortcut: reads every violation; skip the baselined ones once the baseline lands (#66).
 fn rules_line(out: &mut impl fmt::Write, violations: &[Violation]) -> fmt::Result {
     let rules: BTreeSet<&str> = violations.iter().map(|violation| violation.rule).collect();
-    if rules.is_empty() {
-        return Ok(());
-    }
-    let rules = Vec::from_iter(rules).join(", ");
-    let line = format!("Read a rule with gdarch rule <id>: {rules}");
+    let rules: Vec<&str> = rules.into_iter().collect();
+    let line = match rules.as_slice() {
+        [] => return Ok(()),
+        [rule] => format!("Read the rule with gdarch rule {rule}"),
+        rules => format!("Read a rule with gdarch rule <id>: {}", rules.join(", ")),
+    };
     writeln!(out, "{}", paint(DIM, line))
 }
 
@@ -290,26 +293,38 @@ mod tests {
         assert_eq!(found(warnings), "Found 2 warnings");
     }
 
-    #[test]
-    fn the_rules_line_names_each_reported_rule_once_in_sort_order() {
-        let violation = |rule| Violation {
-            rule,
-            ..Violation::default()
-        };
-        let violations = [
-            violation("fan-in"),
-            violation("dependency-cycle"),
-            violation("fan-in"),
-        ];
+    fn rules(rules: &[&'static str]) -> String {
+        let violations: Vec<Violation> = rules
+            .iter()
+            .map(|&rule| Violation {
+                rule,
+                ..Violation::default()
+            })
+            .collect();
         let mut out = String::new();
         rules_line(&mut out, &violations).unwrap();
+        anstream::adapter::strip_str(&out).to_string()
+    }
+
+    #[test]
+    fn the_rules_line_names_each_reported_rule_once_in_sort_order() {
         assert_eq!(
-            anstream::adapter::strip_str(&out).to_string(),
+            rules(&["fan-in", "dependency-cycle", "fan-in"]),
             "Read a rule with gdarch rule <id>: dependency-cycle, fan-in\n"
         );
-        let mut none = String::new();
-        rules_line(&mut none, &[]).unwrap();
-        assert_eq!(none, "");
+    }
+
+    #[test]
+    fn one_reported_rule_gets_the_full_command() {
+        assert_eq!(
+            rules(&["fan-in", "fan-in"]),
+            "Read the rule with gdarch rule fan-in\n"
+        );
+    }
+
+    #[test]
+    fn no_violations_print_no_rules_line() {
+        assert_eq!(rules(&[]), "");
     }
 
     #[test]
