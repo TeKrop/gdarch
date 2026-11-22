@@ -122,7 +122,11 @@ pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Ou
         files,
         used_excludes,
         existing,
-    } = discover::discover(&root, config.exclude())?;
+    } = discover::discover(
+        &root,
+        config.exclude(),
+        settings.templates_search_path.as_deref(),
+    )?;
     let Built {
         mut project,
         files,
