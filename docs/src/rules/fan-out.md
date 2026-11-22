@@ -14,6 +14,28 @@ In the fixture further down, with `max = 2`, `hud.gd` uses `score.gd`,
 uses `score.gd`, `clock.gd` and `log.gd`, but `log.gd` is exempt, so
 it counts two and passes.
 
+## Diagram
+
+```mermaid
+flowchart LR
+    subgraph flagged["Flagged, 3 targets"]
+        hud["hud.gd"]:::script
+    end
+    subgraph clean["Passes, 2 targets counted"]
+        menu["menu.gd"]:::script
+    end
+    score["score.gd"]:::script
+    clock["clock.gd"]:::script
+    lives["lives.gd"]:::script
+    log["log.gd (exempt)"]:::script
+    hud compile1@-->|preload| score
+    hud compile2@-->|preload| clock
+    hud compile3@-->|preload| lives
+    menu compile4@-->|preload| score
+    menu compile5@-->|preload| clock
+    menu compile6@-.->|preload| log
+```
+
 ## How to fix
 
 Split the file so each part uses fewer files. In a scene, give each part its own node and script, as the [scene organization guide](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html) suggests. Passing dependencies in through [exported node references](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_exports.html#nodes) also takes them off the file, but the scene that wires the nodes then depends on each node's script.
@@ -84,28 +106,6 @@ script = ExtResource("2_clock")
 ## Why
 
 Godot puts no limit on how many scripts, scenes and resources a file uses, but its scene organization guide asks for scenes with no dependencies, and for injecting the ones a scene can't avoid. Martin counts a package's efferent couplings, the classes it depends on outside itself, and calls a package with many of them unstable, because any change around it forces a change in it. He gives no number, so the default of 10 is gdarch's, and the rule sits in `strict` at `warn`.
-
-## Diagram
-
-```mermaid
-flowchart LR
-    subgraph flagged["Flagged, 3 targets"]
-        hud["hud.gd"]:::script
-    end
-    subgraph clean["Passes, 2 targets counted"]
-        menu["menu.gd"]:::script
-    end
-    score["score.gd"]:::script
-    clock["clock.gd"]:::script
-    lives["lives.gd"]:::script
-    log["log.gd (exempt)"]:::script
-    hud compile1@-->|preload| score
-    hud compile2@-->|preload| clock
-    hud compile3@-->|preload| lives
-    menu compile4@-->|preload| score
-    menu compile5@-->|preload| clock
-    menu compile6@-.->|preload| log
-```
 
 ## Fixture
 

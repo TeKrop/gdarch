@@ -12,6 +12,26 @@ In the fixture further down, with `max = 2`, `score.gd` is used by `hud.gd`,
 `menu.gd` and `level.gd`, three files, so it is flagged. `lives.gd`
 is used by `hud.gd` and `level.gd` only, so it passes.
 
+## Diagram
+
+```mermaid
+flowchart LR
+    hud["hud.gd"]:::script
+    menu["menu.gd"]:::script
+    level["level.gd"]:::script
+    subgraph flagged["Flagged, 3 users"]
+        score["score.gd"]:::script
+    end
+    subgraph clean["Passes, 2 users"]
+        lives["lives.gd"]:::script
+    end
+    hud compile1@-->|preload| score
+    menu compile2@-->|preload| score
+    level compile3@-->|preload| score
+    hud compile4@-->|preload| lives
+    level compile5@-->|preload| lives
+```
+
 ## How to fix
 
 First decide whether the file is a utility that rarely changes, such as a constants file. Many users are then fine, as the Why section explains, so keep the warning or raise `max`. Otherwise split the file so each part serves fewer files.
@@ -85,26 +105,6 @@ func add_score(points: int) -> void:
 ## Why
 
 Godot puts no limit on how many files use one script or scene. Martin counts a package's afferent couplings, the classes outside it that depend on it, and calls a heavily used package responsible. Such a package is hard to change, since every change reaches its users. He also calls that fine for code that rarely changes, so a high count isn't always a fault. The source backs the measure only loosely and gives no number, so the default of 8 is gdarch's, and the rule sits in `strict` at `warn`.
-
-## Diagram
-
-```mermaid
-flowchart LR
-    hud["hud.gd"]:::script
-    menu["menu.gd"]:::script
-    level["level.gd"]:::script
-    subgraph flagged["Flagged, 3 users"]
-        score["score.gd"]:::script
-    end
-    subgraph clean["Passes, 2 users"]
-        lives["lives.gd"]:::script
-    end
-    hud compile1@-->|preload| score
-    menu compile2@-->|preload| score
-    level compile3@-->|preload| score
-    hud compile4@-->|preload| lives
-    level compile5@-->|preload| lives
-```
 
 ## Fixture
 

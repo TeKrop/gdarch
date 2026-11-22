@@ -74,16 +74,16 @@ fn default_level(meta: &Meta) -> &'static str {
         .map_or("off", Level::name)
 }
 
-/// The Markdown page of one built-in: its prose, how to fix it, why it exists,
-/// diagram, fixture, settings, presets, baseline key and sources.
+/// The Markdown page of one built-in: its prose, diagram, how to fix it, why it
+/// exists, fixture, settings, presets, baseline key and sources.
 fn rule_page(builtin: &Registered) -> String {
     let meta = &builtin.meta;
     let mut page = format!("# `{}`\n\n{}", meta.id, prose(builtin.docs));
-    fix_section(&mut page, meta);
-    let _ = write!(page, "\n## Why\n\n{}\n", meta.why);
     if let Some(diagram) = meta.diagram {
         let _ = write!(page, "\n## Diagram\n\n```mermaid\n{diagram}```\n");
     }
+    fix_section(&mut page, meta);
+    let _ = write!(page, "\n## Why\n\n{}\n", meta.why);
     fixture_section(&mut page, meta);
     settings_section(&mut page, meta);
     presets_section(&mut page, meta);

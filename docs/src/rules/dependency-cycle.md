@@ -12,6 +12,30 @@ variable as `B`, and `B` extends `A`. `game/board.gd`, `game/card.gd`
 and `game/pile.gd` form a second one. `log.gd` passes: `Board` uses
 `Log`, but `Log` uses nothing back.
 
+## Diagram
+
+```mermaid
+flowchart LR
+    subgraph first["First tangle"]
+        a["a.gd"]:::script
+        b["b.gd"]:::script
+        a compile1@-->|class-ref| b
+        b inheritance1@-->|extends| a
+    end
+    subgraph second["Second tangle, in game/"]
+        board["game/board.gd"]:::script
+        card["game/card.gd"]:::script
+        pile["game/pile.gd"]:::script
+        board compile2@-->|preload| card
+        board compile3@-->|class-ref| pile
+        card compile4@-->|preload| pile
+        card runtime1@-->|load| board
+        pile inheritance2@-->|extends| board
+    end
+    log["log.gd"]:::script
+    board compile5@-->|class-ref| log
+```
+
 ## How to fix
 
 Find a dependency on the cycle that you can cut. When a child node calls its parent, give the child a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) to emit instead, and let the parent connect to it. The child then no longer refers to the parent's script. When two scripts share code, move that code into a third script that both use.
@@ -84,30 +108,6 @@ func _on_player_coin_collected() -> void:
 ## Why
 
 Godot doesn't stop most script cycles. GDScript 2.0 loads two scripts that type each other through `class_name`, two that `preload` each other, and a script that extends one that refers back to it. It rejects only an `extends` chain that loops back, and its editor refuses to instance a scene inside itself. A cycle couples its files, so you can't read, test, reuse or move one of them without the others. The Martin and import-linter sources state the rule for packages in other languages. gdarch applies it per file, since a Godot project has no package boundary.
-
-## Diagram
-
-```mermaid
-flowchart LR
-    subgraph first["First tangle"]
-        a["a.gd"]:::script
-        b["b.gd"]:::script
-        a compile1@-->|class-ref| b
-        b inheritance1@-->|extends| a
-    end
-    subgraph second["Second tangle, in game/"]
-        board["game/board.gd"]:::script
-        card["game/card.gd"]:::script
-        pile["game/pile.gd"]:::script
-        board compile2@-->|preload| card
-        board compile3@-->|class-ref| pile
-        card compile4@-->|preload| pile
-        card runtime1@-->|load| board
-        pile inheritance2@-->|extends| board
-    end
-    log["log.gd"]:::script
-    board compile5@-->|class-ref| log
-```
 
 ## Fixture
 
