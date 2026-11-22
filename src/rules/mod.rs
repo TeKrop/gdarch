@@ -43,6 +43,8 @@ pub(crate) struct Meta {
     pub(crate) why: &'static str,
     /// Mermaid source the site page draws under `## Diagram`, after the prose. `gdarch rule` leaves it out.
     pub(crate) diagram: Option<&'static str>,
+    /// One config per use of the rule's settings, which the page shows under `## Examples`.
+    pub(crate) examples: &'static [Example],
     /// How to fix the rule's violations.
     pub(crate) fix: Fix,
     /// The gdarch version that added the rule, such as `0.1.0`.
@@ -90,6 +92,27 @@ pub(crate) struct Setting {
     /// The default as TOML, such as `10` or `[]`.
     pub(crate) default: &'static str,
     pub(crate) doc: &'static str,
+    /// The fields of each table in a setting that is a list of tables, such as `layers`.
+    pub(crate) fields: &'static [Field],
+}
+
+/// One field of the tables in a setting, as its table spells it.
+pub(crate) struct Field {
+    pub(crate) name: &'static str,
+    /// The default as TOML, or `None` when the field is required.
+    pub(crate) default: Option<&'static str>,
+    pub(crate) doc: &'static str,
+}
+
+/// One use of a built-in's settings, as its page shows it.
+pub(crate) struct Example {
+    pub(crate) title: &'static str,
+    /// Markdown on what the config does.
+    pub(crate) prose: &'static str,
+    /// The rule's `[rules]` entry as TOML, which a test loads.
+    pub(crate) config: &'static str,
+    /// Mermaid source of what passes and what is flagged. `gdarch rule` leaves it out.
+    pub(crate) diagram: &'static str,
 }
 
 /// A published reference a built-in rests on.
@@ -458,6 +481,7 @@ mod tests {
         baseline: "",
         why: "",
         diagram: None,
+        examples: &[],
         fix: Fix {
             prose: "",
             before: &[],
@@ -479,6 +503,23 @@ mod tests {
 
     fn fan_out(text: &str) -> Resolved {
         resolve(&FAN_OUT, &crate::config::from_text(text).unwrap())
+    }
+
+    #[test]
+    fn every_example_config_loads_and_builds_its_rule() {
+        let builtins = builtins();
+        let examples = builtins
+            .iter()
+            .flat_map(|builtin| builtin.meta.examples.iter().map(|e| (builtin.meta.id, e)));
+        for (id, example) in examples {
+            let loaded = crate::config::from_text(example.config).and_then(|c| registry(&c));
+            assert!(
+                loaded.is_ok(),
+                "{id}: example `{}` doesn't load: {:?}",
+                example.title,
+                loaded.err()
+            );
+        }
     }
 
     #[test]
@@ -616,7 +657,6 @@ mod tests {
             to: to.to_string(),
             mechanism: crate::model::Mechanism::Preload,
             confidence: crate::model::Confidence::Certain,
-            constructs: false,
         };
         let dependencies = [
             dependency("a", 1, "b"),
@@ -663,9 +703,11 @@ mod tests {
     fn every_rule_file_is_registered_once_with_a_kebab_case_id() {
         #[expect(clippy::disallowed_methods, reason = "the test lists the rule files")]
         let entries = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/src/rules")).unwrap();
+        // A rule is a file `x.rs`, or a folder `x` when it has submodules.
         let mut files: Vec<String> = entries
             .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
             .filter(|name| name != "mod.rs" && name != "forbid.rs")
+            .map(|name| name.trim_end_matches(".rs").to_string())
             .collect();
         files.sort();
         let builtins = builtins();
@@ -677,10 +719,7 @@ mod tests {
         let unique = ids.len();
         ids.dedup();
         assert_eq!(ids.len(), unique, "duplicate rule IDs");
-        let expected: Vec<String> = ids
-            .iter()
-            .map(|id| format!("{}.rs", id.replace('-', "_")))
-            .collect();
+        let expected: Vec<String> = ids.iter().map(|id| id.replace('-', "_")).collect();
         assert_eq!(files, expected);
     }
 

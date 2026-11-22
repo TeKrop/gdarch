@@ -6,7 +6,7 @@ use std::path::Path;
 
 use crate::config::Preset;
 use crate::model::{Error, Level};
-use crate::rules::{FixtureFile, Meta, Registered, Source, builtins};
+use crate::rules::{FixtureFile, Meta, Registered, Setting, Source, builtins};
 
 /// The rule list with no `id`, or the page of the built-in rule `id`.
 pub(crate) fn rule_docs(id: Option<&str>) -> Result<String, Error> {
@@ -82,6 +82,7 @@ fn rule_page(builtin: &Registered) -> String {
     if let Some(diagram) = meta.diagram {
         let _ = write!(page, "\n## Diagram\n\n```mermaid\n{diagram}```\n");
     }
+    examples_section(&mut page, meta);
     fix_section(&mut page, meta);
     let _ = write!(page, "\n## Why\n\n{}\n", meta.why);
     settings_section(&mut page, meta);
@@ -100,6 +101,21 @@ fn prose(docs: &str) -> String {
         prose.push('\n');
     }
     prose
+}
+
+/// Each example's title, prose, config and diagram, when the rule has any.
+fn examples_section(page: &mut String, meta: &Meta) {
+    if meta.examples.is_empty() {
+        return;
+    }
+    page.push_str("\n## Examples\n");
+    for example in meta.examples {
+        let _ = write!(
+            page,
+            "\n### {}\n\n{}\n\n```toml\n{}```\n\n```mermaid\n{}```\n",
+            example.title, example.prose, example.config, example.diagram
+        );
+    }
 }
 
 /// The fix prose, then the quoted files before and after the fix.
@@ -137,6 +153,28 @@ fn settings_section(page: &mut String, meta: &Meta) {
             "| `{}` | `{}` | {} |",
             setting.name, setting.default, setting.doc
         );
+    }
+    for setting in meta
+        .settings
+        .iter()
+        .filter(|setting| !setting.fields.is_empty())
+    {
+        fields_table(page, setting);
+    }
+}
+
+/// The fields of each table in `setting`, with their defaults.
+fn fields_table(page: &mut String, setting: &Setting) {
+    let _ = write!(
+        page,
+        "\n### Fields of a `{}` entry\n\n| Field | Default | Meaning |\n|---|---|---|\n",
+        setting.name
+    );
+    for field in setting.fields {
+        let default = field
+            .default
+            .map_or_else(|| "required".to_string(), |default| format!("`{default}`"));
+        let _ = writeln!(page, "| `{}` | {default} | {} |", field.name, field.doc);
     }
 }
 

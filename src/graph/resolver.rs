@@ -47,9 +47,7 @@ impl<'f> Resolver<'f> {
         };
         match &reference.target {
             Target::Class(name) => self.resolve_name(from, reference, name, Position::Type),
-            Target::Value(name) | Target::New(name) => {
-                self.resolve_name(from, reference, name, Position::Value)
-            }
+            Target::Value(name) => self.resolve_name(from, reference, name, Position::Value),
             Target::Path(path) | Target::PathClass { path, .. } => {
                 self.resolve_written_path(base, path, mechanism)
             }

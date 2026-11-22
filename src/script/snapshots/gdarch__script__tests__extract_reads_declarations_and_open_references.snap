@@ -157,7 +157,7 @@ expression: facts
     {
       "mechanism": "class-ref",
       "target": {
-        "new": "Rocket"
+        "value": "Rocket"
       },
       "line": 16
     },
@@ -178,7 +178,7 @@ expression: facts
     {
       "mechanism": "class-ref",
       "target": {
-        "new": "Player"
+        "value": "Player"
       },
       "line": 20
     },

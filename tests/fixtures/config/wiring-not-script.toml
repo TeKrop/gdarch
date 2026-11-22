@@ -1,0 +1,2 @@
+[rules]
+port-only-use = { ports = ["log.gd"], wiring = ["scenes"] }

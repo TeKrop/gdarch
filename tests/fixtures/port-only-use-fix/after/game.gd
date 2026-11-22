@@ -1,6 +1,6 @@
 extends Node
 
-var storage: Storage = FileStorage.new()
+var storage: Storage
 
 
 func end(score: int) -> void:

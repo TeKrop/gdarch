@@ -3,10 +3,17 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Deserializer};
 
 use super::{
-    Builtin, Family, Fix, FixtureFile, Glob, Meta, Preset, Rule, Setting, Source, Strength,
-    declare_rule, is_kebab_case,
+    Builtin, Example, Family, Field, Fix, FixtureFile, Glob, Meta, Preset, Rule, Setting, Source,
+    Strength, declare_rule, is_kebab_case,
 };
 use crate::model::{Dependency, Level, Project, Violation};
+
+mod examples;
+
+use examples::{
+    ALSO_USE, ALSO_USE_DIAGRAM, DEEPEST, DEEPEST_DIAGRAM, INDEPENDENT, INDEPENDENT_DIAGRAM, STACK,
+    STACK_DIAGRAM,
+};
 
 /// The fixture's three layers, top to bottom. A link's id starts with its
 /// mechanism group, which `docs/gdarch.css` colors. The flagged link goes up.
@@ -45,12 +52,6 @@ declare_rule! {
     /// gives one per folder, and `app/features/*` also makes each loose file an
     /// item. Items may still depend on the layers listed after them.
     ///
-    /// For example, the four layers `presentation`, `logic`, `infrastructure`
-    /// and `data`, in that order, let `presentation` use the three below it and
-    /// let `data` use none. No published source gives that scheme. Another
-    /// scheme puts `app/features/*/` in an independent layer above
-    /// `app/shared`, so each feature uses the shared code and no other feature.
-    ///
     /// The rule passes when `layers` is empty.
     pub(crate) struct LayerDependency {
         #[serde(default, deserialize_with = "layers")]
@@ -64,16 +65,73 @@ declare_rule! {
         settings: &[Setting {
             name: "layers",
             default: "[]",
-            doc: "The layers from top to bottom. Each is a table of `name`, a kebab-case \
-                  name, `paths`, project-relative globs of its files, `also_use`, the \
-                  names of layers listed before it that its files may use, and \
-                  `independent`, `true` to forbid dependencies between its items. Paths are \
-                  anchored at the project root, so `ui` never matches `app/ui`. A path \
-                  that matches no project file, two layers matching a file at the same \
-                  depth, and an independent layer with fewer than two items are config \
-                  errors. An `also_use` entry that no dependency uses gives a config \
-                  warning.",
+            doc: "The layers from top to bottom, each a `[[rules.layer-dependency.layers]]` \
+                  table with the fields below. A path that matches no project file, two \
+                  layers matching a file at the same depth, and an independent layer with \
+                  fewer than two items are config errors. An `also_use` entry that no \
+                  dependency uses gives a config warning.",
+            fields: &[
+                Field {
+                    name: "name",
+                    default: None,
+                    doc: "A kebab-case name, unique among the layers.",
+                },
+                Field {
+                    name: "paths",
+                    default: None,
+                    doc: "Project-relative globs of the layer's files, in gitignore syntax. \
+                          They are anchored at the project root, so `ui` matches the \
+                          folder `ui` and never `app/ui`. Each entry is one item of an \
+                          independent layer.",
+                },
+                Field {
+                    name: "also_use",
+                    default: Some("[]"),
+                    doc: "Names of layers listed before this one that its files may \
+                          depend on anyway. Naming the layer itself or a layer after it \
+                          is a config error.",
+                },
+                Field {
+                    name: "independent",
+                    default: Some("false"),
+                    doc: "`true` forbids dependencies between the layer's items. Files \
+                          of one item may still depend on each other.",
+                },
+            ],
         }],
+        examples: &[
+            Example {
+                title: "A stack of layers",
+                prose: "Three layers, top to bottom. `ui` may use `gameplay` and `data`, \
+                        `gameplay` may use `data`, and `data` may use neither.",
+                config: STACK,
+                diagram: STACK_DIAGRAM,
+            },
+            Example {
+                title: "A lower layer that uses an upper one",
+                prose: "`gameplay` names `ui` in `also_use`, so `gameplay/level.gd` may \
+                        open `ui/pause_menu.gd`. `data` has no such entry, so its \
+                        dependency on `ui` is still flagged. Remove the entry once the \
+                        code moves.",
+                config: ALSO_USE,
+                diagram: ALSO_USE_DIAGRAM,
+            },
+            Example {
+                title: "Features that don't know each other",
+                prose: "`features/*/` gives one item per folder under `features`. Each \
+                        feature may use `shared`, below it, and no other feature.",
+                config: INDEPENDENT,
+                diagram: INDEPENDENT_DIAGRAM,
+            },
+            Example {
+                title: "A folder in a lower layer than its parent",
+                prose: "`ui/debug` matches deeper than `ui`, so its files sit in the \
+                        `debug` layer. `ui` may use the debug overlay, and the overlay \
+                        may not use the rest of `ui`.",
+                config: DEEPEST,
+                diagram: DEEPEST_DIAGRAM,
+            },
+        ],
         baseline: "One entry per dependency, keyed by its target's path, at the file \
                    that depends.",
         why: "Godot puts no boundary between folders: any script can name any \
@@ -96,21 +154,21 @@ declare_rule! {
             before: &[
                 FixtureFile {
                     path: "gdarch.toml",
-                    text: include_str!("../../tests/fixtures/layer-dependency-fix/before/gdarch.toml"),
+                    text: include_str!("../../../tests/fixtures/layer-dependency-fix/before/gdarch.toml"),
                 },
                 FixtureFile {
                     path: "base/card.gd",
-                    text: include_str!("../../tests/fixtures/layer-dependency-fix/before/base/card.gd"),
+                    text: include_str!("../../../tests/fixtures/layer-dependency-fix/before/base/card.gd"),
                 },
             ],
             after: &[
                 FixtureFile {
                     path: "base/card.gd",
-                    text: include_str!("../../tests/fixtures/layer-dependency-fix/after/base/card.gd"),
+                    text: include_str!("../../../tests/fixtures/layer-dependency-fix/after/base/card.gd"),
                 },
                 FixtureFile {
                     path: "board/hud.gd",
-                    text: include_str!("../../tests/fixtures/layer-dependency-fix/after/board/hud.gd"),
+                    text: include_str!("../../../tests/fixtures/layer-dependency-fix/after/board/hud.gd"),
                 },
             ],
         },

@@ -183,7 +183,7 @@ fn reference(
         let called = node.parent().is_some_and(|p| p.kind() == SyntaxKind::CALL)
             && node.prev_sibling().is_none();
         let kept = !called && !is_lua_key(node) && !shadowed(scopes, name.text());
-        return kept.then(|| value_reference(node, name));
+        return kept.then(|| value_reference(name));
     }
     if let Some(preload) = ast::PreloadExpr::cast(node.clone()) {
         let (path, token) = preload.path().as_ref().and_then(string_literal)?;
@@ -233,29 +233,12 @@ fn class_reference(name: SyntaxToken) -> (Mechanism, Target, SyntaxToken) {
     )
 }
 
-/// The name `name` of `node` used as a value, as `Target::New` when it is
-/// the `X` of `X.new()`.
-fn value_reference(node: &SyntaxNode, name: SyntaxToken) -> (Mechanism, Target, SyntaxToken) {
-    let text = name.text().to_string();
-    let target = if is_new_base(node) {
-        Target::New(text)
-    } else {
-        Target::Value(text)
-    };
-    (Mechanism::ClassRef, target, name)
-}
-
-/// Whether the name `node` is the `X` of a call `X.new()`.
-fn is_new_base(node: &SyntaxNode) -> bool {
-    let Some(attribute) = node.parent().and_then(ast::AttributeExpr::cast) else {
-        return false;
-    };
-    let is_new = attribute.name().is_some_and(|name| name.text() == "new");
-    let called = attribute
-        .syntax()
-        .parent()
-        .is_some_and(|parent| parent.kind() == SyntaxKind::CALL);
-    is_new && called && node.prev_sibling().is_none() && attribute.syntax().prev_sibling().is_none()
+fn value_reference(name: SyntaxToken) -> (Mechanism, Target, SyntaxToken) {
+    (
+        Mechanism::ClassRef,
+        Target::Value(name.text().to_string()),
+        name,
+    )
 }
 
 fn load_reference(
@@ -380,27 +363,6 @@ mod tests {
     }
 
     #[test]
-    fn extract_marks_only_a_name_called_with_new() {
-        let source = b"func f():\n\tA.new()\n\tB.new\n\tC.make()\n\tx.D.new()\n\tfoo(E).new()\n";
-        let facts = extract("a.gd", source);
-        let targets: Vec<String> = facts
-            .references
-            .iter()
-            .map(|r| format!("{:?}", r.target))
-            .collect();
-        assert_eq!(
-            targets,
-            [
-                r#"New("A")"#,
-                r#"Value("B")"#,
-                r#"Value("C")"#,
-                r#"Value("x")"#,
-                r#"Value("E")"#,
-            ]
-        );
-    }
-
-    #[test]
     fn extract_tells_names_in_type_position_from_names_used_as_values() {
         let source =
             b"extends Actor\nvar a: Health\nfunc f(p):\n\tif a is Boss: Rocket.new()\n\tload(p)\n";
@@ -416,7 +378,7 @@ mod tests {
                 r#"Extends Class("Actor")"#,
                 r#"ClassRef Class("Health")"#,
                 r#"ClassRef Class("Boss")"#,
-                r#"ClassRef New("Rocket")"#,
+                r#"ClassRef Value("Rocket")"#,
                 "Load Expression",
             ]
         );

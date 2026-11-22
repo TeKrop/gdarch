@@ -2,9 +2,10 @@
 source: tests/rules.rs
 expression: "concise(\"port-only-use\")"
 ---
-game.gd:3:1: error[port-only-use] names `storage/cached_storage.gd`, an adapter of the port `storage/storage.gd`, outside its own file
-game.gd:6:1: error[port-only-use] names `storage/file_storage.gd`, an adapter of the port `storage/storage.gd`, outside its own file
+game.gd:3:1: error[port-only-use] names `storage/cached_storage.gd`, an adapter of the port `storage/storage.gd`, in a script not listed in `wiring`
+game.gd:5:1: error[port-only-use] names `storage/file_storage.gd`, an adapter of the port `storage/storage.gd`, in a script not listed in `wiring`
+game.gd:6:1: error[port-only-use] names `storage/file_storage.gd`, an adapter of the port `storage/storage.gd`, in a script not listed in `wiring`
 
-Checked 5 files (4 gd, 1 tscn) in [TIME]
-Found 2 errors
+Checked 6 files (5 gd, 1 tscn) in [TIME]
+Found 3 errors
 Read the rule with gdarch rule port-only-use

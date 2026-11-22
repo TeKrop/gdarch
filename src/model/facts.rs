@@ -112,9 +112,6 @@ pub(crate) enum Target {
     /// `Board.new()`, `foo(Board)`, `position`. It may name a class, an
     /// autoload, an inherited member or a global name.
     Value(String),
-    /// A name called with `.new()`, as in `Board.new()`, which `Value` would
-    /// hold otherwise. `port-only-use` allows it.
-    New(String),
     /// An inner class of the script at a path, as in `extends
     /// "res://x.gd".Inner`. `class` keeps every part after the path.
     PathClass { path: String, class: String },
@@ -135,7 +132,7 @@ impl Target {
             Self::Path(path) | Self::PathClass { path, .. } | Self::Resource { path, .. } => {
                 Some(path.clone())
             }
-            Self::Class(name) | Self::Value(name) | Self::New(name) => Some(name.clone()),
+            Self::Class(name) | Self::Value(name) => Some(name.clone()),
             Self::Undeclared(id) => Some(format!("ExtResource(\"{id}\")")),
             Self::Expression => None,
         }

@@ -96,6 +96,8 @@ fn config_mistakes_are_errors_with_a_position() {
         "layer-one-item",
         "port-no-file",
         "port-not-script",
+        "wiring-no-file",
+        "wiring-not-script",
     ];
     let root = fixture("config").display().to_string();
     let errors: Vec<String> = names

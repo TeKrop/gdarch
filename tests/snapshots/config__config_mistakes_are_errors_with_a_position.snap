@@ -21,3 +21,5 @@ expression: "errors.join(\"\\n\")"
 [CONFIG]/layer-one-item.toml:1:9: layer-dependency: independent layer `game` has fewer than two items
 [CONFIG]/port-no-file.toml:2:17: port-only-use: port `storage.gd` matches no project file
 [CONFIG]/port-not-script.toml:2:17: port-only-use: port `scenes` matches `scenes/bullet.tscn`, which is no script
+[CONFIG]/wiring-no-file.toml:2:17: port-only-use: wiring `main.gd` matches no project file
+[CONFIG]/wiring-not-script.toml:2:17: port-only-use: wiring `scenes` matches `scenes/bullet.tscn`, which is no script

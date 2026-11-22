@@ -29,6 +29,7 @@ declare_rule! {
             name: "allow",
             default: "[]",
             doc: "The autoload names `project.godot` may declare.",
+            fields: &[],
         }],
         baseline: "One entry keyed by the autoload name, at `project.godot`.",
         why: "Godot lets any project add autoloads, and every script reaches one \
@@ -37,6 +38,7 @@ declare_rule! {
               signals instead. They don't propose a list of allowed autoloads. \
               The list is gdarch's way to make each new autoload a reviewed decision.",
         diagram: None,
+        examples: &[],
         fix: Fix {
             prose: "If the team agrees that the autoload stays, add its name to `allow`. \
                      Otherwise make it a node that the scene owns, and pass it to the nodes \

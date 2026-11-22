@@ -64,6 +64,7 @@ declare_rule! {
                 name: "max",
                 default: "10",
                 doc: "The most distinct project files a file may depend on.",
+                fields: &[],
             },
             Setting {
                 name: "exempt",
@@ -71,6 +72,7 @@ declare_rule! {
                 doc: "Project-relative globs of targets that don't count, in the gitignore \
                       syntax of the top-level `exclude`. A directory stands for every \
                       file below it, and a glob with no `/` matches at any depth.",
+                fields: &[],
             },
         ],
         baseline: "A threshold entry with key `fan-out` that stores the measured \
@@ -83,6 +85,7 @@ declare_rule! {
               number, so the default of 10 is gdarch's, and the rule sits in \
               `strict` at `warn`.",
         diagram: Some(DIAGRAM),
+        examples: &[],
         fix: Fix {
             prose: "Split the file so each part uses fewer files. In a scene, give each \
                      part its own node and script, as the \

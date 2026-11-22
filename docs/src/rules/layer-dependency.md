@@ -19,12 +19,6 @@ whose last segment is a glob gives one item per match: `app/features/*/`
 gives one per folder, and `app/features/*` also makes each loose file an
 item. Items may still depend on the layers listed after them.
 
-For example, the four layers `presentation`, `logic`, `infrastructure`
-and `data`, in that order, let `presentation` use the three below it and
-let `data` use none. No published source gives that scheme. Another
-scheme puts `app/features/*/` in an independent layer above
-`app/shared`, so each feature uses the shared code and no other feature.
-
 The rule passes when `layers` is empty.
 
 ## Diagram
@@ -43,6 +37,131 @@ flowchart TB
     hud compile1@-->|class-ref| rules
     rules compile2@-->|class-ref| card
     card compile3@-.->|"class-ref (flagged)"| hud
+```
+
+## Examples
+
+### A stack of layers
+
+Three layers, top to bottom. `ui` may use `gameplay` and `data`, `gameplay` may use `data`, and `data` may use neither.
+
+```toml
+[[rules.layer-dependency.layers]]
+name = "ui"
+paths = ["ui"]
+
+[[rules.layer-dependency.layers]]
+name = "gameplay"
+paths = ["gameplay"]
+
+[[rules.layer-dependency.layers]]
+name = "data"
+paths = ["data"]
+```
+
+```mermaid
+flowchart TB
+    subgraph ui["Layer ui"]
+        hud["ui/hud.gd"]:::script
+    end
+    subgraph gameplay["Layer gameplay"]
+        player["gameplay/player.gd"]:::script
+    end
+    subgraph data["Layer data"]
+        stats["data/stats.gd"]:::script
+    end
+    hud compile1@-->|class-ref| player
+    player compile2@-->|class-ref| stats
+    stats compile3@-.->|"class-ref (flagged)"| player
+```
+
+### A lower layer that uses an upper one
+
+`gameplay` names `ui` in `also_use`, so `gameplay/level.gd` may open `ui/pause_menu.gd`. `data` has no such entry, so its dependency on `ui` is still flagged. Remove the entry once the code moves.
+
+```toml
+[[rules.layer-dependency.layers]]
+name = "ui"
+paths = ["ui"]
+
+[[rules.layer-dependency.layers]]
+name = "gameplay"
+paths = ["gameplay"]
+also_use = ["ui"]
+
+[[rules.layer-dependency.layers]]
+name = "data"
+paths = ["data"]
+```
+
+```mermaid
+flowchart TB
+    subgraph ui["Layer ui"]
+        menu["ui/pause_menu.gd"]:::script
+    end
+    subgraph gameplay["Layer gameplay, also_use ui"]
+        level["gameplay/level.gd"]:::script
+    end
+    subgraph data["Layer data"]
+        save["data/save.gd"]:::script
+    end
+    level compile1@-->|preload| menu
+    save compile2@-.->|"preload (flagged)"| menu
+```
+
+### Features that don't know each other
+
+`features/*/` gives one item per folder under `features`. Each feature may use `shared`, below it, and no other feature.
+
+```toml
+[[rules.layer-dependency.layers]]
+name = "features"
+paths = ["features/*/"]
+independent = true
+
+[[rules.layer-dependency.layers]]
+name = "shared"
+paths = ["shared"]
+```
+
+```mermaid
+flowchart TB
+    subgraph features["Layer features, independent"]
+        shop["features/shop/shop.gd"]:::script
+        inventory["features/inventory/inventory.gd"]:::script
+    end
+    subgraph shared["Layer shared"]
+        money["shared/money.gd"]:::script
+    end
+    shop compile1@-->|class-ref| money
+    inventory compile2@-->|class-ref| money
+    shop compile3@-.->|"class-ref (flagged)"| inventory
+```
+
+### A folder in a lower layer than its parent
+
+`ui/debug` matches deeper than `ui`, so its files sit in the `debug` layer. `ui` may use the debug overlay, and the overlay may not use the rest of `ui`.
+
+```toml
+[[rules.layer-dependency.layers]]
+name = "ui"
+paths = ["ui"]
+
+[[rules.layer-dependency.layers]]
+name = "debug"
+paths = ["ui/debug"]
+```
+
+```mermaid
+flowchart TB
+    subgraph ui["Layer ui"]
+        hud["ui/hud.gd"]:::script
+    end
+    subgraph debug["Layer debug"]
+        overlay["ui/debug/overlay.gd"]:::script
+    end
+    hud compile1@-->|preload| overlay
+    overlay compile2@-.->|"class-ref (flagged)"| hud
 ```
 
 ## How to fix
@@ -119,7 +238,16 @@ Godot puts no boundary between folders: any script can name any `class_name` or 
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `layers` | `[]` | The layers from top to bottom. Each is a table of `name`, a kebab-case name, `paths`, project-relative globs of its files, `also_use`, the names of layers listed before it that its files may use, and `independent`, `true` to forbid dependencies between its items. Paths are anchored at the project root, so `ui` never matches `app/ui`. A path that matches no project file, two layers matching a file at the same depth, and an independent layer with fewer than two items are config errors. An `also_use` entry that no dependency uses gives a config warning. |
+| `layers` | `[]` | The layers from top to bottom, each a `[[rules.layer-dependency.layers]]` table with the fields below. A path that matches no project file, two layers matching a file at the same depth, and an independent layer with fewer than two items are config errors. An `also_use` entry that no dependency uses gives a config warning. |
+
+### Fields of a `layers` entry
+
+| Field | Default | Meaning |
+|---|---|---|
+| `name` | required | A kebab-case name, unique among the layers. |
+| `paths` | required | Project-relative globs of the layer's files, in gitignore syntax. They are anchored at the project root, so `ui` matches the folder `ui` and never `app/ui`. Each entry is one item of an independent layer. |
+| `also_use` | `[]` | Names of layers listed before this one that its files may depend on anyway. Naming the layer itself or a layer after it is a config error. |
+| `independent` | `false` | `true` forbids dependencies between the layer's items. Files of one item may still depend on each other. |
 
 ## Presets
 
