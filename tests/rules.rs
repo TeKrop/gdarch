@@ -64,3 +64,10 @@ fn port_only_use() {
         insta::assert_snapshot!(concise("port-only-use"));
     });
 }
+
+#[test]
+fn protected_use() {
+    insta::with_settings!({ filters => vec![common::TIME] }, {
+        insta::assert_snapshot!(concise("protected-use"));
+    });
+}

@@ -9,6 +9,7 @@
 | [`dependency-cycle`](rules/dependency-cycle.md) | error |
 | [`layer-dependency`](rules/layer-dependency.md) | error |
 | [`port-only-use`](rules/port-only-use.md) | error |
+| [`protected-use`](rules/protected-use.md) | error |
 
 ## `strict`
 
@@ -19,3 +20,4 @@
 | [`fan-out`](rules/fan-out.md) | warn |
 | [`layer-dependency`](rules/layer-dependency.md) | error |
 | [`port-only-use`](rules/port-only-use.md) | error |
+| [`protected-use`](rules/protected-use.md) | error |

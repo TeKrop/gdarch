@@ -109,4 +109,5 @@ Reads no project and no config, so the list holds only the built-in rules.
   fan-out            coupling    strict               off
   layer-dependency   boundaries  recommended, strict  error
   port-only-use      boundaries  recommended, strict  error
+  protected-use      boundaries  recommended, strict  error
 </pre>

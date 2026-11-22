@@ -15,6 +15,7 @@ mod fan_in;
 mod fan_out;
 mod layer_dependency;
 mod port_only_use;
+mod protected_use;
 
 pub(crate) trait Rule {
     fn id(&self) -> &str;
@@ -233,6 +234,7 @@ pub(crate) fn builtins() -> Vec<Registered> {
     use fan_out::FanOut;
     use layer_dependency::LayerDependency;
     use port_only_use::PortOnlyUse;
+    use protected_use::ProtectedUse;
 
     vec![
         registered::<AllowedAutoloads>(),
@@ -241,6 +243,7 @@ pub(crate) fn builtins() -> Vec<Registered> {
         registered::<FanOut>(),
         registered::<LayerDependency>(),
         registered::<PortOnlyUse>(),
+        registered::<ProtectedUse>(),
     ]
 }
 
@@ -440,6 +443,18 @@ impl Glob {
     /// Whether the glob matches the project file `file` or a folder holding it.
     pub(crate) fn matches(&self, file: &str) -> bool {
         self.matched_prefix(file).is_some()
+    }
+
+    /// The files of `project` the glob matches, in project order.
+    pub(crate) fn files<'p>(&self, project: &'p Project) -> impl Iterator<Item = &'p str> {
+        let files = project.files.iter().map(String::as_str);
+        files.filter(|file| self.matches(file))
+    }
+
+    /// Whether the glob matches no file of `project`, a config error in
+    /// every rule setting that lists globs.
+    pub(crate) fn matches_no_file(&self, project: &Project) -> bool {
+        self.files(project).next().is_none()
     }
 }
 
@@ -641,6 +656,18 @@ mod tests {
         );
         assert!(!glob("ui/").matches("app/ui/hud.gd"));
         assert!(!glob("*.gd").matches("app/a.gd"));
+    }
+
+    #[test]
+    fn a_glob_lists_the_project_files_it_matches() {
+        let project = Project {
+            files: vec!["app/ui/hud.gd".into(), "app/log.gd".into()],
+            ..Project::default()
+        };
+        let files: Vec<&str> = glob("app/ui").files(&project).collect();
+        assert_eq!(files, ["app/ui/hud.gd"]);
+        assert!(!glob("app/ui").matches_no_file(&project));
+        assert!(glob("ui").matches_no_file(&project));
     }
 
     #[test]

@@ -105,3 +105,11 @@ Verified. Cited by [`layer-dependency`](rules/layer-dependency.md).
 > Layers contracts enforce a 'layered architecture', where higher layers may depend on lower layers, but not the other way around.
 
 Verified. Cited by [`layer-dependency`](rules/layer-dependency.md).
+
+## import-linter, Protected contract
+
+<https://import-linter.readthedocs.io/en/stable/contract_types/protected/>
+
+> Protected contracts prevent modules from being directly imported, except by modules in an allow-list.
+
+Verified. Cited by [`protected-use`](rules/protected-use.md).

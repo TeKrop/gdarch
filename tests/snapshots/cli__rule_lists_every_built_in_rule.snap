@@ -15,5 +15,6 @@ fan-in             coupling    strict               off
 fan-out            coupling    strict               off
 layer-dependency   boundaries  recommended, strict  error
 port-only-use      boundaries  recommended, strict  error
+protected-use      boundaries  recommended, strict  error
 
 ----- stderr -----

@@ -300,6 +300,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 - **Flags** a direct dependency, of any mechanism, into the protected files of an entry from a file that is neither in that entry's `paths` nor in its `allow`. The protected files of one entry may always depend on each other. When several entries cover a target, the dependency must pass every one. The config is in [7.8](#78-protected-files).
 - A dependency that also breaks `layer-dependency` gives one violation in each rule.
+- **Message:** `depends on addons/fmod/fmod.gd, which only files in addons/fmod or app/audio may use`, naming the `paths` and `allow` of the first entry the dependency fails.
 - **Source:** import-linter protected contract (verified): "Protected contracts prevent modules from being directly imported, except by modules in an allow-list." Files inside `paths` using each other is the contract's `as_packages` default.
 - **Baseline:** key is the target file.
 
@@ -589,7 +590,7 @@ paths = ["app/shared"]
 
 ### 7.8 Protected files
 
-`protected-use` takes a list of entries. Each has `paths`, the protected files, and `allow`, the files that may depend on them besides the protected files themselves. `allow = []` makes the files private to their own entry.
+`protected-use` takes a list of entries. Each has two required fields: `paths`, the protected files, and `allow`, the files that may depend on them besides the protected files themselves. `allow = []` makes the files private to their own entry.
 
 ```toml
 [[rules.protected-use.protected]]
@@ -601,7 +602,7 @@ paths = ["app/magik/internal"]
 allow = ["app/magik"]
 ```
 
-Config errors: an entry with no `paths`, a `paths` or `allow` entry that matches no project file, and an `allow` entry inside its own entry's `paths`.
+Config errors: an entry with no `paths`, a `paths` or `allow` entry that matches no project file, and an `allow` entry inside its own entry's `paths`, where every file or folder it matches is protected.
 
 ### 7.9 Config warnings
 

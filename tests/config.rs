@@ -98,6 +98,10 @@ fn config_mistakes_are_errors_with_a_position() {
         "port-not-script",
         "wiring-no-file",
         "wiring-not-script",
+        "protected-no-paths",
+        "protected-no-file",
+        "protected-allow-no-file",
+        "protected-allow-inside",
     ];
     let root = fixture("config").display().to_string();
     let errors: Vec<String> = names
@@ -111,7 +115,7 @@ fn config_mistakes_are_errors_with_a_position() {
 }
 
 #[test]
-fn port_only_use_warns_on_a_port_no_script_extends() {
+fn boundary_rules_warn_on_an_unextended_port_and_an_unused_allow() {
     let report = report(&check_with("boundary-warnings").unwrap());
     let root = fixture("config").display().to_string();
     insta::with_settings!({ filters => vec![TIME] }, {
@@ -139,4 +143,15 @@ fn init_writes_a_starter_file_once() {
     insta::assert_snapshot!(written.unwrap());
     assert!(second.is_err(), "init overwrote gdarch.toml");
     checked.unwrap();
+}
+
+#[test]
+fn a_dependency_that_breaks_layers_and_protected_files_fails_both_rules() {
+    let report = report(&check_with("protected-and-layers").unwrap());
+    for rule in ["layer-dependency", "protected-use"] {
+        assert!(
+            report.contains(&format!("a.gd:2:1: error[{rule}]")),
+            "{rule} misses a.gd:2: {report}"
+        );
+    }
 }

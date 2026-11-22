@@ -12,6 +12,7 @@
   - [fan-out](rules/fan-out.md)
   - [layer-dependency](rules/layer-dependency.md)
   - [port-only-use](rules/port-only-use.md)
+  - [protected-use](rules/protected-use.md)
 - [📦 Presets](presets.md)
 - [⚙️ Configuration](config.md)
 - [💻 Command line](cli.md)

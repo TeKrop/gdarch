@@ -248,8 +248,7 @@ fn script_files<'p>(
     glob: &Glob,
     project: &'p Project,
 ) -> Result<Vec<&'p str>, String> {
-    let matched = project.files.iter().filter(|file| glob.matches(file));
-    let files: Vec<&str> = matched.map(String::as_str).collect();
+    let files: Vec<&str> = glob.files(project).collect();
     if let Some(file) = files
         .iter()
         .find(|file| FileKind::of(file) != Some(FileKind::Script))
