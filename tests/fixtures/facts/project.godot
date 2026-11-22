@@ -27,3 +27,7 @@ jump={
 [rendering]
 
 textures/canvas_textures/default_texture_filter=0
+
+[editor]
+
+script/templates_search_path="res://missing_tpl"

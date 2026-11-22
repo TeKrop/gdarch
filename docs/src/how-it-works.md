@@ -174,7 +174,10 @@ discovery keeps. Discovery skips:
 - any file or folder whose name starts with `.`, on every OS;
 - folders that contain a `.gdignore` file (gdarch never reads its contents,
   just as Godot doesn't);
-- nested Godot projects, meaning subfolders with their own `project.godot`.
+- nested Godot projects, meaning subfolders with their own `project.godot`;
+- the script templates folder: the one the `editor/script/templates_search_path`
+  project setting names, or `script_templates/` when the setting is absent.
+  Templates hold placeholders such as `extends _BASE_` that never resolve.
 
 Discovery ignores `.gitignore` files. Only Godot's own skip rules apply.
 
@@ -497,7 +500,8 @@ These aren't counted:
 - A reference in an external file.
 
 A path into a `.gdignore` or dot folder counts, since Godot doesn't import
-those files. A reference from your own code into `addons/` counts too. The text
+those files. So does a path into the script templates folder, which gdarch
+never reads. A reference from your own code into `addons/` counts too. The text
 formats print the count, and `json` lists each one in `unresolved`.
 
 ### Dropped dependencies

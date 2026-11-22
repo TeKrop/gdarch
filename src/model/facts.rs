@@ -285,6 +285,9 @@ pub(crate) struct ProjectSettings {
     pub(crate) global_groups: Vec<String>,
     /// `application/run/main_scene`: a `res://` or `uid://` path.
     pub(crate) main_scene: Option<String>,
+    /// `editor/script/templates_search_path`: the script templates folder, as
+    /// a `res://` path.
+    pub(crate) templates_search_path: Option<String>,
 }
 
 /// An `[autoload]` entry: `Name="*res://x.gd"`.

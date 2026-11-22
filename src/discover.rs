@@ -103,14 +103,20 @@ pub(crate) struct Discovered {
 }
 
 /// Every `.gd`, `.tscn`, `.tres` and `.uid` file below `root` that `exclude`
-/// keeps. Skips dot-named files and folders, folders holding a `.gdignore`
-/// and nested projects.
-pub(crate) fn discover(root: &Path, exclude: &Gitignore) -> Result<Discovered, Error> {
+/// keeps. Skips dot-named files and folders, folders holding a `.gdignore`,
+/// nested projects and the script templates folder. `templates` is the
+/// `editor/script/templates_search_path` setting of `project.godot`.
+pub(crate) fn discover(
+    root: &Path,
+    exclude: &Gitignore,
+    templates: Option<&str>,
+) -> Result<Discovered, Error> {
+    let templates = templates_folder(root, templates);
     let walk = ignore::WalkBuilder::new(root)
         // Only Godot's own skips apply, never .gitignore files.
         .standard_filters(false)
         .sort_by_file_name(Ord::cmp)
-        .filter_entry(is_walked)
+        .filter_entry(move |entry| is_walked(entry, templates.as_deref()))
         .build();
     let mut files = Vec::new();
     let mut used_excludes = BTreeSet::new();
@@ -149,10 +155,14 @@ pub(crate) fn discover(root: &Path, exclude: &Gitignore) -> Result<Discovered, E
 }
 
 /// Whether the walk keeps `entry`. Skips dot-named entries below the root,
-/// and folders holding a `.gdignore` or a nested `project.godot`.
-fn is_walked(entry: &ignore::DirEntry) -> bool {
+/// the `templates` folder, and folders holding a `.gdignore` or a nested
+/// `project.godot`.
+fn is_walked(entry: &ignore::DirEntry, templates: Option<&Path>) -> bool {
     if entry.depth() == 0 {
         return true;
+    }
+    if Some(entry.path()) == templates {
+        return false;
     }
     // By name, not ignore's hidden filter, which also skips Windows hidden-attribute files.
     if entry.file_name().as_encoded_bytes().starts_with(b".") {
@@ -163,6 +173,18 @@ fn is_walked(entry: &ignore::DirEntry) -> bool {
     }
     // The .gdignore file is never read: Godot ignores its contents.
     !(entry.path().join(".gdignore").exists() || entry.path().join("project.godot").exists())
+}
+
+/// Godot's script templates folder when `project.godot` doesn't set one.
+const DEFAULT_TEMPLATES: &str = "res://script_templates";
+
+/// The script templates folder that the setting `templates` names, joined to
+/// `root`. `None` when the setting names `root` itself or is not a `res://`
+/// path. A setting with `..` parts gives a path the walk never reaches.
+fn templates_folder(root: &Path, templates: Option<&str>) -> Option<PathBuf> {
+    let folder = templates.unwrap_or(DEFAULT_TEMPLATES);
+    let relative = folder.strip_prefix("res://")?.trim_matches('/');
+    (!relative.is_empty()).then(|| root.join(relative))
 }
 
 /// Whether `exclude` drops `path`. Records each entry that matches it in `used`.
@@ -244,7 +266,7 @@ mod tests {
 
     #[test]
     fn discover_keeps_godot_files_outside_skipped_folders() {
-        let files = discover(&fixture("facts"), &Gitignore::empty())
+        let files = discover(&fixture("facts"), &Gitignore::empty(), None)
             .unwrap()
             .files;
         let paths: Vec<_> = files.iter().map(|file| file.path.as_str()).collect();
@@ -261,7 +283,7 @@ mod tests {
         std::fs::create_dir_all(&locked).unwrap();
         std::fs::write(root.join("project.godot"), "").unwrap();
         std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
-        let result = discover(&root, &Gitignore::empty());
+        let result = discover(&root, &Gitignore::empty(), None);
         std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).unwrap();
         std::fs::remove_dir_all(&root).unwrap();
         let error = result.unwrap_err();
@@ -269,6 +291,56 @@ mod tests {
             error.to_string(),
             format!("{}: Permission denied (os error 13)", locked.display())
         );
+    }
+
+    /// A temp project named `name` holding `scripts/a.gd` and a template at
+    /// `template`, both relative to the project root.
+    fn templates_project(name: &str, template: &str) -> PathBuf {
+        let root = std::env::temp_dir().join(format!("gdarch-{name}-{}", std::process::id()));
+        let template = root.join(template);
+        std::fs::create_dir_all(template.parent().unwrap()).unwrap();
+        std::fs::create_dir_all(root.join("scripts")).unwrap();
+        std::fs::write(root.join("project.godot"), "").unwrap();
+        std::fs::write(root.join("scripts/a.gd"), "extends Node\n").unwrap();
+        std::fs::write(template, "# meta-name: My node\nextends _BASE_\n").unwrap();
+        root
+    }
+
+    /// The project file paths `discover` finds below `root` with the templates
+    /// setting `templates`, after which it deletes `root`.
+    fn discover_and_delete(root: &Path, templates: Option<&str>) -> Vec<String> {
+        let result = discover(root, &Gitignore::empty(), templates);
+        std::fs::remove_dir_all(root).unwrap();
+        let files = result.unwrap().files;
+        files.into_iter().map(|file| file.path).collect()
+    }
+
+    #[test]
+    fn discover_skips_the_default_script_templates_folder() {
+        let root = templates_project("templates-default", "script_templates/Node/my_node.gd");
+        assert_eq!(discover_and_delete(&root, None), ["scripts/a.gd"]);
+    }
+
+    #[test]
+    fn discover_skips_the_script_templates_folder_the_setting_names() {
+        let root = templates_project("templates-custom", "tpl/Node/my_node.gd");
+        assert_eq!(
+            discover_and_delete(&root, Some("res://tpl/")),
+            ["scripts/a.gd"]
+        );
+    }
+
+    #[test]
+    fn discover_skips_nothing_when_the_templates_folder_is_missing_or_not_below_the_root() {
+        let settings = ["res://missing_tpl", "res://", "user://tpl", "/tmp/tpl"];
+        for (index, setting) in settings.into_iter().enumerate() {
+            let root = templates_project(&format!("templates-none-{index}"), "tpl/my_node.gd");
+            assert_eq!(
+                discover_and_delete(&root, Some(setting)),
+                ["scripts/a.gd", "tpl/my_node.gd"],
+                "setting {setting:?}"
+            );
+        }
     }
 
     #[test]

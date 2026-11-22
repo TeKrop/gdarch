@@ -1,4 +1,5 @@
-//! Reads `project.godot`: the autoloads, the global groups and the main scene.
+//! Reads `project.godot`: the autoloads, the global groups, the main scene
+//! and the script templates folder.
 use crate::model::{Autoload, ProjectSettings};
 use crate::text;
 
@@ -21,6 +22,9 @@ pub(crate) fn extract(bytes: &[u8]) -> ProjectSettings {
             ("global_group", name) => settings.global_groups.push(name.to_string()),
             ("application", "run/main_scene") => {
                 settings.main_scene = property.value.text().map(str::to_string);
+            }
+            ("editor", "script/templates_search_path") => {
+                settings.templates_search_path = property.value.text().map(str::to_string);
             }
             _ => {}
         }
@@ -47,7 +51,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn extract_reads_autoloads_global_groups_and_the_main_scene() {
+    fn extract_reads_the_project_settings() {
         let path = concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/tests/fixtures/facts/project.godot"
