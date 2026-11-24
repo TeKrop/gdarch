@@ -874,7 +874,7 @@ mod tests {
             );
             // A family page shares `docs/src/rules/` with the rule pages.
             assert!(
-                Family::ALL.iter().all(|family| family.slug() != id),
+                Family::ALL.iter().all(|other| other.slug() != id),
                 "{id}: a family page already uses `docs/src/rules/{id}.md`"
             );
         }
