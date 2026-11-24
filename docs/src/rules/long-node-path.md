@@ -6,20 +6,11 @@ counts, `..` and a `%` name included, so with the default `max = 2`,
 `$A/B` passes and `$A/B/C` and `%A/B/C` are flagged.
 
 ```gdscript
-# Flagged
-extends Control
-
-func set_score(score: int) -> void:
-    $Margin/Panel/Score.text = str(score)
-```
-
-```gdscript
-# Passes
-extends Control
-
-func set_score(score: int) -> void:
-    %Score.text = str(score)
-    $Margin/Panel.show()
+$Margin/Panel/Score.text = "0"      # flagged
+%Hud/Panel/Score.text = "0"         # flagged
+get_node("Margin/Panel/Score")      # flagged
+$Margin/Panel.show()                # passes
+%Score.text = "0"                   # passes
 ```
 
 ## How to fix
@@ -96,6 +87,14 @@ Godot resolves a node path when the line runs, so a path that names every node o
 | Setting | Default | Meaning |
 |---|---|---|
 | `max` | `2` | How many segments a node path may have. |
+
+In `gdarch.toml`, with each setting at its default:
+
+```toml
+[rules.long-node-path]
+level = "warn"
+max = 2
+```
 
 ## Presets
 

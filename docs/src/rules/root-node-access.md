@@ -8,29 +8,11 @@ nothing after the name, passes, because Godot adds each autoload as a
 child of the root.
 
 ```gdscript
-# Flagged
-extends CharacterBody2D
-
-func take_damage(health: int) -> void:
-    get_tree().root.get_node("Main/Hud").update_health(health)
-```
-
-```gdscript
-# Flagged
-extends CharacterBody2D
-
-func take_damage(health: int) -> void:
-    get_node("/root/Main/Hud").update_health(health)
-```
-
-```gdscript
-# Passes
-extends CharacterBody2D
-
-signal health_changed(health: int)
-
-func take_damage(health: int) -> void:
-    health_changed.emit(health)
+get_tree().root.get_node("Main/Hud")  # flagged
+get_tree().get_root()                 # flagged
+get_node("/root/Main/Hud")            # flagged
+get_node("/root/Events")              # passes, an autoload
+get_tree().root.get_node("Events")    # passes, an autoload
 ```
 
 ## How to fix
@@ -88,6 +70,11 @@ Godot lets any script start a lookup at the root of the scene tree. The path the
 ## Settings
 
 None besides `level`.
+
+```toml
+[rules]
+root-node-access = "error"
+```
 
 ## Presets
 

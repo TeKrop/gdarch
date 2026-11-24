@@ -300,29 +300,7 @@ fn string_literal(expr: &ast::Expr) -> Option<(String, SyntaxToken)> {
 /// The node lookup `node` is: a `$` or `%` path, a lookup call such as
 /// `get_node()`, or `get_tree().root`.
 fn node_access(tree: &SyntaxTree, node: &SyntaxNode) -> Option<NodeAccess> {
-    let lookup = if let Some(get) = ast::GetNodeExpr::cast(node.clone()) {
-        let kind = if get.is_unique() {
-            NodeAccessKind::Unique
-        } else {
-            NodeAccessKind::Dollar
-        };
-        Lookup {
-            kind,
-            receiver: None,
-            path: written_path(&get),
-        }
-    } else if let Some(call) = ast::CallExpr::cast(node.clone()) {
-        call_access(&call)?
-    } else {
-        let attribute = ast::AttributeExpr::cast(node.clone())?;
-        let base = attribute.base().filter(is_get_tree_call)?;
-        attribute.name().filter(|name| name.text() == "root")?;
-        Lookup {
-            kind: NodeAccessKind::TreeRoot,
-            receiver: Some(collapsed(base.syntax())),
-            path: None,
-        }
-    };
+    let lookup = lookup(node)?;
     let mut first = node
         .descendants_with_tokens()
         .filter_map(NodeOrToken::into_token);
@@ -333,6 +311,33 @@ fn node_access(tree: &SyntaxTree, node: &SyntaxNode) -> Option<NodeAccess> {
         path: lookup.path,
         text: collapsed(node),
         line: line(tree, &first),
+    })
+}
+
+/// The lookup `node` makes, if it is a node lookup.
+fn lookup(node: &SyntaxNode) -> Option<Lookup> {
+    if let Some(get) = ast::GetNodeExpr::cast(node.clone()) {
+        let kind = if get.is_unique() {
+            NodeAccessKind::Unique
+        } else {
+            NodeAccessKind::Dollar
+        };
+        return Some(Lookup {
+            kind,
+            receiver: None,
+            path: written_path(&get),
+        });
+    }
+    if let Some(call) = ast::CallExpr::cast(node.clone()) {
+        return call_access(&call);
+    }
+    let attribute = ast::AttributeExpr::cast(node.clone())?;
+    let base = attribute.base().filter(is_get_tree_call)?;
+    attribute.name().filter(|name| name.text() == "root")?;
+    Some(Lookup {
+        kind: NodeAccessKind::TreeRoot,
+        receiver: Some(collapsed(base.syntax())),
+        path: None,
     })
 }
 

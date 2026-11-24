@@ -15,29 +15,11 @@ declare_rule! {
     /// child of the root.
     ///
     /// ```gdscript
-    /// # Flagged
-    /// extends CharacterBody2D
-    ///
-    /// func take_damage(health: int) -> void:
-    ///     get_tree().root.get_node("Main/Hud").update_health(health)
-    /// ```
-    ///
-    /// ```gdscript
-    /// # Flagged
-    /// extends CharacterBody2D
-    ///
-    /// func take_damage(health: int) -> void:
-    ///     get_node("/root/Main/Hud").update_health(health)
-    /// ```
-    ///
-    /// ```gdscript
-    /// # Passes
-    /// extends CharacterBody2D
-    ///
-    /// signal health_changed(health: int)
-    ///
-    /// func take_damage(health: int) -> void:
-    ///     health_changed.emit(health)
+    /// get_tree().root.get_node("Main/Hud")  # flagged
+    /// get_tree().get_root()                 # flagged
+    /// get_node("/root/Main/Hud")            # flagged
+    /// get_node("/root/Events")              # passes, an autoload
+    /// get_tree().root.get_node("Events")    # passes, an autoload
     /// ```
     pub(crate) struct RootNodeAccess {}
     meta: Meta {

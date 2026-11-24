@@ -20,33 +20,12 @@ declare_rule! {
     /// looks no node up and passes too.
     ///
     /// ```gdscript
-    /// # Flagged
-    /// extends Area2D
-    ///
-    /// func _on_body_entered(_body: Node2D) -> void:
-    ///     get_parent().add_score(1)
-    /// ```
-    ///
-    /// ```gdscript
-    /// # Flagged
-    /// extends Area2D
-    ///
-    /// func _on_body_entered(_body: Node2D) -> void:
-    ///     $"../Hud".show_message("Coin!")
-    /// ```
-    ///
-    /// ```gdscript
-    /// # Passes
-    /// extends Area2D
-    ///
-    /// signal collected(points: int)
-    ///
-    /// func _ready() -> void:
-    ///     owner.get_node("Hud").show()
-    ///     $Arrow.target_path = ".."
-    ///
-    /// func _on_body_entered(_body: Node2D) -> void:
-    ///     collected.emit(1)
+    /// get_parent().add_score(1)       # flagged
+    /// get_viewport().get_parent()     # flagged
+    /// $"../Hud".show()                # flagged
+    /// get_node("../Hud").show()       # flagged
+    /// owner.get_node("Hud").show()    # passes
+    /// $Arrow.target_path = ".."       # passes, no lookup
     /// ```
     pub(crate) struct UpwardNodeAccess {
         #[serde(default = "default_max")]

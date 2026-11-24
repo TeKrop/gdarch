@@ -148,6 +148,15 @@ Godot lets any script name any `class_name`, preload any path and call any autol
 |---|---|---|
 | `protected` | `[]` | The protected entries, each a `[[rules.protected-use.protected]]` table with the fields below. An entry with no `paths`, a `paths` or `allow` entry that matches no project file, and an `allow` entry inside its own entry's `paths` are config errors. An `allow` entry that no dependency into the protected files uses gives a config warning. |
 
+In `gdarch.toml`, with each setting at its default:
+
+```toml
+[rules.protected-use]
+level = "error"
+```
+
+[Examples](#examples) shows `protected` tables.
+
 ### Fields of a `protected` entry
 
 | Field | Default | Meaning |

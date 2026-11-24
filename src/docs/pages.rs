@@ -357,15 +357,31 @@ fn the_starter_config_links_to_the_generated_config_page() {
 #[test]
 fn each_toml_block_on_the_config_page_is_a_valid_config() {
     let page = config_page(&config_schema(&builtins()));
-    let blocks: Vec<&str> = page
-        .split("```toml\n")
-        .skip(1)
+    // The full default file, then at least one example per top-level key.
+    assert!(toml_blocks(&page).len() > 5, "{page}");
+    assert_valid_configs(&page);
+}
+
+#[test]
+fn each_toml_block_on_a_rule_page_is_a_valid_config() {
+    for builtin in builtins() {
+        assert_valid_configs(&rule_page(&builtin));
+    }
+}
+
+/// The text of each `toml` block in `page`.
+fn toml_blocks(page: &str) -> Vec<&str> {
+    let blocks = page.split("```toml\n").skip(1);
+    blocks
         .filter_map(|rest| rest.split_once("```"))
         .map(|(block, _)| block)
-        .collect();
-    // The full default file, then at least one example per top-level key.
-    assert!(blocks.len() > 5, "{page}");
-    for block in blocks {
+        .collect()
+}
+
+/// Asserts that each `toml` block in `page` loads as a config and builds its
+/// rules with no warning.
+fn assert_valid_configs(page: &str) {
+    for block in toml_blocks(page) {
         let config =
             crate::config::from_text(block).unwrap_or_else(|error| panic!("{error}\n{block}"));
         let (_, warnings) =

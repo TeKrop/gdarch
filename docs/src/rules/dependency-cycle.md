@@ -112,6 +112,11 @@ Godot doesn't stop most script cycles. GDScript 2.0 loads two scripts that type 
 
 None besides `level`.
 
+```toml
+[rules]
+dependency-cycle = "error"
+```
+
 ## Presets
 
 Family: coupling. Added in gdarch 0.1.0.

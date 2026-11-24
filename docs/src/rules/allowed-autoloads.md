@@ -114,6 +114,14 @@ Godot lets any project add autoloads, and every script reaches one by name from 
 |---|---|---|
 | `allow` | `[]` | The autoload names `project.godot` may declare. |
 
+In `gdarch.toml`, with each setting at its default:
+
+```toml
+[rules.allowed-autoloads]
+level = "error"
+allow = []
+```
+
 ## Presets
 
 Family: coupling. Added in gdarch 0.1.0.

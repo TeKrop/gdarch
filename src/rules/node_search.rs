@@ -10,22 +10,9 @@ declare_rule! {
     /// depends on nodes it never names, and it walks the subtree on each call.
     ///
     /// ```gdscript
-    /// # Flagged
-    /// extends Control
-    ///
-    /// func _ready() -> void:
-    ///     var player = get_tree().current_scene.find_child("Player")
-    ///     player.died.connect(show)
-    /// ```
-    ///
-    /// ```gdscript
-    /// # Passes
-    /// extends Control
-    ///
-    /// @export var player: Player
-    ///
-    /// func _ready() -> void:
-    ///     player.died.connect(show)
+    /// find_child("Player")                                  # flagged
+    /// get_tree().current_scene.find_children("*", "Enemy")  # flagged
+    /// %Player.show()                                        # passes
     /// ```
     pub(crate) struct NodeSearch {}
     meta: Meta {

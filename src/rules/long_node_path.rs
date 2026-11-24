@@ -16,20 +16,11 @@ declare_rule! {
     /// `$A/B` passes and `$A/B/C` and `%A/B/C` are flagged.
     ///
     /// ```gdscript
-    /// # Flagged
-    /// extends Control
-    ///
-    /// func set_score(score: int) -> void:
-    ///     $Margin/Panel/Score.text = str(score)
-    /// ```
-    ///
-    /// ```gdscript
-    /// # Passes
-    /// extends Control
-    ///
-    /// func set_score(score: int) -> void:
-    ///     %Score.text = str(score)
-    ///     $Margin/Panel.show()
+    /// $Margin/Panel/Score.text = "0"      # flagged
+    /// %Hud/Panel/Score.text = "0"         # flagged
+    /// get_node("Margin/Panel/Score")      # flagged
+    /// $Margin/Panel.show()                # passes
+    /// %Score.text = "0"                   # passes
     /// ```
     pub(crate) struct LongNodePath {
         #[serde(default = "default_max")]
