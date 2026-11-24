@@ -4,7 +4,7 @@ use std::iter;
 use std::ops::ControlFlow;
 
 use crate::engine;
-use crate::model::{DeclarationKind, Mechanism, Reference, ScriptFacts, Target};
+use crate::model::{DeclarationKind, Mechanism, Reference, ScriptFacts, Target, is_external};
 
 /// The tables a reference resolves through.
 pub(super) struct Resolver<'f> {
@@ -230,16 +230,20 @@ impl<'f> Resolver<'f> {
     }
 
     /// How many project classes deep the class `class` of the script `path`
-    /// is: 1 for a class that extends an engine class, plus 1 per project
-    /// class above it. A class gdarch can't find ends the count.
+    /// is: 1 for a class that extends an engine or addon class, plus 1 per
+    /// project class above it outside `addons/`. A class gdarch can't find
+    /// ends the count.
     pub(super) fn depth(&self, path: &'f str, class: Option<&str>) -> usize {
         let start = Some((path, class.map(str::to_string)));
         let chain = iter::successors(start, |(path, class)| {
             self.script_parent(path, class.as_deref())
         });
-        // A chain that loops, which Godot rejects, counts each class on it once.
+        // An addon class ends the count like an engine class, since the
+        // project can't shorten its chain. A chain that loops, which Godot
+        // rejects, counts each class on it once.
         let classes: HashSet<_> = chain
             .take(self.scripts.len() + self.declared.len() + 1)
+            .take_while(|(path, _)| !is_external(path))
             .collect();
         classes.len()
     }

@@ -5,7 +5,9 @@ chain. A deep chain spreads one object's behavior over many files,
 and a change near the top reaches every class below it.
 
 The class counts itself and each project class it inherits, so a
-script that extends `Node` is 1 deep. Engine classes don't count.
+script that extends `Node` is 1 deep. Engine classes don't count,
+and neither do classes under `addons/`, whose chain the project
+can't shorten.
 Each inner class counts on its own. Only the class over `max` is
 flagged, not the classes it inherits. The violation is file-level
 and reports the measured depth.

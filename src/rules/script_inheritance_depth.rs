@@ -15,7 +15,9 @@ declare_rule! {
     /// and a change near the top reaches every class below it.
     ///
     /// The class counts itself and each project class it inherits, so a
-    /// script that extends `Node` is 1 deep. Engine classes don't count.
+    /// script that extends `Node` is 1 deep. Engine classes don't count,
+    /// and neither do classes under `addons/`, whose chain the project
+    /// can't shorten.
     /// Each inner class counts on its own. Only the class over `max` is
     /// flagged, not the classes it inherits. The violation is file-level
     /// and reports the measured depth.
@@ -170,14 +172,18 @@ impl ScriptInheritanceDepth {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn a_class_counts_itself_and_its_project_parents_across_files_and_inner_classes() {
-        let enemy = "class_name Enemy\nextends Node2D\n";
+    fn a_class_counts_itself_and_its_project_parents_but_no_addon_class() {
+        let enemy = "class_name Enemy\nextends Mob\n";
+        let mob = "class_name Mob\nextends Node2D\n";
         let boss = "extends Enemy\nclass Phase:\n\tpass\nclass Final extends Phase:\n\tclass Last extends Phase:\n\t\tpass\n";
         let facts = [
+            crate::script::extract("addons/mobs/mob.gd", mob.as_bytes()),
             crate::script::extract("enemy.gd", enemy.as_bytes()),
             crate::script::extract("boss.gd", boss.as_bytes()),
         ];
-        let files = vec!["boss.gd".to_string(), "enemy.gd".to_string()];
+        let files = ["addons/mobs/mob.gd", "boss.gd", "enemy.gd"]
+            .map(String::from)
+            .to_vec();
         let existing = files.iter().cloned().collect();
         let settings = crate::model::ProjectSettings::default();
         let none = std::collections::BTreeSet::new();

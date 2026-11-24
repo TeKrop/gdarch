@@ -365,7 +365,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 #### `script-inheritance-depth`
 
-- **Flags** a project script more than `max` project scripts deep in its `extends` chain. Engine classes don't count, so `Actor`, `Mob`, `Enemy` pass and `Boss extends Enemy` fails. Only the script that goes over is flagged.
+- **Flags** a project script more than `max` project scripts deep in its `extends` chain. Engine classes don't count, and neither do scripts under `addons/`, whose chain the project can't shorten. So `Actor`, `Mob`, `Enemy` pass and `Boss extends Enemy` fails. Only the script that goes over is flagged.
 - **Sources:** Chidamber and Kemerer, Towards a metrics suite for object oriented design, MIT working paper 1991, DIT (verified definition, no number; the 1994 IEEE paper is paywalled); Gamma interviewed by Venners, Artima 2005, for the Gang of Four's composition over inheritance (loose); GDQuest, Composition glossary (loose: backs composition, no depth); Microsoft CA1501 (loose: a .NET rule, five or more levels). Other tools: SonarQube more than 5, pylint 7.
 - **Baseline:** threshold rule, key `depth` plus the inner class name when there is one, stores `value`.
 
