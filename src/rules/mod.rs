@@ -471,6 +471,16 @@ fn script_violation(
     }
 }
 
+/// How a file-level message names the class `class` of a script, the inner
+/// class path or `None` for the file's class, and its baseline key for
+/// `name`: `name`, or `Inner.name` for an inner class.
+fn class_owner_key(class: Option<&str>, name: &str) -> (String, String) {
+    match class {
+        Some(class) => (format!("class `{class}`"), format!("{class}.{name}")),
+        None => ("the script".to_string(), name.to_string()),
+    }
+}
+
 /// Whether the receiver `receiver` is `self`, written out.
 fn is_self(receiver: &str) -> bool {
     receiver == "self"

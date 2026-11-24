@@ -1,5 +1,5 @@
 //! Resolves one reference through the class, autoload, uid and file tables.
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::iter;
 use std::ops::ControlFlow;
 
@@ -237,10 +237,11 @@ impl<'f> Resolver<'f> {
         let chain = iter::successors(start, |(path, class)| {
             self.script_parent(path, class.as_deref())
         });
-        // More steps than classes means the chain loops, which Godot rejects.
-        chain
+        // A chain that loops, which Godot rejects, counts each class on it once.
+        let classes: HashSet<_> = chain
             .take(self.scripts.len() + self.declared.len() + 1)
-            .count()
+            .collect();
+        classes.len()
     }
 
     /// The project class that the class `class` of the script `path`

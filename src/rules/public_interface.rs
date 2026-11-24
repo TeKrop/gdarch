@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 
 use super::{
-    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Setting, Source, Strength, declare_rule,
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Setting, Source, Strength,
+    class_owner_key, declare_rule,
 };
 use crate::model::{Declaration, DeclarationKind, Level, Project, Violation};
 
@@ -226,13 +227,7 @@ impl PublicInterface {
     /// The file-level violation of `file` for `found` public members of
     /// `count` in `class`, the inner class path or `None` for the file's class.
     fn violation(&self, file: &str, class: Option<&str>, count: Count, found: usize) -> Violation {
-        let (owner, key) = match class {
-            Some(class) => (
-                format!("class `{class}`"),
-                format!("{class}.{}", count.name()),
-            ),
-            None => ("the script".to_string(), count.name().to_string()),
-        };
+        let (owner, key) = class_owner_key(class, count.name());
         Violation {
             rule: Self::META.id,
             path: file.to_string(),

@@ -262,25 +262,30 @@ fn base(scene: &SceneFacts) -> Option<&ExtResource> {
 
 /// How many `instance=` steps `scene`'s root takes: one per base, down to a
 /// base that is no project scene, such as an imported `.glb`, or that
-/// instances nothing.
+/// instances nothing. A chain that loops, which Godot rejects, counts each
+/// scene on it once.
 fn scene_depth(
     scene: &SceneFacts,
     scenes: &BTreeMap<&str, &SceneFacts>,
     resolver: &Resolver<'_>,
 ) -> usize {
-    let mut current = Some(scene);
-    let mut depth = 0;
-    // More steps than scenes means the chain loops, which Godot rejects.
-    for _ in 0..=scenes.len() {
-        let Some(entry) = current.and_then(base) else {
-            break;
-        };
-        depth += 1;
-        let scene = current.map_or("", |scene| scene.path.as_str());
-        let target = resolver.resolve_resource(scene, entry.uid.as_deref(), &entry.path);
-        current = target.and_then(|path| scenes.get(path.as_str()).copied());
-    }
-    depth
+    let chain = iter::successors(Some(scene), |scene| base_scene(scene, scenes, resolver));
+    let inheriting = chain
+        .take(scenes.len() + 1)
+        .take_while(|scene| base(scene).is_some());
+    let paths: BTreeSet<&str> = inheriting.map(|scene| scene.path.as_str()).collect();
+    paths.len()
+}
+
+/// The project scene that `scene`'s root node instances, if any.
+fn base_scene<'s>(
+    scene: &SceneFacts,
+    scenes: &BTreeMap<&str, &'s SceneFacts>,
+    resolver: &Resolver<'_>,
+) -> Option<&'s SceneFacts> {
+    let entry = base(scene)?;
+    let path = resolver.resolve_resource(&scene.path, entry.uid.as_deref(), &entry.path)?;
+    scenes.get(path.as_str()).copied()
 }
 
 /// Each scene whose root node runs a project script, to that script.

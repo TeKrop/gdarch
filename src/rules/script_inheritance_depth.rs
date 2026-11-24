@@ -1,5 +1,6 @@
 use super::{
-    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Setting, Source, Strength, declare_rule,
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Setting, Source, Strength,
+    class_owner_key, declare_rule,
 };
 use crate::model::{ClassDepth, Level, Project, Violation};
 
@@ -133,10 +134,7 @@ impl Rule for ScriptInheritanceDepth {
 impl ScriptInheritanceDepth {
     /// The file-level violation of the script `file` for `class`.
     fn violation(&self, file: &str, class: &ClassDepth) -> Violation {
-        let (owner, key) = match &class.class {
-            Some(name) => (format!("class `{name}`"), format!("{name}.depth")),
-            None => ("the script".to_string(), "depth".to_string()),
-        };
+        let (owner, key) = class_owner_key(class.class.as_deref(), "depth");
         Violation {
             rule: Self::META.id,
             path: file.to_string(),
@@ -180,5 +178,19 @@ mod tests {
                 (Some("Final.Last"), 2),
             ]
         );
+    }
+
+    #[test]
+    fn a_chain_that_loops_counts_each_class_once() {
+        let facts = [
+            crate::script::extract("a.gd", b"class_name A\nextends B\n"),
+            crate::script::extract("b.gd", b"class_name B\nextends A\n"),
+        ];
+        let files = vec!["a.gd".to_string(), "b.gd".to_string()];
+        let existing = files.iter().cloned().collect();
+        let settings = crate::model::ProjectSettings::default();
+        let none = std::collections::BTreeSet::new();
+        let project = crate::graph::build(files, &existing, &facts, &[], &[], &settings, &none);
+        assert_eq!(project.scripts["a.gd"].depths[0].depth, 2);
     }
 }
