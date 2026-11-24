@@ -853,19 +853,30 @@ mod tests {
     }
 
     #[test]
-    fn every_summary_is_short_and_every_family_has_a_page_no_rule_id_takes() {
+    fn every_summary_is_a_short_phrase() {
         for builtin in builtins() {
             let Meta { id, summary, .. } = builtin.meta;
+            let length = summary.chars().count();
             assert!(
-                !summary.is_empty() && summary.len() < 60 && !summary.ends_with('.'),
-                "{id}: summary {summary:?} must be under 60 characters with no full stop"
+                (1..60).contains(&length) && !summary.ends_with('.'),
+                "{id}: summary {summary:?} must be 1 to 59 characters with no full stop"
             );
+        }
+    }
+
+    #[test]
+    fn every_family_is_listed_and_no_rule_id_takes_its_page() {
+        for builtin in builtins() {
+            let Meta { id, family, .. } = builtin.meta;
             assert!(
-                Family::ALL.contains(&builtin.meta.family),
-                "{id}: family missing from Family::ALL"
+                Family::ALL.contains(&family),
+                "{id}: {family:?} is missing from Family::ALL"
             );
             // A family page shares `docs/src/rules/` with the rule pages.
-            assert!(Family::ALL.iter().all(|family| family.slug() != id), "{id}");
+            assert!(
+                Family::ALL.iter().all(|family| family.slug() != id),
+                "{id}: a family page already uses `docs/src/rules/{id}.md`"
+            );
         }
     }
 

@@ -58,24 +58,28 @@ fn rules_index(builtins: &[Registered]) -> String {
     for family in Family::ALL {
         let _ = write!(
             page,
-            "\n## [{}]({}.md)\n\n{}\n\n{}",
+            "\n## [{}]({}.md)\n\n{}",
             family.title(),
             family.slug(),
-            family.summary(),
-            family_table(builtins, family)
+            family_section(builtins, family)
         );
     }
     page
 }
 
-/// A family's page: its description and the table of its rules.
+/// A family's page: its title, then its section.
 fn family_page(builtins: &[Registered], family: Family) -> String {
     format!(
-        "# {}\n\n{}\n\n{}",
+        "# {}\n\n{}",
         family.title(),
-        family.summary(),
-        family_table(builtins, family)
+        family_section(builtins, family)
     )
+}
+
+/// A family's description and the table of its rules, under the heading of
+/// its page or of its section on the rules index.
+fn family_section(builtins: &[Registered], family: Family) -> String {
+    format!("{}\n\n{}", family.summary(), family_table(builtins, family))
 }
 
 /// The table of `family`'s rules, with what each flags, its presets and its level with no config.
@@ -122,7 +126,7 @@ fn presets_page(builtins: &[Registered]) -> String {
             builtin.meta.summary
         );
         for preset in Preset::ALL {
-            let _ = write!(page, " {} |", chip(level_in(builtin, preset)));
+            let _ = write!(page, " {} |", chip(level_name_in(&builtin.meta, preset)));
         }
         page.push('\n');
     }
@@ -132,14 +136,6 @@ fn presets_page(builtins: &[Registered]) -> String {
 /// `level` as a chip in its color, which `docs/gdarch.css` gives each `level-*` class.
 fn chip(level: &str) -> String {
     format!("<span class=\"chip level-{level}\">{level}</span>")
-}
-
-/// The rule's level in `preset`, `off` when the preset leaves it out.
-fn level_in(builtin: &Registered, preset: Preset) -> &'static str {
-    builtin
-        .meta
-        .level_in(preset)
-        .map_or("off", |level| level.name())
 }
 
 /// Every source, by title, with the rules that cite it.
