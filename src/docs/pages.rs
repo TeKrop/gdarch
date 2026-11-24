@@ -54,7 +54,7 @@ fn in_family(builtins: &[Registered], family: Family) -> impl Iterator<Item = &R
 
 /// The rules index: one section per family, each linking its family page.
 fn rules_index(builtins: &[Registered]) -> String {
-    let mut page = "# 📏 Rules\n\nEvery built-in rule by family, with what it flags, the presets it's in and its level with no config. `gdarch rule` prints the same list, and `gdarch rule <id>` a rule's page.\n".to_string();
+    let mut page = "# 📏 Rules\n\nEvery built-in rule by family, with what it flags, the presets it's in and its level with no config. `gdarch rule` lists the same rules in a terminal, and `gdarch rule <id>` prints a rule's page.\n".to_string();
     for family in Family::ALL {
         let _ = write!(
             page,
@@ -101,9 +101,10 @@ fn family_table(builtins: &[Registered], family: Family) -> String {
     table
 }
 
-/// One table of every rule a preset holds, with its level in each preset.
+/// A section per preset, whose heading the rule pages link to, then one
+/// table of every rule a preset holds, with its level in each preset.
 fn presets_page(builtins: &[Registered]) -> String {
-    let mut page = "# 📦 Presets\n\n`preset` in `gdarch.toml` picks one, and gdarch runs `recommended` when it's unset. `recommended` holds the rules with a verified source and few false positives. `strict` adds the rules with loose sources or thresholds nobody published, at `warn`. A rule no preset holds is off until `[rules]` turns it on.\n\n| Rule | What it flags |".to_string();
+    let mut page = "# 📦 Presets\n\n`preset` in `gdarch.toml` picks one, and gdarch runs `recommended` when it's unset. A rule no preset holds is off until `[rules]` turns it on.\n\n## `recommended`\n\nThe rules with a verified source and few false positives.\n\n## `strict`\n\nThe rules of `recommended`, plus the rules with loose sources or thresholds nobody published, at `warn`.\n\n## Rules by preset\n\n| Rule | What it flags |".to_string();
     for preset in Preset::ALL {
         let _ = write!(page, " `{}` |", preset.name());
     }

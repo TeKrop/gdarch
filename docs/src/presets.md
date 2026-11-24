@@ -1,13 +1,23 @@
 # 📦 Presets
 
-`preset` in `gdarch.toml` picks one, and gdarch runs `recommended` when it's unset. `recommended` holds the rules with a verified source and few false positives. `strict` adds the rules with loose sources or thresholds nobody published, at `warn`. A rule no preset holds is off until `[rules]` turns it on.
+`preset` in `gdarch.toml` picks one, and gdarch runs `recommended` when it's unset. A rule no preset holds is off until `[rules]` turns it on.
+
+## `recommended`
+
+The rules with a verified source and few false positives.
+
+## `strict`
+
+The rules of `recommended`, plus the rules with loose sources or thresholds nobody published, at `warn`.
+
+## Rules by preset
 
 | Rule | What it flags | `recommended` | `strict` |
 |---|---|---|---|
-| [`dependency-cycle`](rules/dependency-cycle.md) | Files that all reach each other | error | error |
+| [`dependency-cycle`](rules/dependency-cycle.md) | A dependency cycle between files | error | error |
 | [`fan-in`](rules/fan-in.md) | A file that more than `max` files depend on | off | warn |
 | [`fan-out`](rules/fan-out.md) | A file that depends on more than `max` files | off | warn |
-| [`folder-cycle`](rules/folder-cycle.md) | Folder groups that all reach each other | error | error |
+| [`folder-cycle`](rules/folder-cycle.md) | A dependency cycle between folder groups | error | error |
 | [`foreign-node-access`](rules/foreign-node-access.md) | `get_node()` or `get_parent()` called on another node | off | warn |
 | [`layer-dependency`](rules/layer-dependency.md) | A dependency that goes against the order of `layers` | error | error |
 | [`long-node-path`](rules/long-node-path.md) | A node path with more than `max` segments | off | warn |

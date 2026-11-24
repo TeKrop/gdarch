@@ -853,12 +853,16 @@ mod tests {
     }
 
     #[test]
-    fn every_summary_is_a_short_phrase_and_no_rule_id_is_a_family_page() {
+    fn every_summary_is_short_and_every_family_has_a_page_no_rule_id_takes() {
         for builtin in builtins() {
             let Meta { id, summary, .. } = builtin.meta;
             assert!(
                 !summary.is_empty() && summary.len() < 60 && !summary.ends_with('.'),
                 "{id}: summary {summary:?} must be under 60 characters with no full stop"
+            );
+            assert!(
+                Family::ALL.contains(&builtin.meta.family),
+                "{id}: family missing from Family::ALL"
             );
             // A family page shares `docs/src/rules/` with the rule pages.
             assert!(Family::ALL.iter().all(|family| family.slug() != id), "{id}");
