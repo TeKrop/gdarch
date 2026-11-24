@@ -116,8 +116,8 @@ impl Family {
         }
     }
 
-    /// The emoji of the family page's title and sidebar entry. Its section on
-    /// the rules index gets none.
+    /// The emoji of the family page's title, its sidebar entry and its
+    /// section heading on the rules index.
     pub(crate) const fn emoji(self) -> &'static str {
         match self {
             Self::Coupling => "🔗",

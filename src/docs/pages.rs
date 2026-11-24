@@ -59,7 +59,8 @@ fn rules_index(builtins: &[Registered]) -> String {
     for family in Family::ALL {
         let _ = write!(
             page,
-            "\n## [{}]({}.md)\n\n{}",
+            "\n## [{} {}]({}.md)\n\n{}",
+            family.emoji(),
             family.title(),
             family.slug(),
             family_section(builtins, family)
