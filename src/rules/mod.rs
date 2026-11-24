@@ -420,6 +420,11 @@ fn node_accesses(project: &Project) -> impl Iterator<Item = (&str, &NodeAccess)>
     scripts.flat_map(|(file, accesses)| accesses.iter().map(move |access| (file.as_str(), access)))
 }
 
+/// Whether the receiver `receiver` is `self`, written out.
+fn is_self(receiver: &str) -> bool {
+    receiver == "self"
+}
+
 /// Whether the receiver `receiver` is a `get_viewport()` call, on `self` or
 /// on another node, whatever spaces it has between its tokens.
 fn is_viewport(receiver: &str) -> bool {

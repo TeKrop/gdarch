@@ -1,5 +1,5 @@
 use super::{
-    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Source, Strength, declare_rule,
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Source, Strength, declare_rule, is_self,
     is_viewport, node_accesses, node_violation,
 };
 use crate::model::{Level, NodeAccess, NodeAccessKind, Project, ResultUse, Violation};
@@ -127,7 +127,7 @@ impl Rule for ForeignNodeAccess {
 /// What `access` does wrong and how to rewrite it, or `None` when it looks
 /// no node up inside or above another node.
 fn message(access: &NodeAccess) -> Option<String> {
-    let receiver = access.receiver.as_deref().filter(|r| *r != "self")?;
+    let receiver = access.receiver.as_deref().filter(|r| !is_self(r))?;
     let text = &access.text;
     match access.kind {
         NodeAccessKind::GetNode | NodeAccessKind::GetNodeOrNull | NodeAccessKind::HasNode => {
@@ -140,16 +140,20 @@ fn message(access: &NodeAccess) -> Option<String> {
         {
             None
         }
-        NodeAccessKind::GetParent if matches!(&access.used_as, ResultUse::Member(name) if name == "remove_child") => {
-            Some(format!(
-                "`{text}` reaches another node's parent; call `free()` on the node without the `remove_child()`, as it leaves its parent on its own"
-            ))
-        }
+        NodeAccessKind::GetParent if removes_child(&access.used_as) => Some(format!(
+            "`{text}` reaches another node's parent; call `free()` on the node without the `remove_child()`, as it leaves its parent on its own"
+        )),
         NodeAccessKind::GetParent => Some(format!(
             "`{text}` reaches another node's parent; keep a container of your own scene in a `%` field, or use a transform from the node itself"
         )),
         _ => None,
     }
+}
+
+/// Whether `used` calls `remove_child()` on the result, as in
+/// `a.get_parent().remove_child(a)`.
+fn removes_child(used: &ResultUse) -> bool {
+    matches!(used, ResultUse::Member(name) if name == "remove_child")
 }
 
 #[cfg(test)]

@@ -326,7 +326,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 - **Flags** `get_node()`, `get_node_or_null()`, `has_node()` and `get_parent()` on any receiver other than `self`, your own children included, so `$Hud.get_node("Label")` fails. These pass: a `get_parent()` whose result is only tested for null (`if`, `not`, `and`, `or`) or compared with `==` or `!=`, `get_child()`, `get_children()`, and `get_parent()` on a `get_viewport()` call, which belongs to `upward-node-access`.
 - **Message** names the rewrite: a `%` field for your own container, `free()` without the `remove_child()`, or a transform from the node itself instead of its parent.
 - **Sources:** Lieberherr, Law of Demeter, general formulation (verified as a general principle); Godot docs, scene organization and scene unique nodes; KidsCanCode, node communication; abmarnie (loose).
-- **Baseline:** key is the call as written.
+- **Baseline:** key is the call as written, whitespace collapsed.
 
 #### `root-node-access`
 

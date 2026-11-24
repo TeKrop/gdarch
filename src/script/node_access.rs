@@ -43,7 +43,7 @@ fn used_as(node: &SyntaxNode) -> ResultUse {
             ResultUse::Member(name.text().to_string())
         });
     }
-    if tests(&parent, &outer) {
+    if is_null_test_or_comparison(&parent, &outer) {
         ResultUse::Tested
     } else {
         ResultUse::Value
@@ -51,29 +51,25 @@ fn used_as(node: &SyntaxNode) -> ResultUse {
 }
 
 /// Whether `parent` only tests its child `child` for null or compares it.
-fn tests(parent: &SyntaxNode, child: &SyntaxNode) -> bool {
-    let condition = match parent.kind() {
-        SyntaxKind::IF_STMT => ast::IfStmt::cast(parent.clone()).and_then(|s| s.condition()),
-        SyntaxKind::ELIF_CLAUSE => {
-            ast::ElifClause::cast(parent.clone()).and_then(|c| c.condition())
-        }
-        SyntaxKind::TERNARY_EXPR => {
-            ast::TernaryExpr::cast(parent.clone()).and_then(|t| t.condition())
-        }
-        SyntaxKind::UNARY_EXPR => {
-            let op = ast::UnaryExpr::cast(parent.clone()).and_then(|u| u.op());
-            return op == Some(UnaryOp::Not);
-        }
-        SyntaxKind::BINARY_EXPR => {
-            let op = ast::BinaryExpr::cast(parent.clone()).and_then(|b| b.op());
-            return matches!(
-                op,
-                Some(BinaryOp::And | BinaryOp::Or | BinaryOp::Equal | BinaryOp::NotEqual)
-            );
-        }
+fn is_null_test_or_comparison(parent: &SyntaxNode, child: &SyntaxNode) -> bool {
+    if let Some(unary) = ast::UnaryExpr::cast(parent.clone()) {
+        return unary.op() == Some(UnaryOp::Not);
+    }
+    if let Some(binary) = ast::BinaryExpr::cast(parent.clone()) {
+        use BinaryOp::{And, Equal, NotEqual, Or};
+        return matches!(binary.op(), Some(And | Or | Equal | NotEqual));
+    }
+    condition(parent).is_some_and(|condition| condition.syntax() == child)
+}
+
+/// The condition of `node` when it is an `if`, an `elif` or `x if c else y`.
+fn condition(node: &SyntaxNode) -> Option<ast::Expr> {
+    match node.kind() {
+        SyntaxKind::IF_STMT => ast::IfStmt::cast(node.clone())?.condition(),
+        SyntaxKind::ELIF_CLAUSE => ast::ElifClause::cast(node.clone())?.condition(),
+        SyntaxKind::TERNARY_EXPR => ast::TernaryExpr::cast(node.clone())?.condition(),
         _ => None,
-    };
-    condition.is_some_and(|condition| condition.syntax() == child)
+    }
 }
 
 /// The lookup `node` makes, if it is a node lookup.

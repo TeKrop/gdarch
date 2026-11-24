@@ -193,7 +193,7 @@ pub(crate) struct NodeAccess {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum ResultUse {
-    /// Anything below: stored, passed, cast, returned.
+    /// Any use the other variants don't cover: stored, passed, cast or returned.
     Value,
     /// Only tested for null or compared: the condition of an `if`, `elif` or
     /// `x if c else y`, or an operand of `not`, `and`, `or`, `==` or `!=`.
