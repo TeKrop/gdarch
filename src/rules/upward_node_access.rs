@@ -160,7 +160,7 @@ mod tests {
         let source = "func f():\n\tget_viewport( ).get_parent()\n\towner.get_parent()\n";
         let facts = crate::script::extract("a.gd", source.as_bytes());
         let project = Project {
-            node_accesses: [("a.gd".to_string(), facts.node_accesses)].into(),
+            scripts: [("a.gd".to_string(), crate::model::Script::from(&facts))].into(),
             ..Project::default()
         };
         let mut out = Vec::new();

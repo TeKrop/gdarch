@@ -121,7 +121,7 @@ impl Rule for StaticVar {
     }
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
-        let statics = per_script(&project.declarations)
+        let statics = per_script(project, |script| &script.declarations)
             .filter(|(_, declaration)| declaration.kind == DeclarationKind::StaticVar)
             .filter(|(file, _)| !self.allow.iter().any(|glob| glob.matches(file)));
         for (file, declaration) in statics {
@@ -138,11 +138,20 @@ impl Rule for StaticVar {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::{Declaration, Script};
+
+    /// A script that declares only `declaration`.
+    fn script(declaration: Declaration) -> Script {
+        Script {
+            declarations: vec![declaration],
+            ..Script::default()
+        }
+    }
 
     #[test]
     fn allow_passes_its_files_and_rejects_a_glob_that_matches_nothing() {
         let rule: StaticVar = toml::from_str(r#"allow = ["cache"]"#).unwrap();
-        let declaration = crate::model::Declaration {
+        let declaration = Declaration {
             kind: DeclarationKind::StaticVar,
             name: "icons".to_string(),
             line: 1,
@@ -151,11 +160,9 @@ mod tests {
         };
         let project = Project {
             files: vec!["cache/icons.gd".into(), "game.gd".into()],
-            declarations: [
-                ("cache/icons.gd".to_string(), vec![declaration.clone()]),
-                ("game.gd".to_string(), vec![declaration]),
-            ]
-            .into(),
+            scripts: ["cache/icons.gd", "game.gd"]
+                .map(|path| (path.to_string(), script(declaration.clone())))
+                .into(),
             ..Project::default()
         };
         let mut found = Vec::new();

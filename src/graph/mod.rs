@@ -12,7 +12,7 @@ use tangles::tangles;
 
 use crate::model::{
     Confidence, DeclarationKind, Dependency, FileKind, Mechanism, Project, ProjectSettings,
-    SceneFacts, ScriptFacts, ScriptValue, UidFile, Unresolved, Warning,
+    SceneFacts, Script, ScriptFacts, ScriptValue, UidFile, Unresolved, Warning,
 };
 
 /// The analyzed project from every project file, the facts of its scripts,
@@ -58,23 +58,12 @@ pub(crate) fn build(
         tangles,
         unresolved,
         autoloads: settings.autoloads.clone(),
-        node_accesses: by_script(scripts, |script| &script.node_accesses),
-        declarations: by_script(scripts, |script| &script.declarations),
-        private_accesses: by_script(scripts, |script| &script.private_accesses),
-        signals_by_name: by_script(scripts, |script| &script.signals_by_name),
+        scripts: scripts
+            .iter()
+            .map(|script| (script.path.clone(), Script::from(script)))
+            .collect(),
         warnings,
     }
-}
-
-/// The list that `pick` takes from each script's facts, by script path.
-fn by_script<T: Clone>(
-    scripts: &[ScriptFacts],
-    pick: fn(&ScriptFacts) -> &[T],
-) -> BTreeMap<String, Vec<T>> {
-    let scripts = scripts.iter();
-    scripts
-        .map(|script| (script.path.clone(), pick(script).to_vec()))
-        .collect()
 }
 
 /// What the references of every script and scene resolve to, in reference

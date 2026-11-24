@@ -65,7 +65,7 @@ impl Rule for SignalByName {
     }
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
-        for (file, call) in per_script(&project.signals_by_name) {
+        for (file, call) in per_script(project, |script| &script.signals_by_name) {
             let message = format!(
                 "`{}()` names the signal `{}` by a string",
                 call.method, call.signal

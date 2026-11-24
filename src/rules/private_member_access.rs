@@ -91,7 +91,7 @@ impl Rule for PrivateMemberAccess {
     }
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
-        let accesses = per_script(&project.private_accesses)
+        let accesses = per_script(project, |script| &script.private_accesses)
             .filter(|(_, access)| !crate::engine::is_virtual_method(&access.name));
         for (file, access) in accesses {
             let message = format!(

@@ -196,8 +196,8 @@ impl Rule for PublicInterface {
     }
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
-        for (file, declarations) in &project.declarations {
-            out.extend(self.script_violations(file, declarations));
+        for (file, script) in &project.scripts {
+            out.extend(self.script_violations(file, &script.declarations));
         }
     }
 }
@@ -272,7 +272,7 @@ mod tests {
         let source = "extends Node\nsignal a\nsignal b\nfunc _ready():\n\tpass\nclass Hud:\n\tsignal c\n\tsignal d\n\tclass Deep:\n\t\tsignal e\n\t\tsignal f\n\t\tsignal _g\n";
         let facts = crate::script::extract("a.gd", source.as_bytes());
         let project = Project {
-            declarations: [("a.gd".to_string(), facts.declarations)].into(),
+            scripts: [("a.gd".to_string(), crate::model::Script::from(&facts))].into(),
             ..Project::default()
         };
         let rule: PublicInterface = toml::from_str("max-signals = 1").unwrap();

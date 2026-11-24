@@ -5,7 +5,9 @@ use std::ops::Range;
 use serde::de::DeserializeOwned;
 
 use crate::config::{Config, Preset};
-use crate::model::{Dependency, Error, Level, NodeAccess, Project, Related, Violation, Warning};
+use crate::model::{
+    Dependency, Error, Level, NodeAccess, Project, Related, Script, Violation, Warning,
+};
 
 mod allowed_autoloads;
 mod dependency_cycle;
@@ -430,13 +432,19 @@ fn fan_violation(
 
 /// Every node lookup of `project`, with the path of the script it sits in.
 fn node_accesses(project: &Project) -> impl Iterator<Item = (&str, &NodeAccess)> {
-    per_script(&project.node_accesses)
+    per_script(project, |script| &script.node_accesses)
 }
 
-/// Every entry of a by-script map of `project`, with the path of the script it sits in.
-fn per_script<T>(map: &BTreeMap<String, Vec<T>>) -> impl Iterator<Item = (&str, &T)> {
-    let scripts = map.iter();
-    scripts.flat_map(|(file, entries)| entries.iter().map(move |entry| (file.as_str(), entry)))
+/// Every entry of the list `pick` takes from each script of `project`,
+/// with the path of the script it sits in.
+fn per_script<'p, T: 'p>(
+    project: &'p Project,
+    pick: fn(&'p Script) -> &'p [T],
+) -> impl Iterator<Item = (&'p str, &'p T)> {
+    let scripts = project.scripts.iter();
+    scripts.flat_map(move |(file, script)| {
+        pick(script).iter().map(move |entry| (file.as_str(), entry))
+    })
 }
 
 /// The violation of `rule` at `line` of the script `file`, with its baseline `key`.
