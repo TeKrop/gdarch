@@ -35,6 +35,7 @@ declare_rule! {
     }
     meta: Meta {
         id: "upward-node-access",
+        summary: "A script that reaches up the scene tree",
         family: Family::NodeAccess,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],
         settings: &[Setting {

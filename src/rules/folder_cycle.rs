@@ -50,6 +50,7 @@ declare_rule! {
     pub(crate) struct FolderCycle {}
     meta: Meta {
         id: "folder-cycle",
+        summary: "A dependency cycle between folder groups",
         family: Family::Coupling,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],
         settings: &[],

@@ -883,7 +883,7 @@ pub(crate) trait Rule {
 }
 ```
 
-- The trait holds only what built-ins and project rules share. Docs metadata (family, presets with level, thresholds with defaults, `why`, sources, version added) is a `META` constant on each built-in, read only by the registry and the docs generator.
+- The trait holds only what built-ins and project rules share. Docs metadata (one-line summary, family, presets with level, thresholds with defaults, `why`, sources, version added) is a `META` constant on each built-in, read only by the registry and the docs generator.
 - Rules are held as `Vec<Box<dyn Rule>>`. The registry is a hand-written function in `src/rules/mod.rs`. Each rule struct owns its settings struct, built from config when the registry builds the list.
 - Every rule receives the whole analyzed `&Project` and reads what it needs. Rules filter nothing. The engine applies the order in [8.4](#84-order) afterwards.
 - `declare_rule!` is a `macro_rules!` macro of about 35 lines. It wraps a built-in's struct and implements the `Builtin` trait with its `META`, keeps the `///` doc comment on the struct, copies it into `const DOCS: &str` (Rust drops doc comments at compile time), and adds `const` asserts so a built-in with no source, an empty `why` or no fix fails to compile. `impl Rule` sits outside the macro.
@@ -1158,9 +1158,10 @@ mdBook in `docs/` (`docs/book.toml`, pages in `docs/src/`), served at `https://t
 | Page | Made by |
 |---|---|
 | Introduction and getting started: install, first run, reading the output | hand |
-| Rules index: every rule with its family, presets and level | generated |
+| Rules index: one table per family, each rule with what it flags, its presets and its level | generated |
+| One page per family, with its description and its table. The sidebar nests each rule page under its family page | generated |
 | One page per built-in rule (23) | generated |
-| Presets: what each preset contains, at which level | generated |
+| Presets: one table of the rules any preset holds, with what each flags and its level in each preset | generated |
 | Sources: every source, with the rules that cite it | generated |
 | Project rules guide | hand |
 | Configuration reference, from doc comments on the config types: a file with every default, then each key with an example | generated |
@@ -1173,7 +1174,7 @@ mdBook in `docs/` (`docs/book.toml`, pages in `docs/src/`), served at `https://t
 
 A rule page shows the doc-comment prose, then `## Diagram` with the rule's optional Mermaid diagram (`diagram` in its `Meta`, left out of `gdarch rule <id>`), then `## How to fix` with the `fix` from its `Meta`: prose that names the Godot feature and links its 4.7 docs page, then the files before and after the fix, from the fixture projects `tests/fixtures/<id>-fix/before/` and `tests/fixtures/<id>-fix/after/`. A test checks that the rule flags the first and passes the second. Then comes `## Why` with the `why` from its `Meta` (also in `gdarch rule <id>`), the settings with defaults, the presets and level, the baseline key, and each source as a line like `Verified: KidsCanCode, node communication 4.x`, followed by its note. The sources page groups sources and lists the rules that cite each one.
 
-The CLI reference renders each help screen with color forced and turns clap's SGR codes into `<span>` classes inside a raw `<pre>`. `docs/gdarch.css` holds every color of the site, for light and dark themes: the help palette, the domain colors and the diagram colors. A diagram names classes and defines none. A node takes its file type with `:::script`, `:::scene` or `:::resource`, and a file under `addons/` also takes `addon`. A link keeps its mechanism label and names its group at the start of its id, since Mermaid 11.6 drops a link's classes: `inheritance` (`extends`), `compile` (`class-ref`, `preload`), `runtime` (`load`, `autoload`) or `wiring` (`attaches`, `instances`, `resource-ref`), as in `a compile1@-->|class-ref| b`.
+The CLI reference renders each help screen with color forced and turns clap's SGR codes into `<span>` classes inside a raw `<pre>`. `docs/gdarch.css` holds every color of the site, for light and dark themes: the help palette, the domain colors, the diagram colors and the rule level chips of the rules, family and presets tables. A diagram names classes and defines none. A node takes its file type with `:::script`, `:::scene` or `:::resource`, and a file under `addons/` also takes `addon`. A link keeps its mechanism label and names its group at the start of its id, since Mermaid 11.6 drops a link's classes: `inheritance` (`extends`), `compile` (`class-ref`, `preload`), `runtime` (`load`, `autoload`) or `wiring` (`attaches`, `instances`, `resource-ref`), as in `a compile1@-->|class-ref| b`.
 
 ### 15.3 Generation and versions
 

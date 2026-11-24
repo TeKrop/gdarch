@@ -38,6 +38,7 @@ declare_rule! {
     }
     meta: Meta {
         id: "static-var",
+        summary: "A `static var`, which is global state",
         family: Family::Coupling,
         presets: &[(Preset::Strict, Level::Warn)],
         settings: &[Setting {

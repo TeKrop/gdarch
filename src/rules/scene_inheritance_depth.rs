@@ -40,6 +40,7 @@ declare_rule! {
     }
     meta: Meta {
         id: "scene-inheritance-depth",
+        summary: "An inherited scene more than `max` steps deep",
         family: Family::Coupling,
         presets: &[(Preset::Strict, Level::Warn)],
         settings: &[Setting {

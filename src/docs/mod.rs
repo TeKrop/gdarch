@@ -70,8 +70,12 @@ fn or_none(text: String) -> String {
 
 /// The rule's level with no config, which is its level in `recommended`.
 fn default_level(meta: &Meta) -> &'static str {
-    meta.level_in(Preset::Recommended)
-        .map_or("off", Level::name)
+    level_name_in(meta, Preset::Recommended)
+}
+
+/// The name of the rule's level in `preset`, `off` when the preset leaves it out.
+fn level_name_in(meta: &Meta, preset: Preset) -> &'static str {
+    meta.level_in(preset).map_or("off", Level::name)
 }
 
 /// The Markdown page of one built-in: its prose, diagram, how to fix it, why it

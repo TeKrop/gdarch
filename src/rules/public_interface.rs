@@ -79,6 +79,7 @@ declare_rule! {
     }
     meta: Meta {
         id: "public-interface",
+        summary: "A class with too many public members",
         family: Family::Coupling,
         presets: &[(Preset::Strict, Level::Warn)],
         settings: &[

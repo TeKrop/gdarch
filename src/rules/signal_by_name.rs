@@ -21,6 +21,7 @@ declare_rule! {
     pub(crate) struct SignalByName {}
     meta: Meta {
         id: "signal-by-name",
+        summary: "A signal connected or emitted by its name as a string",
         family: Family::Signals,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],
         settings: &[],

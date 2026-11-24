@@ -43,6 +43,7 @@ declare_rule! {
     pub(crate) struct DependencyCycle {}
     meta: Meta {
         id: "dependency-cycle",
+        summary: "A dependency cycle between files",
         family: Family::Coupling,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],
         settings: &[],

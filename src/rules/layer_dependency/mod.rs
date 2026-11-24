@@ -56,6 +56,7 @@ declare_rule! {
     }
     meta: Meta {
         id: "layer-dependency",
+        summary: "A dependency that goes against the order of `layers`",
         family: Family::Boundaries,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],
         settings: &[Setting {
