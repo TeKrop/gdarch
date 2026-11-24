@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://boss_scene"]
+
+[ext_resource type="PackedScene" path="res://robot.tscn" id="1_robot"]
+
+[node name="Boss" type="Node3D"]
+
+[node name="Robot" parent="." instance=ExtResource("1_robot")]

@@ -8,7 +8,7 @@ use gdsyntax::rowan::WalkEvent;
 use gdsyntax::{SyntaxNode, SyntaxToken, SyntaxTree};
 
 use crate::model::{
-    Declaration, DeclarationKind, Mechanism, ParseError, Reference, ScriptFacts, Target,
+    Declaration, DeclarationKind, Mechanism, ParseError, Reference, ScriptFacts, Target, class_path,
 };
 
 mod members;
@@ -105,10 +105,7 @@ fn declarations(
             continue;
         };
         let Some(body) = inner.body() else { continue };
-        let path = class.map_or_else(
-            || name.text().to_string(),
-            |outer| format!("{outer}.{name}"),
-        );
+        let path = class_path(class, name.text());
         declarations(tree, body.members(), Some(&path), out);
     }
 }

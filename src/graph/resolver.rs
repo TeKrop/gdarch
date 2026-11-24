@@ -1,10 +1,12 @@
 //! Resolves one reference through the class, autoload, uid and file tables.
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::iter;
 use std::ops::ControlFlow;
 
 use crate::engine;
-use crate::model::{DeclarationKind, Mechanism, Reference, ScriptFacts, Target};
+use crate::model::{
+    DeclarationKind, Mechanism, Reference, ScriptFacts, Target, class_path, is_external,
+};
 
 /// The tables a reference resolves through.
 pub(super) struct Resolver<'f> {
@@ -227,6 +229,56 @@ impl<'f> Resolver<'f> {
             relative_path(from, path)
         };
         resolved.filter(|path| self.files.contains(path.as_str()))
+    }
+
+    /// How many project classes deep the class `class` of the script `path`
+    /// is: 1 for a class that extends an engine or addon class, plus 1 per
+    /// project class above it outside `addons/`. A class gdarch can't find
+    /// ends the count.
+    pub(super) fn depth(&self, path: &'f str, class: Option<&str>) -> usize {
+        let start = Some((path, class.map(str::to_string)));
+        let chain = iter::successors(start, |(path, class)| {
+            self.script_parent(path, class.as_deref())
+        });
+        // An addon class ends the count like an engine class, since the
+        // project can't shorten its chain. A chain that loops, which Godot
+        // rejects, counts each class on it once.
+        let classes: HashSet<_> = chain
+            .take(self.scripts.len() + self.declared.len() + 1)
+            .take_while(|(path, _)| !is_external(path))
+            .collect();
+        classes.len()
+    }
+
+    /// The project class that the class `class` of the script `path`
+    /// extends, a sibling inner class included, or `None` for any other parent.
+    fn script_parent(
+        &self,
+        path: &'f str,
+        class: Option<&str>,
+    ) -> Option<(&'f str, Option<String>)> {
+        let script = *self.scripts.get(path)?;
+        let extends = script.references.iter().find(|r| extends_of(r, class))?;
+        if let Target::Class(name) = &extends.target
+            && let Some(inner) = self.inner_class(path, extends, name)
+        {
+            return Some((path, Some(inner)));
+        }
+        match self.parent(script, class) {
+            Parent::Script(found) => Some((found.path, found.class.map(str::to_string))),
+            Parent::Engine(_) | Parent::Unknown => None,
+        }
+    }
+
+    /// The inner class of the script `path` that the `extends` naming `name`
+    /// names, as `Outer.Inner`: one declared in a class around the
+    /// extending class, which hides a `class_name` of the same name.
+    fn inner_class(&self, path: &str, extends: &Reference, name: &str) -> Option<String> {
+        let (outer, _) = split_outer(name);
+        let scope = enclosing_classes(extends).into_iter().find(|&scope| {
+            self.declared.get(&(path, scope, outer)) == Some(&DeclarationKind::Class)
+        })?;
+        Some(class_path(scope, name))
     }
 }
 

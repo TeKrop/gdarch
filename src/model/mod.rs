@@ -5,13 +5,15 @@ mod error;
 mod facts;
 mod violation;
 
-pub(crate) use analysis::{Confidence, Dependency, Project, Script, Unresolved, is_external};
+pub(crate) use analysis::{
+    ClassDepth, Confidence, Dependency, InheritedScene, Project, Script, Unresolved, is_external,
+};
 pub use error::{Error, PathProblem, Position, Warning};
 pub(crate) use facts::{
     Autoload, Connection, Declaration, DeclarationKind, ExtResource, FileKind, Mechanism,
     NodeAccess, NodeAccessKind, NodePathValue, ParseError, PrivateAccess, ProjectSettings,
     Reference, ResultUse, SceneFacts, SceneNode, ScriptFacts, ScriptValue, SignalByName,
-    SignalMethod, SourceFile, SubResource, Target, UidFile,
+    SignalMethod, SourceFile, SubResource, Target, UidFile, class_path,
 };
 pub use violation::Summary;
 pub(crate) use violation::{Level, MemberKind, Related, Violation, is_inside};

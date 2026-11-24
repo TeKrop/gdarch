@@ -24,6 +24,8 @@ mod private_member_access;
 mod protected_use;
 mod public_interface;
 mod root_node_access;
+mod scene_inheritance_depth;
+mod script_inheritance_depth;
 mod signal_by_name;
 mod static_var;
 mod upward_node_access;
@@ -259,6 +261,8 @@ pub(crate) fn builtins() -> Vec<Registered> {
     use protected_use::ProtectedUse;
     use public_interface::PublicInterface;
     use root_node_access::RootNodeAccess;
+    use scene_inheritance_depth::SceneInheritanceDepth;
+    use script_inheritance_depth::ScriptInheritanceDepth;
     use signal_by_name::SignalByName;
     use static_var::StaticVar;
     use upward_node_access::UpwardNodeAccess;
@@ -278,6 +282,8 @@ pub(crate) fn builtins() -> Vec<Registered> {
         registered::<ProtectedUse>(),
         registered::<PublicInterface>(),
         registered::<RootNodeAccess>(),
+        registered::<SceneInheritanceDepth>(),
+        registered::<ScriptInheritanceDepth>(),
         registered::<SignalByName>(),
         registered::<StaticVar>(),
         registered::<UpwardNodeAccess>(),
@@ -462,6 +468,16 @@ fn script_violation(
         message,
         key: vec![(file.to_string(), key.to_string())],
         ..Violation::default()
+    }
+}
+
+/// How a file-level message names the class `class` of a script, the inner
+/// class path or `None` for the file's class, and its baseline key for
+/// `name`: `name`, or `Inner.name` for an inner class.
+fn class_owner_key(class: Option<&str>, name: &str) -> (String, String) {
+    match class {
+        Some(class) => (format!("class `{class}`"), format!("{class}.{name}")),
+        None => ("the script".to_string(), name.to_string()),
     }
 }
 

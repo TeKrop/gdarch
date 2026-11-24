@@ -353,6 +353,52 @@
             }
           ]
         },
+        "scene-inheritance-depth": {
+          "description": "Flags an inherited scene, one whose root node is an instance of another scene, that is more than `max` steps deep. Each change to a base scene reaches every scene that inherits it, and Godot doesn't let an inherited scene remove the nodes it inherits.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                },
+                "max": {
+                  "type": "integer",
+                  "format": "uint",
+                  "default": 1,
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "script-inheritance-depth": {
+          "description": "Flags a class more than `max` project classes deep in its `extends` chain. A deep chain spreads one object's behavior over many files, and a change near the top reaches every class below it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                },
+                "max": {
+                  "type": "integer",
+                  "format": "uint",
+                  "default": 3,
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "signal-by-name": {
           "description": "Flags `connect()` and `emit_signal()` called with a string or `StringName` literal as the signal name. Godot only checks the name when the line runs, so a typo or a renamed signal fails at that point and not when the script loads.",
           "anyOf": [

@@ -18,6 +18,8 @@ Every built-in rule, with its family, the presets it's in and its level with no 
 | [`protected-use`](protected-use.md) | boundaries | `recommended` (error), `strict` (error) | error |
 | [`public-interface`](public-interface.md) | coupling | `strict` (warn) | off |
 | [`root-node-access`](root-node-access.md) | node access | `recommended` (error), `strict` (error) | error |
+| [`scene-inheritance-depth`](scene-inheritance-depth.md) | coupling | `strict` (warn) | off |
+| [`script-inheritance-depth`](script-inheritance-depth.md) | coupling | `strict` (warn) | off |
 | [`signal-by-name`](signal-by-name.md) | signals | `recommended` (error), `strict` (error) | error |
 | [`static-var`](static-var.md) | coupling | `strict` (warn) | off |
 | [`upward-node-access`](upward-node-access.md) | node access | `recommended` (error), `strict` (error) | error |

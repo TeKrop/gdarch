@@ -4,6 +4,7 @@ mod tangles;
 
 use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
+use std::iter;
 use std::path::PathBuf;
 
 use resolver::{Resolution, Resolver, declared};
@@ -11,8 +12,9 @@ pub(crate) use tangles::strongly_connected;
 use tangles::tangles;
 
 use crate::model::{
-    Confidence, DeclarationKind, Dependency, FileKind, Mechanism, Project, ProjectSettings,
-    SceneFacts, Script, ScriptFacts, ScriptValue, UidFile, Unresolved, Warning,
+    ClassDepth, Confidence, DeclarationKind, Dependency, ExtResource, FileKind, InheritedScene,
+    Mechanism, Project, ProjectSettings, SceneFacts, SceneNode, Script, ScriptFacts, ScriptValue,
+    UidFile, Unresolved, Warning, class_path,
 };
 
 /// The analyzed project from every project file, the facts of its scripts,
@@ -52,16 +54,19 @@ pub(crate) fn build(
     dependencies.sort();
     unresolved.sort();
     let tangles = tangles(&files, &dependencies);
+    let analyzed = scripts
+        .iter()
+        .map(|script| (script.path.clone(), analyzed_script(script, &resolver)))
+        .collect();
+    let inherited_scenes = inherited_scenes(scenes, &resolver);
     Project {
         files,
         dependencies,
         tangles,
         unresolved,
         autoloads: settings.autoloads.clone(),
-        scripts: scripts
-            .iter()
-            .map(|script| (script.path.clone(), Script::from(script)))
-            .collect(),
+        scripts: analyzed,
+        inherited_scenes,
         warnings,
     }
 }
@@ -204,6 +209,78 @@ fn autoload_paths(settings: &ProjectSettings) -> BTreeMap<&str, &str> {
         .filter(|autoload| autoload.singleton)
         .map(|autoload| (autoload.name.as_str(), autoload.path.as_str()))
         .collect()
+}
+
+/// What the rules read of `script`, with the depth of each of its classes.
+fn analyzed_script(script: &ScriptFacts, resolver: &Resolver<'_>) -> Script {
+    let inner = script
+        .declarations
+        .iter()
+        .filter(|d| d.kind == DeclarationKind::Class);
+    let inner = inner.map(|d| Some(class_path(d.class.as_deref(), &d.name)));
+    let depths = iter::once(None).chain(inner).map(|class| ClassDepth {
+        depth: resolver.depth(&script.path, class.as_deref()),
+        class,
+    });
+    Script {
+        depths: depths.collect(),
+        ..Script::from(script)
+    }
+}
+
+/// Every scene whose root node instances another file, with its depth.
+fn inherited_scenes(scenes: &[SceneFacts], resolver: &Resolver<'_>) -> Vec<InheritedScene> {
+    let by_path: BTreeMap<&str, &SceneFacts> = scenes
+        .iter()
+        .map(|scene| (scene.path.as_str(), scene))
+        .collect();
+    let inherited = scenes
+        .iter()
+        .filter_map(|scene| Some((scene, base(scene)?.0)));
+    let mut found: Vec<InheritedScene> = inherited
+        .map(|(scene, root)| InheritedScene {
+            path: scene.path.clone(),
+            line: root.line,
+            depth: scene_depth(scene, &by_path, resolver),
+        })
+        .collect();
+    found.sort_by(|a, b| a.path.cmp(&b.path));
+    found
+}
+
+/// `scene`'s root node and the `ext_resource` it instances, if it instances one.
+fn base(scene: &SceneFacts) -> Option<(&SceneNode, &ExtResource)> {
+    let root = scene.nodes.first()?;
+    let id = root.instance.as_ref()?;
+    Some((root, scene.ext_resource(id)?))
+}
+
+/// How many `instance=` steps `scene`'s root takes: one per base, down to a
+/// base that is no project scene, such as an imported `.glb`, or that
+/// instances nothing. A chain that loops, which Godot rejects, counts each
+/// scene on it once.
+fn scene_depth(
+    scene: &SceneFacts,
+    scenes: &BTreeMap<&str, &SceneFacts>,
+    resolver: &Resolver<'_>,
+) -> usize {
+    let chain = iter::successors(Some(scene), |scene| base_scene(scene, scenes, resolver));
+    let inheriting = chain
+        .take(scenes.len() + 1)
+        .take_while(|scene| base(scene).is_some());
+    let paths: BTreeSet<&str> = inheriting.map(|scene| scene.path.as_str()).collect();
+    paths.len()
+}
+
+/// The project scene that `scene`'s root node instances, if any.
+fn base_scene<'s>(
+    scene: &SceneFacts,
+    scenes: &BTreeMap<&str, &'s SceneFacts>,
+    resolver: &Resolver<'_>,
+) -> Option<&'s SceneFacts> {
+    let (_, entry) = base(scene)?;
+    let path = resolver.resolve_resource(&scene.path, entry.uid.as_deref(), &entry.path)?;
+    scenes.get(path.as_str()).copied()
 }
 
 /// Each scene whose root node runs a project script, to that script.
@@ -396,6 +473,53 @@ mod tests {
             ]
         );
         assert_eq!(project.tangles, [["enemy.gd", "enemy.tscn", "level.tscn"]]);
+    }
+
+    /// The scene `path`, whose root node instances `base`.
+    fn inheriting(path: &str, base: &str) -> SceneFacts {
+        let text = format!(
+            "[gd_scene format=3]\n\n[ext_resource type=\"PackedScene\" path=\"res://{base}\" id=\"1\"]\n\n[node name=\"Root\" instance=ExtResource(\"1\")]\n"
+        );
+        crate::scene::extract(path, text.as_bytes())
+    }
+
+    #[test]
+    fn build_counts_each_instance_step_of_an_inherited_scene_and_each_looped_scene_once() {
+        let scenes = [
+            inheriting("a.tscn", "b.tscn"),
+            inheriting("b.tscn", "a.tscn"),
+            inheriting("boss.tscn", "robot.tscn"),
+            inheriting("robot.tscn", "robot.glb"),
+        ];
+        let files: Vec<String> = ["a.tscn", "b.tscn", "boss.tscn", "robot.tscn"]
+            .map(String::from)
+            .to_vec();
+        let mut existing: BTreeSet<String> = files.iter().cloned().collect();
+        existing.insert("robot.glb".to_string());
+        let settings = ProjectSettings::default();
+        let project = build(
+            files,
+            &existing,
+            &[],
+            &scenes,
+            &[],
+            &settings,
+            &BTreeSet::new(),
+        );
+        let depths: Vec<(&str, usize, usize)> = project
+            .inherited_scenes
+            .iter()
+            .map(|scene| (scene.path.as_str(), scene.line, scene.depth))
+            .collect();
+        assert_eq!(
+            depths,
+            [
+                ("a.tscn", 5, 2),
+                ("b.tscn", 5, 2),
+                ("boss.tscn", 5, 2),
+                ("robot.tscn", 5, 1),
+            ]
+        );
     }
 
     #[expect(clippy::too_many_lines, reason = "fixture data")]

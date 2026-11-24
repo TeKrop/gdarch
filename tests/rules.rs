@@ -79,3 +79,10 @@ fn folder_cycle() {
         insta::assert_snapshot!("folder_cycle_full", full("folder-cycle"));
     });
 }
+
+#[test]
+fn scene_inheritance_depth() {
+    insta::with_settings!({ filters => vec![common::TIME] }, {
+        insta::assert_snapshot!(concise("scene-inheritance-depth"));
+    });
+}
