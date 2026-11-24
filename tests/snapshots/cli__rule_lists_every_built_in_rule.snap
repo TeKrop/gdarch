@@ -8,18 +8,19 @@ info:
 success: true
 exit_code: 0
 ----- stdout -----
-rule                family       presets              default
-allowed-autoloads   coupling     none                 off
-dependency-cycle    coupling     recommended, strict  error
-fan-in              coupling     strict               off
-fan-out             coupling     strict               off
-folder-cycle        coupling     recommended, strict  error
-layer-dependency    boundaries   recommended, strict  error
-long-node-path      node access  strict               off
-node-search         node access  strict               off
-port-only-use       boundaries   recommended, strict  error
-protected-use       boundaries   recommended, strict  error
-root-node-access    node access  recommended, strict  error
-upward-node-access  node access  recommended, strict  error
+rule                 family       presets              default
+allowed-autoloads    coupling     none                 off
+dependency-cycle     coupling     recommended, strict  error
+fan-in               coupling     strict               off
+fan-out              coupling     strict               off
+folder-cycle         coupling     recommended, strict  error
+foreign-node-access  node access  strict               off
+layer-dependency     boundaries   recommended, strict  error
+long-node-path       node access  strict               off
+node-search          node access  strict               off
+port-only-use        boundaries   recommended, strict  error
+protected-use        boundaries   recommended, strict  error
+root-node-access     node access  recommended, strict  error
+upward-node-access   node access  recommended, strict  error
 
 ----- stderr -----

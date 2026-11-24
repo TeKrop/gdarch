@@ -273,8 +273,11 @@ mod tests {
     fn rule_prints_the_list_a_page_or_an_unknown_rule_error() {
         let list = rule_docs(None).unwrap();
         assert!(list.starts_with("rule "), "{list}");
+        // The columns widen with the longest rule ID, so compare words.
+        let row = "dependency-cycle coupling recommended, strict error";
         assert!(
-            list.contains("dependency-cycle    coupling     recommended, strict  error"),
+            list.lines()
+                .any(|line| line.split_whitespace().collect::<Vec<_>>().join(" ") == row),
             "{list}"
         );
         let page = rule_docs(Some("dependency-cycle")).unwrap();

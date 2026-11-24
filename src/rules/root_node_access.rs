@@ -162,7 +162,7 @@ fn under_root(path: &str) -> Option<&str> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::Autoload;
+    use crate::model::{Autoload, ResultUse};
 
     fn lookup(path: &str) -> NodeAccess {
         NodeAccess {
@@ -171,6 +171,7 @@ mod tests {
             path: Some(path.to_string()),
             text: format!("get_node(\"{path}\")"),
             line: 1,
+            used_as: ResultUse::Value,
         }
     }
 

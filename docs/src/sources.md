@@ -40,7 +40,7 @@ Verified. Cited by [`upward-node-access`](rules/upward-node-access.md).
 
 > If at all possible, you should design scenes to have no dependencies.
 
-Loose. Cited by [`fan-out`](rules/fan-out.md).
+Loose. Cited by [`fan-out`](rules/fan-out.md), [`foreign-node-access`](rules/foreign-node-access.md).
 
 ## Godot 4.7 docs, Scene unique nodes
 
@@ -48,7 +48,7 @@ Loose. Cited by [`fan-out`](rules/fan-out.md).
 
 > Using `get_node()` to reference nodes from a script can sometimes be fragile.
 
-Loose. Cited by [`long-node-path`](rules/long-node-path.md).
+Loose. Cited by [`foreign-node-access`](rules/foreign-node-access.md), [`long-node-path`](rules/long-node-path.md).
 
 ## Godot 4.7 docs, Singletons (Autoload)
 
@@ -74,13 +74,21 @@ Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md).
 
 Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md).
 
+## Karl Lieberherr, Law of Demeter: General Formulation
+
+<https://www2.ccs.neu.edu/research/demeter/demeter-method/LawOfDemeter/general-formulation.html>
+
+> Each unit should only talk to its friends; Don't talk to strangers.
+
+Verified. Cited by [`foreign-node-access`](rules/foreign-node-access.md).
+
 ## KidsCanCode, Node communication (the right way)
 
 <https://kidscancode.org/godot_recipes/4.x/basics/node_communication/index.html>
 
-> If you do this, you'll soon find that node references like this break easily.
+> If you're using `get_parent()` or `get_node("..")`, then you're probably headed for trouble.
 
-Loose. Cited by [`root-node-access`](rules/root-node-access.md), [`upward-node-access`](rules/upward-node-access.md).
+Loose. Cited by [`foreign-node-access`](rules/foreign-node-access.md), [`root-node-access`](rules/root-node-access.md), [`upward-node-access`](rules/upward-node-access.md).
 
 ## Mark Seemann, Composition Root
 
@@ -128,7 +136,7 @@ Loose. Cited by [`layer-dependency`](rules/layer-dependency.md).
 
 > Use the new scene unique nodes feature to get nodes in a non-fragile way. Using `@export` is fine too.
 
-Loose. Cited by [`long-node-path`](rules/long-node-path.md), [`root-node-access`](rules/root-node-access.md), [`upward-node-access`](rules/upward-node-access.md).
+Loose. Cited by [`foreign-node-access`](rules/foreign-node-access.md), [`long-node-path`](rules/long-node-path.md), [`root-node-access`](rules/root-node-access.md), [`upward-node-access`](rules/upward-node-access.md).
 
 ## import-linter, Acyclic siblings contract
 

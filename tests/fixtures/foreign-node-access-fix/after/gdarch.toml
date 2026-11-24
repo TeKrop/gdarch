@@ -1,0 +1,6 @@
+preset = "only"
+
+[presets.only]
+
+[rules]
+foreign-node-access = "warn"

@@ -9,6 +9,7 @@ Every built-in rule, with its family, the presets it's in and its level with no 
 | [`fan-in`](fan-in.md) | coupling | `strict` (warn) | off |
 | [`fan-out`](fan-out.md) | coupling | `strict` (warn) | off |
 | [`folder-cycle`](folder-cycle.md) | coupling | `recommended` (error), `strict` (error) | error |
+| [`foreign-node-access`](foreign-node-access.md) | node access | `strict` (warn) | off |
 | [`layer-dependency`](layer-dependency.md) | boundaries | `recommended` (error), `strict` (error) | error |
 | [`long-node-path`](long-node-path.md) | node access | `strict` (warn) | off |
 | [`node-search`](node-search.md) | node access | `strict` (warn) | off |

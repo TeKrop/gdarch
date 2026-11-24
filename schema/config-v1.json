@@ -148,6 +148,23 @@
             }
           ]
         },
+        "foreign-node-access": {
+          "description": "Flags `get_node()`, `get_node_or_null()`, `has_node()` and `get_parent()` called on another node, your own children included, so `$Hud.get_node(\"Label\")` is flagged. The script then depends on how that node arranges its children or where it sits in the tree.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "layer-dependency": {
           "description": "Flags a dependency that goes against the layers in `layers`. The list runs from the top layer to the bottom one. A file may depend on files in its own layer and in any layer listed after it. A dependency on a layer listed before it is flagged.",
           "anyOf": [
