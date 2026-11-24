@@ -50,6 +50,7 @@ declare_rule! {
     pub(crate) struct FolderCycle {}
     meta: Meta {
         id: "folder-cycle",
+        summary: "Folder groups that all reach each other",
         family: Family::Coupling,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],
         settings: &[],

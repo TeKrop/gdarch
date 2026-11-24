@@ -26,6 +26,7 @@ declare_rule! {
     pub(crate) struct PrivateMemberAccess {}
     meta: Meta {
         id: "private-member-access",
+        summary: "A `_member` used on anything but `self`",
         family: Family::Boundaries,
         presets: &[(Preset::Strict, Level::Warn)],
         settings: &[],

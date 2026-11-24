@@ -24,6 +24,7 @@ declare_rule! {
     pub(crate) struct RootNodeAccess {}
     meta: Meta {
         id: "root-node-access",
+        summary: "A node lookup from the scene tree's root",
         family: Family::NodeAccess,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],
         settings: &[],

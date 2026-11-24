@@ -1158,9 +1158,10 @@ mdBook in `docs/` (`docs/book.toml`, pages in `docs/src/`), served at `https://t
 | Page | Made by |
 |---|---|
 | Introduction and getting started: install, first run, reading the output | hand |
-| Rules index: every rule with its family, presets and level | generated |
+| Rules index: one table per family, each rule with what it flags, its presets and its level | generated |
+| One page per family, with its description and its table. The sidebar nests each rule page under its family page | generated |
 | One page per built-in rule (23) | generated |
-| Presets: what each preset contains, at which level | generated |
+| Presets: one table of the rules any preset holds, with what each flags and its level in each preset | generated |
 | Sources: every source, with the rules that cite it | generated |
 | Project rules guide | hand |
 | Configuration reference, from doc comments on the config types: a file with every default, then each key with an example | generated |

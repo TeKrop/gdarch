@@ -23,6 +23,7 @@ declare_rule! {
     }
     meta: Meta {
         id: "allowed-autoloads",
+        summary: "An autoload that isn't in `allow`",
         family: Family::Coupling,
         presets: &[],
         settings: &[Setting {

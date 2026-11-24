@@ -17,6 +17,7 @@ declare_rule! {
     pub(crate) struct NodeSearch {}
     meta: Meta {
         id: "node-search",
+        summary: "A `find_child()` or `find_children()` call",
         family: Family::NodeAccess,
         presets: &[(Preset::Strict, Level::Warn)],
         settings: &[],

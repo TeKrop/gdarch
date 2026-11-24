@@ -28,6 +28,7 @@ declare_rule! {
     }
     meta: Meta {
         id: "long-node-path",
+        summary: "A node path with more than `max` segments",
         family: Family::NodeAccess,
         presets: &[(Preset::Strict, Level::Warn)],
         settings: &[Setting {

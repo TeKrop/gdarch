@@ -11,6 +11,7 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use super::*;
+use crate::rules::Family;
 
 /// Compares `text` with the committed file at `path`, relative to the
 /// crate root, or writes `text` there when `GDARCH_UPDATE_DOCS` is set.
@@ -25,21 +26,63 @@ fn assert_generated(path: &str, text: &str) {
     }
 }
 
-/// The hand pages, then the generated ones with one entry per rule page.
+/// The hand pages, then the generated ones, with the rule pages under their family pages.
 fn summary(builtins: &[Registered]) -> String {
     let mut summary = "# Summary\n\n[👋 Introduction](introduction.md)\n\n# User guide\n\n- [🚀 Getting started](getting-started.md)\n- [📏 Rules](rules/index.md)\n".to_string();
-    for builtin in builtins {
-        let id = builtin.meta.id;
-        let _ = writeln!(summary, "  - [{id}](rules/{id}.md)");
+    for family in Family::ALL {
+        let _ = writeln!(
+            summary,
+            "  - [{}](rules/{}.md)",
+            family.title(),
+            family.slug()
+        );
+        for builtin in in_family(builtins, family) {
+            let id = builtin.meta.id;
+            let _ = writeln!(summary, "    - [{id}](rules/{id}.md)");
+        }
     }
     summary.push_str("- [📦 Presets](presets.md)\n- [⚙️ Configuration](config.md)\n- [💻 Command line](cli.md)\n\n# Internals\n\n- [🧠 How gdarch works](how-it-works.md)\n- [📚 Sources](sources.md)\n");
     summary
 }
 
-/// The rules index: every rule with its family, presets and level with no config.
+/// The built-ins of `family`, in registry order.
+fn in_family(builtins: &[Registered], family: Family) -> impl Iterator<Item = &Registered> {
+    builtins
+        .iter()
+        .filter(move |builtin| builtin.meta.family == family)
+}
+
+/// The rules index: one section per family, each linking its family page.
 fn rules_index(builtins: &[Registered]) -> String {
-    let mut page = "# 📏 Rules\n\nEvery built-in rule, with its family, the presets it's in and its level with no config. `gdarch rule` prints the same list, and `gdarch rule <id>` a rule's page.\n\n| Rule | Family | Presets | Default level |\n|---|---|---|---|\n".to_string();
-    for builtin in builtins {
+    let mut page = "# 📏 Rules\n\nEvery built-in rule by family, with what it flags, the presets it's in and its level with no config. `gdarch rule` prints the same list, and `gdarch rule <id>` a rule's page.\n".to_string();
+    for family in Family::ALL {
+        let _ = write!(
+            page,
+            "\n## [{}]({}.md)\n\n{}\n\n{}",
+            family.title(),
+            family.slug(),
+            family.summary(),
+            family_table(builtins, family)
+        );
+    }
+    page
+}
+
+/// A family's page: its description and the table of its rules.
+fn family_page(builtins: &[Registered], family: Family) -> String {
+    format!(
+        "# {}\n\n{}\n\n{}",
+        family.title(),
+        family.summary(),
+        family_table(builtins, family)
+    )
+}
+
+/// The table of `family`'s rules, with what each flags, its presets and its level with no config.
+fn family_table(builtins: &[Registered], family: Family) -> String {
+    let mut table =
+        "| Rule | What it flags | Presets | Default level |\n|---|---|---|---|\n".to_string();
+    for builtin in in_family(builtins, family) {
         let meta = &builtin.meta;
         let presets: Vec<String> = meta
             .presets
@@ -47,40 +90,50 @@ fn rules_index(builtins: &[Registered]) -> String {
             .map(|&(preset, level)| format!("`{}` ({})", preset.name(), level.name()))
             .collect();
         let _ = writeln!(
-            page,
+            table,
             "| [`{id}`]({id}.md) | {} | {} | {} |",
-            meta.family.name(),
+            meta.summary,
             or_none(presets.join(", ")),
             default_level(meta),
             id = meta.id,
         );
     }
-    page
+    table
 }
 
-/// Each built-in preset with the rules it holds, at their levels.
+/// One table of every rule a preset holds, with its level in each preset.
 fn presets_page(builtins: &[Registered]) -> String {
-    let mut page = "# 📦 Presets\n\n`preset` in `gdarch.toml` picks one, and gdarch runs `recommended` when it's unset. `recommended` holds the rules with a verified source and few false positives. `strict` adds the rules with loose sources or thresholds nobody published, at `warn`.\n".to_string();
+    let mut page = "# 📦 Presets\n\n`preset` in `gdarch.toml` picks one, and gdarch runs `recommended` when it's unset. `recommended` holds the rules with a verified source and few false positives. `strict` adds the rules with loose sources or thresholds nobody published, at `warn`. A rule no preset holds is off until `[rules]` turns it on.\n\n| Rule | What it flags |".to_string();
     for preset in Preset::ALL {
+        let _ = write!(page, " `{}` |", preset.name());
+    }
+    page.push_str("\n|---|---|");
+    page.push_str(&"---|".repeat(Preset::ALL.len()));
+    page.push('\n');
+    let in_a_preset = builtins
+        .iter()
+        .filter(|builtin| !builtin.meta.presets.is_empty());
+    for builtin in in_a_preset {
+        let id = builtin.meta.id;
         let _ = write!(
             page,
-            "\n## `{}`\n\n| Rule | Level |\n|---|---|\n",
-            preset.name()
+            "| [`{id}`](rules/{id}.md) | {} |",
+            builtin.meta.summary
         );
-        let rules = builtins
-            .iter()
-            .filter_map(|builtin| row_in(builtin, preset));
-        for (id, level) in rules {
-            let _ = writeln!(page, "| [`{id}`](rules/{id}.md) | {level} |");
+        for preset in Preset::ALL {
+            let _ = write!(page, " {} |", level_in(builtin, preset));
         }
+        page.push('\n');
     }
     page
 }
 
-/// The rule's ID and its level in `preset`, or `None` when the preset leaves it out.
-fn row_in(builtin: &Registered, preset: Preset) -> Option<(&'static str, &'static str)> {
-    let level = builtin.meta.level_in(preset)?;
-    Some((builtin.meta.id, level.name()))
+/// The rule's level in `preset`, `off` when the preset leaves it out.
+fn level_in(builtin: &Registered, preset: Preset) -> &'static str {
+    builtin
+        .meta
+        .level_in(preset)
+        .map_or("off", |level| level.name())
 }
 
 /// Every source, by title, with the rules that cite it.
@@ -304,6 +357,12 @@ fn the_committed_rule_pages_match_the_rules() {
     let builtins = builtins();
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/src/rules");
     let mut pages = vec![("index.md".to_string(), rules_index(&builtins))];
+    pages.extend(Family::ALL.map(|family| {
+        (
+            format!("{}.md", family.slug()),
+            family_page(&builtins, family),
+        )
+    }));
     pages.extend(
         builtins
             .iter()
@@ -322,7 +381,7 @@ fn the_committed_rule_pages_match_the_rules() {
         if std::env::var_os("GDARCH_UPDATE_DOCS").is_some() {
             std::fs::remove_file(dir.join(&name)).unwrap();
         } else {
-            panic!("docs/src/rules/{name} is no rule's page, run `just generate`");
+            panic!("docs/src/rules/{name} is no rule's or family's page, run `just generate`");
         }
     }
 }

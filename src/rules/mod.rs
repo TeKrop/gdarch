@@ -47,6 +47,13 @@ pub(crate) trait Rule {
 /// What the registry and the docs generator know about a built-in.
 pub(crate) struct Meta {
     pub(crate) id: &'static str,
+    /// What the rule flags, as a phrase under 60 characters with no full stop,
+    /// for the tables of the rules index, the family pages and the presets page.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "only the docs generator, a test, reads it")
+    )]
+    pub(crate) summary: &'static str,
     pub(crate) family: Family,
     /// Each preset the rule is in, with its level there.
     pub(crate) presets: &'static [(Preset, Level)],
@@ -84,6 +91,54 @@ impl Family {
             Self::Boundaries => "boundaries",
             Self::NodeAccess => "node access",
             Self::Signals => "signals",
+        }
+    }
+}
+
+/// What the docs generator, which runs as a test, knows about a family.
+#[cfg(test)]
+impl Family {
+    /// Every family, in the order the docs list them.
+    pub(crate) const ALL: [Self; 4] = [
+        Self::Coupling,
+        Self::Boundaries,
+        Self::NodeAccess,
+        Self::Signals,
+    ];
+
+    /// The family's name with a capital, for the docs headings.
+    pub(crate) const fn title(self) -> &'static str {
+        match self {
+            Self::Coupling => "Coupling",
+            Self::Boundaries => "Boundaries",
+            Self::NodeAccess => "Node access",
+            Self::Signals => "Signals",
+        }
+    }
+
+    /// The family page's file name under `docs/src/rules/`, without `.md`.
+    pub(crate) const fn slug(self) -> &'static str {
+        match self {
+            Self::Coupling => "coupling",
+            Self::Boundaries => "boundaries",
+            Self::NodeAccess => "node-access",
+            Self::Signals => "signals",
+        }
+    }
+
+    /// What the family's rules check, as one sentence for its docs section.
+    pub(crate) const fn summary(self) -> &'static str {
+        match self {
+            Self::Coupling => {
+                "How files depend on each other: cycles, files that many others use or that use many others, global state and deep inheritance."
+            }
+            Self::Boundaries => {
+                "Which files may use which: layers, ports and their adapters, protected files and private members."
+            }
+            Self::NodeAccess => {
+                "How a script reaches other nodes, and how much of the scene tree's shape it then depends on."
+            }
+            Self::Signals => "How scripts connect and emit signals.",
         }
     }
 }
@@ -535,6 +590,7 @@ mod tests {
     /// A stand-in for `fan-out`, which `strict` sets to `warn` (SPEC.md §7.5).
     const FAN_OUT: Meta = Meta {
         id: "fan-out",
+        summary: "",
         family: Family::Coupling,
         presets: &[(Preset::Strict, Level::Warn)],
         settings: &[],
@@ -794,6 +850,19 @@ mod tests {
         assert_eq!(ids.len(), unique, "duplicate rule IDs");
         let expected: Vec<String> = ids.iter().map(|id| id.replace('-', "_")).collect();
         assert_eq!(files, expected);
+    }
+
+    #[test]
+    fn every_summary_is_a_short_phrase_and_no_rule_id_is_a_family_page() {
+        for builtin in builtins() {
+            let Meta { id, summary, .. } = builtin.meta;
+            assert!(
+                !summary.is_empty() && summary.len() < 60 && !summary.ends_with('.'),
+                "{id}: summary {summary:?} must be under 60 characters with no full stop"
+            );
+            // A family page shares `docs/src/rules/` with the rule pages.
+            assert!(Family::ALL.iter().all(|family| family.slug() != id), "{id}");
+        }
     }
 
     /// How many violations of the rule `id` `check` reports on the fixture project `dir`.

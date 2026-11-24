@@ -57,6 +57,7 @@ declare_rule! {
     }
     meta: Meta {
         id: "fan-out",
+        summary: "A file that depends on more than `max` files",
         family: Family::Coupling,
         presets: &[(Preset::Strict, Level::Warn)],
         settings: &[

@@ -31,6 +31,7 @@ declare_rule! {
     pub(crate) struct ForeignNodeAccess {}
     meta: Meta {
         id: "foreign-node-access",
+        summary: "`get_node()` or `get_parent()` called on another node",
         family: Family::NodeAccess,
         presets: &[(Preset::Strict, Level::Warn)],
         settings: &[],
