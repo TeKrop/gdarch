@@ -12,6 +12,7 @@ mod dependency_cycle;
 mod fan_in;
 mod fan_out;
 mod folder_cycle;
+mod foreign_node_access;
 mod glob;
 mod layer_dependency;
 mod long_node_path;
@@ -241,6 +242,7 @@ pub(crate) fn builtins() -> Vec<Registered> {
     use fan_in::FanIn;
     use fan_out::FanOut;
     use folder_cycle::FolderCycle;
+    use foreign_node_access::ForeignNodeAccess;
     use layer_dependency::LayerDependency;
     use long_node_path::LongNodePath;
     use node_search::NodeSearch;
@@ -255,6 +257,7 @@ pub(crate) fn builtins() -> Vec<Registered> {
         registered::<FanIn>(),
         registered::<FanOut>(),
         registered::<FolderCycle>(),
+        registered::<ForeignNodeAccess>(),
         registered::<LayerDependency>(),
         registered::<LongNodePath>(),
         registered::<NodeSearch>(),
@@ -415,6 +418,13 @@ fn fan_violation(
 fn node_accesses(project: &Project) -> impl Iterator<Item = (&str, &NodeAccess)> {
     let scripts = project.node_accesses.iter();
     scripts.flat_map(|(file, accesses)| accesses.iter().map(move |access| (file.as_str(), access)))
+}
+
+/// Whether the receiver `receiver` is a `get_viewport()` call, on `self` or
+/// on another node, whatever spaces it has between its tokens.
+fn is_viewport(receiver: &str) -> bool {
+    let receiver: String = receiver.split_whitespace().collect();
+    receiver == "get_viewport()" || receiver.ends_with(".get_viewport()")
 }
 
 /// The violation of `rule` at the lookup `access` in `file`, with its baseline `key`.

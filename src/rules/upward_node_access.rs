@@ -1,6 +1,6 @@
 use super::{
     Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Setting, Source, Strength, declare_rule,
-    node_accesses, node_violation,
+    is_viewport, node_accesses, node_violation,
 };
 use crate::model::{Level, NodeAccess, NodeAccessKind, Project, Violation};
 
@@ -140,14 +140,8 @@ impl UpwardNodeAccess {
 /// Whether `access` is `get_parent()` on the node itself or on `get_viewport()`.
 fn is_own_parent(access: &NodeAccess) -> bool {
     let receiver = access.receiver.as_deref();
-    access.kind == NodeAccessKind::GetParent && receiver.is_none_or(is_self_or_viewport)
-}
-
-/// Whether the receiver `receiver` is `self` or a `get_viewport()` call,
-/// whatever spaces it has between its tokens.
-fn is_self_or_viewport(receiver: &str) -> bool {
-    let receiver: String = receiver.split_whitespace().collect();
-    receiver == "self" || receiver == "get_viewport()" || receiver.ends_with(".get_viewport()")
+    access.kind == NodeAccessKind::GetParent
+        && receiver.is_none_or(|r| r == "self" || is_viewport(r))
 }
 
 /// How many `..` segments the node path of `access` has.

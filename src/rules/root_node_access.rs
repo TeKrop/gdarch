@@ -171,6 +171,7 @@ mod tests {
             path: Some(path.to_string()),
             text: format!("get_node(\"{path}\")"),
             line: 1,
+            used_as: crate::model::ResultUse::Value,
         }
     }
 

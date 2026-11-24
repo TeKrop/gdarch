@@ -11,6 +11,7 @@
   - [fan-in](rules/fan-in.md)
   - [fan-out](rules/fan-out.md)
   - [folder-cycle](rules/folder-cycle.md)
+  - [foreign-node-access](rules/foreign-node-access.md)
   - [layer-dependency](rules/layer-dependency.md)
   - [long-node-path](rules/long-node-path.md)
   - [node-search](rules/node-search.md)

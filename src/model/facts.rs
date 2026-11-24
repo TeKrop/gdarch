@@ -184,6 +184,30 @@ pub(crate) struct NodeAccess {
     /// The whole lookup as written, receiver included, whitespace collapsed.
     pub(crate) text: String,
     pub(crate) line: usize,
+    #[serde(skip_serializing_if = "ResultUse::is_value")]
+    pub(crate) used_as: ResultUse,
+}
+
+/// What the script does with the node a lookup returns, read from the
+/// expression right around the lookup.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum ResultUse {
+    /// Anything below: stored, passed, cast, returned.
+    Value,
+    /// Only tested for null or compared: the condition of an `if`, `elif` or
+    /// `x if c else y`, or an operand of `not`, `and`, `or`, `==` or `!=`.
+    /// Parentheses around the lookup don't count.
+    Tested,
+    /// A method or property read on it, by name: `remove_child` in
+    /// `a.get_parent().remove_child(a)`.
+    Member(String),
+}
+
+impl ResultUse {
+    const fn is_value(&self) -> bool {
+        matches!(self, Self::Value)
+    }
 }
 
 /// How a script looks a node up.

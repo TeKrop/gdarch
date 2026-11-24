@@ -216,14 +216,20 @@ expression: facts
       "kind": "dollar",
       "path": "Gun/Muzzle",
       "text": "$Gun/Muzzle",
-      "line": 28
+      "line": 28,
+      "used_as": {
+        "member": "show"
+      }
     },
     {
       "kind": "get_node",
       "receiver": "owner",
       "path": "Hud",
       "text": "owner.get_node(\"Hud\")",
-      "line": 29
+      "line": 29,
+      "used_as": {
+        "member": "show"
+      }
     }
   ],
   "parse_error": null

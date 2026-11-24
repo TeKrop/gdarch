@@ -22,6 +22,7 @@
 | [`fan-in`](rules/fan-in.md) | warn |
 | [`fan-out`](rules/fan-out.md) | warn |
 | [`folder-cycle`](rules/folder-cycle.md) | error |
+| [`foreign-node-access`](rules/foreign-node-access.md) | warn |
 | [`layer-dependency`](rules/layer-dependency.md) | error |
 | [`long-node-path`](rules/long-node-path.md) | warn |
 | [`node-search`](rules/node-search.md) | warn |
