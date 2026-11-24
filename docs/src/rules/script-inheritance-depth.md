@@ -88,7 +88,7 @@ func enter_next_phase() -> void:
 
 ## Why
 
-GDScript puts no limit on how long an `extends` chain gets. Each class in it adds members that the classes below inherit and may override, so reading one class means reading every file above it. Godot builds behavior from nodes instead: a scene adds a child node for each job. The .NET rule CA1501 flags a type five or more levels deep. Engine classes such as `CharacterBody2D` are part of every chain, so gdarch counts project classes only, and its default of 3 is its own choice.
+GDScript puts no limit on how long an `extends` chain gets. Each class in it adds members that the classes below inherit and may override, so reading one class means reading every file above it. Chidamber and Kemerer's depth of inheritance measures how many ancestors can affect a class, and the Gang of Four's advice is to favor composition over inheritance. Godot builds behavior that way: a scene adds a child node for each job. The .NET rule CA1501 flags a type five or more levels deep. Engine classes such as `CharacterBody2D` are part of every chain, so gdarch counts project classes only, and its default of 3 is its own choice.
 
 ## Settings
 
@@ -119,6 +119,14 @@ With no config, the rule's level is `off`.
 A threshold entry with key `depth`, prefixed with the inner class and a `.` for an inner class, as in `Boss.depth`. It stores the measured depth, and the class passes while its depth stays at or below it.
 
 ## Sources
+
+- Verified: [Shyam Chidamber and Chris F. Kemerer, Towards a Metrics Suite for Object Oriented Design](https://archive.org/stream/towardsmetricssu00chid/towardsmetricssu00chid_djvu.txt). The 1991 MIT working paper before the 1994 IEEE paper. It defines the depth and gives no number. Its depth counts ancestors, so it is one less than gdarch's.
+
+  > DIT is a measure of how many ancestor classes can potentially affect this class.
+
+- Loose: [Bill Venners, Design Principles from Design Patterns: A Conversation with Erich Gamma](https://www.artima.com/articles/design-principles-from-design-patterns). The Gang of Four principle, as Gamma discusses it ten years on. No number.
+
+  > Favor object composition over class inheritance.
 
 - Loose: [GDQuest, Composition](https://www.gdquest.com/library/glossary/composition/). Backs composition, not a depth. No number.
 

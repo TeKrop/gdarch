@@ -10,6 +10,14 @@ Every published reference a built-in rule rests on, with the rules that cite it.
 
 Verified. Cited by [`port-only-use`](rules/port-only-use.md).
 
+## Bill Venners, Design Principles from Design Patterns: A Conversation with Erich Gamma
+
+<https://www.artima.com/articles/design-principles-from-design-patterns>
+
+> Favor object composition over class inheritance.
+
+Loose. Cited by [`script-inheritance-depth`](rules/script-inheritance-depth.md).
+
 ## GDQuest, Composition
 
 <https://www.gdquest.com/library/glossary/composition/>
@@ -185,6 +193,14 @@ Loose. Cited by [`layer-dependency`](rules/layer-dependency.md).
 > One lesson we learned is that global variables are bad for a variety of reasons:
 
 Verified. Cited by [`static-var`](rules/static-var.md).
+
+## Shyam Chidamber and Chris F. Kemerer, Towards a Metrics Suite for Object Oriented Design
+
+<https://archive.org/stream/towardsmetricssu00chid/towardsmetricssu00chid_djvu.txt>
+
+> DIT is a measure of how many ancestor classes can potentially affect this class.
+
+Verified. Cited by [`script-inheritance-depth`](rules/script-inheritance-depth.md).
 
 ## abmarnie, Game Project Architecture and Organization Advice for Godot 4.0+
 
