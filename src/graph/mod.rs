@@ -69,11 +69,11 @@ pub(crate) fn build(
 /// The list that `pick` takes from each script's facts, by script path.
 fn by_script<T: Clone>(
     scripts: &[ScriptFacts],
-    pick: fn(&ScriptFacts) -> &Vec<T>,
+    pick: fn(&ScriptFacts) -> &[T],
 ) -> BTreeMap<String, Vec<T>> {
     let scripts = scripts.iter();
     scripts
-        .map(|script| (script.path.clone(), pick(script).clone()))
+        .map(|script| (script.path.clone(), pick(script).to_vec()))
         .collect()
 }
 

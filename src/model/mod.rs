@@ -11,7 +11,7 @@ pub(crate) use facts::{
     Autoload, Connection, Declaration, DeclarationKind, ExtResource, FileKind, Mechanism,
     NodeAccess, NodeAccessKind, NodePathValue, ParseError, PrivateAccess, ProjectSettings,
     Reference, ResultUse, SceneFacts, SceneNode, ScriptFacts, ScriptValue, SignalByName,
-    SourceFile, SubResource, Target, UidFile,
+    SignalMethod, SourceFile, SubResource, Target, UidFile,
 };
 pub use violation::Summary;
 pub(crate) use violation::{Level, MemberKind, Related, Violation, is_inside};

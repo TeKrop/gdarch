@@ -273,9 +273,37 @@ pub(crate) struct PrivateAccess {
 pub(crate) struct SignalByName {
     /// The signal name the literal holds.
     pub(crate) signal: String,
-    /// The called method, `connect` or `emit_signal`.
-    pub(crate) method: String,
+    pub(crate) method: SignalMethod,
     pub(crate) line: usize,
+}
+
+/// The method a [`SignalByName`] call names its signal to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum SignalMethod {
+    Connect,
+    EmitSignal,
+}
+
+impl SignalMethod {
+    /// The method called `name`, if it takes a signal name first.
+    pub(crate) fn of(name: &str) -> Option<Self> {
+        match name {
+            "connect" => Some(Self::Connect),
+            "emit_signal" => Some(Self::EmitSignal),
+            _ => None,
+        }
+    }
+}
+
+impl std::fmt::Display for SignalMethod {
+    /// The method's name as a script writes it.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Connect => "connect",
+            Self::EmitSignal => "emit_signal",
+        })
+    }
 }
 
 /// What one `.tscn` or `.tres` file holds, unresolved.
