@@ -55,6 +55,8 @@ pub(crate) struct Project {
     pub(crate) autoloads: Vec<Autoload>,
     /// What the rules read of each script, by script path.
     pub(crate) scripts: BTreeMap<String, Script>,
+    /// Every scene whose root node instances another file, sorted by path.
+    pub(crate) inherited_scenes: Vec<InheritedScene>,
     /// One per `class_name` or uid that an earlier file in path order
     /// already declares.
     pub(crate) warnings: Vec<Warning>,
@@ -69,6 +71,27 @@ pub(crate) struct Script {
     pub(crate) private_accesses: Vec<PrivateAccess>,
     /// Signals named by a string.
     pub(crate) signals_by_name: Vec<SignalByName>,
+    /// How many project classes deep each class is, the file's class first.
+    pub(crate) depths: Vec<ClassDepth>,
+}
+
+/// How many project classes deep one class of a script is, itself included.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ClassDepth {
+    /// The inner class as `Outer.Inner`, or `None` for the file's class.
+    pub(crate) class: Option<String>,
+    pub(crate) depth: usize,
+}
+
+/// A scene whose root node instances another scene or an imported file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct InheritedScene {
+    pub(crate) path: String,
+    /// The root node's line.
+    pub(crate) line: usize,
+    /// How many `instance=` steps its root takes down to a base that
+    /// instances nothing, an imported file or a file gdarch can't follow.
+    pub(crate) depth: usize,
 }
 
 impl From<&ScriptFacts> for Script {
@@ -78,6 +101,7 @@ impl From<&ScriptFacts> for Script {
             node_accesses: facts.node_accesses.clone(),
             private_accesses: facts.private_accesses.clone(),
             signals_by_name: facts.signals_by_name.clone(),
+            depths: Vec::new(),
         }
     }
 }

@@ -20,6 +20,8 @@
   - [protected-use](rules/protected-use.md)
   - [public-interface](rules/public-interface.md)
   - [root-node-access](rules/root-node-access.md)
+  - [scene-inheritance-depth](rules/scene-inheritance-depth.md)
+  - [script-inheritance-depth](rules/script-inheritance-depth.md)
   - [signal-by-name](rules/signal-by-name.md)
   - [static-var](rules/static-var.md)
   - [upward-node-access](rules/upward-node-access.md)

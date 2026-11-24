@@ -4,6 +4,7 @@ mod tangles;
 
 use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
+use std::iter;
 use std::path::PathBuf;
 
 use resolver::{Resolution, Resolver, declared};
@@ -11,8 +12,9 @@ pub(crate) use tangles::strongly_connected;
 use tangles::tangles;
 
 use crate::model::{
-    Confidence, DeclarationKind, Dependency, FileKind, Mechanism, Project, ProjectSettings,
-    SceneFacts, Script, ScriptFacts, ScriptValue, UidFile, Unresolved, Warning,
+    ClassDepth, Confidence, Declaration, DeclarationKind, Dependency, ExtResource, FileKind,
+    InheritedScene, Mechanism, Project, ProjectSettings, SceneFacts, Script, ScriptFacts,
+    ScriptValue, UidFile, Unresolved, Warning,
 };
 
 /// The analyzed project from every project file, the facts of its scripts,
@@ -52,16 +54,19 @@ pub(crate) fn build(
     dependencies.sort();
     unresolved.sort();
     let tangles = tangles(&files, &dependencies);
+    let analyzed = scripts
+        .iter()
+        .map(|script| (script.path.clone(), analyzed_script(script, &resolver)))
+        .collect();
+    let inherited_scenes = inherited_scenes(scenes, &resolver);
     Project {
         files,
         dependencies,
         tangles,
         unresolved,
         autoloads: settings.autoloads.clone(),
-        scripts: scripts
-            .iter()
-            .map(|script| (script.path.clone(), Script::from(script)))
-            .collect(),
+        scripts: analyzed,
+        inherited_scenes,
         warnings,
     }
 }
@@ -204,6 +209,78 @@ fn autoload_paths(settings: &ProjectSettings) -> BTreeMap<&str, &str> {
         .filter(|autoload| autoload.singleton)
         .map(|autoload| (autoload.name.as_str(), autoload.path.as_str()))
         .collect()
+}
+
+/// What the rules read of `script`, with the depth of each of its classes.
+fn analyzed_script(script: &ScriptFacts, resolver: &Resolver<'_>) -> Script {
+    let inner = script
+        .declarations
+        .iter()
+        .filter(|d| d.kind == DeclarationKind::Class);
+    let inner = inner.map(|declaration| Some(class_path(declaration)));
+    let depths = iter::once(None).chain(inner).map(|class| ClassDepth {
+        depth: resolver.depth(&script.path, class.as_deref()),
+        class,
+    });
+    Script {
+        depths: depths.collect(),
+        ..Script::from(script)
+    }
+}
+
+/// The inner class `declaration` declares, as `Outer.Inner`.
+fn class_path(declaration: &Declaration) -> String {
+    match &declaration.class {
+        Some(outer) => format!("{outer}.{}", declaration.name),
+        None => declaration.name.clone(),
+    }
+}
+
+/// Every scene whose root node instances another file, with its depth.
+fn inherited_scenes(scenes: &[SceneFacts], resolver: &Resolver<'_>) -> Vec<InheritedScene> {
+    let by_path: BTreeMap<&str, &SceneFacts> = scenes
+        .iter()
+        .map(|scene| (scene.path.as_str(), scene))
+        .collect();
+    let inherited = scenes.iter().filter(|scene| base(scene).is_some());
+    let mut found: Vec<InheritedScene> = inherited
+        .map(|scene| InheritedScene {
+            path: scene.path.clone(),
+            line: scene.nodes.first().map_or(1, |root| root.line),
+            depth: scene_depth(scene, &by_path, resolver),
+        })
+        .collect();
+    found.sort_by(|a, b| a.path.cmp(&b.path));
+    found
+}
+
+/// The `ext_resource` that `scene`'s root node instances, if any.
+fn base(scene: &SceneFacts) -> Option<&ExtResource> {
+    let id = scene.nodes.first()?.instance.as_ref()?;
+    scene.ext_resource(id)
+}
+
+/// How many `instance=` steps `scene`'s root takes: one per base, down to a
+/// base that is no project scene, such as an imported `.glb`, or that
+/// instances nothing.
+fn scene_depth(
+    scene: &SceneFacts,
+    scenes: &BTreeMap<&str, &SceneFacts>,
+    resolver: &Resolver<'_>,
+) -> usize {
+    let mut current = Some(scene);
+    let mut depth = 0;
+    // More steps than scenes means the chain loops, which Godot rejects.
+    for _ in 0..=scenes.len() {
+        let Some(entry) = current.and_then(base) else {
+            break;
+        };
+        depth += 1;
+        let scene = current.map_or("", |scene| scene.path.as_str());
+        let target = resolver.resolve_resource(scene, entry.uid.as_deref(), &entry.path);
+        current = target.and_then(|path| scenes.get(path.as_str()).copied());
+    }
+    depth
 }
 
 /// Each scene whose root node runs a project script, to that script.

@@ -32,6 +32,8 @@
 | [`protected-use`](rules/protected-use.md) | error |
 | [`public-interface`](rules/public-interface.md) | warn |
 | [`root-node-access`](rules/root-node-access.md) | error |
+| [`scene-inheritance-depth`](rules/scene-inheritance-depth.md) | warn |
+| [`script-inheritance-depth`](rules/script-inheritance-depth.md) | warn |
 | [`signal-by-name`](rules/signal-by-name.md) | error |
 | [`static-var`](rules/static-var.md) | warn |
 | [`upward-node-access`](rules/upward-node-access.md) | error |

@@ -24,6 +24,8 @@ mod private_member_access;
 mod protected_use;
 mod public_interface;
 mod root_node_access;
+mod scene_inheritance_depth;
+mod script_inheritance_depth;
 mod signal_by_name;
 mod static_var;
 mod upward_node_access;
@@ -259,6 +261,8 @@ pub(crate) fn builtins() -> Vec<Registered> {
     use protected_use::ProtectedUse;
     use public_interface::PublicInterface;
     use root_node_access::RootNodeAccess;
+    use scene_inheritance_depth::SceneInheritanceDepth;
+    use script_inheritance_depth::ScriptInheritanceDepth;
     use signal_by_name::SignalByName;
     use static_var::StaticVar;
     use upward_node_access::UpwardNodeAccess;
@@ -278,6 +282,8 @@ pub(crate) fn builtins() -> Vec<Registered> {
         registered::<ProtectedUse>(),
         registered::<PublicInterface>(),
         registered::<RootNodeAccess>(),
+        registered::<SceneInheritanceDepth>(),
+        registered::<ScriptInheritanceDepth>(),
         registered::<SignalByName>(),
         registered::<StaticVar>(),
         registered::<UpwardNodeAccess>(),

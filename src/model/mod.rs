@@ -5,7 +5,9 @@ mod error;
 mod facts;
 mod violation;
 
-pub(crate) use analysis::{Confidence, Dependency, Project, Script, Unresolved, is_external};
+pub(crate) use analysis::{
+    ClassDepth, Confidence, Dependency, InheritedScene, Project, Script, Unresolved, is_external,
+};
 pub use error::{Error, PathProblem, Position, Warning};
 pub(crate) use facts::{
     Autoload, Connection, Declaration, DeclarationKind, ExtResource, FileKind, Mechanism,

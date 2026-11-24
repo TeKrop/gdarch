@@ -10,6 +10,14 @@ Every published reference a built-in rule rests on, with the rules that cite it.
 
 Verified. Cited by [`port-only-use`](rules/port-only-use.md).
 
+## GDQuest, Composition
+
+<https://www.gdquest.com/library/glossary/composition/>
+
+> Godot is built on composition and promotes it.
+
+Loose. Cited by [`script-inheritance-depth`](rules/script-inheritance-depth.md).
+
 ## GDQuest, Dependency injection
 
 <https://www.gdquest.com/library/glossary/dependency_injection/>
@@ -98,6 +106,14 @@ Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md).
 
 Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md).
 
+## Godot docs, Import configuration
+
+<https://docs.godotengine.org/en/4.7/tutorials/assets_pipeline/importing_3d_scenes/import_configuration.html>
+
+> However, it is possible to make local modifications by using *scene inheritance*.
+
+Loose. Cited by [`scene-inheritance-depth`](rules/scene-inheritance-depth.md).
+
 ## Karl Lieberherr, Law of Demeter: General Formulation
 
 <https://www2.ccs.neu.edu/research/demeter/demeter-method/LawOfDemeter/general-formulation.html>
@@ -129,6 +145,14 @@ Loose. Cited by [`port-only-use`](rules/port-only-use.md).
 > The names I'm using for them are Constructor Injection, Setter Injection, and Interface Injection.
 
 Verified. Cited by [`port-only-use`](rules/port-only-use.md).
+
+## Microsoft, CA1501: Avoid excessive inheritance
+
+<https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/quality-rules/ca1501>
+
+> Deeply nested type hierarchies can be difficult to follow, understand, and maintain.
+
+Loose. Cited by [`script-inheritance-depth`](rules/script-inheritance-depth.md).
 
 ## Robert C. Martin, Granularity, the Acyclic Dependencies Principle
 
@@ -168,7 +192,7 @@ Verified. Cited by [`static-var`](rules/static-var.md).
 
 > Use the new scene unique nodes feature to get nodes in a non-fragile way. Using `@export` is fine too.
 
-Loose. Cited by [`foreign-node-access`](rules/foreign-node-access.md), [`long-node-path`](rules/long-node-path.md), [`private-member-access`](rules/private-member-access.md), [`root-node-access`](rules/root-node-access.md), [`upward-node-access`](rules/upward-node-access.md).
+Loose. Cited by [`foreign-node-access`](rules/foreign-node-access.md), [`long-node-path`](rules/long-node-path.md), [`private-member-access`](rules/private-member-access.md), [`root-node-access`](rules/root-node-access.md), [`scene-inheritance-depth`](rules/scene-inheritance-depth.md), [`upward-node-access`](rules/upward-node-access.md).
 
 ## gdtoolkit, Linter
 
