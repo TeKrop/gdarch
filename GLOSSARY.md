@@ -70,7 +70,7 @@ _Avoid_: cycle, cluster, strongly connected component
 The link from the project file that declares a signal to the project file that handles it. It is not a dependency.
 
 **Node access**
-One `$`, `get_node()` or `%Name` lookup in a script.
+One node lookup in a script: `$Path`, `%Name`, `get_node()`, `get_node_or_null()`, `has_node()`, `get_parent()`, `find_child()`, `find_children()` or `get_tree().root`, with the expression it is called on and the path as written.
 
 **Layer**
 A named group of project files, declared by the user as one entry in an ordered stack. Its files may depend on files in the layers below it, never on a layer above it. In an ordinary layer they may also depend on each other. An independent layer splits into layer items, which must not depend on each other. A file in no layer is unrestricted.

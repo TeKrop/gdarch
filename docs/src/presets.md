@@ -11,6 +11,8 @@
 | [`layer-dependency`](rules/layer-dependency.md) | error |
 | [`port-only-use`](rules/port-only-use.md) | error |
 | [`protected-use`](rules/protected-use.md) | error |
+| [`root-node-access`](rules/root-node-access.md) | error |
+| [`upward-node-access`](rules/upward-node-access.md) | error |
 
 ## `strict`
 
@@ -21,5 +23,9 @@
 | [`fan-out`](rules/fan-out.md) | warn |
 | [`folder-cycle`](rules/folder-cycle.md) | error |
 | [`layer-dependency`](rules/layer-dependency.md) | error |
+| [`long-node-path`](rules/long-node-path.md) | warn |
+| [`node-search`](rules/node-search.md) | warn |
 | [`port-only-use`](rules/port-only-use.md) | error |
 | [`protected-use`](rules/protected-use.md) | error |
+| [`root-node-access`](rules/root-node-access.md) | error |
+| [`upward-node-access`](rules/upward-node-access.md) | error |

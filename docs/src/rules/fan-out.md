@@ -113,6 +113,15 @@ Godot puts no limit on how many scripts, scenes and resources a file uses, but i
 | `max` | `10` | The most distinct project files a file may depend on. |
 | `exempt` | `[]` | Project-relative globs of targets that don't count, in the gitignore syntax of the top-level `exclude`. A directory stands for every file below it, and a glob with no `/` matches at any depth. |
 
+In `gdarch.toml`, with each setting at its default:
+
+```toml
+[rules.fan-out]
+level = "warn"
+max = 10
+exempt = []
+```
+
 ## Presets
 
 Family: coupling. Added in gdarch 0.1.0.

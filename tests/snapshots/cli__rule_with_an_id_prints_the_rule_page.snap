@@ -91,6 +91,9 @@ Settings
 
 None besides level.
 
+    [rules]
+    dependency-cycle = "error"
+
 Presets
 
 Family: coupling. Added in gdarch 0.1.0.

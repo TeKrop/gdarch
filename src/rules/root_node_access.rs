@@ -1,0 +1,225 @@
+use std::collections::BTreeSet;
+
+use super::{
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Source, Strength, declare_rule,
+    node_violation,
+};
+use crate::model::{Level, NodeAccess, NodeAccessKind, Project, Violation};
+
+declare_rule! {
+    /// Flags `get_tree().root` and `get_tree().get_root()`, and a node path
+    /// that starts at `/root`. A lookup called on the root, as in
+    /// `get_tree().root.get_node("Main")`, is one violation. A path to an
+    /// autoload, `/root/<Name>` or `get_tree().root.get_node("<Name>")` with
+    /// nothing after the name, passes, because Godot adds each autoload as a
+    /// child of the root.
+    ///
+    /// ```gdscript
+    /// get_tree().root.get_node("Main/Hud")  # flagged
+    /// get_tree().get_root()                 # flagged
+    /// get_node("/root/Main/Hud")            # flagged
+    /// get_node("/root/Events")              # passes, an autoload
+    /// get_tree().root.get_node("Events")    # passes, an autoload
+    /// ```
+    pub(crate) struct RootNodeAccess {}
+    meta: Meta {
+        id: "root-node-access",
+        family: Family::NodeAccess,
+        presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],
+        settings: &[],
+        baseline: "One entry per lookup, keyed by the call as written with whitespace collapsed.",
+        why: "Godot lets any script start a lookup at the root of the scene tree. The \
+              path then names every node between the root and the target, so a change \
+              anywhere in the main scene breaks it, and only when the line runs. \
+              KidsCanCode shows such a lookup and says these references break easily. \
+              An autoload is the one node whose place under the root is fixed, so \
+              `/root/<Name>` passes.",
+        diagram: None,
+        examples: &[],
+        fix: Fix {
+            prose: "Emit a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) \
+                     and let the scene that holds both nodes connect it.\n\n\
+                     Below, `player.gd` finds the HUD from the root. After the fix, the \
+                     player emits `health_changed`, and `main.gd` connects it to the HUD.",
+            before: &[
+                FixtureFile {
+                    path: "player.gd",
+                    text: include_str!("../../tests/fixtures/root-node-access-fix/before/player.gd"),
+                },
+            ],
+            after: &[
+                FixtureFile {
+                    path: "player.gd",
+                    text: include_str!("../../tests/fixtures/root-node-access-fix/after/player.gd"),
+                },
+                FixtureFile {
+                    path: "main.gd",
+                    text: include_str!("../../tests/fixtures/root-node-access-fix/after/main.gd"),
+                },
+            ],
+        },
+        since: "0.1.0",
+        sources: &[
+            Source {
+                title: "KidsCanCode, Node communication (the right way)",
+                url: "https://kidscancode.org/godot_recipes/4.x/basics/node_communication/index.html",
+                quote: "If you do this, you'll soon find that node references like this break easily.",
+                strength: Strength::Loose,
+                note: Some("The sentence follows an example that calls `get_tree().get_root().get_node()`."),
+            },
+            Source {
+                title: "abmarnie, Game Project Architecture and Organization Advice for Godot 4.0+",
+                url: "https://github.com/abmarnie/godot-architecture-organization-advice",
+                quote: "The controller script attached to the root node should only directly reference their children (or descendants); otherwise dependencies need to be externally injected",
+                strength: Strength::Loose,
+                note: Some("About a scene's own root, not the root of the tree."),
+            },
+            Source {
+                title: "Godot 4.7 docs, Singletons (Autoload)",
+                url: "https://docs.godotengine.org/en/4.7/tutorials/scripting/singletons_autoload.html",
+                quote: "Note that autoload objects (scripts and/or scenes) are accessed just like any other node in the scene tree.",
+                strength: Strength::Loose,
+                note: Some("Its C# sample reaches an autoload at `/root/Global`, hence the exemption."),
+            },
+        ],
+    }
+}
+
+impl Rule for RootNodeAccess {
+    fn id(&self) -> &str {
+        Self::META.id
+    }
+
+    fn check(&self, project: &Project, out: &mut Vec<Violation>) {
+        for (file, accesses) in &project.node_accesses {
+            check_script(project, file, accesses, out);
+        }
+    }
+}
+
+/// The violations among `accesses`, the lookups of the script `file`.
+fn check_script(project: &Project, file: &str, accesses: &[NodeAccess], out: &mut Vec<Violation>) {
+    let tree_roots = accesses
+        .iter()
+        .filter(|a| a.kind == NodeAccessKind::TreeRoot);
+    let tree_roots: BTreeSet<At<'_>> = tree_roots.map(|a| (a.line, a.text.as_str())).collect();
+    let receivers = accesses
+        .iter()
+        .filter_map(|a| Some((a.line, a.receiver.as_deref()?)));
+    let receivers: BTreeSet<At<'_>> = receivers.collect();
+    for access in accesses {
+        let message = message(project, access, &tree_roots, &receivers);
+        out.extend(
+            message.map(|m| node_violation(RootNodeAccess::META.id, file, access, m, &access.text)),
+        );
+    }
+}
+
+/// An expression of a script by its line and its text as written, which
+/// tells which lookup another one is called on.
+type At<'p> = (usize, &'p str);
+
+/// Why `access` reaches the root of the scene tree, or `None` when it
+/// doesn't or when it names an autoload of `project`. `tree_roots` holds the
+/// script's `get_tree().root` expressions and `receivers` what its lookups
+/// are called on.
+fn message(
+    project: &Project,
+    access: &NodeAccess,
+    tree_roots: &BTreeSet<At<'_>>,
+    receivers: &BTreeSet<At<'_>>,
+) -> Option<String> {
+    if access.kind == NodeAccessKind::TreeRoot {
+        // A lookup called on the root reports it once, keyed by the whole call.
+        let looked_up = receivers.contains(&(access.line, access.text.as_str()));
+        return (!looked_up)
+            .then(|| format!("`{}` reaches the root of the scene tree", access.text));
+    }
+    let receiver = access.receiver.as_deref();
+    let on_root = receiver.is_some_and(|r| tree_roots.contains(&(access.line, r)));
+    let path = access.path.as_deref();
+    // A path that isn't a literal names no autoload, so the empty name flags it.
+    let child = if on_root && !path.is_some_and(|path| path.starts_with('/')) {
+        path.unwrap_or_default()
+    } else {
+        under_root(path?)?
+    };
+    let is_autoload = project.autoloads.iter().any(|a| a.name == child);
+    (!is_autoload).then(|| format!("`{}` looks a node up from the root", access.text))
+}
+
+/// What the absolute node path `path` names under the root: `Main/Hud`
+/// for `/root/Main/Hud`, an empty string for `/root` itself, and `None` for
+/// a path that doesn't start at the root.
+fn under_root(path: &str) -> Option<&str> {
+    let rest = path.strip_prefix("/root")?;
+    match rest.strip_prefix('/') {
+        Some(rest) => Some(rest),
+        None => rest.is_empty().then_some(""),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::Autoload;
+
+    fn lookup(path: &str) -> NodeAccess {
+        NodeAccess {
+            kind: NodeAccessKind::GetNode,
+            receiver: None,
+            path: Some(path.to_string()),
+            text: format!("get_node(\"{path}\")"),
+            line: 1,
+        }
+    }
+
+    fn project(accesses: Vec<NodeAccess>) -> Project {
+        Project {
+            autoloads: vec![Autoload {
+                name: "Events".to_string(),
+                path: "res://events.gd".to_string(),
+                singleton: true,
+                line: 1,
+            }],
+            node_accesses: [("a.gd".to_string(), accesses)].into(),
+            ..Project::default()
+        }
+    }
+
+    fn keys(project: &Project) -> Vec<String> {
+        let mut out = Vec::new();
+        RootNodeAccess {}.check(project, &mut out);
+        out.into_iter().map(|v| v.key[0].1.clone()).collect()
+    }
+
+    #[test]
+    fn a_lookup_on_the_tree_root_is_one_violation_and_may_name_an_autoload() {
+        let source = "func f():\n\tget_tree().root.get_node(\"Main\")\n\tget_tree().root.get_node(\"Events\")\n\tget_tree().root.add_child(self)\n";
+        let facts = crate::script::extract("a.gd", source.as_bytes());
+        assert_eq!(
+            keys(&project(facts.node_accesses)),
+            [r#"get_tree().root.get_node("Main")"#, "get_tree().root"]
+        );
+    }
+
+    #[test]
+    fn an_autoload_path_passes_and_anything_deeper_or_unknown_is_flagged() {
+        let paths = [
+            "/root/Events",
+            "/root/Events/Bus",
+            "/root/Main",
+            "/root",
+            "/rooted",
+            "A",
+        ];
+        assert_eq!(
+            keys(&project(paths.map(lookup).to_vec())),
+            [
+                r#"get_node("/root/Events/Bus")"#,
+                r#"get_node("/root/Main")"#,
+                r#"get_node("/root")"#,
+            ]
+        );
+    }
+}

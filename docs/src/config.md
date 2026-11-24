@@ -75,7 +75,7 @@ dependency-cycle = "warn"
 level = "warn"
 ```
 
-Built-in rule IDs: [`allowed-autoloads`](rules/allowed-autoloads.md), [`dependency-cycle`](rules/dependency-cycle.md), [`fan-in`](rules/fan-in.md), [`fan-out`](rules/fan-out.md), [`folder-cycle`](rules/folder-cycle.md), [`layer-dependency`](rules/layer-dependency.md), [`port-only-use`](rules/port-only-use.md), [`protected-use`](rules/protected-use.md).
+Built-in rule IDs: [`allowed-autoloads`](rules/allowed-autoloads.md), [`dependency-cycle`](rules/dependency-cycle.md), [`fan-in`](rules/fan-in.md), [`fan-out`](rules/fan-out.md), [`folder-cycle`](rules/folder-cycle.md), [`layer-dependency`](rules/layer-dependency.md), [`long-node-path`](rules/long-node-path.md), [`node-search`](rules/node-search.md), [`port-only-use`](rules/port-only-use.md), [`protected-use`](rules/protected-use.md), [`root-node-access`](rules/root-node-access.md), [`upward-node-access`](rules/upward-node-access.md).
 
 ## Types
 

@@ -25,6 +25,8 @@ func _ready() -> void:
 	print(Health, State.IDLE)
 	var path := "res://weapons/bullet.gd"
 	load(path)
+	$Gun/Muzzle.show()
+	owner.get_node("Hud").show()
 
 
 class Inner extends "res://weapons/bullet.gd":

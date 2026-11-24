@@ -172,6 +172,46 @@
             }
           ]
         },
+        "long-node-path": {
+          "description": "Flags a node path with more than `max` segments, in `$`, `%`, `get_node()`, `get_node_or_null()` and `has_node()`. Every segment counts, `..` and a `%` name included, so with the default `max = 2`, `$A/B` passes and `$A/B/C` and `%A/B/C` are flagged.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                },
+                "max": {
+                  "type": "integer",
+                  "format": "uint",
+                  "default": 2,
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "node-search": {
+          "description": "Flags `find_child()` and `find_children()`, on any node. A search finds whatever node below matches a name or type, so the script depends on nodes it never names, and it walks the subtree on each call.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "port-only-use": {
           "description": "Flags code that names an adapter of a declared port, outside the adapter's own file and the `wiring` scripts. A port is a script that says what the game needs, such as saving and loading a score. An adapter is a script that `extends` the port, directly or through another adapter, and does the work with one technology. Code that names the port keeps working when the adapter changes, and code that names the adapter doesn't.",
           "anyOf": [
@@ -221,6 +261,46 @@
                   "items": {
                     "$ref": "#/$defs/Protected"
                   }
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "root-node-access": {
+          "description": "Flags `get_tree().root` and `get_tree().get_root()`, and a node path that starts at `/root`. A lookup called on the root, as in `get_tree().root.get_node(\"Main\")`, is one violation. A path to an autoload, `/root/<Name>` or `get_tree().root.get_node(\"<Name>\")` with nothing after the name, passes, because Godot adds each autoload as a child of the root.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "upward-node-access": {
+          "description": "Flags a script that reaches up the scene tree: a `get_parent()` call on the node itself or on `get_viewport()`, and a node path that climbs more than `max` levels with `..`. A sibling path such as `$\"../Hud\"` climbs one level, so siblings count too.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                },
+                "max": {
+                  "type": "integer",
+                  "format": "uint",
+                  "default": 0,
+                  "minimum": 0
                 }
               },
               "additionalProperties": false

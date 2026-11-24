@@ -1,0 +1,71 @@
+//! The glob type of rule settings that list project folders and files.
+use ignore::gitignore::{Gitignore, GitignoreBuilder};
+use serde::{Deserialize, Deserializer};
+
+use crate::config::res_path_error;
+use crate::model::Project;
+
+/// One glob of a rule setting, in the gitignore syntax of the top-level
+/// `exclude` but always anchored at the project root, as written and as a
+/// matcher. `ui` matches the root's `ui` folder, never `app/ui`.
+#[derive(Debug)]
+pub(crate) struct Glob {
+    /// The glob as the config writes it.
+    pub(crate) text: String,
+    matcher: Gitignore,
+}
+
+impl<'de> Deserialize<'de> for Glob {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        if let Some(message) = res_path_error(&text) {
+            return Err(serde::de::Error::custom(message));
+        }
+        let mut builder = GitignoreBuilder::new("");
+        builder
+            .add_line(None, &anchored(&text))
+            .map_err(serde::de::Error::custom)?;
+        let matcher = builder.build().map_err(serde::de::Error::custom)?;
+        Ok(Self { text, matcher })
+    }
+}
+
+/// `glob` anchored at the project root. Gitignore anchors a pattern with a
+/// `/` before its last character already, and lets any other match at any depth.
+fn anchored(glob: &str) -> String {
+    if glob.starts_with('/') || glob.trim_end_matches('/').contains('/') {
+        glob.to_string()
+    } else {
+        format!("/{glob}")
+    }
+}
+
+impl Glob {
+    /// The deepest of the project file `file` and its folders that the glob
+    /// matches: `app/ui` for `app/ui/hud.gd` and the glob `app/ui`.
+    pub(crate) fn matched_prefix<'p>(&self, file: &'p str) -> Option<&'p str> {
+        let folders = file.rmatch_indices('/').map(|(slash, _)| &file[..slash]);
+        let mut prefixes =
+            std::iter::once((file, false)).chain(folders.map(|folder| (folder, true)));
+        prefixes
+            .find(|&(prefix, is_dir)| self.matcher.matched(prefix, is_dir).is_ignore())
+            .map(|(prefix, _)| prefix)
+    }
+
+    /// Whether the glob matches the project file `file` or a folder holding it.
+    pub(crate) fn matches(&self, file: &str) -> bool {
+        self.matched_prefix(file).is_some()
+    }
+
+    /// The files of `project` the glob matches, in project order.
+    pub(crate) fn files<'p>(&self, project: &'p Project) -> impl Iterator<Item = &'p str> {
+        let files = project.files.iter().map(String::as_str);
+        files.filter(|file| self.matches(file))
+    }
+
+    /// Whether the glob matches no file of `project`, a config error in
+    /// every rule setting that lists globs.
+    pub(crate) fn matches_no_file(&self, project: &Project) -> bool {
+        self.files(project).next().is_none()
+    }
+}

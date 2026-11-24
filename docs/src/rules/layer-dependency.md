@@ -205,6 +205,15 @@ Godot puts no boundary between folders: any script can name any `class_name` or 
 |---|---|---|
 | `layers` | `[]` | The layers from top to bottom, each a `[[rules.layer-dependency.layers]]` table with the fields below. A path that matches no project file, two layers matching a file at the same depth, and an independent layer with fewer than two items are config errors. |
 
+In `gdarch.toml`, with each setting at its default:
+
+```toml
+[rules.layer-dependency]
+level = "error"
+```
+
+[Examples](#examples) shows `layers` tables.
+
 ### Fields of a `layers` entry
 
 | Field | Default | Meaning |

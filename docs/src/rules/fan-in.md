@@ -111,6 +111,14 @@ Godot puts no limit on how many files use one script or scene. Martin counts a p
 |---|---|---|
 | `max` | `8` | The most distinct project files that may depend on a file. |
 
+In `gdarch.toml`, with each setting at its default:
+
+```toml
+[rules.fan-in]
+level = "warn"
+max = 8
+```
+
 ## Presets
 
 Family: coupling. Added in gdarch 0.1.0.

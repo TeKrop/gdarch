@@ -186,6 +186,15 @@ Godot lets any script name any `class_name`, so nothing stops game code from rea
 | `ports` | `[]` | Project-relative globs of the port scripts, such as `"storage/storage.gd"` or `"ports/*.gd"`, anchored at the project root. A glob that matches no project file, or matches a file that isn't a `.gd` script, is a config error. A port that no script extends gives a config warning. |
 | `wiring` | `[]` | Project-relative globs of the scripts that may name adapters, such as `"main.gd"`, anchored at the project root. A glob that matches no project file, or matches a file that isn't a `.gd` script, is a config error. |
 
+In `gdarch.toml`, with each setting at its default:
+
+```toml
+[rules.port-only-use]
+level = "error"
+ports = []
+wiring = []
+```
+
 ## Presets
 
 Family: boundaries. Added in gdarch 0.1.0.

@@ -123,6 +123,11 @@ Godot has no packages, so nothing stops two folders from using each other. A fol
 
 None besides `level`.
 
+```toml
+[rules]
+folder-cycle = "error"
+```
+
 ## Presets
 
 Family: coupling. Added in gdarch 0.1.0.

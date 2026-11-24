@@ -85,21 +85,21 @@ expression: facts
     {
       "kind": "class",
       "name": "Inner",
-      "line": 30,
+      "line": 32,
       "public": true,
       "class": null
     },
     {
       "kind": "var",
       "name": "item",
-      "line": 31,
+      "line": 33,
       "public": true,
       "class": "Inner"
     },
     {
       "kind": "func",
       "name": "_use",
-      "line": 33,
+      "line": 35,
       "public": false,
       "class": "Inner"
     }
@@ -188,11 +188,18 @@ expression: facts
       "line": 27
     },
     {
+      "mechanism": "class-ref",
+      "target": {
+        "value": "owner"
+      },
+      "line": 29
+    },
+    {
       "mechanism": "extends",
       "target": {
         "path": "res://weapons/bullet.gd"
       },
-      "line": 30,
+      "line": 32,
       "class": "Inner"
     },
     {
@@ -200,8 +207,23 @@ expression: facts
       "target": {
         "class": "Item"
       },
-      "line": 31,
+      "line": 33,
       "class": "Inner"
+    }
+  ],
+  "node_accesses": [
+    {
+      "kind": "dollar",
+      "path": "Gun/Muzzle",
+      "text": "$Gun/Muzzle",
+      "line": 28
+    },
+    {
+      "kind": "get_node",
+      "receiver": "owner",
+      "path": "Hud",
+      "text": "owner.get_node(\"Hud\")",
+      "line": 29
     }
   ],
   "parse_error": null

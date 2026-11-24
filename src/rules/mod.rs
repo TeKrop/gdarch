@@ -2,21 +2,26 @@
 use std::collections::BTreeMap;
 use std::ops::Range;
 
-use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use serde::de::DeserializeOwned;
-use serde::{Deserialize, Deserializer};
 
-use crate::config::{Config, Preset, res_path_error};
-use crate::model::{Dependency, Error, Level, Project, Related, Violation, Warning};
+use crate::config::{Config, Preset};
+use crate::model::{Dependency, Error, Level, NodeAccess, Project, Related, Violation, Warning};
 
 mod allowed_autoloads;
 mod dependency_cycle;
 mod fan_in;
 mod fan_out;
 mod folder_cycle;
+mod glob;
 mod layer_dependency;
+mod long_node_path;
+mod node_search;
 mod port_only_use;
 mod protected_use;
+mod root_node_access;
+mod upward_node_access;
+
+pub(crate) use glob::Glob;
 
 pub(crate) trait Rule {
     fn id(&self) -> &str;
@@ -59,6 +64,7 @@ pub(crate) struct Meta {
 pub(crate) enum Family {
     Coupling,
     Boundaries,
+    NodeAccess,
 }
 
 impl Family {
@@ -66,6 +72,7 @@ impl Family {
         match self {
             Self::Coupling => "coupling",
             Self::Boundaries => "boundaries",
+            Self::NodeAccess => "node access",
         }
     }
 }
@@ -235,8 +242,12 @@ pub(crate) fn builtins() -> Vec<Registered> {
     use fan_out::FanOut;
     use folder_cycle::FolderCycle;
     use layer_dependency::LayerDependency;
+    use long_node_path::LongNodePath;
+    use node_search::NodeSearch;
     use port_only_use::PortOnlyUse;
     use protected_use::ProtectedUse;
+    use root_node_access::RootNodeAccess;
+    use upward_node_access::UpwardNodeAccess;
 
     vec![
         registered::<AllowedAutoloads>(),
@@ -245,8 +256,12 @@ pub(crate) fn builtins() -> Vec<Registered> {
         registered::<FanOut>(),
         registered::<FolderCycle>(),
         registered::<LayerDependency>(),
+        registered::<LongNodePath>(),
+        registered::<NodeSearch>(),
         registered::<PortOnlyUse>(),
         registered::<ProtectedUse>(),
+        registered::<RootNodeAccess>(),
+        registered::<UpwardNodeAccess>(),
     ]
 }
 
@@ -396,71 +411,29 @@ fn fan_violation(
     }
 }
 
-/// One glob of a rule setting, in the gitignore syntax of the top-level
-/// `exclude` but always anchored at the project root, as written and as a
-/// matcher. `ui` matches the root's `ui` folder, never `app/ui`.
-#[derive(Debug)]
-pub(crate) struct Glob {
-    /// The glob as the config writes it.
-    pub(crate) text: String,
-    matcher: Gitignore,
+/// Every node lookup of `project`, with the path of the script it sits in.
+fn node_accesses(project: &Project) -> impl Iterator<Item = (&str, &NodeAccess)> {
+    let scripts = project.node_accesses.iter();
+    scripts.flat_map(|(file, accesses)| accesses.iter().map(move |access| (file.as_str(), access)))
 }
 
-impl<'de> Deserialize<'de> for Glob {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let text = String::deserialize(deserializer)?;
-        if let Some(message) = res_path_error(&text) {
-            return Err(serde::de::Error::custom(message));
-        }
-        let mut builder = GitignoreBuilder::new("");
-        builder
-            .add_line(None, &anchored(&text))
-            .map_err(serde::de::Error::custom)?;
-        let matcher = builder.build().map_err(serde::de::Error::custom)?;
-        Ok(Self { text, matcher })
+/// The violation of `rule` at the lookup `access` in `file`, with its baseline `key`.
+fn node_violation(
+    rule: &'static str,
+    file: &str,
+    access: &NodeAccess,
+    message: String,
+    key: &str,
+) -> Violation {
+    Violation {
+        rule,
+        path: file.to_string(),
+        line: Some(access.line),
+        message,
+        key: vec![(file.to_string(), key.to_string())],
+        ..Violation::default()
     }
 }
-
-/// `glob` anchored at the project root. Gitignore anchors a pattern with a
-/// `/` before its last character already, and lets any other match at any depth.
-fn anchored(glob: &str) -> String {
-    if glob.starts_with('/') || glob.trim_end_matches('/').contains('/') {
-        glob.to_string()
-    } else {
-        format!("/{glob}")
-    }
-}
-
-impl Glob {
-    /// The deepest of the project file `file` and its folders that the glob
-    /// matches: `app/ui` for `app/ui/hud.gd` and the glob `app/ui`.
-    pub(crate) fn matched_prefix<'p>(&self, file: &'p str) -> Option<&'p str> {
-        let folders = file.rmatch_indices('/').map(|(slash, _)| &file[..slash]);
-        let mut prefixes =
-            std::iter::once((file, false)).chain(folders.map(|folder| (folder, true)));
-        prefixes
-            .find(|&(prefix, is_dir)| self.matcher.matched(prefix, is_dir).is_ignore())
-            .map(|(prefix, _)| prefix)
-    }
-
-    /// Whether the glob matches the project file `file` or a folder holding it.
-    pub(crate) fn matches(&self, file: &str) -> bool {
-        self.matched_prefix(file).is_some()
-    }
-
-    /// The files of `project` the glob matches, in project order.
-    pub(crate) fn files<'p>(&self, project: &'p Project) -> impl Iterator<Item = &'p str> {
-        let files = project.files.iter().map(String::as_str);
-        files.filter(|file| self.matches(file))
-    }
-
-    /// Whether the glob matches no file of `project`, a config error in
-    /// every rule setting that lists globs.
-    pub(crate) fn matches_no_file(&self, project: &Project) -> bool {
-        self.files(project).next().is_none()
-    }
-}
-
 /// Whether `id` is kebab-case: `-`-separated parts of lowercase letters and digits.
 pub(crate) fn is_kebab_case(id: &str) -> bool {
     id.split('-').all(is_kebab_part)
@@ -734,9 +707,10 @@ mod tests {
         #[expect(clippy::disallowed_methods, reason = "the test lists the rule files")]
         let entries = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/src/rules")).unwrap();
         // A rule is a file `x.rs`, or a folder `x` when it has submodules.
+        // `glob.rs` holds the glob type that rule settings share.
         let mut files: Vec<String> = entries
             .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-            .filter(|name| name != "mod.rs" && name != "forbid.rs")
+            .filter(|name| name != "mod.rs" && name != "glob.rs")
             .map(|name| name.trim_end_matches(".rs").to_string())
             .collect();
         files.sort();
@@ -777,6 +751,95 @@ mod tests {
             let text = std::fs::read_to_string(root.join(file.path));
             let text = text.unwrap_or_else(|error| panic!("{dir}/{}: {error}", file.path));
             assert_eq!(file.text, text, "{dir}/{} isn't the quoted file", file.path);
+        }
+    }
+
+    /// The lines of the `gdscript` blocks in a rule's `DOCS`, each as a
+    /// script, with whether the line ends in `# flagged` rather than `# passes`.
+    fn doc_examples(id: &str, docs: &str) -> Vec<(bool, String)> {
+        let prose = crate::docs::prose(docs);
+        let blocks = prose.split("```gdscript\n").skip(1);
+        let blocks = blocks.map(|rest| rest.split_once("```").map_or(rest, |(block, _)| block));
+        blocks
+            .flat_map(str::lines)
+            .map(|line| marked(id, line))
+            .collect()
+    }
+
+    /// Whether the doc example `line` of the rule `id` is flagged, by its
+    /// comment, and the line as the body of a function.
+    fn marked(id: &str, line: &str) -> (bool, String) {
+        let (_, comment) = line
+            .rsplit_once("  # ")
+            .unwrap_or_else(|| panic!("{id}: the doc example `{line}` has no marker"));
+        let flagged = match comment.split(',').next() {
+            Some("flagged") => true,
+            Some("passes") => false,
+            _ => panic!("{id}: the doc example `{line}` has no marker"),
+        };
+        (
+            flagged,
+            format!("extends Node\n\n\nfunc f() -> void:\n\t{line}\n"),
+        )
+    }
+
+    /// The settings of a doc example's project: one autoload, `Events`.
+    fn example_settings() -> crate::model::ProjectSettings {
+        let events = crate::model::Autoload {
+            name: "Events".to_string(),
+            path: "res://events.gd".to_string(),
+            singleton: true,
+            line: 1,
+        };
+        crate::model::ProjectSettings {
+            autoloads: vec![events],
+            ..crate::model::ProjectSettings::default()
+        }
+    }
+
+    /// How many violations `builtin`, at its defaults, reports on `source` as
+    /// the one script of a project.
+    fn violations_in(builtin: &Registered, source: &str) -> usize {
+        let path = "example.gd".to_string();
+        let facts = crate::script::extract(&path, source.as_bytes());
+        let existing = std::collections::BTreeSet::from([path.clone()]);
+        let project = crate::graph::build(
+            vec![path],
+            &existing,
+            &[facts],
+            &[],
+            &[],
+            &example_settings(),
+            &std::collections::BTreeSet::new(),
+        );
+        let rule = (builtin.build)(toml::Table::new()).expect("the defaults build the rule");
+        let mut violations = Vec::new();
+        rule.check(&project, &mut violations);
+        violations.len()
+    }
+
+    #[test]
+    fn each_doc_example_is_flagged_or_passes_as_it_says() {
+        for builtin in builtins() {
+            assert_doc_examples(&builtin);
+        }
+    }
+
+    /// Asserts that each doc example line of `builtin` gets a violation when
+    /// it's marked flagged and none when it's marked passing, and that a
+    /// script rule has both.
+    fn assert_doc_examples(builtin: &Registered) {
+        let id = builtin.meta.id;
+        let examples = doc_examples(id, builtin.docs);
+        let has = |flagged: bool| examples.iter().any(|example| example.0 == flagged);
+        let script_rule = builtin.meta.family == Family::NodeAccess;
+        assert!(
+            !script_rule || (has(true) && has(false)),
+            "{id}: a script rule needs a flagged and a passing doc example"
+        );
+        for (flagged, source) in &examples {
+            let found = violations_in(builtin, source);
+            assert_eq!(found > 0, *flagged, "{id}: {found} violations on\n{source}");
         }
     }
 

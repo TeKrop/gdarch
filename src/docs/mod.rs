@@ -94,7 +94,7 @@ fn rule_page(builtin: &Registered) -> String {
 }
 
 /// `docs`, a `///` comment copied line by line, without the space after each `///`.
-fn prose(docs: &str) -> String {
+pub(crate) fn prose(docs: &str) -> String {
     let mut prose = String::new();
     for line in docs.lines() {
         prose.push_str(line.strip_prefix(' ').unwrap_or(line));
@@ -144,6 +144,7 @@ fn settings_section(page: &mut String, meta: &Meta) {
     page.push_str("\n## Settings\n\n");
     if meta.settings.is_empty() {
         page.push_str("None besides `level`.\n");
+        let _ = write!(page, "\n```toml\n{}```\n", settings_entry(meta));
         return;
     }
     page.push_str("| Setting | Default | Meaning |\n|---|---|---|\n");
@@ -154,6 +155,24 @@ fn settings_section(page: &mut String, meta: &Meta) {
             setting.name, setting.default, setting.doc
         );
     }
+    let _ = write!(
+        page,
+        "\nIn `gdarch.toml`, with each setting at its default:\n\n```toml\n{}```\n",
+        settings_entry(meta)
+    );
+    let tables: Vec<String> = meta
+        .settings
+        .iter()
+        .filter(|setting| !setting.fields.is_empty())
+        .map(|setting| format!("`{}`", setting.name))
+        .collect();
+    if !tables.is_empty() && !meta.examples.is_empty() {
+        let _ = writeln!(
+            page,
+            "\n[Examples](#examples) shows {} tables.",
+            tables.join(" and ")
+        );
+    }
     for setting in meta
         .settings
         .iter()
@@ -161,6 +180,28 @@ fn settings_section(page: &mut String, meta: &Meta) {
     {
         fields_table(page, setting);
     }
+}
+
+/// The rule's entry in `gdarch.toml`: the level of its first preset, or
+/// `error` when it is in none, and each setting at its default. A setting
+/// of tables is left out, since its default `[]` shows no table.
+fn settings_entry(meta: &Meta) -> String {
+    let level = meta
+        .presets
+        .first()
+        .map_or("error", |&(_, level)| level.name());
+    if meta.settings.is_empty() {
+        return format!("[rules]\n{} = \"{level}\"\n", meta.id);
+    }
+    let mut entry = format!("[rules.{}]\nlevel = \"{level}\"\n", meta.id);
+    for setting in meta
+        .settings
+        .iter()
+        .filter(|setting| setting.fields.is_empty())
+    {
+        let _ = writeln!(entry, "{} = {}", setting.name, setting.default);
+    }
+    entry
 }
 
 /// The fields of each table in `setting`, with their defaults.
@@ -233,7 +274,7 @@ mod tests {
         let list = rule_docs(None).unwrap();
         assert!(list.starts_with("rule "), "{list}");
         assert!(
-            list.contains("dependency-cycle   coupling    recommended, strict  error"),
+            list.contains("dependency-cycle    coupling     recommended, strict  error"),
             "{list}"
         );
         let page = rule_docs(Some("dependency-cycle")).unwrap();

@@ -93,6 +93,9 @@ Godot doesn't stop most script cycles. GDScript 2.0 loads two scripts that type 
 
 None besides [1m[36mlevel[0m.
 
+    [rules]
+    dependency-cycle = "error"
+
 [1m[32mPresets[0m
 
 Family: coupling. Added in gdarch 0.1.0.

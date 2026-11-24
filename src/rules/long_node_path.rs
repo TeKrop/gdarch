@@ -1,0 +1,123 @@
+use super::{
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Setting, Source, Strength, declare_rule,
+    node_accesses, node_violation,
+};
+use crate::model::{Level, Project, Violation};
+
+/// The default for `max`.
+const fn default_max() -> usize {
+    2
+}
+
+declare_rule! {
+    /// Flags a node path with more than `max` segments, in `$`, `%`,
+    /// `get_node()`, `get_node_or_null()` and `has_node()`. Every segment
+    /// counts, `..` and a `%` name included, so with the default `max = 2`,
+    /// `$A/B` passes and `$A/B/C` and `%A/B/C` are flagged.
+    ///
+    /// ```gdscript
+    /// $Margin/Panel/Score.text = "0"      # flagged
+    /// %Hud/Panel/Score.text = "0"         # flagged
+    /// get_node("Margin/Panel/Score")      # flagged
+    /// $Margin/Panel.show()                # passes
+    /// %Score.text = "0"                   # passes
+    /// ```
+    pub(crate) struct LongNodePath {
+        #[serde(default = "default_max")]
+        max: usize,
+    }
+    meta: Meta {
+        id: "long-node-path",
+        family: Family::NodeAccess,
+        presets: &[(Preset::Strict, Level::Warn)],
+        settings: &[Setting {
+            name: "max",
+            default: "2",
+            doc: "How many segments a node path may have.",
+            fields: &[],
+        }],
+        baseline: "One entry per lookup, keyed by the node path.",
+        why: "Godot resolves a node path when the line runs, so a path that names \
+              every node on the way breaks as soon as one of them moves or is renamed. \
+              The Godot docs call such paths fragile and offer scene unique nodes \
+              instead, but give no length. The default of 2 segments is gdarch's \
+              choice: a direct child and one level below it.",
+        diagram: None,
+        examples: &[],
+        fix: Fix {
+            prose: "Mark the node as a [scene unique node](https://docs.godotengine.org/en/4.7/tutorials/scripting/scene_unique_nodes.html) \
+                     in the editor and reach it with `%Name`, which keeps working when \
+                     the node moves inside the scene.\n\n\
+                     Below, `hud.gd` reaches the score label through two containers. After \
+                     the fix, `hud.tscn` marks `Score` as unique, and `hud.gd` uses `%Score`.",
+            before: &[
+                FixtureFile {
+                    path: "hud.gd",
+                    text: include_str!("../../tests/fixtures/long-node-path-fix/before/hud.gd"),
+                },
+                FixtureFile {
+                    path: "hud.tscn",
+                    text: include_str!("../../tests/fixtures/long-node-path-fix/before/hud.tscn"),
+                },
+            ],
+            after: &[
+                FixtureFile {
+                    path: "hud.gd",
+                    text: include_str!("../../tests/fixtures/long-node-path-fix/after/hud.gd"),
+                },
+                FixtureFile {
+                    path: "hud.tscn",
+                    text: include_str!("../../tests/fixtures/long-node-path-fix/after/hud.tscn"),
+                },
+            ],
+        },
+        since: "0.1.0",
+        sources: &[
+            Source {
+                title: "Godot 4.7 docs, Scene unique nodes",
+                url: "https://docs.godotengine.org/en/4.7/tutorials/scripting/scene_unique_nodes.html",
+                quote: "Using `get_node()` to reference nodes from a script can sometimes be fragile.",
+                strength: Strength::Loose,
+                note: Some("Calls paths fragile, gives no length."),
+            },
+            Source {
+                title: "abmarnie, Game Project Architecture and Organization Advice for Godot 4.0+",
+                url: "https://github.com/abmarnie/godot-architecture-organization-advice",
+                quote: "Use the new scene unique nodes feature to get nodes in a non-fragile way. Using `@export` is fine too.",
+                strength: Strength::Loose,
+                note: None,
+            },
+        ],
+    }
+}
+
+impl Rule for LongNodePath {
+    fn id(&self) -> &str {
+        Self::META.id
+    }
+
+    fn check(&self, project: &Project, out: &mut Vec<Violation>) {
+        let paths = node_accesses(project)
+            .filter_map(|(file, access)| Some((file, access, access.path.as_deref()?)));
+        for (file, access, path) in paths {
+            let message = self.message(path);
+            out.extend(message.map(|m| node_violation(Self::META.id, file, access, m, path)));
+        }
+    }
+}
+
+impl LongNodePath {
+    /// Why the node path `path` is too long, or `None` when it isn't.
+    fn message(&self, path: &str) -> Option<String> {
+        let segments = path
+            .split('/')
+            .filter(|segment| !segment.is_empty())
+            .count();
+        (segments > self.max).then(|| {
+            format!(
+                "node path `{path}` has {segments} segments, and `max` is {}",
+                self.max
+            )
+        })
+    }
+}

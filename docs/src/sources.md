@@ -10,6 +10,14 @@ Every published reference a built-in rule rests on, with the rules that cite it.
 
 Verified. Cited by [`port-only-use`](rules/port-only-use.md).
 
+## GDQuest, Dependency injection
+
+<https://www.gdquest.com/library/glossary/dependency_injection/>
+
+> in a team you'll generally want to avoid this pattern to make the UI easier to replace
+
+Verified. Cited by [`node-search`](rules/node-search.md).
+
 ## Godot 4.7 docs, Autoloads versus regular nodes
 
 <https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html>
@@ -18,6 +26,14 @@ Verified. Cited by [`port-only-use`](rules/port-only-use.md).
 
 Loose. Cited by [`allowed-autoloads`](rules/allowed-autoloads.md).
 
+## Godot 4.7 docs, Instancing with signals
+
+<https://docs.godotengine.org/en/4.7/tutorials/scripting/instancing_with_signals.html>
+
+> Referring directly to a node's parent means that you can't easily move that node to another location in the scene tree.
+
+Verified. Cited by [`upward-node-access`](rules/upward-node-access.md).
+
 ## Godot 4.7 docs, Scene organization
 
 <https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html>
@@ -25,6 +41,22 @@ Loose. Cited by [`allowed-autoloads`](rules/allowed-autoloads.md).
 > If at all possible, you should design scenes to have no dependencies.
 
 Loose. Cited by [`fan-out`](rules/fan-out.md).
+
+## Godot 4.7 docs, Scene unique nodes
+
+<https://docs.godotengine.org/en/4.7/tutorials/scripting/scene_unique_nodes.html>
+
+> Using `get_node()` to reference nodes from a script can sometimes be fragile.
+
+Loose. Cited by [`long-node-path`](rules/long-node-path.md).
+
+## Godot 4.7 docs, Singletons (Autoload)
+
+<https://docs.godotengine.org/en/4.7/tutorials/scripting/singletons_autoload.html>
+
+> Note that autoload objects (scripts and/or scenes) are accessed just like any other node in the scene tree.
+
+Loose. Cited by [`root-node-access`](rules/root-node-access.md).
 
 ## Godot 4.7 source, the GDScript analyzer
 
@@ -41,6 +73,14 @@ Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md).
 > Cannot instantiate the scene '%s' because the current scene exists within one of its nodes.
 
 Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md).
+
+## KidsCanCode, Node communication (the right way)
+
+<https://kidscancode.org/godot_recipes/4.x/basics/node_communication/index.html>
+
+> If you do this, you'll soon find that node references like this break easily.
+
+Loose. Cited by [`root-node-access`](rules/root-node-access.md), [`upward-node-access`](rules/upward-node-access.md).
 
 ## Mark Seemann, Composition Root
 
@@ -81,6 +121,14 @@ Loose. Cited by [`fan-in`](rules/fan-in.md), [`fan-out`](rules/fan-out.md).
 > This rule says that source code dependencies can only point inwards.
 
 Loose. Cited by [`layer-dependency`](rules/layer-dependency.md).
+
+## abmarnie, Game Project Architecture and Organization Advice for Godot 4.0+
+
+<https://github.com/abmarnie/godot-architecture-organization-advice>
+
+> Use the new scene unique nodes feature to get nodes in a non-fragile way. Using `@export` is fine too.
+
+Loose. Cited by [`long-node-path`](rules/long-node-path.md), [`root-node-access`](rules/root-node-access.md), [`upward-node-access`](rules/upward-node-access.md).
 
 ## import-linter, Acyclic siblings contract
 
