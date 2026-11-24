@@ -146,7 +146,11 @@ fn message(access: &NodeAccess) -> Option<String> {
         NodeAccessKind::GetParent => Some(format!(
             "`{text}` reaches another node's parent; keep a container of your own scene in a `%` field, or use a transform from the node itself"
         )),
-        _ => None,
+        NodeAccessKind::Dollar
+        | NodeAccessKind::Unique
+        | NodeAccessKind::FindChild
+        | NodeAccessKind::FindChildren
+        | NodeAccessKind::TreeRoot => None,
     }
 }
 
