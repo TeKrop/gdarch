@@ -18,6 +18,14 @@ Verified. Cited by [`port-only-use`](rules/port-only-use.md).
 
 Verified. Cited by [`node-search`](rules/node-search.md).
 
+## Godot 4.7 class reference, Object.connect
+
+<https://docs.godotengine.org/en/4.7/classes/class_object.html#class-object-method-connect>
+
+> In GDScript, it is generally recommended to connect signals with Signal.connect() instead.
+
+Verified. Cited by [`signal-by-name`](rules/signal-by-name.md).
+
 ## Godot 4.7 docs, Autoloads versus regular nodes
 
 <https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html>
@@ -25,6 +33,22 @@ Verified. Cited by [`node-search`](rules/node-search.md).
 > Godot offers many ways to avoid global state thanks to the node tree and signals.
 
 Loose. Cited by [`allowed-autoloads`](rules/allowed-autoloads.md).
+
+## Godot 4.7 docs, GDScript reference, Static variables
+
+<https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_basics.html#static-variables>
+
+> This means that static variables share values between multiple instances, unlike regular member variables.
+
+Verified. Cited by [`static-var`](rules/static-var.md).
+
+## Godot 4.7 docs, GDScript style guide
+
+<https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_styleguide.html#functions-and-variables>
+
+> Prepend a single underscore (_) to virtual methods functions the user must override, private functions, and private variables:
+
+Loose. Cited by [`private-member-access`](rules/private-member-access.md).
 
 ## Godot 4.7 docs, Instancing with signals
 
@@ -130,13 +154,29 @@ Loose. Cited by [`fan-in`](rules/fan-in.md), [`fan-out`](rules/fan-out.md).
 
 Loose. Cited by [`layer-dependency`](rules/layer-dependency.md).
 
+## Robert Nystrom, Game Programming Patterns, Singleton
+
+<https://gameprogrammingpatterns.com/singleton.html>
+
+> One lesson we learned is that global variables are bad for a variety of reasons:
+
+Verified. Cited by [`static-var`](rules/static-var.md).
+
 ## abmarnie, Game Project Architecture and Organization Advice for Godot 4.0+
 
 <https://github.com/abmarnie/godot-architecture-organization-advice>
 
 > Use the new scene unique nodes feature to get nodes in a non-fragile way. Using `@export` is fine too.
 
-Loose. Cited by [`foreign-node-access`](rules/foreign-node-access.md), [`long-node-path`](rules/long-node-path.md), [`root-node-access`](rules/root-node-access.md), [`upward-node-access`](rules/upward-node-access.md).
+Loose. Cited by [`foreign-node-access`](rules/foreign-node-access.md), [`long-node-path`](rules/long-node-path.md), [`private-member-access`](rules/private-member-access.md), [`root-node-access`](rules/root-node-access.md), [`upward-node-access`](rules/upward-node-access.md).
+
+## gdtoolkit, Linter
+
+<https://github.com/Scony/godot-gdscript-toolkit/wiki/3.-Linter>
+
+> `max-public-methods` - validates maximum number of public methods (class-level functions).
+
+Loose. Cited by [`public-interface`](rules/public-interface.md).
 
 ## import-linter, Acyclic siblings contract
 
@@ -169,3 +209,11 @@ Verified. Cited by [`layer-dependency`](rules/layer-dependency.md).
 > Protected contracts prevent modules from being directly imported, except by modules in an allow-list.
 
 Verified. Cited by [`protected-use`](rules/protected-use.md).
+
+## pylint, too-many-public-methods (R0904)
+
+<https://pylint.readthedocs.io/en/stable/user_guide/messages/refactor/too-many-public-methods.html>
+
+> Used when class has too many public methods, try to reduce this to get a simpler (and so easier to use) class.
+
+Loose. Cited by [`public-interface`](rules/public-interface.md).

@@ -12,7 +12,7 @@ use tangles::tangles;
 
 use crate::model::{
     Confidence, DeclarationKind, Dependency, FileKind, Mechanism, Project, ProjectSettings,
-    SceneFacts, ScriptFacts, ScriptValue, UidFile, Unresolved, Warning,
+    SceneFacts, Script, ScriptFacts, ScriptValue, UidFile, Unresolved, Warning,
 };
 
 /// The analyzed project from every project file, the facts of its scripts,
@@ -58,9 +58,9 @@ pub(crate) fn build(
         tangles,
         unresolved,
         autoloads: settings.autoloads.clone(),
-        node_accesses: scripts
+        scripts: scripts
             .iter()
-            .map(|script| (script.path.clone(), script.node_accesses.clone()))
+            .map(|script| (script.path.clone(), Script::from(script)))
             .collect(),
         warnings,
     }
@@ -344,6 +344,8 @@ mod tests {
             declarations: Vec::new(),
             parse_error: None,
             node_accesses: Vec::new(),
+            private_accesses: Vec::new(),
+            signals_by_name: Vec::new(),
             references: [
                 // The scene factory idiom: dropped.
                 (Preload, "res://enemy.tscn"),
@@ -426,6 +428,8 @@ mod tests {
             declarations: Vec::new(),
             parse_error: None,
             node_accesses: Vec::new(),
+            private_accesses: Vec::new(),
+            signals_by_name: Vec::new(),
             references: ["res://boss.tscn", "res://cleared.tscn", "res://loop.tscn"]
                 .into_iter()
                 .map(|path| Reference {
@@ -473,6 +477,8 @@ mod tests {
             declarations: Vec::new(),
             parse_error: None,
             node_accesses: Vec::new(),
+            private_accesses: Vec::new(),
+            signals_by_name: Vec::new(),
             references: [
                 (Mechanism::ClassRef, "Events"),
                 // No `*`: no global name, so `Save` stays unresolved.
@@ -543,6 +549,8 @@ mod tests {
             declarations: declarations.into_iter().collect(),
             references,
             node_accesses: Vec::new(),
+            private_accesses: Vec::new(),
+            signals_by_name: Vec::new(),
             parse_error: None,
         }
     }

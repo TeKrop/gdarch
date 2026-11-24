@@ -91,8 +91,8 @@ impl Rule for RootNodeAccess {
     }
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
-        for (file, accesses) in &project.node_accesses {
-            check_script(project, file, accesses, out);
+        for (file, script) in &project.scripts {
+            check_script(project, file, &script.node_accesses, out);
         }
     }
 }
@@ -183,7 +183,14 @@ mod tests {
                 singleton: true,
                 line: 1,
             }],
-            node_accesses: [("a.gd".to_string(), accesses)].into(),
+            scripts: [(
+                "a.gd".to_string(),
+                crate::model::Script {
+                    node_accesses: accesses,
+                    ..crate::model::Script::default()
+                },
+            )]
+            .into(),
             ..Project::default()
         }
     }

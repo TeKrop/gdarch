@@ -260,6 +260,23 @@
             }
           ]
         },
+        "private-member-access": {
+          "description": "Flags `x._name`, a member with a leading `_` read or called on anything but `self`. The style guide of Godot's scripting language marks private functions and variables with that `_`, so the script reaches into code its author may change without notice.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "protected-use": {
           "description": "Flags a direct dependency into protected files from a file that may not use them. Each entry of `protected` lists its protected files in `paths` and the files that may use them in `allow`. The protected files of one entry may always use each other, and `allow = []` makes them private to that entry.",
           "anyOf": [
@@ -284,6 +301,41 @@
             }
           ]
         },
+        "public-interface": {
+          "description": "Flags a class whose public members exceed a max: `func` and `static func` against `max-methods`, `var` against `max-properties`, with `@export` and `static` ones included, and `signal` against `max-signals`. Every public member is something other files can depend on, so a wide class is hard to change.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                },
+                "max-methods": {
+                  "type": "integer",
+                  "format": "uint",
+                  "default": 20,
+                  "minimum": 0
+                },
+                "max-properties": {
+                  "type": "integer",
+                  "format": "uint",
+                  "default": 20,
+                  "minimum": 0
+                },
+                "max-signals": {
+                  "type": "integer",
+                  "format": "uint",
+                  "default": 10,
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "root-node-access": {
           "description": "Flags `get_tree().root` and `get_tree().get_root()`, and a node path that starts at `/root`. A lookup called on the root, as in `get_tree().root.get_node(\"Main\")`, is one violation. A path to an autoload, `/root/<Name>` or `get_tree().root.get_node(\"<Name>\")` with nothing after the name, passes, because Godot adds each autoload as a child of the root.",
           "anyOf": [
@@ -293,6 +345,47 @@
             {
               "type": "object",
               "properties": {
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "signal-by-name": {
+          "description": "Flags `connect()` and `emit_signal()` called with a string or `StringName` literal as the signal name. Godot only checks the name when the line runs, so a typo or a renamed signal fails at that point and not when the script loads.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "static-var": {
+          "description": "Flags every `static var`, in any script, with or without `class_name`. A static variable belongs to the class, so every instance and every script that names the class reads and writes the same value: it is global state. Inner classes and private caches such as `_cache` are flagged too. `static func` and `const` pass.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "allow": {
+                  "type": "array",
+                  "default": [],
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "level": {
                   "$ref": "#/$defs/RuleLevel"
                 }

@@ -104,10 +104,6 @@ pub(crate) fn is_global(name: &str) -> bool {
 }
 
 /// Whether some engine class declares a virtual method `name`.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the script structure rules (#58) read it")
-)]
 pub(crate) fn is_virtual_method(name: &str) -> bool {
     VIRTUAL_METHODS.binary_search(&name).is_ok()
 }

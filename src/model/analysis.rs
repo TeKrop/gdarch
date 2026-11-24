@@ -2,7 +2,9 @@
 //! references.
 use std::collections::BTreeMap;
 
-use super::{Autoload, Mechanism, NodeAccess, Warning};
+use super::{
+    Autoload, Declaration, Mechanism, NodeAccess, PrivateAccess, ScriptFacts, SignalByName, Warning,
+};
 
 /// A file under `addons/`: rules count dependencies into it but never flag it.
 pub(crate) fn is_external(path: &str) -> bool {
@@ -51,11 +53,33 @@ pub(crate) struct Project {
     pub(crate) unresolved: Vec<Unresolved>,
     /// Every `[autoload]` entry of `project.godot`, in file order.
     pub(crate) autoloads: Vec<Autoload>,
-    /// Each script's node lookups, in file order, by script path.
-    pub(crate) node_accesses: BTreeMap<String, Vec<NodeAccess>>,
+    /// What the rules read of each script, by script path.
+    pub(crate) scripts: BTreeMap<String, Script>,
     /// One per `class_name` or uid that an earlier file in path order
     /// already declares.
     pub(crate) warnings: Vec<Warning>,
+}
+
+/// What the rules read of one script, each list in file order.
+#[derive(Debug, Default)]
+pub(crate) struct Script {
+    pub(crate) declarations: Vec<Declaration>,
+    pub(crate) node_accesses: Vec<NodeAccess>,
+    /// Private members read on another object.
+    pub(crate) private_accesses: Vec<PrivateAccess>,
+    /// Signals named by a string.
+    pub(crate) signals_by_name: Vec<SignalByName>,
+}
+
+impl From<&ScriptFacts> for Script {
+    fn from(facts: &ScriptFacts) -> Self {
+        Self {
+            declarations: facts.declarations.clone(),
+            node_accesses: facts.node_accesses.clone(),
+            private_accesses: facts.private_accesses.clone(),
+            signals_by_name: facts.signals_by_name.clone(),
+        }
+    }
 }
 
 #[cfg(test)]

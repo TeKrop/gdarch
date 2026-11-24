@@ -11,6 +11,7 @@ use crate::model::{
     Declaration, DeclarationKind, Mechanism, ParseError, Reference, ScriptFacts, Target,
 };
 
+mod members;
 mod node_access;
 
 /// Facts about the script at project-relative `path`.
@@ -21,6 +22,8 @@ pub(crate) fn extract(path: &str, bytes: &[u8]) -> ScriptFacts {
         declarations: Vec::new(),
         references: Vec::new(),
         node_accesses: Vec::new(),
+        private_accesses: Vec::new(),
+        signals_by_name: Vec::new(),
         parse_error: tree.errors().into_iter().next().map(|error| ParseError {
             line: error.start.line,
             column: error.start.column,
@@ -36,9 +39,17 @@ pub(crate) fn extract(path: &str, bytes: &[u8]) -> ScriptFacts {
     declarations(&tree, file.members(), None, &mut facts.declarations);
     references(&tree, &mut facts.references);
     let nodes = tree.root().descendants();
-    facts.node_accesses = nodes
-        .filter_map(|node| node_access::node_access(&tree, &node))
-        .collect();
+    for node in nodes {
+        facts
+            .node_accesses
+            .extend(node_access::node_access(&tree, &node));
+        facts
+            .private_accesses
+            .extend(members::private_access(&tree, &node));
+        facts
+            .signals_by_name
+            .extend(members::signal_by_name(&tree, &node));
+    }
     facts
 }
 
@@ -595,6 +606,40 @@ mod tests {
             accesses(source),
             [r#"2 GetNode None Some("A  B") get_node( "A  B" )"#],
             "a comment goes and a string keeps its spaces"
+        );
+    }
+
+    #[test]
+    fn extract_records_private_members_read_on_another_object() {
+        let source = "func f(hud):\n\thud._label.text = \"\"\n\thud . _refresh()\n\tself._own()\n\tsuper._ready()\n\t_own()\n\thud.label\n\tget_parent()._x\n";
+        let facts = extract("a.gd", source.as_bytes());
+        let found: Vec<_> = facts
+            .private_accesses
+            .iter()
+            .map(|access| format!("{} {} {}", access.line, access.name, access.text))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                "2 _label hud._label",
+                "3 _refresh hud . _refresh",
+                "8 _x get_parent()._x"
+            ]
+        );
+    }
+
+    #[test]
+    fn extract_records_connect_and_emit_signal_calls_with_a_literal_name() {
+        let source = "func f(b):\n\tconnect(\"died\", _on_died)\n\tb.connect(&\"pressed\", _on_pressed)\n\temit_signal(\"died\", 1)\n\tb.pressed.connect(_on_pressed)\n\tconnect(name, _on_died)\n\tdied.emit()\n\tb.disconnect(\"pressed\", _on_pressed)\n";
+        let facts = extract("a.gd", source.as_bytes());
+        let found: Vec<_> = facts
+            .signals_by_name
+            .iter()
+            .map(|call| format!("{} {} {}", call.line, call.method, call.signal))
+            .collect();
+        assert_eq!(
+            found,
+            ["2 connect died", "3 connect pressed", "4 emit_signal died"]
         );
     }
 

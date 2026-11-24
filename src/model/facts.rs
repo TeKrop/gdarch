@@ -48,6 +48,10 @@ pub(crate) struct ScriptFacts {
     pub(crate) declarations: Vec<Declaration>,
     pub(crate) references: Vec<Reference>,
     pub(crate) node_accesses: Vec<NodeAccess>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) private_accesses: Vec<PrivateAccess>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) signals_by_name: Vec<SignalByName>,
     /// The first error gdsyntax found. The facts above are what it recovered.
     pub(crate) parse_error: Option<ParseError>,
 }
@@ -62,7 +66,7 @@ pub(crate) struct ParseError {
     pub(crate) message: String,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub(crate) struct Declaration {
     pub(crate) kind: DeclarationKind,
     pub(crate) name: String,
@@ -249,6 +253,56 @@ impl NodeAccessKind {
             self,
             Self::Dollar | Self::Unique | Self::GetNode | Self::GetNodeOrNull | Self::HasNode
         )
+    }
+}
+
+/// A member with a leading `_` read on another object: `hud._label` or
+/// `hud._refresh()`. `self._x` and `super._x()` are no such access.
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct PrivateAccess {
+    /// The member name, `_label`.
+    pub(crate) name: String,
+    /// The receiver and the member as written, whitespace collapsed: `hud._label`.
+    pub(crate) text: String,
+    pub(crate) line: usize,
+}
+
+/// A `connect()` or `emit_signal()` call whose first argument is a string
+/// or `StringName` literal, on any receiver.
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct SignalByName {
+    /// The signal name the literal holds.
+    pub(crate) signal: String,
+    pub(crate) method: SignalMethod,
+    pub(crate) line: usize,
+}
+
+/// The method a [`SignalByName`] call names its signal to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum SignalMethod {
+    Connect,
+    EmitSignal,
+}
+
+impl SignalMethod {
+    /// The method called `name`, if it takes a signal name first.
+    pub(crate) fn of(name: &str) -> Option<Self> {
+        match name {
+            "connect" => Some(Self::Connect),
+            "emit_signal" => Some(Self::EmitSignal),
+            _ => None,
+        }
+    }
+}
+
+impl std::fmt::Display for SignalMethod {
+    /// The method's name as a script writes it.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Connect => "connect",
+            Self::EmitSignal => "emit_signal",
+        })
     }
 }
 

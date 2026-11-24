@@ -378,14 +378,14 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 #### `static-var`
 
 - **Flags** every `static var` in any project script, with or without `class_name`, inner classes and private caches like `_cache` included. `static func` and `const` are never flagged. Files opt back in with `allow` globs, and single lines with a suppression.
-- **Sources:** Hevery, Root cause of singletons; Nystrom, Game Programming Patterns, Singleton (verified); Godot docs, GDScript basics, static variables (verified for the fact that they are shared).
+- **Sources:** Nystrom, Game Programming Patterns, Singleton (verified); Godot docs, GDScript basics, static variables (verified for the fact that they are shared). Hevery, Root cause of singletons, is left out: its site no longer resolves.
 - **Baseline:** key is the variable name.
 
 #### `public-interface`
 
-- **Flags** a class, each inner class on its own, whose public members declared in it exceed a threshold: `func` and `static func` against `max-methods`; `var` (`@export` and `static` included) against `max-properties`; `signal` against `max-signals`. These don't count: `const`, `enum`, inner classes, inherited members, and methods that override an engine method from `extension_api.json`.
-- **Sources:** Basili, Briand and Melo, UMD CS-TR-3443 (1995), WMC as a method count (loose: no number). Other tools: gdlint and pylint `max-public-methods` 20, SonarQube S1820 20 fields, graydwarf godot-gdscript-linter 10 signals and 20 functions. No published source gives a signal count.
-- **Baseline:** threshold rule, key `methods`, `properties` or `signals`, plus the inner class name when there is one, stores `value`.
+- **Flags** a class, each inner class on its own, whose public members declared in it exceed a threshold: `func` and `static func` against `max-methods`; `var` (`@export` and `static` included) against `max-properties`; `signal` against `max-signals`. These don't count: `const`, `enum`, inner classes and inherited members. Engine virtual methods all start with `_`, so they are never public, and Godot's `NATIVE_METHOD_OVERRIDE` check reports any other engine override. Every violation is file-level, inner classes included.
+- **Sources:** pylint, too-many-public-methods R0904 (loose: a Python linter, default 20); gdtoolkit linter wiki, `max-public-methods` (loose: no number on the page). Other tools: SonarQube S1820 20 fields, graydwarf godot-gdscript-linter 10 signals and 20 functions. No published source gives a signal count. Basili, Briand and Melo, UMD CS-TR-3443 (1995), is left out: the only copy found is a scan with no text to quote.
+- **Baseline:** threshold rule, key `methods`, `properties` or `signals`, prefixed with the inner class path and a `.` when there is one (`Hud.signals`), stores `value`.
 
 #### `private-member-access`
 
@@ -401,7 +401,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 #### `signal-by-name`
 
-- **Flags** `connect("x", ...)` and `emit_signal("x")` with a string literal first argument.
+- **Flags** `connect("x", ...)` and `emit_signal("x")` with a string or `StringName` literal first argument.
 - **Source:** Godot 4.7 `Object.connect` reference (verified).
 - **Baseline:** key is the signal name.
 
