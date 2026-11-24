@@ -21,10 +21,12 @@ declare_rule! {
     ///
     /// ```gdscript
     /// get_parent().add_score(1)       # flagged
+    /// self.get_parent().hide()        # flagged
     /// get_viewport().get_parent()     # flagged
     /// $"../Hud".show()                # flagged
     /// get_node("../Hud").show()       # flagged
     /// owner.get_node("Hud").show()    # passes
+    /// $Body.get_parent()              # passes, another node's parent
     /// $Arrow.target_path = ".."       # passes, no lookup
     /// ```
     pub(crate) struct UpwardNodeAccess {
