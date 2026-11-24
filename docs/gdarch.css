@@ -78,6 +78,11 @@ h2.domain {
     white-space: nowrap;
 }
 
+/* A rule level in the docs tables, in the colors of `gdarch check`. */
+.level-error { --domain: var(--check-error); }
+.level-warn { --domain: var(--check-caution); }
+.level-off { --domain: var(--neutral); }
+
 /* Wide diagrams scroll instead of shrinking their text. */
 pre.mermaid {
     overflow-x: auto;

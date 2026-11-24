@@ -87,14 +87,14 @@ fn family_table(builtins: &[Registered], family: Family) -> String {
         let presets: Vec<String> = meta
             .presets
             .iter()
-            .map(|&(preset, level)| format!("`{}` ({})", preset.name(), level.name()))
+            .map(|&(preset, level)| format!("`{}` {}", preset.name(), chip(level.name())))
             .collect();
         let _ = writeln!(
             table,
             "| [`{id}`]({id}.md) | {} | {} | {} |",
             meta.summary,
             or_none(presets.join(", ")),
-            default_level(meta),
+            chip(default_level(meta)),
             id = meta.id,
         );
     }
@@ -122,11 +122,16 @@ fn presets_page(builtins: &[Registered]) -> String {
             builtin.meta.summary
         );
         for preset in Preset::ALL {
-            let _ = write!(page, " {} |", level_in(builtin, preset));
+            let _ = write!(page, " {} |", chip(level_in(builtin, preset)));
         }
         page.push('\n');
     }
     page
+}
+
+/// `level` as a chip in its color, which `docs/gdarch.css` gives each `level-*` class.
+fn chip(level: &str) -> String {
+    format!("<span class=\"chip level-{level}\">{level}</span>")
 }
 
 /// The rule's level in `preset`, `off` when the preset leaves it out.
