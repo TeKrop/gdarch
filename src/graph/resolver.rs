@@ -4,7 +4,9 @@ use std::iter;
 use std::ops::ControlFlow;
 
 use crate::engine;
-use crate::model::{DeclarationKind, Mechanism, Reference, ScriptFacts, Target, is_external};
+use crate::model::{
+    DeclarationKind, Mechanism, Reference, ScriptFacts, Target, class_path, is_external,
+};
 
 /// The tables a reference resolves through.
 pub(super) struct Resolver<'f> {
@@ -276,7 +278,7 @@ impl<'f> Resolver<'f> {
         let scope = enclosing_classes(extends).into_iter().find(|&scope| {
             self.declared.get(&(path, scope, outer)) == Some(&DeclarationKind::Class)
         })?;
-        Some(scope.map_or_else(|| name.to_string(), |scope| format!("{scope}.{name}")))
+        Some(class_path(scope, name))
     }
 }
 

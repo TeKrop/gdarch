@@ -66,6 +66,12 @@ pub(crate) struct ParseError {
     pub(crate) message: String,
 }
 
+/// The path of the inner class `name` declared in the class `outer`, as
+/// `Outer.Inner`, or `name` for one declared at file level.
+pub(crate) fn class_path(outer: Option<&str>, name: &str) -> String {
+    outer.map_or_else(|| name.to_string(), |outer| format!("{outer}.{name}"))
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub(crate) struct Declaration {
     pub(crate) kind: DeclarationKind,

@@ -12,9 +12,9 @@ pub(crate) use tangles::strongly_connected;
 use tangles::tangles;
 
 use crate::model::{
-    ClassDepth, Confidence, Declaration, DeclarationKind, Dependency, ExtResource, FileKind,
-    InheritedScene, Mechanism, Project, ProjectSettings, SceneFacts, Script, ScriptFacts,
-    ScriptValue, UidFile, Unresolved, Warning,
+    ClassDepth, Confidence, DeclarationKind, Dependency, ExtResource, FileKind, InheritedScene,
+    Mechanism, Project, ProjectSettings, SceneFacts, SceneNode, Script, ScriptFacts, ScriptValue,
+    UidFile, Unresolved, Warning, class_path,
 };
 
 /// The analyzed project from every project file, the facts of its scripts,
@@ -217,7 +217,7 @@ fn analyzed_script(script: &ScriptFacts, resolver: &Resolver<'_>) -> Script {
         .declarations
         .iter()
         .filter(|d| d.kind == DeclarationKind::Class);
-    let inner = inner.map(|declaration| Some(class_path(declaration)));
+    let inner = inner.map(|d| Some(class_path(d.class.as_deref(), &d.name)));
     let depths = iter::once(None).chain(inner).map(|class| ClassDepth {
         depth: resolver.depth(&script.path, class.as_deref()),
         class,
@@ -228,25 +228,19 @@ fn analyzed_script(script: &ScriptFacts, resolver: &Resolver<'_>) -> Script {
     }
 }
 
-/// The inner class `declaration` declares, as `Outer.Inner`.
-fn class_path(declaration: &Declaration) -> String {
-    match &declaration.class {
-        Some(outer) => format!("{outer}.{}", declaration.name),
-        None => declaration.name.clone(),
-    }
-}
-
 /// Every scene whose root node instances another file, with its depth.
 fn inherited_scenes(scenes: &[SceneFacts], resolver: &Resolver<'_>) -> Vec<InheritedScene> {
     let by_path: BTreeMap<&str, &SceneFacts> = scenes
         .iter()
         .map(|scene| (scene.path.as_str(), scene))
         .collect();
-    let inherited = scenes.iter().filter(|scene| base(scene).is_some());
+    let inherited = scenes
+        .iter()
+        .filter_map(|scene| Some((scene, base(scene)?.0)));
     let mut found: Vec<InheritedScene> = inherited
-        .map(|scene| InheritedScene {
+        .map(|(scene, root)| InheritedScene {
             path: scene.path.clone(),
-            line: scene.nodes.first().map_or(1, |root| root.line),
+            line: root.line,
             depth: scene_depth(scene, &by_path, resolver),
         })
         .collect();
@@ -254,10 +248,11 @@ fn inherited_scenes(scenes: &[SceneFacts], resolver: &Resolver<'_>) -> Vec<Inher
     found
 }
 
-/// The `ext_resource` that `scene`'s root node instances, if any.
-fn base(scene: &SceneFacts) -> Option<&ExtResource> {
-    let id = scene.nodes.first()?.instance.as_ref()?;
-    scene.ext_resource(id)
+/// `scene`'s root node and the `ext_resource` it instances, if it instances one.
+fn base(scene: &SceneFacts) -> Option<(&SceneNode, &ExtResource)> {
+    let root = scene.nodes.first()?;
+    let id = root.instance.as_ref()?;
+    Some((root, scene.ext_resource(id)?))
 }
 
 /// How many `instance=` steps `scene`'s root takes: one per base, down to a
@@ -283,7 +278,7 @@ fn base_scene<'s>(
     scenes: &BTreeMap<&str, &'s SceneFacts>,
     resolver: &Resolver<'_>,
 ) -> Option<&'s SceneFacts> {
-    let entry = base(scene)?;
+    let (_, entry) = base(scene)?;
     let path = resolver.resolve_resource(&scene.path, entry.uid.as_deref(), &entry.path)?;
     scenes.get(path.as_str()).copied()
 }
