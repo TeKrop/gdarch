@@ -1,4 +1,4 @@
-# Signals
+# 📡 Signals
 
 How scripts connect and emit signals.
 

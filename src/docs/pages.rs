@@ -32,7 +32,8 @@ fn summary(builtins: &[Registered]) -> String {
     for family in Family::ALL {
         let _ = writeln!(
             summary,
-            "  - [{}](rules/{}.md)",
+            "  - [{} {}](rules/{}.md)",
+            family.emoji(),
             family.title(),
             family.slug()
         );
@@ -70,7 +71,8 @@ fn rules_index(builtins: &[Registered]) -> String {
 /// A family's page: its title, then its section.
 fn family_page(builtins: &[Registered], family: Family) -> String {
     format!(
-        "# {}\n\n{}",
+        "# {} {}\n\n{}",
+        family.emoji(),
         family.title(),
         family_section(builtins, family)
     )

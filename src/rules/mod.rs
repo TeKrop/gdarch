@@ -116,6 +116,17 @@ impl Family {
         }
     }
 
+    /// The emoji of the family page's title and sidebar entry. Its section on
+    /// the rules index gets none.
+    pub(crate) const fn emoji(self) -> &'static str {
+        match self {
+            Self::Coupling => "🔗",
+            Self::Boundaries => "🧱",
+            Self::NodeAccess => "🌳",
+            Self::Signals => "📡",
+        }
+    }
+
     /// The family page's file name under `docs/src/rules/`, without `.md`.
     pub(crate) const fn slug(self) -> &'static str {
         match self {

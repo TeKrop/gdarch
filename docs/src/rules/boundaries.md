@@ -1,4 +1,4 @@
-# Boundaries
+# 🧱 Boundaries
 
 Which files may use which: layers, ports and their adapters, protected files and private members.
 
