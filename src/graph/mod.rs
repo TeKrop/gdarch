@@ -480,6 +480,53 @@ mod tests {
         assert_eq!(project.tangles, [["enemy.gd", "enemy.tscn", "level.tscn"]]);
     }
 
+    /// The scene `path`, whose root node instances `base`.
+    fn inheriting(path: &str, base: &str) -> SceneFacts {
+        let text = format!(
+            "[gd_scene format=3]\n\n[ext_resource type=\"PackedScene\" path=\"res://{base}\" id=\"1\"]\n\n[node name=\"Root\" instance=ExtResource(\"1\")]\n"
+        );
+        crate::scene::extract(path, text.as_bytes())
+    }
+
+    #[test]
+    fn build_counts_each_instance_step_of_an_inherited_scene_and_each_looped_scene_once() {
+        let scenes = [
+            inheriting("a.tscn", "b.tscn"),
+            inheriting("b.tscn", "a.tscn"),
+            inheriting("boss.tscn", "robot.tscn"),
+            inheriting("robot.tscn", "robot.glb"),
+        ];
+        let files: Vec<String> = ["a.tscn", "b.tscn", "boss.tscn", "robot.tscn"]
+            .map(String::from)
+            .to_vec();
+        let mut existing: BTreeSet<String> = files.iter().cloned().collect();
+        existing.insert("robot.glb".to_string());
+        let settings = ProjectSettings::default();
+        let project = build(
+            files,
+            &existing,
+            &[],
+            &scenes,
+            &[],
+            &settings,
+            &BTreeSet::new(),
+        );
+        let depths: Vec<(&str, usize, usize)> = project
+            .inherited_scenes
+            .iter()
+            .map(|scene| (scene.path.as_str(), scene.line, scene.depth))
+            .collect();
+        assert_eq!(
+            depths,
+            [
+                ("a.tscn", 5, 2),
+                ("b.tscn", 5, 2),
+                ("boss.tscn", 5, 2),
+                ("robot.tscn", 5, 1),
+            ]
+        );
+    }
+
     #[expect(clippy::too_many_lines, reason = "fixture data")]
     #[test]
     fn build_drops_the_scene_factory_through_an_inherited_scene() {
