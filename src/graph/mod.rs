@@ -58,12 +58,23 @@ pub(crate) fn build(
         tangles,
         unresolved,
         autoloads: settings.autoloads.clone(),
-        node_accesses: scripts
-            .iter()
-            .map(|script| (script.path.clone(), script.node_accesses.clone()))
-            .collect(),
+        node_accesses: by_script(scripts, |script| &script.node_accesses),
+        declarations: by_script(scripts, |script| &script.declarations),
+        private_accesses: by_script(scripts, |script| &script.private_accesses),
+        signals_by_name: by_script(scripts, |script| &script.signals_by_name),
         warnings,
     }
+}
+
+/// One fact list of each script, which `facts` picks, by script path.
+fn by_script<T: Clone>(
+    scripts: &[ScriptFacts],
+    facts: fn(&ScriptFacts) -> &Vec<T>,
+) -> BTreeMap<String, Vec<T>> {
+    let scripts = scripts.iter();
+    scripts
+        .map(|script| (script.path.clone(), facts(script).clone()))
+        .collect()
 }
 
 /// What the references of every script and scene resolve to, in reference
@@ -344,6 +355,8 @@ mod tests {
             declarations: Vec::new(),
             parse_error: None,
             node_accesses: Vec::new(),
+            private_accesses: Vec::new(),
+            signals_by_name: Vec::new(),
             references: [
                 // The scene factory idiom: dropped.
                 (Preload, "res://enemy.tscn"),
@@ -426,6 +439,8 @@ mod tests {
             declarations: Vec::new(),
             parse_error: None,
             node_accesses: Vec::new(),
+            private_accesses: Vec::new(),
+            signals_by_name: Vec::new(),
             references: ["res://boss.tscn", "res://cleared.tscn", "res://loop.tscn"]
                 .into_iter()
                 .map(|path| Reference {
@@ -473,6 +488,8 @@ mod tests {
             declarations: Vec::new(),
             parse_error: None,
             node_accesses: Vec::new(),
+            private_accesses: Vec::new(),
+            signals_by_name: Vec::new(),
             references: [
                 (Mechanism::ClassRef, "Events"),
                 // No `*`: no global name, so `Save` stays unresolved.
@@ -543,6 +560,8 @@ mod tests {
             declarations: declarations.into_iter().collect(),
             references,
             node_accesses: Vec::new(),
+            private_accesses: Vec::new(),
+            signals_by_name: Vec::new(),
             parse_error: None,
         }
     }

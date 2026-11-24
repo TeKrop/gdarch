@@ -48,6 +48,10 @@ pub(crate) struct ScriptFacts {
     pub(crate) declarations: Vec<Declaration>,
     pub(crate) references: Vec<Reference>,
     pub(crate) node_accesses: Vec<NodeAccess>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) private_accesses: Vec<PrivateAccess>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) signals_by_name: Vec<SignalByName>,
     /// The first error gdsyntax found. The facts above are what it recovered.
     pub(crate) parse_error: Option<ParseError>,
 }
@@ -62,7 +66,7 @@ pub(crate) struct ParseError {
     pub(crate) message: String,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub(crate) struct Declaration {
     pub(crate) kind: DeclarationKind,
     pub(crate) name: String,
@@ -250,6 +254,28 @@ impl NodeAccessKind {
             Self::Dollar | Self::Unique | Self::GetNode | Self::GetNodeOrNull | Self::HasNode
         )
     }
+}
+
+/// A member with a leading `_` read on another object: `hud._label` or
+/// `hud._refresh()`. `self._x` and `super._x()` are no such access.
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct PrivateAccess {
+    /// The member name, `_label`.
+    pub(crate) name: String,
+    /// The receiver and the member as written, whitespace collapsed: `hud._label`.
+    pub(crate) text: String,
+    pub(crate) line: usize,
+}
+
+/// A `connect()` or `emit_signal()` call whose first argument is a string
+/// or `StringName` literal, on any receiver.
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct SignalByName {
+    /// The signal name the literal holds.
+    pub(crate) signal: String,
+    /// The called method, `connect` or `emit_signal`.
+    pub(crate) method: String,
+    pub(crate) line: usize,
 }
 
 /// What one `.tscn` or `.tres` file holds, unresolved.

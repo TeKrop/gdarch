@@ -18,8 +18,12 @@ mod layer_dependency;
 mod long_node_path;
 mod node_search;
 mod port_only_use;
+mod private_member_access;
 mod protected_use;
+mod public_interface;
 mod root_node_access;
+mod signal_by_name;
+mod static_var;
 mod upward_node_access;
 
 pub(crate) use glob::Glob;
@@ -66,6 +70,7 @@ pub(crate) enum Family {
     Coupling,
     Boundaries,
     NodeAccess,
+    Signals,
 }
 
 impl Family {
@@ -74,6 +79,7 @@ impl Family {
             Self::Coupling => "coupling",
             Self::Boundaries => "boundaries",
             Self::NodeAccess => "node access",
+            Self::Signals => "signals",
         }
     }
 }
@@ -247,8 +253,12 @@ pub(crate) fn builtins() -> Vec<Registered> {
     use long_node_path::LongNodePath;
     use node_search::NodeSearch;
     use port_only_use::PortOnlyUse;
+    use private_member_access::PrivateMemberAccess;
     use protected_use::ProtectedUse;
+    use public_interface::PublicInterface;
     use root_node_access::RootNodeAccess;
+    use signal_by_name::SignalByName;
+    use static_var::StaticVar;
     use upward_node_access::UpwardNodeAccess;
 
     vec![
@@ -262,8 +272,12 @@ pub(crate) fn builtins() -> Vec<Registered> {
         registered::<LongNodePath>(),
         registered::<NodeSearch>(),
         registered::<PortOnlyUse>(),
+        registered::<PrivateMemberAccess>(),
         registered::<ProtectedUse>(),
+        registered::<PublicInterface>(),
         registered::<RootNodeAccess>(),
+        registered::<SignalByName>(),
+        registered::<StaticVar>(),
         registered::<UpwardNodeAccess>(),
     ]
 }
@@ -416,8 +430,13 @@ fn fan_violation(
 
 /// Every node lookup of `project`, with the path of the script it sits in.
 fn node_accesses(project: &Project) -> impl Iterator<Item = (&str, &NodeAccess)> {
-    let scripts = project.node_accesses.iter();
-    scripts.flat_map(|(file, accesses)| accesses.iter().map(move |access| (file.as_str(), access)))
+    per_script(&project.node_accesses)
+}
+
+/// Every fact of a by-script map of `project`, with the path of the script it sits in.
+fn per_script<T>(facts: &BTreeMap<String, Vec<T>>) -> impl Iterator<Item = (&str, &T)> {
+    let scripts = facts.iter();
+    scripts.flat_map(|(file, facts)| facts.iter().map(move |fact| (file.as_str(), fact)))
 }
 
 /// Whether the receiver `receiver` is `self`, written out.
@@ -769,16 +788,24 @@ mod tests {
         }
     }
 
-    /// The lines of the `gdscript` blocks in a rule's `DOCS`, each as a
-    /// script, with whether the line ends in `# flagged` rather than `# passes`.
+    /// The scripts of the `gdscript` blocks in a rule's `DOCS`, with whether
+    /// each is marked `# flagged` rather than `# passes`. A block whose first
+    /// line is only the marker is one script. Any other block gives one
+    /// script per line, each line the body of a function and marked at its end.
     fn doc_examples(id: &str, docs: &str) -> Vec<(bool, String)> {
         let prose = crate::docs::prose(docs);
         let blocks = prose.split("```gdscript\n").skip(1);
         let blocks = blocks.map(|rest| rest.split_once("```").map_or(rest, |(block, _)| block));
-        blocks
-            .flat_map(str::lines)
-            .map(|line| marked(id, line))
-            .collect()
+        blocks.flat_map(|block| block_examples(id, block)).collect()
+    }
+
+    /// The scripts of one doc example block of the rule `id`, as [`doc_examples`] reads it.
+    fn block_examples(id: &str, block: &str) -> Vec<(bool, String)> {
+        let (first, rest) = block.split_once('\n').unwrap_or((block, ""));
+        match first.strip_prefix("# ").map(|comment| flagged(id, comment)) {
+            Some(flagged) => vec![(flagged, format!("extends Node\n\n\n{rest}"))],
+            None => block.lines().map(|line| marked(id, line)).collect(),
+        }
     }
 
     /// Whether the doc example `line` of the rule `id` is flagged, by its
@@ -787,15 +814,20 @@ mod tests {
         let (_, comment) = line
             .rsplit_once("  # ")
             .unwrap_or_else(|| panic!("{id}: the doc example `{line}` has no marker"));
-        let flagged = match comment.split(',').next() {
-            Some("flagged") => true,
-            Some("passes") => false,
-            _ => panic!("{id}: the doc example `{line}` has no marker"),
-        };
         (
-            flagged,
+            flagged(id, comment),
             format!("extends Node\n\n\nfunc f() -> void:\n\t{line}\n"),
         )
+    }
+
+    /// Whether the marker comment `comment` of a doc example of the rule `id`
+    /// says flagged rather than passes. Anything after a comma explains it.
+    fn flagged(id: &str, comment: &str) -> bool {
+        match comment.split(',').next() {
+            Some("flagged") => true,
+            Some("passes") => false,
+            _ => panic!("{id}: the doc example comment `{comment}` has no marker"),
+        }
     }
 
     /// The settings of a doc example's project: one autoload, `Events`.
@@ -833,6 +865,14 @@ mod tests {
         violations.len()
     }
 
+    /// The rules outside the node access family that read only scripts.
+    const SCRIPT_RULES: [&str; 4] = [
+        "private-member-access",
+        "public-interface",
+        "signal-by-name",
+        "static-var",
+    ];
+
     #[test]
     fn each_doc_example_is_flagged_or_passes_as_it_says() {
         for builtin in builtins() {
@@ -847,7 +887,7 @@ mod tests {
         let id = builtin.meta.id;
         let examples = doc_examples(id, builtin.docs);
         let has = |flagged: bool| examples.iter().any(|example| example.0 == flagged);
-        let script_rule = builtin.meta.family == Family::NodeAccess;
+        let script_rule = builtin.meta.family == Family::NodeAccess || SCRIPT_RULES.contains(&id);
         assert!(
             !script_rule || (has(true) && has(false)),
             "{id}: a script rule needs a flagged and a passing doc example"

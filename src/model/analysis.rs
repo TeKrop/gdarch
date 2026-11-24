@@ -2,7 +2,7 @@
 //! references.
 use std::collections::BTreeMap;
 
-use super::{Autoload, Mechanism, NodeAccess, Warning};
+use super::{Autoload, Declaration, Mechanism, NodeAccess, PrivateAccess, SignalByName, Warning};
 
 /// A file under `addons/`: rules count dependencies into it but never flag it.
 pub(crate) fn is_external(path: &str) -> bool {
@@ -53,6 +53,12 @@ pub(crate) struct Project {
     pub(crate) autoloads: Vec<Autoload>,
     /// Each script's node lookups, in file order, by script path.
     pub(crate) node_accesses: BTreeMap<String, Vec<NodeAccess>>,
+    /// Each script's declarations, in file order, by script path.
+    pub(crate) declarations: BTreeMap<String, Vec<Declaration>>,
+    /// Each script's private members read on another object, in file order, by script path.
+    pub(crate) private_accesses: BTreeMap<String, Vec<PrivateAccess>>,
+    /// Each script's signals named by a string, in file order, by script path.
+    pub(crate) signals_by_name: BTreeMap<String, Vec<SignalByName>>,
     /// One per `class_name` or uid that an earlier file in path order
     /// already declares.
     pub(crate) warnings: Vec<Warning>,

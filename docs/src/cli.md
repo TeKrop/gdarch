@@ -102,18 +102,22 @@ Reads no project and no config, so the list holds only the built-in rules.
   <span class="literal">gdarch rule dependency-cycle</span>  Print the page of one rule
 
 <span class="heading">Built-in rules:</span>
-  rule                 family       presets              default
-  allowed-autoloads    coupling     none                 off
-  dependency-cycle     coupling     recommended, strict  error
-  fan-in               coupling     strict               off
-  fan-out              coupling     strict               off
-  folder-cycle         coupling     recommended, strict  error
-  foreign-node-access  node access  strict               off
-  layer-dependency     boundaries   recommended, strict  error
-  long-node-path       node access  strict               off
-  node-search          node access  strict               off
-  port-only-use        boundaries   recommended, strict  error
-  protected-use        boundaries   recommended, strict  error
-  root-node-access     node access  recommended, strict  error
-  upward-node-access   node access  recommended, strict  error
+  rule                   family       presets              default
+  allowed-autoloads      coupling     none                 off
+  dependency-cycle       coupling     recommended, strict  error
+  fan-in                 coupling     strict               off
+  fan-out                coupling     strict               off
+  folder-cycle           coupling     recommended, strict  error
+  foreign-node-access    node access  strict               off
+  layer-dependency       boundaries   recommended, strict  error
+  long-node-path         node access  strict               off
+  node-search            node access  strict               off
+  port-only-use          boundaries   recommended, strict  error
+  private-member-access  boundaries   strict               off
+  protected-use          boundaries   recommended, strict  error
+  public-interface       coupling     strict               off
+  root-node-access       node access  recommended, strict  error
+  signal-by-name         signals      recommended, strict  error
+  static-var             coupling     strict               off
+  upward-node-access     node access  recommended, strict  error
 </pre>

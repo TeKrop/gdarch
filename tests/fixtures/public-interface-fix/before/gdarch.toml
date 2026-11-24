@@ -1,0 +1,6 @@
+preset = "only"
+
+[presets.only]
+
+[rules]
+public-interface = { level = "warn", max-methods = 3 }

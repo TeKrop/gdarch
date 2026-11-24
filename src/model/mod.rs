@@ -9,8 +9,9 @@ pub(crate) use analysis::{Confidence, Dependency, Project, Unresolved, is_extern
 pub use error::{Error, PathProblem, Position, Warning};
 pub(crate) use facts::{
     Autoload, Connection, Declaration, DeclarationKind, ExtResource, FileKind, Mechanism,
-    NodeAccess, NodeAccessKind, NodePathValue, ParseError, ProjectSettings, Reference, ResultUse,
-    SceneFacts, SceneNode, ScriptFacts, ScriptValue, SourceFile, SubResource, Target, UidFile,
+    NodeAccess, NodeAccessKind, NodePathValue, ParseError, PrivateAccess, ProjectSettings,
+    Reference, ResultUse, SceneFacts, SceneNode, ScriptFacts, ScriptValue, SignalByName,
+    SourceFile, SubResource, Target, UidFile,
 };
 pub use violation::Summary;
 pub(crate) use violation::{Level, MemberKind, Related, Violation, is_inside};

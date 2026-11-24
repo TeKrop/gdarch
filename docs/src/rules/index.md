@@ -14,6 +14,10 @@ Every built-in rule, with its family, the presets it's in and its level with no 
 | [`long-node-path`](long-node-path.md) | node access | `strict` (warn) | off |
 | [`node-search`](node-search.md) | node access | `strict` (warn) | off |
 | [`port-only-use`](port-only-use.md) | boundaries | `recommended` (error), `strict` (error) | error |
+| [`private-member-access`](private-member-access.md) | boundaries | `strict` (warn) | off |
 | [`protected-use`](protected-use.md) | boundaries | `recommended` (error), `strict` (error) | error |
+| [`public-interface`](public-interface.md) | coupling | `strict` (warn) | off |
 | [`root-node-access`](root-node-access.md) | node access | `recommended` (error), `strict` (error) | error |
+| [`signal-by-name`](signal-by-name.md) | signals | `recommended` (error), `strict` (error) | error |
+| [`static-var`](static-var.md) | coupling | `strict` (warn) | off |
 | [`upward-node-access`](upward-node-access.md) | node access | `recommended` (error), `strict` (error) | error |

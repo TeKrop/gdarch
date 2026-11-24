@@ -159,7 +159,7 @@ fn path_literal(expr: &ast::Expr) -> Option<String> {
 
 /// The text of `node` with each run of whitespace, line breaks and comments
 /// between its tokens as one space. Strings keep their own spaces.
-fn collapsed(node: &SyntaxNode) -> String {
+pub(super) fn collapsed(node: &SyntaxNode) -> String {
     let mut text = String::new();
     for token in node
         .descendants_with_tokens()
