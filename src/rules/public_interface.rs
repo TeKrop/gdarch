@@ -29,9 +29,10 @@ declare_rule! {
     ///
     /// A member is public when its name has no leading `_`. Each inner class
     /// counts its own members, and the file's class doesn't count them.
-    /// `const`, `enum`, inner classes, inherited members and engine virtual
-    /// methods such as `_ready` don't count. The violation reports the
-    /// measured count.
+    /// `const`, `enum`, inner classes and inherited members don't count.
+    /// Engine virtual methods such as `_ready` start with `_`, so they never
+    /// count, and Godot reports an error by default when a script method
+    /// overrides any other engine method. The violation is file-level and reports the measured count.
     ///
     /// ```gdscript
     /// # flagged, 11 public signals
@@ -219,22 +220,12 @@ impl PublicInterface {
     ) -> impl Iterator<Item = Violation> + 'p {
         let counts = counts(declarations).into_iter();
         let over = counts.filter(|&((_, count), found)| found > self.max(count));
-        over.map(move |((class, count), found)| {
-            self.violation(file, declarations, class, count, found)
-        })
+        over.map(move |((class, count), found)| self.violation(file, class, count, found))
     }
 
-    /// The violation of `file` for `found` public members of `count` in
-    /// `class`, the inner class path or `None` for the file's class. An inner
-    /// class's violation sits on its `class` line. The file's own is file-level.
-    fn violation(
-        &self,
-        file: &str,
-        declarations: &[Declaration],
-        class: Option<&str>,
-        count: Count,
-        found: usize,
-    ) -> Violation {
+    /// The file-level violation of `file` for `found` public members of
+    /// `count` in `class`, the inner class path or `None` for the file's class.
+    fn violation(&self, file: &str, class: Option<&str>, count: Count, found: usize) -> Violation {
         let (owner, key) = match class {
             Some(class) => (
                 format!("class `{class}`"),
@@ -245,7 +236,6 @@ impl PublicInterface {
         Violation {
             rule: Self::META.id,
             path: file.to_string(),
-            line: class.and_then(|class| class_line(declarations, class)),
             message: format!(
                 "{owner} declares {found} public {}, more than the max of {}",
                 count.name(),
@@ -262,9 +252,7 @@ impl PublicInterface {
 /// by inner class path (`None` for the file's class) and kind.
 fn counts(declarations: &[Declaration]) -> BTreeMap<(Option<&str>, Count), usize> {
     let mut counts = BTreeMap::new();
-    let public = declarations
-        .iter()
-        .filter(|d| d.public && !crate::engine::is_virtual_method(&d.name));
+    let public = declarations.iter().filter(|declaration| declaration.public);
     for declaration in public {
         if let Some(count) = Count::of(declaration.kind) {
             *counts
@@ -273,17 +261,6 @@ fn counts(declarations: &[Declaration]) -> BTreeMap<(Option<&str>, Count), usize
         }
     }
     counts
-}
-
-/// The line of the `class` declaration of the inner class at `path`, as in `Outer.Inner`.
-fn class_line(declarations: &[Declaration], path: &str) -> Option<usize> {
-    let (outer, name) = path
-        .rsplit_once('.')
-        .map_or((None, path), |(outer, name)| (Some(outer), name));
-    let class = declarations.iter().find(|d| {
-        d.kind == DeclarationKind::Class && d.name == name && d.class.as_deref() == outer
-    });
-    class.map(|class| class.line)
 }
 
 #[cfg(test)]
@@ -309,8 +286,8 @@ mod tests {
             found,
             [
                 "None signals Some(2) the script declares 2 public signals, more than the max of 1",
-                "Some(6) Hud.signals Some(2) class `Hud` declares 2 public signals, more than the max of 1",
-                "Some(9) Hud.Deep.signals Some(2) class `Hud.Deep` declares 2 public signals, more than the max of 1",
+                "None Hud.signals Some(2) class `Hud` declares 2 public signals, more than the max of 1",
+                "None Hud.Deep.signals Some(2) class `Hud.Deep` declares 2 public signals, more than the max of 1",
             ]
         );
     }

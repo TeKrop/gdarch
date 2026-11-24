@@ -1,9 +1,9 @@
 # `private-member-access`
 
 Flags `x._name`, a member with a leading `_` read or called on
-anything but `self`. The style guide of Godot's scripting language marks private functions
-and variables with that `_`, so the script reaches into code its
-author may change without notice.
+anything but `self`. The style guide of Godot's scripting language
+marks private functions and variables with that `_`, so the script
+reaches into code its author may change without notice.
 
 Engine virtual methods such as `_ready` pass, because the engine
 declares them with the `_` itself.

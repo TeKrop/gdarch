@@ -1,6 +1,6 @@
 use super::{
     Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Source, Strength, declare_rule,
-    per_script,
+    per_script, script_violation,
 };
 use crate::model::{Level, Project, Violation};
 
@@ -65,18 +65,18 @@ impl Rule for SignalByName {
     }
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
-        out.extend(
-            per_script(&project.signals_by_name).map(|(file, call)| Violation {
-                rule: Self::META.id,
-                path: file.to_string(),
-                line: Some(call.line),
-                message: format!(
-                    "`{}()` names the signal `{}` by a string",
-                    call.method, call.signal
-                ),
-                key: vec![(file.to_string(), call.signal.clone())],
-                ..Violation::default()
-            }),
-        );
+        for (file, call) in per_script(&project.signals_by_name) {
+            let message = format!(
+                "`{}()` names the signal `{}` by a string",
+                call.method, call.signal
+            );
+            out.push(script_violation(
+                Self::META.id,
+                file,
+                call.line,
+                message,
+                &call.signal,
+            ));
+        }
     }
 }

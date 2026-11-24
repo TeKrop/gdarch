@@ -433,10 +433,28 @@ fn node_accesses(project: &Project) -> impl Iterator<Item = (&str, &NodeAccess)>
     per_script(&project.node_accesses)
 }
 
-/// Every fact of a by-script map of `project`, with the path of the script it sits in.
-fn per_script<T>(facts: &BTreeMap<String, Vec<T>>) -> impl Iterator<Item = (&str, &T)> {
-    let scripts = facts.iter();
-    scripts.flat_map(|(file, facts)| facts.iter().map(move |fact| (file.as_str(), fact)))
+/// Every entry of a by-script map of `project`, with the path of the script it sits in.
+fn per_script<T>(map: &BTreeMap<String, Vec<T>>) -> impl Iterator<Item = (&str, &T)> {
+    let scripts = map.iter();
+    scripts.flat_map(|(file, entries)| entries.iter().map(move |entry| (file.as_str(), entry)))
+}
+
+/// The violation of `rule` at `line` of the script `file`, with its baseline `key`.
+fn script_violation(
+    rule: &'static str,
+    file: &str,
+    line: usize,
+    message: String,
+    key: &str,
+) -> Violation {
+    Violation {
+        rule,
+        path: file.to_string(),
+        line: Some(line),
+        message,
+        key: vec![(file.to_string(), key.to_string())],
+        ..Violation::default()
+    }
 }
 
 /// Whether the receiver `receiver` is `self`, written out.
@@ -459,14 +477,7 @@ fn node_violation(
     message: String,
     key: &str,
 ) -> Violation {
-    Violation {
-        rule,
-        path: file.to_string(),
-        line: Some(access.line),
-        message,
-        key: vec![(file.to_string(), key.to_string())],
-        ..Violation::default()
-    }
+    script_violation(rule, file, access.line, message, key)
 }
 /// Whether `id` is kebab-case: `-`-separated parts of lowercase letters and digits.
 pub(crate) fn is_kebab_case(id: &str) -> bool {
@@ -865,14 +876,6 @@ mod tests {
         violations.len()
     }
 
-    /// The rules outside the node access family that read only scripts.
-    const SCRIPT_RULES: [&str; 4] = [
-        "private-member-access",
-        "public-interface",
-        "signal-by-name",
-        "static-var",
-    ];
-
     #[test]
     fn each_doc_example_is_flagged_or_passes_as_it_says() {
         for builtin in builtins() {
@@ -887,7 +890,8 @@ mod tests {
         let id = builtin.meta.id;
         let examples = doc_examples(id, builtin.docs);
         let has = |flagged: bool| examples.iter().any(|example| example.0 == flagged);
-        let script_rule = builtin.meta.family == Family::NodeAccess || SCRIPT_RULES.contains(&id);
+        // A rule with any doc example reads scripts, and so does every node access rule.
+        let script_rule = builtin.meta.family == Family::NodeAccess || !examples.is_empty();
         assert!(
             !script_rule || (has(true) && has(false)),
             "{id}: a script rule needs a flagged and a passing doc example"

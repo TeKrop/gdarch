@@ -1,14 +1,14 @@
 use super::{
     Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Source, Strength, declare_rule,
-    per_script,
+    per_script, script_violation,
 };
 use crate::model::{Level, Project, Violation};
 
 declare_rule! {
     /// Flags `x._name`, a member with a leading `_` read or called on
-    /// anything but `self`. The style guide of Godot's scripting language marks private functions
-    /// and variables with that `_`, so the script reaches into code its
-    /// author may change without notice.
+    /// anything but `self`. The style guide of Godot's scripting language
+    /// marks private functions and variables with that `_`, so the script
+    /// reaches into code its author may change without notice.
     ///
     /// Engine virtual methods such as `_ready` pass, because the engine
     /// declares them with the `_` itself.
@@ -93,16 +93,18 @@ impl Rule for PrivateMemberAccess {
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
         let accesses = per_script(&project.private_accesses)
             .filter(|(_, access)| !crate::engine::is_virtual_method(&access.name));
-        out.extend(accesses.map(|(file, access)| Violation {
-            rule: Self::META.id,
-            path: file.to_string(),
-            line: Some(access.line),
-            message: format!(
+        for (file, access) in accesses {
+            let message = format!(
                 "`{}` reaches the private member `{}` of another object",
                 access.text, access.name
-            ),
-            key: vec![(file.to_string(), access.text.clone())],
-            ..Violation::default()
-        }));
+            );
+            out.push(script_violation(
+                Self::META.id,
+                file,
+                access.line,
+                message,
+                &access.text,
+            ));
+        }
     }
 }

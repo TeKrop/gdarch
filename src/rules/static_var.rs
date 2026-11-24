@@ -1,6 +1,6 @@
 use super::{
     Builtin, Family, Fix, FixtureFile, Glob, Meta, Preset, Rule, Setting, Source, Strength,
-    declare_rule, per_script,
+    declare_rule, per_script, script_violation,
 };
 use crate::model::{DeclarationKind, Level, Project, Violation};
 
@@ -124,17 +124,14 @@ impl Rule for StaticVar {
         let statics = per_script(&project.declarations)
             .filter(|(_, declaration)| declaration.kind == DeclarationKind::StaticVar)
             .filter(|(file, _)| !self.allow.iter().any(|glob| glob.matches(file)));
-        out.extend(statics.map(|(file, declaration)| Violation {
-            rule: Self::META.id,
-            path: file.to_string(),
-            line: Some(declaration.line),
-            message: format!(
+        for (file, declaration) in statics {
+            let message = format!(
                 "`static var {}` keeps state that every user of the class shares",
                 declaration.name
-            ),
-            key: vec![(file.to_string(), declaration.name.clone())],
-            ..Violation::default()
-        }));
+            );
+            let (line, name) = (declaration.line, &declaration.name);
+            out.push(script_violation(Self::META.id, file, line, message, name));
+        }
     }
 }
 

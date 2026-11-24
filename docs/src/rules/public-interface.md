@@ -8,9 +8,10 @@ depend on, so a wide class is hard to change.
 
 A member is public when its name has no leading `_`. Each inner class
 counts its own members, and the file's class doesn't count them.
-`const`, `enum`, inner classes, inherited members and engine virtual
-methods such as `_ready` don't count. The violation reports the
-measured count.
+`const`, `enum`, inner classes and inherited members don't count.
+Engine virtual methods such as `_ready` start with `_`, so they never
+count, and Godot reports an error by default when a script method
+overrides any other engine method. The violation is file-level and reports the measured count.
 
 ```gdscript
 # flagged, 11 public signals
