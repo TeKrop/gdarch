@@ -6,7 +6,7 @@ use super::resolver::Resolver;
 use super::root_script;
 use crate::model::{
     Confidence, Dependency, Mechanism, NodeAccess, NodeAccessKind, NodePathValue, Scene,
-    SceneFacts, SceneNode, ScriptValue, walk, without_property,
+    SceneFacts, SceneNode, ScriptValue, is_imported, walk, without_property,
 };
 
 /// What the rules read of each scene, by path, with only the `NodePath`
@@ -17,16 +17,96 @@ pub(super) fn analyzed_scenes(
 ) -> BTreeMap<String, Scene> {
     let by_path = scenes_by_path(scenes);
     let analyzed = scenes.iter().map(|scene| {
-        let node_paths = exported_node_paths(scene, &by_path, resolver);
         (
             scene.path.clone(),
-            Scene {
-                node_paths,
-                ..Scene::from(scene)
-            },
+            analyzed_scene(scene, &by_path, resolver),
         )
     });
     analyzed.collect()
+}
+
+/// What the rules read of `scene`: its facts, with only its exported
+/// `NodePath` values, and every imported instance it names.
+fn analyzed_scene(
+    scene: &SceneFacts,
+    scenes: &BTreeMap<&str, &SceneFacts>,
+    resolver: &Resolver<'_>,
+) -> Scene {
+    let mut analyzed = Scene::from(scene);
+    analyzed.node_paths = exported_node_paths(scene, scenes, resolver);
+    let editable = scene.editable.iter().map(|editable| editable.path.as_str());
+    let imported = editable.filter(|path| {
+        let file = instanced_file(scene, path, scenes, resolver);
+        file.is_some_and(|file| is_imported(&file))
+    });
+    for path in imported {
+        if !analyzed.imported.iter().any(|known| known == path) {
+            analyzed.imported.push(path.to_string());
+        }
+    }
+    analyzed
+}
+
+/// The file, as its `ext_resource` writes it, that the node at `path` of
+/// `scene` instances. When `scene` doesn't declare that instance, the walk
+/// goes on in the scene that holds the node: the base of an inherited scene,
+/// or the subscene of the deepest instance above the node.
+fn instanced_file(
+    scene: &SceneFacts,
+    path: &str,
+    scenes: &BTreeMap<&str, &SceneFacts>,
+    resolver: &Resolver<'_>,
+) -> Option<String> {
+    let (mut scene, mut path) = (scene, path.to_string());
+    // More steps than scenes means the walk loops, which Godot rejects.
+    for _ in 0..=scenes.len() {
+        if let Some(file) = declared_instance(scene, &path) {
+            return Some(file);
+        }
+        (scene, path) = holder(scene, &path, scenes, resolver)?;
+    }
+    None
+}
+
+/// The file that the node at `path`, declared in `scene` with `instance=`, instances.
+fn declared_instance(scene: &SceneFacts, path: &str) -> Option<String> {
+    let node = scene
+        .nodes
+        .iter()
+        .find(|node| node.instance.is_some() && node.path() == path)?;
+    let entry = scene.ext_resource(node.instance.as_ref()?)?;
+    Some(entry.path.clone())
+}
+
+/// The project scene that holds the node at `path` of `scene`, and the
+/// node's path in it: the subscene of the deepest instance above the node,
+/// else the base scene that an inherited `scene` instances at its root.
+fn holder<'s>(
+    scene: &SceneFacts,
+    path: &str,
+    scenes: &BTreeMap<&str, &'s SceneFacts>,
+    resolver: &Resolver<'_>,
+) -> Option<(&'s SceneFacts, String)> {
+    let instances = scene
+        .nodes
+        .iter()
+        .skip(1)
+        .filter(|node| node.instance.is_some());
+    let above = instances
+        .filter_map(|node| below(node, path).map(|rest| (node, rest)))
+        .max_by_key(|(_, rest)| std::cmp::Reverse(rest.len()));
+    let (node, rest) = match above {
+        Some((node, rest)) => (node, rest),
+        None => (scene.nodes.first()?, path),
+    };
+    let base = scenes.get(instanced(scene, node, resolver)?.as_str())?;
+    Some((base, rest.to_string()))
+}
+
+/// The rest of `path` below `node`, or `None` when `path` doesn't sit
+/// strictly below it.
+fn below<'p>(node: &SceneNode, path: &'p str) -> Option<&'p str> {
+    path.strip_prefix(&node.path())?.strip_prefix('/')
 }
 
 /// Each scene by its path.
@@ -237,7 +317,7 @@ fn node_names(node: &SceneNode) -> Vec<&str> {
 mod tests {
     use std::collections::BTreeSet;
 
-    use crate::model::{Mechanism, ProjectSettings};
+    use crate::model::{FileKind, Mechanism, ProjectSettings};
 
     const LEVEL: &str = r#"[gd_scene format=3]
 
@@ -414,5 +494,77 @@ target = NodePath("..")
             .map(|value| (value.node.as_str(), value.property.as_str()))
             .collect();
         assert_eq!(kept, [(".", "target"), ("Enemy", "target")]);
+    }
+
+    /// The project of the scripts and scenes `files` lists by path and text.
+    fn project(files: &[(&str, &str)]) -> crate::model::Project {
+        let paths: Vec<String> = files.iter().map(|(path, _)| path.to_string()).collect();
+        let scripts: Vec<_> = files
+            .iter()
+            .filter(|(path, _)| FileKind::of(path) == Some(FileKind::Script))
+            .map(|(path, text)| crate::script::extract(path, text.as_bytes()))
+            .collect();
+        let scenes: Vec<_> = files
+            .iter()
+            .filter(|(path, _)| FileKind::of(path) == Some(FileKind::Scene))
+            .map(|(path, text)| crate::scene::extract(path, text.as_bytes()))
+            .collect();
+        let mut paths = paths;
+        paths.sort();
+        super::super::build(
+            paths,
+            &BTreeSet::new(),
+            &scripts,
+            &scenes,
+            &[],
+            &ProjectSettings::default(),
+            &BTreeSet::new(),
+        )
+    }
+
+    #[test]
+    fn build_counts_an_export_of_the_inner_class_a_script_extends() {
+        let level = "[gd_scene format=3]\n\n\
+                     [ext_resource type=\"Script\" path=\"res://boss.gd\" id=\"1\"]\n\n\
+                     [node name=\"Level\" type=\"Node2D\"]\nscript = ExtResource(\"1\")\n\
+                     target = NodePath(\"..\")\n";
+        let project = project(&[
+            (
+                "base.gd",
+                "extends Node\n\n\nclass Inner extends Node2D:\n\t@export var target: Node\n",
+            ),
+            ("boss.gd", "extends \"res://base.gd\".Inner\n"),
+            ("level.tscn", level),
+        ]);
+        let kept = &project.scenes["level.tscn"].node_paths;
+        assert_eq!(kept.len(), 1, "{kept:?}");
+    }
+
+    /// `model.tscn` instances `robot.glb` at `Model`, and two scenes reach it
+    /// with `[editable]` alone: by inheriting `model.tscn`, and through an
+    /// instance of it.
+    #[test]
+    fn build_finds_an_imported_instance_through_a_base_or_a_subscene() {
+        let model = "[gd_scene format=3]\n\n\
+                     [ext_resource type=\"PackedScene\" path=\"res://robot.glb\" id=\"1\"]\n\n\
+                     [node name=\"Enemy\" type=\"Node3D\"]\n\n\
+                     [node name=\"Model\" parent=\".\" instance=ExtResource(\"1\")]\n";
+        let boss = "[gd_scene format=3]\n\n\
+                    [ext_resource type=\"PackedScene\" path=\"res://model.tscn\" id=\"1\"]\n\n\
+                    [node name=\"Boss\" instance=ExtResource(\"1\")]\n\n\
+                    [editable path=\"Model\"]\n";
+        let level = "[gd_scene format=3]\n\n\
+                     [ext_resource type=\"PackedScene\" path=\"res://model.tscn\" id=\"1\"]\n\n\
+                     [node name=\"Level\" type=\"Node3D\"]\n\n\
+                     [node name=\"Enemy\" parent=\".\" instance=ExtResource(\"1\")]\n\n\
+                     [editable path=\"Enemy\"]\n[editable path=\"Enemy/Model\"]\n";
+        let project = project(&[
+            ("boss.tscn", boss),
+            ("level.tscn", level),
+            ("model.tscn", model),
+        ]);
+        assert_eq!(project.scenes["boss.tscn"].imported, ["Model"]);
+        assert_eq!(project.scenes["level.tscn"].imported, ["Enemy/Model"]);
+        assert_eq!(project.scenes["model.tscn"].imported, ["Model"]);
     }
 }

@@ -90,7 +90,9 @@ pub(crate) struct Scene {
     /// properties the node's script exports.
     pub(crate) node_paths: Vec<NodePathValue>,
     /// The node paths of instances of imported files, such as a `.glb`
-    /// model, which have no root script to export anything.
+    /// model, which have no root script to export anything. `graph` adds
+    /// each `[editable]` path that names one through a base scene or a
+    /// subscene.
     pub(crate) imported: Vec<String>,
 }
 
@@ -110,15 +112,17 @@ impl From<&SceneFacts> for Scene {
     }
 }
 
-/// Whether `node` of `facts` instances a file that is no scene: an
-/// imported model such as a `.glb`, `.gltf`, `.blend`, `.fbx` or `.dae`.
+/// Whether `node` of `facts` instances an imported file.
 fn is_imported_instance(facts: &SceneFacts, node: &SceneNode) -> bool {
-    let Some(id) = &node.instance else {
-        return false;
-    };
-    let extension = facts
-        .ext_resource(id)
-        .and_then(|entry| entry.path.rsplit_once('.'))
+    let entry = node.instance.as_ref().and_then(|id| facts.ext_resource(id));
+    entry.is_some_and(|entry| is_imported(&entry.path))
+}
+
+/// Whether a scene instancing the file at `path` instances no scene but an
+/// imported model, such as a `.glb`, `.gltf`, `.blend`, `.fbx` or `.dae`.
+pub(crate) fn is_imported(path: &str) -> bool {
+    let extension = path
+        .rsplit_once('.')
         .map(|(_, extension)| extension.to_ascii_lowercase());
     extension.is_some_and(|extension| extension != "tscn" && extension != "scn")
 }
