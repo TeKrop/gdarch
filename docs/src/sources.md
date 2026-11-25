@@ -72,7 +72,7 @@ Loose. Cited by [`private-member-access`](rules/private-member-access.md).
 
 > Referring directly to a node's parent means that you can't easily move that node to another location in the scene tree.
 
-Loose. Cited by [`node-path-leaves-scene`](rules/node-path-leaves-scene.md), [`upward-node-access`](rules/upward-node-access.md).
+Cited by [`node-path-leaves-scene`](rules/node-path-leaves-scene.md) (loose), [`upward-node-access`](rules/upward-node-access.md) (verified).
 
 ## Godot 4.7 docs, Scene organization
 
@@ -136,7 +136,7 @@ Verified. Cited by [`foreign-node-access`](rules/foreign-node-access.md).
 
 > If you're using `get_parent()` or `get_node("..")`, then you're probably headed for trouble.
 
-Loose. Cited by [`foreign-node-access`](rules/foreign-node-access.md), [`root-node-access`](rules/root-node-access.md), [`upward-node-access`](rules/upward-node-access.md).
+Cited by [`foreign-node-access`](rules/foreign-node-access.md) (loose), [`root-node-access`](rules/root-node-access.md) (loose), [`upward-node-access`](rules/upward-node-access.md) (verified).
 
 ## Mark Seemann, Composition Root
 
