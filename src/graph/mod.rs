@@ -53,6 +53,7 @@ pub(crate) fn build(
     unresolved.sort();
     let tangles = tangles(&files, &dependencies);
     let inherited_scenes = inherited_scenes(scenes, &resolver);
+    let analyzed_scenes = node_paths::analyzed_scenes(scenes, &resolver);
     let analyzed = scripts
         .iter()
         .map(|script| (script.path.clone(), analyzed_script(script, &resolver)))
@@ -64,7 +65,7 @@ pub(crate) fn build(
         unresolved,
         autoloads: settings.autoloads.clone(),
         scripts: analyzed,
-        scenes: scenes.iter().map(|s| (s.path.clone(), s.into())).collect(),
+        scenes: analyzed_scenes,
         inherited_scenes,
         warnings,
     }

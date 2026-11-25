@@ -5,9 +5,81 @@ use std::collections::BTreeMap;
 use super::resolver::Resolver;
 use super::root_script;
 use crate::model::{
-    Confidence, Dependency, Mechanism, NodeAccess, NodeAccessKind, SceneFacts, SceneNode,
-    ScriptValue, walk, without_property,
+    Confidence, Dependency, Mechanism, NodeAccess, NodeAccessKind, NodePathValue, Scene,
+    SceneFacts, SceneNode, ScriptValue, walk, without_property,
 };
+
+/// What the rules read of each scene, by path, with only the `NodePath`
+/// values of properties that the node's script exports.
+pub(super) fn analyzed_scenes(
+    scenes: &[SceneFacts],
+    resolver: &Resolver<'_>,
+) -> BTreeMap<String, Scene> {
+    let by_path = scenes_by_path(scenes);
+    let analyzed = scenes.iter().map(|scene| {
+        let node_paths = exported_node_paths(scene, &by_path, resolver);
+        (
+            scene.path.clone(),
+            Scene {
+                node_paths,
+                ..Scene::from(scene)
+            },
+        )
+    });
+    analyzed.collect()
+}
+
+/// Each scene by its path.
+fn scenes_by_path(scenes: &[SceneFacts]) -> BTreeMap<&str, &SceneFacts> {
+    scenes
+        .iter()
+        .map(|scene| (scene.path.as_str(), scene))
+        .collect()
+}
+
+/// The `NodePath` values of `scene` whose property the script on their node
+/// declares with `@export`. Engine properties such as `skeleton` are left out.
+fn exported_node_paths(
+    scene: &SceneFacts,
+    scenes: &BTreeMap<&str, &SceneFacts>,
+    resolver: &Resolver<'_>,
+) -> Vec<NodePathValue> {
+    let exported = |value: &&NodePathValue| {
+        let script = script_on(scene, &value.node, scenes, resolver);
+        script.is_some_and(|script| resolver.exports(&script, &value.property))
+    };
+    scene.node_paths.iter().filter(exported).cloned().collect()
+}
+
+/// The project script that runs on the node at the path `node` of `scene`:
+/// the root's, inherited or not, the one the node attaches, or the root
+/// script of the scene the node instances.
+fn script_on(
+    scene: &SceneFacts,
+    node: &str,
+    scenes: &BTreeMap<&str, &SceneFacts>,
+    resolver: &Resolver<'_>,
+) -> Option<String> {
+    if node == "." {
+        return root_script(scene, scenes, resolver);
+    }
+    let node = scene
+        .nodes
+        .iter()
+        .find(|candidate| candidate.path() == node)?;
+    attached(scene, node, resolver).or_else(|| instanced_root(scene, node, scenes, resolver))
+}
+
+/// The root script of the project scene that `node` of `scene` instances.
+fn instanced_root(
+    scene: &SceneFacts,
+    node: &SceneNode,
+    scenes: &BTreeMap<&str, &SceneFacts>,
+    resolver: &Resolver<'_>,
+) -> Option<String> {
+    let base = scenes.get(instanced(scene, node, resolver)?.as_str())?;
+    root_script(base, scenes, resolver)
+}
 
 /// One `node-path` dependency per lookup of an attached script whose target
 /// node, in a scene that attaches it, is a project file.
@@ -15,10 +87,7 @@ pub(super) fn node_path_dependencies(
     scenes: &[SceneFacts],
     resolver: &Resolver<'_>,
 ) -> Vec<Dependency> {
-    let by_path: BTreeMap<&str, &SceneFacts> = scenes
-        .iter()
-        .map(|scene| (scene.path.as_str(), scene))
-        .collect();
+    let by_path = scenes_by_path(scenes);
     let found = scenes
         .iter()
         .map(|scene| scene_dependencies(scene, &by_path, resolver));
@@ -300,5 +369,50 @@ script = ExtResource("3")
             .map(|d| (d.from.as_str(), d.to.as_str()))
             .collect();
         assert_eq!(found, [("enemy.gd", "gun.tscn")]);
+    }
+
+    #[test]
+    fn build_keeps_the_node_paths_of_exported_properties_only() {
+        let level = r#"[gd_scene format=3]
+
+[ext_resource type="Script" path="res://boss.gd" id="1"]
+[ext_resource type="PackedScene" path="res://enemy.tscn" id="2"]
+
+[node name="Level" type="Node2D"]
+script = ExtResource("1")
+target = NodePath("Enemy")
+skeleton = NodePath("..")
+
+[node name="Enemy" parent="." instance=ExtResource("2")]
+target = NodePath("..")
+"#;
+        let enemy = "[gd_scene format=3]\n\n\
+                     [ext_resource type=\"Script\" path=\"res://enemy.gd\" id=\"1\"]\n\n\
+                     [node name=\"Enemy\" type=\"Node2D\"]\nscript = ExtResource(\"1\")\n";
+        let files = ["boss.gd", "enemy.gd", "enemy.tscn", "level.tscn"].map(String::from);
+        let scripts = [
+            // `boss.gd` gets `target` from the script it extends.
+            crate::script::extract("boss.gd", b"extends \"res://enemy.gd\"\n"),
+            crate::script::extract("enemy.gd", b"extends Node2D\n\n@export var target: Node\n"),
+        ];
+        let scenes = [
+            crate::scene::extract("enemy.tscn", enemy.as_bytes()),
+            crate::scene::extract("level.tscn", level.as_bytes()),
+        ];
+        let project = super::super::build(
+            files.to_vec(),
+            &BTreeSet::new(),
+            &scripts,
+            &scenes,
+            &[],
+            &ProjectSettings::default(),
+            &BTreeSet::new(),
+        );
+        let kept: Vec<(&str, &str)> = project.scenes["level.tscn"]
+            .node_paths
+            .iter()
+            .map(|value| (value.node.as_str(), value.property.as_str()))
+            .collect();
+        assert_eq!(kept, [(".", "target"), ("Enemy", "target")]);
     }
 }

@@ -7,6 +7,10 @@ is relative to the node that holds the property, so `NodePath("..")`
 on a child of the root passes and the same value on the root is
 flagged.
 
+Only a property that the node's script, or a project script it
+extends, declares with `@export` counts. Engine properties that the
+editor saves as a `NodePath`, such as `MeshInstance3D.skeleton`, pass.
+
 A value that the parent scene sets on the node that instances the
 scene passes. It is written in the parent's file and climbs only
 inside the parent's tree, which is how a parent hands a node to its
