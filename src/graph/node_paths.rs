@@ -79,7 +79,11 @@ fn is_own_lookup(access: &NodeAccess) -> bool {
         NodeAccessKind::GetNode,
         NodeAccessKind::GetNodeOrNull,
     ];
-    kinds.contains(&access.kind) && access.receiver.as_deref().is_none_or(|r| r == "self")
+    kinds.contains(&access.kind)
+        && access
+            .receiver
+            .as_deref()
+            .is_none_or(|receiver| receiver == "self")
 }
 
 /// The project script `node` attaches with `script = ExtResource(...)`.
@@ -150,13 +154,14 @@ impl<'s> Tree<'s> {
 
 /// The names from the scene root down to `node`, as its `parent` and `name` give them.
 fn node_names(node: &SceneNode) -> Vec<&str> {
-    let mut names = Vec::new();
-    if let Some(parent) = node.parent.as_deref() {
-        // A parent path never climbs, so the walk always succeeds.
-        let _ = walk(&mut names, parent);
-        names.push(node.name.as_str());
-    }
-    names
+    let Some(parent) = node.parent.as_deref() else {
+        return Vec::new();
+    };
+    // A `..` in a broken file stays a name, which matches no node.
+    let parents = parent
+        .split('/')
+        .filter(|name| !name.is_empty() && *name != ".");
+    parents.chain([node.name.as_str()]).collect()
 }
 
 #[cfg(test)]
