@@ -5,7 +5,7 @@ use std::ops::ControlFlow;
 
 use crate::engine;
 use crate::model::{
-    DeclarationKind, Mechanism, Reference, ScriptFacts, Target, class_path, is_external,
+    DeclarationKind, Mechanism, Reference, SceneFacts, ScriptFacts, Target, class_path, is_external,
 };
 
 /// The tables a reference resolves through.
@@ -218,6 +218,12 @@ impl<'f> Resolver<'f> {
             Some(found) => Some((*found).to_string()),
             None => self.resolve_path(from, path),
         }
+    }
+
+    /// The project file of the `ext_resource` with `id` in `scene`.
+    pub(super) fn resolve_ext(&self, scene: &SceneFacts, id: &str) -> Option<String> {
+        let entry = scene.ext_resource(id)?;
+        self.resolve_resource(&scene.path, entry.uid.as_deref(), &entry.path)
     }
 
     /// A `uid://` path through the uid table, or any other path through

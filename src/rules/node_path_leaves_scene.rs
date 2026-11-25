@@ -1,7 +1,7 @@
 use super::{
     Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Source, Strength, declare_rule,
 };
-use crate::model::{Level, NodePathValue, Project, Violation};
+use crate::model::{Level, NodePathValue, Project, Violation, walk, without_property};
 
 declare_rule! {
     /// Flags an exported `NodePath` value in a `.tscn` file that points
@@ -75,6 +75,13 @@ declare_rule! {
         since: "0.1.0",
         sources: &[
             Source {
+                title: "Godot 4.7 docs, Instancing with signals",
+                url: "https://docs.godotengine.org/en/4.7/tutorials/scripting/instancing_with_signals.html",
+                quote: "Referring directly to a node's parent means that you can't easily move that node to another location in the scene tree.",
+                strength: Strength::Loose,
+                note: Some("About code that reaches for its parent. A saved `NodePath` above the root does the same."),
+            },
+            Source {
                 title: "Godot 4.7 docs, Scene organization",
                 url: "https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html",
                 quote: "If at all possible, you should design scenes to have no dependencies. \
@@ -114,26 +121,12 @@ impl Rule for NodePathLeavesScene {
 /// Whether the `NodePath` in `value` is absolute, or climbs above the root
 /// from the node that holds it.
 fn leaves_scene(value: &NodePathValue) -> bool {
-    // A `:` starts the property path, which names no node.
-    let path = value
-        .path
-        .split_once(':')
-        .map_or(value.path.as_str(), |(nodes, _)| nodes);
-    if path.starts_with('/') {
-        return true;
-    }
-    let mut depth = value.node.split('/').filter(|name| *name != ".").count();
-    for segment in path.split('/') {
-        match segment {
-            "" | "." => {}
-            ".." => match depth.checked_sub(1) {
-                Some(up) => depth = up,
-                None => return true,
-            },
-            _ => depth += 1,
-        }
-    }
-    false
+    let path = without_property(&value.path);
+    let mut at = Vec::new();
+    path.starts_with('/')
+        || walk(&mut at, &value.node)
+            .and_then(|()| walk(&mut at, path))
+            .is_none()
 }
 
 /// How a message names the node at `node`, a path from the scene root.

@@ -986,10 +986,6 @@ mod tests {
         }
     }
 
-    /// The node access rules that read `.tscn` files, whose doc examples
-    /// are scene text rather than `gdscript`.
-    const SCENE_RULES: [&str; 2] = ["editable-children", "node-path-leaves-scene"];
-
     /// Asserts that each doc example line of `builtin` gets a violation when
     /// it's marked flagged and none when it's marked passing, and that a
     /// script rule has both.
@@ -998,8 +994,8 @@ mod tests {
         let examples = doc_examples(id, builtin.docs);
         let has = |flagged: bool| examples.iter().any(|example| example.0 == flagged);
         // A rule with any doc example reads scripts, and so does every node
-        // access rule but the ones that read scene files.
-        let scene_rule = SCENE_RULES.contains(&id);
+        // access rule but those whose examples are scene text.
+        let scene_rule = builtin.docs.contains("```ini");
         let script_rule =
             (builtin.meta.family == Family::NodeAccess && !scene_rule) || !examples.is_empty();
         assert!(

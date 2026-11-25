@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 
 use super::{
-    Autoload, Declaration, Mechanism, NodeAccess, NodePathValue, PrivateAccess, SceneFacts,
-    SceneNode, ScriptFacts, SignalByName, Warning,
+    Autoload, Declaration, Editable, Mechanism, NodeAccess, NodePathValue, PrivateAccess,
+    SceneFacts, SceneNode, ScriptFacts, SignalByName, Warning,
 };
 
 /// A file under `addons/`: rules count dependencies into it but never flag it.
@@ -85,8 +85,7 @@ pub(crate) struct Script {
 pub(crate) struct Scene {
     /// Root first.
     pub(crate) nodes: Vec<SceneNode>,
-    /// The node paths of `[editable path=]` entries.
-    pub(crate) editable: Vec<String>,
+    pub(crate) editable: Vec<Editable>,
     /// `NodePath(...)` property values on nodes.
     pub(crate) node_paths: Vec<NodePathValue>,
 }

@@ -6,8 +6,8 @@ The scene instances the subscene X, and then:
 - adds a node below a node inside X, with Editable Children on for X;
 - adds a node below a node inside X with Editable Children off, which
   Godot doesn't keep when it exports the scene;
-- turns Editable Children on for X and adds nothing, which means it
-  changes the properties of X's inner nodes.
+- turns Editable Children on for X and adds nothing inside it, which
+  opens X's inner nodes to edits.
 
 Adding a node right under the instance itself passes, since the
 subscene's root is the one node it shows. So does an inherited

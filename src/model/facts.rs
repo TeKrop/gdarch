@@ -328,8 +328,7 @@ pub(crate) struct SceneFacts {
     /// The `script` of a `.tres` file's `[resource]` section.
     pub(crate) script: Option<ScriptValue>,
     pub(crate) connections: Vec<Connection>,
-    /// The node paths of `[editable path=]` entries.
-    pub(crate) editable: Vec<String>,
+    pub(crate) editable: Vec<Editable>,
     /// `NodePath(...)` property values on nodes.
     pub(crate) node_paths: Vec<NodePathValue>,
     /// The root node instances another scene.
@@ -397,6 +396,21 @@ pub(crate) struct SceneNode {
     pub(crate) groups: Vec<String>,
     pub(crate) unique_name: bool,
     pub(crate) script: Option<ScriptValue>,
+    pub(crate) line: usize,
+}
+
+impl SceneNode {
+    /// The node's path from the scene root, as [`super::node_path`] writes it.
+    pub(crate) fn path(&self) -> String {
+        super::node_path(self.parent.as_deref(), &self.name)
+    }
+}
+
+/// An `[editable path=]` entry: Editable Children is on for the instance at `path`.
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct Editable {
+    /// The instance's node path from the scene root.
+    pub(crate) path: String,
     pub(crate) line: usize,
 }
 

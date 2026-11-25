@@ -1,9 +1,12 @@
 //! Resolves a script's node lookups against the scenes that attach it
 //! (SPEC.md §4.3).
+use std::collections::BTreeMap;
+
 use super::resolver::Resolver;
+use super::root_script;
 use crate::model::{
     Confidence, Dependency, Mechanism, NodeAccess, NodeAccessKind, SceneFacts, SceneNode,
-    ScriptValue,
+    ScriptValue, walk, without_property,
 };
 
 /// One `node-path` dependency per lookup of an attached script whose target
@@ -12,18 +15,37 @@ pub(super) fn node_path_dependencies(
     scenes: &[SceneFacts],
     resolver: &Resolver<'_>,
 ) -> Vec<Dependency> {
+    let by_path: BTreeMap<&str, &SceneFacts> = scenes
+        .iter()
+        .map(|scene| (scene.path.as_str(), scene))
+        .collect();
     let found = scenes
         .iter()
-        .map(|scene| scene_dependencies(scene, resolver));
+        .map(|scene| scene_dependencies(scene, &by_path, resolver));
     found.flatten().collect()
 }
 
-/// The `node-path` dependencies of each project script that `scene` attaches to one of its nodes.
-fn scene_dependencies(scene: &SceneFacts, resolver: &Resolver<'_>) -> Vec<Dependency> {
+/// The `node-path` dependencies of each project script that runs on a node
+/// of `scene`: the root's, inherited from a base scene or not, and each
+/// script another node attaches.
+// shortcut: the tree holds only the nodes `scene` writes, so a lookup of a
+// node that an inherited scene gets from its base resolves to nothing. Merge
+// the base's nodes into the tree if those lookups matter.
+fn scene_dependencies(
+    scene: &SceneFacts,
+    scenes: &BTreeMap<&str, &SceneFacts>,
+    resolver: &Resolver<'_>,
+) -> Vec<Dependency> {
     let tree = Tree::new(scene);
+    let root = root_script(scene, scenes, resolver);
+    let attached = scene
+        .nodes
+        .iter()
+        .skip(1)
+        .map(|node| attached(scene, node, resolver));
     let mut found = Vec::new();
-    for (at, node) in tree.paths.iter().zip(&scene.nodes) {
-        let Some(script) = attached(scene, node, resolver) else {
+    for (at, script) in tree.paths.iter().zip(std::iter::once(root).chain(attached)) {
+        let Some(script) = script else {
             continue;
         };
         let Some(facts) = resolver.scripts.get(script.as_str()) else {
@@ -65,17 +87,17 @@ fn attached(scene: &SceneFacts, node: &SceneNode, resolver: &Resolver<'_>) -> Op
     let Some(ScriptValue::Ext(id)) = &node.script else {
         return None;
     };
-    let entry = scene.ext_resource(id)?;
-    resolver.resolve_resource(&scene.path, entry.uid.as_deref(), &entry.path)
+    resolver.resolve_ext(scene, id)
+}
+
+/// The project scene `node` instances with `instance=ExtResource(...)`.
+fn instanced(scene: &SceneFacts, node: &SceneNode, resolver: &Resolver<'_>) -> Option<String> {
+    resolver.resolve_ext(scene, node.instance.as_ref()?)
 }
 
 /// The project file at `node`: the script it attaches, else the scene it instances.
 fn file_at(scene: &SceneFacts, node: &SceneNode, resolver: &Resolver<'_>) -> Option<String> {
-    let instanced = || {
-        let entry = scene.ext_resource(node.instance.as_ref()?)?;
-        resolver.resolve_resource(&scene.path, entry.uid.as_deref(), &entry.path)
-    };
-    attached(scene, node, resolver).or_else(instanced)
+    attached(scene, node, resolver).or_else(|| instanced(scene, node, resolver))
 }
 
 /// The nodes of one scene as paths from its root, in node order.
@@ -100,15 +122,12 @@ impl<'s> Tree<'s> {
     // shortcut: a node inside an instanced subscene resolves to nothing, since
     // the walk reads one scene. Follow `instance=` if those lookups matter.
     fn find(&self, from: &[&'s str], path: &'s str) -> Option<usize> {
-        // A `:` starts the property path, which names no node.
-        let path = path.split_once(':').map_or(path, |(nodes, _)| nodes);
+        let path = without_property(path);
         if path.starts_with('/') {
             return None;
         }
         let (mut at, rest) = self.start(from, path)?;
-        for segment in rest.split('/') {
-            step(&mut at, segment)?;
-        }
+        walk(&mut at, rest)?;
         self.paths.iter().position(|path| *path == at)
     }
 
@@ -129,28 +148,15 @@ impl<'s> Tree<'s> {
     }
 }
 
-/// Moves `at` one segment of a node path down, or up for `..`. `None`
-/// when `..` climbs above the root.
-fn step<'s>(at: &mut Vec<&'s str>, segment: &'s str) -> Option<()> {
-    match segment {
-        "" | "." => {}
-        ".." => {
-            at.pop()?;
-        }
-        name => at.push(name),
-    }
-    Some(())
-}
-
 /// The names from the scene root down to `node`, as its `parent` and `name` give them.
 fn node_names(node: &SceneNode) -> Vec<&str> {
-    let Some(parent) = node.parent.as_deref() else {
-        return Vec::new();
-    };
-    let parents = parent
-        .split('/')
-        .filter(|name| !name.is_empty() && *name != ".");
-    parents.chain([node.name.as_str()]).collect()
+    let mut names = Vec::new();
+    if let Some(parent) = node.parent.as_deref() {
+        // A parent path never climbs, so the walk always succeeds.
+        let _ = walk(&mut names, parent);
+        names.push(node.name.as_str());
+    }
+    names
 }
 
 #[cfg(test)]
@@ -248,5 +254,46 @@ script = ExtResource("3")
                 ("level.gd", 7, "hud.gd"),
             ]
         );
+    }
+
+    #[test]
+    fn build_resolves_the_lookups_of_a_root_script_an_inherited_scene_runs() {
+        let enemy = "[gd_scene format=3]\n\n\
+                     [ext_resource type=\"Script\" path=\"res://enemy.gd\" id=\"1\"]\n\n\
+                     [node name=\"Enemy\" type=\"Node2D\"]\nscript = ExtResource(\"1\")\n";
+        let boss = "[gd_scene format=3]\n\n\
+                    [ext_resource type=\"PackedScene\" path=\"res://enemy.tscn\" id=\"1\"]\n\
+                    [ext_resource type=\"PackedScene\" path=\"res://gun.tscn\" id=\"2\"]\n\n\
+                    [node name=\"Boss\" instance=ExtResource(\"1\")]\n\n\
+                    [node name=\"Gun\" parent=\".\" instance=ExtResource(\"2\")]\n";
+        let files = ["boss.tscn", "enemy.gd", "enemy.tscn", "gun.tscn"].map(String::from);
+        let scripts = [crate::script::extract(
+            "enemy.gd",
+            b"extends Node2D\n\n\nfunc _ready() -> void:\n\t$Gun.show()\n",
+        )];
+        let scenes = [
+            crate::scene::extract("boss.tscn", boss.as_bytes()),
+            crate::scene::extract("enemy.tscn", enemy.as_bytes()),
+            crate::scene::extract(
+                "gun.tscn",
+                b"[gd_scene format=3]\n\n[node name=\"Gun\" type=\"Node2D\"]\n",
+            ),
+        ];
+        let project = super::super::build(
+            files.to_vec(),
+            &BTreeSet::new(),
+            &scripts,
+            &scenes,
+            &[],
+            &ProjectSettings::default(),
+            &BTreeSet::new(),
+        );
+        let found: Vec<(&str, &str)> = project
+            .dependencies
+            .iter()
+            .filter(|d| d.mechanism == Mechanism::NodePath)
+            .map(|d| (d.from.as_str(), d.to.as_str()))
+            .collect();
+        assert_eq!(found, [("enemy.gd", "gun.tscn")]);
     }
 }

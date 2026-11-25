@@ -331,8 +331,7 @@ fn root_script(
             Some(ScriptValue::Sub(_) | ScriptValue::Null) => return None,
             None => root.instance.as_ref()?,
         };
-        let entry = scene.ext_resource(id)?;
-        let target = resolver.resolve_resource(&scene.path, entry.uid.as_deref(), &entry.path)?;
+        let target = resolver.resolve_ext(scene, id)?;
         if root.script.is_some() {
             return Some(target);
         }

@@ -12,8 +12,8 @@ declare_rule! {
     /// - adds a node below a node inside X, with Editable Children on for X;
     /// - adds a node below a node inside X with Editable Children off, which
     ///   Godot doesn't keep when it exports the scene;
-    /// - turns Editable Children on for X and adds nothing, which means it
-    ///   changes the properties of X's inner nodes.
+    /// - turns Editable Children on for X and adds nothing inside it, which
+    ///   opens X's inner nodes to edits.
     ///
     /// Adding a node right under the instance itself passes, since the
     /// subscene's root is the one node it shows. So does an inherited
@@ -101,7 +101,7 @@ impl Rule for EditableChildren {
 /// How a scene reaches into one subscene it instances.
 #[derive(Debug, Default)]
 struct Reach {
-    /// The line of the node that instances it, if the scene has one.
+    /// The line of the node that instances it, else of its `[editable]` entry.
     line: Option<usize>,
     /// `[editable path=]` names it.
     editable: bool,
@@ -121,7 +121,7 @@ fn reached(scene: &Scene) -> BTreeMap<String, Reach> {
         .iter()
         .skip(1)
         .filter(|node| node.kind.is_some() || node.instance.is_some())
-        .map(|node| (node, node_path(node)))
+        .map(|node| (node, node.path()))
         .collect();
     let own: BTreeSet<&str> = added.iter().map(|(_, path)| path.as_str()).collect();
     let mut subscenes: BTreeMap<String, Reach> = added
@@ -137,8 +137,10 @@ fn reached(scene: &Scene) -> BTreeMap<String, Reach> {
             )
         })
         .collect();
-    for path in &scene.editable {
-        subscenes.entry(path.clone()).or_default().editable = true;
+    for editable in &scene.editable {
+        let reach = subscenes.entry(editable.path.clone()).or_default();
+        reach.line = reach.line.or(Some(editable.line));
+        reach.editable = true;
     }
     let parents = added.iter().filter_map(|(node, _)| node.parent.as_deref());
     for parent in parents.filter(|parent| *parent != "." && !own.contains(parent)) {
@@ -166,15 +168,6 @@ fn inside<'s>(subscenes: &'s mut BTreeMap<String, Reach>, parent: &str) -> Optio
     subscenes.get_mut(&found)
 }
 
-/// The path of `node` from the scene root, as `[editable path=]` writes it.
-fn node_path(node: &SceneNode) -> String {
-    match node.parent.as_deref() {
-        None => ".".to_string(),
-        Some(".") => node.name.clone(),
-        Some(parent) => format!("{parent}/{}", node.name),
-    }
-}
-
 /// How `reach` reaches into the subscene at `subscene`, in words.
 fn message(subscene: &str, reach: &Reach) -> String {
     match (reach.adds, reach.editable) {
@@ -186,7 +179,7 @@ fn message(subscene: &str, reach: &Reach) -> String {
              and the export drops them"
         ),
         (false, _) => format!(
-            "the scene turns on Editable Children for subscene `{subscene}` and changes its inner nodes"
+            "the scene turns on Editable Children for subscene `{subscene}`, which opens its inner nodes to edits"
         ),
     }
 }

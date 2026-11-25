@@ -72,7 +72,7 @@ Loose. Cited by [`private-member-access`](rules/private-member-access.md).
 
 > Referring directly to a node's parent means that you can't easily move that node to another location in the scene tree.
 
-Verified. Cited by [`upward-node-access`](rules/upward-node-access.md).
+Loose. Cited by [`node-path-leaves-scene`](rules/node-path-leaves-scene.md), [`upward-node-access`](rules/upward-node-access.md).
 
 ## Godot 4.7 docs, Scene organization
 
