@@ -11,8 +11,9 @@ The scene instances the subscene X, and then:
 
 Adding a node right under the instance itself passes, since the
 subscene's root is the one node it shows. So does an inherited
-scene adding nodes to the scene it inherits. Scenes under `addons/`
-are never flagged.
+scene adding nodes to the scene it inherits, and a scene reaching
+into an imported model such as a `.glb`, which has no root script to
+export anything. Scenes under `addons/` are never flagged.
 
 ```ini
 [node name="Guard" parent="." instance=ExtResource("1")]

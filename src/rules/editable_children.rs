@@ -17,8 +17,9 @@ declare_rule! {
     ///
     /// Adding a node right under the instance itself passes, since the
     /// subscene's root is the one node it shows. So does an inherited
-    /// scene adding nodes to the scene it inherits. Scenes under `addons/`
-    /// are never flagged.
+    /// scene adding nodes to the scene it inherits, and a scene reaching
+    /// into an imported model such as a `.glb`, which has no root script to
+    /// export anything. Scenes under `addons/` are never flagged.
     ///
     /// ```ini
     /// [node name="Guard" parent="." instance=ExtResource("1")]
@@ -148,7 +149,9 @@ fn reached(scene: &Scene) -> BTreeMap<String, Reach> {
             reach.adds = true;
         }
     }
-    subscenes.retain(|_, reach| reach.editable || reach.adds);
+    // An imported model has no root script that could export what the scene edits.
+    subscenes
+        .retain(|path, reach| (reach.editable || reach.adds) && !scene.imported.contains(path));
     subscenes
 }
 
@@ -271,6 +274,25 @@ modulate = Color(1, 0, 0, 1)
 [node name="Boss" instance=ExtResource("1")]
 
 [node name="Crown" type="Sprite2D" parent="Body/Sprite"]
+"#,
+        );
+        assert_eq!(found, []);
+    }
+
+    #[test]
+    fn an_imported_model_may_be_edited() {
+        let found = check(
+            r#"[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://player.glb" id="1"]
+
+[node name="Player" type="CharacterBody3D"]
+
+[node name="Model" parent="." instance=ExtResource("1")]
+
+[node name="Attachment" type="BoneAttachment3D" parent="Model/Skeleton3D"]
+
+[editable path="Model"]
 "#,
         );
         assert_eq!(found, []);

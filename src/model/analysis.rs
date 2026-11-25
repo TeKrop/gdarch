@@ -86,8 +86,12 @@ pub(crate) struct Scene {
     /// Root first.
     pub(crate) nodes: Vec<SceneNode>,
     pub(crate) editable: Vec<Editable>,
-    /// `NodePath(...)` property values on nodes.
+    /// `NodePath(...)` property values on nodes. `graph` keeps only those of
+    /// properties the node's script exports.
     pub(crate) node_paths: Vec<NodePathValue>,
+    /// The node paths of instances of imported files, such as a `.glb`
+    /// model, which have no root script to export anything.
+    pub(crate) imported: Vec<String>,
 }
 
 impl From<&SceneFacts> for Scene {
@@ -96,8 +100,27 @@ impl From<&SceneFacts> for Scene {
             nodes: facts.nodes.clone(),
             editable: facts.editable.clone(),
             node_paths: facts.node_paths.clone(),
+            imported: facts
+                .nodes
+                .iter()
+                .filter(|node| is_imported_instance(facts, node))
+                .map(SceneNode::path)
+                .collect(),
         }
     }
+}
+
+/// Whether `node` of `facts` instances a file that is no scene: an
+/// imported model such as a `.glb`, `.gltf`, `.blend`, `.fbx` or `.dae`.
+fn is_imported_instance(facts: &SceneFacts, node: &SceneNode) -> bool {
+    let Some(id) = &node.instance else {
+        return false;
+    };
+    let extension = facts
+        .ext_resource(id)
+        .and_then(|entry| entry.path.rsplit_once('.'))
+        .map(|(_, extension)| extension.to_ascii_lowercase());
+    extension.is_some_and(|extension| extension != "tscn" && extension != "scn")
 }
 
 /// How many project classes deep one class of a script is, itself included.

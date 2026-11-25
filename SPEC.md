@@ -354,7 +354,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 #### `editable-children`
 
-- **Flags** one violation per subscene X that a project scene reaches into. Scenes under `addons/` are never flagged. It fires when:
+- **Flags** one violation per subscene X that a project scene reaches into. Scenes under `addons/` are never flagged, and neither is an X that instances an imported file such as a `.glb`, which has no root script to export anything. It fires when:
   - the scene adds a child below a node inside X and has `[editable path="X"]`;
   - the scene adds a child below a node inside X without the tag, and the message also says the export drops that child;
   - the scene has `[editable path="X"]` and adds no children, which means it edits X's inner properties.
