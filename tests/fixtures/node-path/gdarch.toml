@@ -1,0 +1,7 @@
+preset = "only"
+
+[presets.only]
+
+[rules]
+dependency-cycle = "error"
+upward-node-access = "error"

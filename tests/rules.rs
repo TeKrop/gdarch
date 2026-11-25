@@ -100,3 +100,12 @@ fn editable_children() {
         insta::assert_snapshot!(concise("editable-children"));
     });
 }
+
+/// `node-path` dependencies reach the cycle rule, so one upward lookup can
+/// fail both `upward-node-access` and `dependency-cycle`.
+#[test]
+fn node_path_dependencies_reach_the_cycle_rule() {
+    insta::with_settings!({ filters => vec![common::TIME] }, {
+        insta::assert_snapshot!(concise("node-path"));
+    });
+}

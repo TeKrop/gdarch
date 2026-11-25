@@ -1,0 +1,12 @@
+---
+source: tests/rules.rs
+expression: "concise(\"node-path\")"
+---
+hud.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies
+    hud.gd:9 -> level.gd (node-path)
+    level.gd:5 -> hud.gd (node-path)
+hud.gd:9:1: error[upward-node-access] `get_node("..")` climbs 1 level with `..`, and `max` is 0
+
+Checked 4 files (2 gd, 2 tscn) in [TIME]
+Found 2 errors
+Read a rule with gdarch rule <id>: dependency-cycle, upward-node-access
