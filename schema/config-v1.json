@@ -78,6 +78,23 @@
             }
           ]
         },
+        "editable-children": {
+          "description": "Flags each subscene that a scene reaches into, once per subscene. The scene instances the subscene X, and then:",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "fan-in": {
           "description": "Flags a project file that more than `max` distinct project files depend on. Every change to such a file can break all of them, so it is hard to change.",
           "anyOf": [
@@ -206,6 +223,23 @@
                   "format": "uint",
                   "default": 2,
                   "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "node-path-leaves-scene": {
+          "description": "Flags an exported `NodePath` value in a `.tscn` file that points outside the scene: a path that climbs with `..` above the scene's root, or an absolute path such as `/root/Level/Player`. A `NodePath` is relative to the node that holds the property, so `NodePath(\"..\")` on a child of the root passes and the same value on the root is flagged.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
                 }
               },
               "additionalProperties": false

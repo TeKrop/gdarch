@@ -72,7 +72,7 @@ Loose. Cited by [`private-member-access`](rules/private-member-access.md).
 
 > Referring directly to a node's parent means that you can't easily move that node to another location in the scene tree.
 
-Verified. Cited by [`upward-node-access`](rules/upward-node-access.md).
+Cited by [`node-path-leaves-scene`](rules/node-path-leaves-scene.md) (loose), [`upward-node-access`](rules/upward-node-access.md) (verified).
 
 ## Godot 4.7 docs, Scene organization
 
@@ -80,7 +80,7 @@ Verified. Cited by [`upward-node-access`](rules/upward-node-access.md).
 
 > If at all possible, you should design scenes to have no dependencies.
 
-Loose. Cited by [`fan-out`](rules/fan-out.md), [`foreign-node-access`](rules/foreign-node-access.md).
+Loose. Cited by [`fan-out`](rules/fan-out.md), [`foreign-node-access`](rules/foreign-node-access.md), [`node-path-leaves-scene`](rules/node-path-leaves-scene.md).
 
 ## Godot 4.7 docs, Scene unique nodes
 
@@ -136,7 +136,7 @@ Verified. Cited by [`foreign-node-access`](rules/foreign-node-access.md).
 
 > If you're using `get_parent()` or `get_node("..")`, then you're probably headed for trouble.
 
-Loose. Cited by [`foreign-node-access`](rules/foreign-node-access.md), [`root-node-access`](rules/root-node-access.md), [`upward-node-access`](rules/upward-node-access.md).
+Cited by [`foreign-node-access`](rules/foreign-node-access.md) (loose), [`root-node-access`](rules/root-node-access.md) (loose), [`upward-node-access`](rules/upward-node-access.md) (verified).
 
 ## Mark Seemann, Composition Root
 
@@ -206,9 +206,9 @@ Verified. Cited by [`script-inheritance-depth`](rules/script-inheritance-depth.m
 
 <https://github.com/abmarnie/godot-architecture-organization-advice>
 
-> Use the new scene unique nodes feature to get nodes in a non-fragile way. Using `@export` is fine too.
+> Keep subscene children non-editable for encapsulation. Exceptions can be made (e.g., for editing collision shapes), but a design requiring editable children generally indicates that the scene's root node controller script is insufficiently exposing data or functionality.
 
-Loose. Cited by [`foreign-node-access`](rules/foreign-node-access.md), [`long-node-path`](rules/long-node-path.md), [`private-member-access`](rules/private-member-access.md), [`root-node-access`](rules/root-node-access.md), [`scene-inheritance-depth`](rules/scene-inheritance-depth.md), [`upward-node-access`](rules/upward-node-access.md).
+Loose. Cited by [`editable-children`](rules/editable-children.md), [`foreign-node-access`](rules/foreign-node-access.md), [`long-node-path`](rules/long-node-path.md), [`node-path-leaves-scene`](rules/node-path-leaves-scene.md), [`private-member-access`](rules/private-member-access.md), [`root-node-access`](rules/root-node-access.md), [`scene-inheritance-depth`](rules/scene-inheritance-depth.md), [`upward-node-access`](rules/upward-node-access.md).
 
 ## gdtoolkit, Linter
 

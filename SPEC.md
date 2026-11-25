@@ -336,7 +336,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 #### `node-path-leaves-scene`
 
-- **Flags** an exported `NodePath` value in a `.tscn` that climbs above that scene's root. A value set by the parent scene that instances it is legal.
+- **Flags** an exported `NodePath` value in a `.tscn` that climbs above that scene's root, measured from the node that holds it, or that is absolute. Exported means the script on that node, or a project script it extends, declares the property with `@export`, so engine properties such as `MeshInstance3D.skeleton` pass. A value set by the parent scene that instances it is legal.
 - **Sources:** Godot docs, scene organization and instancing with signals (loose); abmarnie (loose).
 - **Baseline:** key is the property path and value as written.
 
@@ -354,7 +354,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 #### `editable-children`
 
-- **Flags** one violation per subscene X that a project scene reaches into. Scenes under `addons/` are never flagged. It fires when:
+- **Flags** one violation per subscene X that a project scene reaches into. Scenes under `addons/` are never flagged, and neither is an X that instances an imported file such as a `.glb`, which has no root script to export anything. It fires when:
   - the scene adds a child below a node inside X and has `[editable path="X"]`;
   - the scene adds a child below a node inside X without the tag, and the message also says the export drops that child;
   - the scene has `[editable path="X"]` and adds no children, which means it edits X's inner properties.

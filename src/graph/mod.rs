@@ -1,4 +1,5 @@
 //! Resolves references across files into dependencies, and finds tangles.
+mod node_paths;
 mod resolver;
 mod tangles;
 
@@ -45,20 +46,18 @@ pub(crate) fn build(
         extension_classes,
     };
     let Resolved {
-        mut dependencies,
+        dependencies,
         mut unresolved,
     } = resolve_all(scripts, scenes, &resolver);
-    // The scene factory drop: a script may use the scene whose root it attaches to.
-    let roots = root_scripts(scenes, &resolver);
-    dependencies.retain(|d| roots.get(d.to.as_str()) != Some(&d.from));
-    dependencies.sort();
+    let dependencies = with_node_paths(dependencies, scenes, &resolver);
     unresolved.sort();
     let tangles = tangles(&files, &dependencies);
+    let inherited_scenes = inherited_scenes(scenes, &resolver);
+    let analyzed_scenes = node_paths::analyzed_scenes(scenes, &resolver);
     let analyzed = scripts
         .iter()
         .map(|script| (script.path.clone(), analyzed_script(script, &resolver)))
         .collect();
-    let inherited_scenes = inherited_scenes(scenes, &resolver);
     Project {
         files,
         dependencies,
@@ -66,6 +65,7 @@ pub(crate) fn build(
         unresolved,
         autoloads: settings.autoloads.clone(),
         scripts: analyzed,
+        scenes: analyzed_scenes,
         inherited_scenes,
         warnings,
     }
@@ -125,6 +125,23 @@ fn resolve_all(
         dependencies,
         unresolved,
     }
+}
+
+/// `dependencies` and the `node-path` dependencies of `scenes`, sorted and
+/// each once, after the scene factory drop: a script may use the scene whose
+/// root it attaches to.
+fn with_node_paths(
+    mut dependencies: Vec<Dependency>,
+    scenes: &[SceneFacts],
+    resolver: &Resolver<'_>,
+) -> Vec<Dependency> {
+    dependencies.extend(node_paths::node_path_dependencies(scenes, resolver));
+    let roots = root_scripts(scenes, resolver);
+    dependencies.retain(|d| roots.get(d.to.as_str()) != Some(&d.from));
+    dependencies.sort();
+    // A script attached in two scenes resolves its lookups once per scene.
+    dependencies.dedup();
+    dependencies
 }
 
 /// The path of the script that declares each `class_name`. Godot rejects a
@@ -315,8 +332,7 @@ fn root_script(
             Some(ScriptValue::Sub(_) | ScriptValue::Null) => return None,
             None => root.instance.as_ref()?,
         };
-        let entry = scene.ext_resource(id)?;
-        let target = resolver.resolve_resource(&scene.path, entry.uid.as_deref(), &entry.path)?;
+        let target = resolver.resolve_ext(scene, id)?;
         if root.script.is_some() {
             return Some(target);
         }

@@ -5,7 +5,7 @@ use std::ops::ControlFlow;
 
 use crate::engine;
 use crate::model::{
-    DeclarationKind, Mechanism, Reference, ScriptFacts, Target, class_path, is_external,
+    DeclarationKind, Mechanism, Reference, SceneFacts, ScriptFacts, Target, class_path, is_external,
 };
 
 /// The tables a reference resolves through.
@@ -218,6 +218,29 @@ impl<'f> Resolver<'f> {
             Some(found) => Some((*found).to_string()),
             None => self.resolve_path(from, path),
         }
+    }
+
+    /// Whether the script at `path`, or a project script it extends,
+    /// declares `name` with an `@export` annotation.
+    pub(super) fn exports(&self, path: &str, name: &str) -> bool {
+        let Some((&path, _)) = self.scripts.get_key_value(path) else {
+            return false;
+        };
+        let chain = iter::successors(Some((path, None)), |(path, class)| {
+            self.script_parent(path, class.as_deref())
+        });
+        // A chain that loops, which Godot rejects, stops after as many steps.
+        let mut chain = chain.take(self.scripts.len() + self.declared.len() + 1);
+        chain.any(|(path, class)| {
+            let kind = self.declared.get(&(path, class.as_deref(), name));
+            kind == Some(&DeclarationKind::ExportVar)
+        })
+    }
+
+    /// The project file of the `ext_resource` with `id` in `scene`.
+    pub(super) fn resolve_ext(&self, scene: &SceneFacts, id: &str) -> Option<String> {
+        let entry = scene.ext_resource(id)?;
+        self.resolve_resource(&scene.path, entry.uid.as_deref(), &entry.path)
     }
 
     /// A `uid://` path through the uid table, or any other path through

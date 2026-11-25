@@ -1,0 +1,216 @@
+use super::{
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Source, Strength, declare_rule,
+};
+use crate::model::{Level, NodePathValue, Project, Violation, walk, without_property};
+
+declare_rule! {
+    /// Flags an exported `NodePath` value in a `.tscn` file that points
+    /// outside the scene: a path that climbs with `..` above the scene's
+    /// root, or an absolute path such as `/root/Level/Player`. A `NodePath`
+    /// is relative to the node that holds the property, so `NodePath("..")`
+    /// on a child of the root passes and the same value on the root is
+    /// flagged.
+    ///
+    /// Only a property that the node's script, or a project script it
+    /// extends, declares with `@export` counts. Engine properties that the
+    /// editor saves as a `NodePath`, such as `MeshInstance3D.skeleton`, pass.
+    ///
+    /// A value that the parent scene sets on the node that instances the
+    /// scene passes. It is written in the parent's file and climbs only
+    /// inside the parent's tree, which is how a parent hands a node to its
+    /// child.
+    ///
+    /// ```ini
+    /// # enemy.tscn, on the root node Enemy
+    /// target = NodePath("../Player")     # flagged
+    /// home = NodePath("/root/Level")     # flagged
+    /// sprite = NodePath("Sprite")        # passes
+    ///
+    /// # level.tscn, on the Enemy instance
+    /// target = NodePath("../Player")     # passes
+    /// ```
+    pub(crate) struct NodePathLeavesScene {}
+    meta: Meta {
+        id: "node-path-leaves-scene",
+        summary: "An exported `NodePath` in a scene that points outside it",
+        family: Family::NodeAccess,
+        presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],
+        settings: &[],
+        baseline: "One entry per value, keyed by the node, the property and the value, \
+                   as in `.:target = NodePath(\"../Player\")` for the root node.",
+        why: "Godot saves an exported `NodePath` as text and resolves it when the \
+              game reads it, so a scene whose own file names a node above its root \
+              only works where some parent happens to hold that node. Run the scene \
+              alone, or instance it somewhere else, and the lookup finds nothing. \
+              The Godot docs ask for scenes that keep what they need inside \
+              themselves, and for the parent to hand a scene anything outside it.",
+        diagram: None,
+        examples: &[],
+        fix: Fix {
+            prose: "Leave the export empty in the scene, and set it on the instance in \
+                     the parent scene, which holds both nodes. This is the `NodePath` \
+                     form of the dependency injection that \
+                     [scene organization](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html) \
+                     describes.\n\n\
+                     Below, `enemy.tscn` points its `target` at a `Player` beside it in \
+                     some parent. After the fix, `level.tscn` sets `target` on its \
+                     `Enemy` instance, where `../Player` is a node of its own.",
+            before: &[
+                FixtureFile {
+                    path: "enemy.tscn",
+                    text: include_str!("../../tests/fixtures/node-path-leaves-scene-fix/before/enemy.tscn"),
+                },
+                FixtureFile {
+                    path: "level.tscn",
+                    text: include_str!("../../tests/fixtures/node-path-leaves-scene-fix/before/level.tscn"),
+                },
+            ],
+            after: &[
+                FixtureFile {
+                    path: "enemy.tscn",
+                    text: include_str!("../../tests/fixtures/node-path-leaves-scene-fix/after/enemy.tscn"),
+                },
+                FixtureFile {
+                    path: "level.tscn",
+                    text: include_str!("../../tests/fixtures/node-path-leaves-scene-fix/after/level.tscn"),
+                },
+            ],
+        },
+        since: "0.1.0",
+        sources: &[
+            Source {
+                title: "Godot 4.7 docs, Instancing with signals",
+                url: "https://docs.godotengine.org/en/4.7/tutorials/scripting/instancing_with_signals.html",
+                quote: "Referring directly to a node's parent means that you can't easily move that node to another location in the scene tree.",
+                strength: Strength::Loose,
+                note: Some("About code that reaches for its parent. A saved `NodePath` above the root does the same."),
+            },
+            Source {
+                title: "Godot 4.7 docs, Scene organization",
+                url: "https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html",
+                quote: "If at all possible, you should design scenes to have no dependencies. \
+                        That is, you should create scenes that keep everything they need \
+                        within themselves.",
+                strength: Strength::Loose,
+                note: Some("Lists \"Initialize a NodePath\" among the ways a parent hands a child its dependencies. Says nothing of paths saved in a scene."),
+            },
+            Source {
+                title: "abmarnie, Game Project Architecture and Organization Advice for Godot 4.0+",
+                url: "https://github.com/abmarnie/godot-architecture-organization-advice",
+                quote: "The controller script attached to the root node should only directly \
+                        reference their children (or descendants); otherwise dependencies need \
+                        to be externally injected (see next tip).",
+                strength: Strength::Loose,
+                note: None,
+            },
+        ],
+    }
+}
+
+impl Rule for NodePathLeavesScene {
+    fn id(&self) -> &str {
+        Self::META.id
+    }
+
+    fn check(&self, project: &Project, out: &mut Vec<Violation>) {
+        let scenes = project.scenes.iter();
+        let values =
+            scenes.flat_map(|(file, scene)| scene.node_paths.iter().map(move |v| (file, v)));
+        for (file, value) in values.filter(|(_, value)| leaves_scene(value)) {
+            out.push(violation(file, value));
+        }
+    }
+}
+
+/// Whether the `NodePath` in `value` is absolute, or climbs above the root
+/// from the node that holds it.
+fn leaves_scene(value: &NodePathValue) -> bool {
+    let path = without_property(&value.path);
+    let mut at = Vec::new();
+    path.starts_with('/')
+        || walk(&mut at, &value.node)
+            .and_then(|()| walk(&mut at, path))
+            .is_none()
+}
+
+/// How a message names the node at `node`, a path from the scene root.
+fn holder(node: &str) -> String {
+    if node == "." {
+        "the root node".to_string()
+    } else {
+        format!("node `{node}`")
+    }
+}
+
+/// The violation at the line of `value` in the scene `file`.
+fn violation(file: &str, value: &NodePathValue) -> Violation {
+    let NodePathValue {
+        node,
+        property,
+        path,
+        line,
+    } = value;
+    let place = if path.starts_with('/') {
+        "starts at the tree's root"
+    } else {
+        "climbs above the scene's root"
+    };
+    Violation {
+        rule: NodePathLeavesScene::META.id,
+        path: file.to_string(),
+        line: Some(*line),
+        message: format!(
+            "`{property}` on {} is `{path}`, which {place}",
+            holder(node)
+        ),
+        key: vec![(
+            file.to_string(),
+            format!("{node}:{property} = NodePath(\"{path}\")"),
+        )],
+        ..Violation::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_path_that_climbs_above_the_root_or_starts_at_root_is_flagged() {
+        let text = r#"[gd_scene format=3]
+
+[node name="Enemy" type="Node2D"]
+target = NodePath("../Player")
+home = NodePath("/root/Level")
+sprite = NodePath("Sprite")
+empty = NodePath("")
+
+[node name="Sprite" type="Sprite2D" parent="."]
+anchor = NodePath("..")
+
+[node name="Eye" type="Node2D" parent="Sprite"]
+look = NodePath("../../../Player:position")
+blink = NodePath("../../Sprite/./Eye")
+"#;
+        let facts = crate::scene::extract("enemy.tscn", text.as_bytes());
+        let project = Project {
+            scenes: [("enemy.tscn".to_string(), crate::model::Scene::from(&facts))].into(),
+            ..Project::default()
+        };
+        let mut out = Vec::new();
+        NodePathLeavesScene {}.check(&project, &mut out);
+        let found: Vec<(Option<usize>, &str)> =
+            out.iter().map(|v| (v.line, v.key[0].1.as_str())).collect();
+        assert_eq!(
+            found,
+            [
+                (Some(4), r#".:target = NodePath("../Player")"#),
+                (Some(5), r#".:home = NodePath("/root/Level")"#),
+                (
+                    Some(13),
+                    r#"Sprite/Eye:look = NodePath("../../../Player:position")"#
+                ),
+            ]
+        );
+    }
+}

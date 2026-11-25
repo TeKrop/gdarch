@@ -11,7 +11,7 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use super::*;
-use crate::rules::Family;
+use crate::rules::{Family, Strength};
 
 /// Compares `text` with the committed file at `path`, relative to the
 /// crate root, or writes `text` there when `GDARCH_UPDATE_DOCS` is set.
@@ -141,33 +141,47 @@ fn chip(level: &str) -> String {
     format!("<span class=\"chip level-{level}\">{level}</span>")
 }
 
+/// A rule that cites a source, and how strongly the source backs it.
+type Citer<'r> = (&'r str, Strength);
+
 /// Every source, by title, with the rules that cite it.
 fn sources_page(builtins: &[Registered]) -> String {
-    let mut cited: BTreeMap<&str, (&Source, Vec<&str>)> = BTreeMap::new();
+    let mut cited: BTreeMap<&str, (&Source, Vec<Citer<'_>>)> = BTreeMap::new();
     for builtin in builtins {
         for source in builtin.meta.sources {
             let entry = cited.entry(source.title).or_insert((source, Vec::new()));
-            entry.1.push(builtin.meta.id);
+            entry.1.push((builtin.meta.id, source.strength));
         }
     }
     let mut page = "# 📚 Sources\n\nEvery published reference a built-in rule rests on, with the rules that cite it.\n".to_string();
-    for (title, (source, mut ids)) in cited {
+    for (title, (source, mut citers)) in cited {
         // A rule quoting one source twice pushed its id twice in a row.
-        ids.dedup();
-        let rules: Vec<String> = ids
-            .iter()
-            .map(|id| format!("[`{id}`](rules/{id}.md)"))
-            .collect();
+        citers.dedup();
         let _ = write!(
             page,
-            "\n## {title}\n\n<{}>\n\n> {}\n\n{}. Cited by {}.\n",
+            "\n## {title}\n\n<{}>\n\n> {}\n\n{}\n",
             source.url,
             source.quote,
-            source.strength.name(),
-            rules.join(", ")
+            citations(&citers)
         );
     }
     page
+}
+
+/// The rules that cite one source, each linked. One strength leads when
+/// they all give the same, else each rule gets its own.
+fn citations(citers: &[Citer<'_>]) -> String {
+    let link = |id: &str| format!("[`{id}`](rules/{id}.md)");
+    let first = citers[0].1;
+    if citers.iter().all(|&(_, strength)| strength == first) {
+        let rules: Vec<String> = citers.iter().map(|&(id, _)| link(id)).collect();
+        return format!("{}. Cited by {}.", first.name(), rules.join(", "));
+    }
+    let rules: Vec<String> = citers
+        .iter()
+        .map(|&(id, strength)| format!("{} ({})", link(id), strength.name().to_lowercase()))
+        .collect();
+    format!("Cited by {}.", rules.join(", "))
 }
 
 /// The config schema with one `[rules]` property per built-in. Other IDs

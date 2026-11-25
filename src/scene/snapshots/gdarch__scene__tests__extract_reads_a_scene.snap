@@ -136,7 +136,10 @@ expression: "fixture(\"level.tscn\")"
     }
   ],
   "editable": [
-    "Gun"
+    {
+      "path": "Gun",
+      "line": 46
+    }
   ],
   "node_paths": [
     {

@@ -1,0 +1,6 @@
+preset = "only"
+
+[presets.only]
+
+[rules]
+node-path-leaves-scene = "warn"

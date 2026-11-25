@@ -86,3 +86,26 @@ fn scene_inheritance_depth() {
         insta::assert_snapshot!(concise("scene-inheritance-depth"));
     });
 }
+
+#[test]
+fn node_path_leaves_scene() {
+    insta::with_settings!({ filters => vec![common::TIME] }, {
+        insta::assert_snapshot!(concise("node-path-leaves-scene"));
+    });
+}
+
+#[test]
+fn editable_children() {
+    insta::with_settings!({ filters => vec![common::TIME] }, {
+        insta::assert_snapshot!(concise("editable-children"));
+    });
+}
+
+/// `node-path` dependencies reach the cycle rule, so one upward lookup can
+/// fail both `upward-node-access` and `dependency-cycle`.
+#[test]
+fn node_path_dependencies_reach_the_cycle_rule() {
+    insta::with_settings!({ filters => vec![common::TIME] }, {
+        insta::assert_snapshot!(concise("node-path"));
+    });
+}

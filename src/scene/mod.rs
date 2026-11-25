@@ -1,8 +1,8 @@
 //! Turns one `.tscn` or `.tres` file into owned, unresolved facts, and reads
 //! `.uid` files.
 use crate::model::{
-    Connection, ExtResource, Mechanism, NodePathValue, Reference, SceneFacts, SceneNode,
-    ScriptValue, SubResource, Target, UidFile,
+    Connection, Editable, ExtResource, Mechanism, NodePathValue, Reference, SceneFacts, SceneNode,
+    ScriptValue, SubResource, Target, UidFile, node_path,
 };
 use crate::text::{self, Property, Section, Value};
 
@@ -58,7 +58,7 @@ impl Extractor {
             "node" => self.node(section),
             "resource" => self.facts.script = self.properties(section, None),
             "connection" => self.connection(section),
-            "editable" => self.facts.editable.extend(section.text("path")),
+            "editable" => self.editable(section),
             _ => {}
         }
     }
@@ -130,6 +130,16 @@ impl Extractor {
             groups: groups(section),
             unique_name: is_unique_name(section),
             script,
+            line: section.line,
+        });
+    }
+
+    fn editable(&mut self, section: &Section<'_>) {
+        let Some(path) = section.text("path") else {
+            return;
+        };
+        self.facts.editable.push(Editable {
+            path,
             line: section.line,
         });
     }
@@ -249,16 +259,6 @@ fn use_reference(facts: &SceneFacts, used: Use) -> Reference {
         target,
         line: used.line,
         class: None,
-    }
-}
-
-/// The path of a node named `name` under `parent`, as a `NodePath` from the
-/// scene root: `.` for the root itself.
-fn node_path(parent: Option<&str>, name: &str) -> String {
-    match parent {
-        None => ".".to_string(),
-        Some(".") => name.to_string(),
-        Some(parent) => format!("{parent}/{name}"),
     }
 }
 

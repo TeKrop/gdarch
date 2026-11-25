@@ -3,7 +3,8 @@
 use std::collections::BTreeMap;
 
 use super::{
-    Autoload, Declaration, Mechanism, NodeAccess, PrivateAccess, ScriptFacts, SignalByName, Warning,
+    Autoload, Declaration, Editable, Mechanism, NodeAccess, NodePathValue, PrivateAccess,
+    SceneFacts, SceneNode, ScriptFacts, SignalByName, Warning,
 };
 
 /// A file under `addons/`: rules count dependencies into it but never flag it.
@@ -11,11 +12,13 @@ pub(crate) fn is_external(path: &str) -> bool {
     path.starts_with("addons/")
 }
 
-/// How sure gdarch is that a dependency exists. Code `signal-connect` and
-/// `node-path` add `inferred`.
+/// How sure gdarch is that a dependency exists. Code `signal-connect` will
+/// add `inferred` too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Confidence {
     Certain,
+    /// Read from a node lookup in code, which runs on whatever tree the node sits in.
+    Inferred,
 }
 
 /// One occurrence of a project file using another.
@@ -55,6 +58,8 @@ pub(crate) struct Project {
     pub(crate) autoloads: Vec<Autoload>,
     /// What the rules read of each script, by script path.
     pub(crate) scripts: BTreeMap<String, Script>,
+    /// What the rules read of each scene and resource, by path.
+    pub(crate) scenes: BTreeMap<String, Scene>,
     /// Every scene whose root node instances another file, sorted by path.
     pub(crate) inherited_scenes: Vec<InheritedScene>,
     /// One per `class_name` or uid that an earlier file in path order
@@ -73,6 +78,53 @@ pub(crate) struct Script {
     pub(crate) signals_by_name: Vec<SignalByName>,
     /// How many project classes deep each class is, the file's class first.
     pub(crate) depths: Vec<ClassDepth>,
+}
+
+/// What the rules read of one scene or resource, each list in file order.
+#[derive(Debug, Default)]
+pub(crate) struct Scene {
+    /// Root first.
+    pub(crate) nodes: Vec<SceneNode>,
+    pub(crate) editable: Vec<Editable>,
+    /// `NodePath(...)` property values on nodes. `graph` keeps only those of
+    /// properties the node's script exports.
+    pub(crate) node_paths: Vec<NodePathValue>,
+    /// The node paths of instances of imported files, such as a `.glb`
+    /// model, which have no root script to export anything. `graph` adds
+    /// each `[editable]` path that names one through a base scene or a
+    /// subscene.
+    pub(crate) imported: Vec<String>,
+}
+
+impl From<&SceneFacts> for Scene {
+    fn from(facts: &SceneFacts) -> Self {
+        Self {
+            nodes: facts.nodes.clone(),
+            editable: facts.editable.clone(),
+            node_paths: facts.node_paths.clone(),
+            imported: facts
+                .nodes
+                .iter()
+                .filter(|node| is_imported_instance(facts, node))
+                .map(SceneNode::path)
+                .collect(),
+        }
+    }
+}
+
+/// Whether `node` of `facts` instances an imported file.
+fn is_imported_instance(facts: &SceneFacts, node: &SceneNode) -> bool {
+    let entry = node.instance.as_ref().and_then(|id| facts.ext_resource(id));
+    entry.is_some_and(|entry| is_imported(&entry.path))
+}
+
+/// Whether a scene instancing the file at `path` instances no scene but an
+/// imported model, such as a `.glb`, `.gltf`, `.blend`, `.fbx` or `.dae`.
+pub(crate) fn is_imported(path: &str) -> bool {
+    let extension = path
+        .rsplit_once('.')
+        .map(|(_, extension)| extension.to_ascii_lowercase());
+    extension.is_some_and(|extension| extension != "tscn" && extension != "scn")
 }
 
 /// How many project classes deep one class of a script is, itself included.
