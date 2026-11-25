@@ -161,6 +161,8 @@ pub(crate) enum Mechanism {
     Attaches,
     Instances,
     ResourceRef,
+    /// A script's node lookup that resolves to a file in a scene that attaches it.
+    NodePath,
 }
 
 impl Mechanism {
@@ -174,6 +176,7 @@ impl Mechanism {
             Self::Attaches => "attaches",
             Self::Instances => "instances",
             Self::ResourceRef => "resource-ref",
+            Self::NodePath => "node-path",
         }
     }
 }
@@ -382,7 +385,7 @@ pub(crate) enum ScriptValue {
 }
 
 /// A `[node]` entry of the scene tree.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub(crate) struct SceneNode {
     pub(crate) name: String,
     /// As written: `None` for the root, `.` for its children.
@@ -412,7 +415,7 @@ pub(crate) struct Connection {
 }
 
 /// A node property set to a `NodePath(...)`, an exported node path.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub(crate) struct NodePathValue {
     /// The node holding the property, as a path from the root: `.` for the root.
     pub(crate) node: String,

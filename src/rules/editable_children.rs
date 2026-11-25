@@ -1,0 +1,285 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use super::{
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Source, Strength, declare_rule,
+};
+use crate::model::{Level, Project, Scene, SceneNode, Violation};
+
+declare_rule! {
+    /// Flags each subscene that a scene reaches into, once per subscene.
+    /// The scene instances the subscene X, and then:
+    ///
+    /// - adds a node below a node inside X, with Editable Children on for X;
+    /// - adds a node below a node inside X with Editable Children off, which
+    ///   Godot doesn't keep when it exports the scene;
+    /// - turns Editable Children on for X and adds nothing, which means it
+    ///   changes the properties of X's inner nodes.
+    ///
+    /// Adding a node right under the instance itself passes, since the
+    /// subscene's root is the one node it shows. So does an inherited
+    /// scene adding nodes to the scene it inherits. Scenes under `addons/`
+    /// are never flagged.
+    ///
+    /// ```ini
+    /// [node name="Guard" parent="." instance=ExtResource("1")]
+    /// [node name="Shape" type="CollisionShape2D" parent="Guard/Body"]   # flagged
+    /// [node name="Label" type="Label" parent="Guard"]                   # passes
+    /// ```
+    pub(crate) struct EditableChildren {}
+    meta: Meta {
+        id: "editable-children",
+        summary: "A scene that reaches inside a subscene it instances",
+        family: Family::NodeAccess,
+        presets: &[(Preset::Strict, Level::Warn)],
+        settings: &[],
+        baseline: "One entry per subscene, keyed by the instance's node path in the scene.",
+        why: "Editable Children lets a scene change, or add to, the nodes inside a \
+              scene it instances. The subscene then has users that depend on its \
+              inner tree, so renaming or moving one of its nodes breaks a scene \
+              that gdarch, and Godot, give no warning about. abmarnie advises \
+              against it and allows exceptions such as collision shapes. Those \
+              go in the baseline or in `exclude`, since a `.tscn` file has no \
+              inline suppression.",
+        diagram: None,
+        examples: &[],
+        fix: Fix {
+            prose: "Have the subscene's root script export what the parent needs to \
+                     change, and set it on the [instance](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/instancing.html) \
+                     with Editable Children off. The subscene's script applies the value \
+                     to its own inner nodes.\n\n\
+                     Below, `level.tscn` turns on Editable Children to tint the enemy's \
+                     sprite. After the fix, `enemy.gd` exports a `tint` and applies it to \
+                     `$Sprite`, and `level.tscn` sets `tint` on its `Enemy` instance.",
+            before: &[
+                FixtureFile {
+                    path: "enemy.gd",
+                    text: include_str!("../../tests/fixtures/editable-children-fix/before/enemy.gd"),
+                },
+                FixtureFile {
+                    path: "level.tscn",
+                    text: include_str!("../../tests/fixtures/editable-children-fix/before/level.tscn"),
+                },
+            ],
+            after: &[
+                FixtureFile {
+                    path: "enemy.gd",
+                    text: include_str!("../../tests/fixtures/editable-children-fix/after/enemy.gd"),
+                },
+                FixtureFile {
+                    path: "level.tscn",
+                    text: include_str!("../../tests/fixtures/editable-children-fix/after/level.tscn"),
+                },
+            ],
+        },
+        since: "0.1.0",
+        sources: &[Source {
+            title: "abmarnie, Game Project Architecture and Organization Advice for Godot 4.0+",
+            url: "https://github.com/abmarnie/godot-architecture-organization-advice",
+            quote: "Keep subscene children non-editable for encapsulation. Exceptions can be \
+                    made (e.g., for editing collision shapes), but a design requiring editable \
+                    children generally indicates that the scene's root node controller script \
+                    is insufficiently exposing data or functionality.",
+            strength: Strength::Loose,
+            note: Some("A community guide, checked 2026-11-25."),
+        }],
+    }
+}
+
+impl Rule for EditableChildren {
+    fn id(&self) -> &str {
+        Self::META.id
+    }
+
+    fn check(&self, project: &Project, out: &mut Vec<Violation>) {
+        for (file, scene) in &project.scenes {
+            let reached = reached(scene).into_iter();
+            out.extend(reached.map(|(subscene, reach)| violation(file, &subscene, &reach)));
+        }
+    }
+}
+
+/// How a scene reaches into one subscene it instances.
+#[derive(Debug, Default)]
+struct Reach {
+    /// The line of the node that instances it, if the scene has one.
+    line: Option<usize>,
+    /// `[editable path=]` names it.
+    editable: bool,
+    /// The scene adds a node below one of its inner nodes.
+    adds: bool,
+}
+
+/// Each subscene that `scene` reaches into, by the node path of its
+/// instance. The root is never a subscene: an inherited scene owns what
+/// it inherits.
+fn reached(scene: &Scene) -> BTreeMap<String, Reach> {
+    // A node with a type or an instance is one the scene adds. Any other
+    // `[node]` below the root only changes properties of an inherited or
+    // instanced node.
+    let added: Vec<(&SceneNode, String)> = scene
+        .nodes
+        .iter()
+        .skip(1)
+        .filter(|node| node.kind.is_some() || node.instance.is_some())
+        .map(|node| (node, node_path(node)))
+        .collect();
+    let own: BTreeSet<&str> = added.iter().map(|(_, path)| path.as_str()).collect();
+    let mut subscenes: BTreeMap<String, Reach> = added
+        .iter()
+        .filter(|(node, _)| node.instance.is_some())
+        .map(|(node, path)| {
+            (
+                path.clone(),
+                Reach {
+                    line: Some(node.line),
+                    ..Reach::default()
+                },
+            )
+        })
+        .collect();
+    for path in &scene.editable {
+        subscenes.entry(path.clone()).or_default().editable = true;
+    }
+    let parents = added.iter().filter_map(|(node, _)| node.parent.as_deref());
+    for parent in parents.filter(|parent| *parent != "." && !own.contains(parent)) {
+        if let Some(reach) = inside(&mut subscenes, parent) {
+            reach.adds = true;
+        }
+    }
+    subscenes.retain(|_, reach| reach.editable || reach.adds);
+    subscenes
+}
+
+/// The subscene whose inner nodes hold the node at `parent`: the one with
+/// the longest instance path that `parent` sits strictly below.
+fn inside<'s>(subscenes: &'s mut BTreeMap<String, Reach>, parent: &str) -> Option<&'s mut Reach> {
+    let below = |subscene: &&String| {
+        parent
+            .strip_prefix(subscene.as_str())
+            .is_some_and(|rest| rest.starts_with('/'))
+    };
+    let found = subscenes
+        .keys()
+        .filter(below)
+        .max_by_key(|subscene| subscene.len());
+    let found = found?.clone();
+    subscenes.get_mut(&found)
+}
+
+/// The path of `node` from the scene root, as `[editable path=]` writes it.
+fn node_path(node: &SceneNode) -> String {
+    match node.parent.as_deref() {
+        None => ".".to_string(),
+        Some(".") => node.name.clone(),
+        Some(parent) => format!("{parent}/{}", node.name),
+    }
+}
+
+/// How `reach` reaches into the subscene at `subscene`, in words.
+fn message(subscene: &str, reach: &Reach) -> String {
+    match (reach.adds, reach.editable) {
+        (true, true) => {
+            format!("the scene adds nodes inside subscene `{subscene}`, with Editable Children on")
+        }
+        (true, false) => format!(
+            "the scene adds nodes inside subscene `{subscene}` with Editable Children off, \
+             and the export drops them"
+        ),
+        (false, _) => format!(
+            "the scene turns on Editable Children for subscene `{subscene}` and changes its inner nodes"
+        ),
+    }
+}
+
+/// The violation for the subscene at `subscene` in the scene `file`.
+fn violation(file: &str, subscene: &str, reach: &Reach) -> Violation {
+    Violation {
+        rule: EditableChildren::META.id,
+        path: file.to_string(),
+        line: reach.line,
+        message: message(subscene, reach),
+        key: vec![(file.to_string(), subscene.to_string())],
+        ..Violation::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn check(text: &str) -> Vec<(Option<usize>, String, String)> {
+        let facts = crate::scene::extract("level.tscn", text.as_bytes());
+        let project = Project {
+            scenes: [("level.tscn".to_string(), Scene::from(&facts))].into(),
+            ..Project::default()
+        };
+        let mut out = Vec::new();
+        EditableChildren {}.check(&project, &mut out);
+        out.into_iter()
+            .map(|v| (v.line, v.key[0].1.clone(), v.message))
+            .collect()
+    }
+
+    #[test]
+    fn each_subscene_reached_into_is_flagged_once_with_its_case() {
+        let found = check(
+            r#"[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://enemy.tscn" id="1"]
+
+[node name="Level" type="Node2D"]
+
+[node name="Guard" parent="." instance=ExtResource("1")]
+
+[node name="Shape" type="CollisionShape2D" parent="Guard/Body"]
+
+[node name="Light" type="PointLight2D" parent="Guard/Body/Sprite"]
+
+[node name="Scout" parent="." instance=ExtResource("1")]
+
+[node name="Hat" type="Sprite2D" parent="Scout/Body"]
+
+[node name="Tinted" parent="." instance=ExtResource("1")]
+
+[node name="Sprite" parent="Tinted/Body"]
+modulate = Color(1, 0, 0, 1)
+
+[node name="Plain" parent="." instance=ExtResource("1")]
+
+[node name="Label" type="Label" parent="Plain"]
+
+[node name="Mark" type="Node2D" parent="Plain/Label"]
+
+[editable path="Guard"]
+[editable path="Tinted"]
+"#,
+        );
+        let found: Vec<(Option<usize>, &str, bool)> = found
+            .iter()
+            .map(|(line, key, message)| (*line, key.as_str(), message.contains("drops")))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                (Some(7), "Guard", false),
+                (Some(13), "Scout", true),
+                (Some(17), "Tinted", false),
+            ]
+        );
+    }
+
+    #[test]
+    fn an_inherited_scene_may_add_nodes_to_its_base() {
+        let found = check(
+            r#"[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://enemy.tscn" id="1"]
+
+[node name="Boss" instance=ExtResource("1")]
+
+[node name="Crown" type="Sprite2D" parent="Body/Sprite"]
+"#,
+        );
+        assert_eq!(found, []);
+    }
+}

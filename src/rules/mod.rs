@@ -11,6 +11,7 @@ use crate::model::{
 
 mod allowed_autoloads;
 mod dependency_cycle;
+mod editable_children;
 mod fan_in;
 mod fan_out;
 mod folder_cycle;
@@ -18,6 +19,7 @@ mod foreign_node_access;
 mod glob;
 mod layer_dependency;
 mod long_node_path;
+mod node_path_leaves_scene;
 mod node_search;
 mod port_only_use;
 mod private_member_access;
@@ -313,46 +315,28 @@ fn registered<R: Builtin>() -> Registered {
 
 /// Every built-in rule, in ID order.
 pub(crate) fn builtins() -> Vec<Registered> {
-    use allowed_autoloads::AllowedAutoloads;
-    use dependency_cycle::DependencyCycle;
-    use fan_in::FanIn;
-    use fan_out::FanOut;
-    use folder_cycle::FolderCycle;
-    use foreign_node_access::ForeignNodeAccess;
-    use layer_dependency::LayerDependency;
-    use long_node_path::LongNodePath;
-    use node_search::NodeSearch;
-    use port_only_use::PortOnlyUse;
-    use private_member_access::PrivateMemberAccess;
-    use protected_use::ProtectedUse;
-    use public_interface::PublicInterface;
-    use root_node_access::RootNodeAccess;
-    use scene_inheritance_depth::SceneInheritanceDepth;
-    use script_inheritance_depth::ScriptInheritanceDepth;
-    use signal_by_name::SignalByName;
-    use static_var::StaticVar;
-    use upward_node_access::UpwardNodeAccess;
-
     vec![
-        registered::<AllowedAutoloads>(),
-        registered::<DependencyCycle>(),
-        registered::<FanIn>(),
-        registered::<FanOut>(),
-        registered::<FolderCycle>(),
-        registered::<ForeignNodeAccess>(),
-        registered::<LayerDependency>(),
-        registered::<LongNodePath>(),
-        registered::<NodeSearch>(),
-        registered::<PortOnlyUse>(),
-        registered::<PrivateMemberAccess>(),
-        registered::<ProtectedUse>(),
-        registered::<PublicInterface>(),
-        registered::<RootNodeAccess>(),
-        registered::<SceneInheritanceDepth>(),
-        registered::<ScriptInheritanceDepth>(),
-        registered::<SignalByName>(),
-        registered::<StaticVar>(),
-        registered::<UpwardNodeAccess>(),
+        registered::<allowed_autoloads::AllowedAutoloads>(),
+        registered::<dependency_cycle::DependencyCycle>(),
+        registered::<editable_children::EditableChildren>(),
+        registered::<fan_in::FanIn>(),
+        registered::<fan_out::FanOut>(),
+        registered::<folder_cycle::FolderCycle>(),
+        registered::<foreign_node_access::ForeignNodeAccess>(),
+        registered::<layer_dependency::LayerDependency>(),
+        registered::<long_node_path::LongNodePath>(),
+        registered::<node_path_leaves_scene::NodePathLeavesScene>(),
+        registered::<node_search::NodeSearch>(),
+        registered::<port_only_use::PortOnlyUse>(),
+        registered::<private_member_access::PrivateMemberAccess>(),
+        registered::<protected_use::ProtectedUse>(),
+        registered::<public_interface::PublicInterface>(),
+        registered::<root_node_access::RootNodeAccess>(),
+        registered::<scene_inheritance_depth::SceneInheritanceDepth>(),
+        registered::<script_inheritance_depth::ScriptInheritanceDepth>(),
+        registered::<signal_by_name::SignalByName>(),
+        registered::<static_var::StaticVar>(),
+        registered::<upward_node_access::UpwardNodeAccess>(),
     ]
 }
 
@@ -1002,6 +986,10 @@ mod tests {
         }
     }
 
+    /// The node access rules that read `.tscn` files, whose doc examples
+    /// are scene text rather than `gdscript`.
+    const SCENE_RULES: [&str; 2] = ["editable-children", "node-path-leaves-scene"];
+
     /// Asserts that each doc example line of `builtin` gets a violation when
     /// it's marked flagged and none when it's marked passing, and that a
     /// script rule has both.
@@ -1009,8 +997,11 @@ mod tests {
         let id = builtin.meta.id;
         let examples = doc_examples(id, builtin.docs);
         let has = |flagged: bool| examples.iter().any(|example| example.0 == flagged);
-        // A rule with any doc example reads scripts, and so does every node access rule.
-        let script_rule = builtin.meta.family == Family::NodeAccess || !examples.is_empty();
+        // A rule with any doc example reads scripts, and so does every node
+        // access rule but the ones that read scene files.
+        let scene_rule = SCENE_RULES.contains(&id);
+        let script_rule =
+            (builtin.meta.family == Family::NodeAccess && !scene_rule) || !examples.is_empty();
         assert!(
             !script_rule || (has(true) && has(false)),
             "{id}: a script rule needs a flagged and a passing doc example"

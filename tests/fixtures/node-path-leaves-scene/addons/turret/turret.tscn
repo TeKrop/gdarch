@@ -1,0 +1,4 @@
+[gd_scene format=3 uid="uid://turret_scene"]
+
+[node name="Turret" type="Node2D"]
+target = NodePath("../Player")

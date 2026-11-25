@@ -105,12 +105,14 @@ Reads no project and no config, so the list holds only the built-in rules.
   rule                      family       presets              default
   allowed-autoloads         coupling     none                 off
   dependency-cycle          coupling     recommended, strict  error
+  editable-children         node access  strict               off
   fan-in                    coupling     strict               off
   fan-out                   coupling     strict               off
   folder-cycle              coupling     recommended, strict  error
   foreign-node-access       node access  strict               off
   layer-dependency          boundaries   recommended, strict  error
   long-node-path            node access  strict               off
+  node-path-leaves-scene    node access  recommended, strict  error
   node-search               node access  strict               off
   port-only-use             boundaries   recommended, strict  error
   private-member-access     boundaries   strict               off

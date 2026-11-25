@@ -336,7 +336,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 #### `node-path-leaves-scene`
 
-- **Flags** an exported `NodePath` value in a `.tscn` that climbs above that scene's root. A value set by the parent scene that instances it is legal.
+- **Flags** an exported `NodePath` value in a `.tscn` that climbs above that scene's root, measured from the node that holds it, or that is absolute. A value set by the parent scene that instances it is legal.
 - **Sources:** Godot docs, scene organization and instancing with signals (loose); abmarnie (loose).
 - **Baseline:** key is the property path and value as written.
 

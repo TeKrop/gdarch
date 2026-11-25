@@ -86,3 +86,17 @@ fn scene_inheritance_depth() {
         insta::assert_snapshot!(concise("scene-inheritance-depth"));
     });
 }
+
+#[test]
+fn node_path_leaves_scene() {
+    insta::with_settings!({ filters => vec![common::TIME] }, {
+        insta::assert_snapshot!(concise("node-path-leaves-scene"));
+    });
+}
+
+#[test]
+fn editable_children() {
+    insta::with_settings!({ filters => vec![common::TIME] }, {
+        insta::assert_snapshot!(concise("editable-children"));
+    });
+}

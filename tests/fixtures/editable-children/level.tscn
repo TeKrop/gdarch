@@ -1,0 +1,25 @@
+[gd_scene format=3 uid="uid://level_scene"]
+
+[ext_resource type="PackedScene" path="res://enemy.tscn" id="1_enemy"]
+
+[node name="Level" type="Node2D"]
+
+[node name="Guard" parent="." instance=ExtResource("1_enemy")]
+
+[node name="Shape" type="CollisionShape2D" parent="Guard/Body"]
+
+[node name="Scout" parent="." instance=ExtResource("1_enemy")]
+
+[node name="Hat" type="Sprite2D" parent="Scout/Body/Sprite"]
+
+[node name="Tinted" parent="." instance=ExtResource("1_enemy")]
+
+[node name="Sprite" parent="Tinted/Body"]
+modulate = Color(1, 0, 0, 1)
+
+[node name="Plain" parent="." instance=ExtResource("1_enemy")]
+
+[node name="Label" type="Label" parent="Plain"]
+
+[editable path="Guard"]
+[editable path="Tinted"]

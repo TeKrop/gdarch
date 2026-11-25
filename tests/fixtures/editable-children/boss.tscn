@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://boss_scene"]
+
+[ext_resource type="PackedScene" path="res://enemy.tscn" id="1_enemy"]
+
+[node name="Boss" instance=ExtResource("1_enemy")]
+
+[node name="Crown" type="Sprite2D" parent="Body/Sprite"]

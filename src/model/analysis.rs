@@ -3,7 +3,8 @@
 use std::collections::BTreeMap;
 
 use super::{
-    Autoload, Declaration, Mechanism, NodeAccess, PrivateAccess, ScriptFacts, SignalByName, Warning,
+    Autoload, Declaration, Mechanism, NodeAccess, NodePathValue, PrivateAccess, SceneFacts,
+    SceneNode, ScriptFacts, SignalByName, Warning,
 };
 
 /// A file under `addons/`: rules count dependencies into it but never flag it.
@@ -11,11 +12,13 @@ pub(crate) fn is_external(path: &str) -> bool {
     path.starts_with("addons/")
 }
 
-/// How sure gdarch is that a dependency exists. Code `signal-connect` and
-/// `node-path` add `inferred`.
+/// How sure gdarch is that a dependency exists. Code `signal-connect` will
+/// add `inferred` too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Confidence {
     Certain,
+    /// Read from a node lookup in code, which runs on whatever tree the node sits in.
+    Inferred,
 }
 
 /// One occurrence of a project file using another.
@@ -55,6 +58,8 @@ pub(crate) struct Project {
     pub(crate) autoloads: Vec<Autoload>,
     /// What the rules read of each script, by script path.
     pub(crate) scripts: BTreeMap<String, Script>,
+    /// What the rules read of each scene and resource, by path.
+    pub(crate) scenes: BTreeMap<String, Scene>,
     /// Every scene whose root node instances another file, sorted by path.
     pub(crate) inherited_scenes: Vec<InheritedScene>,
     /// One per `class_name` or uid that an earlier file in path order
@@ -73,6 +78,27 @@ pub(crate) struct Script {
     pub(crate) signals_by_name: Vec<SignalByName>,
     /// How many project classes deep each class is, the file's class first.
     pub(crate) depths: Vec<ClassDepth>,
+}
+
+/// What the rules read of one scene or resource, each list in file order.
+#[derive(Debug, Default)]
+pub(crate) struct Scene {
+    /// Root first.
+    pub(crate) nodes: Vec<SceneNode>,
+    /// The node paths of `[editable path=]` entries.
+    pub(crate) editable: Vec<String>,
+    /// `NodePath(...)` property values on nodes.
+    pub(crate) node_paths: Vec<NodePathValue>,
+}
+
+impl From<&SceneFacts> for Scene {
+    fn from(facts: &SceneFacts) -> Self {
+        Self {
+            nodes: facts.nodes.clone(),
+            editable: facts.editable.clone(),
+            node_paths: facts.node_paths.clone(),
+        }
+    }
 }
 
 /// How many project classes deep one class of a script is, itself included.

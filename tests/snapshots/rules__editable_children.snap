@@ -1,0 +1,11 @@
+---
+source: tests/rules.rs
+expression: "concise(\"editable-children\")"
+---
+level.tscn:7:1: warning[editable-children] the scene adds nodes inside subscene `Guard`, with Editable Children on
+level.tscn:11:1: warning[editable-children] the scene adds nodes inside subscene `Scout` with Editable Children off, and the export drops them
+level.tscn:15:1: warning[editable-children] the scene turns on Editable Children for subscene `Tinted` and changes its inner nodes
+
+Checked 4 files (4 tscn) in [TIME]
+Found 3 warnings
+Read the rule with gdarch rule editable-children

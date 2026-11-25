@@ -1,0 +1,252 @@
+//! Resolves a script's node lookups against the scenes that attach it
+//! (SPEC.md §4.3).
+use super::resolver::Resolver;
+use crate::model::{
+    Confidence, Dependency, Mechanism, NodeAccess, NodeAccessKind, SceneFacts, SceneNode,
+    ScriptValue,
+};
+
+/// One `node-path` dependency per lookup of an attached script whose target
+/// node, in a scene that attaches it, is a project file.
+pub(super) fn node_path_dependencies(
+    scenes: &[SceneFacts],
+    resolver: &Resolver<'_>,
+) -> Vec<Dependency> {
+    let found = scenes
+        .iter()
+        .map(|scene| scene_dependencies(scene, resolver));
+    found.flatten().collect()
+}
+
+/// The `node-path` dependencies of each project script that `scene` attaches to one of its nodes.
+fn scene_dependencies(scene: &SceneFacts, resolver: &Resolver<'_>) -> Vec<Dependency> {
+    let tree = Tree::new(scene);
+    let mut found = Vec::new();
+    for (at, node) in tree.paths.iter().zip(&scene.nodes) {
+        let Some(script) = attached(scene, node, resolver) else {
+            continue;
+        };
+        let Some(facts) = resolver.scripts.get(script.as_str()) else {
+            continue;
+        };
+        for access in facts
+            .node_accesses
+            .iter()
+            .filter(|access| is_own_lookup(access))
+        {
+            let target = access.path.as_deref().and_then(|path| tree.find(at, path));
+            let to = target.and_then(|index| file_at(scene, &scene.nodes[index], resolver));
+            found.extend(to.filter(|to| *to != script).map(|to| Dependency {
+                from: script.clone(),
+                line: access.line,
+                to,
+                mechanism: Mechanism::NodePath,
+                confidence: Confidence::Inferred,
+            }));
+        }
+    }
+    found
+}
+
+/// Whether `access` is a `$`, `%`, `get_node()` or `get_node_or_null()` on
+/// the script's own node. `has_node()` only tests, and uses nothing.
+fn is_own_lookup(access: &NodeAccess) -> bool {
+    let kinds = [
+        NodeAccessKind::Dollar,
+        NodeAccessKind::Unique,
+        NodeAccessKind::GetNode,
+        NodeAccessKind::GetNodeOrNull,
+    ];
+    kinds.contains(&access.kind) && access.receiver.as_deref().is_none_or(|r| r == "self")
+}
+
+/// The project script `node` attaches with `script = ExtResource(...)`.
+fn attached(scene: &SceneFacts, node: &SceneNode, resolver: &Resolver<'_>) -> Option<String> {
+    let Some(ScriptValue::Ext(id)) = &node.script else {
+        return None;
+    };
+    let entry = scene.ext_resource(id)?;
+    resolver.resolve_resource(&scene.path, entry.uid.as_deref(), &entry.path)
+}
+
+/// The project file at `node`: the script it attaches, else the scene it instances.
+fn file_at(scene: &SceneFacts, node: &SceneNode, resolver: &Resolver<'_>) -> Option<String> {
+    let instanced = || {
+        let entry = scene.ext_resource(node.instance.as_ref()?)?;
+        resolver.resolve_resource(&scene.path, entry.uid.as_deref(), &entry.path)
+    };
+    attached(scene, node, resolver).or_else(instanced)
+}
+
+/// The nodes of one scene as paths from its root, in node order.
+struct Tree<'s> {
+    /// Each node's names below the root: empty for the root itself.
+    paths: Vec<Vec<&'s str>>,
+    nodes: &'s [SceneNode],
+}
+
+impl<'s> Tree<'s> {
+    fn new(scene: &'s SceneFacts) -> Self {
+        let paths = scene.nodes.iter().map(node_names).collect();
+        Self {
+            paths,
+            nodes: &scene.nodes,
+        }
+    }
+
+    /// The index of the node that the node path `path` names from the node
+    /// at `from`. `None` for an absolute path, a path that climbs above the
+    /// root, or a node this scene doesn't declare.
+    // shortcut: a node inside an instanced subscene resolves to nothing, since
+    // the walk reads one scene. Follow `instance=` if those lookups matter.
+    fn find(&self, from: &[&'s str], path: &'s str) -> Option<usize> {
+        // A `:` starts the property path, which names no node.
+        let path = path.split_once(':').map_or(path, |(nodes, _)| nodes);
+        if path.starts_with('/') {
+            return None;
+        }
+        let (mut at, rest) = self.start(from, path)?;
+        for segment in rest.split('/') {
+            step(&mut at, segment)?;
+        }
+        self.paths.iter().position(|path| *path == at)
+    }
+
+    /// Where the walk of `path` starts, and the rest of `path` to walk from
+    /// there: the `%Name` node for a path that starts with one, else `from`.
+    fn start(&self, from: &[&'s str], path: &'s str) -> Option<(Vec<&'s str>, &'s str)> {
+        let Some(unique) = path.strip_prefix('%') else {
+            return Some((from.to_vec(), path));
+        };
+        let (name, rest) = unique.split_once('/').unwrap_or((unique, ""));
+        Some((self.paths[self.unique(name)?].clone(), rest))
+    }
+
+    /// The index of the node marked `unique_name_in_owner` with `name`.
+    fn unique(&self, name: &str) -> Option<usize> {
+        let mut nodes = self.nodes.iter();
+        nodes.position(|node| node.unique_name && node.name == name)
+    }
+}
+
+/// Moves `at` one segment of a node path down, or up for `..`. `None`
+/// when `..` climbs above the root.
+fn step<'s>(at: &mut Vec<&'s str>, segment: &'s str) -> Option<()> {
+    match segment {
+        "" | "." => {}
+        ".." => {
+            at.pop()?;
+        }
+        name => at.push(name),
+    }
+    Some(())
+}
+
+/// The names from the scene root down to `node`, as its `parent` and `name` give them.
+fn node_names(node: &SceneNode) -> Vec<&str> {
+    let Some(parent) = node.parent.as_deref() else {
+        return Vec::new();
+    };
+    let parents = parent
+        .split('/')
+        .filter(|name| !name.is_empty() && *name != ".");
+    parents.chain([node.name.as_str()]).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use crate::model::{Mechanism, ProjectSettings};
+
+    const LEVEL: &str = r#"[gd_scene format=3]
+
+[ext_resource type="Script" path="res://level.gd" id="1"]
+[ext_resource type="PackedScene" path="res://player.tscn" id="2"]
+[ext_resource type="Script" path="res://hud.gd" id="3"]
+
+[node name="Level" type="Node2D"]
+script = ExtResource("1")
+
+[node name="Player" parent="." instance=ExtResource("2")]
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="Hud" type="Control" parent="UI"]
+unique_name_in_owner = true
+script = ExtResource("3")
+
+[node name="Label" type="Label" parent="UI/Hud"]
+"#;
+
+    /// `level.gd` and `hud.gd`, the scripts `LEVEL` attaches, and `player.tscn`.
+    fn node_path_targets(level_gd: &str, hud_gd: &str) -> Vec<(String, usize, String)> {
+        let files = ["hud.gd", "level.gd", "level.tscn", "player.tscn"].map(String::from);
+        let scripts = [
+            crate::script::extract("level.gd", level_gd.as_bytes()),
+            crate::script::extract("hud.gd", hud_gd.as_bytes()),
+        ];
+        let scenes = [
+            crate::scene::extract("level.tscn", LEVEL.as_bytes()),
+            crate::scene::extract(
+                "player.tscn",
+                b"[gd_scene format=3]\n\n[node name=\"Player\" type=\"Node2D\"]\n",
+            ),
+        ];
+        let project = super::super::build(
+            files.to_vec(),
+            &BTreeSet::new(),
+            &scripts,
+            &scenes,
+            &[],
+            &ProjectSettings::default(),
+            &BTreeSet::new(),
+        );
+        let node_paths = project
+            .dependencies
+            .iter()
+            .filter(|d| d.mechanism == Mechanism::NodePath);
+        node_paths
+            .map(|d| (d.from.clone(), d.line, d.to.clone()))
+            .collect()
+    }
+
+    #[test]
+    fn build_resolves_lookups_from_the_node_the_script_is_attached_to() {
+        let level = "extends Node2D\n\n\nfunc _ready() -> void:\n\
+                     \t$Player.show()\n\
+                     \tget_node(\"UI/Hud\").show()\n\
+                     \t%Hud.show()\n\
+                     \t$UI.show()\n\
+                     \t$Missing.show()\n\
+                     \t$Player/Sprite.show()\n\
+                     \t$Hud.get_node(\"Player\").show()\n\
+                     \thas_node(\"Player\")\n";
+        let hud = "extends Control\n\n\nfunc _ready() -> void:\n\
+                   \tget_node(\"../../Player\").show()\n\
+                   \tget_node(\"../..\").show()\n\
+                   \t$Label.show()\n\
+                   \tget_node(\"../../..\").show()\n\
+                   \tget_node(\"/root/Level/Player\").show()\n\
+                   \tget_node(\"../../Player:position\").show()\n";
+        let found = node_path_targets(level, hud);
+        let found: Vec<(&str, usize, &str)> = found
+            .iter()
+            .map(|(from, line, to)| (from.as_str(), *line, to.as_str()))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                ("hud.gd", 5, "player.tscn"),
+                // Two levels up from `UI/Hud` is `Level`, whose script is `level.gd`.
+                ("hud.gd", 6, "level.gd"),
+                ("hud.gd", 10, "player.tscn"),
+                // `$UI` has no file, `$Missing` no node, and `$Player/Sprite` sits
+                // inside the subscene. A receiver and `has_node()` count for nothing.
+                ("level.gd", 5, "player.tscn"),
+                ("level.gd", 6, "hud.gd"),
+                ("level.gd", 7, "hud.gd"),
+            ]
+        );
+    }
+}

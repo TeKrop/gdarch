@@ -6,7 +6,8 @@ mod facts;
 mod violation;
 
 pub(crate) use analysis::{
-    ClassDepth, Confidence, Dependency, InheritedScene, Project, Script, Unresolved, is_external,
+    ClassDepth, Confidence, Dependency, InheritedScene, Project, Scene, Script, Unresolved,
+    is_external,
 };
 pub use error::{Error, PathProblem, Position, Warning};
 pub(crate) use facts::{
