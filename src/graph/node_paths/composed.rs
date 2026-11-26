@@ -155,7 +155,7 @@ impl ComposedTree {
 
     /// The index of the node that the node path `path` names from the node
     /// at `from`. `None` for an absolute path, a path that climbs above the
-    /// root, or a node the tree doesn't hold.
+    /// root, or a path through a node the tree doesn't hold.
     pub(super) fn find(&self, from: usize, path: &str) -> Option<usize> {
         let path = without_property(path);
         if path.starts_with('/') {
