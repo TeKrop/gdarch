@@ -1,6 +1,6 @@
-//! Resolves a script's node lookups against the scenes that attach it
-//! (SPEC.md §4.3).
-use std::collections::BTreeMap;
+//! Resolves a script's node lookups against the composed tree of each scene
+//! it runs in (SPEC.md §4.3).
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use super::resolver::Resolver;
 use super::root_script;
@@ -175,26 +175,16 @@ pub(super) fn node_path_dependencies(
 }
 
 /// The `node-path` dependencies of each project script that runs on a node
-/// of `scene`: the root's, inherited from a base scene or not, and each
-/// script another node attaches.
-// shortcut: the tree holds only the nodes `scene` writes, so a lookup of a
-// node that an inherited scene gets from its base resolves to nothing. Merge
-// the base's nodes into the tree if those lookups matter.
+/// of `scene`'s composed tree, resolved from the node it runs on.
 fn scene_dependencies(
     scene: &SceneFacts,
     scenes: &BTreeMap<&str, &SceneFacts>,
     resolver: &Resolver<'_>,
 ) -> Vec<Dependency> {
-    let tree = Tree::new(scene);
-    let root = root_script(scene, scenes, resolver);
-    let attached = scene
-        .nodes
-        .iter()
-        .skip(1)
-        .map(|node| attached(scene, node, resolver));
+    let tree = compose(scene, scenes, resolver, &mut Vec::new());
     let mut found = Vec::new();
-    for (at, script) in tree.paths.iter().zip(std::iter::once(root).chain(attached)) {
-        let Some(script) = script else {
+    for (at, node) in tree.nodes.iter().enumerate().filter(|(_, node)| node.runs) {
+        let Some(script) = &node.script else {
             continue;
         };
         let Some(facts) = resolver.scripts.get(script.as_str()) else {
@@ -206,11 +196,11 @@ fn scene_dependencies(
             .filter(|access| is_own_lookup(access))
         {
             let target = access.path.as_deref().and_then(|path| tree.find(at, path));
-            let to = target.and_then(|index| file_at(scene, &scene.nodes[index], resolver));
+            let to = target.and_then(|target| tree.file_seen_from(at, target));
             found.extend(to.filter(|to| *to != script).map(|to| Dependency {
                 from: script.clone(),
                 line: access.line,
-                to,
+                to: to.clone(),
                 mechanism: Mechanism::NodePath,
                 confidence: Confidence::Inferred,
             }));
@@ -253,52 +243,233 @@ fn file_at(scene: &SceneFacts, node: &SceneNode, resolver: &Resolver<'_>) -> Opt
     attached(scene, node, resolver).or_else(|| instanced(scene, node, resolver))
 }
 
-/// The nodes of one scene as paths from its root, in node order.
-struct Tree<'s> {
-    /// Each node's names below the root: empty for the root itself.
-    paths: Vec<Vec<&'s str>>,
-    nodes: &'s [SceneNode],
+/// One node of a composed tree.
+struct ComposedNode {
+    /// The names from the composed root down to the node: empty for the root.
+    names: Vec<String>,
+    /// What a lookup from outside the node reaches: the script the outermost
+    /// scene that writes the node attaches, else the scene it instances.
+    file: Option<String>,
+    /// The project script that runs on the node.
+    script: Option<String>,
+    unique: bool,
+    /// The index of the scene or instance root that owns the node.
+    owner: usize,
+    /// Whether the node is the root of the tree or of an instance.
+    owns: bool,
+    /// Whether gdarch resolves the node's script here. False in a second
+    /// instance of a subscene under the same parent, where it would find the
+    /// same files.
+    runs: bool,
 }
 
-impl<'s> Tree<'s> {
-    fn new(scene: &'s SceneFacts) -> Self {
-        let paths = scene.nodes.iter().map(node_names).collect();
-        Self {
-            paths,
-            nodes: &scene.nodes,
+/// A scene's composed tree, as Godot builds it at run time: the nodes the
+/// scene writes, its base's nodes under its root, and each instanced project
+/// scene's composed tree at the instance.
+struct Tree {
+    /// Root first.
+    nodes: Vec<ComposedNode>,
+    /// Each node's index by its names joined with `/`.
+    index: HashMap<String, usize>,
+}
+
+impl Tree {
+    /// A tree with only an empty root.
+    fn root() -> Self {
+        let mut tree = Self {
+            nodes: Vec::new(),
+            index: HashMap::new(),
+        };
+        tree.push(ComposedNode {
+            names: Vec::new(),
+            file: None,
+            script: None,
+            unique: false,
+            owner: 0,
+            owns: true,
+            runs: true,
+        });
+        tree
+    }
+
+    /// Adds `node` and returns its index.
+    fn push(&mut self, node: ComposedNode) -> usize {
+        let at = self.nodes.len();
+        self.index.insert(node.names.join("/"), at);
+        self.nodes.push(node);
+        at
+    }
+
+    /// Applies `written`, a node `scene` writes, to the tree. Merges it into
+    /// the node a base or subscene put at its path, else adds it, owned by
+    /// the root, and returns its index.
+    fn write(
+        &mut self,
+        scene: &SceneFacts,
+        written: &SceneNode,
+        resolver: &Resolver<'_>,
+    ) -> Option<usize> {
+        let names: Vec<String> = node_names(written).into_iter().map(String::from).collect();
+        if let Some(&at) = self.index.get(&names.join("/")) {
+            self.nodes[at].merge(scene, written, resolver);
+            return None;
         }
+        Some(self.push(ComposedNode {
+            names,
+            file: file_at(scene, written, resolver),
+            script: attached(scene, written, resolver),
+            unique: written.unique_name,
+            owner: 0,
+            owns: written.instance.is_some(),
+            runs: true,
+        }))
+    }
+
+    /// The path of the parent of the node at `at`, its names joined with `/`.
+    fn parent(&self, at: usize) -> String {
+        let names = &self.nodes[at].names;
+        names[..names.len().saturating_sub(1)].join("/")
+    }
+
+    /// Puts the nodes of `inner` below the instance root at `at`, owned by
+    /// it. The root runs `inner`'s root script unless `written`, the node
+    /// that instances `inner`, sets its own.
+    fn splice(&mut self, at: usize, inner: Self, written: &SceneNode) {
+        let mut inner = inner.nodes.into_iter();
+        let Some(root) = inner.next() else {
+            return;
+        };
+        if written.script.is_none() {
+            self.nodes[at].script = root.script;
+        }
+        let prefix = self.nodes[at].names.clone();
+        for node in inner {
+            let names = prefix.iter().cloned().chain(node.names).collect();
+            self.push(ComposedNode {
+                names,
+                owner: at + node.owner,
+                ..node
+            });
+        }
+    }
+
+    /// Keeps the instance at `at` and the nodes spliced below it as targets,
+    /// but stops their scripts from running: an instance of the same
+    /// subscene came before under the same parent. A script that `written`
+    /// sets on the instance root still runs.
+    fn silence_copy(&mut self, at: usize, written: &SceneNode) {
+        for node in &mut self.nodes[at..] {
+            node.runs = false;
+        }
+        self.nodes[at].runs = written.script.is_some();
     }
 
     /// The index of the node that the node path `path` names from the node
     /// at `from`. `None` for an absolute path, a path that climbs above the
-    /// root, or a node this scene doesn't declare.
-    // shortcut: a node inside an instanced subscene resolves to nothing, since
-    // the walk reads one scene. Follow `instance=` if those lookups matter.
-    fn find(&self, from: &[&'s str], path: &'s str) -> Option<usize> {
+    /// root, or a node the tree doesn't hold.
+    fn find(&self, from: usize, path: &str) -> Option<usize> {
         let path = without_property(path);
         if path.starts_with('/') {
             return None;
         }
-        let (mut at, rest) = self.start(from, path)?;
-        walk(&mut at, rest)?;
-        self.paths.iter().position(|path| *path == at)
-    }
-
-    /// Where the walk of `path` starts, and the rest of `path` to walk from
-    /// there: the `%Name` node for a path that starts with one, else `from`.
-    fn start(&self, from: &[&'s str], path: &'s str) -> Option<(Vec<&'s str>, &'s str)> {
-        let Some(unique) = path.strip_prefix('%') else {
-            return Some((from.to_vec(), path));
+        let (start, rest) = match path.strip_prefix('%') {
+            Some(unique) => {
+                let (name, rest) = unique.split_once('/').unwrap_or((unique, ""));
+                (self.unique(from, name)?, rest)
+            }
+            None => (from, path),
         };
-        let (name, rest) = unique.split_once('/').unwrap_or((unique, ""));
-        Some((self.paths[self.unique(name)?].clone(), rest))
+        let mut at: Vec<&str> = self.nodes[start].names.iter().map(String::as_str).collect();
+        walk(&mut at, rest)?;
+        self.index.get(&at.join("/")).copied()
     }
 
-    /// The index of the node marked `unique_name_in_owner` with `name`.
-    fn unique(&self, name: &str) -> Option<usize> {
-        let mut nodes = self.nodes.iter();
-        nodes.position(|node| node.unique_name && node.name == name)
+    /// The index of the node marked `unique_name_in_owner` with `name` that
+    /// a lookup from `from` sees: one the node owns if it is a scene or
+    /// instance root, else one its owner owns.
+    fn unique(&self, from: usize, name: &str) -> Option<usize> {
+        let scope = if self.nodes[from].owns {
+            from
+        } else {
+            self.nodes[from].owner
+        };
+        self.nodes.iter().position(|node| {
+            node.unique && node.owner == scope && node.names.last().is_some_and(|last| last == name)
+        })
     }
+
+    /// The project file at `target` for a lookup from `from`. From inside
+    /// `target`, the node itself or one below it, that is the script running
+    /// there: an instance root then reads as its subscene's root.
+    fn file_seen_from(&self, from: usize, target: usize) -> Option<&String> {
+        let (from, target) = (&self.nodes[from], &self.nodes[target]);
+        if from.names.starts_with(&target.names) {
+            target.script.as_ref()
+        } else {
+            target.file.as_ref()
+        }
+    }
+}
+
+/// The composed tree of `scene`. `chain` holds the scenes being composed
+/// around it: a scene that instances itself, which Godot rejects, stays a
+/// leaf where it repeats.
+fn compose<'f>(
+    scene: &'f SceneFacts,
+    scenes: &BTreeMap<&str, &'f SceneFacts>,
+    resolver: &Resolver<'_>,
+    chain: &mut Vec<&'f str>,
+) -> Tree {
+    chain.push(&scene.path);
+    let base = scene
+        .nodes
+        .first()
+        .and_then(|root| subscene(scene, root, scenes, resolver, chain));
+    let mut tree = base.map_or_else(Tree::root, |base| compose(base, scenes, resolver, chain));
+    // Each instancing parent and the subscene it instances.
+    let mut spliced = BTreeSet::new();
+    for written in &scene.nodes {
+        let Some(at) = tree.write(scene, written, resolver) else {
+            continue;
+        };
+        let Some(subscene) = subscene(scene, written, scenes, resolver, chain) else {
+            continue;
+        };
+        let first = spliced.insert((tree.parent(at), subscene.path.as_str()));
+        tree.splice(at, compose(subscene, scenes, resolver, chain), written);
+        if !first {
+            tree.silence_copy(at, written);
+        }
+    }
+    chain.pop();
+    tree
+}
+
+impl ComposedNode {
+    /// Applies what `scene` writes in `written` for this node, which the
+    /// tree already holds from a base or subscene.
+    fn merge(&mut self, scene: &SceneFacts, written: &SceneNode, resolver: &Resolver<'_>) {
+        // `script = null` clears the script, and the file with it.
+        let kept = self.file.take().filter(|_| written.script.is_none());
+        self.file = file_at(scene, written, resolver).or(kept);
+        if written.script.is_some() {
+            self.script = attached(scene, written, resolver);
+            self.runs = true;
+        }
+        self.unique |= written.unique_name;
+    }
+}
+
+/// The project scene that `node` of `scene` instances, unless it is on `chain`.
+fn subscene<'f>(
+    scene: &SceneFacts,
+    node: &SceneNode,
+    scenes: &BTreeMap<&str, &'f SceneFacts>,
+    resolver: &Resolver<'_>,
+    chain: &[&str],
+) -> Option<&'f SceneFacts> {
+    let subscene = scenes.get(instanced(scene, node, resolver)?.as_str())?;
+    (!chain.contains(&subscene.path.as_str())).then_some(*subscene)
 }
 
 /// The names from the scene root down to `node`, as its `parent` and `name` give them.
@@ -315,7 +486,7 @@ fn node_names(node: &SceneNode) -> Vec<&str> {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeSet;
+    use std::collections::{BTreeMap, BTreeSet, HashMap};
 
     use crate::model::{FileKind, Mechanism, ProjectSettings};
 
@@ -520,6 +691,254 @@ target = NodePath("..")
             &ProjectSettings::default(),
             &BTreeSet::new(),
         )
+    }
+
+    /// Each `node-path` dependency of `project` as `(from, line, to)`.
+    fn node_path_edges(project: &crate::model::Project) -> Vec<(&str, usize, &str)> {
+        let node_paths = project
+            .dependencies
+            .iter()
+            .filter(|d| d.mechanism == Mechanism::NodePath);
+        node_paths
+            .map(|d| (d.from.as_str(), d.line, d.to.as_str()))
+            .collect()
+    }
+
+    /// `player.tscn`: `Player` runs `player.gd`, with children `Gun` running
+    /// `gun.gd` and `Body` running `body.gd`.
+    const PLAYER: &str = r#"[gd_scene format=3]
+
+[ext_resource type="Script" path="res://player.gd" id="1"]
+[ext_resource type="Script" path="res://gun.gd" id="2"]
+[ext_resource type="Script" path="res://body.gd" id="3"]
+
+[node name="Player" type="Node2D"]
+script = ExtResource("1")
+
+[node name="Gun" type="Node2D" parent="."]
+unique_name_in_owner = true
+script = ExtResource("2")
+
+[node name="Body" type="Node2D" parent="."]
+script = ExtResource("3")
+"#;
+
+    /// `level.tscn`: `Level` runs `level.gd`, instances `player.tscn` as
+    /// `Player`, and has a `Hud` running `hud.gd`.
+    const COMPOSED_LEVEL: &str = r#"[gd_scene format=3]
+
+[ext_resource type="Script" path="res://level.gd" id="1"]
+[ext_resource type="PackedScene" path="res://player.tscn" id="2"]
+[ext_resource type="Script" path="res://hud.gd" id="3"]
+
+[node name="Level" type="Node2D"]
+script = ExtResource("1")
+
+[node name="Player" parent="." instance=ExtResource("2")]
+
+[node name="Hud" type="Control" parent="."]
+script = ExtResource("3")
+"#;
+
+    /// `boss.tscn` inherits `player.tscn` and sets `boss.gd` as its root script.
+    const BOSS: &str = r#"[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://player.tscn" id="1"]
+[ext_resource type="Script" path="res://boss.gd" id="2"]
+
+[node name="Boss" instance=ExtResource("1")]
+script = ExtResource("2")
+"#;
+
+    /// The level, player and boss scenes, with the scripts given by path and
+    /// text, and empty scripts for the rest.
+    fn composed_project(scripts: &[(&str, &str)]) -> crate::model::Project {
+        let empty = "extends Node2D\n";
+        let mut files: Vec<(&str, &str)> = ["body.gd", "boss.gd", "gun.gd", "hud.gd"]
+            .into_iter()
+            .chain(["level.gd", "player.gd"])
+            .map(|path| (path, empty))
+            .filter(|(path, _)| !scripts.iter().any(|(given, _)| given == path))
+            .collect();
+        files.extend_from_slice(scripts);
+        files.extend([
+            ("boss.tscn", BOSS),
+            ("level.tscn", COMPOSED_LEVEL),
+            ("player.tscn", PLAYER),
+        ]);
+        project(&files)
+    }
+
+    /// A script's lookup body: `_ready()` running `lines`, from line 5.
+    fn ready(lines: &[&str]) -> String {
+        let body = lines.join("\n\t");
+        format!("extends Node2D\n\n\nfunc _ready() -> void:\n\t{body}\n")
+    }
+
+    #[test]
+    fn build_resolves_a_lookup_into_an_instanced_subscene() {
+        let level = ready(&["$Player/Gun.show()"]);
+        let project = composed_project(&[("level.gd", &level)]);
+        assert_eq!(node_path_edges(&project), [("level.gd", 5, "gun.gd")]);
+    }
+
+    #[test]
+    fn build_resolves_a_subscene_script_in_the_scene_that_instances_it() {
+        let player = ready(&["get_node(\"../Hud\").show()"]);
+        let gun = ready(&["get_node(\"../../Hud\").show()"]);
+        let project = composed_project(&[("gun.gd", &gun), ("player.gd", &player)]);
+        assert_eq!(
+            node_path_edges(&project),
+            [("gun.gd", 5, "hud.gd"), ("player.gd", 5, "hud.gd")]
+        );
+    }
+
+    #[test]
+    fn build_resolves_a_root_script_override_against_the_base_nodes() {
+        let boss = ready(&["$Body.show()"]);
+        let project = composed_project(&[("boss.gd", &boss)]);
+        assert_eq!(node_path_edges(&project), [("boss.gd", 5, "body.gd")]);
+    }
+
+    /// `..` from `Gun` in `level.tscn` reaches the `Player` instance root, which
+    /// reads as `player.tscn` from outside but as `player.gd` from inside.
+    #[test]
+    fn build_reads_an_instance_root_from_inside_as_its_script() {
+        let gun = ready(&["get_node(\"..\").show()"]);
+        let level = ready(&["$Player.show()"]);
+        let project = composed_project(&[("gun.gd", &gun), ("level.gd", &level)]);
+        // In `boss.tscn`, the root that `..` reaches runs `boss.gd`.
+        assert_eq!(
+            node_path_edges(&project),
+            [
+                ("gun.gd", 5, "boss.gd"),
+                ("gun.gd", 5, "player.gd"),
+                ("level.gd", 5, "player.tscn")
+            ]
+        );
+    }
+
+    #[test]
+    fn build_scopes_a_unique_name_to_its_owner() {
+        let level = ready(&["%Gun.show()"]);
+        let player = ready(&["%Gun.show()"]);
+        let boss = ready(&["%Gun.show()"]);
+        let project = composed_project(&[
+            ("boss.gd", &boss),
+            ("level.gd", &level),
+            ("player.gd", &player),
+        ]);
+        assert_eq!(
+            node_path_edges(&project),
+            [("boss.gd", 5, "gun.gd"), ("player.gd", 5, "gun.gd")]
+        );
+    }
+
+    #[test]
+    fn build_keeps_an_imported_model_a_leaf() {
+        let level = "[gd_scene format=3]\n\n\
+                     [ext_resource type=\"Script\" path=\"res://level.gd\" id=\"1\"]\n\
+                     [ext_resource type=\"PackedScene\" path=\"res://robot.glb\" id=\"2\"]\n\n\
+                     [node name=\"Level\" type=\"Node3D\"]\nscript = ExtResource(\"1\")\n\n\
+                     [node name=\"Model\" parent=\".\" instance=ExtResource(\"2\")]\n";
+        let script = ready(&["$Model.show()", "$Model/Skeleton.show()"]);
+        let project = project(&[
+            ("level.gd", &script),
+            ("level.tscn", level),
+            ("robot.glb", ""),
+        ]);
+        assert_eq!(node_path_edges(&project), [("level.gd", 5, "robot.glb")]);
+    }
+
+    /// `a.tscn` instances itself and `b.tscn`, which instances `a.tscn`.
+    #[test]
+    fn build_stops_composing_a_scene_that_instances_itself() {
+        let a = "[gd_scene format=3]\n\n\
+                 [ext_resource type=\"Script\" path=\"res://a.gd\" id=\"1\"]\n\
+                 [ext_resource type=\"PackedScene\" path=\"res://a.tscn\" id=\"2\"]\n\
+                 [ext_resource type=\"PackedScene\" path=\"res://b.tscn\" id=\"3\"]\n\n\
+                 [node name=\"A\" type=\"Node\"]\nscript = ExtResource(\"1\")\n\n\
+                 [node name=\"Self\" parent=\".\" instance=ExtResource(\"2\")]\n\n\
+                 [node name=\"B\" parent=\".\" instance=ExtResource(\"3\")]\n";
+        let b = "[gd_scene format=3]\n\n\
+                 [ext_resource type=\"PackedScene\" path=\"res://a.tscn\" id=\"1\"]\n\n\
+                 [node name=\"B\" type=\"Node\"]\n\n\
+                 [node name=\"A\" parent=\".\" instance=ExtResource(\"1\")]\n";
+        let script = ready(&["$B.show()", "$B/A/Self.show()"]);
+        let project = project(&[("a.gd", &script), ("a.tscn", a), ("b.tscn", b)]);
+        // In `a.tscn`, `B/A` repeats `a.tscn` and stays a leaf without `Self`.
+        assert_eq!(node_path_edges(&project), [("a.gd", 5, "b.tscn")]);
+    }
+
+    /// `crowd.tscn` instances `player.tscn` twice under `Left` and once
+    /// under `Right`, and overrides the root script of the second copy.
+    #[test]
+    #[expect(clippy::too_many_lines, reason = "fixture data")]
+    fn compose_runs_a_subscene_once_per_instancing_parent() {
+        let crowd = r#"[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://player.tscn" id="1"]
+[ext_resource type="Script" path="res://boss.gd" id="2"]
+
+[node name="Crowd" type="Node2D"]
+
+[node name="Left" type="Node2D" parent="."]
+
+[node name="One" parent="Left" instance=ExtResource("1")]
+
+[node name="Two" parent="Left" instance=ExtResource("1")]
+script = ExtResource("2")
+
+[node name="Three" parent="Left" instance=ExtResource("1")]
+
+[node name="Right" type="Node2D" parent="."]
+
+[node name="Four" parent="Right" instance=ExtResource("1")]
+"#;
+        let files = [
+            "body.gd",
+            "boss.gd",
+            "crowd.tscn",
+            "gun.gd",
+            "player.gd",
+            "player.tscn",
+        ];
+        let scenes = [
+            crate::scene::extract("crowd.tscn", crowd.as_bytes()),
+            crate::scene::extract("player.tscn", PLAYER.as_bytes()),
+        ];
+        let (existing, extension_classes) = (BTreeSet::new(), BTreeSet::new());
+        let resolver = super::Resolver {
+            scripts: BTreeMap::new(),
+            declared: HashMap::new(),
+            classes: BTreeMap::new(),
+            autoloads: BTreeMap::new(),
+            uids: BTreeMap::new(),
+            files: files.into_iter().collect(),
+            existing: &existing,
+            extension_classes: &extension_classes,
+        };
+        let by_path = super::scenes_by_path(&scenes);
+        let tree = super::compose(&scenes[0], &by_path, &resolver, &mut Vec::new());
+        let running: Vec<String> = tree
+            .nodes
+            .iter()
+            .filter(|node| node.runs && node.script.is_some())
+            .map(|node| node.names.join("/"))
+            .collect();
+        assert_eq!(
+            running,
+            [
+                "Left/One",
+                "Left/One/Gun",
+                "Left/One/Body",
+                "Left/Two",
+                "Right/Four"
+            ]
+            .into_iter()
+            .chain(["Right/Four/Gun", "Right/Four/Body"])
+            .collect::<Vec<_>>()
+        );
     }
 
     #[test]

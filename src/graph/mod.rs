@@ -139,7 +139,7 @@ fn with_node_paths(
     let roots = root_scripts(scenes, resolver);
     dependencies.retain(|d| roots.get(d.to.as_str()) != Some(&d.from));
     dependencies.sort();
-    // A script attached in two scenes resolves its lookups once per scene.
+    // A script that runs in several scenes resolves its lookups once per scene.
     dependencies.dedup();
     dependencies
 }

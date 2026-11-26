@@ -170,6 +170,16 @@ Godot recommends "call down, signal up". A declarer-to-handler edge would turn `
 
 Every `$`, `get_node()` and `%Name` lookup is recorded as a node access for the node-access rules. It also makes a `node-path` dependency when the target resolves to a file. An unresolved node path is not counted as unresolved.
 
+gdarch resolves lookups against each scene's **composed tree**, the tree Godot builds at run time. It holds the nodes the scene writes. An inherited scene's composed tree adds its base's composed tree under the root, and an instance of a project scene gets that scene's composed tree. A node the scene writes at a path the base or subscene already holds overrides that node. An imported model, such as a `.glb`, stays a leaf. A scene that instances itself, directly or through others, stays a leaf where it repeats, since Godot rejects it.
+
+Each project script that runs on a node of the composed tree resolves its lookups from that node. So a subscene's scripts resolve in every scene that instances it, and a `..` can climb out of the subscene into the instancing scene. A walk above the composed root resolves to nothing, since the scene can be instanced anywhere. An absolute path resolves to nothing too. A second instance of the same subscene under the same parent doesn't resolve its scripts again.
+
+The target's file is the script the outermost scene that writes the node attaches, else the scene it instances. When the target is the lookup's own node or one above it, the file is the script that runs on the target, so a subscene's root reads the same from inside an instance as in the subscene's own file.
+
+A `%Name` lookup finds a node marked `unique_name_in_owner` of the same owner. A scene owns every node it writes, and its base's nodes. An instance root owns its subscene's nodes. A lookup from a scene or instance root searches the nodes that root owns, and a lookup from any other node searches its owner's.
+
+A dependency counts if any scene that runs the script resolves it, and counts once however many scenes resolve it.
+
 ### 4.4 Engine names and unresolved items
 
 gdarch embeds Godot 4.7's class, singleton and virtual method names in the binary, along with each class's parent and members and the global names, all from its `extension_api.json`.
