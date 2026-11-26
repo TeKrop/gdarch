@@ -50,10 +50,10 @@ pub struct Outcome {
 
 impl Outcome {
     /// The violations in `format`, then the two summary lines, then in
-    /// `concise`, `regular` and `full` the line naming the reported rules. The text may hold
-    /// ANSI styles, so write it through `anstream` to drop them off a terminal.
-    /// The run time is read when the text is written, so each write prints a
-    /// later time.
+    /// `concise`, `regular` and `full` the line naming the reported rules.
+    /// The text may hold ANSI styles, so write it through `anstream` to drop
+    /// them off a terminal. The run time is read when the text is written, so
+    /// each write prints a later time.
     pub fn display(&self, format: Format) -> impl fmt::Display + '_ {
         Formatted {
             outcome: self,
