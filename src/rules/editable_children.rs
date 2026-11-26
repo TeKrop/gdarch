@@ -5,6 +5,23 @@ use super::{
 };
 use crate::model::{Level, Project, Scene, SceneNode, Violation};
 
+/// The scene tree of `tests/fixtures/editable-children-fix`: `level.tscn`
+/// tints the enemy's sprite in `before`, and sets the exported `tint` in
+/// `after`.
+/// A tree line has no arrow, and a lookup's link id, `flagged` or `passes`,
+/// picks its color in `docs/gdarch.css`.
+const DIAGRAM: &str = r#"flowchart TB
+    level["Level"]:::treeNode
+    subgraph instance["Enemy, an instance of enemy.tscn"]
+        enemy["Enemy (enemy.gd)"]:::treeNode
+        sprite["Sprite"]:::treeNode
+    end
+    level --- enemy
+    enemy --- sprite
+    level flagged1@-->|"Editable Children on, to set Enemy/Sprite modulate (flagged)"| sprite
+    level passes1@-->|"Enemy tint"| enemy
+"#;
+
 declare_rule! {
     /// Flags each subscene that a scene reaches into, once per subscene.
     /// The scene instances the subscene X, and then:
@@ -41,7 +58,7 @@ declare_rule! {
               against it and allows exceptions such as collision shapes. Those \
               go in the baseline or in `exclude`, since a `.tscn` file has no \
               inline suppression.",
-        diagram: None,
+        diagram: Some(DIAGRAM),
         examples: &[],
         fix: Fix {
             prose: "Have the subscene's root script export what the parent needs to \

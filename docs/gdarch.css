@@ -6,11 +6,16 @@
     --file-script: #2f6fa8;
     --file-scene: #b7791f;
     --file-resource: #2f855a;
+    /* A node in a scene tree, on the node access rule pages. */
+    --tree-node: #0f766e;
     /* Links, by mechanism group. */
     --link-inheritance: #9333ea;
     --link-compile: #2563eb;
     --link-runtime: #ea580c;
     --link-wiring: #059669;
+    /* Node lookups, flagged or passing. */
+    --link-flagged: #dc2626;
+    --link-passes: var(--neutral);
     /* how-it-works.md's domains, and its neutral and error parts. */
     --project: #3b82f6;
     --facts: #a855f7;
@@ -34,10 +39,12 @@ html.coal, html.navy, html.ayu {
     --file-script: #6cb2eb;
     --file-scene: #f6c560;
     --file-resource: #68d391;
+    --tree-node: #5eead4;
     --link-inheritance: #c084fc;
     --link-compile: #60a5fa;
     --link-runtime: #fb923c;
     --link-wiring: #34d399;
+    --link-flagged: #f87171;
     --help-heading: #4ade80;
     --help-literal: #22d3ee;
     --help-placeholder: #22d3ee;
@@ -63,6 +70,7 @@ html.ayu {
 pre.mermaid .script { --domain: var(--file-script); }
 pre.mermaid .scene { --domain: var(--file-scene); }
 pre.mermaid .resource { --domain: var(--file-resource); }
+pre.mermaid .treeNode { --domain: var(--tree-node); }
 
 h2.domain {
     border-left: 6px solid var(--domain);
@@ -91,8 +99,8 @@ pre.mermaid {
 /* Mermaid's own styles sit under the diagram's `#mermaid-N` id, which no
    class selector outranks, so these take `!important`. */
 /* A class diagram's box sits one group deeper than a flowchart's. */
-pre.mermaid .node:is(.dProject, .dFacts, .dGraph, .dRules, .dResults, .dError, .script, .scene, .resource) > :is(rect, polygon, circle, ellipse, path),
-pre.mermaid .node:is(.dProject, .dFacts, .dGraph, .dRules, .dResults, .dError, .script, .scene, .resource) > .label-container > path {
+pre.mermaid .node:is(.dProject, .dFacts, .dGraph, .dRules, .dResults, .dError, .script, .scene, .resource, .treeNode) > :is(rect, polygon, circle, ellipse, path),
+pre.mermaid .node:is(.dProject, .dFacts, .dGraph, .dRules, .dResults, .dError, .script, .scene, .resource, .treeNode) > .label-container > path {
     fill: color-mix(in srgb, var(--domain) 20%, var(--bg)) !important;
     stroke: var(--domain) !important;
     stroke-width: 2px !important;
@@ -112,11 +120,18 @@ pre.mermaid .node.addon > .label-container > path {
 }
 
 /* Mermaid 11.6 keeps a link's id but drops its classes, so a link names its
-   mechanism group in its id: `a compile1@-->|class-ref| b`. */
+   group in its id: a mechanism such as `a compile1@-->|class-ref| b`, or a
+   node lookup's outcome, `flagged` or `passes`. */
 pre.mermaid .flowchart-link[id^="inheritance"] { stroke: var(--link-inheritance) !important; }
 pre.mermaid .flowchart-link[id^="compile"] { stroke: var(--link-compile) !important; }
 pre.mermaid .flowchart-link[id^="runtime"] { stroke: var(--link-runtime) !important; }
 pre.mermaid .flowchart-link[id^="wiring"] { stroke: var(--link-wiring) !important; }
+/* A node lookup: flagged is solid red, passing is neutral and dashed. */
+pre.mermaid .flowchart-link[id^="flagged"] { stroke: var(--link-flagged) !important; }
+pre.mermaid .flowchart-link[id^="passes"] {
+    stroke: var(--link-passes) !important;
+    stroke-dasharray: 5 4 !important;
+}
 
 /* Laid out like a highlighted code block, which mdBook pads inside its `<code>`. */
 pre.help {

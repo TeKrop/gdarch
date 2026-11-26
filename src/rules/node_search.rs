@@ -4,6 +4,21 @@ use super::{
 };
 use crate::model::{Level, NodeAccessKind, Project, Violation};
 
+/// The scene tree of `tests/fixtures/node-search-fix`: `game_over.gd`
+/// searches the level for the player in `before`, and exports a `player`
+/// set to `../Player` in `after`.
+/// A tree line has no arrow, and a lookup's link id, `flagged` or `passes`,
+/// picks its color in `docs/gdarch.css`.
+const DIAGRAM: &str = r#"flowchart TB
+    level["Level"]:::treeNode
+    player["Player (player.gd)"]:::treeNode
+    gameOver["GameOver (game_over.gd)"]:::treeNode
+    level --- player
+    level --- gameOver
+    gameOver flagged1@-->|"current_scene.find_child(#quot;Player#quot;) searches all of Level (flagged)"| player
+    gameOver passes1@-->|"player = ../Player"| player
+"#;
+
 declare_rule! {
     /// Flags `find_child()` and `find_children()`, on any node. A search
     /// finds whatever node below matches a name or type, so the script
@@ -27,7 +42,7 @@ declare_rule! {
               second node that matches changes the result. GDQuest's page on \
               dependency injection uses such a search in its own sample, then says \
               a team should avoid it and pass the node in instead.",
-        diagram: None,
+        diagram: Some(DIAGRAM),
         examples: &[],
         fix: Fix {
             prose: "Give the script an [exported node property](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_exports.html#nodes) \

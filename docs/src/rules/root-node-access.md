@@ -15,6 +15,22 @@ get_node("/root/Events")              # passes, an autoload
 get_tree().root.get_node("Events")    # passes, an autoload
 ```
 
+## Diagram
+
+```mermaid
+flowchart TB
+    root["/root"]:::treeNode
+    main["Main (main.gd)"]:::treeNode
+    player["Player (player.gd)"]:::treeNode
+    hud["Hud"]:::treeNode
+    root --- main
+    main --- player
+    main --- hud
+    player flagged1@-->|"get_tree().root.get_node(#quot;Main/Hud#quot;) (flagged)"| hud
+    main passes1@-->|"$Player"| player
+    main passes2@-->|"$Hud"| hud
+```
+
 ## How to fix
 
 Emit a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) and let the scene that holds both nodes connect it.

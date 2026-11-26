@@ -21,6 +21,21 @@ export anything. Scenes under `addons/` are never flagged.
 [node name="Label" type="Label" parent="Guard"]                   # passes
 ```
 
+## Diagram
+
+```mermaid
+flowchart TB
+    level["Level"]:::treeNode
+    subgraph instance["Enemy, an instance of enemy.tscn"]
+        enemy["Enemy (enemy.gd)"]:::treeNode
+        sprite["Sprite"]:::treeNode
+    end
+    level --- enemy
+    enemy --- sprite
+    level flagged1@-->|"Editable Children on, to set Enemy/Sprite modulate (flagged)"| sprite
+    level passes1@-->|"Enemy tint"| enemy
+```
+
 ## How to fix
 
 Have the subscene's root script export what the parent needs to change, and set it on the [instance](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/instancing.html) with Editable Children off. The subscene's script applies the value to its own inner nodes.

@@ -9,6 +9,19 @@ const fn default_max() -> usize {
     0
 }
 
+/// The scene tree of `tests/fixtures/upward-node-access-fix`: `coin.gd`
+/// climbs to the level in `before`, and `level.gd` looks its child up in
+/// `after`.
+/// A tree line has no arrow, and a lookup's link id, `flagged` or `passes`,
+/// picks its color in `docs/gdarch.css`.
+const DIAGRAM: &str = r#"flowchart TB
+    level["Level (level.gd)"]:::treeNode
+    coin["Coin (coin.gd)"]:::treeNode
+    level --- coin
+    coin flagged1@-->|"get_parent() (flagged)"| level
+    level passes1@-->|"$Coin"| coin
+"#;
+
 declare_rule! {
     /// Flags a script that reaches up the scene tree: a `get_parent()` call
     /// on the node itself or on `get_viewport()`, and a node path that
@@ -51,7 +64,7 @@ declare_rule! {
               KidsCanCode and the Godot docs both name `get_parent()` as the sign of \
               this problem, and both point to signals. gdarch sets `max` to 0, because \
               a path to a sibling climbs too.",
-        diagram: None,
+        diagram: Some(DIAGRAM),
         examples: &[],
         fix: Fix {
             prose: "Emit a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) \

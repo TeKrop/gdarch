@@ -20,6 +20,17 @@ $Body.get_parent()              # passes, another node's parent
 $Arrow.target_path = ".."       # passes, no lookup
 ```
 
+## Diagram
+
+```mermaid
+flowchart TB
+    level["Level (level.gd)"]:::treeNode
+    coin["Coin (coin.gd)"]:::treeNode
+    level --- coin
+    coin flagged1@-->|"get_parent() (flagged)"| level
+    level passes1@-->|"$Coin"| coin
+```
+
 ## How to fix
 
 Emit a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) and let the parent connect it, so the child calls nothing above it.

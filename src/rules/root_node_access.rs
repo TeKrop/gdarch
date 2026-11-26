@@ -6,6 +6,24 @@ use super::{
 };
 use crate::model::{Level, NodeAccess, NodeAccessKind, Project, Violation};
 
+/// The scene tree of `tests/fixtures/root-node-access-fix`: `player.gd`
+/// starts at the tree's root to find the HUD in `before`, and `main.gd`
+/// connects its two children in `after`.
+/// A tree line has no arrow, and a lookup's link id, `flagged` or `passes`,
+/// picks its color in `docs/gdarch.css`.
+const DIAGRAM: &str = r#"flowchart TB
+    root["/root"]:::treeNode
+    main["Main (main.gd)"]:::treeNode
+    player["Player (player.gd)"]:::treeNode
+    hud["Hud"]:::treeNode
+    root --- main
+    main --- player
+    main --- hud
+    player flagged1@-->|"get_tree().root.get_node(#quot;Main/Hud#quot;) (flagged)"| hud
+    main passes1@-->|"$Player"| player
+    main passes2@-->|"$Hud"| hud
+"#;
+
 declare_rule! {
     /// Flags `get_tree().root` and `get_tree().get_root()`, and a node path
     /// that starts at `/root`. A lookup called on the root, as in
@@ -35,7 +53,7 @@ declare_rule! {
               KidsCanCode shows such a lookup and says these references break easily. \
               An autoload is the one node whose place under the root is fixed, so \
               `/root/<Name>` passes.",
-        diagram: None,
+        diagram: Some(DIAGRAM),
         examples: &[],
         fix: Fix {
             prose: "Emit a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) \
