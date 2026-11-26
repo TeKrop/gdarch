@@ -232,5 +232,15 @@ expression: facts
       }
     }
   ],
+  "resource_paths": [
+    {
+      "path": "res://weapons/bullet.gd",
+      "line": 5
+    },
+    {
+      "path": "res://weapons/bullet.gd",
+      "line": 26
+    }
+  ],
   "parse_error": null
 }

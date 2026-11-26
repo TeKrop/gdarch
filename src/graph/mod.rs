@@ -1,4 +1,5 @@
 //! Resolves references across files into dependencies, and finds tangles.
+mod missing;
 mod node_paths;
 mod resolver;
 mod tangles;
@@ -19,8 +20,9 @@ use crate::model::{
 };
 
 /// The analyzed project from every project file, the facts of its scripts,
-/// scenes and resources, its `.uid` files and `project.godot`. `existing`
-/// holds every file on disk that the walk reached, project file or not.
+/// scenes and resources, its `.uid` and `.import` files and `project.godot`.
+/// `existing` holds every file and folder on disk that the walk reached,
+/// project file or not.
 pub(crate) fn build(
     files: Vec<String>,
     existing: &BTreeSet<String>,
@@ -41,6 +43,7 @@ pub(crate) fn build(
         classes: class_paths(scripts, &mut warnings),
         autoloads: autoload_paths(settings),
         uids: uid_paths(scenes, uid_files, &project_files, &mut warnings),
+        asset_uids: asset_uids(uid_files, &project_files, existing),
         files: project_files,
         existing,
         extension_classes,
@@ -52,22 +55,22 @@ pub(crate) fn build(
     let dependencies = with_node_paths(dependencies, scenes, &resolver);
     unresolved.sort();
     let tangles = tangles(&files, &dependencies);
-    let inherited_scenes = inherited_scenes(scenes, &resolver);
-    let analyzed_scenes = node_paths::analyzed_scenes(scenes, &resolver);
     let analyzed = scripts
         .iter()
         .map(|script| (script.path.clone(), analyzed_script(script, &resolver)))
         .collect();
     Project {
-        files,
         dependencies,
         tangles,
         unresolved,
+        missing_paths: missing::missing_paths(scripts, scenes, settings, &resolver),
         autoloads: settings.autoloads.clone(),
         scripts: analyzed,
-        scenes: analyzed_scenes,
-        inherited_scenes,
+        scenes: node_paths::analyzed_scenes(scenes, &resolver),
+        inherited_scenes: inherited_scenes(scenes, &resolver),
         warnings,
+        // Last, since the resolver borrows it.
+        files,
     }
 }
 
@@ -217,6 +220,20 @@ fn uid_paths<'f>(
     uids
 }
 
+/// The uids of the `.uid` and `.import` files in `uid_files` whose file is on
+/// disk but is no project file, such as a shader or a texture. Like a
+/// `.uid` file, an `.import` file left behind by a move names nothing.
+fn asset_uids<'f>(
+    uid_files: &'f [UidFile],
+    files: &BTreeSet<&str>,
+    existing: &BTreeSet<String>,
+) -> BTreeSet<&'f str> {
+    let assets = uid_files
+        .iter()
+        .filter(|file| !files.contains(file.path.as_str()) && existing.contains(&file.path));
+    assets.map(|file| file.uid.as_str()).collect()
+}
+
 /// The path of each singleton autoload, as `project.godot` writes it, by
 /// name. An autoload without the `*` has no global name to reach it by.
 fn autoload_paths(settings: &ProjectSettings) -> BTreeMap<&str, &str> {
@@ -345,7 +362,7 @@ fn root_script(
 mod tests {
     use super::*;
     use crate::model::{
-        Autoload, Declaration, ExtResource, ParseError, Reference, SceneNode, Target,
+        Autoload, Declaration, ExtResource, ParseError, Reference, ResourcePath, SceneNode, Target,
     };
 
     /// A scene with one `ext_resource` and one reference per entry. An
@@ -439,6 +456,7 @@ mod tests {
             node_accesses: Vec::new(),
             private_accesses: Vec::new(),
             signals_by_name: Vec::new(),
+            resource_paths: Vec::new(),
             references: [
                 // The scene factory idiom: dropped.
                 (Preload, "res://enemy.tscn"),
@@ -570,6 +588,7 @@ mod tests {
             node_accesses: Vec::new(),
             private_accesses: Vec::new(),
             signals_by_name: Vec::new(),
+            resource_paths: Vec::new(),
             references: ["res://boss.tscn", "res://cleared.tscn", "res://loop.tscn"]
                 .into_iter()
                 .map(|path| Reference {
@@ -619,6 +638,7 @@ mod tests {
             node_accesses: Vec::new(),
             private_accesses: Vec::new(),
             signals_by_name: Vec::new(),
+            resource_paths: Vec::new(),
             references: [
                 (Mechanism::ClassRef, "Events"),
                 // No `*`: no global name, so `Save` stays unresolved.
@@ -691,6 +711,7 @@ mod tests {
             node_accesses: Vec::new(),
             private_accesses: Vec::new(),
             signals_by_name: Vec::new(),
+            resource_paths: Vec::new(),
             parse_error: None,
         }
     }
@@ -725,8 +746,9 @@ mod tests {
                 reference(Preload, path("res://icon.png")),
                 reference(Preload, path("res://gone.gd")),
                 reference(Preload, path("../above.gd")),
-                // An imported file keeps its uid in a `.import` file gdarch doesn't read.
+                // An imported file keeps its uid in its `.import` file.
                 reference(Preload, path("uid://imported")),
+                reference(Preload, path("uid://gone")),
             ],
         );
         let b = script("b.gd", Some("B"), Vec::new());
@@ -747,7 +769,7 @@ mod tests {
             &existing,
             &[a, b],
             &[c],
-            &[],
+            &[uid_file("uid://imported", "icon.png")],
             &ProjectSettings::default(),
             &BTreeSet::new(),
         );
@@ -769,12 +791,131 @@ mod tests {
                 ("a.gd", ClassRef, Some("Missing")),
                 ("a.gd", Preload, Some("../above.gd")),
                 ("a.gd", Preload, Some("res://gone.gd")),
+                ("a.gd", Preload, Some("uid://gone")),
                 ("a.gd", Load, None),
                 // The helper puts its entries from line 0.
                 ("c.tscn", Mechanism::ResourceRef, Some("gone.tres")),
                 ("c.tscn", Mechanism::Attaches, Some(r#"ExtResource("9")"#)),
             ]
         );
+    }
+
+    fn uid_file(uid: &str, path: &str) -> UidFile {
+        UidFile {
+            uid: uid.to_string(),
+            path: path.to_string(),
+        }
+    }
+
+    fn resource_path(path: &str, line: usize) -> ResourcePath {
+        ResourcePath {
+            path: path.to_string(),
+            line,
+        }
+    }
+
+    #[expect(clippy::too_many_lines, reason = "fixture data")]
+    #[test]
+    fn build_finds_the_resource_paths_that_name_nothing_on_disk() {
+        let mut a = script("a.gd", None, Vec::new());
+        a.resource_paths = [
+            "res://icon.png",
+            "res://levels",
+            "res://",
+            "res://gone.png",
+            "uid://icon",
+            "uid://shader",
+            "uid://b",
+            "uid://ghost",
+            "uid://deleted",
+        ]
+        .iter()
+        .enumerate()
+        .map(|(line, path)| resource_path(path, line))
+        .collect();
+        let mut c = scene(
+            "levels/c.tscn",
+            "uid://c",
+            &[
+                // A known uid wins over a stale path.
+                (
+                    Mechanism::ResourceRef,
+                    Some("uid://icon"),
+                    "res://moved.png",
+                ),
+                // An unknown uid fails even with a valid path.
+                (
+                    Mechanism::ResourceRef,
+                    Some("uid://stale"),
+                    "res://icon.png",
+                ),
+                // A path without a uid is relative to the scene's folder.
+                (Mechanism::ResourceRef, None, "c.tscn"),
+                (Mechanism::ResourceRef, None, "gone.tres"),
+            ],
+        );
+        c.resource_paths = vec![resource_path("res://gone.tscn", 7)];
+        let settings = ProjectSettings {
+            main_scene: Some(resource_path("uid://c", 4)),
+            autoloads: vec![Autoload {
+                name: "Gone".to_string(),
+                path: "res://gone.gd".to_string(),
+                singleton: true,
+                line: 9,
+            }],
+            ..ProjectSettings::default()
+        };
+        let existing = [
+            "a.gd",
+            "b.gd",
+            "levels",
+            "levels/c.tscn",
+            "icon.png",
+            "fx.gdshader",
+        ]
+        .map(str::to_string)
+        .into();
+        let project = build(
+            ["a.gd", "b.gd", "levels/c.tscn"]
+                .map(str::to_string)
+                .to_vec(),
+            &existing,
+            &[a, script("b.gd", None, Vec::new())],
+            &[c],
+            &[
+                uid_file("uid://icon", "icon.png"),
+                uid_file("uid://shader", "fx.gdshader"),
+                uid_file("uid://b", "b.gd"),
+                // A `.import` or `.uid` file left behind by a deleted file names nothing.
+                uid_file("uid://deleted", "deleted.png"),
+            ],
+            &settings,
+            &BTreeSet::new(),
+        );
+        let missing: Vec<_> = project
+            .missing_paths
+            .iter()
+            .map(|missing| (missing.from.as_str(), missing.line, missing.path.as_str()))
+            .collect();
+        assert_eq!(
+            missing,
+            [
+                ("a.gd", 3, "res://gone.png"),
+                ("a.gd", 7, "uid://ghost"),
+                ("a.gd", 8, "uid://deleted"),
+                ("levels/c.tscn", 1, "uid://stale"),
+                ("levels/c.tscn", 3, "gone.tres"),
+                ("levels/c.tscn", 7, "res://gone.tscn"),
+                ("project.godot", 9, "res://gone.gd"),
+            ]
+        );
+        // Godot loads a texture by its known uid whatever the path says.
+        let unresolved: Vec<_> = project
+            .unresolved
+            .iter()
+            .map(|unresolved| (unresolved.from.as_str(), unresolved.target.as_deref()))
+            .collect();
+        assert_eq!(unresolved, [("levels/c.tscn", Some("gone.tres"))]);
     }
 
     /// A file-level declaration.

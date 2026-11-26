@@ -1,8 +1,8 @@
 //! Turns one `.tscn` or `.tres` file into owned, unresolved facts, and reads
 //! `.uid` files.
 use crate::model::{
-    Connection, Editable, ExtResource, Mechanism, NodePathValue, Reference, SceneFacts, SceneNode,
-    ScriptValue, SubResource, Target, UidFile, node_path,
+    Connection, Editable, ExtResource, Mechanism, NodePathValue, Reference, ResourcePath,
+    SceneFacts, SceneNode, ScriptValue, SubResource, Target, UidFile, is_resource_path, node_path,
 };
 use crate::text::{self, Property, Section, Value};
 
@@ -30,6 +30,26 @@ pub(crate) fn uid_file(path: &str, bytes: &[u8]) -> Option<UidFile> {
     let uid = std::str::from_utf8(bytes).ok()?.trim();
     let path = path.strip_suffix(".uid")?;
     uid.starts_with("uid://").then(|| UidFile {
+        uid: uid.to_string(),
+        path: path.to_string(),
+    })
+}
+
+/// The uid an `.import` file gives its imported file in `[remap]`:
+/// `icon.png.import` holds the uid of `icon.png`. Godot writes it there
+/// (`core/io/resource_importer.cpp`, 4.7-stable, line 609). `None` when the
+/// section has no `uid://`.
+pub(crate) fn import_uid(path: &str, bytes: &[u8]) -> Option<UidFile> {
+    let path = path.strip_suffix(".import")?;
+    let text = text::decode(bytes);
+    let sections = text::parse(&text).sections;
+    let remap = sections.iter().find(|section| section.tag == "remap")?;
+    let uid = remap
+        .properties
+        .iter()
+        .find(|property| property.key == "uid")?;
+    let uid = uid.value.text().filter(|uid| uid.starts_with("uid://"))?;
+    Some(UidFile {
         uid: uid.to_string(),
         path: path.to_string(),
     })
@@ -185,8 +205,11 @@ impl Extractor {
     }
 
     /// Records the references in one property: the script it attaches, or
-    /// the uses inside its value.
+    /// the uses inside its value. A built-in script's code holds none.
     fn property(&mut self, property: &Property<'_>, node: Option<&str>) {
+        if property.key == "script/source" {
+            return;
+        }
         if property.key != "script" {
             self.walk(&property.value, property, node);
             return;
@@ -200,8 +223,18 @@ impl Extractor {
         }
     }
 
-    /// Every `ExtResource(...)` and node's `NodePath(...)` inside `value`.
+    /// Every `ExtResource(...)`, node's `NodePath(...)` and complete
+    /// `res://` or `uid://` string inside `value`.
     fn walk(&mut self, value: &Value<'_>, property: &Property<'_>, node: Option<&str>) {
+        if let Value::String(text) = value
+            && is_resource_path(text)
+        {
+            self.facts.resource_paths.push(ResourcePath {
+                path: text.clone(),
+                line: property.line,
+            });
+            return;
+        }
         if let Some(id) = value.call_argument("ExtResource") {
             self.uses.push(Use {
                 mechanism: Mechanism::ResourceRef,
@@ -338,6 +371,34 @@ mod tests {
             .map(|r| format!("{:?}", r.target))
             .collect();
         assert_eq!(targets, [r#"Undeclared("9")"#]);
+    }
+
+    #[test]
+    fn extract_records_complete_resource_path_values_in_properties() {
+        let text = "[gd_scene format=3 uid=\"uid://scene\"]\n\
+                    [ext_resource type=\"Texture2D\" path=\"res://icon.png\" id=\"1\"]\n\
+                    [sub_resource type=\"GDScript\" id=\"2\"]\n\
+                    script/source = \"res://in_code.gd\"\n\
+                    [node name=\"A\" type=\"Node\"]\n\
+                    level = \"res://level.tscn\"\n\
+                    levels = [\"uid://next\", \"user://save\", \"see res://x\"]\n";
+        let paths: Vec<String> = extract("a.tscn", text.as_bytes())
+            .resource_paths
+            .iter()
+            .map(|path| format!("{} {}", path.path, path.line))
+            .collect();
+        assert_eq!(paths, ["res://level.tscn 6", "uid://next 7"]);
+    }
+
+    #[test]
+    fn import_uid_reads_the_remap_uid_of_the_imported_file() {
+        let text = b"[remap]\nimporter=\"texture\"\nuid=\"uid://icon\"\npath=\"res://.godot/imported/icon.ctex\"\n[deps]\nsource_file=\"res://other.png\"\n";
+        let file = import_uid("art/icon.png.import", text).expect("the remap has a uid");
+        assert_eq!(
+            (file.uid.as_str(), file.path.as_str()),
+            ("uid://icon", "art/icon.png")
+        );
+        assert!(import_uid("a.png.import", b"[deps]\nuid=\"uid://x\"\n").is_none());
     }
 
     #[test]

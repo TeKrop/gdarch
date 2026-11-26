@@ -1,0 +1,7 @@
+preset = "only"
+exclude = ["tools/"]
+
+[presets.only]
+
+[rules]
+missing-resource-path = "error"

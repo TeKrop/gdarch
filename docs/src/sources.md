@@ -50,6 +50,14 @@ Verified. Cited by [`signal-by-name`](rules/signal-by-name.md).
 
 Loose. Cited by [`allowed-autoloads`](rules/allowed-autoloads.md).
 
+## Godot 4.7 docs, File system
+
+<https://docs.godotengine.org/en/4.7/tutorials/scripting/filesystem.html>
+
+> Never move assets from outside Godot, or dependencies will have to be fixed manually
+
+Verified. Cited by [`missing-resource-path`](rules/missing-resource-path.md).
+
 ## Godot 4.7 docs, GDScript reference, Static variables
 
 <https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_basics.html#static-variables>
@@ -113,6 +121,14 @@ Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md).
 > Cannot instantiate the scene '%s' because the current scene exists within one of its nodes.
 
 Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md).
+
+## Godot blog, UID changes coming to Godot 4.4
+
+<https://godotengine.org/article/uid-changes-coming-to-godot-4-4/>
+
+> these paths will break if files are moved to a different location in the project
+
+Verified. Cited by [`missing-resource-path`](rules/missing-resource-path.md).
 
 ## Godot docs, Import configuration
 

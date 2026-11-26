@@ -81,6 +81,13 @@ fn folder_cycle() {
 }
 
 #[test]
+fn missing_resource_path() {
+    insta::with_settings!({ filters => vec![common::TIME] }, {
+        insta::assert_snapshot!(concise("missing-resource-path"));
+    });
+}
+
+#[test]
 fn scene_inheritance_depth() {
     insta::with_settings!({ filters => vec![common::TIME] }, {
         insta::assert_snapshot!(concise("scene-inheritance-depth"));

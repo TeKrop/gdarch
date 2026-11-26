@@ -22,6 +22,7 @@ The rules of `recommended`, plus the rules with loose sources or thresholds nobo
 | [`foreign-node-access`](rules/foreign-node-access.md) | `get_node()` or `get_parent()` called on another node | <span class="chip level-off">off</span> | <span class="chip level-warn">warn</span> |
 | [`layer-dependency`](rules/layer-dependency.md) | A dependency that goes against the order of `layers` | <span class="chip level-error">error</span> | <span class="chip level-error">error</span> |
 | [`long-node-path`](rules/long-node-path.md) | A node path with more than `max` segments | <span class="chip level-off">off</span> | <span class="chip level-warn">warn</span> |
+| [`missing-resource-path`](rules/missing-resource-path.md) | A `res://` or `uid://` path that names nothing | <span class="chip level-error">error</span> | <span class="chip level-error">error</span> |
 | [`node-path-leaves-scene`](rules/node-path-leaves-scene.md) | An exported `NodePath` in a scene that points outside it | <span class="chip level-error">error</span> | <span class="chip level-error">error</span> |
 | [`node-search`](rules/node-search.md) | A `find_child()` or `find_children()` call | <span class="chip level-off">off</span> | <span class="chip level-warn">warn</span> |
 | [`port-only-use`](rules/port-only-use.md) | Code that names a port's adapter outside the wiring | <span class="chip level-error">error</span> | <span class="chip level-error">error</span> |

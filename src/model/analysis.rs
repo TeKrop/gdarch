@@ -42,6 +42,16 @@ pub(crate) struct Unresolved {
     pub(crate) target: Option<String>,
 }
 
+/// A `res://` or `uid://` path that names no file or folder on disk (SPEC.md §5.3).
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct MissingPath {
+    /// The file that writes it, `project.godot` included.
+    pub(crate) from: String,
+    pub(crate) line: usize,
+    /// As the file writes it: an `ext_resource`'s `uid` when it has one.
+    pub(crate) path: String,
+}
+
 /// The analyzed project that every rule reads.
 #[derive(Debug, Default)]
 pub(crate) struct Project {
@@ -54,6 +64,8 @@ pub(crate) struct Project {
     /// Every reference that names a class, file or `ext_resource` gdarch
     /// can't find, or `load()`s a path that is no literal, sorted.
     pub(crate) unresolved: Vec<Unresolved>,
+    /// Every resource path that names nothing on disk, sorted.
+    pub(crate) missing_paths: Vec<MissingPath>,
     /// Every `[autoload]` entry of `project.godot`, in file order.
     pub(crate) autoloads: Vec<Autoload>,
     /// What the rules read of each script, by script path.

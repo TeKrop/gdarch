@@ -8,15 +8,15 @@ info:
     - "--format"
     - json
 ---
-success: true
-exit_code: 0
+success: false
+exit_code: 1
 ----- stdout -----
 {
   "tool": "gdarch",
   "version": "[VERSION]",
   "schema_version": 1,
   "summary": {
-    "errors": 0,
+    "errors": 1,
     "warnings": 0,
     "baselined": 0,
     "files": 3,
@@ -26,7 +26,24 @@ exit_code: 0
     "unparsed": 0,
     "unresolved": 2
   },
-  "violations": [],
+  "violations": [
+    {
+      "rule": "missing-resource-path",
+      "level": "error",
+      "path": "app/b.gd",
+      "line": 3,
+      "message": "`res://addons/missing.gd` names no file or folder",
+      "docs_url": "https://tekrop.github.io/gdarch/rules/missing-resource-path.html",
+      "keys": [
+        {
+          "path": "app/b.gd",
+          "key": "res://addons/missing.gd"
+        }
+      ],
+      "baselined": false,
+      "related": []
+    }
+  ],
   "stale": [],
   "warnings": [],
   "parse_warnings": [],

@@ -19,15 +19,23 @@ pub(crate) enum FileKind {
     Scene,
     /// A `.uid` file, which holds the uid of the file it sits next to.
     Uid,
+    /// An `.import` file, which holds the uid of the file it imports.
+    Import,
 }
 
 impl FileKind {
+    /// Whether the file is no vertex and only gives the uid of another file.
+    pub(crate) const fn gives_uid(self) -> bool {
+        matches!(self, Self::Uid | Self::Import)
+    }
+
     /// The kind of the file at `path`, or `None` for a file gdarch doesn't read.
     pub(crate) fn of(path: &str) -> Option<Self> {
         match path.rsplit_once('.')?.1 {
             "gd" => Some(Self::Script),
             "tscn" | "tres" => Some(Self::Scene),
             "uid" => Some(Self::Uid),
+            "import" => Some(Self::Import),
             _ => None,
         }
     }
@@ -52,8 +60,25 @@ pub(crate) struct ScriptFacts {
     pub(crate) private_accesses: Vec<PrivateAccess>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) signals_by_name: Vec<SignalByName>,
+    /// Complete `res://` and `uid://` string literals, which
+    /// `missing-resource-path` checks.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) resource_paths: Vec<ResourcePath>,
     /// The first error gdsyntax found. The facts above are what it recovered.
     pub(crate) parse_error: Option<ParseError>,
+}
+
+/// A complete `res://` or `uid://` string as a file writes it, which makes
+/// no dependency.
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct ResourcePath {
+    pub(crate) path: String,
+    pub(crate) line: usize,
+}
+
+/// Whether `text` is a whole `res://` or `uid://` path.
+pub(crate) fn is_resource_path(text: &str) -> bool {
+    text.starts_with("res://") || text.starts_with("uid://")
 }
 
 /// Where and why a file first failed to parse.
@@ -331,6 +356,10 @@ pub(crate) struct SceneFacts {
     pub(crate) editable: Vec<Editable>,
     /// `NodePath(...)` property values on nodes.
     pub(crate) node_paths: Vec<NodePathValue>,
+    /// Complete `res://` and `uid://` string values in properties, built-in
+    /// script code aside, which `missing-resource-path` checks.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) resource_paths: Vec<ResourcePath>,
     /// The root node instances another scene.
     pub(crate) inherited: bool,
     /// The first syntax error. A broken section is skipped up to the next
@@ -438,6 +467,9 @@ pub(crate) struct NodePathValue {
     pub(crate) line: usize,
 }
 
+/// The project settings file, as a project-relative path.
+pub(crate) const PROJECT_GODOT: &str = "project.godot";
+
 /// What `project.godot` declares, unresolved.
 #[derive(Debug, Default, Serialize)]
 pub(crate) struct ProjectSettings {
@@ -446,7 +478,7 @@ pub(crate) struct ProjectSettings {
     /// The names of the `[global_group]` entries.
     pub(crate) global_groups: Vec<String>,
     /// `application/run/main_scene`: a `res://` or `uid://` path.
-    pub(crate) main_scene: Option<String>,
+    pub(crate) main_scene: Option<ResourcePath>,
     /// `editor/script/templates_search_path`: the script templates folder, as
     /// a `res://` path.
     pub(crate) templates_search_path: Option<String>,

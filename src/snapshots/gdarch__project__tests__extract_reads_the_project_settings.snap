@@ -20,6 +20,9 @@ expression: "extract(&std::fs::read(path).unwrap())"
   "global_groups": [
     "enemies"
   ],
-  "main_scene": "uid://level",
+  "main_scene": {
+    "path": "uid://level",
+    "line": 8
+  },
   "templates_search_path": "res://missing_tpl"
 }

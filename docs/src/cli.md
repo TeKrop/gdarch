@@ -112,6 +112,7 @@ Reads no project and no config, so the list holds only the built-in rules.
   foreign-node-access       node access  strict               off
   layer-dependency          boundaries   recommended, strict  error
   long-node-path            node access  strict               off
+  missing-resource-path     boundaries   recommended, strict  error
   node-path-leaves-scene    node access  recommended, strict  error
   node-search               node access  strict               off
   port-only-use             boundaries   recommended, strict  error

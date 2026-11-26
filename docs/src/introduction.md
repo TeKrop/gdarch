@@ -9,7 +9,7 @@ Here an autoload, `events.gd`, preloads the HUD script, and the HUD script uses 
     events.gd<span class="placeholder">:</span>2 <span class="dim">-&gt;</span> hud.gd <span class="dim">(preload)</span>
     hud.gd<span class="placeholder">:</span>4 <span class="dim">-&gt;</span> events.gd <span class="dim">(autoload)</span>
 
-<span class="heading">Checked</span> 21 files (18 gd, 3 tscn) in 0.00s, <span class="caution">1 unresolved</span>
+<span class="heading">Checked</span> 21 files (18 gd, 3 tscn) in 0.00s
 Found <span class="error">1 error</span>
 <span class="dim">Read the rule with gdarch rule dependency-cycle</span>
 </pre>

@@ -1,0 +1,10 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://player"
+path="res://.godot/imported/player.png-0.ctex"
+
+[deps]
+
+source_file="res://art/player.png"

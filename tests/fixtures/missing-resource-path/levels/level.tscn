@@ -1,0 +1,16 @@
+[gd_scene format=3 uid="uid://level"]
+
+[ext_resource type="Script" path="res://player.gd" id="1"]
+[ext_resource type="Texture2D" uid="uid://icon" path="res://sprites/icon.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://stale" path="res://art/icon.png" id="3"]
+
+[node name="Level" type="Node2D"]
+script = ExtResource("1")
+next_level = "res://levels/level_2.tscn"
+restart = "uid://level"
+
+[node name="Icon" type="Sprite2D" parent="."]
+texture = ExtResource("2")
+
+[node name="Old" type="Sprite2D" parent="."]
+texture = ExtResource("3")

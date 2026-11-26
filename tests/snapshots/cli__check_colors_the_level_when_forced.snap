@@ -34,7 +34,7 @@ exit_code: 1
     scenes/level.tscn[36m:[0m8 [2m->[0m scenes/enemy.tscn [2m(instances)[0m
     scenes/enemy.tscn[36m:[0m7 [2m->[0m scenes/enemy.gd [2m(attaches)[0m
 
-[1m[32mChecked[0m 21 files (18 gd, 3 tscn) in [TIME], [33m1 unresolved[0m
+[1m[32mChecked[0m 21 files (18 gd, 3 tscn) in [TIME]
 Found [1m[91m6 errors[0m
 [2mRead the rule with gdarch rule dependency-cycle[0m
 

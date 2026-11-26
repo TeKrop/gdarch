@@ -98,14 +98,16 @@ pub(crate) struct Discovered {
     pub(crate) files: Vec<SourceFile>,
     /// The `exclude` patterns that matched a file.
     pub(crate) used_excludes: BTreeSet<String>,
-    /// The path of every file the walk reached, of any kind, excluded or not.
+    /// The path of every file and folder the walk reached, of any kind,
+    /// excluded or not.
     pub(crate) existing: BTreeSet<String>,
 }
 
-/// Every `.gd`, `.tscn`, `.tres` and `.uid` file below `root` that `exclude`
-/// keeps. Skips dot-named files and folders, folders holding a `.gdignore`,
-/// nested projects and the script templates folder. `templates` is the
-/// `editor/script/templates_search_path` setting of `project.godot`.
+/// Every `.gd`, `.tscn` and `.tres` file below `root` that `exclude` keeps,
+/// and every `.uid` and `.import` file. Skips dot-named files and folders,
+/// folders holding a `.gdignore`, nested projects and the script templates
+/// folder. `templates` is the `editor/script/templates_search_path` setting
+/// of `project.godot`.
 pub(crate) fn discover(
     root: &Path,
     exclude: &Gitignore,
@@ -124,15 +126,18 @@ pub(crate) fn discover(
     for entry in walk {
         let entry = entry.map_err(|error| walk_error(root, error))?;
         let path = entry.path();
+        let relative_path = relative(root, path);
+        // A path to a folder counts as existing too (SPEC.md §5.3).
+        existing.insert(relative_path.clone());
         if !entry.file_type().is_some_and(|kind| kind.is_file()) {
             continue;
         }
-        let relative_path = relative(root, path);
-        existing.insert(relative_path.clone());
         let Some(kind) = FileKind::of(&relative_path) else {
             continue;
         };
-        if is_excluded(exclude, path, &mut used_excludes) {
+        // `exclude` removes vertices. A `.uid` or `.import` file under it
+        // still gives the uid of a file on disk.
+        if !kind.gives_uid() && is_excluded(exclude, path, &mut used_excludes) {
             continue;
         }
         let bytes = std::fs::read(path).map_err(|source| Error::Io {
