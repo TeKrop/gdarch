@@ -24,6 +24,7 @@ const DIAGRAM: &str = r#"flowchart TB
 
 declare_rule! {
     /// Flags each subscene that a scene reaches into, once per subscene.
+    ///
     /// The scene instances the subscene X, and then:
     ///
     /// - adds a node below a node inside X, with Editable Children on for X;

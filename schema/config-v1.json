@@ -79,7 +79,7 @@
           ]
         },
         "editable-children": {
-          "description": "Flags each subscene that a scene reaches into, once per subscene. The scene instances the subscene X, and then:",
+          "description": "Flags each subscene that a scene reaches into, once per subscene.",
           "anyOf": [
             {
               "$ref": "#/$defs/RuleLevel"
