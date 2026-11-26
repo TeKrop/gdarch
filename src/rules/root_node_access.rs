@@ -19,8 +19,7 @@ const DIAGRAM: &str = r#"flowchart TB
     root --- main
     main --- player
     main --- hud
-    player -->|"get_tree().root"| root
-    root flagged1@-->|"get_node(#quot;Main/Hud#quot;) (flagged)"| hud
+    player flagged1@-->|"get_tree().root.get_node(#quot;Main/Hud#quot;) (flagged)"| hud
     main passes1@-->|"$Player"| player
     main passes2@-->|"$Hud"| hud
 "#;

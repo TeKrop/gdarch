@@ -15,8 +15,7 @@ const DIAGRAM: &str = r#"flowchart TB
     gameOver["GameOver (game_over.gd)"]:::treeNode
     level --- player
     level --- gameOver
-    gameOver -->|"get_tree().current_scene"| level
-    level flagged1@-->|"find_child(#quot;Player#quot;) searches below Level (flagged)"| player
+    gameOver flagged1@-->|"current_scene.find_child(#quot;Player#quot;) searches all of Level (flagged)"| player
     gameOver passes1@-->|"player = ../Player"| player
 "#;
 
