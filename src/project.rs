@@ -1,6 +1,6 @@
 //! Reads `project.godot`: the autoloads, the global groups, the main scene
 //! and the script templates folder.
-use crate::model::{Autoload, ProjectSettings};
+use crate::model::{Autoload, ProjectSettings, ResourcePath};
 use crate::text;
 
 /// What the `project.godot` file holding `bytes` declares.
@@ -21,7 +21,10 @@ pub(crate) fn extract(bytes: &[u8]) -> ProjectSettings {
             ("autoload", _) => settings.autoloads.extend(autoload(property)),
             ("global_group", name) => settings.global_groups.push(name.to_string()),
             ("application", "run/main_scene") => {
-                settings.main_scene = property.value.text().map(str::to_string);
+                settings.main_scene = property.value.text().map(|path| ResourcePath {
+                    path: path.to_string(),
+                    line: property.line,
+                });
             }
             ("editor", "script/templates_search_path") => {
                 settings.templates_search_path = property.value.text().map(str::to_string);

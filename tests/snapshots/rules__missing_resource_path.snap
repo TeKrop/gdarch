@@ -1,0 +1,14 @@
+---
+source: tests/rules.rs
+expression: "concise(\"missing-resource-path\")"
+---
+levels/level.tscn:5:1: error[missing-resource-path] `uid://stale` names no file or folder
+levels/level.tscn:9:1: error[missing-resource-path] `res://levels/level_2.tscn` names no file or folder
+player.gd:6:1: error[missing-resource-path] `uid://gone_icon` names no file or folder
+player.gd:7:1: error[missing-resource-path] `res://sprites/icon.png` names no file or folder
+project.godot:8:1: error[missing-resource-path] `uid://gone_main` names no file or folder
+project.godot:13:1: error[missing-resource-path] `res://sound.gd` names no file or folder
+
+Checked 3 files (2 gd, 1 tscn) in [TIME], 1 unresolved
+Found 6 errors
+Read the rule with gdarch rule missing-resource-path

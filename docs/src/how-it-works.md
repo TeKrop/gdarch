@@ -183,7 +183,8 @@ Discovery ignores `.gitignore` files. Only Godot's own skip rules apply.
 
 Discovery also reads `.uid` files. Since Godot 4.4, `player.gd.uid` holds the
 uid of `player.gd`. A `.uid` file is not a project file: it only feeds the uid
-table.
+table. An `.import` file isn't one either. `icon.png.import` holds the uid of
+`icon.png` in its `[remap]` section, and feeds the uid table too.
 
 `project.godot` is not a project file either. gdarch reads three things from
 it: the `[autoload]` entries, the `[global_group]` names and
@@ -406,7 +407,8 @@ flowchart TD
     targetKind -->|"a path"| isUid{"Starts with uid://?"}
     isUid -->|yes| uidTable{"In the uid table?"}
     uidTable -->|yes| isFile
-    uidTable -->|no| nothing
+    uidTable -->|"no, but a file on disk has it"| nothing
+    uidTable -->|no| unresolved
     isUid -->|no| isRes{"Starts with res://?"}
     isRes -->|yes| fromRoot["Read it from the project root"]
     isRes -->|no| how{"Mechanism?"}
@@ -463,9 +465,12 @@ scripts, then through engine classes. A class with no `extends` inherits
   and resource's own `uid`, and each `.uid` file whose file is a project file.
   The first in path order wins. A uid that two files share gets the same
   warning as a duplicate `class_name`.
-- Godot ignores a `.uid` file left behind when its file moves outside the
-  editor, and so does gdarch.
-- An `ext_resource` resolves by its `uid` when the table holds it, and by its
+- The uid of a file that isn't a project file, from its `.import` file or its
+  `.uid` file, names a file on disk but makes no dependency. A texture's uid
+  lives in `icon.png.import`, and a shader's in `water.gdshader.uid`.
+- Godot ignores a `.uid` or `.import` file left behind when its file moves
+  outside the editor, and so does gdarch.
+- An `ext_resource` resolves by its `uid` when a table holds it, and by its
   `path` otherwise. So a file moved outside the editor keeps its dependencies.
 - A `resource-ref` to anything but a `.tscn` or `.tres` makes no dependency.
 - A target that isn't a project file resolves to nothing.
@@ -488,15 +493,13 @@ A reference is **unresolved** when:
 
 - a name resolves to none of the above,
 - a `load()` argument isn't a literal,
-- a path names a file that isn't on disk,
+- a path names a file that isn't on disk, or a `uid://` that no file has,
 - or an `ExtResource` id has no entry.
 
 These aren't counted:
 
 - A file on disk that isn't a project file, like `icon.png` or a file
-  `exclude` removes. It resolves to nothing.
-- An unknown `uid://`, because imported files keep their uid in `.import`
-  files gdarch doesn't read.
+  `exclude` removes, and a folder. It resolves to nothing.
 - A reference in an external file.
 
 A path into a `.gdignore` or dot folder counts, since Godot doesn't import

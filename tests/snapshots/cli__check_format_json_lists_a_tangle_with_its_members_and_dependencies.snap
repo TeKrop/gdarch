@@ -24,7 +24,7 @@ exit_code: 1
     "tscn": 3,
     "tres": 0,
     "unparsed": 0,
-    "unresolved": 1
+    "unresolved": 0
   },
   "violations": [
     {
@@ -310,14 +310,7 @@ exit_code: 1
   "stale": [],
   "warnings": [],
   "parse_warnings": [],
-  "unresolved": [
-    {
-      "path": "scenes/enemy.tscn",
-      "line": 8,
-      "mechanism": "resource-ref",
-      "target": "res://icon.png"
-    }
-  ]
+  "unresolved": []
 }
 
 ----- stderr -----

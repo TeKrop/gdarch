@@ -98,11 +98,12 @@ pub(crate) struct Discovered {
     pub(crate) files: Vec<SourceFile>,
     /// The `exclude` patterns that matched a file.
     pub(crate) used_excludes: BTreeSet<String>,
-    /// The path of every file the walk reached, of any kind, excluded or not.
+    /// The path of every file and folder the walk reached, of any kind,
+    /// excluded or not.
     pub(crate) existing: BTreeSet<String>,
 }
 
-/// Every `.gd`, `.tscn`, `.tres` and `.uid` file below `root` that `exclude`
+/// Every `.gd`, `.tscn`, `.tres`, `.uid` and `.import` file below `root` that `exclude`
 /// keeps. Skips dot-named files and folders, folders holding a `.gdignore`,
 /// nested projects and the script templates folder. `templates` is the
 /// `editor/script/templates_search_path` setting of `project.godot`.
@@ -124,11 +125,12 @@ pub(crate) fn discover(
     for entry in walk {
         let entry = entry.map_err(|error| walk_error(root, error))?;
         let path = entry.path();
+        let relative_path = relative(root, path);
+        // A path to a folder counts as existing too (SPEC.md §5.3).
+        existing.insert(relative_path.clone());
         if !entry.file_type().is_some_and(|kind| kind.is_file()) {
             continue;
         }
-        let relative_path = relative(root, path);
-        existing.insert(relative_path.clone());
         let Some(kind) = FileKind::of(&relative_path) else {
             continue;
         };

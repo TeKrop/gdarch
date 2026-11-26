@@ -229,6 +229,23 @@
             }
           ]
         },
+        "missing-resource-path": {
+          "description": "Flags a `res://` or `uid://` path that names no file or folder on disk, as happens when a file moves outside the Godot editor. The rule checks:",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "node-path-leaves-scene": {
           "description": "Flags an exported `NodePath` value in a `.tscn` file that points outside the scene: a path that climbs with `..` above the scene's root, or an absolute path such as `/root/Level/Player`. A `NodePath` is relative to the node that holds the property, so `NodePath(\"..\")` on a child of the root passes and the same value on the root is flagged.",
           "anyOf": [

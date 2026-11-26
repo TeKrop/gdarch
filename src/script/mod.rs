@@ -8,7 +8,8 @@ use gdsyntax::rowan::WalkEvent;
 use gdsyntax::{SyntaxNode, SyntaxToken, SyntaxTree};
 
 use crate::model::{
-    Declaration, DeclarationKind, Mechanism, ParseError, Reference, ScriptFacts, Target, class_path,
+    Declaration, DeclarationKind, Mechanism, ParseError, Reference, ResourcePath, ScriptFacts,
+    Target, class_path, is_resource_path,
 };
 
 mod members;
@@ -24,6 +25,7 @@ pub(crate) fn extract(path: &str, bytes: &[u8]) -> ScriptFacts {
         node_accesses: Vec::new(),
         private_accesses: Vec::new(),
         signals_by_name: Vec::new(),
+        resource_paths: Vec::new(),
         parse_error: tree.errors().into_iter().next().map(|error| ParseError {
             line: error.start.line,
             column: error.start.column,
@@ -49,8 +51,25 @@ pub(crate) fn extract(path: &str, bytes: &[u8]) -> ScriptFacts {
         facts
             .signals_by_name
             .extend(members::signal_by_name(&tree, &node));
+        facts.resource_paths.extend(resource_path(&tree, &node));
     }
     facts
+}
+
+/// The path `node` writes when it is a complete `res://` or `uid://`
+/// string literal. A string that `%` or `+` builds a path from names no
+/// file by itself.
+fn resource_path(tree: &SyntaxTree, node: &SyntaxNode) -> Option<ResourcePath> {
+    let (path, token) = string_literal(&ast::Expr::cast(node.clone())?)?;
+    let built = node
+        .parent()
+        .and_then(ast::BinaryExpr::cast)
+        .and_then(|binary| binary.op())
+        .is_some_and(|op| matches!(op, ast::BinaryOp::Add | ast::BinaryOp::Modulo));
+    (is_resource_path(&path) && !built).then(|| ResourcePath {
+        path,
+        line: line(tree, &token),
+    })
 }
 
 fn line(tree: &SyntaxTree, token: &SyntaxToken) -> usize {
@@ -512,6 +531,17 @@ mod tests {
             b"func f(ResourceLoader):\n\tResourceLoader.load_threaded_request(\"res://a.tscn\")\n";
         assert_eq!(loads(member), Vec::<String>::new());
         assert_eq!(loads(local), Vec::<String>::new());
+    }
+
+    #[test]
+    fn extract_records_complete_resource_path_literals_but_not_built_ones() {
+        let source = b"const A = preload(\"res://a.tscn\")\nvar b = \"uid://b\"\nvar c = \"res://c_%d.tscn\" % 1\nvar d = \"res://d/\" + name\nvar e = &\"res://e\"\nvar f = \"user://f\"\n";
+        let paths: Vec<String> = extract("a.gd", source)
+            .resource_paths
+            .iter()
+            .map(|path| format!("{} {}", path.path, path.line))
+            .collect();
+        assert_eq!(paths, ["res://a.tscn 1", "uid://b 2"]);
     }
 
     #[test]

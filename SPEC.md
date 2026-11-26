@@ -81,6 +81,7 @@ The project root is the folder holding `project.godot`. gdarch finds it by searc
 - An **external file** is a project file under `addons/`. Rules may count dependencies into it but never flag anything inside it. The engine drops violations whose `path` is an external file after all rules run, and drops unresolved items in an external file before it counts them. A reference from a non-external file into `addons/` still counts.
 - `project.godot` is not a vertex. It provides the autoload table, `[global_group]` and the main scene path.
 - A `.uid` file is not a vertex. Since Godot 4.4, `player.gd.uid` holds the uid of `player.gd`. Discovery reads its bytes, and the `scene` module parses it for the uid table.
+- An `.import` file is not a vertex either. `icon.png.import` holds the uid of `icon.png` as `uid=` in its `[remap]` section, where Godot writes it (`core/io/resource_importer.cpp`, 4.7-stable, line 609). Discovery reads its bytes, and the `scene` module parses it for the uid table. gdarch reads no `source_file=`, which Godot 4.7 writes under `[deps]`, and never reads `.godot/uid_cache.bin`, which is editor state in a folder discovery skips.
 - Other files (`.png`, `.glb` and so on) are not vertices. A path to one still counts as existing for `missing-resource-path`.
 - Users drop test folders from the project with the top-level `exclude`.
 
@@ -134,7 +135,7 @@ The `project` module reads `[autoload]` (`Name="*res://x.gd"`, where `*` means g
 
 ## 4. The dependency graph
 
-The `graph` module builds the class table, the uid-to-path table and the autoload table from the full fact set, then resolves every open reference. It looks up `uid` before `path`. The uid table holds each scene's and resource's header `uid` and each `.uid` file whose file is a project file, the first in path order winning. Godot reads `a.gd.uid` only while `a.gd` exists, so a `.uid` file left behind by a move outside the editor names nothing.
+The `graph` module builds the class table, the uid-to-path table and the autoload table from the full fact set, then resolves every open reference. It looks up `uid` before `path`. The uid table holds each scene's and resource's header `uid` and each `.uid` file whose file is a project file, the first in path order winning. A second table holds the uids of files on disk that are not project files: those of `.import` files, such as a texture's, and of `.uid` files next to other files, such as a shader's. Such a uid makes no dependency, but it names a file that exists. Godot reads `a.gd.uid` only while `a.gd` exists, so a `.uid` or `.import` file left behind by a move outside the editor names nothing.
 
 Godot rejects two scripts that declare the same `class_name`. gdarch resolves the name to the first of them in path order and warns with both paths. Two files with the same uid get the same warning.
 
@@ -323,7 +324,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
   - a path in `project.godot` (main scene, autoloads).
 - A directory counts as existing. In a scene, a valid `uid` with a stale `path` passes, because Godot loads by uid with no warning. An invalid `uid` with a valid `path` fails, because Godot prints `ext_resource, invalid UID: ... - using text path instead` on every load.
 - **Sources:** Godot docs, file system ("Never move assets from outside Godot, or dependencies will have to be fixed manually"); UID changes coming to Godot 4.4 (verified).
-- **Baseline:** key is the path as written.
+- **Baseline:** key is the path as written, or an `ext_resource`'s `uid` when it has one.
 
 #### `upward-node-access`
 
@@ -867,7 +868,7 @@ One Cargo package with two crates: a library (`src/lib.rs`) that does all the wo
 | `model` | every fact type (`ScriptFacts`, `SceneFacts`, `UidFile`, `Project`, `Violation` with `key`, dependencies, signal flows, node accesses), and the library's `Error`, which `lib.rs` re-exports. Imports nothing from the crate. |
 | `discover` | the walk, `.gdignore`, the script templates folder, top-level `exclude`, reading each file's bytes once |
 | `script` | the gdsyntax adapter and per-file scopes |
-| `scene` | the `.tscn`, `.tres` and `.uid` reader |
+| `scene` | the `.tscn`, `.tres`, `.uid` and `.import` reader |
 | `project` | the `project.godot` reader |
 | `graph` | cross-file resolution, dependencies, unresolved counts, duplicate warnings, tangles |
 | `engine` | the class, singleton and virtual method names embedded from `extension_api.json` (4.4) |
@@ -1317,7 +1318,7 @@ Places where the tickets left a gap or disagreed, and the reading this spec take
 - **`hyperfine`** is named for `just bench` but had no pin. It goes in `[package.metadata.bin]` with the version picked at implementation.
 - **Engine names.** gdarch embeds names from 4.7's `extension_api.json`, plus the constants and functions of `@GDScript` from `godot --doctool`, which the extension API leaves out. How the embedded list is generated is an implementation detail. The class list also holds the builtin types, the global enums and `Variant`, so `var e: Error` is no unresolved name.
 - **Unresolved names** (4.4). "A target name" is read as any bare name: one in type position (an `extends` target, a type hint, the type after `is` or `as`) and one used as a value (`Rocket.new()`, `position`). In type position, an ancestor's inner class, enum or constant resolves it. As a value, any ancestor member does. A name inside an inner class walks that class's `extends` chain, then each enclosing class's, then the file's. A class with no `extends` inherits `RefCounted`. When the walk meets a script that failed to parse, the file itself included, or a base it can't follow (a missing class, a file that isn't a project script, a sibling inner class, a class `extension_classes` lists), the name counts as nothing, since that class may declare it. A name naming an autoload whose file is missing counts as a missing path. Two readings differ from Godot 4.7, which #93 probed. An enclosing class's `var`, `func`, `signal`, `static var`, `static func` and engine members resolve inside an inner class, though Godot rejects them there. A sibling inner class as a base stops the walk, so names inside the subclass count as nothing. Both only change the result on code that Godot refuses to parse, and the editor already reports it. #94 would have matched Godot, and the user closed it: on seven real projects it changed no output. The user picked the value reading in #48, and #91 added the inheritance walk.
-- **Unresolved paths** (4.4). "A path names a missing file" is read as a file that isn't on disk. A file on disk that isn't a project file (`icon.png`, an excluded script) resolves to nothing. An unknown `uid://` counts as nothing, because imported files keep their uid in `.import` files.
+- **Unresolved paths** (4.4). "A path names a missing file" is read as a file that isn't on disk. A file on disk that isn't a project file (`icon.png`, an excluded script) resolves to nothing, and so does a folder. An unknown `uid://` counts as unresolved, since gdarch reads the uids of imported files from their `.import` files. An `ext_resource` with a known uid of such a file resolves to nothing whatever its `path` says.
 - **Unresolved in the output** (4.4). "Unresolved items stay in the output" is read as the `json` `unresolved` list (10.3). The user picked this in #48.
 - **`.gdignore` targets** (4.4). A path into a `.gdignore` or dot folder counts as unresolved even when the file is on disk, since Godot doesn't import it and an export leaves it out. The user picked this in #48.
 - **Unparsed scenes.** A syntax error in a `.tscn` or `.tres` file is a parse warning and counts as `unparsed`, like a script's. One in `project.godot` stays silent.

@@ -16,7 +16,7 @@ exit_code: 1
   "version": "[VERSION]",
   "schema_version": 1,
   "summary": {
-    "errors": 1,
+    "errors": 2,
     "warnings": 0,
     "baselined": 0,
     "files": 6,
@@ -62,6 +62,22 @@ exit_code: 1
           "mechanism": "extends"
         }
       ]
+    },
+    {
+      "rule": "missing-resource-path",
+      "level": "error",
+      "path": "missing.gd",
+      "line": 3,
+      "message": "`res://gone.gd` names no file or folder",
+      "docs_url": "https://tekrop.github.io/gdarch/rules/missing-resource-path.html",
+      "keys": [
+        {
+          "path": "missing.gd",
+          "key": "res://gone.gd"
+        }
+      ],
+      "baselined": false,
+      "related": []
     }
   ],
   "stale": [],

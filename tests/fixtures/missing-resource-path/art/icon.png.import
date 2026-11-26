@@ -1,0 +1,10 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://icon"
+path="res://.godot/imported/icon.png-0.ctex"
+
+[deps]
+
+source_file="res://art/icon.png"

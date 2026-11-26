@@ -1,0 +1,13 @@
+; Engine configuration file.
+
+config_version=5
+
+[application]
+
+config/name="missing-resource-path"
+run/main_scene="uid://gone_main"
+
+[autoload]
+
+Events="*res://events.gd"
+Sound="*res://sound.gd"

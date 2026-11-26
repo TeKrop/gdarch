@@ -41,7 +41,7 @@ scenes/enemy.gd: error[dependency-cycle] 3 files depend on each other through 3 
     scenes/enemy.tscn:7 -> scenes/enemy.gd (attaches)
     scenes/level.tscn:8 -> scenes/enemy.tscn (instances)
 
-Checked 21 files (18 gd, 3 tscn) in [TIME], 1 unresolved
+Checked 21 files (18 gd, 3 tscn) in [TIME]
 Found 6 errors
 Read the rule with gdarch rule dependency-cycle
 

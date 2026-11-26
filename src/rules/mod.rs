@@ -19,6 +19,7 @@ mod foreign_node_access;
 mod glob;
 mod layer_dependency;
 mod long_node_path;
+mod missing_resource_path;
 mod node_path_leaves_scene;
 mod node_search;
 mod port_only_use;
@@ -325,6 +326,7 @@ pub(crate) fn builtins() -> Vec<Registered> {
         registered::<foreign_node_access::ForeignNodeAccess>(),
         registered::<layer_dependency::LayerDependency>(),
         registered::<long_node_path::LongNodePath>(),
+        registered::<missing_resource_path::MissingResourcePath>(),
         registered::<node_path_leaves_scene::NodePathLeavesScene>(),
         registered::<node_search::NodeSearch>(),
         registered::<port_only_use::PortOnlyUse>(),
@@ -944,7 +946,7 @@ mod tests {
         }
     }
 
-    /// The settings of a doc example's project: one autoload, `Events`.
+    /// The settings of a doc example's project: one autoload, `Events`, at `events.gd`.
     fn example_settings() -> crate::model::ProjectSettings {
         let events = crate::model::Autoload {
             name: "Events".to_string(),
@@ -963,7 +965,8 @@ mod tests {
     fn violations_in(builtin: &Registered, source: &str) -> usize {
         let path = "example.gd".to_string();
         let facts = crate::script::extract(&path, source.as_bytes());
-        let existing = std::collections::BTreeSet::from([path.clone()]);
+        // The autoload of `example_settings` is on disk too.
+        let existing = std::collections::BTreeSet::from([path.clone(), "events.gd".to_string()]);
         let project = crate::graph::build(
             vec![path],
             &existing,

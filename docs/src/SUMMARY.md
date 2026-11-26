@@ -18,6 +18,7 @@
     - [static-var](rules/static-var.md)
   - [🧱 Boundaries](rules/boundaries.md)
     - [layer-dependency](rules/layer-dependency.md)
+    - [missing-resource-path](rules/missing-resource-path.md)
     - [port-only-use](rules/port-only-use.md)
     - [private-member-access](rules/private-member-access.md)
     - [protected-use](rules/protected-use.md)

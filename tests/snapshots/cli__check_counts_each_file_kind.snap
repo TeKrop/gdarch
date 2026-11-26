@@ -12,9 +12,13 @@ exit_code: 1
 level.tscn: error[dependency-cycle] 2 files depend on each other through 2 dependencies
     level.tscn:19 -> stats.tres (resource-ref)
     stats.tres:8 -> level.tscn (resource-ref)
+level.tscn:4:1: error[missing-resource-path] `res://weapons/gun.tscn` names no file or folder
+level.tscn:5:1: error[missing-resource-path] `uid://icon` names no file or folder
+project.godot:12:1: error[missing-resource-path] `res://events.gd` names no file or folder
+project.godot:13:1: error[missing-resource-path] `res://save/save.gd` names no file or folder
 
 Checked 5 files (3 gd, 1 tscn, 1 tres) in [TIME], 11 unresolved
-Found 1 error
-Read the rule with gdarch rule dependency-cycle
+Found 5 errors
+Read a rule with gdarch rule <id>: dependency-cycle, missing-resource-path
 
 ----- stderr -----

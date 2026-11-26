@@ -14,7 +14,7 @@ game/board.gd: error[dependency-cycle] 3 files depend on each other through 5 de
     game/card.gd:3 -> game/board.gd (load)
     ... 3 more dependencies between 1 more file, see --format full
 
-Checked 21 files (18 gd, 3 tscn) in [TIME], 1 unresolved
+Checked 21 files (18 gd, 3 tscn) in [TIME]
 Found 1 error
 Read the rule with gdarch rule dependency-cycle
 

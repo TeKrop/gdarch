@@ -17,8 +17,11 @@ pub(super) struct Resolver<'f> {
     pub(super) classes: BTreeMap<&'f str, &'f str>,
     pub(super) autoloads: BTreeMap<&'f str, &'f str>,
     pub(super) uids: BTreeMap<&'f str, &'f str>,
+    /// The uids of files on disk that are no project files, such as a
+    /// texture's in its `.import` file or a shader's in its `.uid` file.
+    pub(super) asset_uids: BTreeSet<&'f str>,
     pub(super) files: BTreeSet<&'f str>,
-    /// Every file on disk the walk reached, project file or not.
+    /// Every file and folder on disk the walk reached, project file or not.
     pub(super) existing: &'f BTreeSet<String>,
     /// The `GDExtension` class names `gdarch.toml` lists.
     pub(super) extension_classes: &'f BTreeSet<String>,
@@ -54,13 +57,28 @@ impl<'f> Resolver<'f> {
                 self.resolve_written_path(base, path, mechanism)
             }
             Target::Resource { uid, path } => {
-                match uid.as_deref().and_then(|uid| self.uids.get(uid)) {
-                    Some(found) => Resolution::File((*found).to_string(), mechanism),
-                    None => self.resolve_written_path(from, path, mechanism),
-                }
+                self.resolve_entry(from, uid.as_deref(), path, mechanism)
             }
             Target::Expression | Target::Undeclared(_) => Resolution::Unresolved,
         }
+    }
+
+    /// An `ext_resource` by its `uid`, else by its `path`. A known uid of a
+    /// file that is no project file wins over a stale path too.
+    fn resolve_entry(
+        &self,
+        from: &str,
+        uid: Option<&str>,
+        path: &str,
+        mechanism: Mechanism,
+    ) -> Resolution {
+        if let Some(found) = uid.and_then(|uid| self.uids.get(uid)) {
+            return Resolution::File((*found).to_string(), mechanism);
+        }
+        if uid.is_some_and(|uid| self.asset_uids.contains(uid)) {
+            return Resolution::Ignored;
+        }
+        self.resolve_written_path(from, path, mechanism)
     }
 
     /// A name through the class and autoload tables, then the engine,
@@ -193,16 +211,27 @@ impl<'f> Resolver<'f> {
         if let Some(found) = self.resolve_path(from, path) {
             return Resolution::File(found, mechanism);
         }
-        // shortcut: an unknown uid:// counts as nothing, since textures and
-        // other imported files keep their uid in `.import` files gdarch
-        // doesn't read. Read them if a deleted file named by uid goes unseen.
-        let on_disk = path.starts_with("uid://")
-            || relative_path(from, path).is_some_and(|path| self.existing.contains(&path));
-        if on_disk {
+        if self.exists(from, path) {
             Resolution::Ignored
         } else {
             Resolution::Unresolved
         }
+    }
+
+    /// Whether `path`, as the file `from` writes it, names a file or folder
+    /// on disk: a known `uid://`, or a path whose file or folder the walk
+    /// reached. `res://` itself is the project root.
+    pub(super) fn exists(&self, from: &str, path: &str) -> bool {
+        if path.starts_with("uid://") {
+            return self.is_known_uid(path);
+        }
+        relative_path(from, path)
+            .is_some_and(|path| path.is_empty() || self.existing.contains(&path))
+    }
+
+    /// Whether a project file or another file on disk has the uid `uid`.
+    pub(super) fn is_known_uid(&self, uid: &str) -> bool {
+        self.uids.contains_key(uid) || self.asset_uids.contains(uid)
     }
 
     /// An `ext_resource`: by `uid` when the table holds it, else by `path`,
