@@ -737,8 +737,8 @@ Accepted cost: moving or renaming a file churns its entries.
 
 `--format concise|regular|full|json|github`, default `regular`. The output goes to stdout. Parse warnings, config warnings and config errors go to stderr.
 
-- **`concise`:** one line per violation, the header line of `regular` and nothing below it.
-- **`regular`:** one line per violation, `path:line:col: error[rule-id] message`, with `related` entries on indented lines below. A tangle prints one shortest cycle and a count of the rest instead (see 5.3). A threshold violation prints its first 3 related entries and a count of the rest (see 5.3). A violation with no line prints `path: error[rule-id] message`. Text formats print `error` and `warning`.
+- **`concise`:** one line per violation, the header line `regular` prints, with nothing below it.
+- **`regular`:** a header line per violation, `path:line:col: error[rule-id] message`, with `related` entries on indented lines below. A tangle prints one shortest cycle and a count of the rest instead (see 5.3). A threshold violation prints its first 3 related entries and a count of the rest (see 5.3). A violation with no line prints `path: error[rule-id] message`. Text formats print `error` and `warning`.
 - **`full`:** rustc-style snippets with carets, rendered with `annotate-snippets`. A violation with no line prints its `regular` header, then every inner dependency (see 5.3).
 - **`json`:** one pretty-printed document (10.3).
 - **`github`:** `error` becomes `::error` and `warn` becomes `::warning`. `title=` holds the rule ID, and the message ends with `docs_url`. `related` entries are extra lines (`%0A`) in the same annotation, so they don't use up GitHub's 10 error and 10 warning annotations per step. Parse warnings become `::warning`. A stale entry becomes `::error file=<path>,title=stale-baseline-entry::...` with no line, telling the reader to run `gdarch baseline`. The same two summary lines follow, without color.

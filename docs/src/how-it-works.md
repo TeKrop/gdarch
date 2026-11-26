@@ -706,7 +706,7 @@ never depends on the order the rules ran in.
 
 ### Output
 
-The default format, `regular`, prints one line per violation, then the
+The default format, `regular`, prints a header line per violation, then the
 related places indented below it, then a blank line and two summary lines:
 what gdarch read and how long it took, then what it found. A last line names
 the rules it reported, so the reader can open their pages with `gdarch rule`. A tangle can hold
