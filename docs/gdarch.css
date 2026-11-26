@@ -7,7 +7,7 @@
     --file-scene: #b7791f;
     --file-resource: #2f855a;
     /* A node in a scene tree, on the node access rule pages. */
-    --tree-node: #6d28d9;
+    --tree-node: #0f766e;
     /* Links, by mechanism group. */
     --link-inheritance: #9333ea;
     --link-compile: #2563eb;
@@ -15,7 +15,7 @@
     --link-wiring: #059669;
     /* Node lookups, flagged or passing. */
     --link-flagged: #dc2626;
-    --link-passes: #888888;
+    --link-passes: var(--neutral);
     /* how-it-works.md's domains, and its neutral and error parts. */
     --project: #3b82f6;
     --facts: #a855f7;
@@ -39,13 +39,12 @@ html.coal, html.navy, html.ayu {
     --file-script: #6cb2eb;
     --file-scene: #f6c560;
     --file-resource: #68d391;
-    --tree-node: #c4b5fd;
+    --tree-node: #5eead4;
     --link-inheritance: #c084fc;
     --link-compile: #60a5fa;
     --link-runtime: #fb923c;
     --link-wiring: #34d399;
     --link-flagged: #f87171;
-    --link-passes: #a0a0a0;
     --help-heading: #4ade80;
     --help-literal: #22d3ee;
     --help-placeholder: #22d3ee;
@@ -121,7 +120,8 @@ pre.mermaid .node.addon > .label-container > path {
 }
 
 /* Mermaid 11.6 keeps a link's id but drops its classes, so a link names its
-   mechanism group in its id: `a compile1@-->|class-ref| b`. */
+   group in its id: a mechanism such as `a compile1@-->|class-ref| b`, or a
+   node lookup's outcome, `flagged` or `passes`. */
 pre.mermaid .flowchart-link[id^="inheritance"] { stroke: var(--link-inheritance) !important; }
 pre.mermaid .flowchart-link[id^="compile"] { stroke: var(--link-compile) !important; }
 pre.mermaid .flowchart-link[id^="runtime"] { stroke: var(--link-runtime) !important; }

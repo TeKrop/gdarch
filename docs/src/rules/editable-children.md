@@ -34,7 +34,6 @@ flowchart TB
     enemy --- sprite
     level flagged1@-->|"Enemy/Sprite modulate (flagged)"| sprite
     level passes1@-->|"Enemy tint"| enemy
-    enemy passes2@-->|"$Sprite.modulate"| sprite
 ```
 
 ## How to fix

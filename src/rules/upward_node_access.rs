@@ -11,8 +11,9 @@ const fn default_max() -> usize {
 
 /// The scene tree of `tests/fixtures/upward-node-access-fix`: `coin.gd`
 /// climbs to the level in `before`, and `level.gd` looks its child up in
-/// `after`. A tree line has no arrow. A lookup's
-/// link id says whether it is flagged or passes, which `docs/gdarch.css` colors.
+/// `after`.
+/// A tree line has no arrow, and a lookup's link id, `flagged` or `passes`,
+/// picks its color in `docs/gdarch.css`.
 const DIAGRAM: &str = r#"flowchart TB
     level["Level (level.gd)"]:::treeNode
     coin["Coin (coin.gd)"]:::treeNode

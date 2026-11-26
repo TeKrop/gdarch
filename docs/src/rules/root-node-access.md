@@ -26,8 +26,8 @@ flowchart TB
     root --- main
     main --- player
     main --- hud
-    player flagged1@-->|"get_tree().root (flagged)"| root
-    root flagged2@-->|"get_node(#quot;Main/Hud#quot;)"| hud
+    player -->|"get_tree().root"| root
+    root flagged1@-->|"get_node(#quot;Main/Hud#quot;) (flagged)"| hud
     main passes1@-->|"$Player"| player
     main passes2@-->|"$Hud"| hud
 ```

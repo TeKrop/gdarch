@@ -6,8 +6,9 @@ use crate::model::{Level, NodeAccess, NodeAccessKind, Project, ResultUse, Violat
 
 /// The scene tree of `tests/fixtures/foreign-node-access-fix`: `hud.gd`
 /// reaches the panel through its score label in `before`, and keeps it in a
-/// `%` field in `after`. A tree line has no arrow. A lookup's
-/// link id says whether it is flagged or passes, which `docs/gdarch.css` colors.
+/// `%` field in `after`.
+/// A tree line has no arrow, and a lookup's link id, `flagged` or `passes`,
+/// picks its color in `docs/gdarch.css`.
 const DIAGRAM: &str = r#"flowchart TB
     hud["Hud (hud.gd)"]:::treeNode
     panel["Panel"]:::treeNode

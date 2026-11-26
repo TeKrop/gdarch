@@ -6,16 +6,17 @@ use crate::model::{Level, NodeAccessKind, Project, Violation};
 
 /// The scene tree of `tests/fixtures/node-search-fix`: `game_over.gd`
 /// searches the level for the player in `before`, and exports a `player`
-/// set to `../Player` in `after`. A tree line has no arrow. A lookup's
-/// link id says whether it is flagged or passes, which `docs/gdarch.css` colors.
+/// set to `../Player` in `after`.
+/// A tree line has no arrow, and a lookup's link id, `flagged` or `passes`,
+/// picks its color in `docs/gdarch.css`.
 const DIAGRAM: &str = r#"flowchart TB
     level["Level"]:::treeNode
     player["Player (player.gd)"]:::treeNode
     gameOver["GameOver (game_over.gd)"]:::treeNode
     level --- player
     level --- gameOver
-    level flagged1@-->|"find_child(#quot;Player#quot;) (flagged)"| player
-    level flagged2@-->|"scans"| gameOver
+    gameOver -->|"get_tree().current_scene"| level
+    level flagged1@-->|"find_child(#quot;Player#quot;) searches below Level (flagged)"| player
     gameOver passes1@-->|"player = ../Player"| player
 "#;
 

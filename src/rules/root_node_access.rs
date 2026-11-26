@@ -8,8 +8,9 @@ use crate::model::{Level, NodeAccess, NodeAccessKind, Project, Violation};
 
 /// The scene tree of `tests/fixtures/root-node-access-fix`: `player.gd`
 /// starts at the tree's root to find the HUD in `before`, and `main.gd`
-/// connects its two children in `after`. A tree line has no arrow. A lookup's
-/// link id says whether it is flagged or passes, which `docs/gdarch.css` colors.
+/// connects its two children in `after`.
+/// A tree line has no arrow, and a lookup's link id, `flagged` or `passes`,
+/// picks its color in `docs/gdarch.css`.
 const DIAGRAM: &str = r#"flowchart TB
     root["/root"]:::treeNode
     main["Main (main.gd)"]:::treeNode
@@ -18,8 +19,8 @@ const DIAGRAM: &str = r#"flowchart TB
     root --- main
     main --- player
     main --- hud
-    player flagged1@-->|"get_tree().root (flagged)"| root
-    root flagged2@-->|"get_node(#quot;Main/Hud#quot;)"| hud
+    player -->|"get_tree().root"| root
+    root flagged1@-->|"get_node(#quot;Main/Hud#quot;) (flagged)"| hud
     main passes1@-->|"$Player"| player
     main passes2@-->|"$Hud"| hud
 "#;

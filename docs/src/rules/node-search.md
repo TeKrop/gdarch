@@ -19,8 +19,8 @@ flowchart TB
     gameOver["GameOver (game_over.gd)"]:::treeNode
     level --- player
     level --- gameOver
-    level flagged1@-->|"find_child(#quot;Player#quot;) (flagged)"| player
-    level flagged2@-->|"scans"| gameOver
+    gameOver -->|"get_tree().current_scene"| level
+    level flagged1@-->|"find_child(#quot;Player#quot;) searches below Level (flagged)"| player
     gameOver passes1@-->|"player = ../Player"| player
 ```
 

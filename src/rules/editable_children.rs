@@ -7,8 +7,9 @@ use crate::model::{Level, Project, Scene, SceneNode, Violation};
 
 /// The scene tree of `tests/fixtures/editable-children-fix`: `level.tscn`
 /// tints the enemy's sprite in `before`, and sets the exported `tint` in
-/// `after`. A tree line has no arrow. A lookup's
-/// link id says whether it is flagged or passes, which `docs/gdarch.css` colors.
+/// `after`.
+/// A tree line has no arrow, and a lookup's link id, `flagged` or `passes`,
+/// picks its color in `docs/gdarch.css`.
 const DIAGRAM: &str = r#"flowchart TB
     level["Level"]:::treeNode
     subgraph instance["Enemy, an instance of enemy.tscn"]
@@ -19,7 +20,6 @@ const DIAGRAM: &str = r#"flowchart TB
     enemy --- sprite
     level flagged1@-->|"Enemy/Sprite modulate (flagged)"| sprite
     level passes1@-->|"Enemy tint"| enemy
-    enemy passes2@-->|"$Sprite.modulate"| sprite
 "#;
 
 declare_rule! {
