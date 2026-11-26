@@ -110,6 +110,10 @@ _Avoid_: child scene, nested scene, prefab
 A scene whose root node is an instance of another scene, the base scene, so it starts as a copy of the base and overrides it. The base may be another scene or an imported model.
 _Avoid_: derived scene, scene subclass
 
+**Composed tree**
+A scene's nodes as Godot builds them at run time: the nodes the scene writes, its base scene's composed tree under its root, and each subscene's composed tree at its instance. gdarch resolves node lookups against it.
+_Avoid_: flattened tree, full tree
+
 **Report**
 An HTML page the tool writes about one project. It shows facts about the project's architecture next to its violations. The plain-text and JSON outputs are not reports.
 _Avoid_: dashboard, audit
