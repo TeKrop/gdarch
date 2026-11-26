@@ -104,9 +104,10 @@ pub(crate) struct Discovered {
 }
 
 /// Every `.gd`, `.tscn` and `.tres` file below `root` that `exclude` keeps,
-/// and every `.uid` and `.import` file. Skips dot-named files and folders, folders holding a `.gdignore`,
-/// nested projects and the script templates folder. `templates` is the
-/// `editor/script/templates_search_path` setting of `project.godot`.
+/// and every `.uid` and `.import` file. Skips dot-named files and folders,
+/// folders holding a `.gdignore`, nested projects and the script templates
+/// folder. `templates` is the `editor/script/templates_search_path` setting
+/// of `project.godot`.
 pub(crate) fn discover(
     root: &Path,
     exclude: &Gitignore,

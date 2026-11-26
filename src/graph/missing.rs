@@ -43,7 +43,7 @@ pub(super) fn missing_paths(
 }
 
 /// Each of `paths`, written in the file `from`, as a path that may be missing.
-fn written<'p>(from: &'p str, paths: &'p [ResourcePath]) -> impl Iterator<Item = MissingPath> + 'p {
+fn written<'p>(from: &'p str, paths: &'p [ResourcePath]) -> impl Iterator<Item = MissingPath> {
     paths.iter().map(move |path| MissingPath {
         from: from.to_string(),
         line: path.line,
