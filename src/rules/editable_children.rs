@@ -18,7 +18,7 @@ const DIAGRAM: &str = r#"flowchart TB
     end
     level --- enemy
     enemy --- sprite
-    level flagged1@-->|"Enemy/Sprite modulate (flagged)"| sprite
+    level flagged1@-->|"Editable Children on, to set Enemy/Sprite modulate (flagged)"| sprite
     level passes1@-->|"Enemy tint"| enemy
 "#;
 
