@@ -1,9 +1,8 @@
 //! Finds the resource paths that name nothing on disk, for `missing-resource-path`.
 use super::resolver::Resolver;
-use crate::model::{ExtResource, MissingPath, ProjectSettings, SceneFacts, ScriptFacts};
-
-/// The file whose paths the main scene and the autoloads are.
-const PROJECT_GODOT: &str = "project.godot";
+use crate::model::{
+    ExtResource, MissingPath, PROJECT_GODOT, ProjectSettings, ResourcePath, SceneFacts, ScriptFacts,
+};
 
 /// Every path that resolves to nothing, sorted: the complete `res://` and
 /// `uid://` strings of scripts, scenes and resources, every `ext_resource`,
@@ -16,28 +15,20 @@ pub(super) fn missing_paths(
 ) -> Vec<MissingPath> {
     let script_paths = scripts
         .iter()
-        .flat_map(|script| script.resource_paths.iter().map(move |p| (&script.path, p)));
+        .flat_map(|script| written(&script.path, &script.resource_paths));
     let scene_paths = scenes
         .iter()
-        .flat_map(|scene| scene.resource_paths.iter().map(move |p| (&scene.path, p)));
-    let written = script_paths
-        .chain(scene_paths)
-        .map(|(from, path)| MissingPath {
-            from: from.clone(),
-            line: path.line,
-            path: path.path.clone(),
-        });
-    let main_scene = settings.main_scene.iter().map(|scene| MissingPath {
-        from: PROJECT_GODOT.to_string(),
-        line: scene.line,
-        path: scene.path.clone(),
-    });
+        .flat_map(|scene| written(&scene.path, &scene.resource_paths));
     let autoloads = settings.autoloads.iter().map(|autoload| MissingPath {
         from: PROJECT_GODOT.to_string(),
         line: autoload.line,
         path: autoload.path.clone(),
     });
-    let mut missing: Vec<MissingPath> = written
+    let main_scene = written(PROJECT_GODOT, settings.main_scene.as_slice());
+    // Each of these starts with `res://` or `uid://`, so no folder is
+    // needed to resolve it.
+    let mut missing: Vec<MissingPath> = script_paths
+        .chain(scene_paths)
         .chain(main_scene)
         .chain(autoloads)
         .filter(|missing| !resolver.exists("", &missing.path))
@@ -49,6 +40,15 @@ pub(super) fn missing_paths(
         .extend(entries.filter_map(|(scene, entry)| missing_entry(&scene.path, entry, resolver)));
     missing.sort();
     missing
+}
+
+/// Each of `paths`, written in the file `from`, as a path that may be missing.
+fn written<'p>(from: &'p str, paths: &'p [ResourcePath]) -> impl Iterator<Item = MissingPath> + 'p {
+    paths.iter().map(move |path| MissingPath {
+        from: from.to_string(),
+        line: path.line,
+        path: path.path.clone(),
+    })
 }
 
 /// The `ext_resource` `entry` of the scene `from` when it resolves to

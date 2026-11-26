@@ -230,7 +230,7 @@
           ]
         },
         "missing-resource-path": {
-          "description": "Flags a `res://` or `uid://` path that names no file or folder on disk, as happens when a file moves outside the Godot editor. The rule checks:",
+          "description": "Flags a `res://` or `uid://` path that names no file or folder on disk, as happens when a file moves outside the Godot editor.",
           "anyOf": [
             {
               "$ref": "#/$defs/RuleLevel"

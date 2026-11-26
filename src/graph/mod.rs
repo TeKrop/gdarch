@@ -895,7 +895,7 @@ mod tests {
         let missing: Vec<_> = project
             .missing_paths
             .iter()
-            .map(|m| (m.from.as_str(), m.line, m.path.as_str()))
+            .map(|missing| (missing.from.as_str(), missing.line, missing.path.as_str()))
             .collect();
         assert_eq!(
             missing,
@@ -913,7 +913,7 @@ mod tests {
         let unresolved: Vec<_> = project
             .unresolved
             .iter()
-            .map(|u| (u.from.as_str(), u.target.as_deref()))
+            .map(|unresolved| (unresolved.from.as_str(), unresolved.target.as_deref()))
             .collect();
         assert_eq!(unresolved, [("levels/c.tscn", Some("gone.tres"))]);
     }

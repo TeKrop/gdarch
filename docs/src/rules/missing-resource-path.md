@@ -1,8 +1,9 @@
 # `missing-resource-path`
 
 Flags a `res://` or `uid://` path that names no file or folder on
-disk, as happens when a file moves outside the Godot editor. The
-rule checks:
+disk, as happens when a file moves outside the Godot editor.
+
+The rule checks:
 
 - a complete `"res://..."` or `"uid://..."` string literal anywhere in
   a `.gd` file, but not a string that `%` or `+` builds a path from;

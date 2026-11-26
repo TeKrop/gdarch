@@ -72,7 +72,7 @@ The project root is the folder holding `project.godot`. gdarch finds it by searc
 - Godot's editor scan does not skip that folder: `EditorFileSystem::_should_skip_directory` checks only for `.gdignore` and nested projects. gdarch skips it anyway. Templates hold placeholders such as `extends _BASE_` that never resolve, and a template with a `class_name` or a `preload` would add fake vertices and dependencies. Godot's own guide says the same and tells users to add a `.gdignore` there. **Source:** Godot docs, "Creating script templates" (checked 2026-11-22): "This may lead to an issue of a script parser treating those templates as actual scripts within a project. To avoid this, make sure to ignore the directory containing them by creating an empty .gdignore file."
 - The dot rule matches Godot's editor scan on Linux and macOS, where `DirAccessUnix::is_hidden` treats a leading `.` as hidden. On Windows, Godot skips only entries with the hidden attribute, so it scans a file like `.tool.gd`. gdarch skips dot names on every OS, so one project gives the same output everywhere.
 - A `.gdignore` file's contents are ignored, as Godot does. Discovery checks only that the file exists and never reads it as a pattern file.
-- The top-level `exclude` list in `gdarch.toml` (gitignore patterns) removes more files, on top of `.gdignore`.
+- The top-level `exclude` list in `gdarch.toml` (gitignore patterns) removes more files, on top of `.gdignore`. It never removes a `.uid` or `.import` file, which still gives the uid of a file on disk.
 - Each discovered file is read once.
 
 ### 2.3 Project files and external files

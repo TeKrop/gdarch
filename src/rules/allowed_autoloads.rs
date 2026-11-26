@@ -1,10 +1,7 @@
 use super::{
     Builtin, Family, Fix, FixtureFile, Meta, Rule, Setting, Source, Strength, declare_rule,
 };
-use crate::model::{Project, Violation};
-
-/// The file that declares the autoloads, where each violation sits.
-const PROJECT_GODOT: &str = "project.godot";
+use crate::model::{PROJECT_GODOT, Project, Violation};
 
 declare_rule! {
     /// Flags an autoload in `project.godot` whose name isn't in `allow`.

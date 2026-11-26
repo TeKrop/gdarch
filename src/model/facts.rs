@@ -24,6 +24,11 @@ pub(crate) enum FileKind {
 }
 
 impl FileKind {
+    /// Whether the file is no vertex and only gives the uid of another file.
+    pub(crate) const fn gives_uid(self) -> bool {
+        matches!(self, Self::Uid | Self::Import)
+    }
+
     /// The kind of the file at `path`, or `None` for a file gdarch doesn't read.
     pub(crate) fn of(path: &str) -> Option<Self> {
         match path.rsplit_once('.')?.1 {
@@ -55,7 +60,8 @@ pub(crate) struct ScriptFacts {
     pub(crate) private_accesses: Vec<PrivateAccess>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) signals_by_name: Vec<SignalByName>,
-    /// Complete `res://` and `uid://` string literals, which `missing-resource-path` checks.
+    /// Complete `res://` and `uid://` string literals, which
+    /// `missing-resource-path` checks.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) resource_paths: Vec<ResourcePath>,
     /// The first error gdsyntax found. The facts above are what it recovered.
@@ -460,6 +466,9 @@ pub(crate) struct NodePathValue {
     pub(crate) path: String,
     pub(crate) line: usize,
 }
+
+/// The project settings file, as a project-relative path.
+pub(crate) const PROJECT_GODOT: &str = "project.godot";
 
 /// What `project.godot` declares, unresolved.
 #[derive(Debug, Default, Serialize)]

@@ -103,8 +103,8 @@ pub(crate) struct Discovered {
     pub(crate) existing: BTreeSet<String>,
 }
 
-/// Every `.gd`, `.tscn`, `.tres`, `.uid` and `.import` file below `root` that `exclude`
-/// keeps. Skips dot-named files and folders, folders holding a `.gdignore`,
+/// Every `.gd`, `.tscn` and `.tres` file below `root` that `exclude` keeps,
+/// and every `.uid` and `.import` file. Skips dot-named files and folders, folders holding a `.gdignore`,
 /// nested projects and the script templates folder. `templates` is the
 /// `editor/script/templates_search_path` setting of `project.godot`.
 pub(crate) fn discover(
@@ -134,7 +134,9 @@ pub(crate) fn discover(
         let Some(kind) = FileKind::of(&relative_path) else {
             continue;
         };
-        if is_excluded(exclude, path, &mut used_excludes) {
+        // `exclude` removes vertices. A `.uid` or `.import` file under it
+        // still gives the uid of a file on disk.
+        if !kind.gives_uid() && is_excluded(exclude, path, &mut used_excludes) {
             continue;
         }
         let bytes = std::fs::read(path).map_err(|source| Error::Io {

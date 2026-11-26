@@ -13,9 +13,9 @@ pub(crate) use analysis::{
 pub use error::{Error, PathProblem, Position, Warning};
 pub(crate) use facts::{
     Autoload, Connection, Declaration, DeclarationKind, Editable, ExtResource, FileKind, Mechanism,
-    NodeAccess, NodeAccessKind, NodePathValue, ParseError, PrivateAccess, ProjectSettings,
-    Reference, ResourcePath, ResultUse, SceneFacts, SceneNode, ScriptFacts, ScriptValue,
-    SignalByName, SignalMethod, SourceFile, SubResource, Target, UidFile, class_path,
+    NodeAccess, NodeAccessKind, NodePathValue, PROJECT_GODOT, ParseError, PrivateAccess,
+    ProjectSettings, Reference, ResourcePath, ResultUse, SceneFacts, SceneNode, ScriptFacts,
+    ScriptValue, SignalByName, SignalMethod, SourceFile, SubResource, Target, UidFile, class_path,
     is_resource_path,
 };
 pub(crate) use node_path::{node_path, walk, without_property};

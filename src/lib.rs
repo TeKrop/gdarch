@@ -169,7 +169,7 @@ fn root_if_project_godot(focus_path: String) -> String {
 /// What [`build_project`] makes of the project files.
 struct Built {
     project: model::Project,
-    /// The files that are vertices, which are all but the `.uid` and `.import` files.
+    /// The files that are vertices: all but the `.uid` and `.import` files.
     files: Vec<model::SourceFile>,
     /// One per file that failed to parse, by path.
     parse_warnings: Vec<Warning>,
@@ -195,10 +195,9 @@ fn build_project(
         .map(|file| scene::extract(&file.path, &file.bytes))
         .collect();
     // A `.uid` or `.import` file is no vertex: it only feeds the uid tables.
-    let (uid_files, files): (Vec<_>, Vec<_>) = files
-        .into_iter()
-        .partition(|file| matches!(file.kind, model::FileKind::Uid | model::FileKind::Import));
-    let uid_files: Vec<model::UidFile> = uid_files.iter().filter_map(uid_file).collect();
+    let (uid_files, files): (Vec<_>, Vec<_>) =
+        files.into_iter().partition(|file| file.kind.gives_uid());
+    let uid_files: Vec<model::UidFile> = uid_files.iter().filter_map(read_uid).collect();
     let project = graph::build(
         files.iter().map(|file| file.path.clone()).collect(),
         existing,
@@ -225,7 +224,7 @@ fn build_project(
 }
 
 /// The uid that the `.uid` or `.import` file `file` gives, if it holds one.
-fn uid_file(file: &model::SourceFile) -> Option<model::UidFile> {
+fn read_uid(file: &model::SourceFile) -> Option<model::UidFile> {
     if file.kind == model::FileKind::Import {
         scene::import_uid(&file.path, &file.bytes)
     } else {

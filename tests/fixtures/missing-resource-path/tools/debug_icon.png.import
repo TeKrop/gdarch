@@ -1,0 +1,10 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://debug_icon"
+path="res://.godot/imported/debug_icon.png-0.ctex"
+
+[deps]
+
+source_file="res://tools/debug_icon.png"

@@ -5,6 +5,8 @@ const SAME_ICON = preload("uid://icon")
 const LEVELS = "res://levels"
 const GONE = preload("uid://gone_icon")
 const MOVED = "res://sprites/icon.png"
+const DEBUG_ICON = "uid://debug_icon"
+const DEBUG_FOLDER = "res://levels/"
 
 
 func level_path(level: String) -> String:
