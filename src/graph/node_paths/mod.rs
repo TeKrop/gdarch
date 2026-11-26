@@ -619,17 +619,24 @@ script = ExtResource("2")
     /// `Player` owns no `Hud`, so the lookup falls back to its owner, `Level`.
     /// `Hud` owns nothing, and its owner owns no `Gun`.
     #[test]
-    fn build_resolves_a_unique_name_the_reached_node_s_owner_owns() {
+    fn build_resolves_a_unique_name_the_reached_node_owner_owns() {
         let level = ready(&["$Player/%Hud.show()", "$Hud/%Gun.show()"]);
         let project = composed_project(&[("level.gd", &level)]);
         assert_eq!(node_path_edges(&project), [("level.gd", 5, "hud.gd")]);
     }
 
+    /// A `..` after `%Gun` climbs from where `Gun` sits, below `Player`.
     #[test]
     fn build_resolves_chained_unique_names() {
-        let level = ready(&["%Player/%Gun.show()"]);
+        let level = ready(&[
+            "%Player/%Gun.show()",
+            "get_node(\"%Player/%Gun/../Body\").show()",
+        ]);
         let project = composed_project(&[("level.gd", &level)]);
-        assert_eq!(node_path_edges(&project), [("level.gd", 5, "gun.gd")]);
+        assert_eq!(
+            node_path_edges(&project),
+            [("level.gd", 5, "gun.gd"), ("level.gd", 6, "body.gd")]
+        );
     }
 
     #[test]

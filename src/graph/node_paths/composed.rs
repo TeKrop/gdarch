@@ -177,10 +177,11 @@ impl ComposedTree {
                 let (_, parent) = names.split_last()?;
                 self.index.get(&key(parent)).copied()
             }
-            unique if unique.starts_with('%') => self.unique(at, &unique[1..]),
+            unique if let Some(name) = unique.strip_prefix('%') => self.unique(at, name),
             child => {
-                let names: Vec<&str> = names.iter().map(String::as_str).chain([child]).collect();
-                self.index.get(&key(&names)).copied()
+                let child_names: Vec<&str> =
+                    names.iter().map(String::as_str).chain([child]).collect();
+                self.index.get(&key(&child_names)).copied()
             }
         }
     }
