@@ -61,7 +61,7 @@ pub(crate) struct Violation {
     /// inner file pair, from-file and to-file.
     pub(crate) key: Vec<(String, String)>,
     /// The measured value of a threshold rule, such as a file count. The
-    /// baseline stores it (SPEC.md §9.3). `concise` prints only the first
+    /// baseline stores it (SPEC.md §9.3). `regular` prints only the first
     /// related entries of a violation with a value, since they can run to hundreds.
     pub(crate) value: Option<usize>,
     /// A tangle's members, sorted: files, or folder groups for `folder-cycle`.

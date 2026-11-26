@@ -1,5 +1,5 @@
 //! `full`: rustc-style snippets with carets. A violation with no line prints
-//! its concise header, then every related entry, so a tangle lists every
+//! its `regular` header, then every related entry, so a tangle lists every
 //! dependency inside it. A folder tangle groups them by folder dependency.
 use std::collections::BTreeMap;
 use std::fmt;
@@ -7,8 +7,8 @@ use std::ops::Range;
 
 use annotate_snippets::{AnnotationKind, Element, Group, Renderer, Snippet};
 
-use super::concise::{folder_dependencies, folder_dependency_line, header, related_line};
 use super::note;
+use super::regular::{folder_dependencies, folder_dependency_line, header, related_line};
 use super::style::{self, COLON, PLAIN};
 use crate::model::{Level, MemberKind, Related, Violation};
 

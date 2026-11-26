@@ -1,6 +1,6 @@
 ---
 source: tests/rules.rs
-expression: "concise(\"fan-in\")"
+expression: "regular(\"fan-in\")"
 ---
 score.gd: warning[fan-in] 3 project files depend on it, more than the max of 2
     hud.gd:2 -> score.gd (preload)

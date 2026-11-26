@@ -706,14 +706,15 @@ never depends on the order the rules ran in.
 
 ### Output
 
-The default format, `concise`, prints one line per violation, then the
+The default format, `regular`, prints a header line per violation, then the
 related places indented below it, then a blank line and two summary lines:
 what gdarch read and how long it took, then what it found. A last line names
 the rules it reported, so the reader can open their pages with `gdarch rule`. A tangle can hold
-many dependencies, so `concise` prints one shortest cycle through the
+many dependencies, so `regular` prints one shortest cycle through the
 violation's file and counts the dependencies it leaves out. When two cycles
 are equally short, the one that comes first in path order wins, so the choice
-is stable across runs.
+is stable across runs. `--format concise` prints only the first line of
+each violation, so each violation is one line for `grep` or `wc -l`.
 
 ### Exit codes
 

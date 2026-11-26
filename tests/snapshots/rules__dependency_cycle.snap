@@ -1,6 +1,6 @@
 ---
 source: tests/rules.rs
-expression: "concise(\"dependency-cycle\")"
+expression: "regular(\"dependency-cycle\")"
 ---
 a.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies
     a.gd:2 -> b.gd (class-ref)

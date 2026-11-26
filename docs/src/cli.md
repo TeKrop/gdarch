@@ -38,11 +38,12 @@ Each section is what `--help` prints.
 
           Possible values:
           - <span class="literal">concise</span>: One line per violation
+          - <span class="literal">regular</span>: Each violation, then its related lines indented below
           - <span class="literal">full</span>:    Snippets with carets, and every dependency inside a tangle
           - <span class="literal">github</span>:  GitHub Actions annotations
           - <span class="literal">json</span>:    One versioned document, with baselined violations kept
           
-          [default: concise]
+          [default: regular]
 
   <span class="literal">-h</span>, <span class="literal">--help</span>
           Print help (see a summary with '-h')
