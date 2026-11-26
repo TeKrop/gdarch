@@ -463,7 +463,7 @@ target = NodePath("..")
     }
 
     /// `player.tscn`: `Player` runs `player.gd`, with children `Gun` running
-    /// `gun.gd` and `Body` running `body.gd`.
+    /// `gun.gd` and `Body` running `body.gd`, and a unique `Sight` below `Body`.
     const PLAYER: &str = r#"[gd_scene format=3]
 
 [ext_resource type="Script" path="res://player.gd" id="1"]
@@ -479,6 +479,9 @@ script = ExtResource("2")
 
 [node name="Body" type="Node2D" parent="."]
 script = ExtResource("3")
+
+[node name="Sight" type="Node2D" parent="Body"]
+unique_name_in_owner = true
 "#;
 
     /// `level.tscn`: `Level` runs `level.gd`, instances `player.tscn` as the
@@ -625,18 +628,19 @@ script = ExtResource("2")
         assert_eq!(node_path_edges(&project), [("level.gd", 5, "hud.gd")]);
     }
 
-    /// A `..` after `%Gun` climbs from where `Gun` sits, below `Player`.
     #[test]
     fn build_resolves_chained_unique_names() {
-        let level = ready(&[
-            "%Player/%Gun.show()",
-            "get_node(\"%Player/%Gun/../Body\").show()",
-        ]);
+        let level = ready(&["%Player/%Gun.show()"]);
         let project = composed_project(&[("level.gd", &level)]);
-        assert_eq!(
-            node_path_edges(&project),
-            [("level.gd", 5, "gun.gd"), ("level.gd", 6, "body.gd")]
-        );
+        assert_eq!(node_path_edges(&project), [("level.gd", 5, "gun.gd")]);
+    }
+
+    /// `Sight` sits below `Body`, so `..` climbs to `Body`, not to `Player`.
+    #[test]
+    fn build_climbs_from_where_a_unique_node_sits() {
+        let level = ready(&["get_node(\"Player/%Sight/..\").show()"]);
+        let project = composed_project(&[("level.gd", &level)]);
+        assert_eq!(node_path_edges(&project), [("level.gd", 5, "body.gd")]);
     }
 
     #[test]
