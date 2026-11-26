@@ -10,6 +10,20 @@ get_tree().current_scene.find_children("*", "Enemy")  # flagged
 %Player.show()                                        # passes
 ```
 
+## Diagram
+
+```mermaid
+flowchart TB
+    level["Level"]:::treeNode
+    player["Player (player.gd)"]:::treeNode
+    gameOver["GameOver (game_over.gd)"]:::treeNode
+    level --- player
+    level --- gameOver
+    level flagged1@-->|"find_child(#quot;Player#quot;) (flagged)"| player
+    level flagged2@-->|"scans"| gameOver
+    gameOver passes1@-->|"player = ../Player"| player
+```
+
 ## How to fix
 
 Give the script an [exported node property](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_exports.html#nodes) and assign the node in the scene that holds both.

@@ -3,6 +3,26 @@ use super::{
 };
 use crate::model::{Level, NodePathValue, Project, Violation, walk, without_property};
 
+/// The scene tree of `tests/fixtures/node-path-leaves-scene`: `enemy.tscn`
+/// sets `target` on its root to a node of `level.tscn`, and `sprite` to its
+/// own child. A tree line has no arrow. A lookup's
+/// link id says whether it is flagged or passes, which `docs/gdarch.css` colors.
+const DIAGRAM: &str = r#"flowchart TB
+    subgraph levelScene["level.tscn"]
+        level["Level"]:::treeNode
+        player["Player"]:::treeNode
+        subgraph enemyScene["enemy.tscn"]
+            enemy["Enemy (enemy.gd)"]:::treeNode
+            sprite["Sprite"]:::treeNode
+        end
+    end
+    level --- player
+    level --- enemy
+    enemy --- sprite
+    enemy flagged1@-->|"target = ../Player (flagged)"| player
+    enemy passes1@-->|"sprite = Sprite"| sprite
+"#;
+
 declare_rule! {
     /// Flags an exported `NodePath` value in a `.tscn` file that points
     /// outside the scene: a path that climbs with `..` above the scene's
@@ -44,7 +64,7 @@ declare_rule! {
               alone, or instance it somewhere else, and the lookup finds nothing. \
               The Godot docs ask for scenes that keep what they need inside \
               themselves, and for the parent to hand a scene anything outside it.",
-        diagram: None,
+        diagram: Some(DIAGRAM),
         examples: &[],
         fix: Fix {
             prose: "Leave the export empty in the scene, and set it on the instance in \

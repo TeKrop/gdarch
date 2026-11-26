@@ -9,6 +9,22 @@ const fn default_max() -> usize {
     2
 }
 
+/// The scene tree of `tests/fixtures/long-node-path-fix` with the default
+/// `max = 2`: `hud.gd` walks three segments down in `before`, and names the
+/// unique `%Score` in `after`. A tree line has no arrow. A lookup's
+/// link id says whether it is flagged or passes, which `docs/gdarch.css` colors.
+const DIAGRAM: &str = r#"flowchart TB
+    hud["Hud (hud.gd)"]:::treeNode
+    margin["Margin"]:::treeNode
+    panel["Panel"]:::treeNode
+    score["Score"]:::treeNode
+    hud --- margin
+    margin --- panel
+    panel --- score
+    hud flagged1@-->|"$Margin/Panel/Score, 3 segments (flagged)"| score
+    hud passes1@-->|"%Score, 1 segment"| score
+"#;
+
 declare_rule! {
     /// Flags a node path with more than `max` segments, in `$`, `%`,
     /// `get_node()`, `get_node_or_null()` and `has_node()`. Every segment
@@ -43,7 +59,7 @@ declare_rule! {
               The Godot docs call such paths fragile and offer scene unique nodes \
               instead, but give no length. The default of 2 segments is gdarch's \
               choice: a direct child and one level below it.",
-        diagram: None,
+        diagram: Some(DIAGRAM),
         examples: &[],
         fix: Fix {
             prose: "Mark the node as a [scene unique node](https://docs.godotengine.org/en/4.7/tutorials/scripting/scene_unique_nodes.html) \

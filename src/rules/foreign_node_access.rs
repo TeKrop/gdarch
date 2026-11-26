@@ -4,6 +4,21 @@ use super::{
 };
 use crate::model::{Level, NodeAccess, NodeAccessKind, Project, ResultUse, Violation};
 
+/// The scene tree of `tests/fixtures/foreign-node-access-fix`: `hud.gd`
+/// reaches the panel through its score label in `before`, and keeps it in a
+/// `%` field in `after`. A tree line has no arrow. A lookup's
+/// link id says whether it is flagged or passes, which `docs/gdarch.css` colors.
+const DIAGRAM: &str = r#"flowchart TB
+    hud["Hud (hud.gd)"]:::treeNode
+    panel["Panel"]:::treeNode
+    score["Score"]:::treeNode
+    hud --- panel
+    panel --- score
+    hud passes1@-->|"$Panel/Score"| score
+    score flagged1@-->|"_score.get_parent() (flagged)"| panel
+    hud passes2@-->|"%Panel"| panel
+"#;
+
 declare_rule! {
     /// Flags `get_node()`, `get_node_or_null()`, `has_node()` and
     /// `get_parent()` called on another node, your own children included, so
@@ -42,7 +57,7 @@ declare_rule! {
               and only when the line runs. The Law of Demeter asks a unit to talk to \
               its friends only, and the Godot docs offer scene unique nodes so a \
               script doesn't depend on node paths.",
-        diagram: None,
+        diagram: Some(DIAGRAM),
         examples: &[],
         fix: Fix {
             prose: "Reach the node yourself. Mark the container in your own scene as a \

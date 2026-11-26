@@ -13,6 +13,21 @@ $Margin/Panel.show()                # passes
 %Score.text = "0"                   # passes
 ```
 
+## Diagram
+
+```mermaid
+flowchart TB
+    hud["Hud (hud.gd)"]:::treeNode
+    margin["Margin"]:::treeNode
+    panel["Panel"]:::treeNode
+    score["Score"]:::treeNode
+    hud --- margin
+    margin --- panel
+    panel --- score
+    hud flagged1@-->|"$Margin/Panel/Score, 3 segments (flagged)"| score
+    hud passes1@-->|"%Score, 1 segment"| score
+```
+
 ## How to fix
 
 Mark the node as a [scene unique node](https://docs.godotengine.org/en/4.7/tutorials/scripting/scene_unique_nodes.html) in the editor and reach it with `%Name`, which keeps working when the node moves inside the scene.

@@ -26,6 +26,25 @@ sprite = NodePath("Sprite")        # passes
 target = NodePath("../Player")     # passes
 ```
 
+## Diagram
+
+```mermaid
+flowchart TB
+    subgraph levelScene["level.tscn"]
+        level["Level"]:::treeNode
+        player["Player"]:::treeNode
+        subgraph enemyScene["enemy.tscn"]
+            enemy["Enemy (enemy.gd)"]:::treeNode
+            sprite["Sprite"]:::treeNode
+        end
+    end
+    level --- player
+    level --- enemy
+    enemy --- sprite
+    enemy flagged1@-->|"target = ../Player (flagged)"| player
+    enemy passes1@-->|"sprite = Sprite"| sprite
+```
+
 ## How to fix
 
 Leave the export empty in the scene, and set it on the instance in the parent scene, which holds both nodes. This is the `NodePath` form of the dependency injection that [scene organization](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html) describes.

@@ -24,6 +24,20 @@ $Hud.get_children()                          # passes
 get_viewport().get_parent()                  # passes, upward-node-access
 ```
 
+## Diagram
+
+```mermaid
+flowchart TB
+    hud["Hud (hud.gd)"]:::treeNode
+    panel["Panel"]:::treeNode
+    score["Score"]:::treeNode
+    hud --- panel
+    panel --- score
+    hud passes1@-->|"$Panel/Score"| score
+    score flagged1@-->|"_score.get_parent() (flagged)"| panel
+    hud passes2@-->|"%Panel"| panel
+```
+
 ## How to fix
 
 Reach the node yourself. Mark the container in your own scene as a [scene unique node](https://docs.godotengine.org/en/4.7/tutorials/scripting/scene_unique_nodes.html) and keep it in a `%` field. To delete a node, call `free()` or `queue_free()` on it without the `remove_child()`: the node leaves its parent on its own. For a position, use the node's own transform instead of its parent's.
