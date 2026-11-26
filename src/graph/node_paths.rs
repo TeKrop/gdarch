@@ -244,6 +244,7 @@ fn file_at(scene: &SceneFacts, node: &SceneNode, resolver: &Resolver<'_>) -> Opt
 }
 
 /// One node of a composed tree.
+#[derive(Debug)]
 struct ComposedNode {
     /// The names from the composed root down to the node, empty for the root.
     names: Vec<String>,
@@ -287,6 +288,7 @@ impl ComposedNode {
 /// A scene's composed tree, as Godot builds it at run time: the nodes the
 /// scene writes, its base's nodes under its root, and each instanced project
 /// scene's composed tree at the instance.
+#[derive(Debug)]
 struct ComposedTree {
     /// Root first.
     nodes: Vec<ComposedNode>,
