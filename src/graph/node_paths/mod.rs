@@ -463,7 +463,7 @@ target = NodePath("..")
     }
 
     /// `player.tscn`: `Player` runs `player.gd`, with children `Gun` running
-    /// `gun.gd` and `Body` running `body.gd`.
+    /// `gun.gd` and `Body` running `body.gd`, and a unique `Sight` below `Body`.
     const PLAYER: &str = r#"[gd_scene format=3]
 
 [ext_resource type="Script" path="res://player.gd" id="1"]
@@ -479,10 +479,13 @@ script = ExtResource("2")
 
 [node name="Body" type="Node2D" parent="."]
 script = ExtResource("3")
+
+[node name="Sight" type="Node2D" parent="Body"]
+unique_name_in_owner = true
 "#;
 
-    /// `level.tscn`: `Level` runs `level.gd`, instances `player.tscn` as
-    /// `Player`, and has a `Hud` running `hud.gd`.
+    /// `level.tscn`: `Level` runs `level.gd`, instances `player.tscn` as the
+    /// unique `Player`, and has a unique `Hud` running `hud.gd`.
     const COMPOSED_LEVEL: &str = r#"[gd_scene format=3]
 
 [ext_resource type="Script" path="res://level.gd" id="1"]
@@ -493,6 +496,7 @@ script = ExtResource("3")
 script = ExtResource("1")
 
 [node name="Player" parent="." instance=ExtResource("2")]
+unique_name_in_owner = true
 
 [node name="Hud" type="Control" parent="."]
 unique_name_in_owner = true
@@ -606,6 +610,37 @@ script = ExtResource("2")
                 ("player.gd", 6, "hud.gd")
             ]
         );
+    }
+
+    #[test]
+    fn build_resolves_a_unique_name_the_reached_node_owns() {
+        let level = ready(&["$Player/%Gun.show()"]);
+        let project = composed_project(&[("level.gd", &level)]);
+        assert_eq!(node_path_edges(&project), [("level.gd", 5, "gun.gd")]);
+    }
+
+    /// `Player` owns no `Hud`, so the lookup falls back to its owner, `Level`.
+    /// `Hud` owns nothing, and its owner owns no `Gun`.
+    #[test]
+    fn build_resolves_a_unique_name_the_reached_node_owner_owns() {
+        let level = ready(&["$Player/%Hud.show()", "$Hud/%Gun.show()"]);
+        let project = composed_project(&[("level.gd", &level)]);
+        assert_eq!(node_path_edges(&project), [("level.gd", 5, "hud.gd")]);
+    }
+
+    #[test]
+    fn build_resolves_chained_unique_names() {
+        let level = ready(&["%Player/%Gun.show()"]);
+        let project = composed_project(&[("level.gd", &level)]);
+        assert_eq!(node_path_edges(&project), [("level.gd", 5, "gun.gd")]);
+    }
+
+    /// `Sight` sits below `Body`, so `..` climbs to `Body`, not to `Player`.
+    #[test]
+    fn build_climbs_from_where_a_unique_node_sits() {
+        let level = ready(&["get_node(\"Player/%Sight/..\").show()"]);
+        let project = composed_project(&[("level.gd", &level)]);
+        assert_eq!(node_path_edges(&project), [("level.gd", 5, "body.gd")]);
     }
 
     #[test]
