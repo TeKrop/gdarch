@@ -2,7 +2,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use super::{Resolver, attached, instanced};
-use crate::model::{SceneFacts, SceneNode, walk, without_property};
+use crate::model::{SceneFacts, SceneNode, without_property};
 
 /// The project file at `node`: the script it attaches, else the scene it instances.
 fn file_at(scene: &SceneFacts, node: &SceneNode, resolver: &Resolver<'_>) -> Option<String> {
@@ -161,21 +161,28 @@ impl ComposedTree {
         if path.starts_with('/') {
             return None;
         }
-        let (start, rest) = self.start(from, path)?;
-        let mut at: Vec<&str> = self.nodes[start].names.iter().map(String::as_str).collect();
-        walk(&mut at, rest)?;
-        self.index.get(&key(&at)).copied()
+        path.split('/')
+            .try_fold(from, |at, segment| self.step(at, segment))
     }
 
-    /// Where the walk of `path` from the node at `from` starts, and the rest
-    /// of `path` to walk from there. It starts at the `%Name` node for a path
-    /// that starts with one, else at `from`.
-    fn start<'p>(&self, from: usize, path: &'p str) -> Option<(usize, &'p str)> {
-        let Some(unique) = path.strip_prefix('%') else {
-            return Some((from, path));
-        };
-        let (name, rest) = unique.split_once('/').unwrap_or((unique, ""));
-        Some((self.unique(from, name)?, rest))
+    /// The index of the node that one `segment` of a node path names from
+    /// the node at `at`, as `Node::get_node_or_null` takes each step: `.`
+    /// stays, `..` climbs to the parent, `%Name` finds a unique node, and a
+    /// name finds a child. `None` when the node isn't in the tree.
+    fn step(&self, at: usize, segment: &str) -> Option<usize> {
+        let names = &self.nodes[at].names;
+        match segment {
+            "" | "." => Some(at),
+            ".." => {
+                let (_, parent) = names.split_last()?;
+                self.index.get(&key(parent)).copied()
+            }
+            unique if unique.starts_with('%') => self.unique(at, &unique[1..]),
+            child => {
+                let names: Vec<&str> = names.iter().map(String::as_str).chain([child]).collect();
+                self.index.get(&key(&names)).copied()
+            }
+        }
     }
 
     /// The index of the node marked `unique_name_in_owner` with `name` that
