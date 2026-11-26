@@ -16,6 +16,14 @@ When you write Rust code through `/implement`:
 - Keep a `let` value to one step too. When it is an `if`/`else if` chain, or an `if` or `match` whose arms run past a few lines, move it to a named `fn` with a doc comment that returns the value (`let lookup = lookup(node)?;`). No clippy lint catches a long `let`: `too_many_lines` and `cognitive_complexity` score the whole function.
 - Name a closure parameter (`|used| used.id`) instead of destructuring a struct in it (`|Use { id, .. }| id`) when the pattern would not fit on one line. rustfmt keeps a struct pattern on one line only up to 18 characters, and splits a longer one into one field per line.
 
+## Godot engine behaviour
+
+When you are unsure how Godot behaves (how it resolves a node path, owns nodes, instances or inherits a scene, loads a resource), read the engine source before you write code, a test, SPEC text or an issue that depends on it. Don't rely on memory or a reviewer's recollection.
+
+- Read the `4.7-stable` tag, the version gdarch targets, for example `https://raw.githubusercontent.com/godotengine/godot/4.7-stable/scene/main/node.cpp`. Download files to the session scratchpad.
+- Cite the file, tag and line numbers in the commit, PR or issue that relies on the behaviour.
+- If the source and the docs disagree, the source wins. Say so where you cite it.
+
 ## Docs style
 
 The mdBook in `docs/src` is the one place where emoji are allowed, as an exception to unslop rule 18. Most of its pages are generated, so change a title in the generator (`src/docs/`, `tests/docs.rs`) and run `just generate`.
