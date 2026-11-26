@@ -161,8 +161,8 @@ fn instanced_root(
     root_script(base, scenes, resolver)
 }
 
-/// One `node-path` dependency per lookup of an attached script whose target
-/// node, in a scene that attaches it, is a project file.
+/// One `node-path` dependency per lookup of a script whose target node, in
+/// the composed tree of a scene the script runs in, is a project file.
 pub(super) fn node_path_dependencies(
     scenes: &[SceneFacts],
     resolver: &Resolver<'_>,
@@ -200,7 +200,7 @@ fn scene_dependencies(
             found.extend(to.filter(|to| *to != script).map(|to| Dependency {
                 from: script.clone(),
                 line: access.line,
-                to: to.clone(),
+                to: to.to_string(),
                 mechanism: Mechanism::NodePath,
                 confidence: Confidence::Inferred,
             }));
@@ -245,35 +245,56 @@ fn file_at(scene: &SceneFacts, node: &SceneNode, resolver: &Resolver<'_>) -> Opt
 
 /// One node of a composed tree.
 struct ComposedNode {
-    /// The names from the composed root down to the node: empty for the root.
+    /// The names from the composed root down to the node, empty for the root.
     names: Vec<String>,
-    /// What a lookup from outside the node reaches: the script the outermost
-    /// scene that writes the node attaches, else the scene it instances.
+    /// The file a lookup from outside the node reaches. It is the script that
+    /// the outermost scene writing the node attaches, else the scene it
+    /// instances.
     file: Option<String>,
     /// The project script that runs on the node.
     script: Option<String>,
+    /// Whether the node is marked `unique_name_in_owner`.
     unique: bool,
-    /// The index of the scene or instance root that owns the node.
+    /// The index of the scene or instance root that owns the node. The root
+    /// of the tree owns itself.
     owner: usize,
-    /// Whether the node is the root of the tree or of an instance.
-    owns: bool,
     /// Whether gdarch resolves the node's script here. False in a second
     /// instance of a subscene under the same parent, where it would find the
     /// same files.
     runs: bool,
 }
 
+impl ComposedNode {
+    /// Applies what `scene` writes in `written` for this node, which the
+    /// tree already holds from a base or subscene.
+    fn merge(&mut self, scene: &SceneFacts, written: &SceneNode, resolver: &Resolver<'_>) {
+        // `script = null` clears the script, and the file with it.
+        let kept = self.file.take().filter(|_| written.script.is_none());
+        self.file = file_at(scene, written, resolver).or(kept);
+        if written.script.is_some() {
+            self.script = attached(scene, written, resolver);
+            self.runs = true;
+        }
+        self.unique |= written.unique_name;
+    }
+
+    /// Whether the node is the unique node `name` that `owner` owns.
+    fn is_unique(&self, owner: usize, name: &str) -> bool {
+        self.unique && self.owner == owner && self.names.last().is_some_and(|last| last == name)
+    }
+}
+
 /// A scene's composed tree, as Godot builds it at run time: the nodes the
 /// scene writes, its base's nodes under its root, and each instanced project
 /// scene's composed tree at the instance.
-struct Tree {
+struct ComposedTree {
     /// Root first.
     nodes: Vec<ComposedNode>,
-    /// Each node's index by its names joined with `/`.
+    /// Each node's index by its [`key`].
     index: HashMap<String, usize>,
 }
 
-impl Tree {
+impl ComposedTree {
     /// A tree with only an empty root.
     fn root() -> Self {
         let mut tree = Self {
@@ -286,7 +307,6 @@ impl Tree {
             script: None,
             unique: false,
             owner: 0,
-            owns: true,
             runs: true,
         });
         tree
@@ -295,22 +315,22 @@ impl Tree {
     /// Adds `node` and returns its index.
     fn push(&mut self, node: ComposedNode) -> usize {
         let at = self.nodes.len();
-        self.index.insert(node.names.join("/"), at);
+        self.index.insert(key(&node.names), at);
         self.nodes.push(node);
         at
     }
 
     /// Applies `written`, a node `scene` writes, to the tree. Merges it into
-    /// the node a base or subscene put at its path, else adds it, owned by
-    /// the root, and returns its index.
-    fn write(
+    /// the node a base or subscene put at its path and returns `None`, else
+    /// adds it, owned by the root, and returns its index.
+    fn add_or_merge(
         &mut self,
         scene: &SceneFacts,
         written: &SceneNode,
         resolver: &Resolver<'_>,
     ) -> Option<usize> {
         let names: Vec<String> = node_names(written).into_iter().map(String::from).collect();
-        if let Some(&at) = self.index.get(&names.join("/")) {
+        if let Some(&at) = self.index.get(&key(&names)) {
             self.nodes[at].merge(scene, written, resolver);
             return None;
         }
@@ -320,15 +340,14 @@ impl Tree {
             script: attached(scene, written, resolver),
             unique: written.unique_name,
             owner: 0,
-            owns: written.instance.is_some(),
             runs: true,
         }))
     }
 
-    /// The path of the parent of the node at `at`, its names joined with `/`.
+    /// The [`key`] of the parent of the node at `at`.
     fn parent(&self, at: usize) -> String {
         let names = &self.nodes[at].names;
-        names[..names.len().saturating_sub(1)].join("/")
+        key(&names[..names.len().saturating_sub(1)])
     }
 
     /// Puts the nodes of `inner` below the instance root at `at`, owned by
@@ -342,6 +361,8 @@ impl Tree {
         if written.script.is_none() {
             self.nodes[at].script = root.script;
         }
+        // `owner` below shifts by `at`, so the subscene goes right after its root.
+        debug_assert_eq!(at + 1, self.nodes.len(), "splice right after the instance");
         let prefix = self.nodes[at].names.clone();
         for node in inner {
             let names = prefix.iter().cloned().chain(node.names).collect();
@@ -354,7 +375,7 @@ impl Tree {
     }
 
     /// Keeps the instance at `at` and the nodes spliced below it as targets,
-    /// but stops their scripts from running: an instance of the same
+    /// but stops their scripts from running, since an instance of the same
     /// subscene came before under the same parent. A script that `written`
     /// sets on the instance root still runs.
     fn silence_copy(&mut self, at: usize, written: &SceneNode) {
@@ -372,41 +393,48 @@ impl Tree {
         if path.starts_with('/') {
             return None;
         }
-        let (start, rest) = match path.strip_prefix('%') {
-            Some(unique) => {
-                let (name, rest) = unique.split_once('/').unwrap_or((unique, ""));
-                (self.unique(from, name)?, rest)
-            }
-            None => (from, path),
-        };
+        let (start, rest) = self.start(from, path)?;
         let mut at: Vec<&str> = self.nodes[start].names.iter().map(String::as_str).collect();
         walk(&mut at, rest)?;
-        self.index.get(&at.join("/")).copied()
+        self.index.get(&key(&at)).copied()
+    }
+
+    /// Where the walk of `path` from the node at `from` starts, and the rest
+    /// of `path` to walk from there. It starts at the `%Name` node for a path
+    /// that starts with one, else at `from`.
+    fn start<'p>(&self, from: usize, path: &'p str) -> Option<(usize, &'p str)> {
+        let Some(unique) = path.strip_prefix('%') else {
+            return Some((from, path));
+        };
+        let (name, rest) = unique.split_once('/').unwrap_or((unique, ""));
+        Some((self.unique(from, name)?, rest))
     }
 
     /// The index of the node marked `unique_name_in_owner` with `name` that
-    /// a lookup from `from` sees: one the node owns if it is a scene or
-    /// instance root, else one its owner owns.
+    /// a lookup from `from` sees, as Godot finds it: one that `from` owns,
+    /// which only a scene or instance root does, else one its owner owns.
     fn unique(&self, from: usize, name: &str) -> Option<usize> {
-        let scope = if self.nodes[from].owns {
-            from
-        } else {
-            self.nodes[from].owner
-        };
-        self.nodes.iter().position(|node| {
-            node.unique && node.owner == scope && node.names.last().is_some_and(|last| last == name)
-        })
+        let owners = [from, self.nodes[from].owner];
+        owners
+            .into_iter()
+            .find_map(|owner| self.owned_unique(owner, name))
+    }
+
+    /// The index of the unique node `name` that `owner` owns.
+    fn owned_unique(&self, owner: usize, name: &str) -> Option<usize> {
+        let mut nodes = self.nodes.iter();
+        nodes.position(|node| node.is_unique(owner, name))
     }
 
     /// The project file at `target` for a lookup from `from`. From inside
     /// `target`, the node itself or one below it, that is the script running
-    /// there: an instance root then reads as its subscene's root.
-    fn file_seen_from(&self, from: usize, target: usize) -> Option<&String> {
+    /// there, so an instance root reads as its subscene's root.
+    fn file_seen_from(&self, from: usize, target: usize) -> Option<&str> {
         let (from, target) = (&self.nodes[from], &self.nodes[target]);
         if from.names.starts_with(&target.names) {
-            target.script.as_ref()
+            target.script.as_deref()
         } else {
-            target.file.as_ref()
+            target.file.as_deref()
         }
     }
 }
@@ -419,17 +447,19 @@ fn compose<'f>(
     scenes: &BTreeMap<&str, &'f SceneFacts>,
     resolver: &Resolver<'_>,
     chain: &mut Vec<&'f str>,
-) -> Tree {
+) -> ComposedTree {
     chain.push(&scene.path);
     let base = scene
         .nodes
         .first()
         .and_then(|root| subscene(scene, root, scenes, resolver, chain));
-    let mut tree = base.map_or_else(Tree::root, |base| compose(base, scenes, resolver, chain));
+    let mut tree = base.map_or_else(ComposedTree::root, |base| {
+        compose(base, scenes, resolver, chain)
+    });
     // Each instancing parent and the subscene it instances.
     let mut spliced = BTreeSet::new();
     for written in &scene.nodes {
-        let Some(at) = tree.write(scene, written, resolver) else {
+        let Some(at) = tree.add_or_merge(scene, written, resolver) else {
             continue;
         };
         let Some(subscene) = subscene(scene, written, scenes, resolver, chain) else {
@@ -445,21 +475,6 @@ fn compose<'f>(
     tree
 }
 
-impl ComposedNode {
-    /// Applies what `scene` writes in `written` for this node, which the
-    /// tree already holds from a base or subscene.
-    fn merge(&mut self, scene: &SceneFacts, written: &SceneNode, resolver: &Resolver<'_>) {
-        // `script = null` clears the script, and the file with it.
-        let kept = self.file.take().filter(|_| written.script.is_none());
-        self.file = file_at(scene, written, resolver).or(kept);
-        if written.script.is_some() {
-            self.script = attached(scene, written, resolver);
-            self.runs = true;
-        }
-        self.unique |= written.unique_name;
-    }
-}
-
 /// The project scene that `node` of `scene` instances, unless it is on `chain`.
 fn subscene<'f>(
     scene: &SceneFacts,
@@ -470,6 +485,11 @@ fn subscene<'f>(
 ) -> Option<&'f SceneFacts> {
     let subscene = scenes.get(instanced(scene, node, resolver)?.as_str())?;
     (!chain.contains(&subscene.path.as_str())).then_some(*subscene)
+}
+
+/// The key of a node by its names from the composed root: the names joined with `/`.
+fn key<S: std::borrow::Borrow<str>>(names: &[S]) -> String {
+    names.join("/")
 }
 
 /// The names from the scene root down to `node`, as its `parent` and `name` give them.
@@ -737,6 +757,7 @@ script = ExtResource("1")
 [node name="Player" parent="." instance=ExtResource("2")]
 
 [node name="Hud" type="Control" parent="."]
+unique_name_in_owner = true
 script = ExtResource("3")
 "#;
 
@@ -754,9 +775,16 @@ script = ExtResource("2")
     /// text, and empty scripts for the rest.
     fn composed_project(scripts: &[(&str, &str)]) -> crate::model::Project {
         let empty = "extends Node2D\n";
-        let mut files: Vec<(&str, &str)> = ["body.gd", "boss.gd", "gun.gd", "hud.gd"]
+        let paths = [
+            "body.gd",
+            "boss.gd",
+            "gun.gd",
+            "hud.gd",
+            "level.gd",
+            "player.gd",
+        ];
+        let mut files: Vec<(&str, &str)> = paths
             .into_iter()
-            .chain(["level.gd", "player.gd"])
             .map(|path| (path, empty))
             .filter(|(path, _)| !scripts.iter().any(|(given, _)| given == path))
             .collect();
@@ -821,16 +849,24 @@ script = ExtResource("2")
     #[test]
     fn build_scopes_a_unique_name_to_its_owner() {
         let level = ready(&["%Gun.show()"]);
-        let player = ready(&["%Gun.show()"]);
+        let player = ready(&["%Gun.show()", "%Hud.show()"]);
+        let gun = ready(&["%Hud.show()"]);
         let boss = ready(&["%Gun.show()"]);
         let project = composed_project(&[
             ("boss.gd", &boss),
+            ("gun.gd", &gun),
             ("level.gd", &level),
             ("player.gd", &player),
         ]);
+        // The `Player` instance root sees its own unique nodes, then its
+        // owner's. `Gun` sees only the ones its owner, the instance, owns.
         assert_eq!(
             node_path_edges(&project),
-            [("boss.gd", 5, "gun.gd"), ("player.gd", 5, "gun.gd")]
+            [
+                ("boss.gd", 5, "gun.gd"),
+                ("player.gd", 5, "gun.gd"),
+                ("player.gd", 6, "hud.gd")
+            ]
         );
     }
 
@@ -933,11 +969,10 @@ script = ExtResource("2")
                 "Left/One/Gun",
                 "Left/One/Body",
                 "Left/Two",
-                "Right/Four"
+                "Right/Four",
+                "Right/Four/Gun",
+                "Right/Four/Body",
             ]
-            .into_iter()
-            .chain(["Right/Four/Gun", "Right/Four/Body"])
-            .collect::<Vec<_>>()
         );
     }
 

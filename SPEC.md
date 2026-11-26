@@ -176,7 +176,7 @@ Each project script that runs on a node of the composed tree resolves its lookup
 
 The target's file is the script the outermost scene that writes the node attaches, else the scene it instances. When the target is the lookup's own node or one above it, the file is the script that runs on the target, so a subscene's root reads the same from inside an instance as in the subscene's own file.
 
-A `%Name` lookup finds a node marked `unique_name_in_owner` of the same owner. A scene owns every node it writes, and its base's nodes. An instance root owns its subscene's nodes. A lookup from a scene or instance root searches the nodes that root owns, and a lookup from any other node searches its owner's.
+A `%Name` lookup finds a node marked `unique_name_in_owner` of the same owner. A scene owns every node it writes, and its base's nodes. An instance root owns its subscene's nodes. A lookup searches the nodes its own node owns, then the nodes its node's owner owns, as Godot does. So the script on an instance root sees its subscene's unique nodes and the instancing scene's, and a script below it sees only the subscene's.
 
 A dependency counts if any scene that runs the script resolves it, and counts once however many scenes resolve it.
 
