@@ -1,6 +1,6 @@
 ---
 source: tests/rules.rs
-expression: "concise(\"folder-cycle\")"
+expression: "regular(\"folder-cycle\")"
 ---
 .: error[folder-cycle] 3 folder groups depend on each other through 5 folder dependencies (5 file pairs)
     . -> game (1 file pair)

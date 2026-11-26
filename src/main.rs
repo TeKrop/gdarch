@@ -48,7 +48,7 @@ enum Command {
         #[arg(long)]
         config: Option<PathBuf>,
         /// How to write the violations.
-        #[arg(long, value_enum, default_value_t = Format::Concise)]
+        #[arg(long, value_enum, default_value_t = Format::Regular)]
         format: Format,
     },
     /// Write a starter `gdarch.toml` next to `project.godot`.
@@ -77,6 +77,8 @@ enum Command {
 enum Format {
     /// One line per violation.
     Concise,
+    /// Each violation, then its related lines indented below.
+    Regular,
     /// Snippets with carets, and every dependency inside a tangle.
     Full,
     /// GitHub Actions annotations.
@@ -89,6 +91,7 @@ impl From<Format> for gdarch::Format {
     fn from(format: Format) -> Self {
         match format {
             Format::Concise => Self::Concise,
+            Format::Regular => Self::Regular,
             Format::Full => Self::Full,
             Format::Github => Self::Github,
             Format::Json => Self::Json,

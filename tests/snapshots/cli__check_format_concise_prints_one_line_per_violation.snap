@@ -1,0 +1,25 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/dependency-cycle
+    - "--format"
+    - concise
+---
+success: false
+exit_code: 1
+----- stdout -----
+a.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies
+events.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies
+game/board.gd: error[dependency-cycle] 3 files depend on each other through 5 dependencies
+quest.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies
+same/a.gd: error[dependency-cycle] 3 files depend on each other through 4 dependencies
+scenes/enemy.gd: error[dependency-cycle] 3 files depend on each other through 3 dependencies
+
+Checked 21 files (18 gd, 3 tscn) in [TIME]
+Found 6 errors
+Read the rule with gdarch rule dependency-cycle
+
+----- stderr -----

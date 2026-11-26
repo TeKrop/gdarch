@@ -30,7 +30,7 @@ pub use output::{
     warning_line,
 };
 
-/// What a run found. Its `Display` is the `concise` format, and
+/// What a run found. Its `Display` is the `regular` format, and
 /// [`Outcome::display`] picks another. Both may hold ANSI styles.
 #[derive(Debug)]
 pub struct Outcome {
@@ -49,8 +49,8 @@ pub struct Outcome {
 }
 
 impl Outcome {
-    /// The violations in `format`, then the two summary lines, then in `concise`
-    /// and `full` the line naming the reported rules. The text may hold
+    /// The violations in `format`, then the two summary lines, then in the
+    /// text formats the line naming the reported rules. The text may hold
     /// ANSI styles, so write it through `anstream` to drop them off a terminal.
     /// The run time is read when the text is written, so each write prints a
     /// later time.
@@ -64,7 +64,7 @@ impl Outcome {
 
 impl fmt::Display for Outcome {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.display(Format::Concise).fmt(f)
+        self.display(Format::Regular).fmt(f)
     }
 }
 

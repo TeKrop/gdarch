@@ -5,6 +5,7 @@ mod full;
 mod github;
 mod json;
 mod markdown;
+mod regular;
 mod style;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -25,8 +26,10 @@ use crate::model::{Level, Related, Summary, Unresolved, Violation};
 #[non_exhaustive]
 pub enum Format {
     /// One line per violation.
-    #[default]
     Concise,
+    /// Each violation, then its related lines indented below.
+    #[default]
+    Regular,
     /// Snippets with carets, and every dependency inside a tangle.
     Full,
     /// GitHub Actions annotations.
@@ -50,14 +53,15 @@ pub(crate) struct Report {
 }
 
 /// Writes `outcome` in `format`: the violations, then the two summary lines
-/// with the time since `check` began, or for `json` one document. `concise`
-/// and `full` end with the line that names each reported rule.
+/// with the time since `check` began, or for `json` one document. `concise`,
+/// `regular` and `full` end with the line that names each reported rule.
 pub(crate) fn write(outcome: &Outcome, format: Format, out: &mut impl fmt::Write) -> fmt::Result {
     let report = &outcome.report;
     let mut violations = String::new();
     match format {
         Format::Json => return json::write(outcome, out),
         Format::Concise => concise::write(&mut violations, &report.violations),
+        Format::Regular => regular::write(&mut violations, &report.violations),
         Format::Full => full::write(&mut violations, &report.violations, &report.file_texts),
         Format::Github => github::write(
             &mut violations,

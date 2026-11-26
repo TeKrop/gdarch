@@ -36,7 +36,7 @@ In v1:
 - A CLI with four commands: `check`, `baseline`, `init`, `rule`.
 - 23 built-in rules in two presets, plus `[[forbid]]` project rules.
 - Inline suppressions, per-rule exclusions and a baseline.
-- Four output formats: `concise`, `full`, `json`, `github`.
+- Five output formats: `concise`, `regular`, `full`, `json`, `github`.
 - An mdBook site on GitHub Pages, binaries for six targets, and a crates.io package from 1.0.0.
 
 Out of v1:
@@ -243,7 +243,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 - **Flags** one tangle of project files per violation. `path` is the first member in sort order that isn't an external file, with no line or column. The named paths are all member files. `related` holds the dependencies inside the tangle. A tangle made only of external files isn't reported.
 - **Message:** `N files depend on each other through M dependencies`, where M counts distinct file pairs.
-- **concise:** the summary line, one shortest cycle through `path` (breadth-first search over sorted successors, ties broken by sort order), then `... X more dependencies between Y more files, see --format full`. X counts the distinct file pairs off the shown cycle, and Y the member files off it. When every member is on the cycle, the line ends `between the same files`. A count of 1 takes the singular (`1 more dependency`, `1 more file`). With nothing left out, the line is omitted.
+- **regular:** the summary line, one shortest cycle through `path` (breadth-first search over sorted successors, ties broken by sort order), then `... X more dependencies between Y more files, see --format full`. X counts the distinct file pairs off the shown cycle, and Y the member files off it. When every member is on the cycle, the line ends `between the same files`. A count of 1 takes the singular (`1 more dependency`, `1 more file`). With nothing left out, the line is omitted.
 - **No `exempt`.** Accepted debt goes in the baseline. Per-rule `exclude` doesn't break a tangle, but top-level `exclude` does.
 - **Sources:** Martin, acyclic dependencies principle; import-linter acyclic siblings (verified for packages).
 - **Baseline:** one entry per distinct file pair inside the tangle. A tangle passes only when every inner file pair is baselined. New pairs come first in `related`.
@@ -254,7 +254,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 - **Comparison.** gdarch uses `dependency-cycle`'s dependencies and drops those to or from external files. A file pair is compared only at the deepest folder holding both files, where they fall in different groups. Pairs that map to the same group are dropped. Per folder, Tarjan's algorithm over its groups finds tangles of two or more groups. Each file pair sits in at most one tangle.
 - **Violation:** one per tangle of folder groups, at any depth. `path` is the first member in sort order, with no line. The named paths are all members. A member matches `exclude` when every project file in it matches. `related` holds the file dependencies between different members.
 - **Message:** `N folder groups depend on each other through M folder dependencies (K file pairs)`.
-- **concise:** the summary line, one shortest folder cycle through `path` with a file-pair count per hop, then a line counting the rest.
+- **regular:** the summary line, one shortest folder cycle through `path` with a file-pair count per hop, then a line counting the rest.
 
   ```
   app/magik: warning[folder-cycle] 3 folder groups depend on each other through 5 folder dependencies (128 file pairs)
@@ -271,14 +271,14 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 #### `fan-out`
 
 - **Flags** a project file that depends on more than `max` distinct project files. Targets matching `exempt` globs don't count. `path` is the file, with no line. `related` holds the first dependency on each counted target, by line.
-- **concise:** the summary line, the first 3 `related` entries, then `... N more files, see --format full` when there are more (`1 more file` in the singular). **full**, `json` and `github` list every `related` entry.
+- **regular:** the summary line, the first 3 `related` entries, then `... N more files, see --format full` when there are more (`1 more file` in the singular). **full**, `json` and `github` list every `related` entry.
 - **Source:** Martin, package metrics (loose: no number).
 - **Baseline:** threshold rule, key `fan-out`, stores `value`.
 
 #### `fan-in`
 
 - **Flags** a project file that more than `max` distinct project files depend on. Use `exclude` for files used everywhere on purpose. `path` is the file, with no line. `related` holds each user's first dependency on it, by file and line.
-- **concise:** the summary line, the first 3 `related` entries, then `... N more files, see --format full` when there are more (`1 more file` in the singular). **full**, `json` and `github` list every `related` entry.
+- **regular:** the summary line, the first 3 `related` entries, then `... N more files, see --format full` when there are more (`1 more file` in the singular). **full**, `json` and `github` list every `related` entry.
 - **Source:** Martin, package metrics (loose: Martin calls high fan-in fine for stable code).
 - **Baseline:** threshold rule, key `fan-in`, stores `value`.
 
@@ -735,14 +735,15 @@ Accepted cost: moving or renaming a file churns its entries.
 
 ### 10.1 Formats
 
-`--format concise|full|json|github`, default `concise`. The output goes to stdout. Parse warnings, config warnings and config errors go to stderr.
+`--format concise|regular|full|json|github`, default `regular`. The output goes to stdout. Parse warnings, config warnings and config errors go to stderr.
 
-- **`concise`:** one line per violation, `path:line:col: error[rule-id] message`, with `related` entries on indented lines below. A tangle prints one shortest cycle and a count of the rest instead (see 5.3). A threshold violation prints its first 3 related entries and a count of the rest (see 5.3). A violation with no line prints `path: error[rule-id] message`. Text formats print `error` and `warning`.
-- **`full`:** rustc-style snippets with carets, rendered with `annotate-snippets`. A violation with no line prints its concise lines, then every inner dependency (see 5.3).
+- **`concise`:** one line per violation, the header line of `regular` and nothing below it.
+- **`regular`:** one line per violation, `path:line:col: error[rule-id] message`, with `related` entries on indented lines below. A tangle prints one shortest cycle and a count of the rest instead (see 5.3). A threshold violation prints its first 3 related entries and a count of the rest (see 5.3). A violation with no line prints `path: error[rule-id] message`. Text formats print `error` and `warning`.
+- **`full`:** rustc-style snippets with carets, rendered with `annotate-snippets`. A violation with no line prints its `regular` header, then every inner dependency (see 5.3).
 - **`json`:** one pretty-printed document (10.3).
 - **`github`:** `error` becomes `::error` and `warn` becomes `::warning`. `title=` holds the rule ID, and the message ends with `docs_url`. `related` entries are extra lines (`%0A`) in the same annotation, so they don't use up GitHub's 10 error and 10 warning annotations per step. Parse warnings become `::warning`. A stale entry becomes `::error file=<path>,title=stale-baseline-entry::...` with no line, telling the reader to run `gdarch baseline`. The same two summary lines follow, without color.
 
-The text formats end with one blank line, then two summary lines, and `concise` and `full` add a third line when they show a violation (below):
+The text formats end with one blank line, then two summary lines, and `concise`, `regular` and `full` add a third line when they show a violation (below):
 
 ```
 Checked 41 files (30 gd, 8 tscn, 3 tres) in 0.12s, 1 unparsed, 7 unresolved
@@ -762,7 +763,7 @@ Read a rule with gdarch rule <id>: dependency-cycle, fan-in
 
 Text formats hide baselined violations. Color follows anstream's defaults: on for a terminal that supports it, off when piped, when `NO_COLOR` is set or when `TERM=dumb`. Without color the text keeps the same spacing. `json` and `github` never use color.
 
-Spacing: `concise` puts no blank line between violations, and `full` puts one between them. One blank line goes before the summary. There is no spinner or progress bar.
+Spacing: `concise` and `regular` put no blank line between violations, and `full` puts one between them. One blank line goes before the summary. There is no spinner or progress bar.
 
 The palette uses only the 16 basic ANSI colors, bold and dim. `src/output/style.rs` defines it:
 
@@ -785,7 +786,7 @@ The palette uses only the 16 basic ANSI colors, bold and dim. `src/output/style.
 
 ### 10.2 Paths
 
-`concise`, `full` and `json` print paths relative to the project root, with `/` and no `res://`. `github` prints paths relative to the cwd, because annotations need repo-relative paths and in Actions the cwd is the checkout. A folder group uses its folder's path, and `.` for the root's own files.
+`concise`, `regular`, `full` and `json` print paths relative to the project root, with `/` and no `res://`. `github` prints paths relative to the cwd, because annotations need repo-relative paths and in Actions the cwd is the checkout. A folder group uses its folder's path, and `.` for the root's own files.
 
 ### 10.3 JSON
 
@@ -913,7 +914,7 @@ pub(crate) trait Rule {
 
 ### 12.5 Output
 
-A closed `Format` enum (`Concise`, `Full`, `Json`, `Github`), one `match` in `output::write(outcome, format, out)`, and one module per format. Reporters write to the writer they're given, never with `print!`.
+A closed `Format` enum (`Concise`, `Regular`, `Full`, `Json`, `Github`), one `match` in `output::write(outcome, format, out)`, and one module per format. Reporters write to the writer they're given, never with `print!`.
 
 ### 12.6 Speed, determinism and cache readiness
 
@@ -1149,7 +1150,7 @@ No aliases, no `watch` and no `new-rule` scaffold.
 
 - **Runner.** `cargo insta test --unreferenced reject` runs unit tests, integration tests and doctests, and fails when a `.snap` file belongs to no test.
 - **Script rules** are tested by their doc-comment examples. A test pulls each `gdscript` block out of `DOCS` and expects at least one violation of that rule for a flagged block and none for a clean one.
-- **Fixture rules.** A rule whose check needs more than one file has `tests/fixtures/<rule-id>/` with a `project.godot`, a `gdarch.toml` that enables only that rule, and the files. An integration test runs `gdarch::check` on each fixture and snapshots the `concise` output. These rules are `dependency-cycle`, `folder-cycle`, `layer-dependency`, `fan-in`, `fan-out`, `port-only-use`, `protected-use`, `local-bus-signal`, `node-path-leaves-scene`, `scene-inheritance-depth`, `editable-children`, `signal-bubbling`, `allowed-autoloads` and `missing-resource-path`.
+- **Fixture rules.** A rule whose check needs more than one file has `tests/fixtures/<rule-id>/` with a `project.godot`, a `gdarch.toml` that enables only that rule, and the files. An integration test runs `gdarch::check` on each fixture and snapshots the `regular` output. These rules are `dependency-cycle`, `folder-cycle`, `layer-dependency`, `fan-in`, `fan-out`, `port-only-use`, `protected-use`, `local-bus-signal`, `node-path-leaves-scene`, `scene-inheritance-depth`, `editable-children`, `signal-bubbling`, `allowed-autoloads` and `missing-resource-path`.
 - **Facts.** Extraction of `discover`, `script`, `scene` and `project` is snapshot-tested on a fixture.
 - **Formats.** Each output format has its own snapshot tests, and `json` is checked against `output-v1.json`.
 - **Baseline.** Snapshot tests on a fixture cover a grown count, a swap, a stale entry and a lowered threshold value.

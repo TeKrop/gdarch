@@ -1,6 +1,6 @@
 ---
 source: tests/rules.rs
-expression: "concise(\"port-only-use\")"
+expression: "regular(\"port-only-use\")"
 ---
 game.gd:3:1: error[port-only-use] names `storage/cached_storage.gd`, an adapter of the port `storage/storage.gd`, outside its own file and the `wiring` scripts
 game.gd:5:1: error[port-only-use] names `storage/file_storage.gd`, an adapter of the port `storage/storage.gd`, outside its own file and the `wiring` scripts

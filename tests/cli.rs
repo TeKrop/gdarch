@@ -169,6 +169,16 @@ fn init_refuses_to_overwrite_and_exits_2() {
 }
 
 #[test]
+fn check_format_concise_prints_one_line_per_violation() {
+    assert_check_snapshot!(gdarch().args([
+        "check",
+        "tests/fixtures/dependency-cycle",
+        "--format",
+        "concise"
+    ]));
+}
+
+#[test]
 fn check_format_full_prints_every_dependency_in_a_tangle() {
     assert_check_snapshot!(gdarch().args([
         "check",

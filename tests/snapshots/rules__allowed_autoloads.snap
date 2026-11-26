@@ -1,6 +1,6 @@
 ---
 source: tests/rules.rs
-expression: "concise(\"allowed-autoloads\")"
+expression: "regular(\"allowed-autoloads\")"
 ---
 project.godot:12:1: error[allowed-autoloads] autoload `Sound` isn't in `allow`
 

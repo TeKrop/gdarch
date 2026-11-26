@@ -1,6 +1,6 @@
 ---
 source: tests/rules.rs
-expression: "concise(\"missing-resource-path\")"
+expression: "regular(\"missing-resource-path\")"
 ---
 levels/level.tscn:5:1: error[missing-resource-path] `uid://stale` names no file or folder
 levels/level.tscn:9:1: error[missing-resource-path] `res://levels/level_2.tscn` names no file or folder

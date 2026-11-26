@@ -1,6 +1,6 @@
 ---
 source: tests/rules.rs
-expression: "concise(\"editable-children\")"
+expression: "regular(\"editable-children\")"
 ---
 level.tscn:8:1: warning[editable-children] the scene adds nodes inside subscene `Guard`, with Editable Children on
 level.tscn:12:1: warning[editable-children] the scene adds nodes inside subscene `Scout` with Editable Children off, and the export drops them

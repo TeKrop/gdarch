@@ -1,10 +1,10 @@
-//! Runs `check` on each rule's fixture project and snapshots the `concise` output.
+//! Runs `check` on each rule's fixture project and snapshots the `regular` output.
 mod common;
 
 use std::path::Path;
 
-fn concise(fixture: &str) -> String {
-    output(fixture, gdarch::Format::Concise)
+fn regular(fixture: &str) -> String {
+    output(fixture, gdarch::Format::Regular)
 }
 
 /// The `full` output, which lists each file a threshold violation counts.
@@ -24,14 +24,14 @@ fn output(fixture: &str, format: gdarch::Format) -> String {
 #[test]
 fn dependency_cycle() {
     insta::with_settings!({ filters => vec![common::TIME] }, {
-        insta::assert_snapshot!(concise("dependency-cycle"));
+        insta::assert_snapshot!(regular("dependency-cycle"));
     });
 }
 
 #[test]
 fn fan_out() {
     insta::with_settings!({ filters => vec![common::TIME] }, {
-        insta::assert_snapshot!(concise("fan-out"));
+        insta::assert_snapshot!(regular("fan-out"));
         insta::assert_snapshot!("fan_out_full", full("fan-out"));
     });
 }
@@ -39,7 +39,7 @@ fn fan_out() {
 #[test]
 fn fan_in() {
     insta::with_settings!({ filters => vec![common::TIME] }, {
-        insta::assert_snapshot!(concise("fan-in"));
+        insta::assert_snapshot!(regular("fan-in"));
         insta::assert_snapshot!("fan_in_full", full("fan-in"));
     });
 }
@@ -47,35 +47,35 @@ fn fan_in() {
 #[test]
 fn allowed_autoloads() {
     insta::with_settings!({ filters => vec![common::TIME] }, {
-        insta::assert_snapshot!(concise("allowed-autoloads"));
+        insta::assert_snapshot!(regular("allowed-autoloads"));
     });
 }
 
 #[test]
 fn layer_dependency() {
     insta::with_settings!({ filters => vec![common::TIME] }, {
-        insta::assert_snapshot!(concise("layer-dependency"));
+        insta::assert_snapshot!(regular("layer-dependency"));
     });
 }
 
 #[test]
 fn port_only_use() {
     insta::with_settings!({ filters => vec![common::TIME] }, {
-        insta::assert_snapshot!(concise("port-only-use"));
+        insta::assert_snapshot!(regular("port-only-use"));
     });
 }
 
 #[test]
 fn protected_use() {
     insta::with_settings!({ filters => vec![common::TIME] }, {
-        insta::assert_snapshot!(concise("protected-use"));
+        insta::assert_snapshot!(regular("protected-use"));
     });
 }
 
 #[test]
 fn folder_cycle() {
     insta::with_settings!({ filters => vec![common::TIME] }, {
-        insta::assert_snapshot!(concise("folder-cycle"));
+        insta::assert_snapshot!(regular("folder-cycle"));
         insta::assert_snapshot!("folder_cycle_full", full("folder-cycle"));
     });
 }
@@ -83,28 +83,28 @@ fn folder_cycle() {
 #[test]
 fn missing_resource_path() {
     insta::with_settings!({ filters => vec![common::TIME] }, {
-        insta::assert_snapshot!(concise("missing-resource-path"));
+        insta::assert_snapshot!(regular("missing-resource-path"));
     });
 }
 
 #[test]
 fn scene_inheritance_depth() {
     insta::with_settings!({ filters => vec![common::TIME] }, {
-        insta::assert_snapshot!(concise("scene-inheritance-depth"));
+        insta::assert_snapshot!(regular("scene-inheritance-depth"));
     });
 }
 
 #[test]
 fn node_path_leaves_scene() {
     insta::with_settings!({ filters => vec![common::TIME] }, {
-        insta::assert_snapshot!(concise("node-path-leaves-scene"));
+        insta::assert_snapshot!(regular("node-path-leaves-scene"));
     });
 }
 
 #[test]
 fn editable_children() {
     insta::with_settings!({ filters => vec![common::TIME] }, {
-        insta::assert_snapshot!(concise("editable-children"));
+        insta::assert_snapshot!(regular("editable-children"));
     });
 }
 
@@ -113,6 +113,6 @@ fn editable_children() {
 #[test]
 fn node_path_dependencies_reach_the_cycle_rule() {
     insta::with_settings!({ filters => vec![common::TIME] }, {
-        insta::assert_snapshot!(concise("node-path"));
+        insta::assert_snapshot!(regular("node-path"));
     });
 }
