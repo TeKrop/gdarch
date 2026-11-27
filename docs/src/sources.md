@@ -18,6 +18,14 @@ Verified. Cited by [`port-only-use`](rules/port-only-use.md).
 
 Loose. Cited by [`script-inheritance-depth`](rules/script-inheritance-depth.md).
 
+## GDQuest, Best practices with Godot signals
+
+<https://www.gdquest.com/library/signals_good_practices/>
+
+> we tend to encapsulate signals inside of scenes, limiting the need to map and track them around the project
+
+Cited by [`local-bus-signal`](rules/local-bus-signal.md) (loose), [`signal-bubbling`](rules/signal-bubbling.md) (verified).
+
 ## GDQuest, Composition
 
 <https://www.gdquest.com/library/glossary/composition/>
@@ -33,6 +41,14 @@ Loose. Cited by [`script-inheritance-depth`](rules/script-inheritance-depth.md).
 > in a team you'll generally want to avoid this pattern to make the UI easier to replace
 
 Verified. Cited by [`node-search`](rules/node-search.md).
+
+## GDQuest, The Events bus singleton
+
+<https://www.gdquest.com/library/pattern_event_bus_singleton/>
+
+> We use it when we don't have an alternative that is simpler to manage, like node groups or a direct signal connection in a small number of steps
+
+Loose. Cited by [`local-bus-signal`](rules/local-bus-signal.md).
 
 ## Godot 4.7 class reference, Object.connect
 

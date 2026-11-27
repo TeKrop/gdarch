@@ -206,6 +206,23 @@
             }
           ]
         },
+        "local-bus-signal": {
+          "description": "Flags a signal of an event bus that only one corner of the project uses: every script that emits, connects or awaits it sits in one scene, or in a scene and a scene it instances directly. A script attached in several scenes counts as being in each. The signal is flagged at its declaration in the bus.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "long-node-path": {
           "description": "Flags a node path with more than `max` segments, in `$`, `%`, `get_node()`, `get_node_or_null()` and `has_node()`. Every segment counts, `..` and a `%` name included, so with the default `max = 2`, `$A/B` passes and `$A/B/C` and `%A/B/C` are flagged.",
           "anyOf": [
@@ -444,6 +461,23 @@
                   "format": "uint",
                   "default": 3,
                   "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "signal-bubbling": {
+          "description": "Flags a signal that bubbles up through two or more parents in a row: a node re-emits its child's signal, and its own parent re-emits that one again. The second re-emit is flagged, at the place that makes its connection: a script, or the `.tscn` file of an editor connection.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
                 }
               },
               "additionalProperties": false

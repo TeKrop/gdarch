@@ -116,3 +116,17 @@ fn node_path_dependencies_reach_the_cycle_rule() {
         insta::assert_snapshot!(regular("node-path"));
     });
 }
+
+#[test]
+fn signal_bubbling() {
+    insta::with_settings!({ filters => vec![common::TIME] }, {
+        insta::assert_snapshot!(regular("signal-bubbling"));
+    });
+}
+
+#[test]
+fn local_bus_signal() {
+    insta::with_settings!({ filters => vec![common::TIME] }, {
+        insta::assert_snapshot!(regular("local-bus-signal"));
+    });
+}

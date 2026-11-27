@@ -14,23 +14,19 @@ use crate::model::{
 
 mod members;
 mod node_access;
+mod signals;
 
 /// Facts about the script at project-relative `path`.
 pub(crate) fn extract(path: &str, bytes: &[u8]) -> ScriptFacts {
     let tree = gdsyntax::parse_bytes(bytes);
     let mut facts = ScriptFacts {
         path: path.to_string(),
-        declarations: Vec::new(),
-        references: Vec::new(),
-        node_accesses: Vec::new(),
-        private_accesses: Vec::new(),
-        signals_by_name: Vec::new(),
-        resource_paths: Vec::new(),
         parse_error: tree.errors().into_iter().next().map(|error| ParseError {
             line: error.start.line,
             column: error.start.column,
             message: error.message,
         }),
+        ..ScriptFacts::default()
     };
     let file = tree.file();
     if let Some(name) = file.class_name().and_then(|class_name| class_name.name()) {
@@ -51,6 +47,8 @@ pub(crate) fn extract(path: &str, bytes: &[u8]) -> ScriptFacts {
         facts
             .signals_by_name
             .extend(members::signal_by_name(&tree, &node));
+        facts.signal_uses.extend(signals::signal_use(&tree, &node));
+        facts.relays.extend(signals::relay(&node));
         facts.resource_paths.extend(resource_path(&tree, &node));
     }
     facts
@@ -668,6 +666,70 @@ mod tests {
             found,
             ["2 connect died", "3 connect pressed", "4 emit_signal died"]
         );
+    }
+
+    #[test]
+    fn extract_records_each_signal_connection_and_emit_with_its_receiver_and_handler() {
+        let source = "func f(b):\n\t$Player.died.connect(_on_died)\n\tdied.connect(self.hit.emit)\n\tb.connect(\"pressed\", hud.refresh.bind(1))\n\tEvents.won.emit()\n\tself.emit_signal(\"won\")\n\tconnect(\"x\", func(): pass)\n\t$A.b.connect(func(): won.emit())\n\tb.disconnect(\"pressed\", f)\n";
+        let facts = extract("a.gd", source.as_bytes());
+        let found: Vec<_> = facts
+            .signal_uses
+            .iter()
+            .map(|used| {
+                format!(
+                    "{} {:?} {} {:?}",
+                    used.line, used.receiver, used.signal, used.kind
+                )
+            })
+            .collect();
+        assert_eq!(
+            found,
+            [
+                r#"2 Some("$Player") died Connect(Method { receiver: None, name: "_on_died" })"#,
+                r#"3 None died Connect(Emit("hit"))"#,
+                r#"4 Some("b") pressed Connect(Method { receiver: Some("hud"), name: "refresh" })"#,
+                r#"5 Some("Events") won Emit"#,
+                "6 None won Emit",
+                "7 None x Connect(Other)",
+                r#"8 Some("$A") b Connect(Emit("won"))"#,
+                "8 None won Emit",
+            ]
+        );
+    }
+
+    #[test]
+    fn extract_records_an_awaited_signal_as_a_connection_and_skips_an_awaited_call() {
+        let source = "func f():\n\tvar won: bool = await Events.combat_finished\n\tawait died\n\tawait load_level()\n";
+        let facts = extract("a.gd", source.as_bytes());
+        let found: Vec<_> = facts
+            .signal_uses
+            .iter()
+            .map(|used| {
+                format!(
+                    "{} {:?} {} {:?}",
+                    used.line, used.receiver, used.signal, used.kind
+                )
+            })
+            .collect();
+        assert_eq!(
+            found,
+            [
+                r#"2 Some("Events") combat_finished Connect(Other)"#,
+                "3 None died Connect(Other)",
+            ]
+        );
+    }
+
+    #[test]
+    fn extract_records_the_functions_whose_whole_body_is_one_emit() {
+        let source = "signal hit\nfunc _a(_x):\n\thit.emit()\nfunc _b():\n\temit_signal(\"hit\", 1)\nfunc _c():\n\tprint(1)\n\thit.emit()\nfunc _d():\n\t$Hud.hit.emit()\n";
+        let facts = extract("a.gd", source.as_bytes());
+        let found: Vec<_> = facts
+            .relays
+            .iter()
+            .map(|relay| format!("{} {}", relay.function, relay.signal))
+            .collect();
+        assert_eq!(found, ["_a hit", "_b hit"]);
     }
 
     #[test]

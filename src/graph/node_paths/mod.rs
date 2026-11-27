@@ -3,8 +3,10 @@
 use std::collections::BTreeMap;
 
 mod composed;
+mod signals;
 
 use composed::compose;
+pub(super) use signals::{event_buses, signals};
 
 use super::resolver::Resolver;
 use super::root_script;
@@ -426,7 +428,7 @@ target = NodePath("..")
     }
 
     /// The project of the scripts and scenes `files` lists by path and text.
-    fn project(files: &[(&str, &str)]) -> crate::model::Project {
+    pub(super) fn project(files: &[(&str, &str)]) -> crate::model::Project {
         let paths: Vec<String> = files.iter().map(|(path, _)| path.to_string()).collect();
         let scripts: Vec<_> = files
             .iter()
@@ -464,7 +466,7 @@ target = NodePath("..")
 
     /// `player.tscn`: `Player` runs `player.gd`, with children `Gun` running
     /// `gun.gd` and `Body` running `body.gd`, and a unique `Sight` below `Body`.
-    const PLAYER: &str = r#"[gd_scene format=3]
+    pub(super) const PLAYER: &str = r#"[gd_scene format=3]
 
 [ext_resource type="Script" path="res://player.gd" id="1"]
 [ext_resource type="Script" path="res://gun.gd" id="2"]
@@ -486,7 +488,7 @@ unique_name_in_owner = true
 
     /// `level.tscn`: `Level` runs `level.gd`, instances `player.tscn` as the
     /// unique `Player`, and has a unique `Hud` running `hud.gd`.
-    const COMPOSED_LEVEL: &str = r#"[gd_scene format=3]
+    pub(super) const COMPOSED_LEVEL: &str = r#"[gd_scene format=3]
 
 [ext_resource type="Script" path="res://level.gd" id="1"]
 [ext_resource type="PackedScene" path="res://player.tscn" id="2"]
@@ -515,7 +517,7 @@ script = ExtResource("2")
 
     /// The level, player and boss scenes, with the scripts given by path and
     /// text, and empty scripts for the rest.
-    fn composed_project(scripts: &[(&str, &str)]) -> crate::model::Project {
+    pub(super) fn composed_project(scripts: &[(&str, &str)]) -> crate::model::Project {
         let empty = "extends Node2D\n";
         let paths = [
             "body.gd",
@@ -540,7 +542,7 @@ script = ExtResource("2")
     }
 
     /// A script's lookup body: `_ready()` running `lines`, from line 5.
-    fn ready(lines: &[&str]) -> String {
+    pub(super) fn ready(lines: &[&str]) -> String {
         let body = lines.join("\n\t");
         format!("extends Node2D\n\n\nfunc _ready() -> void:\n\t{body}\n")
     }

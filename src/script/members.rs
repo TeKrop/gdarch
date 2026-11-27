@@ -1,10 +1,10 @@
 //! Private members read on another object, and signals named by a string.
 use gdsyntax::ast::{self, AstNode};
-use gdsyntax::kind::SyntaxKind;
 use gdsyntax::{SyntaxNode, SyntaxTree};
 
 use super::line;
 use super::node_access::collapsed;
+use super::signals::name_literal;
 use crate::model::{PrivateAccess, SignalByName, SignalMethod};
 
 /// The private member `node` reads, when it is `x._name` and `x` isn't `self`.
@@ -34,14 +34,8 @@ pub(super) fn signal_by_name(tree: &SyntaxTree, node: &SyntaxNode) -> Option<Sig
         _ => return None,
     };
     let method = SignalMethod::of(name.text())?;
-    let Some(ast::Expr::Literal(literal)) = call.arguments().next() else {
-        return None;
-    };
-    let token = literal
-        .token()
-        .filter(|t| matches!(t.kind(), SyntaxKind::STRING | SyntaxKind::STRING_NAME))?;
     Some(SignalByName {
-        signal: gdsyntax::literal::string_value(token.text())?,
+        signal: name_literal(&call.arguments().next()?)?,
         method,
         line: line(tree, &name),
     })

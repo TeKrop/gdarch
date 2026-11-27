@@ -1,6 +1,8 @@
 //! The facts discovery and the parsers read from each file, unresolved.
 use serde::Serialize;
 
+use super::{Relay, SignalByName, SignalUse};
+
 /// A project file as discovery read it.
 #[derive(Debug)]
 pub(crate) struct SourceFile {
@@ -50,7 +52,7 @@ pub(crate) struct UidFile {
 }
 
 /// What one `.gd` file declares and references, unresolved.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Default, Serialize)]
 pub(crate) struct ScriptFacts {
     pub(crate) path: String,
     pub(crate) declarations: Vec<Declaration>,
@@ -60,6 +62,12 @@ pub(crate) struct ScriptFacts {
     pub(crate) private_accesses: Vec<PrivateAccess>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) signals_by_name: Vec<SignalByName>,
+    /// Every signal connection and emit, by property or by name.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) signal_uses: Vec<SignalUse>,
+    /// The functions whose whole body is one emit of a signal of the script.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) relays: Vec<Relay>,
     /// Complete `res://` and `uid://` string literals, which
     /// `missing-resource-path` checks.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -186,6 +194,9 @@ pub(crate) enum Mechanism {
     Attaches,
     Instances,
     ResourceRef,
+    /// A connection, from the connecting place to the file that declares
+    /// the signal and to the file of the handler.
+    SignalConnect,
     /// A script's node lookup that resolves to a file in a scene that attaches it.
     NodePath,
 }
@@ -201,6 +212,7 @@ impl Mechanism {
             Self::Attaches => "attaches",
             Self::Instances => "instances",
             Self::ResourceRef => "resource-ref",
+            Self::SignalConnect => "signal-connect",
             Self::NodePath => "node-path",
         }
     }
@@ -299,45 +311,6 @@ pub(crate) struct PrivateAccess {
     /// The receiver and the member as written, whitespace collapsed: `hud._label`.
     pub(crate) text: String,
     pub(crate) line: usize,
-}
-
-/// A `connect()` or `emit_signal()` call whose first argument is a string
-/// or `StringName` literal, on any receiver.
-#[derive(Debug, Clone, Serialize)]
-pub(crate) struct SignalByName {
-    /// The signal name the literal holds.
-    pub(crate) signal: String,
-    pub(crate) method: SignalMethod,
-    pub(crate) line: usize,
-}
-
-/// The method a [`SignalByName`] call names its signal to.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub(crate) enum SignalMethod {
-    Connect,
-    EmitSignal,
-}
-
-impl SignalMethod {
-    /// The method called `name`, if it takes a signal name first.
-    pub(crate) fn of(name: &str) -> Option<Self> {
-        match name {
-            "connect" => Some(Self::Connect),
-            "emit_signal" => Some(Self::EmitSignal),
-            _ => None,
-        }
-    }
-}
-
-impl std::fmt::Display for SignalMethod {
-    /// The method's name as a script writes it.
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self {
-            Self::Connect => "connect",
-            Self::EmitSignal => "emit_signal",
-        })
-    }
 }
 
 /// What one `.tscn` or `.tres` file holds, unresolved.

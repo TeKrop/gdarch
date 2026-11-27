@@ -31,6 +31,8 @@
     - [root-node-access](rules/root-node-access.md)
     - [upward-node-access](rules/upward-node-access.md)
   - [📡 Signals](rules/signals.md)
+    - [local-bus-signal](rules/local-bus-signal.md)
+    - [signal-bubbling](rules/signal-bubbling.md)
     - [signal-by-name](rules/signal-by-name.md)
 - [📦 Presets](presets.md)
 - [⚙️ Configuration](config.md)
