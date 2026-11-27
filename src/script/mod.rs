@@ -14,6 +14,7 @@ use crate::model::{
 
 mod members;
 mod node_access;
+mod objects;
 mod signals;
 
 /// Facts about the script at project-relative `path`.
@@ -48,7 +49,10 @@ pub(crate) fn extract(path: &str, bytes: &[u8]) -> ScriptFacts {
             .signals_by_name
             .extend(members::signal_by_name(&tree, &node));
         facts.signal_uses.extend(signals::signal_use(&tree, &node));
-        facts.relays.extend(signals::relay(&node));
+        facts.relays.extend(signals::relay(&tree, &node));
+        facts
+            .member_types
+            .extend(objects::member_type(&tree, &node));
         facts.resource_paths.extend(resource_path(&tree, &node));
     }
     facts
@@ -685,14 +689,131 @@ mod tests {
         assert_eq!(
             found,
             [
-                r#"2 Some("$Player") died Connect(Method { receiver: None, name: "_on_died" })"#,
+                r#"2 Some("$Player") died Connect(Method { receiver: None, object: Some(Object { start: None, members: [] }), name: "_on_died" })"#,
                 r#"3 None died Connect(Emit("hit"))"#,
-                r#"4 Some("b") pressed Connect(Method { receiver: Some("hud"), name: "refresh" })"#,
+                r#"4 Some("b") pressed Connect(Method { receiver: Some("hud"), object: Some(Object { start: None, members: ["hud"] }), name: "refresh" })"#,
                 r#"5 Some("Events") won Emit"#,
                 "6 None won Emit",
                 "7 None x Connect(Other)",
                 r#"8 Some("$A") b Connect(Emit("won"))"#,
                 "8 None won Emit",
+            ]
+        );
+    }
+
+    /// Each signal use of `source` as `line receiver -> object`.
+    fn objects(source: &str) -> Vec<String> {
+        let facts = extract("a.gd", source.as_bytes());
+        let uses = facts.signal_uses.iter();
+        uses.map(|used| {
+            let receiver = used.receiver.as_deref().unwrap_or("self");
+            format!("{} {receiver} -> {:?}", used.line, used.object)
+        })
+        .collect()
+    }
+
+    /// A function that connects to signals on receivers of every kind.
+    const RECEIVERS: &str = "func f(param: Hud, untyped, list: Array[Item]):
+\tvar local := Foo.new()
+\tvar cast = untyped as Qux
+\tvar node = $D
+\tvar timer := get_tree().create_timer(1)
+\tmember.a.connect(h)
+\tparam.a.connect(h)
+\tuntyped.a.connect(h)
+\tlocal.a.connect(h)
+\tcast.a.connect(h)
+\tnode.a.connect(h)
+\ttimer.timeout.connect(h)
+\tshortcuts.profile.a.connect(h)
+\tfor item in list:
+\t\titem.a.connect(h)
+\tfor typed: Foo in untyped:
+\t\ttyped.a.connect(h)
+\tlist[0].a.connect(h)
+\t(param as Bar).a.connect(h)
+\tvar lambda = func(): param.a.connect(h)
+\tself.param.a.connect(h)
+\ta.connect(h)
+func g(param):
+\tparam.a.connect(h)
+";
+
+    #[test]
+    fn extract_infers_each_receiver_from_locals_then_members() {
+        let source = RECEIVERS;
+        assert_eq!(
+            objects(source),
+            [
+                r#"6 member -> Some(Object { start: None, members: ["member"] })"#,
+                r#"7 param -> Some(Object { start: Some(Class("Hud")), members: [] })"#,
+                "8 untyped -> None",
+                r#"9 local -> Some(Object { start: Some(Class("Foo")), members: [] })"#,
+                r#"10 cast -> Some(Object { start: Some(Class("Qux")), members: [] })"#,
+                r#"11 node -> Some(Object { start: Some(Lookup { line: 4, text: "$D" }), members: [] })"#,
+                "12 timer -> Some(Object { start: Some(Engine), members: [] })",
+                r#"13 shortcuts.profile -> Some(Object { start: None, members: ["shortcuts", "profile"] })"#,
+                r#"15 item -> Some(Object { start: Some(Class("Item")), members: [] })"#,
+                r#"17 typed -> Some(Object { start: Some(Class("Foo")), members: [] })"#,
+                "18 list[0] -> None",
+                r#"19 (param as Bar) -> Some(Object { start: Some(Class("Bar")), members: [] })"#,
+                r#"20 param -> Some(Object { start: Some(Class("Hud")), members: [] })"#,
+                r#"21 self.param -> Some(Object { start: None, members: ["param"] })"#,
+                "22 self -> Some(Object { start: None, members: [] })",
+                "24 param -> None",
+            ],
+            "an untyped parameter hides the member of the same name"
+        );
+    }
+
+    #[test]
+    fn extract_reads_the_engine_getters_as_engine_objects() {
+        let source = "func f():
+\tget_tree().process_frame.connect(h)
+\tget_tree().root.size_changed.connect(h)
+\tget_tree().create_timer(1.0).timeout.connect(h)
+\tget_viewport().size_changed.connect(h)
+\tawait get_window().focus_entered
+";
+        let engine = "Some(Object { start: Some(Engine), members: [] })";
+        let objects = objects(source);
+        let found: Vec<_> = objects
+            .iter()
+            .map(|o| o.split_once(" -> ").unwrap().1)
+            .collect();
+        assert_eq!(found, [engine; 5], "{objects:?}");
+    }
+
+    #[test]
+    fn extract_records_what_each_typed_member_variable_holds() {
+        let source = "var typed: Foo
+@export var exported: Bar
+@onready var ready_typed: Baz = $A
+@onready var looked = %B
+var made := Foo.new()
+var cast := get_parent() as Qux
+var untyped = 1
+class Inner:
+\tvar inner: Hud
+func f():
+\tvar local: Foo
+";
+        let facts = extract("a.gd", source.as_bytes());
+        let found: Vec<_> = facts
+            .member_types
+            .iter()
+            .map(|member| format!("{:?} {} {:?}", member.class, member.name, member.origin))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                r#"None typed Class("Foo")"#,
+                r#"None exported Class("Bar")"#,
+                r#"None ready_typed Class("Baz")"#,
+                r#"None looked Lookup { line: 4, text: "%B" }"#,
+                r#"None made Class("Foo")"#,
+                r#"None cast Class("Qux")"#,
+                r#"Some("Inner") inner Class("Hud")"#,
             ]
         );
     }

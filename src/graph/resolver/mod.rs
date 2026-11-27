@@ -8,6 +8,8 @@ use crate::model::{
     DeclarationKind, Mechanism, Reference, SceneFacts, ScriptFacts, Target, class_path, is_external,
 };
 
+mod members;
+
 /// The tables a reference resolves through.
 pub(super) struct Resolver<'f> {
     /// Every script's facts, by path.
@@ -203,21 +205,6 @@ impl<'f> Resolver<'f> {
         }
         let path = self.autoloads.get(name)?;
         Some(self.resolve_written_path("", path, Mechanism::Autoload))
-    }
-
-    /// The script on the `extends` chain of the script at `path` that
-    /// declares the signal `name`. `None` for an engine signal, and for a
-    /// chain through a class gdarch can't follow.
-    pub(super) fn signal_declarer(&self, path: &str, name: &str) -> Option<&'f str> {
-        let (&path, _) = self.scripts.get_key_value(path)?;
-        let file = ScriptClass { path, class: None };
-        let chain = iter::successors(Some(file), |&class| self.parent_class(class));
-        // More steps than scripts means the chain loops, which Godot rejects.
-        let mut chain = chain.take(self.scripts.len() + 1);
-        let declarer = chain.find(|class| {
-            self.declared.get(&(class.path, class.class, name)) == Some(&DeclarationKind::Signal)
-        })?;
-        Some(declarer.path)
     }
 
     /// The project class `class` extends, if it is one.

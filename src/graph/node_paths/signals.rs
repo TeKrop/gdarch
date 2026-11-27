@@ -5,10 +5,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::composed::{ComposedTree, compose};
 use super::{is_own_lookup, scenes_by_path};
+use crate::engine;
 use crate::graph::resolver::Resolver;
 use crate::model::{
-    Confidence, DeclarationKind, Dependency, Handler, Mechanism, SceneFacts, ScriptFacts,
-    SignalFlow, SignalUse, SignalUseKind, Unresolved,
+    Confidence, DeclarationKind, Dependency, Handler, Mechanism, Object, Origin, SceneFacts,
+    ScriptFacts, SignalFlow, SignalUse, SignalUseKind, Unresolved,
 };
 
 /// What the signal connections of every script and scene give.
@@ -107,46 +108,125 @@ struct Lookups<'l, 'f> {
 }
 
 impl Lookups<'_, '_> {
-    /// The nodes that `receiver` in `script` at `line` can be: the script's
-    /// own node for `self`, an autoload, or what a node lookup finds.
-    /// `None` when gdarch can't infer it.
-    // shortcut: a typed variable or parameter is not inferred, so connecting
-    // through one counts as unresolved. Read type hints if corpora show many.
+    /// The nodes that `object`, named in `script`, can be: the script's own
+    /// node, an autoload, an engine object, what a node lookup finds, or a
+    /// script of the type a variable declares. `None` when gdarch can't
+    /// infer it.
     fn targets(
         &self,
         script: &ScriptFacts,
-        line: usize,
-        receiver: Option<&str>,
+        object: Option<&Object>,
     ) -> Option<BTreeSet<FoundNode>> {
-        let Some(receiver) = receiver else {
-            return Some(BTreeSet::from([unmoved(script.path.clone())]));
+        let object = object?;
+        let (start, members) = match (&object.start, object.members.split_first()) {
+            (Some(origin), _) => (
+                self.origin_targets(&script.path, origin)?,
+                object.members.as_slice(),
+            ),
+            (None, None) => (BTreeSet::from([unmoved(script.path.clone())]), &[][..]),
+            (None, Some((first, rest))) => (self.own_member(script, first)?, rest),
         };
-        if let Some(file) = self.resolver.autoload(receiver) {
-            return Some(BTreeSet::from([unmoved(file)]));
-        }
-        self.found
-            .get(&(script.path.as_str(), line, receiver))
-            .cloned()
+        self.members_of(members, start)
     }
 
-    /// The scripts the handler `handler` of a connection in `script` at
-    /// `line` runs in. A method on an object gdarch can't infer gives none.
-    fn handler_scripts(&self, script: &ScriptFacts, line: usize, handler: &Handler) -> Vec<String> {
+    /// The nodes reading each of `members` in turn on `targets` gives.
+    /// `None` when any step can't be inferred.
+    fn members_of(
+        &self,
+        members: &[String],
+        mut targets: BTreeSet<FoundNode>,
+    ) -> Option<BTreeSet<FoundNode>> {
+        for member in members {
+            let steps = targets
+                .iter()
+                .map(|target| self.member_targets(target, member));
+            targets = steps
+                .collect::<Option<Vec<_>>>()?
+                .into_iter()
+                .flatten()
+                .collect();
+        }
+        Some(targets)
+    }
+
+    /// The nodes the member `name` of `script`'s own object can be. A name
+    /// that no script on its `extends` chain declares is an autoload or an
+    /// engine singleton.
+    fn own_member(&self, script: &ScriptFacts, name: &str) -> Option<BTreeSet<FoundNode>> {
+        let Some((declarer, origin)) = self.resolver.member(&script.path, name) else {
+            return self.global(name);
+        };
+        let targets = self.origin_targets(declarer, origin?)?;
+        // A lookup of a parent class runs from the node too, but `found`
+        // keys it by the parent's script, whose own node may sit elsewhere.
+        Some(if declarer == script.path {
+            targets
+        } else {
+            unbelow(targets)
+        })
+    }
+
+    /// The autoload or engine singleton `name`.
+    fn global(&self, name: &str) -> Option<BTreeSet<FoundNode>> {
+        if let Some(file) = self.resolver.autoload(name) {
+            return Some(BTreeSet::from([unmoved(file)]));
+        }
+        engine::is_singleton(name).then(engine_object)
+    }
+
+    /// The nodes the member `name` read on `target` can be. A member of an
+    /// engine object has a type gdarch doesn't know.
+    fn member_targets(&self, target: &FoundNode, name: &str) -> Option<BTreeSet<FoundNode>> {
+        let (declarer, origin) = self.resolver.member(target.script.as_deref()?, name)?;
+        self.origin_targets(declarer, origin?).map(unbelow)
+    }
+
+    /// The nodes that `origin`, declared in the script `path`, can be.
+    fn origin_targets(&self, path: &str, origin: &Origin) -> Option<BTreeSet<FoundNode>> {
+        match origin {
+            Origin::Class(name) => Some(BTreeSet::from([FoundNode {
+                script: self.resolver.class_script(name).map(str::to_string),
+                below: false,
+            }])),
+            Origin::Engine => Some(engine_object()),
+            Origin::Lookup { line, text } => self.found.get(&(path, *line, text.as_str())).cloned(),
+        }
+    }
+
+    /// The scripts the handler `handler` of a connection in `script` runs
+    /// in. A method on an object gdarch can't infer gives none.
+    fn handler_scripts(&self, script: &ScriptFacts, handler: &Handler) -> Vec<String> {
         let Handler::Method {
-            receiver: Some(receiver),
+            receiver: Some(_),
+            object,
             ..
         } = handler
         else {
             return vec![script.path.clone()];
         };
-        let targets = self
-            .targets(script, line, Some(receiver))
-            .unwrap_or_default();
+        let targets = self.targets(script, object.as_ref()).unwrap_or_default();
         targets
             .into_iter()
             .filter_map(|target| target.script)
             .collect()
     }
+}
+
+/// An engine object, which no project script runs on.
+fn engine_object() -> BTreeSet<FoundNode> {
+    BTreeSet::from([FoundNode {
+        script: None,
+        below: false,
+    }])
+}
+
+/// `targets`, none of them a child's of the connecting node.
+fn unbelow(targets: BTreeSet<FoundNode>) -> BTreeSet<FoundNode> {
+    let unmoved = targets.into_iter().map(|target| FoundNode {
+        below: false,
+        ..target
+    });
+    unmoved.collect()
 }
 
 /// A node with the project script `script` that is no child's.
@@ -165,8 +245,7 @@ fn code_connection(
     lookups: &Lookups<'_, '_>,
     signals: &mut Signals,
 ) {
-    let receiver = used.receiver.as_deref();
-    let Some(targets) = lookups.targets(script, used.line, receiver) else {
+    let Some(targets) = lookups.targets(script, used.object.as_ref()) else {
         signals.unresolved.push(Unresolved {
             from: script.path.clone(),
             line: used.line,
@@ -175,7 +254,7 @@ fn code_connection(
         });
         return;
     };
-    let handlers = lookups.handler_scripts(script, used.line, handler);
+    let handlers = lookups.handler_scripts(script, handler);
     let handlers: Vec<&str> = handlers.iter().map(String::as_str).collect();
     for target in targets {
         let declarer = target.script.as_deref();
@@ -199,6 +278,7 @@ fn re_emitted(script: &ScriptFacts, handler: &Handler) -> Option<String> {
         Handler::Method {
             receiver: None,
             name,
+            ..
         } => relay_signal(script, name),
         Handler::Method { .. } | Handler::Other => None,
     }
@@ -439,5 +519,107 @@ mod tests {
             ["hud.gd hit -> level.gd at level.gd:8 Some(\"hit\")"],
             "`tree_exited` is the engine's, with no project declarer"
         );
+    }
+
+    #[test]
+    fn build_resolves_a_receiver_typed_with_a_project_class() {
+        let mut level = ready(&["var hud: Hud = get_parent()", "hud.hit.connect(_on_hit)"]);
+        level.push_str("func _on_hit():\n\tpass\n");
+        let hud = "class_name Hud\nextends Node2D\nsignal hit\n";
+        let project = composed_project(&[("hud.gd", hud), ("level.gd", &level)]);
+        assert_eq!(
+            connects(&project),
+            [("level.gd", 6, "hud.gd", Confidence::Inferred)]
+        );
+        assert_eq!(
+            flows(&project),
+            ["hud.gd hit -> level.gd at level.gd:6 None"]
+        );
+        assert!(project.unresolved.is_empty(), "{:?}", project.unresolved);
+    }
+
+    /// `Hud` has a `Shortcuts` member, whose `picker` member, a `Picker`,
+    /// the script `Shortcuts` extends declares.
+    const CHAIN: [(&str, &str); 4] = [
+        ("base.gd", "extends Node\nvar picker: Picker\n"),
+        (
+            "hud.gd",
+            "class_name Hud\nextends Node2D\nvar shortcuts: Shortcuts\n",
+        ),
+        (
+            "picker.gd",
+            "class_name Picker\nextends Node\nsignal picked\n",
+        ),
+        (
+            "shortcuts.gd",
+            "class_name Shortcuts\nextends \"res://base.gd\"\n",
+        ),
+    ];
+
+    #[test]
+    fn build_reads_a_member_chain_up_each_extends_chain_and_engine_types() {
+        let mut level = ready(&[
+            "var hud: Hud = get_parent()",
+            "hud.shortcuts.picker.picked.connect(_on_hit)",
+            "var button: Button = get_parent()",
+            "button.pressed.connect(_on_hit)",
+            "get_tree().process_frame.connect(_on_hit)",
+            "hud.shortcuts.missing.picked.connect(_on_hit)",
+            "button.icon.changed.connect(_on_hit)",
+        ]);
+        level.push_str("func _on_hit():\n\tpass\n");
+        let mut files = CHAIN.to_vec();
+        files.push(("level.gd", &level));
+        let project = composed_project(&files);
+        assert_eq!(
+            connects(&project),
+            [("level.gd", 6, "picker.gd", Confidence::Inferred)],
+            "a `Button` and `get_tree()` are the engine's"
+        );
+        assert_eq!(
+            flows(&project),
+            ["picker.gd picked -> level.gd at level.gd:6 None"]
+        );
+        let unresolved: Vec<_> = project.unresolved.iter().map(|u| u.line).collect();
+        assert_eq!(
+            unresolved,
+            [10, 11],
+            "an undeclared member, and a member of an engine object"
+        );
+    }
+
+    #[test]
+    fn build_resolves_an_untyped_variable_through_its_node_lookup() {
+        let level = "extends Node2D
+signal lost
+@onready var player = $Player
+func _ready():
+\tplayer.died.connect(lost.emit)
+\tvar hud = %Hud
+\thud.hit.connect(_on_hit)
+func _on_hit():
+\tpass
+";
+        let project = composed_project(&[
+            ("hud.gd", "extends Node2D\nsignal hit\n"),
+            ("level.gd", level),
+            ("player.gd", "extends Node2D\nsignal died\n"),
+        ]);
+        assert_eq!(
+            connects(&project),
+            [
+                ("level.gd", 5, "player.gd", Confidence::Inferred),
+                ("level.gd", 7, "hud.gd", Confidence::Inferred),
+            ]
+        );
+        assert_eq!(
+            flows(&project),
+            [
+                "hud.gd hit -> level.gd at level.gd:7 None",
+                "player.gd died -> level.gd at level.gd:5 Some(\"lost\")",
+            ],
+            "the member's lookup finds a child, whose signal the handler re-emits"
+        );
+        assert!(project.unresolved.is_empty(), "{:?}", project.unresolved);
     }
 }

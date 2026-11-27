@@ -232,6 +232,21 @@ expression: facts
       }
     }
   ],
+  "member_types": [
+    {
+      "name": "_health",
+      "origin": {
+        "class": "Health"
+      }
+    },
+    {
+      "class": "Inner",
+      "name": "item",
+      "origin": {
+        "class": "Item"
+      }
+    }
+  ],
   "resource_paths": [
     {
       "path": "res://weapons/bullet.gd",

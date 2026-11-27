@@ -496,7 +496,7 @@ A reference is **unresolved** when:
 - a path names a file that isn't on disk, or a `uid://` that no file has,
 - an `ExtResource` id has no entry,
 - or a `connect()` call's signal sits on an object whose type gdarch can't
-  infer. gdarch infers `self`, an autoload and a node lookup that finds a node.
+  infer. See [Signal receivers](#signal-receivers) for the objects it infers.
 
 These aren't counted:
 
@@ -508,6 +508,35 @@ A path into a `.gdignore` or dot folder counts, since Godot doesn't import
 those files. So does a path into the script templates folder, which gdarch
 never reads. A reference from your own code into `addons/` counts too. The text
 formats print the count, and `json` lists each one in `unresolved`.
+
+### Signal receivers
+
+gdarch reads the type of the object a signal belongs to from the script:
+
+- `self`, written or implied, and a bare member name, which it looks up on
+  the script's `extends` chain;
+- an autoload, and an engine singleton such as `Input`;
+- a node lookup, `$Path`, `%Name` or `get_node()`, that finds a node in a
+  scene;
+- a variable or parameter by its type hint: `var hud: Hud`,
+  `var hud := Hud.new()`, `var hud := node as Hud`, `func f(hud: Hud)`, and
+  `@export` and `@onready` variables;
+- an untyped variable whose value is one of the above, as in
+  `var hud = %Hud` or `var project := Global.current_project`;
+- a loop variable over an `Array[Hud]`, or one typed `for hud: Hud in ...`;
+- `get_tree()`, `get_viewport()` and `get_window()`, and anything read on
+  them, such as `get_tree().root` or `get_tree().create_timer(1.0)`.
+
+A function's locals and parameters hide the class members of the same name.
+A chain such as `hud.shortcuts.picker` resolves one member at a time, through
+the declared type of each member in its class's script. A type that names a
+project `class_name` gives that script. Any other type is the engine's: the
+connection resolves and makes no dependency, since no project file declares
+the signal.
+
+gdarch doesn't infer an untyped parameter, an index such as `items[0]`, the
+result of any other call, or a member of an engine object, such as
+`button.icon`.
 
 ### Signal flow
 

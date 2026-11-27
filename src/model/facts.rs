@@ -1,7 +1,7 @@
 //! The facts discovery and the parsers read from each file, unresolved.
 use serde::Serialize;
 
-use super::{Relay, SignalByName, SignalUse};
+use super::{MemberType, Relay, SignalByName, SignalUse};
 
 /// A project file as discovery read it.
 #[derive(Debug)]
@@ -65,6 +65,9 @@ pub(crate) struct ScriptFacts {
     /// Every signal connection and emit, by property or by name.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) signal_uses: Vec<SignalUse>,
+    /// The class member variables whose declaration says what they hold.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) member_types: Vec<MemberType>,
     /// The functions whose whole body is one emit of a signal of the script.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) relays: Vec<Relay>,
