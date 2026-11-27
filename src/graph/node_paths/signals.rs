@@ -9,7 +9,7 @@ use crate::engine;
 use crate::graph::resolver::Resolver;
 use crate::model::{
     Confidence, DeclarationKind, Dependency, Handler, Mechanism, Object, Origin, SceneFacts,
-    ScriptFacts, SignalFlow, SignalUse, SignalUseKind, Unresolved,
+    ScriptFacts, SignalFlow, SignalUse, SignalUseKind, Start, Unresolved,
 };
 
 /// What the signal connections of every script and scene give.
@@ -75,8 +75,10 @@ pub(in crate::graph) fn signals(
 /// Adds to `found` what each own lookup of the scripts running in `tree` finds.
 fn scene_lookups<'f>(tree: &ComposedTree, resolver: &Resolver<'f>, found: &mut Found<'f>) {
     let running = tree.nodes.iter().enumerate().filter(|(_, node)| node.runs);
-    let scripts = running
-        .filter_map(|(at, node)| Some((at, *resolver.scripts.get(node.script.as_deref()?)?)));
+    // A parent script's lookups run on the node too.
+    let scripts = running.filter_map(|(at, node)| Some((at, node.script.as_deref()?)));
+    let scripts =
+        scripts.flat_map(|(at, path)| resolver.lineage(path).map(move |facts| (at, facts)));
     let lookups = scripts.flat_map(|(at, facts)| {
         let own = facts.node_accesses.iter().filter(|a| is_own_lookup(a));
         own.map(move |access| (at, facts, access))
@@ -117,16 +119,28 @@ impl Lookups<'_, '_> {
         script: &ScriptFacts,
         object: Option<&Object>,
     ) -> Option<BTreeSet<FoundNode>> {
-        let object = object?;
-        let (start, members) = match (&object.start, object.members.split_first()) {
-            (Some(origin), _) => (
-                self.origin_targets(&script.path, origin)?,
-                object.members.as_slice(),
-            ),
-            (None, None) => (BTreeSet::from([unmoved(script.path.clone())]), &[][..]),
-            (None, Some((first, rest))) => (self.own_member(script, first)?, rest),
-        };
+        let (start, members) = self.start(script, object?)?;
         self.members_of(members, start)
+    }
+
+    /// The nodes `object` starts at, and the members read on them after.
+    fn start<'o>(
+        &self,
+        script: &ScriptFacts,
+        object: &'o Object,
+    ) -> Option<(BTreeSet<FoundNode>, &'o [String])> {
+        match (&object.start, object.members.split_first()) {
+            (Start::Held(origin), _) => {
+                let start = self.origin_targets(&script.path, origin)?;
+                Some((start, &object.members))
+            }
+            (Start::Own { .. }, None) => {
+                Some((BTreeSet::from([unmoved(script.path.clone())]), &[]))
+            }
+            (Start::Own { class }, Some((first, rest))) => {
+                Some((self.own_member(script, class.as_deref(), first)?, rest))
+            }
+        }
     }
 
     /// The nodes reading each of `members` in turn on `targets` gives.
@@ -149,21 +163,20 @@ impl Lookups<'_, '_> {
         Some(targets)
     }
 
-    /// The nodes the member `name` of `script`'s own object can be. A name
-    /// that no script on its `extends` chain declares is an autoload or an
-    /// engine singleton.
-    fn own_member(&self, script: &ScriptFacts, name: &str) -> Option<BTreeSet<FoundNode>> {
-        let Some((declarer, origin)) = self.resolver.member(&script.path, name) else {
+    /// The nodes the member `name` of the object of `class` in `script` can
+    /// be. A name that no class on its `extends` chain declares is an
+    /// autoload or an engine singleton.
+    fn own_member(
+        &self,
+        script: &ScriptFacts,
+        class: Option<&str>,
+        name: &str,
+    ) -> Option<BTreeSet<FoundNode>> {
+        let Some(member) = self.resolver.member(&script.path, class, name) else {
             return self.global(name);
         };
-        let targets = self.origin_targets(declarer, origin?)?;
-        // A lookup of a parent class runs from the node too, but `found`
-        // keys it by the parent's script, whose own node may sit elsewhere.
-        Some(if declarer == script.path {
-            targets
-        } else {
-            unbelow(targets)
-        })
+        // A parent script's lookup runs on this node too, which `found` keeps.
+        self.origin_targets(member.declarer, member.origin?)
     }
 
     /// The autoload or engine singleton `name`.
@@ -177,8 +190,11 @@ impl Lookups<'_, '_> {
     /// The nodes the member `name` read on `target` can be. A member of an
     /// engine object has a type gdarch doesn't know.
     fn member_targets(&self, target: &FoundNode, name: &str) -> Option<BTreeSet<FoundNode>> {
-        let (declarer, origin) = self.resolver.member(target.script.as_deref()?, name)?;
-        self.origin_targets(declarer, origin?).map(unbelow)
+        let member = self
+            .resolver
+            .member(target.script.as_deref()?, None, name)?;
+        self.origin_targets(member.declarer, member.origin?)
+            .map(not_below)
     }
 
     /// The nodes that `origin`, declared in the script `path`, can be.
@@ -221,7 +237,7 @@ fn engine_object() -> BTreeSet<FoundNode> {
 }
 
 /// `targets`, none of them a child's of the connecting node.
-fn unbelow(targets: BTreeSet<FoundNode>) -> BTreeSet<FoundNode> {
+fn not_below(targets: BTreeSet<FoundNode>) -> BTreeSet<FoundNode> {
     let unmoved = targets.into_iter().map(|target| FoundNode {
         below: false,
         ..target
@@ -619,6 +635,40 @@ func _on_hit():
                 "player.gd died -> level.gd at level.gd:5 Some(\"lost\")",
             ],
             "the member's lookup finds a child, whose signal the handler re-emits"
+        );
+        assert!(project.unresolved.is_empty(), "{:?}", project.unresolved);
+    }
+
+    #[test]
+    fn build_reads_an_inherited_member_and_an_inner_class_member() {
+        let base = "extends Node2D\nvar hud: Hud\n@onready var player = $Player\n";
+        let level = "extends \"res://base_level.gd\"
+signal lost
+func _ready():
+\thud.hit.connect(_on_hit)
+\tplayer.died.connect(lost.emit)
+func _on_hit():
+\tpass
+class Watcher:
+\tvar hud: Hud
+\tfunc watch():
+\t\thud.hit.connect(watch)
+";
+        let project = composed_project(&[
+            ("base_level.gd", base),
+            ("hud.gd", "class_name Hud\nextends Node2D\nsignal hit\n"),
+            ("level.gd", level),
+            ("player.gd", "extends Node2D\nsignal died\n"),
+        ]);
+        let lines: Vec<_> = connects(&project)
+            .into_iter()
+            .map(|(_, line, to, _)| (line, to))
+            .collect();
+        assert_eq!(lines, [(4, "hud.gd"), (5, "player.gd"), (11, "hud.gd")]);
+        assert_eq!(
+            flows(&project)[2],
+            "player.gd died -> level.gd at level.gd:5 Some(\"lost\")",
+            "the parent's lookup runs on the level's node, so Player is its child"
         );
         assert!(project.unresolved.is_empty(), "{:?}", project.unresolved);
     }

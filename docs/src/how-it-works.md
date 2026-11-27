@@ -514,7 +514,8 @@ formats print the count, and `json` lists each one in `unresolved`.
 gdarch reads the type of the object a signal belongs to from the script:
 
 - `self`, written or implied, and a bare member name, which it looks up on
-  the script's `extends` chain;
+  the `extends` chain of the class the code sits in, the file or an inner
+  class;
 - an autoload, and an engine singleton such as `Input`;
 - a node lookup, `$Path`, `%Name` or `get_node()`, that finds a node in a
   scene;

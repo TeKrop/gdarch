@@ -21,7 +21,7 @@ pub(crate) use facts::{
 pub(crate) use node_path::{node_path, walk, without_property};
 pub(crate) use signals::{
     Handler, MemberType, Object, Origin, Relay, SignalByName, SignalMethod, SignalUse,
-    SignalUseKind,
+    SignalUseKind, Start,
 };
 pub use violation::Summary;
 pub(crate) use violation::{Level, MemberKind, Related, Violation, is_inside};

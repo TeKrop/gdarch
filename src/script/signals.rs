@@ -16,7 +16,7 @@ pub(super) fn signal_use(tree: &SyntaxTree, node: &SyntaxNode) -> Option<SignalU
     }
     let call = ast::CallExpr::cast(node.clone())?;
     let (parsed, method) = parsed_use(tree, &call)?;
-    let (receiver, object) = on(tree, parsed.base.as_ref());
+    let (receiver, object) = receiver_parts(tree, parsed.base.as_ref());
     Some(SignalUse {
         kind: parsed.kind,
         receiver,
@@ -31,7 +31,7 @@ pub(super) fn signal_use(tree: &SyntaxTree, node: &SyntaxNode) -> Option<SignalU
 /// coroutine call reads no signal.
 fn awaited_signal(tree: &SyntaxTree, awaited: &ast::AwaitExpr) -> Option<SignalUse> {
     let (base, signal) = signal_of(&awaited.operand()?)?;
-    let (receiver, object) = on(tree, base.as_ref());
+    let (receiver, object) = receiver_parts(tree, base.as_ref());
     Some(SignalUse {
         kind: SignalUseKind::Connect(Handler::Other),
         receiver,
@@ -135,7 +135,7 @@ fn receiver(expr: &ast::Expr) -> Option<String> {
 
 /// The object `base` names, an implied `self` when `None`: as written,
 /// whitespace collapsed and `None` for `self`, and what it is.
-fn on(tree: &SyntaxTree, base: Option<&ast::Expr>) -> (Option<String>, Option<Object>) {
+fn receiver_parts(tree: &SyntaxTree, base: Option<&ast::Expr>) -> (Option<String>, Option<Object>) {
     base.map_or((None, Some(Object::default())), |base| {
         (receiver(base), object(tree, base))
     })

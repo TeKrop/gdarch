@@ -689,9 +689,9 @@ mod tests {
         assert_eq!(
             found,
             [
-                r#"2 Some("$Player") died Connect(Method { receiver: None, object: Some(Object { start: None, members: [] }), name: "_on_died" })"#,
+                r#"2 Some("$Player") died Connect(Method { receiver: None, object: Some(Object { start: Own { class: None }, members: [] }), name: "_on_died" })"#,
                 r#"3 None died Connect(Emit("hit"))"#,
-                r#"4 Some("b") pressed Connect(Method { receiver: Some("hud"), object: Some(Object { start: None, members: ["hud"] }), name: "refresh" })"#,
+                r#"4 Some("b") pressed Connect(Method { receiver: Some("hud"), object: Some(Object { start: Own { class: None }, members: ["hud"] }), name: "refresh" })"#,
                 r#"5 Some("Events") won Emit"#,
                 "6 None won Emit",
                 "7 None x Connect(Other)",
@@ -745,24 +745,37 @@ func g(param):
         assert_eq!(
             objects(source),
             [
-                r#"6 member -> Some(Object { start: None, members: ["member"] })"#,
-                r#"7 param -> Some(Object { start: Some(Class("Hud")), members: [] })"#,
+                r#"6 member -> Some(Object { start: Own { class: None }, members: ["member"] })"#,
+                r#"7 param -> Some(Object { start: Held(Class("Hud")), members: [] })"#,
                 "8 untyped -> None",
-                r#"9 local -> Some(Object { start: Some(Class("Foo")), members: [] })"#,
-                r#"10 cast -> Some(Object { start: Some(Class("Qux")), members: [] })"#,
-                r#"11 node -> Some(Object { start: Some(Lookup { line: 4, text: "$D" }), members: [] })"#,
-                "12 timer -> Some(Object { start: Some(Engine), members: [] })",
-                r#"13 shortcuts.profile -> Some(Object { start: None, members: ["shortcuts", "profile"] })"#,
-                r#"15 item -> Some(Object { start: Some(Class("Item")), members: [] })"#,
-                r#"17 typed -> Some(Object { start: Some(Class("Foo")), members: [] })"#,
+                r#"9 local -> Some(Object { start: Held(Class("Foo")), members: [] })"#,
+                r#"10 cast -> Some(Object { start: Held(Class("Qux")), members: [] })"#,
+                r#"11 node -> Some(Object { start: Held(Lookup { line: 4, text: "$D" }), members: [] })"#,
+                "12 timer -> Some(Object { start: Held(Engine), members: [] })",
+                r#"13 shortcuts.profile -> Some(Object { start: Own { class: None }, members: ["shortcuts", "profile"] })"#,
+                r#"15 item -> Some(Object { start: Held(Class("Item")), members: [] })"#,
+                r#"17 typed -> Some(Object { start: Held(Class("Foo")), members: [] })"#,
                 "18 list[0] -> None",
-                r#"19 (param as Bar) -> Some(Object { start: Some(Class("Bar")), members: [] })"#,
-                r#"20 param -> Some(Object { start: Some(Class("Hud")), members: [] })"#,
-                r#"21 self.param -> Some(Object { start: None, members: ["param"] })"#,
-                "22 self -> Some(Object { start: None, members: [] })",
+                r#"19 (param as Bar) -> Some(Object { start: Held(Class("Bar")), members: [] })"#,
+                r#"20 param -> Some(Object { start: Held(Class("Hud")), members: [] })"#,
+                r#"21 self.param -> Some(Object { start: Own { class: None }, members: ["param"] })"#,
+                "22 self -> Some(Object { start: Own { class: None }, members: [] })",
                 "24 param -> None",
             ],
             "an untyped parameter hides the member of the same name"
+        );
+    }
+
+    #[test]
+    fn extract_reads_a_bare_name_in_an_inner_class_on_that_class() {
+        let source =
+            "class Inner:\n\tfunc f():\n\t\tEvents.won.connect(h)\n\t\tself.hud.hit.connect(h)\n";
+        assert_eq!(
+            objects(source),
+            [
+                r#"3 Events -> Some(Object { start: Own { class: Some("Inner") }, members: ["Events"] })"#,
+                r#"4 self.hud -> Some(Object { start: Own { class: Some("Inner") }, members: ["hud"] })"#,
+            ]
         );
     }
 
@@ -775,7 +788,7 @@ func g(param):
 \tget_viewport().size_changed.connect(h)
 \tawait get_window().focus_entered
 ";
-        let engine = "Some(Object { start: Some(Engine), members: [] })";
+        let engine = "Some(Object { start: Held(Engine), members: [] })";
         let objects = objects(source);
         let found: Vec<_> = objects
             .iter()

@@ -3,10 +3,10 @@
 use gdsyntax::ast::{self, AstNode};
 use gdsyntax::kind::SyntaxKind;
 use gdsyntax::rowan::TextSize;
-use gdsyntax::{SyntaxNode, SyntaxTree};
+use gdsyntax::{SyntaxNode, SyntaxToken, SyntaxTree};
 
 use super::node_access::node_access;
-use crate::model::{MemberType, Object, Origin};
+use crate::model::{MemberType, Object, Origin, Start};
 
 /// The functions that return an engine object. Every member read on that
 /// object counts as the engine's too.
@@ -15,11 +15,11 @@ const ENGINE_GETTERS: [&str; 3] = ["get_tree", "get_viewport", "get_window"];
 /// What `expr` is as a receiver. `None` when the script can't tell.
 pub(super) fn object(tree: &SyntaxTree, expr: &ast::Expr) -> Option<Object> {
     match expr {
-        ast::Expr::SelfExpr(_) => Some(Object::default()),
+        ast::Expr::SelfExpr(_) => Some(own(expr.syntax(), Vec::new())),
         ast::Expr::Paren(paren) => object(tree, &paren.inner()?),
-        ast::Expr::Name(name) => named(tree, name),
-        ast::Expr::Attribute(attribute) => member(tree, attribute),
-        _ => Some(started(origin(tree, expr)?)),
+        ast::Expr::Name(name) => bare_name(tree, name),
+        ast::Expr::Attribute(attribute) => read_member(tree, attribute),
+        _ => Some(held(origin(tree, expr)?)),
     }
 }
 
@@ -28,61 +28,69 @@ pub(super) fn object(tree: &SyntaxTree, expr: &ast::Expr) -> Option<Object> {
 pub(super) fn member_type(tree: &SyntaxTree, node: &SyntaxNode) -> Option<MemberType> {
     let var = ast::Var::cast(node.clone())?;
     node.parent().filter(is_class_body)?;
+    Some(MemberType {
+        class: class_of(node),
+        name: var.name()?.text().to_string(),
+        origin: declared(tree, node)?,
+    })
+}
+
+/// An object that starts at what a variable or value holds, with no member
+/// read on it yet.
+const fn held(origin: Origin) -> Object {
+    Object {
+        start: Start::Held(origin),
+        members: Vec::new(),
+    }
+}
+
+/// The object of the class that `at` sits in, with `members` read on it.
+fn own(at: &SyntaxNode, members: Vec<String>) -> Object {
+    Object {
+        start: Start::Own {
+            class: class_of(at),
+        },
+        members,
+    }
+}
+
+/// The inner class that `node` sits in, as `Outer.Inner`, or `None` for the
+/// file.
+fn class_of(node: &SyntaxNode) -> Option<String> {
     let mut classes: Vec<String> = node
         .ancestors()
         .filter_map(ast::Class::cast)
         .filter_map(|class| Some(class.name()?.text().to_string()))
         .collect();
     classes.reverse();
-    Some(MemberType {
-        class: (!classes.is_empty()).then(|| classes.join(".")),
-        name: var.name()?.text().to_string(),
-        origin: declared(tree, node)?,
-    })
-}
-
-/// An object that starts at `origin`, with no member read on it yet.
-const fn started(origin: Origin) -> Object {
-    Object {
-        start: Some(origin),
-        members: Vec::new(),
-    }
+    (!classes.is_empty()).then(|| classes.join("."))
 }
 
 /// `attribute` as one more member read on its base's object. A member of an
 /// engine getter's object stays the engine's.
-fn member(tree: &SyntaxTree, attribute: &ast::AttributeExpr) -> Option<Object> {
+fn read_member(tree: &SyntaxTree, attribute: &ast::AttributeExpr) -> Option<Object> {
     let mut object = object(tree, &attribute.base()?)?;
-    if object.start != Some(Origin::Engine) {
+    if object.start != Start::Held(Origin::Engine) {
         object.members.push(attribute.name()?.text().to_string());
     }
     Some(object)
 }
 
 /// The bare name `name`: what the local or parameter that declares it
-/// holds, else a member of the script's own object. Inside an inner class,
-/// that member could be the inner class's or the file's, so gdarch infers
-/// nothing.
-fn named(tree: &SyntaxTree, name: &ast::NameRef) -> Option<Object> {
+/// holds, else a member of the object of the class it sits in.
+fn bare_name(tree: &SyntaxTree, name: &ast::NameRef) -> Option<Object> {
     let text = name.name()?.text().to_string();
-    if let Some(declaration) = local(name.syntax(), &text) {
-        return local_object(tree, &declaration);
+    match local(name.syntax(), &text) {
+        Some(declaration) => local_object(tree, &declaration),
+        None => Some(own(name.syntax(), vec![text])),
     }
-    let in_class = name
-        .syntax()
-        .ancestors()
-        .any(|n| n.kind() == SyntaxKind::CLASS);
-    (!in_class).then(|| Object {
-        start: None,
-        members: vec![text],
-    })
 }
 
 /// What the local or parameter `declaration` holds. An untyped local
 /// holds what its value names, as in `var project := Global.project`.
 fn local_object(tree: &SyntaxTree, declaration: &SyntaxNode) -> Option<Object> {
     if let Some(origin) = declared(tree, declaration) {
-        return Some(started(origin));
+        return Some(held(origin));
     }
     let var = ast::Var::cast(declaration.clone())?;
     var.declared_type().is_none().then_some(())?;
@@ -104,24 +112,30 @@ fn origin(tree: &SyntaxTree, expr: &ast::Expr) -> Option<Origin> {
 /// What the call `call` returns: an engine getter's object, a new object of
 /// a class, or a node lookup's node.
 fn call_origin(tree: &SyntaxTree, call: &ast::CallExpr) -> Option<Origin> {
-    let base = match call.callee()? {
+    match call.callee()? {
         ast::Expr::Name(name) if ENGINE_GETTERS.contains(&name.name()?.text()) => {
-            return Some(Origin::Engine);
+            Some(Origin::Engine)
         }
-        ast::Expr::Attribute(attribute) => attribute,
-        _ => return lookup(tree, call.syntax()),
-    };
-    let (Some(on), Some(method)) = (base.base(), base.name()) else {
-        return None;
-    };
+        ast::Expr::Attribute(method) => method_origin(tree, call, &method),
+        _ => lookup(tree, call.syntax()),
+    }
+}
+
+/// What the method call `call`, whose callee is `method`, returns.
+fn method_origin(
+    tree: &SyntaxTree,
+    call: &ast::CallExpr,
+    method: &ast::AttributeExpr,
+) -> Option<Origin> {
+    let (on, name) = (method.base()?, method.name()?);
     if let ast::Expr::Name(class) = &on
-        && method.text() == "new"
+        && name.text() == "new"
     {
         return Some(Origin::Class(class.name()?.text().to_string()));
     }
     // `get_tree()` returns the engine's tree whatever node it is called on.
-    let on_engine = object(tree, &on).is_some_and(|object| object.start == Some(Origin::Engine));
-    if on_engine || ENGINE_GETTERS.contains(&method.text()) {
+    let on_engine = object(tree, &on).is_some_and(|o| o.start == Start::Held(Origin::Engine));
+    if on_engine || ENGINE_GETTERS.contains(&name.text()) {
         return Some(Origin::Engine);
     }
     lookup(tree, call.syntax())
@@ -160,11 +174,10 @@ fn declared(tree: &SyntaxTree, declaration: &SyntaxNode) -> Option<Origin> {
 
 /// The type a parameter, variable or loop variable declares, if any.
 fn declared_type(declaration: &SyntaxNode) -> Option<ast::Type> {
-    let node = declaration.clone();
-    ast::Var::cast(node.clone())
+    ast::Var::cast(declaration.clone())
         .and_then(|var| var.declared_type())
-        .or_else(|| ast::Param::cast(node.clone())?.declared_type())
-        .or_else(|| ast::ForStmt::cast(node)?.declared_type())
+        .or_else(|| ast::Param::cast(declaration.clone())?.declared_type())
+        .or_else(|| ast::ForStmt::cast(declaration.clone())?.declared_type())
 }
 
 /// `Foo` when `each` loops over a variable that declares `Array[Foo]`.
@@ -199,25 +212,28 @@ fn local(at: &SyntaxNode, name: &str) -> Option<SyntaxNode> {
     None
 }
 
-/// Whether `node` declares `name` for code at `position`: a parameter or
-/// variable that ends before it, or a loop variable whose body holds it.
-/// Each declaration's value sits before `position`, so reading it never
-/// comes back to the same use.
+/// Whether `node` declares `name` for code at `position`.
 fn declares(node: &SyntaxNode, name: &str, position: TextSize) -> bool {
-    let ends_before = node.text_range().end() <= position;
-    let token = if let Some(each) = ast::ForStmt::cast(node.clone()) {
-        let in_body = each
-            .body()
-            .is_some_and(|body| body.syntax().text_range().contains(position));
-        each.variable().filter(|_| in_body)
-    } else if let Some(var) = ast::Var::cast(node.clone()) {
-        var.name().filter(|_| ends_before)
-    } else {
-        ast::Param::cast(node.clone())
-            .and_then(|param| param.name())
-            .filter(|_| ends_before)
-    };
-    token.is_some_and(|token| token.text() == name)
+    declared_name(node, position).is_some_and(|token| token.text() == name)
+}
+
+/// The name `node` declares for code at `position`: a parameter or variable
+/// that ends before it, or a loop variable whose body holds it. Each
+/// declaration's value sits before `position`, so reading it never comes
+/// back to the same use.
+fn declared_name(node: &SyntaxNode, position: TextSize) -> Option<SyntaxToken> {
+    if let Some(each) = ast::ForStmt::cast(node.clone()) {
+        let body = each.body()?;
+        return each
+            .variable()
+            .filter(|_| body.syntax().text_range().contains(position));
+    }
+    if node.text_range().end() > position {
+        return None;
+    }
+    ast::Var::cast(node.clone())
+        .and_then(|var| var.name())
+        .or_else(|| ast::Param::cast(node.clone())?.name())
 }
 
 /// The member variable `name` of the class whose body holds `at`.

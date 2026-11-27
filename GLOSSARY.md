@@ -69,6 +69,9 @@ _Avoid_: cycle, cluster, strongly connected component
 **Signal flow**
 The link from the project file that declares a signal to the project file that handles it. It is not a dependency.
 
+**Receiver**
+The object a signal belongs to in a connection or emit: `$Player` in `$Player.died.connect(h)`, or `self` when none is written. gdarch infers what it is from the script, a type hint, a value, a node lookup or an engine getter, then each member read on it. A connection whose receiver gdarch can't infer is unresolved.
+
 **Node access**
 One node lookup in a script: `$Path`, `%Name`, `get_node()`, `get_node_or_null()`, `has_node()`, `get_parent()`, `find_child()`, `find_children()` or `get_tree().root`, with the expression it is called on, the path as written, and how the script uses the node it returns: as a value, only tested for null or compared, or by reading a member on it. A lookup called on an expression other than `self` is a foreign lookup.
 

@@ -62,11 +62,28 @@ pub(crate) struct SignalUse {
 /// `shortcuts` and reads `profile_option_button`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub(crate) struct Object {
-    /// `None` for the script's own object, which a bare member name starts at.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) start: Option<Origin>,
+    pub(crate) start: Start,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) members: Vec<String>,
+}
+
+/// Where an [`Object`] starts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Start {
+    /// The object of the class the code sits in: `self`, which a bare
+    /// member name is read on. `class` is the inner class, as
+    /// `Outer.Inner`, or `None` for the file.
+    Own { class: Option<String> },
+    /// What a local, a parameter or a value holds.
+    Held(Origin),
+}
+
+impl Default for Start {
+    /// The file's own object.
+    fn default() -> Self {
+        Self::Own { class: None }
+    }
 }
 
 /// What a variable's declared type or value says it holds.
