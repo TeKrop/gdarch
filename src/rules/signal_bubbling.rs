@@ -65,11 +65,24 @@ declare_rule! {
         diagram: Some(DIAGRAM),
         examples: &[],
         fix: Fix {
-            prose: "Connect the signal where it starts. Give the listener a reference to \
-                     the node that emits it, or declare the signal in an event bus \
+            prose: "Connect the signal where it starts. Which way depends on where the \
+                     emitter and the listener sit.\n\n\
+                     When they sit in one scene, or in a scene and a scene it instances \
+                     directly, the listener connects to the emitter itself, in the editor \
+                     or through a node path. An event bus there would be flagged by \
+                     [`local-bus-signal`](local-bus-signal.md) under `strict`. With Main, \
+                     Level and Player all in `main.tscn`, `main.gd` connects to the \
+                     player, and `level.gd` re-emits nothing:\n\n\
+                     ```gdscript\n\
+                     # main.gd\n\
+                     func _ready() -> void:\n\
+                     \t$Level/Player.died.connect(game_over.emit)\n\
+                     ```\n\n\
+                     When they sit further apart, declare the signal in an event bus \
                      [autoload](https://docs.godotengine.org/en/4.7/tutorials/scripting/singletons_autoload.html) \
-                     that the emitter and the listener both reach.\n\n\
-                     Below, `level.gd` re-emits the player's `died`, and `main.gd` \
+                     that both reach. Below, `player.tscn` sits in `level.tscn`, which \
+                     sits in `main.tscn`, so `main.tscn` doesn't instance the player \
+                     directly. `level.gd` re-emits the player's `died`, and `main.gd` \
                      re-emits it again. After the fix, `player.gd` emits `player_died` \
                      on the `Events` autoload, and `main.gd` connects to it there.",
             before: &[
