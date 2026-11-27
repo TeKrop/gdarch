@@ -381,7 +381,7 @@ Each reference resolves to zero or one dependency.
 | line | Where, in `from` |
 | to | The project file being used |
 | mechanism | Copied from the reference |
-| confidence | How sure gdarch is that the dependency exists. Every mechanism built today is `certain`. |
+| confidence | How sure gdarch is that the dependency exists: `certain`, or `inferred` for a `node-path` dependency and a `signal-connect` made in code |
 
 Every occurrence is kept. A script that uses `Pile` on three lines has three
 dependencies on `pile.gd`.
@@ -494,7 +494,9 @@ A reference is **unresolved** when:
 - a name resolves to none of the above,
 - a `load()` argument isn't a literal,
 - a path names a file that isn't on disk, or a `uid://` that no file has,
-- or an `ExtResource` id has no entry.
+- an `ExtResource` id has no entry,
+- or a `connect()` call's signal sits on an object whose type gdarch can't
+  infer. gdarch infers `self`, an autoload and a node lookup that finds a node.
 
 These aren't counted:
 
@@ -506,6 +508,20 @@ A path into a `.gdignore` or dot folder counts, since Godot doesn't import
 those files. So does a path into the script templates folder, which gdarch
 never reads. A reference from your own code into `addons/` counts too. The text
 formats print the count, and `json` lists each one in `unresolved`.
+
+### Signal flow
+
+A connection makes `signal-connect` dependencies only from the place that
+connects: the script that calls `connect()`, or the `.tscn` file of an editor
+connection. They go to the file that declares the signal and to the file of
+the handler. So `level.gd` connecting `$Player.died` depends on `player.gd`,
+and `player.gd` doesn't depend on `level.gd`, which keeps "call down, signal
+up" free of cycles.
+
+The direction from the declarer to the handler is a **signal flow**, kept
+apart from the dependencies. A flow also records the signal the handler
+re-emits, when the handler is `my_signal.emit` or a function whose whole body
+is one emit. Signal rules read flows, and the cycle and fan rules never do.
 
 ### Dropped dependencies
 
@@ -566,6 +582,8 @@ The analyzed project bundles the graph that every rule reads.
 | dependencies | Every dependency, sorted by from, line, to, mechanism |
 | tangles | Each tangle's member files, sorted, and the tangles sorted by first member |
 | unresolved | Every unresolved reference, sorted, with the target as the file writes it |
+| signal flows | Every signal flow, sorted |
+| event buses | The script of each singleton autoload that declares only signals, by name |
 | warnings | One per `class_name` or uid that an earlier file declares |
 
 ## Domain 4: rules {.domain .domain-rules}
@@ -856,8 +874,6 @@ module, and every stage depends only on it. The one exception is
 
 The spec plans these, and this page will describe them once they exist:
 
-- The `signal-connect` and `node-path` mechanisms with the `inferred` confidence.
-- Signal flows and node accesses.
-- The other 22 built-in rules, and project rules.
+- Project rules.
 - Suppressions and per-rule exclusions.
 - The baseline (#66).

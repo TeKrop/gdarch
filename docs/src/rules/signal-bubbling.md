@@ -1,0 +1,144 @@
+# `signal-bubbling`
+
+Flags a signal that bubbles up through two or more parents in a row:
+a node re-emits its child's signal, and its own parent re-emits that
+one again. The second re-emit is flagged, at the place that makes
+its connection: a script, or the `.tscn` file of an editor
+connection.
+
+A node re-emits a signal in one of two ways. It connects the child's
+signal straight to one of its own signals' `emit`, or it connects it
+to a function whose whole body is one `emit` of its own signal.
+
+```text
+# level.gd, the parent of Player
+$Player.died.connect(player_died.emit)       # passes, one level up
+
+# main.gd, the parent of Level
+$Level.player_died.connect(_on_player_died)  # flagged, a second level
+
+func _on_player_died() -> void:
+    game_over.emit()
+```
+
+## How to fix
+
+Connect the signal where it starts. Give the listener a reference to the node that emits it, or declare the signal in an event bus [autoload](https://docs.godotengine.org/en/4.7/tutorials/scripting/singletons_autoload.html) that the emitter and the listener both reach.
+
+Below, `level.gd` re-emits the player's `died`, and `main.gd` re-emits it again. After the fix, `player.gd` emits `player_died` on the `Events` autoload, and `main.gd` connects to it there.
+
+### ❌ Before
+
+`player.gd`:
+
+```gdscript
+extends CharacterBody2D
+
+signal died
+
+
+func take_hit() -> void:
+	died.emit()
+```
+
+`level.gd`:
+
+```gdscript
+extends Node2D
+
+signal player_died
+
+
+func _ready() -> void:
+	$Player.died.connect(player_died.emit)
+```
+
+`main.gd`:
+
+```gdscript
+extends Node
+
+signal game_over
+
+
+func _ready() -> void:
+	$Level.player_died.connect(_on_player_died)
+
+
+func _on_player_died() -> void:
+	game_over.emit()
+```
+
+### ✅ After
+
+`events.gd`:
+
+```gdscript
+extends Node
+
+signal player_died
+```
+
+`player.gd`:
+
+```gdscript
+extends CharacterBody2D
+
+
+func take_hit() -> void:
+	Events.player_died.emit()
+```
+
+`level.gd`:
+
+```gdscript
+extends Node2D
+```
+
+`main.gd`:
+
+```gdscript
+extends Node
+
+
+func _ready() -> void:
+	Events.player_died.connect(_on_player_died)
+
+
+func _on_player_died() -> void:
+	get_tree().reload_current_scene()
+```
+
+## Why
+
+Godot lets any node connect a child's signal and emit its own in turn, so a signal can climb the tree one parent at a time. Each step is one more connection and one more file to open to find where the event starts. GDQuest's guide on signals advises against bubbling a signal more than once and suggests handing the node a reference or using an event bus instead. gdarch accepts one re-emit, a parent that exposes its child's event as its own, and flags the second.
+
+## Settings
+
+None besides `level`.
+
+```toml
+[rules]
+signal-bubbling = "error"
+```
+
+## Presets
+
+Family: signals. Added in gdarch 0.1.0.
+
+| Preset | Level |
+|---|---|
+| [`recommended`](../presets.md#recommended) | error |
+| [`strict`](../presets.md#strict) | error |
+
+With no config, the rule's level is `error`.
+
+## Baseline
+
+One entry per second re-emit, keyed by the name of the signal it re-emits.
+
+## Sources
+
+- Verified: [GDQuest, Best practices with Godot signals](https://www.gdquest.com/tutorial/godot/best-practices/signals/). The page gives no number of levels. Checked 2026-11-27.
+
+  > We avoid bubbling signals too many times. That is to say, re-emitting a child’s signal from its parent or owner.

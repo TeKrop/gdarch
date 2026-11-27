@@ -205,6 +205,15 @@ impl<'f> Resolver<'f> {
         Some(self.resolve_written_path("", path, Mechanism::Autoload))
     }
 
+    /// The project file of the singleton autoload `name`, if it has one.
+    pub(super) fn autoload(&self, name: &str) -> Option<String> {
+        let path = self.autoloads.get(name)?;
+        match self.resolve_written_path("", path, Mechanism::Autoload) {
+            Resolution::File(file, _) => Some(file),
+            Resolution::Ignored | Resolution::Unresolved => None,
+        }
+    }
+
     /// A path as a file writes it: a project file, a file on disk that is
     /// no project file, or unresolved when it names a missing file.
     fn resolve_written_path(&self, from: &str, path: &str, mechanism: Mechanism) -> Resolution {

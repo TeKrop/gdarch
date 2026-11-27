@@ -1,0 +1,225 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use super::{
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Source, Strength, declare_rule,
+    script_violation,
+};
+use crate::model::{
+    Declaration, DeclarationKind, Level, Mechanism, Project, SignalUseKind, Violation,
+};
+
+declare_rule! {
+    /// Flags a signal of an event bus that only one corner of the project
+    /// uses: every script that emits or connects it sits in one scene, or
+    /// in a scene and a scene it instances directly. A script attached in
+    /// several scenes counts as being in each. The signal is flagged at its
+    /// declaration in the bus.
+    ///
+    /// An event bus is a singleton autoload whose script declares only
+    /// signals. A bus signal that no script both emits and connects passes,
+    /// and so does one that a script no scene attaches uses.
+    ///
+    /// ```text
+    /// # door.gd, in door.tscn, which level.tscn instances
+    /// Events.door_opened.emit()                         # flagged with the line below
+    ///
+    /// # level.gd, in level.tscn
+    /// Events.door_opened.connect(_on_door_opened)
+    ///
+    /// # hud.gd, in hud.tscn, which level.tscn doesn't instance
+    /// Events.player_died.connect(_on_player_died)       # passes
+    /// ```
+    pub(crate) struct LocalBusSignal {}
+    meta: Meta {
+        id: "local-bus-signal",
+        summary: "An event bus signal that only one scene and its child use",
+        family: Family::Signals,
+        presets: &[(Preset::Strict, Level::Warn)],
+        settings: &[],
+        baseline: "One entry per bus signal, keyed by the signal name.",
+        why: "An event bus autoload lets two nodes far apart in the tree talk \
+              without a reference to each other. Every script can reach it, so \
+              finding who emits a bus signal means searching the whole project. \
+              When the emitter and the listener sit in the same scene, or in a \
+              scene and its direct child, the scene can connect them itself, in \
+              the editor or in its script, and the connection stays where it is \
+              used. GDQuest keeps the bus for the cases with no simpler option. \
+              The source doesn't name the scene boundary, so the rule is in \
+              `strict` only.",
+        diagram: None,
+        examples: &[],
+        fix: Fix {
+            prose: "Declare the signal on the node that emits it, and connect it in the \
+                     scene that holds both ends, with a [signal connection](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) \
+                     in the editor or in the scene's script.\n\n\
+                     Below, `door.gd` emits `door_opened` on the `Events` bus and \
+                     `level.gd` connects to it, though `level.tscn` instances the door. \
+                     After the fix, `door.gd` declares `opened`, and `level.gd` connects \
+                     to `$Door.opened`.",
+            before: &[
+                FixtureFile {
+                    path: "events.gd",
+                    text: include_str!("../../tests/fixtures/local-bus-signal-fix/before/events.gd"),
+                },
+                FixtureFile {
+                    path: "door.gd",
+                    text: include_str!("../../tests/fixtures/local-bus-signal-fix/before/door.gd"),
+                },
+                FixtureFile {
+                    path: "level.gd",
+                    text: include_str!("../../tests/fixtures/local-bus-signal-fix/before/level.gd"),
+                },
+            ],
+            after: &[
+                FixtureFile {
+                    path: "events.gd",
+                    text: include_str!("../../tests/fixtures/local-bus-signal-fix/after/events.gd"),
+                },
+                FixtureFile {
+                    path: "door.gd",
+                    text: include_str!("../../tests/fixtures/local-bus-signal-fix/after/door.gd"),
+                },
+                FixtureFile {
+                    path: "level.gd",
+                    text: include_str!("../../tests/fixtures/local-bus-signal-fix/after/level.gd"),
+                },
+            ],
+        },
+        since: "0.1.0",
+        sources: &[Source {
+            title: "GDQuest, The Events bus singleton",
+            url: "https://www.gdquest.com/tutorial/godot/design-patterns/event-bus-singleton/",
+            quote: "We use it when we don’t have an alternative that is simpler to manage",
+            strength: Strength::Loose,
+            note: Some(
+                "The sentence goes on to name node groups and a direct connection in a few \
+                 steps. The page doesn't say where a scene ends. Checked 2026-11-27.",
+            ),
+        }],
+    }
+}
+
+impl Rule for LocalBusSignal {
+    fn id(&self) -> &str {
+        Self::META.id
+    }
+
+    fn check(&self, project: &Project, out: &mut Vec<Violation>) {
+        let scenes = ScenesOf::new(project);
+        let buses = project.event_buses.iter();
+        let buses = buses.filter_map(|(name, path)| Some((name, path, project.scripts.get(path)?)));
+        let signals = buses.flat_map(|(name, path, bus)| {
+            let signals = bus
+                .declarations
+                .iter()
+                .filter(|d| d.kind == DeclarationKind::Signal);
+            signals.map(move |signal| (name, path, signal))
+        });
+        let flagged = signals.filter_map(|(name, path, signal)| {
+            let local = Sites::of(project, name, &signal.name).local_scenes(&scenes)?;
+            Some(violation(path, name, signal, &local))
+        });
+        out.extend(flagged);
+    }
+}
+
+/// The scenes that attach each script, and the scenes each scene instances.
+struct ScenesOf<'p> {
+    attaching: BTreeMap<&'p str, BTreeSet<&'p str>>,
+    instanced: BTreeMap<&'p str, BTreeSet<&'p str>>,
+}
+
+impl<'p> ScenesOf<'p> {
+    fn new(project: &'p Project) -> Self {
+        let mut scenes = Self {
+            attaching: BTreeMap::new(),
+            instanced: BTreeMap::new(),
+        };
+        for d in &project.dependencies {
+            let (from, to) = (d.from.as_str(), d.to.as_str());
+            match d.mechanism {
+                Mechanism::Attaches => scenes.attaching.entry(to).or_default().insert(from),
+                Mechanism::Instances => scenes.instanced.entry(from).or_default().insert(to),
+                _ => false,
+            };
+        }
+        scenes
+    }
+}
+
+/// The scripts that emit and connect one bus signal.
+struct Sites<'p> {
+    emitting: BTreeSet<&'p str>,
+    connecting: BTreeSet<&'p str>,
+}
+
+impl<'p> Sites<'p> {
+    /// The sites of the signal `signal` of the bus autoload `bus`.
+    fn of(project: &'p Project, bus: &str, signal: &str) -> Self {
+        let mut sites = Self {
+            emitting: BTreeSet::new(),
+            connecting: BTreeSet::new(),
+        };
+        let uses = project.scripts.iter().flat_map(|(file, script)| {
+            let uses = script.signal_uses.iter();
+            uses.map(move |used| (file.as_str(), used))
+        });
+        let uses = uses.filter(|(_, u)| u.signal == signal && u.receiver.as_deref() == Some(bus));
+        for (file, used) in uses {
+            let side = match used.kind {
+                SignalUseKind::Connect(_) => &mut sites.connecting,
+                SignalUseKind::Emit => &mut sites.emitting,
+            };
+            side.insert(file);
+        }
+        sites
+    }
+
+    /// The one scene, or the scene and the scene it instances directly,
+    /// that hold every site, when the signal is both emitted and connected.
+    fn local_scenes(&self, scenes: &ScenesOf<'p>) -> Option<Vec<&'p str>> {
+        if self.emitting.is_empty() || self.connecting.is_empty() {
+            return None;
+        }
+        let sites: BTreeSet<&str> = self.emitting.union(&self.connecting).copied().collect();
+        let holders: Vec<&BTreeSet<&str>> = sites
+            .iter()
+            .map(|site| scenes.attaching.get(site))
+            .collect::<Option<_>>()?;
+        let candidates = holders.iter().flat_map(|holder| holder.iter().copied());
+        let mut groups = candidates.flat_map(|scene| groups(scene, scenes));
+        groups.find(|group| holds_all(group, &holders))
+    }
+}
+
+/// `scene` alone, then `scene` with each scene it instances directly.
+fn groups<'p>(scene: &'p str, scenes: &ScenesOf<'p>) -> Vec<Vec<&'p str>> {
+    let children = scenes.instanced.get(scene).into_iter().flatten();
+    let pairs = children.map(|child| vec![scene, *child]);
+    std::iter::once(vec![scene]).chain(pairs).collect()
+}
+
+/// Whether each site's scenes in `holders` include a scene of `group`.
+fn holds_all(group: &[&str], holders: &[&BTreeSet<&str>]) -> bool {
+    holders
+        .iter()
+        .all(|holder| group.iter().any(|scene| holder.contains(scene)))
+}
+
+/// The violation of the bus signal `signal`, declared in `path` for the
+/// autoload `bus`, whose sites all sit in `scenes`.
+fn violation(path: &str, bus: &str, signal: &Declaration, scenes: &[&str]) -> Violation {
+    let scenes: Vec<String> = scenes.iter().map(|scene| format!("`{scene}`")).collect();
+    let message = format!(
+        "`{bus}.{}` is only emitted and connected in {}",
+        signal.name,
+        scenes.join(" and ")
+    );
+    script_violation(
+        LocalBusSignal::META.id,
+        path,
+        signal.line,
+        message,
+        &signal.name,
+    )
+}

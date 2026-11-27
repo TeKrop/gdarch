@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use super::{
     Autoload, Declaration, Editable, Mechanism, NodeAccess, NodePathValue, PrivateAccess,
-    SceneFacts, SceneNode, ScriptFacts, SignalByName, Warning,
+    SceneFacts, SceneNode, ScriptFacts, SignalByName, SignalUse, Warning,
 };
 
 /// A file under `addons/`: rules count dependencies into it but never flag it.
@@ -12,12 +12,12 @@ pub(crate) fn is_external(path: &str) -> bool {
     path.starts_with("addons/")
 }
 
-/// How sure gdarch is that a dependency exists. Code `signal-connect` will
-/// add `inferred` too.
+/// How sure gdarch is that a dependency exists.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Confidence {
     Certain,
-    /// Read from a node lookup in code, which runs on whatever tree the node sits in.
+    /// Read from a node lookup or a connection in code, which runs on
+    /// whatever tree the node sits in.
     Inferred,
 }
 
@@ -29,6 +29,23 @@ pub(crate) struct Dependency {
     pub(crate) to: String,
     pub(crate) mechanism: Mechanism,
     pub(crate) confidence: Confidence,
+}
+
+/// A signal going from the file that declares it to the file of a handler
+/// connected to it (SPEC.md §4.2). The cycle and fan rules never read it.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct SignalFlow {
+    /// The file that declares the signal: the script on the emitting node.
+    pub(crate) from: String,
+    pub(crate) signal: String,
+    /// The file of the handler: the script on the receiving node.
+    pub(crate) to: String,
+    /// The connecting place: the script or scene that makes the connection.
+    pub(crate) place: String,
+    pub(crate) line: usize,
+    /// The signal of `to` that the handler re-emits, when the handler is
+    /// `my_signal.emit` or a function whose whole body is one emit.
+    pub(crate) relay: Option<String>,
 }
 
 /// A reference gdarch can't resolve (SPEC.md §4.4).
@@ -64,6 +81,11 @@ pub(crate) struct Project {
     /// Every reference that names a class, file or `ext_resource` gdarch
     /// can't find, or `load()`s a path that is no literal, sorted.
     pub(crate) unresolved: Vec<Unresolved>,
+    /// Every signal flow, sorted.
+    pub(crate) signal_flows: Vec<SignalFlow>,
+    /// The script of each singleton autoload that declares only signals, an
+    /// event bus, by autoload name.
+    pub(crate) event_buses: BTreeMap<String, String>,
     /// Every resource path that names nothing on disk, sorted.
     pub(crate) missing_paths: Vec<MissingPath>,
     /// Every `[autoload]` entry of `project.godot`, in file order.
@@ -88,6 +110,8 @@ pub(crate) struct Script {
     pub(crate) private_accesses: Vec<PrivateAccess>,
     /// Signals named by a string.
     pub(crate) signals_by_name: Vec<SignalByName>,
+    /// Every signal connection and emit.
+    pub(crate) signal_uses: Vec<SignalUse>,
     /// How many project classes deep each class is, the file's class first.
     pub(crate) depths: Vec<ClassDepth>,
 }
@@ -165,6 +189,7 @@ impl From<&ScriptFacts> for Script {
             node_accesses: facts.node_accesses.clone(),
             private_accesses: facts.private_accesses.clone(),
             signals_by_name: facts.signals_by_name.clone(),
+            signal_uses: facts.signal_uses.clone(),
             depths: Vec::new(),
         }
     }

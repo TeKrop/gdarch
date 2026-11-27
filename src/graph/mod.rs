@@ -16,7 +16,7 @@ use tangles::tangles;
 use crate::model::{
     ClassDepth, Confidence, DeclarationKind, Dependency, ExtResource, FileKind, InheritedScene,
     Mechanism, Project, ProjectSettings, SceneFacts, SceneNode, Script, ScriptFacts, ScriptValue,
-    UidFile, Unresolved, Warning, class_path,
+    SignalFlow, UidFile, Unresolved, Warning, class_path,
 };
 
 /// The analyzed project from every project file, the facts of its scripts,
@@ -50,10 +50,9 @@ pub(crate) fn build(
     };
     let Resolved {
         dependencies,
-        mut unresolved,
+        unresolved,
+        signal_flows,
     } = resolve_all(scripts, scenes, &resolver);
-    let dependencies = with_node_paths(dependencies, scenes, &resolver);
-    unresolved.sort();
     let tangles = tangles(&files, &dependencies);
     let analyzed = scripts
         .iter()
@@ -63,6 +62,8 @@ pub(crate) fn build(
         dependencies,
         tangles,
         unresolved,
+        signal_flows,
+        event_buses: node_paths::event_buses(&resolver),
         missing_paths: missing::missing_paths(scripts, scenes, settings, &resolver),
         autoloads: settings.autoloads.clone(),
         scripts: analyzed,
@@ -74,21 +75,43 @@ pub(crate) fn build(
     }
 }
 
-/// What the references of every script and scene resolve to, in reference
-/// order.
+/// What the references and connections of every script and scene resolve to.
 struct Resolved {
-    /// Without self-references and resource-refs to anything but a scene or
-    /// resource.
+    /// Sorted, without self-references, resource-refs to anything but a
+    /// scene or resource, and what the scene factory drop removes.
     dependencies: Vec<Dependency>,
+    /// Sorted.
     unresolved: Vec<Unresolved>,
+    /// Sorted, each once.
+    signal_flows: Vec<SignalFlow>,
 }
 
-/// Resolves the references of every script and scene.
+/// Resolves the references and signal connections of every script and scene.
 fn resolve_all(
     scripts: &[ScriptFacts],
     scenes: &[SceneFacts],
     resolver: &Resolver<'_>,
 ) -> Resolved {
+    let (mut dependencies, mut unresolved) = resolve_references(scripts, scenes, resolver);
+    let signals = node_paths::signals(scripts, scenes, resolver);
+    dependencies.extend(signals.dependencies);
+    unresolved.extend(signals.unresolved);
+    unresolved.sort();
+    Resolved {
+        dependencies: with_node_paths(dependencies, scenes, resolver),
+        unresolved,
+        signal_flows: signals.flows,
+    }
+}
+
+/// The dependencies and unresolved references the references of every
+/// script and scene give, in reference order. A dependency of a file on
+/// itself and a resource-ref to anything but a scene or resource are dropped.
+fn resolve_references(
+    scripts: &[ScriptFacts],
+    scenes: &[SceneFacts],
+    resolver: &Resolver<'_>,
+) -> (Vec<Dependency>, Vec<Unresolved>) {
     let script_references = scripts.iter().map(|s| (&s.path, &s.references));
     let scene_references = scenes.iter().map(|s| (&s.path, &s.references));
     let references = script_references
@@ -124,10 +147,7 @@ fn resolve_all(
             confidence: Confidence::Certain,
         });
     }
-    Resolved {
-        dependencies,
-        unresolved,
-    }
+    (dependencies, unresolved)
 }
 
 /// `dependencies` and the `node-path` dependencies of `scenes`, sorted and
@@ -456,6 +476,8 @@ mod tests {
             node_accesses: Vec::new(),
             private_accesses: Vec::new(),
             signals_by_name: Vec::new(),
+            signal_uses: Vec::new(),
+            relays: Vec::new(),
             resource_paths: Vec::new(),
             references: [
                 // The scene factory idiom: dropped.
@@ -588,6 +610,8 @@ mod tests {
             node_accesses: Vec::new(),
             private_accesses: Vec::new(),
             signals_by_name: Vec::new(),
+            signal_uses: Vec::new(),
+            relays: Vec::new(),
             resource_paths: Vec::new(),
             references: ["res://boss.tscn", "res://cleared.tscn", "res://loop.tscn"]
                 .into_iter()
@@ -638,6 +662,8 @@ mod tests {
             node_accesses: Vec::new(),
             private_accesses: Vec::new(),
             signals_by_name: Vec::new(),
+            signal_uses: Vec::new(),
+            relays: Vec::new(),
             resource_paths: Vec::new(),
             references: [
                 (Mechanism::ClassRef, "Events"),
@@ -711,6 +737,8 @@ mod tests {
             node_accesses: Vec::new(),
             private_accesses: Vec::new(),
             signals_by_name: Vec::new(),
+            signal_uses: Vec::new(),
+            relays: Vec::new(),
             resource_paths: Vec::new(),
             parse_error: None,
         }

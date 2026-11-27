@@ -18,6 +18,7 @@ mod folder_cycle;
 mod foreign_node_access;
 mod glob;
 mod layer_dependency;
+mod local_bus_signal;
 mod long_node_path;
 mod missing_resource_path;
 mod node_path_leaves_scene;
@@ -29,6 +30,7 @@ mod public_interface;
 mod root_node_access;
 mod scene_inheritance_depth;
 mod script_inheritance_depth;
+mod signal_bubbling;
 mod signal_by_name;
 mod static_var;
 mod upward_node_access;
@@ -325,6 +327,7 @@ pub(crate) fn builtins() -> Vec<Registered> {
         registered::<folder_cycle::FolderCycle>(),
         registered::<foreign_node_access::ForeignNodeAccess>(),
         registered::<layer_dependency::LayerDependency>(),
+        registered::<local_bus_signal::LocalBusSignal>(),
         registered::<long_node_path::LongNodePath>(),
         registered::<missing_resource_path::MissingResourcePath>(),
         registered::<node_path_leaves_scene::NodePathLeavesScene>(),
@@ -336,6 +339,7 @@ pub(crate) fn builtins() -> Vec<Registered> {
         registered::<root_node_access::RootNodeAccess>(),
         registered::<scene_inheritance_depth::SceneInheritanceDepth>(),
         registered::<script_inheritance_depth::ScriptInheritanceDepth>(),
+        registered::<signal_bubbling::SignalBubbling>(),
         registered::<signal_by_name::SignalByName>(),
         registered::<static_var::StaticVar>(),
         registered::<upward_node_access::UpwardNodeAccess>(),

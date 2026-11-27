@@ -18,6 +18,14 @@ Verified. Cited by [`port-only-use`](rules/port-only-use.md).
 
 Loose. Cited by [`script-inheritance-depth`](rules/script-inheritance-depth.md).
 
+## GDQuest, Best practices with Godot signals
+
+<https://www.gdquest.com/tutorial/godot/best-practices/signals/>
+
+> We avoid bubbling signals too many times. That is to say, re-emitting a child’s signal from its parent or owner.
+
+Verified. Cited by [`signal-bubbling`](rules/signal-bubbling.md).
+
 ## GDQuest, Composition
 
 <https://www.gdquest.com/library/glossary/composition/>
@@ -33,6 +41,14 @@ Loose. Cited by [`script-inheritance-depth`](rules/script-inheritance-depth.md).
 > in a team you'll generally want to avoid this pattern to make the UI easier to replace
 
 Verified. Cited by [`node-search`](rules/node-search.md).
+
+## GDQuest, The Events bus singleton
+
+<https://www.gdquest.com/tutorial/godot/design-patterns/event-bus-singleton/>
+
+> We use it when we don’t have an alternative that is simpler to manage
+
+Loose. Cited by [`local-bus-signal`](rules/local-bus-signal.md).
 
 ## Godot 4.7 class reference, Object.connect
 
