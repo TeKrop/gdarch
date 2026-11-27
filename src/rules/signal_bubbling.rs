@@ -6,6 +6,19 @@ use super::{
 };
 use crate::model::{Level, Project, SignalFlow, Violation};
 
+/// The fixture's tree: the player's `died` climbs two parents. A tree line
+/// has no arrow, and a re-emit's link id, `flagged` or `passes`, picks its
+/// color in `docs/gdarch.css`.
+const DIAGRAM: &str = r#"flowchart TB
+    main["Main (main.gd)"]:::treeNode
+    level["Level (level.gd)"]:::treeNode
+    player["Player (player.gd)"]:::treeNode
+    main --- level
+    level --- player
+    player passes1@-->|"died, re-emitted as player_died"| level
+    level flagged1@-->|"player_died, re-emitted as game_over (flagged)"| main
+"#;
+
 declare_rule! {
     /// Flags a signal that bubbles up through two or more parents in a row:
     /// a node re-emits its child's signal, and its own parent re-emits that
@@ -49,7 +62,7 @@ declare_rule! {
               the node a reference or using an event bus instead. gdarch \
               accepts one re-emit, a parent that exposes its child's event as \
               its own, and flags the second.",
-        diagram: None,
+        diagram: Some(DIAGRAM),
         examples: &[],
         fix: Fix {
             prose: "Connect the signal where it starts. Give the listener a reference to \
@@ -95,11 +108,15 @@ declare_rule! {
         since: "0.1.0",
         sources: &[Source {
             title: "GDQuest, Best practices with Godot signals",
-            url: "https://www.gdquest.com/tutorial/godot/best-practices/signals/",
+            url: "https://www.gdquest.com/library/signals_good_practices/",
             quote: "We avoid bubbling signals too many times. That is to say, re-emitting a \
-                    child’s signal from its parent or owner.",
+                    child's signal from its parent or owner.",
             strength: Strength::Verified,
-            note: Some("The page gives no number of levels. Checked 2026-11-27."),
+            note: Some(
+                "The page gives no number of re-emits. Its next guideline avoids signals \
+                 that need \"more than two or three steps to connect the source node to its \
+                 target\", and a second re-emit makes three. Checked 2026-11-27.",
+            ),
         }],
     }
 }

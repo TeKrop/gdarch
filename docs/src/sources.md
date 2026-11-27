@@ -20,11 +20,11 @@ Loose. Cited by [`script-inheritance-depth`](rules/script-inheritance-depth.md).
 
 ## GDQuest, Best practices with Godot signals
 
-<https://www.gdquest.com/tutorial/godot/best-practices/signals/>
+<https://www.gdquest.com/library/signals_good_practices/>
 
-> We avoid bubbling signals too many times. That is to say, re-emitting a child’s signal from its parent or owner.
+> we tend to encapsulate signals inside of scenes, limiting the need to map and track them around the project
 
-Verified. Cited by [`signal-bubbling`](rules/signal-bubbling.md).
+Cited by [`local-bus-signal`](rules/local-bus-signal.md) (loose), [`signal-bubbling`](rules/signal-bubbling.md) (verified).
 
 ## GDQuest, Composition
 
@@ -44,9 +44,9 @@ Verified. Cited by [`node-search`](rules/node-search.md).
 
 ## GDQuest, The Events bus singleton
 
-<https://www.gdquest.com/tutorial/godot/design-patterns/event-bus-singleton/>
+<https://www.gdquest.com/library/pattern_event_bus_singleton/>
 
-> We use it when we don’t have an alternative that is simpler to manage
+> We use it when we don't have an alternative that is simpler to manage, like node groups or a direct signal connection in a small number of steps
 
 Loose. Cited by [`local-bus-signal`](rules/local-bus-signal.md).
 

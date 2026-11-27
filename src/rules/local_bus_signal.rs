@@ -8,6 +8,36 @@ use crate::model::{
     Declaration, DeclarationKind, Dependency, Level, Mechanism, Project, SignalUseKind, Violation,
 };
 
+/// The fixture's scenes and the `Events` bus. A scene is a subgraph, a tree
+/// line has no arrow, and a bus use's link id, `flagged` or `passes`, picks
+/// its color in `docs/gdarch.css`.
+const DIAGRAM: &str = r#"flowchart TB
+    events["Events (events.gd), autoload"]:::script
+    subgraph mainScene["main.tscn"]
+        main["Main"]:::treeNode
+        subgraph levelScene["level.tscn"]
+            level["Level (level.gd)"]:::treeNode
+            subgraph doorScene["door.tscn"]
+                door["Door (door.gd)"]:::treeNode
+            end
+            subgraph playerScene["player.tscn"]
+                player["Player (player.gd)"]:::treeNode
+            end
+        end
+        subgraph hudScene["hud.tscn"]
+            hud["Hud (hud.gd)"]:::treeNode
+        end
+    end
+    main --- level
+    main --- hud
+    level --- door
+    level --- player
+    door flagged1@-->|"emit door_opened (flagged)"| events
+    level flagged2@-->|"connect door_opened"| events
+    player passes1@-->|"emit player_died"| events
+    hud passes2@-->|"connect player_died"| events
+"#;
+
 declare_rule! {
     /// Flags a signal of an event bus that only one corner of the project
     /// uses: every script that emits, connects or awaits it sits in one
@@ -43,10 +73,11 @@ declare_rule! {
               When the emitter and the listener sit in the same scene, or in a \
               scene and its direct child, the scene can connect them itself, in \
               the editor or in its script, and the connection stays where it is \
-              used. GDQuest keeps the bus for the cases with no simpler option. \
-              The source doesn't name the scene boundary, so the rule is in \
-              `strict` only.",
-        diagram: None,
+              used. GDQuest keeps the bus for the cases with no simpler option, \
+              such as a node group or a direct connection in a few steps, and \
+              keeps signals inside the scene that uses them. Neither source \
+              names the scene boundary, so the rule is in `strict` only.",
+        diagram: Some(DIAGRAM),
         examples: &[],
         fix: Fix {
             prose: "Declare the signal on the node that emits it, and connect it in the \
@@ -86,16 +117,32 @@ declare_rule! {
             ],
         },
         since: "0.1.0",
-        sources: &[Source {
-            title: "GDQuest, The Events bus singleton",
-            url: "https://www.gdquest.com/tutorial/godot/design-patterns/event-bus-singleton/",
-            quote: "We use it when we don’t have an alternative that is simpler to manage",
-            strength: Strength::Loose,
-            note: Some(
-                "The sentence goes on to name node groups and a direct connection in a few \
-                 steps. The page doesn't say where a scene ends. Checked 2026-11-27.",
-            ),
-        }],
+        sources: &[
+            Source {
+                title: "GDQuest, The Events bus singleton",
+                url: "https://www.gdquest.com/library/pattern_event_bus_singleton/",
+                quote: "We use it when we don't have an alternative that is simpler to manage, like \
+                        node groups or a direct signal connection in a small number of steps",
+                strength: Strength::Loose,
+                note: Some(
+                    "The sentence ends \"as discussed in the previous lesson\", with no link. \
+                     The lesson it means is GDQuest's guide on signals, the next source, whose \
+                     \"Avoid connections with many steps\" section names node groups and the \
+                     bus. The page doesn't say where a scene ends. Checked 2026-11-27.",
+                ),
+            },
+            Source {
+                title: "GDQuest, Best practices with Godot signals",
+                url: "https://www.gdquest.com/library/signals_good_practices/",
+                quote: "we tend to encapsulate signals inside of scenes, limiting the need to map \
+                        and track them around the project",
+                strength: Strength::Loose,
+                note: Some(
+                    "The page doesn't say how far a signal may travel before the bus is \
+                     the simpler option. Checked 2026-11-27.",
+                ),
+            },
+        ],
     }
 }
 

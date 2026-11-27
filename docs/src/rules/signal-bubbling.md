@@ -26,6 +26,19 @@ func _on_player_died() -> void:
     game_over.emit()
 ```
 
+## Diagram
+
+```mermaid
+flowchart TB
+    main["Main (main.gd)"]:::treeNode
+    level["Level (level.gd)"]:::treeNode
+    player["Player (player.gd)"]:::treeNode
+    main --- level
+    level --- player
+    player passes1@-->|"died, re-emitted as player_died"| level
+    level flagged1@-->|"player_died, re-emitted as game_over (flagged)"| main
+```
+
 ## How to fix
 
 Connect the signal where it starts. Give the listener a reference to the node that emits it, or declare the signal in an event bus [autoload](https://docs.godotengine.org/en/4.7/tutorials/scripting/singletons_autoload.html) that the emitter and the listener both reach.
@@ -144,6 +157,6 @@ One entry per second re-emit, keyed by the name of the child's signal it connect
 
 ## Sources
 
-- Verified: [GDQuest, Best practices with Godot signals](https://www.gdquest.com/tutorial/godot/best-practices/signals/). The page gives no number of levels. Checked 2026-11-27.
+- Verified: [GDQuest, Best practices with Godot signals](https://www.gdquest.com/library/signals_good_practices/). The page gives no number of re-emits. Its next guideline avoids signals that need "more than two or three steps to connect the source node to its target", and a second re-emit makes three. Checked 2026-11-27.
 
-  > We avoid bubbling signals too many times. That is to say, re-emitting a child’s signal from its parent or owner.
+  > We avoid bubbling signals too many times. That is to say, re-emitting a child's signal from its parent or owner.
