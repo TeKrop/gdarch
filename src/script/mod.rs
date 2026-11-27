@@ -767,6 +767,19 @@ func g(param):
     }
 
     #[test]
+    fn extract_sees_a_local_only_inside_its_block() {
+        let source =
+            "func f():\n\tif true:\n\t\tvar hud: Hud\n\t\thud.a.connect(h)\n\thud.a.connect(h)\n";
+        assert_eq!(
+            objects(source),
+            [
+                r#"4 hud -> Some(Object { start: Held(Class("Hud")), members: [] })"#,
+                r#"5 hud -> Some(Object { start: Own { class: None }, members: ["hud"] })"#,
+            ]
+        );
+    }
+
+    #[test]
     fn extract_reads_a_bare_name_in_an_inner_class_on_that_class() {
         let source =
             "class Inner:\n\tfunc f():\n\t\tEvents.won.connect(h)\n\t\tself.hud.hit.connect(h)\n";

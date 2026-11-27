@@ -238,11 +238,11 @@ fn engine_object() -> BTreeSet<FoundNode> {
 
 /// `targets`, none of them a child's of the connecting node.
 fn not_below(targets: BTreeSet<FoundNode>) -> BTreeSet<FoundNode> {
-    let unmoved = targets.into_iter().map(|target| FoundNode {
+    let above = targets.into_iter().map(|target| FoundNode {
         below: false,
         ..target
     });
-    unmoved.collect()
+    above.collect()
 }
 
 /// A node with the project script `script` that is no child's.

@@ -2,8 +2,8 @@
 //! lookups: the receivers of its signal connections and its member variables.
 use gdsyntax::ast::{self, AstNode};
 use gdsyntax::kind::SyntaxKind;
-use gdsyntax::rowan::TextSize;
-use gdsyntax::{SyntaxNode, SyntaxToken, SyntaxTree};
+use gdsyntax::rowan::{Direction, TextSize};
+use gdsyntax::{SyntaxNode, SyntaxTree};
 
 use super::node_access::node_access;
 use crate::model::{MemberType, Object, Origin, Start};
@@ -190,50 +190,55 @@ fn element_type(each: &ast::ForStmt) -> Option<ast::Type> {
     declared_type(&declaration)?.arguments().next()
 }
 
-/// The declaration of the local or parameter `name` that `at` sees: the
-/// last one before it in the innermost function or lambda that has one. A
-/// lambda sees the locals of the functions around it.
-// shortcut: a block's locals are seen after the block ends too. Upgrade if a
-// corpus shows a wrong type from it.
+/// The declaration of the local or parameter `name` that `at` sees: a
+/// variable declared earlier in a block around it, a loop variable whose
+/// body holds it, or a parameter of the function or a lambda around it. A
+/// lambda sees the locals of the code around it.
 fn local(at: &SyntaxNode, name: &str) -> Option<SyntaxNode> {
     let position = at.text_range().start();
-    for scope in at.ancestors().filter(is_function) {
-        let own = scope
-            .descendants()
-            .filter(|node| node.ancestors().find(is_function).as_ref() == Some(&scope));
-        let declarations = own.filter(|node| declares(node, name, position));
-        if let Some(found) = declarations.last() {
+    for node in at.ancestors() {
+        if let Some(found) = scope_variable(&node, name, position) {
             return Some(found);
         }
-        if scope.kind() == SyntaxKind::FUNC {
+        // A function or a member variable ends the walk: past it are members.
+        if node.parent().is_some_and(|parent| is_class_body(&parent)) {
             return None;
+        }
+        let mut earlier = node.siblings(Direction::Prev).skip(1);
+        if let Some(found) = earlier.find(|sibling| var_named(sibling, name)) {
+            return Some(found);
         }
     }
     None
 }
 
-/// Whether `node` declares `name` for code at `position`.
-fn declares(node: &SyntaxNode, name: &str, position: TextSize) -> bool {
-    declared_name(node, position).is_some_and(|token| token.text() == name)
+/// The parameter or loop variable `name` that `node` declares for code at
+/// `position`: a parameter that ends before it, or a loop variable whose
+/// body holds it. Each declaration's value sits before `position`, so
+/// reading it never comes back to the same use.
+fn scope_variable(node: &SyntaxNode, name: &str, position: TextSize) -> Option<SyntaxNode> {
+    if let Some(each) = ast::ForStmt::cast(node.clone()) {
+        let in_body = each.body()?.syntax().text_range().contains(position);
+        let named = each
+            .variable()
+            .is_some_and(|variable| variable.text() == name);
+        return (in_body && named).then(|| node.clone());
+    }
+    let params = ast::Func::cast(node.clone())
+        .and_then(|func| func.params())
+        .or_else(|| ast::LambdaExpr::cast(node.clone())?.params())?;
+    let mut earlier = params
+        .params()
+        .filter(|param| param.syntax().text_range().end() <= position);
+    let param = earlier.find(|param| param.name().is_some_and(|n| n.text() == name))?;
+    Some(param.syntax().clone())
 }
 
-/// The name `node` declares for code at `position`: a parameter or variable
-/// that ends before it, or a loop variable whose body holds it. Each
-/// declaration's value sits before `position`, so reading it never comes
-/// back to the same use.
-fn declared_name(node: &SyntaxNode, position: TextSize) -> Option<SyntaxToken> {
-    if let Some(each) = ast::ForStmt::cast(node.clone()) {
-        let body = each.body()?;
-        return each
-            .variable()
-            .filter(|_| body.syntax().text_range().contains(position));
-    }
-    if node.text_range().end() > position {
-        return None;
-    }
-    ast::Var::cast(node.clone())
-        .and_then(|var| var.name())
-        .or_else(|| ast::Param::cast(node.clone())?.name())
+/// Whether `node` is a `var` statement that declares `name`.
+fn var_named(node: &SyntaxNode, name: &str) -> bool {
+    let var = ast::Var::cast(node.clone());
+    var.and_then(|var| var.name())
+        .is_some_and(|token| token.text() == name)
 }
 
 /// The member variable `name` of the class whose body holds `at`.
@@ -242,11 +247,6 @@ fn class_member(at: &SyntaxNode, name: &str) -> Option<SyntaxNode> {
     let members = body.children().filter_map(ast::Var::cast);
     let mut named = members.filter(|var| var.name().is_some_and(|n| n.text() == name));
     named.next().map(|var| var.syntax().clone())
-}
-
-/// Whether `node` is a function or a lambda, whose locals a name can be.
-fn is_function(node: &SyntaxNode) -> bool {
-    matches!(node.kind(), SyntaxKind::FUNC | SyntaxKind::LAMBDA)
 }
 
 /// Whether `node` holds a class's members: the file, or an inner class body.
