@@ -102,7 +102,8 @@ The parser is **gdsyntax**, pinned to an exact version. The `script` module is t
 - declarations: `class_name`, inner classes, functions (`func`, `static func`), variables (`var`, `@export var`, `static var`), constants, enums, signals, each with line and whether it is public (no leading `_`);
 - references with file and line: the `extends` target, by path or class name (a reference, never a declaration), type hints, `is`, `as`, `.new()`, static calls, constant uses, `preload`, `load`, `ResourceLoader.load` and `ResourceLoader.load_threaded_request` arguments, autoload-looking names, string literals that are complete `res://` or `uid://` paths;
 - node accesses: every `$Path`, `%Name`, `get_node()`, `get_node_or_null()`, `has_node()`, `get_parent()`, `find_child()`, `find_children()`, `get_tree().root` and `/root/` path, with the receiver expression and the path as written;
-- signal connections and emits: `connect()` and `emit()` calls, `emit_signal()`, `connect` with a string first argument, and handler bodies that consist of one `emit`;
+- signal connections and emits: `connect()` and `emit()` calls, `emit_signal()`, `connect` with a string first argument, and handler bodies that consist of one `emit`, each with what its receiver is as far as the script tells (4.2);
+- member variable types: what each class member variable holds, from its type hint, a `Foo.new()` or `as Foo` value, a node lookup or an engine getter;
 - private member accesses `x._name` with the receiver;
 - comment and `##` doc-comment spans, which suppressions read;
 - the three line views that project rules match: `raw`, `code` and `identifiers` (see [6.1](#61-matching));
@@ -166,6 +167,8 @@ Counting rules count distinct pairs of project files.
 ### 4.2 Signal flows
 
 Godot recommends "call down, signal up". A declarer-to-handler edge would turn `level.gd` connecting `$Player.died` into a cycle, so a connection makes dependencies only from the connecting place. The declarer-to-handler direction is a separate **signal flow**. Signal rules read signal flows, and cycle and fan rules never do.
+
+A connection's receiver is inferred from the script. A bare name is a local or parameter of the function or lambdas around it, declared before it, else a member of the object of the class it sits in, the file or an inner class, looked up along that class's `extends` chain. A parent script's node lookups run on the node too. A name no project script on the chain declares is an autoload, then an engine singleton. A local or parameter holds what its type hint names (`var x: Foo`, `func f(x: Foo)`, `for x: Foo in`), else what its value gives: `Foo.new()`, `y as Foo`, a node lookup, an engine getter, or, for an untyped local, the object its value names. A loop variable over a variable typed `Array[Foo]` holds a `Foo`. A member chain `a.b.c` resolves one member at a time through each member's declared type. A type that names a project `class_name` resolves to its script, and any other type to the engine. `get_tree()`, `get_viewport()` and `get_window()`, on any object, return the engine's object, and every member read on it is the engine's too. An engine receiver resolves with no dependency. An untyped parameter, an index, any other call and a member of an engine-typed object stay unresolved.
 
 ### 4.3 Node accesses
 

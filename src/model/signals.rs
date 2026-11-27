@@ -49,8 +49,66 @@ pub(crate) struct SignalUse {
     /// `$Player.died.connect(h)`. `None` for `self`, written or implied.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) receiver: Option<String>,
+    /// What the receiver is, as far as the script tells. `None` when it is
+    /// dynamic: an untyped parameter, an index or another call.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) object: Option<Object>,
     pub(crate) signal: String,
     pub(crate) line: usize,
+}
+
+/// An object as a script names it: where it starts, then each member read
+/// on it in turn. `shortcuts.profile_option_button` starts at the type of
+/// `shortcuts` and reads `profile_option_button`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub(crate) struct Object {
+    pub(crate) start: Start,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) members: Vec<String>,
+}
+
+/// Where an [`Object`] starts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Start {
+    /// The object of the class the code sits in: `self`, which a bare
+    /// member name is read on. `class` is the inner class, as
+    /// `Outer.Inner`, or `None` for the file.
+    Own { class: Option<String> },
+    /// What a local, a parameter or a value holds.
+    Held(Origin),
+}
+
+impl Default for Start {
+    /// The file's own object.
+    fn default() -> Self {
+        Self::Own { class: None }
+    }
+}
+
+/// What a variable's declared type or value says it holds.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Origin {
+    /// An object of the type named `Foo` or `Foo.Inner`: a project class or
+    /// an engine one.
+    Class(String),
+    /// The node a lookup finds, by the line and text of its [`NodeAccess`].
+    ///
+    /// [`NodeAccess`]: crate::model::NodeAccess
+    Lookup { line: usize, text: String },
+    /// An engine object that a getter such as `get_tree()` returns.
+    Engine,
+}
+
+/// A class member variable whose declaration says what it holds.
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct MemberType {
+    /// The inner class it belongs to, as `Outer.Inner`, or `None` for the file.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) class: Option<String>,
+    pub(crate) name: String,
+    pub(crate) origin: Origin,
 }
 
 /// Whether a [`SignalUse`] connects or emits its signal.
@@ -71,6 +129,9 @@ pub(crate) enum Handler {
     Method {
         #[serde(skip_serializing_if = "Option::is_none")]
         receiver: Option<String>,
+        /// What the receiver is, as on [`SignalUse::object`].
+        #[serde(skip_serializing_if = "Option::is_none")]
+        object: Option<Object>,
         name: String,
     },
     /// The `emit` of one of the script's own signals, `died.emit`.
