@@ -670,7 +670,7 @@ mod tests {
 
     #[test]
     fn extract_records_each_signal_connection_and_emit_with_its_receiver_and_handler() {
-        let source = "func f(b):\n\t$Player.died.connect(_on_died)\n\tdied.connect(self.hit.emit)\n\tb.connect(\"pressed\", hud.refresh.bind(1))\n\tEvents.won.emit()\n\tself.emit_signal(\"won\")\n\tconnect(\"x\", func(): pass)\n\tb.disconnect(\"pressed\", f)\n";
+        let source = "func f(b):\n\t$Player.died.connect(_on_died)\n\tdied.connect(self.hit.emit)\n\tb.connect(\"pressed\", hud.refresh.bind(1))\n\tEvents.won.emit()\n\tself.emit_signal(\"won\")\n\tconnect(\"x\", func(): pass)\n\t$A.b.connect(func(): won.emit())\n\tb.disconnect(\"pressed\", f)\n";
         let facts = extract("a.gd", source.as_bytes());
         let found: Vec<_> = facts
             .signal_uses
@@ -691,6 +691,8 @@ mod tests {
                 r#"5 Some("Events") won Emit"#,
                 "6 None won Emit",
                 "7 None x Connect(Other)",
+                r#"8 Some("$A") b Connect(Emit("won"))"#,
+                "8 None won Emit",
             ]
         );
     }

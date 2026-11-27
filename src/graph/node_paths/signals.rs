@@ -3,7 +3,7 @@
 //! (SPEC.md §4.1, §4.2).
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::composed::compose;
+use super::composed::{ComposedTree, compose};
 use super::{is_own_lookup, scenes_by_path};
 use crate::graph::resolver::Resolver;
 use crate::model::{
@@ -24,10 +24,19 @@ pub(in crate::graph) struct Signals {
 /// A script's node lookup, by script path, line and text as written.
 type LookupKey<'f> = (&'f str, usize, &'f str);
 
-/// The scripts on the nodes each lookup finds, over every scene the script
-/// runs in. A lookup that finds a node with no project script holds `None`,
-/// and a lookup that finds no node in any scene is missing.
-type Found<'f> = BTreeMap<LookupKey<'f>, BTreeSet<Option<String>>>;
+/// A node that a lookup, or a `[connection]` path, finds in one scene.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+struct Target {
+    /// The project script that runs on the node.
+    script: Option<String>,
+    /// Whether the node sits below the node the lookup runs on: a child's
+    /// signal, which a re-emit bubbles up.
+    below: bool,
+}
+
+/// The nodes each lookup finds, over every scene the script runs in. A
+/// lookup that finds no node in any scene is missing.
+type Found<'f> = BTreeMap<LookupKey<'f>, BTreeSet<Target>>;
 
 /// The `signal-connect` dependencies, signal flows and unresolved
 /// connections of `scripts` and `scenes`.
@@ -37,45 +46,33 @@ pub(in crate::graph) fn signals(
     resolver: &Resolver<'_>,
 ) -> Signals {
     let mut signals = Signals::default();
-    let found = found_lookups(scenes, resolver);
+    let mut found = Found::new();
+    let by_path = scenes_by_path(scenes);
+    for scene in scenes {
+        let tree = compose(scene, &by_path, resolver, &mut Vec::new());
+        scene_lookups(&tree, resolver, &mut found);
+        scene_connections(scene, &tree, resolver, &mut signals);
+    }
     let uses = scripts.iter().flat_map(|script| {
         let uses = script.signal_uses.iter();
         uses.map(move |used| (script, used))
     });
     for (script, used) in uses {
         if let SignalUseKind::Connect(handler) = &used.kind {
-            code_connection(script, used, handler, &found, resolver, &mut signals);
+            let lookups = Lookups {
+                found: &found,
+                resolver,
+            };
+            code_connection(script, used, handler, &lookups, &mut signals);
         }
-    }
-    let by_path = scenes_by_path(scenes);
-    for scene in scenes {
-        scene_connections(scene, &by_path, resolver, &mut signals);
     }
     signals.flows.sort();
     signals.flows.dedup();
     signals
 }
 
-/// What each own lookup of every running script finds, in the composed
-/// tree of each scene.
-fn found_lookups<'f>(scenes: &[SceneFacts], resolver: &Resolver<'f>) -> Found<'f> {
-    let by_path = scenes_by_path(scenes);
-    let mut found = Found::new();
-    for scene in scenes {
-        scene_lookups(scene, &by_path, resolver, &mut found);
-    }
-    found
-}
-
-/// Adds to `found` what each own lookup of the scripts running in
-/// `scene`'s composed tree finds there.
-fn scene_lookups<'f>(
-    scene: &SceneFacts,
-    scenes: &BTreeMap<&str, &SceneFacts>,
-    resolver: &Resolver<'f>,
-    found: &mut Found<'f>,
-) {
-    let tree = compose(scene, scenes, resolver, &mut Vec::new());
+/// Adds to `found` what each own lookup of the scripts running in `tree` finds.
+fn scene_lookups<'f>(tree: &ComposedTree, resolver: &Resolver<'f>, found: &mut Found<'f>) {
     let running = tree.nodes.iter().enumerate().filter(|(_, node)| node.runs);
     let scripts = running
         .filter_map(|(at, node)| Some((at, *resolver.scripts.get(node.script.as_deref()?)?)));
@@ -87,30 +84,77 @@ fn scene_lookups<'f>(
         let target = access.path.as_deref().and_then(|path| tree.find(at, path));
         let Some(target) = target else { continue };
         let key = (facts.path.as_str(), access.line, access.text.as_str());
-        let scripts = found.entry(key).or_default();
-        scripts.insert(tree.nodes[target].script.clone());
+        found
+            .entry(key)
+            .or_default()
+            .insert(target_at(tree, at, target));
     }
 }
 
-/// The scripts on the objects that `receiver` in `script` at `line` can
-/// be: the script itself for `self`, an autoload's file, or what a node
-/// lookup finds. `None` when gdarch can't infer it.
-// shortcut: a typed variable or parameter is not inferred, so connecting
-// through one counts as unresolved. Read type hints if corpora show many.
-fn receiver_scripts(
-    script: &ScriptFacts,
-    line: usize,
-    receiver: Option<&str>,
-    found: &Found<'_>,
-    resolver: &Resolver<'_>,
-) -> Option<BTreeSet<Option<String>>> {
-    let Some(receiver) = receiver else {
-        return Some(BTreeSet::from([Some(script.path.clone())]));
-    };
-    if let Some(file) = resolver.autoload(receiver) {
-        return Some(BTreeSet::from([Some(file)]));
+/// The node at `target` of `tree`, as a lookup from the node at `from` sees it.
+fn target_at(tree: &ComposedTree, from: usize, target: usize) -> Target {
+    let (from_names, target_names) = (&tree.nodes[from].names, &tree.nodes[target].names);
+    Target {
+        script: tree.nodes[target].script.clone(),
+        below: target_names.len() > from_names.len() && target_names.starts_with(from_names),
     }
-    found.get(&(script.path.as_str(), line, receiver)).cloned()
+}
+
+/// How a connection in code finds the objects its receivers name.
+struct Lookups<'l, 'f> {
+    found: &'l Found<'f>,
+    resolver: &'l Resolver<'f>,
+}
+
+impl Lookups<'_, '_> {
+    /// The nodes that `receiver` in `script` at `line` can be: the script's
+    /// own node for `self`, an autoload, or what a node lookup finds.
+    /// `None` when gdarch can't infer it.
+    // shortcut: a typed variable or parameter is not inferred, so connecting
+    // through one counts as unresolved. Read type hints if corpora show many.
+    fn targets(
+        &self,
+        script: &ScriptFacts,
+        line: usize,
+        receiver: Option<&str>,
+    ) -> Option<BTreeSet<Target>> {
+        let Some(receiver) = receiver else {
+            return Some(BTreeSet::from([unmoved(script.path.clone())]));
+        };
+        if let Some(file) = self.resolver.autoload(receiver) {
+            return Some(BTreeSet::from([unmoved(file)]));
+        }
+        self.found
+            .get(&(script.path.as_str(), line, receiver))
+            .cloned()
+    }
+
+    /// The scripts the handler `handler` of a connection in `script` at
+    /// `line` runs in. A method on an object gdarch can't infer gives none.
+    fn handler_scripts(&self, script: &ScriptFacts, line: usize, handler: &Handler) -> Vec<String> {
+        let Handler::Method {
+            receiver: Some(receiver),
+            ..
+        } = handler
+        else {
+            return vec![script.path.clone()];
+        };
+        let targets = self
+            .targets(script, line, Some(receiver))
+            .unwrap_or_default();
+        targets
+            .into_iter()
+            .filter_map(|target| target.script)
+            .collect()
+    }
+}
+
+/// A node with the project script `script` that is no child's.
+const fn unmoved(script: String) -> Target {
+    Target {
+        script: Some(script),
+        below: false,
+    }
 }
 
 /// The dependencies and flows of the code connection `used` in `script`.
@@ -118,91 +162,79 @@ fn code_connection(
     script: &ScriptFacts,
     used: &SignalUse,
     handler: &Handler,
-    found: &Found<'_>,
-    resolver: &Resolver<'_>,
+    lookups: &Lookups<'_, '_>,
     signals: &mut Signals,
 ) {
-    let place = &script.path;
     let receiver = used.receiver.as_deref();
-    let Some(declarers) = receiver_scripts(script, used.line, receiver, found, resolver) else {
+    let Some(targets) = lookups.targets(script, used.line, receiver) else {
         signals.unresolved.push(Unresolved {
-            from: place.clone(),
+            from: script.path.clone(),
             line: used.line,
             mechanism: Mechanism::SignalConnect,
             target: used.receiver.clone(),
         });
         return;
     };
-    // shortcut: a handler on another object reaches no file unless it is
-    // `self` or an autoload, and makes no flow. Look it up like the signal's
-    // receiver if a rule needs it.
-    let handlers = match handler {
-        Handler::Method {
-            receiver: Some(receiver),
-            ..
-        } => resolver.autoload(receiver),
-        Handler::Method { receiver: None, .. } | Handler::Emit(_) | Handler::Other => {
-            Some(place.clone())
-        }
-    };
-    let declarers: Vec<String> = declarers.into_iter().flatten().collect();
-    signals.add(
-        &Connection {
-            place,
+    let handlers = lookups.handler_scripts(script, used.line, handler);
+    let handlers: Vec<&str> = handlers.iter().map(String::as_str).collect();
+    for target in targets {
+        let declarer = target.script.as_deref();
+        let declarer = declarer.and_then(|s| lookups.resolver.signal_declarer(s, &used.signal));
+        let connection = Connection {
+            place: &script.path,
             line: used.line,
             signal: &used.signal,
-            declarers: declarers.iter().map(String::as_str).collect(),
-            handler: handlers.as_deref(),
-            relay: relay(script, handler),
-        },
-        Confidence::Inferred,
-    );
+            declarer,
+            handlers: &handlers,
+            relay: re_emitted(script, handler).filter(|_| target.below),
+        };
+        signals.add(&connection, Confidence::Inferred);
+    }
 }
 
 /// The signal of `script` that `handler` re-emits, if any.
-fn relay(script: &ScriptFacts, handler: &Handler) -> Option<String> {
+fn re_emitted(script: &ScriptFacts, handler: &Handler) -> Option<String> {
     match handler {
         Handler::Emit(signal) => Some(signal.clone()),
         Handler::Method {
             receiver: None,
             name,
-        } => relayed(script, name),
+        } => relay_signal(script, name),
         Handler::Method { .. } | Handler::Other => None,
     }
 }
 
-/// The signal the function `name` of `script` re-emits, when its whole
+/// The signal the function `function` of `script` re-emits, when its whole
 /// body is one emit.
-fn relayed(script: &ScriptFacts, name: &str) -> Option<String> {
+fn relay_signal(script: &ScriptFacts, function: &str) -> Option<String> {
     let mut relays = script.relays.iter();
     relays
-        .rfind(|relay| relay.function == name)
+        .rfind(|relay| relay.function == function)
         .map(|relay| relay.signal.clone())
 }
 
-/// One connection, made at `place` and `line`.
+/// One connection, made at `place` and `line`, to one signal's object.
 struct Connection<'c> {
     place: &'c str,
     line: usize,
     signal: &'c str,
-    /// The scripts that may declare the signal. Empty when the signal's
-    /// object has no project script.
-    declarers: Vec<&'c str>,
-    /// The handler's script, when gdarch knows it.
-    handler: Option<&'c str>,
-    /// The signal of `handler` that the handler re-emits.
+    /// The project script that declares the signal, if any.
+    declarer: Option<&'c str>,
+    /// The scripts the handler runs in.
+    handlers: &'c [&'c str],
+    /// The signal of the handlers that they re-emit, when the signal comes
+    /// from a child.
     relay: Option<String>,
 }
 
 impl Signals {
     /// The dependencies from `connection`'s place to each script it
-    /// knows, and a flow from each declarer to its handler.
+    /// knows, and a flow from its declarer to each handler.
     fn add(&mut self, connection: &Connection<'_>, confidence: Confidence) {
         let ends = connection
-            .declarers
-            .iter()
-            .copied()
-            .chain(connection.handler);
+            .declarer
+            .into_iter()
+            .chain(connection.handlers.iter().copied());
         for to in ends.filter(|to| *to != connection.place) {
             self.dependencies.push(Dependency {
                 from: connection.place.to_string(),
@@ -212,13 +244,13 @@ impl Signals {
                 confidence,
             });
         }
-        let Some(handler) = connection.handler else {
+        let Some(declarer) = connection.declarer else {
             return;
         };
-        let flows = connection.declarers.iter().map(|declarer| SignalFlow {
-            from: (*declarer).to_string(),
+        let flows = connection.handlers.iter().map(|handler| SignalFlow {
+            from: declarer.to_string(),
             signal: connection.signal.to_string(),
-            to: handler.to_string(),
+            to: (*handler).to_string(),
             place: connection.place.to_string(),
             line: connection.line,
             relay: connection.relay.clone(),
@@ -228,34 +260,30 @@ impl Signals {
 }
 
 /// The dependencies and flows of the `[connection]` entries of `scene`,
-/// whose `from` and `to` paths start at the scene's root, as
-/// `SceneState::instantiate` resolves them.
+/// whose composed tree is `tree`. Their `from` and `to` paths start at the
+/// root, as `SceneState::instantiate` resolves them.
 fn scene_connections(
     scene: &SceneFacts,
-    scenes: &BTreeMap<&str, &SceneFacts>,
+    tree: &ComposedTree,
     resolver: &Resolver<'_>,
     signals: &mut Signals,
 ) {
-    if scene.connections.is_empty() {
-        return;
-    }
-    let tree = compose(scene, scenes, resolver, &mut Vec::new());
-    let script_at = |path: &str| {
-        let at = tree.find(0, path)?;
-        tree.nodes[at].script.as_deref()
-    };
     for entry in &scene.connections {
-        let declarer = script_at(&entry.from);
-        let handler = script_at(&entry.to);
+        let (Some(from), Some(to)) = (tree.find(0, &entry.from), tree.find(0, &entry.to)) else {
+            continue;
+        };
+        let emitter = target_at(tree, to, from);
+        let declarer = emitter.script.as_deref();
+        let handler = tree.nodes[to].script.as_deref();
         let handler_facts = handler.and_then(|handler| resolver.scripts.get(handler));
-        let relay = handler_facts.and_then(|facts| relayed(facts, &entry.method));
+        let relay = handler_facts.and_then(|facts| relay_signal(facts, &entry.method));
         let connection = Connection {
             place: &scene.path,
             line: entry.line,
             signal: &entry.signal,
-            declarers: declarer.into_iter().collect(),
-            handler,
-            relay,
+            declarer: declarer.and_then(|s| resolver.signal_declarer(s, &entry.signal)),
+            handlers: &handler.into_iter().collect::<Vec<_>>(),
+            relay: relay.filter(|_| emitter.below),
         };
         signals.add(&connection, Confidence::Certain);
     }
@@ -264,12 +292,15 @@ fn scene_connections(
 /// The script of each singleton autoload that declares only signals, by
 /// autoload name.
 pub(in crate::graph) fn event_buses(resolver: &Resolver<'_>) -> BTreeMap<String, String> {
-    let buses = resolver.autoloads.keys().filter_map(|name| {
-        let path = resolver.autoload(name)?;
-        let facts = resolver.scripts.get(path.as_str())?;
-        is_event_bus(facts).then(|| ((*name).to_string(), path))
-    });
-    buses.collect()
+    let names = resolver.autoloads.keys();
+    names.filter_map(|name| event_bus(resolver, name)).collect()
+}
+
+/// The autoload `name` and its script, when the script is an event bus.
+fn event_bus(resolver: &Resolver<'_>, name: &str) -> Option<(String, String)> {
+    let path = resolver.autoload(name)?;
+    let facts = resolver.scripts.get(path.as_str())?;
+    is_event_bus(facts).then(|| (name.to_string(), path))
 }
 
 /// Whether `facts` declares signals and nothing else.
@@ -310,16 +341,27 @@ mod tests {
 
     #[test]
     fn build_connects_down_to_a_child_signal_without_a_cycle() {
-        let mut level = ready(&["$Player.died.connect(_on_died)"]);
+        let mut level = ready(&[
+            "$Player.died.connect(_on_died)",
+            "$Player.died.connect(%Hud.show_death)",
+        ]);
         level.push_str("func _on_died():\n\tpass\n");
-        let project = composed_project(&[("level.gd", &level)]);
+        let player = "extends Node2D\nsignal died\n";
+        let project = composed_project(&[("level.gd", &level), ("player.gd", player)]);
         assert_eq!(
             connects(&project),
-            [("level.gd", 5, "player.gd", Confidence::Inferred)]
+            [
+                ("level.gd", 5, "player.gd", Confidence::Inferred),
+                ("level.gd", 6, "hud.gd", Confidence::Inferred),
+                ("level.gd", 6, "player.gd", Confidence::Inferred),
+            ]
         );
         assert_eq!(
             flows(&project),
-            ["player.gd died -> level.gd at level.gd:5 None"]
+            [
+                "player.gd died -> hud.gd at level.gd:6 None",
+                "player.gd died -> level.gd at level.gd:5 None",
+            ]
         );
         assert!(project.tangles.is_empty(), "{:?}", project.tangles);
         assert!(project.unresolved.is_empty(), "{:?}", project.unresolved);
@@ -354,6 +396,20 @@ mod tests {
     }
 
     #[test]
+    fn build_takes_the_declarer_up_the_extends_chain_and_a_relay_only_from_a_child() {
+        let player = "extends \"res://actor.gd\"\n";
+        let actor = "extends Node2D\nsignal died\n";
+        let gun = "extends Node2D\nsignal fired\nfunc _ready():\n\tget_node(\"..\").died.connect(fired.emit)\n\tget_node(\"..\").visibility_changed.connect(fired.emit)\n";
+        let project =
+            composed_project(&[("actor.gd", actor), ("gun.gd", gun), ("player.gd", player)]);
+        assert_eq!(
+            flows(&project),
+            ["actor.gd died -> gun.gd at gun.gd:4 None"],
+            "the parent's signal is no child's, and an engine signal has no declarer"
+        );
+    }
+
+    #[test]
     fn build_counts_a_connection_whose_receiver_it_cannot_infer_as_unresolved() {
         let level = ready(&[
             "hud.hit.connect(_on_hit)",
@@ -362,7 +418,8 @@ mod tests {
             "%Hud.hit.connect(hit.emit)",
             "tree_exited.connect(_on_hit)",
         ]);
-        let project = composed_project(&[("level.gd", &level)]);
+        let hud = "extends Node2D\nsignal hit\n";
+        let project = composed_project(&[("hud.gd", hud), ("level.gd", &level)]);
         let unresolved: Vec<_> = project
             .unresolved
             .iter()
@@ -379,10 +436,8 @@ mod tests {
         );
         assert_eq!(
             flows(&project),
-            [
-                "hud.gd hit -> level.gd at level.gd:8 Some(\"hit\")",
-                "level.gd tree_exited -> level.gd at level.gd:9 None",
-            ]
+            ["hud.gd hit -> level.gd at level.gd:8 Some(\"hit\")"],
+            "`tree_exited` is the engine's, with no project declarer"
         );
     }
 }

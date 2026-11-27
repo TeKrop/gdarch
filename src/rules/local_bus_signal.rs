@@ -5,7 +5,7 @@ use super::{
     script_violation,
 };
 use crate::model::{
-    Declaration, DeclarationKind, Level, Mechanism, Project, SignalUseKind, Violation,
+    Declaration, DeclarationKind, Dependency, Level, Mechanism, Project, SignalUseKind, Violation,
 };
 
 declare_rule! {
@@ -131,20 +131,27 @@ struct ScenesOf<'p> {
 
 impl<'p> ScenesOf<'p> {
     fn new(project: &'p Project) -> Self {
-        let mut scenes = Self {
-            attaching: BTreeMap::new(),
-            instanced: BTreeMap::new(),
-        };
-        for d in &project.dependencies {
-            let (from, to) = (d.from.as_str(), d.to.as_str());
-            match d.mechanism {
-                Mechanism::Attaches => scenes.attaching.entry(to).or_default().insert(from),
-                Mechanism::Instances => scenes.instanced.entry(from).or_default().insert(to),
-                _ => false,
-            };
+        Self {
+            attaching: edges(project, Mechanism::Attaches, |d| (&d.to, &d.from)),
+            instanced: edges(project, Mechanism::Instances, |d| (&d.from, &d.to)),
         }
-        scenes
     }
+}
+
+/// The dependencies of `mechanism` in `project`, as a table from one end to
+/// the set of the other ends. `ends` gives a dependency's key and value.
+fn edges<'p>(
+    project: &'p Project,
+    mechanism: Mechanism,
+    ends: fn(&'p Dependency) -> (&'p String, &'p String),
+) -> BTreeMap<&'p str, BTreeSet<&'p str>> {
+    let mut table: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    let dependencies = project.dependencies.iter();
+    for d in dependencies.filter(|d| d.mechanism == mechanism) {
+        let (key, value) = ends(d);
+        table.entry(key).or_default().insert(value);
+    }
+    table
 }
 
 /// The scripts that emit and connect one bus signal.
@@ -199,11 +206,11 @@ fn groups<'p>(scene: &'p str, scenes: &ScenesOf<'p>) -> Vec<Vec<&'p str>> {
     std::iter::once(vec![scene]).chain(pairs).collect()
 }
 
-/// Whether each site's scenes in `holders` include a scene of `group`.
+/// Whether every scene of each site in `holders` is in `group`. A script
+/// attached in several scenes counts as being in each.
 fn holds_all(group: &[&str], holders: &[&BTreeSet<&str>]) -> bool {
-    holders
-        .iter()
-        .all(|holder| group.iter().any(|scene| holder.contains(scene)))
+    let mut scenes = holders.iter().flat_map(|holder| holder.iter());
+    scenes.all(|scene| group.contains(scene))
 }
 
 /// The violation of the bus signal `signal`, declared in `path` for the

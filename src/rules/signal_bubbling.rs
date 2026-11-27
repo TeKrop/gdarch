@@ -15,7 +15,12 @@ declare_rule! {
     ///
     /// A node re-emits a signal in one of two ways. It connects the child's
     /// signal straight to one of its own signals' `emit`, or it connects it
-    /// to a function whose whole body is one `emit` of its own signal.
+    /// to a function or lambda whose whole body is one `emit` of its own
+    /// signal. Only a signal of a node below it counts: a child, the node
+    /// a `$` path names, or the `from` of an editor connection below its
+    /// `to`. A script that re-emits the same signal of a child running the
+    /// same script, as nested menu items do, is flagged too, since the tree
+    /// can nest it any number of times.
     ///
     /// ```text
     /// # level.gd, the parent of Player
@@ -34,7 +39,8 @@ declare_rule! {
         family: Family::Signals,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],
         settings: &[],
-        baseline: "One entry per second re-emit, keyed by the name of the signal it re-emits.",
+        baseline: "One entry per second re-emit, keyed by the name of the child's signal it \
+                   connects to, such as `player_died` in `$Level.player_died.connect(game_over.emit)`.",
         why: "Godot lets any node connect a child's signal and emit its own in \
               turn, so a signal can climb the tree one parent at a time. Each \
               step is one more connection and one more file to open to find \
@@ -104,25 +110,24 @@ impl Rule for SignalBubbling {
     }
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
-        let relays = project.signal_flows.iter().filter(|flow| is_relay(flow));
-        // Each signal a file emits again from another file's signal.
-        let relayed: BTreeSet<(&str, &str)> = relays
-            .clone()
-            .filter_map(|flow| Some((flow.to.as_str(), flow.relay.as_deref()?)))
+        let relays = project.signal_flows.iter();
+        let relays: Vec<(&SignalFlow, &str)> = relays
+            .filter_map(|flow| Some((flow, flow.relay.as_deref()?)))
             .collect();
-        let second = relays.filter(|flow| relayed.contains(&(flow.from.as_str(), &flow.signal)));
-        out.extend(second.map(violation));
+        // Each signal a file emits again from a child's signal.
+        let relayed: BTreeSet<(&str, &str)> = relays
+            .iter()
+            .map(|&(flow, relay)| (flow.to.as_str(), relay))
+            .collect();
+        let second = relays
+            .into_iter()
+            .filter(|(flow, _)| relayed.contains(&(flow.from.as_str(), flow.signal.as_str())));
+        out.extend(second.map(|(flow, relay)| violation(flow, relay)));
     }
 }
 
-/// Whether `flow` re-emits another file's signal as its handler's own.
-fn is_relay(flow: &SignalFlow) -> bool {
-    flow.relay.is_some() && flow.from != flow.to
-}
-
-/// The violation of the second re-emit `flow`.
-fn violation(flow: &SignalFlow) -> Violation {
-    let relay = flow.relay.as_deref().unwrap_or_default();
+/// The violation of the second re-emit `flow`, which re-emits as `relay`.
+fn violation(flow: &SignalFlow, relay: &str) -> Violation {
     let message = format!(
         "re-emits `{signal}` of `{from}` as `{relay}`, and `{from}` already re-emits a child's signal as `{signal}`",
         signal = flow.signal,

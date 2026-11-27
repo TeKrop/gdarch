@@ -24,7 +24,14 @@ pub(super) fn signal_use(tree: &SyntaxTree, node: &SyntaxNode) -> Option<SignalU
 /// body is one emit of a signal of the script.
 pub(super) fn relay(node: &SyntaxNode) -> Option<Relay> {
     let func = ast::Func::cast(node.clone())?;
-    let body = func.body()?;
+    Some(Relay {
+        signal: one_emit(&func.body()?)?,
+        function: func.name()?.text().to_string(),
+    })
+}
+
+/// The signal of the script that `body` emits, when that is all it does.
+fn one_emit(body: &ast::Suite) -> Option<String> {
     let mut statements = body.statements();
     let (Some(ast::Stmt::Expr(statement)), None) = (statements.next(), statements.next()) else {
         return None;
@@ -32,13 +39,10 @@ pub(super) fn relay(node: &SyntaxNode) -> Option<Relay> {
     let Some(ast::Expr::Call(call)) = statement.expr() else {
         return None;
     };
-    let (SignalUseKind::Emit, None, signal, _) = parsed_use(&call)? else {
-        return None;
-    };
-    Some(Relay {
-        function: func.name()?.text().to_string(),
-        signal,
-    })
+    match parsed_use(&call)? {
+        (SignalUseKind::Emit, None, signal, _) => Some(signal),
+        _ => None,
+    }
 }
 
 /// What `call` does with a signal: its kind, the receiver of the signal,
@@ -52,28 +56,29 @@ fn parsed_use(
     let mut arguments = call.arguments();
     let first = arguments.next();
     let named = first.as_ref().and_then(name_literal);
+    let on_object = base.as_ref().and_then(receiver);
     let (kind, receiver, signal) = match (method.text(), named) {
-        ("connect", Some(signal)) => (
-            SignalUseKind::Connect(handler(arguments.next())),
-            base.as_ref().and_then(receiver),
-            signal,
-        ),
-        ("emit_signal", Some(signal)) => (
-            SignalUseKind::Emit,
-            base.as_ref().and_then(receiver),
-            signal,
-        ),
-        ("connect", None) => {
-            let (receiver, signal) = signal_of(&base?)?;
-            (SignalUseKind::Connect(handler(first)), receiver, signal)
-        }
-        ("emit", _) => {
-            let (receiver, signal) = signal_of(&base?)?;
-            (SignalUseKind::Emit, receiver, signal)
-        }
+        ("connect", Some(signal)) => (connect(arguments.next()), on_object, signal),
+        ("emit_signal", Some(signal)) => (SignalUseKind::Emit, on_object, signal),
+        ("connect", None) => with_signal(connect(first), &base?)?,
+        ("emit", _) => with_signal(SignalUseKind::Emit, &base?)?,
         _ => return None,
     };
     Some((kind, receiver, signal, method))
+}
+
+/// A connection to the callable `handler`.
+fn connect(handler: Option<ast::Expr>) -> SignalUseKind {
+    SignalUseKind::Connect(self::handler(handler))
+}
+
+/// `kind`, with the receiver and the name of the signal `expr` reads.
+fn with_signal(
+    kind: SignalUseKind,
+    expr: &ast::Expr,
+) -> Option<(SignalUseKind, Option<String>, String)> {
+    let (receiver, signal) = signal_of(expr)?;
+    Some((kind, receiver, signal))
 }
 
 /// The object `call` is made on, if any, and the method's name token.
@@ -114,7 +119,8 @@ fn signal_of(expr: &ast::Expr) -> Option<(Option<String>, String)> {
 }
 
 /// The handler a connection's callable `expr` names. `bind()` and
-/// `unbind()` keep the callable they are called on.
+/// `unbind()` keep the callable they are called on, and a lambda whose
+/// whole body is one emit of a signal of the script re-emits it.
 fn handler(expr: Option<ast::Expr>) -> Handler {
     match expr {
         Some(ast::Expr::Name(name)) => name.name().map_or(Handler::Other, |name| Handler::Method {
@@ -122,6 +128,10 @@ fn handler(expr: Option<ast::Expr>) -> Handler {
             name: name.text().to_string(),
         }),
         Some(ast::Expr::Attribute(attribute)) => attribute_handler(&attribute),
+        Some(ast::Expr::Lambda(lambda)) => lambda
+            .body()
+            .and_then(|body| one_emit(&body))
+            .map_or(Handler::Other, Handler::Emit),
         Some(ast::Expr::Call(call)) => match call.callee() {
             Some(ast::Expr::Attribute(bound)) if is_binding(&bound) => handler(bound.base()),
             _ => Handler::Other,

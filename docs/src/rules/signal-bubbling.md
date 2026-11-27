@@ -8,7 +8,12 @@ connection.
 
 A node re-emits a signal in one of two ways. It connects the child's
 signal straight to one of its own signals' `emit`, or it connects it
-to a function whose whole body is one `emit` of its own signal.
+to a function or lambda whose whole body is one `emit` of its own
+signal. Only a signal of a node below it counts: a child, the node
+a `$` path names, or the `from` of an editor connection below its
+`to`. A script that re-emits the same signal of a child running the
+same script, as nested menu items do, is flagged too, since the tree
+can nest it any number of times.
 
 ```text
 # level.gd, the parent of Player
@@ -135,7 +140,7 @@ With no config, the rule's level is `error`.
 
 ## Baseline
 
-One entry per second re-emit, keyed by the name of the signal it re-emits.
+One entry per second re-emit, keyed by the name of the child's signal it connects to, such as `player_died` in `$Level.player_died.connect(game_over.emit)`.
 
 ## Sources
 

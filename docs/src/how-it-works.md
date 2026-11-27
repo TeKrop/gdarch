@@ -519,9 +519,12 @@ and `player.gd` doesn't depend on `level.gd`, which keeps "call down, signal
 up" free of cycles.
 
 The direction from the declarer to the handler is a **signal flow**, kept
-apart from the dependencies. A flow also records the signal the handler
-re-emits, when the handler is `my_signal.emit` or a function whose whole body
-is one emit. Signal rules read flows, and the cycle and fan rules never do.
+apart from the dependencies. Its declarer is the script on the `extends` chain
+that declares the signal, so an engine signal has no flow. A flow also records
+the signal the handler re-emits, when the signal comes from a node below the
+handler's and the handler is `my_signal.emit`, or a function or lambda whose
+whole body is one emit. Signal rules read flows, and the cycle and fan rules
+never do.
 
 ### Dropped dependencies
 

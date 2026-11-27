@@ -471,14 +471,6 @@ mod tests {
         ];
         let script = ScriptFacts {
             path: "enemy.gd".to_string(),
-            declarations: Vec::new(),
-            parse_error: None,
-            node_accesses: Vec::new(),
-            private_accesses: Vec::new(),
-            signals_by_name: Vec::new(),
-            signal_uses: Vec::new(),
-            relays: Vec::new(),
-            resource_paths: Vec::new(),
             references: [
                 // The scene factory idiom: dropped.
                 (Preload, "res://enemy.tscn"),
@@ -492,6 +484,7 @@ mod tests {
                 class: None,
             })
             .collect(),
+            ..ScriptFacts::default()
         };
         let uid_files = [
             UidFile {
@@ -605,14 +598,6 @@ mod tests {
         cleared.nodes[0].script = Some(ScriptValue::Null);
         let script = ScriptFacts {
             path: "enemy.gd".to_string(),
-            declarations: Vec::new(),
-            parse_error: None,
-            node_accesses: Vec::new(),
-            private_accesses: Vec::new(),
-            signals_by_name: Vec::new(),
-            signal_uses: Vec::new(),
-            relays: Vec::new(),
-            resource_paths: Vec::new(),
             references: ["res://boss.tscn", "res://cleared.tscn", "res://loop.tscn"]
                 .into_iter()
                 .map(|path| Reference {
@@ -622,6 +607,7 @@ mod tests {
                     class: None,
                 })
                 .collect(),
+            ..ScriptFacts::default()
         };
         let project = build(
             files.map(str::to_string).to_vec(),
@@ -657,14 +643,6 @@ mod tests {
         let files = ["events.gd", "hud.gd", "music.tscn", "save.gd"];
         let script = ScriptFacts {
             path: "hud.gd".to_string(),
-            declarations: Vec::new(),
-            parse_error: None,
-            node_accesses: Vec::new(),
-            private_accesses: Vec::new(),
-            signals_by_name: Vec::new(),
-            signal_uses: Vec::new(),
-            relays: Vec::new(),
-            resource_paths: Vec::new(),
             references: [
                 (Mechanism::ClassRef, "Events"),
                 // No `*`: no global name, so `Save` stays unresolved.
@@ -682,6 +660,7 @@ mod tests {
                 class: None,
             })
             .collect(),
+            ..ScriptFacts::default()
         };
         let autoload = |name: &str, path: &str, singleton| Autoload {
             name: name.to_string(),
@@ -734,13 +713,7 @@ mod tests {
             path: path.to_string(),
             declarations: declarations.into_iter().collect(),
             references,
-            node_accesses: Vec::new(),
-            private_accesses: Vec::new(),
-            signals_by_name: Vec::new(),
-            signal_uses: Vec::new(),
-            relays: Vec::new(),
-            resource_paths: Vec::new(),
-            parse_error: None,
+            ..ScriptFacts::default()
         }
     }
 
