@@ -698,6 +698,29 @@ mod tests {
     }
 
     #[test]
+    fn extract_records_an_awaited_signal_as_a_connection_and_skips_an_awaited_call() {
+        let source = "func f():\n\tvar won: bool = await Events.combat_finished\n\tawait died\n\tawait load_level()\n";
+        let facts = extract("a.gd", source.as_bytes());
+        let found: Vec<_> = facts
+            .signal_uses
+            .iter()
+            .map(|used| {
+                format!(
+                    "{} {:?} {} {:?}",
+                    used.line, used.receiver, used.signal, used.kind
+                )
+            })
+            .collect();
+        assert_eq!(
+            found,
+            [
+                r#"2 Some("Events") combat_finished Connect(Other)"#,
+                "3 None died Connect(Other)",
+            ]
+        );
+    }
+
+    #[test]
     fn extract_records_the_functions_whose_whole_body_is_one_emit() {
         let source = "signal hit\nfunc _a(_x):\n\thit.emit()\nfunc _b():\n\temit_signal(\"hit\", 1)\nfunc _c():\n\tprint(1)\n\thit.emit()\nfunc _d():\n\t$Hud.hit.emit()\n";
         let facts = extract("a.gd", source.as_bytes());

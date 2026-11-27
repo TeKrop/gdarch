@@ -8,8 +8,11 @@ use super::node_access::collapsed;
 use crate::model::{Handler, Relay, SignalUse, SignalUseKind};
 
 /// The connection or emit `node` makes, when it is a `connect()`, `emit()`
-/// or `emit_signal()` call.
+/// or `emit_signal()` call, or an `await` of a signal.
 pub(super) fn signal_use(tree: &SyntaxTree, node: &SyntaxNode) -> Option<SignalUse> {
+    if let Some(awaited) = ast::AwaitExpr::cast(node.clone()) {
+        return awaited_signal(tree, &awaited);
+    }
     let call = ast::CallExpr::cast(node.clone())?;
     let (parsed, method) = parsed_use(&call)?;
     Some(SignalUse {
@@ -17,6 +20,19 @@ pub(super) fn signal_use(tree: &SyntaxTree, node: &SyntaxNode) -> Option<SignalU
         receiver: parsed.receiver,
         signal: parsed.signal,
         line: line(tree, &method),
+    })
+}
+
+/// The signal `awaited` waits for, as a connection with no named handler:
+/// the code after the `await` runs when the signal fires. Awaiting a
+/// coroutine call reads no signal.
+fn awaited_signal(tree: &SyntaxTree, awaited: &ast::AwaitExpr) -> Option<SignalUse> {
+    let (receiver, signal) = signal_of(&awaited.operand()?)?;
+    Some(SignalUse {
+        kind: SignalUseKind::Connect(Handler::Other),
+        receiver,
+        signal,
+        line: line(tree, &awaited.syntax().first_token()?),
     })
 }
 

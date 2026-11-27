@@ -10,8 +10,8 @@ use crate::model::{
 
 declare_rule! {
     /// Flags a signal of an event bus that only one corner of the project
-    /// uses: every script that emits or connects it sits in one scene, or
-    /// in a scene and a scene it instances directly. A script attached in
+    /// uses: every script that emits, connects or awaits it sits in one
+    /// scene, or in a scene and a scene it instances directly. A script attached in
     /// several scenes counts as being in each. The signal is flagged at its
     /// declaration in the bus.
     ///

@@ -512,9 +512,9 @@ formats print the count, and `json` lists each one in `unresolved`.
 ### Signal flow
 
 A connection makes `signal-connect` dependencies only from the place that
-connects: the script that calls `connect()`, or the `.tscn` file of an editor
-connection. They go to the file that declares the signal and to the file of
-the handler. So `level.gd` connecting `$Player.died` depends on `player.gd`,
+connects: the script that calls `connect()` or awaits the signal with
+`await`, or the `.tscn` file of an editor connection. They go to the file
+that declares the signal and to the file of the handler. So `level.gd` connecting `$Player.died` depends on `player.gd`,
 and `player.gd` doesn't depend on `level.gd`, which keeps "call down, signal
 up" free of cycles.
 
