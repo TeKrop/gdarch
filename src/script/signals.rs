@@ -11,11 +11,11 @@ use crate::model::{Handler, Relay, SignalUse, SignalUseKind};
 /// or `emit_signal()` call.
 pub(super) fn signal_use(tree: &SyntaxTree, node: &SyntaxNode) -> Option<SignalUse> {
     let call = ast::CallExpr::cast(node.clone())?;
-    let (kind, receiver, signal, method) = parsed_use(&call)?;
+    let (parsed, method) = parsed_use(&call)?;
     Some(SignalUse {
-        kind,
-        receiver,
-        signal,
+        kind: parsed.kind,
+        receiver: parsed.receiver,
+        signal: parsed.signal,
         line: line(tree, &method),
     })
 }
@@ -39,32 +39,45 @@ fn one_emit(body: &ast::Suite) -> Option<String> {
     let Some(ast::Expr::Call(call)) = statement.expr() else {
         return None;
     };
-    match parsed_use(&call)? {
-        (SignalUseKind::Emit, None, signal, _) => Some(signal),
-        _ => None,
+    match parsed_use(&call)?.0 {
+        Parsed {
+            kind: SignalUseKind::Emit,
+            receiver: None,
+            signal,
+        } => Some(signal),
+        Parsed { .. } => None,
     }
 }
 
-/// What `call` does with a signal: its kind, the receiver of the signal,
-/// the signal's name and the method's name token. A `connect()` or
+/// What a call does with a signal, before the line is known.
+struct Parsed {
+    kind: SignalUseKind,
+    receiver: Option<String>,
+    signal: String,
+}
+
+/// What `call` does with a signal, and the method's name token. A `connect()` or
 /// `emit_signal()` with a string literal first names the signal by it, and
 /// any other `connect()` or `emit()` is called on the signal itself.
-fn parsed_use(
-    call: &ast::CallExpr,
-) -> Option<(SignalUseKind, Option<String>, String, SyntaxToken)> {
+fn parsed_use(call: &ast::CallExpr) -> Option<(Parsed, SyntaxToken)> {
     let (base, method) = callee(call)?;
     let mut arguments = call.arguments();
     let first = arguments.next();
-    let named = first.as_ref().and_then(name_literal);
+    let named_signal = first.as_ref().and_then(name_literal);
     let on_object = base.as_ref().and_then(receiver);
-    let (kind, receiver, signal) = match (method.text(), named) {
-        ("connect", Some(signal)) => (connect(arguments.next()), on_object, signal),
-        ("emit_signal", Some(signal)) => (SignalUseKind::Emit, on_object, signal),
+    let named = |kind, signal| Parsed {
+        kind,
+        receiver: on_object,
+        signal,
+    };
+    let parsed = match (method.text(), named_signal) {
+        ("connect", Some(signal)) => named(connect(arguments.next()), signal),
+        ("emit_signal", Some(signal)) => named(SignalUseKind::Emit, signal),
         ("connect", None) => with_signal(connect(first), &base?)?,
         ("emit", _) => with_signal(SignalUseKind::Emit, &base?)?,
         _ => return None,
     };
-    Some((kind, receiver, signal, method))
+    Some((parsed, method))
 }
 
 /// A connection to the callable `handler`.
@@ -73,12 +86,13 @@ fn connect(handler: Option<ast::Expr>) -> SignalUseKind {
 }
 
 /// `kind`, with the receiver and the name of the signal `expr` reads.
-fn with_signal(
-    kind: SignalUseKind,
-    expr: &ast::Expr,
-) -> Option<(SignalUseKind, Option<String>, String)> {
+fn with_signal(kind: SignalUseKind, expr: &ast::Expr) -> Option<Parsed> {
     let (receiver, signal) = signal_of(expr)?;
-    Some((kind, receiver, signal))
+    Some(Parsed {
+        kind,
+        receiver,
+        signal,
+    })
 }
 
 /// The object `call` is made on, if any, and the method's name token.

@@ -132,8 +132,12 @@ struct ScenesOf<'p> {
 impl<'p> ScenesOf<'p> {
     fn new(project: &'p Project) -> Self {
         Self {
-            attaching: edges(project, Mechanism::Attaches, |d| (&d.to, &d.from)),
-            instanced: edges(project, Mechanism::Instances, |d| (&d.from, &d.to)),
+            attaching: edges(project, Mechanism::Attaches, |d| {
+                (d.to.as_str(), d.from.as_str())
+            }),
+            instanced: edges(project, Mechanism::Instances, |d| {
+                (d.from.as_str(), d.to.as_str())
+            }),
         }
     }
 }
@@ -143,7 +147,7 @@ impl<'p> ScenesOf<'p> {
 fn edges<'p>(
     project: &'p Project,
     mechanism: Mechanism,
-    ends: fn(&'p Dependency) -> (&'p String, &'p String),
+    ends: fn(&'p Dependency) -> (&'p str, &'p str),
 ) -> BTreeMap<&'p str, BTreeSet<&'p str>> {
     let mut table: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
     let dependencies = project.dependencies.iter();

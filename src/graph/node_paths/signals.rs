@@ -26,7 +26,7 @@ type LookupKey<'f> = (&'f str, usize, &'f str);
 
 /// A node that a lookup, or a `[connection]` path, finds in one scene.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-struct Target {
+struct FoundNode {
     /// The project script that runs on the node.
     script: Option<String>,
     /// Whether the node sits below the node the lookup runs on: a child's
@@ -36,7 +36,7 @@ struct Target {
 
 /// The nodes each lookup finds, over every scene the script runs in. A
 /// lookup that finds no node in any scene is missing.
-type Found<'f> = BTreeMap<LookupKey<'f>, BTreeSet<Target>>;
+type Found<'f> = BTreeMap<LookupKey<'f>, BTreeSet<FoundNode>>;
 
 /// The `signal-connect` dependencies, signal flows and unresolved
 /// connections of `scripts` and `scenes`.
@@ -92,9 +92,9 @@ fn scene_lookups<'f>(tree: &ComposedTree, resolver: &Resolver<'f>, found: &mut F
 }
 
 /// The node at `target` of `tree`, as a lookup from the node at `from` sees it.
-fn target_at(tree: &ComposedTree, from: usize, target: usize) -> Target {
+fn target_at(tree: &ComposedTree, from: usize, target: usize) -> FoundNode {
     let (from_names, target_names) = (&tree.nodes[from].names, &tree.nodes[target].names);
-    Target {
+    FoundNode {
         script: tree.nodes[target].script.clone(),
         below: target_names.len() > from_names.len() && target_names.starts_with(from_names),
     }
@@ -117,7 +117,7 @@ impl Lookups<'_, '_> {
         script: &ScriptFacts,
         line: usize,
         receiver: Option<&str>,
-    ) -> Option<BTreeSet<Target>> {
+    ) -> Option<BTreeSet<FoundNode>> {
         let Some(receiver) = receiver else {
             return Some(BTreeSet::from([unmoved(script.path.clone())]));
         };
@@ -150,8 +150,8 @@ impl Lookups<'_, '_> {
 }
 
 /// A node with the project script `script` that is no child's.
-const fn unmoved(script: String) -> Target {
-    Target {
+const fn unmoved(script: String) -> FoundNode {
+    FoundNode {
         script: Some(script),
         below: false,
     }
