@@ -20,16 +20,16 @@ jobs:
   check:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v6
-      - uses: extractions/setup-just@v3
+      - uses: actions/checkout@v7
+      - uses: extractions/setup-just@v4
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-run-bin
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.0
         with:
           enable-cache: true
       - uses: Swatinem/rust-cache@v2
-      - uses: actions/cache@v5
+      - uses: actions/cache@v6
         with:
           path: .bin
           key: bin-${{ runner.os }}-${{ hashFiles('Cargo.toml') }}
@@ -39,17 +39,16 @@ jobs:
   test:
     runs-on: windows-2025
     steps:
-      - uses: actions/checkout@v6
-      - uses: extractions/setup-just@v3
+      - uses: actions/checkout@v7
+      - uses: extractions/setup-just@v4
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-run-bin
       - uses: Swatinem/rust-cache@v2
-      - uses: actions/cache@v5
+      - uses: actions/cache@v6
         with:
           path: .bin
           key: bin-${{ runner.os }}-${{ hashFiles('Cargo.toml') }}
-      - run: cargo bin --install
       - run: just test
 
   pr-title:
