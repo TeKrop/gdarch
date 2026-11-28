@@ -191,6 +191,38 @@ div.gd-mermaid .flowchart-link[id^="passes"] {
     font-family: var(--md-code-font-family);
     font-size: 0.75rem;
     padding: 3.5em 1.5em 1.5em;
+    /* The site's code colours, so the terminal follows the light and dark palettes. */
+    --color-bg: var(--md-code-bg-color);
+    --color-text: var(--md-code-fg-color);
+    --color-text-subtle: var(--md-default-fg-color--light);
+    /* Xubuntu's Greybird window: a shaded title bar over the terminal body. */
+    background:
+        linear-gradient(var(--md-default-fg-color--lightest), var(--md-default-fg-color--lightest))
+        top / 100% 2em no-repeat,
+        var(--color-bg);
+}
+
+/* Greybird's flat minimize, maximize and close glyphs on the right of the title bar. */
+[data-termynal]:before {
+    content: '─  +  ✖';
+    top: 0;
+    left: auto;
+    right: 0.75em;
+    width: auto;
+    height: auto;
+    line-height: 2em;
+    white-space: pre;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--color-text-subtle);
+}
+
+/* Greybird's centred window title. */
+[data-termynal]:after {
+    top: 0;
+    line-height: 2em;
+    font-weight: bold;
 }
 
 [data-termynal] [data-ty] {
@@ -203,3 +235,12 @@ div.gd-mermaid .flowchart-link[id^="passes"] {
 .md-typeset h1:has(> img) .headerlink { display: none; }
 .md-typeset h1:has(> img) { margin-bottom: 0.5em; }
 .md-typeset h1 > img { display: block; }
+
+/* gdarch's text styles in an animated terminal, from src/output/style.rs, which
+   gd-termynal.js marks with these classes. */
+.ty-colon { color: var(--tree-node); }
+.ty-dim { opacity: 0.6; }
+.ty-verb { color: var(--fix-after); font-weight: bold; }
+.ty-error { color: var(--check-error); font-weight: bold; }
+.ty-warning { color: var(--check-caution); font-weight: bold; }
+.ty-caution { color: var(--check-caution); }
