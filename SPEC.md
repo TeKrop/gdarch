@@ -918,7 +918,7 @@ pub(crate) trait Rule {
 4. Fixture rule only: add `tests/fixtures/<rule-id>/` and accept the snapshot with `cargo insta review`.
 5. Run `just generate` and commit the regenerated pages and schemas.
 
-`cargo test` catches a missed step. A test checks that every file in `src/rules/` except `mod.rs` and `forbid.rs` is in the registry, and that IDs are unique and kebab-case. A missing snapshot fails, and stale pages fail the drift test.
+`cargo test` catches a missed step. A test checks that every file in `src/rules/` except `mod.rs`, `glob.rs` and `forbid.rs` is in the registry, and that IDs are unique and kebab-case. A missing snapshot fails, and stale pages fail the drift test.
 
 ### 12.5 Output
 

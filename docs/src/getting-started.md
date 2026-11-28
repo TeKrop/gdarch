@@ -24,18 +24,7 @@ To pick another preset or change a rule's level, write a starter config with `gd
 
 ## Exit codes
 
-CI can gate on the exit code of `gdarch check`:
-
-| Code | Meaning |
-|---|---|
-| 0 | No `error`-level violation outside the baseline, and no stale baseline entry. Warnings don't fail the run. |
-| 1 | At least one `error`-level violation outside the baseline, or a stale baseline entry. |
-| 2 | The check couldn't run, for example because no folder above the path holds a `project.godot`, or because `gdarch.toml` has an unknown key. |
-
-> [!NOTE]
-> gdarch prints a warning for a file it can't parse and counts the file as `unparsed` on the `Checked` line. The warning doesn't change the exit code, so CI passes even when gdarch skipped part of a file.
-
-When you name files or folders, only the violations that touch them count. [Command line](cli.md#gdarch-check) lists the options of `gdarch check`.
+CI can gate on the exit code of `gdarch check`. It is 0 when no `error` violation is left, 1 when one is or a baseline entry is stale, and 2 when the check couldn't run. [Output formats and exit codes](output.md#exit-codes) has the details and the other formats, such as annotations for GitHub Actions.
 
 ## Adopt a baseline
 
@@ -45,4 +34,4 @@ A project that has run without gdarch often has many violations on its first run
 2. Commit `gdarch-baseline.json`.
 3. Run `gdarch check` in CI. It hides the recorded violations and counts them on the summary line, as in `All checks passed (40 baselined)`.
 
-The baseline only shrinks. When you fix a recorded violation, its entry becomes stale, and a stale entry fails the run with exit code 1 until you run `gdarch baseline` again to drop it. Once the file exists, `gdarch baseline` without `--add` never records a new violation, so new debt stays visible. `gdarch baseline --add` records the new violations too.
+The baseline only shrinks. When you fix a recorded violation, its entry becomes stale and fails the run until you run `gdarch baseline` again. [Suppressions and baseline](suppressions.md) explains stale entries and `--add`, and the inline allows and per-rule `exclude` for violations you accept for good.
