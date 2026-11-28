@@ -9,7 +9,6 @@ info:
 success: true
 exit_code: 0
 ----- stdout -----
-
 Checked 1 file (1 gd) in [TIME]
 All checks passed
 

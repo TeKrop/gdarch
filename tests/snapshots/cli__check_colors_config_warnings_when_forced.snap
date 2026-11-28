@@ -13,7 +13,6 @@ info:
 success: true
 exit_code: 0
 ----- stdout -----
-
 [1m[32mChecked[0m 0 files in [TIME]
 [1m[32mAll checks passed[0m
 

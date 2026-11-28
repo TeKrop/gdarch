@@ -85,9 +85,9 @@ pub(crate) fn write(outcome: &Outcome, format: Format, out: &mut impl fmt::Write
     // `full` ends a snippet with a blank line, and the summary needs exactly one.
     let violations = violations.trim_end_matches('\n');
     if !violations.is_empty() {
-        writeln!(out, "{violations}")?;
+        // One blank line between the violations and the summary.
+        writeln!(out, "{violations}\n")?;
     }
-    writeln!(out)?;
     let mut lines = String::new();
     summary_lines(
         &mut lines,

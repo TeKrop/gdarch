@@ -9,7 +9,6 @@ info:
 success: true
 exit_code: 0
 ----- stdout -----
-
 Checked 21 files (18 gd, 3 tscn) in [TIME]
 All checks passed
 
