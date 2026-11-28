@@ -1,0 +1,23 @@
+---
+source: tests/suppress.rs
+expression: "report(&[])"
+---
+warning: [ROOT]/gdarch.toml:7:20: dependency-cycle: exclude entry `nothing` excludes no violation
+warning: [ROOT]/gdarch.toml:11:16: folder-cycle: exclude entry `other.gd` excludes no violation
+warning: excluded/e.gd:5:29: `gdarch:allow no-print` covers no violation
+warning: loud.gd:3:55: `gdarch:allow fan-out` covers no violation
+warning: wiring.gd:17:34: `gdarch:allow no-print` covers no violation
+.: error[folder-cycle] 2 folder groups depend on each other through 2 folder dependencies (5 file pairs)
+    . -> magik (4 file pairs)
+    magik -> . (1 file pair)
+loud.gd: error[fan-out] depends on 2 project files, more than the max of 1
+    loud.gd:3 -> magik/a.gd (preload)
+    loud.gd:4 -> magik/b.gd (preload)
+magik/c.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies
+    magik/c.gd:3 -> other.gd (preload)
+    other.gd:3 -> magik/c.gd (preload)
+wiring.gd:15:2: error[no-print] No print.
+
+Checked 9 files (9 gd) in [TIME]
+Found 4 errors
+Read a rule with gdarch rule <id>: dependency-cycle, fan-out, folder-cycle

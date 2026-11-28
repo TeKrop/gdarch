@@ -1,6 +1,6 @@
 use super::{
-    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Setting, Source, Strength, declare_rule,
-    distinct_others, fan_violation,
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Setting, Source, Strength,
+    declare_rule, distinct_others, fan_violation,
 };
 use crate::model::{Level, Project, Violation};
 
@@ -47,6 +47,7 @@ declare_rule! {
         id: "fan-in",
         summary: "A file that more than `max` files depend on",
         family: Family::Coupling,
+        scope: Scope::File,
         presets: &[(Preset::Strict, Level::Warn)],
         settings: &[Setting {
             name: "max",

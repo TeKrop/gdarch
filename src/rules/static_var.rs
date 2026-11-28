@@ -1,5 +1,5 @@
 use super::{
-    Builtin, Family, Fix, FixtureFile, Glob, Meta, Preset, Rule, Setting, Source, Strength,
+    Builtin, Family, Fix, FixtureFile, Glob, Meta, Preset, Rule, Scope, Setting, Source, Strength,
     declare_rule, per_script, script_violation,
 };
 use crate::model::{DeclarationKind, Level, Project, Violation};
@@ -40,6 +40,7 @@ declare_rule! {
         id: "static-var",
         summary: "A `static var`, which is global state",
         family: Family::Coupling,
+        scope: Scope::Line,
         presets: &[(Preset::Strict, Level::Warn)],
         settings: &[Setting {
             name: "allow",

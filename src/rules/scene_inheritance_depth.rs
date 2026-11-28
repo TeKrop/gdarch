@@ -1,5 +1,6 @@
 use super::{
-    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Setting, Source, Strength, declare_rule,
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Setting, Source, Strength,
+    declare_rule,
 };
 use crate::model::{InheritedScene, Level, Project, Violation};
 
@@ -42,6 +43,7 @@ declare_rule! {
         id: "scene-inheritance-depth",
         summary: "An inherited scene more than `max` steps deep",
         family: Family::Coupling,
+        scope: Scope::Line,
         presets: &[(Preset::Strict, Level::Warn)],
         settings: &[Setting {
             name: "max",

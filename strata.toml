@@ -35,6 +35,12 @@ path = "rules"
 depends_on = ["model", "config", "engine", "graph"]
 
 [[crate.module]]
+path = "suppress"
+# Allows and per-rule exclude filter what the enabled rules found, and an
+# allow's error and an exclude entry's warning point into the config.
+depends_on = ["model", "config", "rules"]
+
+[[crate.module]]
 path = "docs"
 # The docs generator renders the registry's metadata and the config schema.
 depends_on = ["model", "config", "rules"]

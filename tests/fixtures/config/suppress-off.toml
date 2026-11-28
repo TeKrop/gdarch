@@ -1,0 +1,8 @@
+# Turns off the project rule the suppress fixture's allows name.
+[rules]
+no-print = { level = "off", exclude = ["excluded"] }
+
+[[forbid]]
+id = "no-print"
+message = "No print."
+pattern = '\bprint\('

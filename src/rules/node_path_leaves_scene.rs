@@ -1,5 +1,5 @@
 use super::{
-    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Source, Strength, declare_rule,
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, declare_rule,
 };
 use crate::model::{Level, NodePathValue, Project, Violation, walk, without_property};
 
@@ -55,6 +55,7 @@ declare_rule! {
         id: "node-path-leaves-scene",
         summary: "An exported `NodePath` in a scene that points outside it",
         family: Family::NodeAccess,
+        scope: Scope::Line,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],
         settings: &[],
         baseline: "One entry per value, keyed by the node, the property and the value, \

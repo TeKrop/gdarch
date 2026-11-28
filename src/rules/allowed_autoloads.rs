@@ -1,5 +1,5 @@
 use super::{
-    Builtin, Family, Fix, FixtureFile, Meta, Rule, Setting, Source, Strength, declare_rule,
+    Builtin, Family, Fix, FixtureFile, Meta, Rule, Scope, Setting, Source, Strength, declare_rule,
 };
 use crate::model::{PROJECT_GODOT, Project, Violation};
 
@@ -22,6 +22,7 @@ declare_rule! {
         id: "allowed-autoloads",
         summary: "An autoload that isn't in `allow`",
         family: Family::Coupling,
+        scope: Scope::Line,
         presets: &[],
         settings: &[Setting {
             name: "allow",

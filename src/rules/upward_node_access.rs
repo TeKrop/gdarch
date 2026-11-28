@@ -1,6 +1,6 @@
 use super::{
-    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Setting, Source, Strength, declare_rule,
-    is_self, is_viewport, node_accesses, node_violation,
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Setting, Source, Strength,
+    declare_rule, is_self, is_viewport, node_accesses, node_violation,
 };
 use crate::model::{Level, NodeAccess, NodeAccessKind, Project, Violation};
 
@@ -50,6 +50,7 @@ declare_rule! {
         id: "upward-node-access",
         summary: "A script that reaches up the scene tree",
         family: Family::NodeAccess,
+        scope: Scope::Line,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],
         settings: &[Setting {
             name: "max",

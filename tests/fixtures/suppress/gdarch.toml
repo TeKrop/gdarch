@@ -1,0 +1,19 @@
+[rules]
+# The header allow of wiring.gd covers its fan-out, and a code line allow in
+# loud.gd doesn't cover loud.gd's.
+fan-out = { level = "error", max = 1 }
+# Accepts the cycle inside magik, not the one that reaches other.gd. The
+# second entry matches no tangle member.
+dependency-cycle = { exclude = ["magik", "nothing"] }
+# Accepts the tangle between magik's own files and magik/spells. The root's
+# own folder group holds more files than these entries match, so the tangle
+# between it and magik still fails.
+folder-cycle = { exclude = ["magik", "other.gd"] }
+no-print = { exclude = ["excluded"] }
+# Off, so an allow naming it never warns.
+upward-node-access = "off"
+
+[[forbid]]
+id = "no-print"
+message = "No print."
+pattern = '\bprint\('

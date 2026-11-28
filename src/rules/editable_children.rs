@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
-    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Source, Strength, declare_rule,
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, declare_rule,
 };
 use crate::model::{Level, Project, Scene, SceneNode, Violation};
 
@@ -49,6 +49,7 @@ declare_rule! {
         id: "editable-children",
         summary: "A scene that reaches inside a subscene it instances",
         family: Family::NodeAccess,
+        scope: Scope::Line,
         presets: &[(Preset::Strict, Level::Warn)],
         settings: &[],
         baseline: "One entry per subscene, keyed by the instance's node path in the scene.",

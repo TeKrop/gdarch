@@ -22,6 +22,7 @@ mod project;
 mod rules;
 mod scene;
 mod script;
+mod suppress;
 mod text;
 
 pub use model::{Error, PathProblem, Position, Summary, Warning};
@@ -136,11 +137,11 @@ pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Ou
     let vars = rules::variables(&config, &project)?;
     let (rules, mut warnings) = rules::registry(&config, &vars, script::line_views)?;
     warnings.extend(rules::review(&rules, &project, &config)?);
-    let mut violations = violations(&rules, &project);
-    // shortcut: only violations follow the focus. Stale entries, unused allows and
-    // unused per-rule excludes must too (§7.8, §11) once the baseline and allows land.
-    violations.retain(|violation| violation.touches(&focus_paths));
     warnings.extend(config.unused_excludes(&used_excludes));
+    let found = violations(&rules, &project);
+    // shortcut: stale baseline entries must follow the focus too (§11) once the baseline lands.
+    let (violations, unused) = suppress::apply(found, &rules, &project, &config, &focus_paths)?;
+    warnings.extend(unused);
     warnings.extend(not_project_files(&project, focus, &focus_paths));
     warnings.append(&mut project.warnings);
     let summary = summary(&project, &violations, parse_warnings.len());
@@ -382,4 +383,82 @@ pub fn init_config(root: &Path) -> Result<(), Error> {
 pub fn rule_docs(id: Option<&str>) -> Result<String, Error> {
     // The list holds no Markdown, so only a page changes.
     docs::rule_docs(id).map(|docs| output::to_terminal(&docs))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+    use std::path::Path;
+
+    use super::{check, model};
+    use crate::rules::{Scope, builtins};
+
+    /// Every folder under `tests/fixtures` that holds a `project.godot`.
+    fn fixture_projects() -> Vec<std::path::PathBuf> {
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+        let walk = ignore::WalkBuilder::new(fixtures)
+            .standard_filters(false)
+            .build();
+        let entries = walk.filter_map(Result::ok);
+        let godot = entries.filter(|entry| entry.file_name() == "project.godot");
+        godot
+            .filter_map(|entry| Some(entry.path().parent()?.to_path_buf()))
+            .collect()
+    }
+
+    /// The scope `violation`'s shape shows: a line, a whole file, or a tangle's members.
+    fn found_scope(violation: &model::Violation) -> Scope {
+        match (violation.line, violation.members.is_empty()) {
+            (Some(_), true) => Scope::Line,
+            (None, true) => Scope::File,
+            (_, false) => Scope::Tangle,
+        }
+    }
+
+    /// Each built-in's `Meta::scope` says where its violations sit, which the
+    /// suppressions trust.
+    #[test]
+    fn each_builtin_reports_violations_at_its_declared_scope() {
+        let builtins = builtins();
+        // A fixture whose config is broken on purpose shows no violation.
+        let outcomes: Vec<_> = fixture_projects()
+            .into_iter()
+            .filter_map(|project| Some((check(&project, None, &[]).ok()?, project)))
+            .collect();
+        let violations = outcomes.iter().flat_map(|(outcome, project)| {
+            outcome
+                .report
+                .violations
+                .iter()
+                .map(move |violation| (violation, project))
+        });
+        // Project rules have no `Meta`, and their violations are on lines.
+        let checked = violations.filter_map(|(violation, project)| {
+            let builtin = builtins.iter().find(|b| b.meta.id == violation.rule)?;
+            Some((violation, project, builtin))
+        });
+        let mut seen = BTreeSet::new();
+        for (violation, project, builtin) in checked {
+            assert_eq!(
+                found_scope(violation),
+                builtin.meta.scope,
+                "{} at {}:{:?} in {}",
+                violation.rule,
+                violation.path,
+                violation.line,
+                project.display()
+            );
+            seen.insert(builtin.meta.id);
+        }
+        let unseen: Vec<&str> = builtins
+            .iter()
+            .map(|builtin| builtin.meta.id)
+            .filter(|id| !seen.contains(id))
+            .collect();
+        assert_eq!(
+            unseen,
+            Vec::<&str>::new(),
+            "no fixture shows these rules' violations"
+        );
+    }
 }

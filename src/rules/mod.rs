@@ -36,6 +36,7 @@ mod signal_by_name;
 mod static_var;
 mod upward_node_access;
 
+pub(crate) use folder_cycle::tangle_files;
 pub(crate) use forbid::{Mask, Vars, variables};
 pub(crate) use glob::Glob;
 
@@ -62,6 +63,7 @@ pub(crate) struct Meta {
     )]
     pub(crate) summary: &'static str,
     pub(crate) family: Family,
+    pub(crate) scope: Scope,
     /// Each preset the rule is in, with its level there.
     pub(crate) presets: &'static [(Preset, Level)],
     /// The rule's settings besides `level`, as its page lists them.
@@ -80,6 +82,18 @@ pub(crate) struct Meta {
     /// The gdarch version that added the rule, such as `0.1.0`.
     pub(crate) since: &'static str,
     pub(crate) sources: &'static [Source],
+}
+
+/// Where a rule's violations sit, which decides what can suppress them
+/// (SPEC.md §8.1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Scope {
+    /// A line: an allow on that line or on its own line above it.
+    Line,
+    /// A whole file: an allow in the file's header.
+    File,
+    /// A tangle, which has no line: only `exclude` hides it.
+    Tangle,
 }
 
 /// The group a rule's page and the rules index file it under.
@@ -357,6 +371,18 @@ pub(crate) struct Enabled {
     pub(crate) level: Level,
     /// Where the rule's settings sit in the config, for what `review` finds.
     span: Range<usize>,
+    pub(crate) exclude: Exclude,
+    /// Where the rule's violations sit. A project rule's are on lines.
+    pub(crate) scope: Scope,
+}
+
+/// A rule's `exclude` (SPEC.md §8.2).
+#[derive(Debug, Default)]
+pub(crate) struct Exclude {
+    pub(crate) globs: Vec<Glob>,
+    /// Where the entry that set the list sits, for the warning on a glob that
+    /// excludes nothing. Empty when no entry did, so there is no glob.
+    pub(crate) span: Range<usize>,
 }
 
 /// The config warnings every rule's `review` gives on `project`, each at its
@@ -413,7 +439,8 @@ fn enable(
     let mut enabled = Vec::new();
     let mut warnings = Vec::new();
     for Registered { meta, build, .. } in builtins {
-        let resolved = resolve(meta.id, preset_level(meta, config), config);
+        let mut resolved = resolve(meta.id, preset_level(meta, config), config);
+        let exclude = take_exclude(meta.id, &mut resolved, config)?;
         // The last entry with settings is the likeliest culprit, else the rule's last entry.
         let culprit = resolved
             .setting_spans
@@ -423,45 +450,82 @@ fn enable(
         let rule = build(resolved.settings)
             .map_err(|error| config.error(&span, format!("{}: {}", meta.id, error.message())))?;
         match resolved.level {
-            Some(level) => enabled.push(Enabled { rule, level, span }),
-            None => warnings.extend(resolved.setting_spans.iter().map(|span| {
-                config.warning(
-                    span,
-                    format!("`{}` is off, so its settings do nothing", meta.id),
-                )
-            })),
+            Some(level) => enabled.push(Enabled {
+                rule,
+                level,
+                span,
+                exclude,
+                scope: meta.scope,
+            }),
+            None => warnings.extend(off_warnings(meta.id, &resolved.setting_spans, config)),
         }
     }
     for (rule, span) in projects {
-        enabled.extend(enable_project_rule(rule, span, config)?);
+        let (rule, off) = enable_project_rule(rule, span, config)?;
+        enabled.extend(rule);
+        warnings.extend(off);
     }
     Ok((enabled, warnings))
 }
 
 /// The project rule `rule` at the level `config` resolves for it, or `None`
-/// when it's off. `span` is where its ID sits. A project rule starts at
-/// `error` whatever the preset (SPEC.md §6.5), and its `[rules]` and preset
-/// entries set only its level.
+/// and the warnings on its `exclude` when it's off. `span` is where its ID
+/// sits. A project rule starts at `error` whatever the preset (SPEC.md §6.5),
+/// and its `[rules]` and preset entries set only its level and `exclude`.
 fn enable_project_rule(
     rule: forbid::ProjectRule,
     span: Range<usize>,
     config: &Config,
-) -> Result<Option<Enabled>, Error> {
-    let resolved = resolve(rule.id(), Some(Level::Error), config);
-    // shortcut: `exclude` is rejected too, though SPEC.md §8.2 gives every rule one.
-    // Let it through once per-rule exclude lands.
-    if let Some(setting) = resolved.setting_spans.last() {
+) -> Result<(Option<Enabled>, Vec<Warning>), Error> {
+    let mut resolved = resolve(rule.id(), Some(Level::Error), config);
+    let exclude = take_exclude(rule.id(), &mut resolved, config)?;
+    if let Some(setting) = resolved
+        .setting_spans
+        .last()
+        .filter(|_| !resolved.settings.is_empty())
+    {
         let message = format!(
             "{}: a project rule takes only a level here, set the rest in its `[[forbid]]` table",
             rule.id()
         );
         return Err(config.error(setting, message));
     }
-    Ok(resolved.level.map(|level| Enabled {
+    let Some(level) = resolved.level else {
+        return Ok((
+            None,
+            off_warnings(rule.id(), &resolved.setting_spans, config),
+        ));
+    };
+    let enabled = Enabled {
         rule: Box::new(rule),
         level,
         span,
-    }))
+        exclude,
+        scope: Scope::Line,
+    };
+    Ok((Some(enabled), Vec::new()))
+}
+
+/// A warning at each of `spans`, the entries that set settings on the rule
+/// `id`, which is off.
+fn off_warnings(id: &str, spans: &[Range<usize>], config: &Config) -> Vec<Warning> {
+    spans
+        .iter()
+        .map(|span| config.warning(span, format!("`{id}` is off, so its settings do nothing")))
+        .collect()
+}
+
+/// Takes the `exclude` list out of `resolved`'s settings, every rule's own
+/// setting (SPEC.md §8.2), so the rule's struct never sees it.
+fn take_exclude(id: &str, resolved: &mut Resolved, config: &Config) -> Result<Exclude, Error> {
+    let Some(exclude) = resolved.settings.remove("exclude") else {
+        return Ok(Exclude::default());
+    };
+    let span = resolved.exclude_span.clone().unwrap_or_default();
+    let globs = exclude.try_into().map_err(|error: toml::de::Error| {
+        config.error(&span, format!("{id}: exclude: {}", error.message()))
+    })?;
+    Ok(Exclude { globs, span })
 }
 
 /// The project rules of `config`, each with where its ID sits, after their
@@ -501,6 +565,18 @@ fn id_error(builtins: &[Registered], seen: &BTreeSet<&str>, id: &str) -> Option<
     }
 }
 
+/// The IDs of every built-in and every project rule of `config`, on or off.
+pub(crate) fn known_ids(config: &Config) -> BTreeSet<String> {
+    let builtins = builtins()
+        .into_iter()
+        .map(|builtin| builtin.meta.id.to_string());
+    let projects = config
+        .forbid()
+        .iter()
+        .map(|table| table.id.get_ref().clone());
+    builtins.chain(projects).collect()
+}
+
 /// Whether `id` is the ID of one of `builtins`.
 fn is_builtin(builtins: &[Registered], id: &str) -> bool {
     builtins.iter().any(|builtin| builtin.meta.id == id)
@@ -522,6 +598,8 @@ struct Resolved {
     setting_spans: Vec<Range<usize>>,
     /// Where the rule's last entry sits, if config has one.
     last_entry: Option<Range<usize>>,
+    /// Where the last entry that sets `exclude` sits.
+    exclude_span: Option<Range<usize>>,
 }
 
 /// Resolves each field of the rule `id` on its own: the `start` level and the
@@ -533,12 +611,16 @@ fn resolve(id: &str, start: Option<Level>, config: &Config) -> Resolved {
         settings: toml::Table::new(),
         setting_spans: Vec::new(),
         last_entry: None,
+        exclude_span: None,
     };
     let entries = config.entries().iter();
     for entry in entries.filter(|entry| entry.id.get_ref() == id) {
         resolved.last_entry = Some(entry.span.clone());
         if let Some(level) = entry.level {
             resolved.level = level.to_level();
+        }
+        if entry.settings.contains_key("exclude") {
+            resolved.exclude_span = Some(entry.span.clone());
         }
         if !entry.settings.is_empty() {
             resolved.settings.extend(entry.settings.clone());
@@ -688,6 +770,7 @@ mod tests {
         id: "fan-out",
         summary: "",
         family: Family::Coupling,
+        scope: Scope::File,
         presets: &[(Preset::Strict, Level::Warn)],
         settings: &[],
         baseline: "",
@@ -788,6 +871,27 @@ mod tests {
         }
 
         fn check(&self, _: &Project, _: &mut Vec<Violation>) {}
+    }
+
+    #[test]
+    fn exclude_is_every_rules_setting_and_never_reaches_its_struct() {
+        let text = "[rules]\nfan-out = { level = \"error\", max = 3, exclude = [\"a\", \"b\"] }\n";
+        let config = crate::config::from_text(text).unwrap();
+        let (enabled, warnings) = enable(
+            &[fan_out_registered()],
+            &config,
+            &Vars::new(),
+            crate::script::line_views,
+        )
+        .unwrap();
+        assert_eq!(warnings, []);
+        let globs: Vec<&str> = enabled[0]
+            .exclude
+            .globs
+            .iter()
+            .map(|glob| glob.text.as_str())
+            .collect();
+        assert_eq!(globs, ["a", "b"]);
     }
 
     #[test]

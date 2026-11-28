@@ -1,5 +1,5 @@
 use super::{
-    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Source, Strength, declare_rule,
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, declare_rule,
     per_script, script_violation,
 };
 use crate::model::{Level, Project, Violation};
@@ -28,6 +28,7 @@ declare_rule! {
         id: "private-member-access",
         summary: "A `_member` used on anything but `self`",
         family: Family::Boundaries,
+        scope: Scope::Line,
         presets: &[(Preset::Strict, Level::Warn)],
         settings: &[],
         baseline: "One entry per access, keyed by the access as written with whitespace collapsed.",

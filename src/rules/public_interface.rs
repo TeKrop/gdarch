@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use super::{
-    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Setting, Source, Strength,
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Setting, Source, Strength,
     class_owner_key, declare_rule,
 };
 use crate::model::{Declaration, DeclarationKind, Level, Project, Violation};
@@ -81,6 +81,7 @@ declare_rule! {
         id: "public-interface",
         summary: "A class with too many public members",
         family: Family::Coupling,
+        scope: Scope::File,
         presets: &[(Preset::Strict, Level::Warn)],
         settings: &[
             Setting {

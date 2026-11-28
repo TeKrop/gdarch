@@ -1,10 +1,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
-    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Source, Strength, declare_rule,
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, declare_rule,
 };
 use crate::graph::strongly_connected;
-use crate::model::{Dependency, Level, MemberKind, Project, Related, Violation, is_external};
+use crate::model::{
+    Dependency, Level, MemberKind, Project, Related, Violation, is_external, is_inside,
+};
 
 /// A tangle between `app/magik` and its subfolder `spells` that no file pair
 /// closes, and `ui`, which uses `app/magik` but which it doesn't use back. A
@@ -52,6 +54,7 @@ declare_rule! {
         id: "folder-cycle",
         summary: "A dependency cycle between folder groups",
         family: Family::Coupling,
+        scope: Scope::Tangle,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],
         settings: &[],
         baseline: "One entry per distinct file pair between the tangle's folder \
@@ -200,6 +203,38 @@ fn folder_group(file: &str, folder_len: usize) -> &str {
     }
 }
 
+/// The files of `files` in the folder groups `members` of one `folder-cycle`
+/// tangle, which has two or more. A group's name alone is ambiguous, since
+/// `app/magik` names the files directly in `app/magik` when the tangle sits
+/// in `app/magik`, and every file below it when the tangle sits in `app`.
+/// All members share one folder, so the member that holds another is that
+/// folder's own group.
+pub(crate) fn tangle_files<'p>(members: &[String], files: &'p [String]) -> Vec<&'p str> {
+    let folder = match members.iter().find(|group| holds_another(group, members)) {
+        Some(group) if group == "." => "",
+        Some(group) => group.as_str(),
+        None => members
+            .first()
+            .and_then(|group| group.rsplit_once('/'))
+            .map_or("", |(parent, _)| parent),
+    };
+    let inside = files.iter().map(String::as_str);
+    inside
+        .filter(|file| !is_external(file) && is_inside(file, folder))
+        .filter(|file| {
+            let group = folder_group(file, folder.len());
+            members.iter().any(|member| member == group)
+        })
+        .collect()
+}
+
+/// Whether the folder group `group` holds another of `members`, so it is the
+/// files directly in their shared folder. The root's own files, `.`, always are.
+fn holds_another(group: &str, members: &[String]) -> bool {
+    let prefix = format!("{group}/");
+    group == "." || members.iter().any(|other| other.starts_with(&prefix))
+}
+
 /// The violation for the tangle `members`, keyed by the file pairs between them.
 fn violation(
     members: &[&str],
@@ -241,6 +276,47 @@ fn violation(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tangle_files_its_groups_by_the_folder_they_share() {
+        let files: Vec<String> = [
+            "app/magik/base.gd",
+            "app/magik/spells/fire.gd",
+            "app/magik/spells/deep/ice.gd",
+            "app/ui/hud.gd",
+            "app/main.gd",
+            "root.gd",
+            "lib/a.gd",
+        ]
+        .map(String::from)
+        .to_vec();
+        let members =
+            |names: &[&str]| -> Vec<String> { names.iter().map(ToString::to_string).collect() };
+        assert_eq!(
+            tangle_files(&members(&["app/magik", "app/magik/spells"]), &files),
+            [
+                "app/magik/base.gd",
+                "app/magik/spells/fire.gd",
+                "app/magik/spells/deep/ice.gd"
+            ],
+            "`app/magik` holds `spells`, so it is the folder's own files"
+        );
+        assert_eq!(
+            tangle_files(&members(&["app/magik", "app/ui"]), &files),
+            [
+                "app/magik/base.gd",
+                "app/magik/spells/fire.gd",
+                "app/magik/spells/deep/ice.gd",
+                "app/ui/hud.gd"
+            ],
+            "siblings in `app` are whole subtrees"
+        );
+        assert_eq!(
+            tangle_files(&members(&[".", "lib"]), &files),
+            ["root.gd", "lib/a.gd"],
+            "`.` is the root's own files"
+        );
+    }
 
     #[test]
     fn a_file_pair_is_compared_in_the_deepest_folder_holding_both() {

@@ -1,6 +1,6 @@
 use super::{
-    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Source, Strength, declare_rule, is_self,
-    is_viewport, node_accesses, node_violation,
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, declare_rule,
+    is_self, is_viewport, node_accesses, node_violation,
 };
 use crate::model::{Level, NodeAccess, NodeAccessKind, Project, ResultUse, Violation};
 
@@ -49,6 +49,7 @@ declare_rule! {
         id: "foreign-node-access",
         summary: "`get_node()` or `get_parent()` called on another node",
         family: Family::NodeAccess,
+        scope: Scope::Line,
         presets: &[(Preset::Strict, Level::Warn)],
         settings: &[],
         baseline: "One entry per lookup, keyed by the call as written with whitespace collapsed.",

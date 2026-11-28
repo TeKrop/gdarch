@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
-    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Source, Strength, declare_rule,
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, declare_rule,
     script_violation,
 };
 use crate::model::{
@@ -64,6 +64,7 @@ declare_rule! {
         id: "local-bus-signal",
         summary: "An event bus signal that only one scene and its child use",
         family: Family::Signals,
+        scope: Scope::Line,
         presets: &[(Preset::Strict, Level::Warn)],
         settings: &[],
         baseline: "One entry per bus signal, keyed by the signal name.",

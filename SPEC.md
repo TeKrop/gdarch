@@ -640,8 +640,8 @@ var label := hud._title_label
 var p := get_parent()  # gdarch:allow upward-node-access -- tool script, runs in the editor only
 ```
 
-- Syntax: `# gdarch:allow <id>[, <id>...] -- <reason>`. Several IDs share one reason. Only `#` comments count, and a `##` doc comment is never a suppression.
-- On its own line, an allow covers the next line that isn't a comment. At the end of a line, it covers that line.
+- Syntax: `# gdarch:allow <id>[, <id>...] -- <reason>`. Several IDs share one reason. Only `#` comments count, and a `##` doc comment is never a suppression. A comment whose text, after the `#` and any spaces, starts with `gdarch:allow` is an allow, and one that doesn't follow the syntax is malformed.
+- On its own line, an allow covers the next line that holds code, past blank and comment lines. At the end of a line, it covers that line.
 - An allow in the file's header covers that file's file-level violations (`fan-in`, `fan-out`, `public-interface`, `script-inheritance-depth`). The header is the comment lines before the first code line. An allow on a code line never covers a file-level violation.
 - A missing or empty reason, an unknown rule ID or a malformed `gdarch:allow` is a config error (exit 2).
 - `.tscn`, `.tres` and `project.godot` have no inline allows, because Godot 4.7.2 drops comments when it saves text resources (tested headless with `ResourceSaver.save`). A `;` comment in them that looks like an allow is ignored with no warning.
@@ -665,7 +665,9 @@ dependency-cycle = { exclude = ["app/magik"] }
 
 ### 8.3 Unused allows and entries
 
-- An allow that covers no violation, or a per-rule `exclude` entry that excludes no violation, gives a config warning.
+- An allow that covers no violation, or a per-rule `exclude` entry that excludes no violation, gives a config warning. Each ID of an allow counts on its own, and the warning names the ID.
+- With a focus, an unused allow warns when its script is inside the focus, and an unused `exclude` entry when it matches a project file inside the focus.
+- The engine never reads allows in external files, since it drops their violations first.
 - No warning when the rule resolves to `off`, so switching from `strict` to `recommended` doesn't flood the output.
 
 ### 8.4 Order

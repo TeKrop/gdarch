@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use super::{
-    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Source, Strength, declare_rule,
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, declare_rule,
     script_violation,
 };
 use crate::model::{Level, Project, SignalFlow, Violation};
@@ -50,6 +50,7 @@ declare_rule! {
         id: "signal-bubbling",
         summary: "A signal re-emitted through two or more parents in a row",
         family: Family::Signals,
+        scope: Scope::Line,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],
         settings: &[],
         baseline: "One entry per second re-emit, keyed by the name of the child's signal it \

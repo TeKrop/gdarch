@@ -3,8 +3,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Deserializer};
 
 use super::{
-    Builtin, Example, Family, Field, Fix, FixtureFile, Glob, Meta, Preset, Rule, Setting, Source,
-    Strength, declare_rule, is_kebab_case,
+    Builtin, Example, Family, Field, Fix, FixtureFile, Glob, Meta, Preset, Rule, Scope, Setting,
+    Source, Strength, declare_rule, is_kebab_case,
 };
 use crate::model::{Dependency, Level, Project, Violation};
 
@@ -58,6 +58,7 @@ declare_rule! {
         id: "layer-dependency",
         summary: "A dependency that goes against the order of `layers`",
         family: Family::Boundaries,
+        scope: Scope::Line,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],
         settings: &[Setting {
             name: "layers",
