@@ -16,7 +16,7 @@
     /* Node lookups, flagged or passing. */
     --link-flagged: #dc2626;
     --link-passes: var(--neutral);
-    /* how-it-works.md's domains, and its neutral and error parts. */
+    /* how-it-works/ pages' domains, and their neutral and error parts. */
     --project: #3b82f6;
     --facts: #a855f7;
     --graph: #14b8a6;
@@ -43,7 +43,7 @@
     --check-error: #f87171;
 }
 
-/* Domain colors for how-it-works.md. Its diagrams' `dProject` and other
+/* Domain colors for the how-it-works/ pages. Its diagrams' `dProject` and other
    classes take the same values. A sequence diagram's `box` and `rect` can't
    take a class, so they name the variable: `box rgb(from var(--project) r g b / 0.16)`. */
 .domain-project, .dProject { --domain: var(--project); }
@@ -58,7 +58,7 @@ div.gd-mermaid .scene { --domain: var(--file-scene); }
 div.gd-mermaid .resource { --domain: var(--file-resource); }
 div.gd-mermaid .treeNode { --domain: var(--tree-node); }
 
-h2.domain {
+:is(h1, h2).domain {
     border-left: 6px solid var(--domain);
     padding-left: 0.5em;
 }
@@ -79,6 +79,61 @@ div.gd-mermaid svg {
     width: 100%;
     height: auto;
     margin: 0 auto;
+}
+
+/* The Expand button sits at the diagram's top right, faint until hover or focus. */
+div.gd-mermaid {
+    position: relative;
+}
+
+.gd-mermaid-expand {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 1.8em;
+    height: 1.8em;
+    border-radius: 0.2em;
+    color: var(--md-default-fg-color--light);
+    background: var(--md-code-bg-color);
+    cursor: zoom-in;
+    opacity: 0.5;
+    transition: opacity 0.25s;
+}
+
+div.gd-mermaid:hover .gd-mermaid-expand, .gd-mermaid-expand:focus-visible {
+    opacity: 1;
+}
+
+/* Lucide's maximize-2 icon, drawn in the button's text color. */
+.gd-mermaid-expand::after {
+    content: "";
+    position: absolute;
+    inset: 0.35em;
+    background-color: currentColor;
+    mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/></svg>') center / contain no-repeat;
+}
+
+/* The expanded diagram fills the window, whatever cap gd-mermaid.js set. */
+.gd-mermaid-dialog {
+    width: 95vw;
+    max-width: none;
+    height: 95vh;
+    max-height: none;
+    padding: 1em;
+    border: none;
+    border-radius: 0.2em;
+    background: var(--md-default-bg-color);
+    cursor: zoom-out;
+}
+
+.gd-mermaid-dialog::backdrop {
+    background: rgb(0 0 0 / 0.6);
+}
+
+div.gd-mermaid .gd-mermaid-dialog svg {
+    max-width: none !important;
+    width: 100%;
+    height: 100%;
 }
 
 /* A table heading such as `recommended` stays on one line. */

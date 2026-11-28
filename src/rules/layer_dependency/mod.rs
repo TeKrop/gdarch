@@ -156,7 +156,8 @@ declare_rule! {
         since: "0.1.0",
         sources: &[
             Source {
-                title: "import-linter, Layers contract",
+                publisher: "import-linter",
+                title: "Layers contract",
                 url: "https://import-linter.readthedocs.io/en/stable/contract_types/layers/",
                 quote: "Layers contracts enforce a 'layered architecture', where higher \
                         layers may depend on lower layers, but not the other way around.",
@@ -164,7 +165,8 @@ declare_rule! {
                 note: Some("About Python packages. import-linter also checks indirect imports."),
             },
             Source {
-                title: "import-linter, Independence contract",
+                publisher: "import-linter",
+                title: "Independence contract",
                 url: "https://import-linter.readthedocs.io/en/stable/contract_types/independence/",
                 quote: "Independence contracts check that a set of modules do not depend on \
                         each other.",
@@ -172,7 +174,8 @@ declare_rule! {
                 note: Some("About Python packages."),
             },
             Source {
-                title: "Robert C. Martin, The Clean Architecture",
+                publisher: "Robert C. Martin",
+                title: "The Clean Architecture",
                 url: "https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html",
                 quote: "This rule says that source code dependencies can only point inwards.",
                 strength: Strength::Loose,

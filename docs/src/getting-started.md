@@ -1,10 +1,22 @@
 # 🚀 Getting started
 
-This page walks through a first run on a project that already exists.
+This page installs gdarch and walks through a first run on a project that already exists.
+
+## Install
+
+gdarch isn't on crates.io yet. Install it from the repository with Cargo:
+
+```sh
+cargo install --git https://github.com/TeKrop/gdarch
+```
 
 ## First run
 
-Run `gdarch check` in the folder that holds `project.godot`. With no `gdarch.toml`, gdarch runs the rules of the [`recommended` preset](presets.md#recommended). To pick another preset or change a rule's level, write a starter config with `gdarch init` and edit it. [Configuration](config.md) lists every key.
+1. Run `gdarch check` in the folder that holds `project.godot`, or in any folder below it. With no `gdarch.toml`, gdarch runs the rules of the [`recommended` preset](presets.md#recommended).
+2. Read a violation. Its first line gives the file, the level, the rule ID in brackets and a message. The indented lines below it are the dependencies involved, each with the file and line it comes from.
+3. Open the rule's page to see why the rule exists and how to fix the violation. The last line of the output names the rules gdarch reported. `gdarch rule dependency-cycle` prints that rule's page in the terminal, and [Rules](rules/index.md) lists every page on this site.
+
+To pick another preset or change a rule's level, write a starter config with `gdarch init` and edit it. [Configuration](config.md) lists every key.
 
 ## Exit codes
 

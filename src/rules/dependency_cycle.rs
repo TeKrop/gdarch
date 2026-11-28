@@ -94,7 +94,8 @@ declare_rule! {
         since: "0.1.0",
         sources: &[
             Source {
-                title: "Robert C. Martin, Granularity, the Acyclic Dependencies Principle",
+                publisher: "Robert C. Martin",
+                title: "Granularity, the Acyclic Dependencies Principle",
                 url: "https://web.archive.org/web/20151130032005/http://www.objectmentor.com/resources/articles/granularity.pdf",
                 quote: "THE DEPENDENCY STRUCTURE BETWEEN PACKAGES MUST BE A DIRECTED ACYCLIC GRAPH (DAG). \
                         THAT IS, THERE MUST BE NO CYCLES IN THE DEPENDENCY STRUCTURE.",
@@ -102,21 +103,24 @@ declare_rule! {
                 note: Some("About C++ packages, not Godot."),
             },
             Source {
-                title: "import-linter, Acyclic siblings contract",
+                publisher: "import-linter",
+                title: "Acyclic siblings contract",
                 url: "https://import-linter.readthedocs.io/en/stable/contract_types/acyclic_siblings/",
                 quote: "An acyclic siblings contract forbids dependency cycles between siblings.",
                 strength: Strength::Verified,
                 note: Some("About Python packages, not Godot."),
             },
             Source {
-                title: "Godot 4.7 source, the GDScript analyzer",
+                publisher: "Godot",
+                title: "Source of the GDScript analyzer",
                 url: "https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_analyzer.cpp#L613",
                 quote: "Cyclic inheritance.",
                 strength: Strength::Verified,
                 note: Some("The only cycle GDScript rejects is an `extends` chain that loops back."),
             },
             Source {
-                title: "Godot 4.7 source, the scene tree dock",
+                publisher: "Godot",
+                title: "Source of the scene tree dock",
                 url: "https://github.com/godotengine/godot/blob/4.7-stable/editor/docks/scene_tree_dock.cpp#L345",
                 quote: "Cannot instantiate the scene '%s' because the current scene exists within one of its nodes.",
                 strength: Strength::Verified,

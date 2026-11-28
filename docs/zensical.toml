@@ -13,61 +13,83 @@ extra_css = ["gdarch.css"]
 extra_javascript = ["mermaid.min.js", "gd-mermaid.js"]
 # Start of the nav that `just generate` writes from the code.
 nav = [
-    { "👋 Introduction" = "index.md" },
-    { "User guide" = [
+    { "gdarch" = "index.md" },
+    { "📖 User guide" = [
         { "🚀 Getting started" = "getting-started.md" },
-        { "📏 Rules" = [
-            "rules/index.md",
-            { "🔗 Coupling" = [
-                "rules/coupling/index.md",
-                { "allowed-autoloads" = "rules/allowed-autoloads.md" },
-                { "dependency-cycle" = "rules/dependency-cycle.md" },
-                { "fan-in" = "rules/fan-in.md" },
-                { "fan-out" = "rules/fan-out.md" },
-                { "folder-cycle" = "rules/folder-cycle.md" },
-                { "public-interface" = "rules/public-interface.md" },
-                { "scene-inheritance-depth" = "rules/scene-inheritance-depth.md" },
-                { "script-inheritance-depth" = "rules/script-inheritance-depth.md" },
-                { "static-var" = "rules/static-var.md" },
-            ] },
-            { "🧱 Boundaries" = [
-                "rules/boundaries/index.md",
-                { "layer-dependency" = "rules/layer-dependency.md" },
-                { "missing-resource-path" = "rules/missing-resource-path.md" },
-                { "port-only-use" = "rules/port-only-use.md" },
-                { "private-member-access" = "rules/private-member-access.md" },
-                { "protected-use" = "rules/protected-use.md" },
-            ] },
-            { "🌳 Node access" = [
-                "rules/node-access/index.md",
-                { "editable-children" = "rules/editable-children.md" },
-                { "foreign-node-access" = "rules/foreign-node-access.md" },
-                { "long-node-path" = "rules/long-node-path.md" },
-                { "node-path-leaves-scene" = "rules/node-path-leaves-scene.md" },
-                { "node-search" = "rules/node-search.md" },
-                { "root-node-access" = "rules/root-node-access.md" },
-                { "upward-node-access" = "rules/upward-node-access.md" },
-            ] },
-            { "📡 Signals" = [
-                "rules/signals/index.md",
-                { "local-bus-signal" = "rules/local-bus-signal.md" },
-                { "signal-bubbling" = "rules/signal-bubbling.md" },
-                { "signal-by-name" = "rules/signal-by-name.md" },
-            ] },
-        ] },
         { "📦 Presets" = "presets.md" },
         { "⚙️ Configuration" = "config.md" },
         { "💻 Command line" = "cli.md" },
     ] },
-    { "Internals" = [
-        { "🧠 How gdarch works" = "how-it-works.md" },
-        { "📚 Sources" = "sources.md" },
+    { "📏 Rules" = [
+        "rules/index.md",
+        { "🔗 Coupling" = [
+            "rules/coupling/index.md",
+            { "allowed-autoloads" = "rules/allowed-autoloads.md" },
+            { "dependency-cycle" = "rules/dependency-cycle.md" },
+            { "fan-in" = "rules/fan-in.md" },
+            { "fan-out" = "rules/fan-out.md" },
+            { "folder-cycle" = "rules/folder-cycle.md" },
+            { "public-interface" = "rules/public-interface.md" },
+            { "scene-inheritance-depth" = "rules/scene-inheritance-depth.md" },
+            { "script-inheritance-depth" = "rules/script-inheritance-depth.md" },
+            { "static-var" = "rules/static-var.md" },
+        ] },
+        { "🧱 Boundaries" = [
+            "rules/boundaries/index.md",
+            { "layer-dependency" = "rules/layer-dependency.md" },
+            { "missing-resource-path" = "rules/missing-resource-path.md" },
+            { "port-only-use" = "rules/port-only-use.md" },
+            { "private-member-access" = "rules/private-member-access.md" },
+            { "protected-use" = "rules/protected-use.md" },
+        ] },
+        { "🌳 Node access" = [
+            "rules/node-access/index.md",
+            { "editable-children" = "rules/editable-children.md" },
+            { "foreign-node-access" = "rules/foreign-node-access.md" },
+            { "long-node-path" = "rules/long-node-path.md" },
+            { "node-path-leaves-scene" = "rules/node-path-leaves-scene.md" },
+            { "node-search" = "rules/node-search.md" },
+            { "root-node-access" = "rules/root-node-access.md" },
+            { "upward-node-access" = "rules/upward-node-access.md" },
+        ] },
+        { "📡 Signals" = [
+            "rules/signals/index.md",
+            { "local-bus-signal" = "rules/local-bus-signal.md" },
+            { "signal-bubbling" = "rules/signal-bubbling.md" },
+            { "signal-by-name" = "rules/signal-by-name.md" },
+        ] },
     ] },
+    { "🛠️ Internals" = [
+        { "🧠 How gdarch works" = [
+            "how-it-works/index.md",
+            { "📁 The project" = "how-it-works/project.md" },
+            { "📝 Script facts" = "how-it-works/facts.md" },
+            { "🕸️ The dependency graph" = [
+                "how-it-works/graph/index.md",
+                { "🧭 Resolution" = "how-it-works/graph/resolution.md" },
+                { "📶 Signal receivers and flows" = "how-it-works/graph/signals.md" },
+            ] },
+            { "⚖️ The rule model" = "how-it-works/rules.md" },
+            { "📋 Results" = "how-it-works/results.md" },
+            { "🧪 A worked example" = "how-it-works/example.md" },
+            { "🗺️ Where it lives in the code" = "how-it-works/code.md" },
+        ] },
+    ] },
+    { "📚 Sources" = "sources.md" },
 ]
 # End of the generated nav.
 
 [project.theme]
-features = ["navigation.indexes", "navigation.sections", "content.code.copy"]
+features = [
+    "navigation.tabs",
+    "navigation.indexes",
+    "navigation.sections",
+    "navigation.path",
+    "navigation.footer",
+    "navigation.top",
+    "toc.follow",
+    "content.code.copy",
+]
 logo = "assets/gdarch-icon.svg"
 favicon = "assets/gdarch-icon.svg"
 

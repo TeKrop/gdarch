@@ -1,6 +1,4 @@
-# 👋 Introduction
-
-![gdarch, the Godot architecture linter](assets/gdarch-banner.svg)
+# ![gdarch, the Godot architecture linter](assets/gdarch-banner.svg)
 
 gdarch checks the architecture of a Godot 4.7+ project. It reads the project's `.gd`, `.tscn` and `.tres` files and `project.godot`, builds the graph of which files depend on which, and flags the structure that published Godot advice warns against, such as files that depend on each other in a cycle. It never runs the game, and the same project always gives the same report.
 
@@ -19,24 +17,29 @@ Read the rule with gdarch rule dependency-cycle
 
 Naming `hud.gd` makes gdarch report only the violations that touch it, so this one sits on `events.gd`, the first file of the tangle. The check still reads the whole project.
 
-## Install
+## What gdarch means by architecture
 
-gdarch isn't on crates.io yet. Install it from the repository with Cargo:
+gdarch looks at how a project's files depend on each other. A script depends on another when it extends it, names its `class_name`, preloads or loads it, or uses it as an autoload. A scene depends on the scripts it attaches, the scenes it instances and the resources it references. A node path and a signal connection made in code are dependencies too, which gdarch infers. Every dependency goes into one graph, and the rules read that graph.
 
-```sh
-cargo install --git https://github.com/TeKrop/gdarch
-```
+The shape of that graph decides how far a change reaches. A change to a file that many others use can break them all, and files in a cycle can't be read, tested, reused or moved apart. Godot's [Scene organization](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html) page asks for the opposite: "If at all possible, you should design scenes to have no dependencies."
 
-## Start
+## What gdarch checks
 
-1. Run `gdarch check` in the folder that holds `project.godot`, or in any folder below it.
-2. Read a violation. Its first line gives the file, the level, the rule ID in brackets and a message. The indented lines below it are the dependencies involved, each with the file and line it comes from.
-3. Open the rule's page to see why the rule exists and how to fix the violation. The last line of the output names the rules gdarch reported. `gdarch rule dependency-cycle` prints that rule's page in the terminal, and [Rules](rules/index.md) lists every page on this site.
+The built-in rules come in four families:
 
-## User guide
+- [Coupling](rules/coupling/index.md) covers how files depend on each other. It flags cycles, files that many others use or that use many others, global state and deep inheritance.
+- [Boundaries](rules/boundaries/index.md) covers which files may use which. It checks the layers, ports and protected files that you declare in the rules' settings, uses of private members, and `res://` or `uid://` paths that name nothing.
+- [Node access](rules/node-access/index.md) covers how a script reaches other nodes, and how much of the scene tree's shape it then depends on. Godot's docs warn that a node whose script refers to its parent can't easily move to another place in the scene tree.
+- [Signals](rules/signals/index.md) covers how scripts connect and emit signals: by name instead of by the signal itself, re-emitted through two or more parents in a row, or declared on an event bus when only one scene and its child use it.
 
-- [Getting started](getting-started.md): exit codes, and how to adopt gdarch on a project with old violations.
-- [Rules](rules/index.md): every built-in rule and its page.
+Each rule page says why the rule exists and which published advice it rests on. [Sources](sources.md) lists that advice by publisher.
+
+## Where to go next
+
+- [Getting started](getting-started.md): install gdarch, run it on a project, read its exit codes, and adopt it on a project with old violations.
 - [Presets](presets.md): the rule sets you can start from.
 - [Configuration](config.md): every key of `gdarch.toml`.
 - [Command line](cli.md): every command and option.
+- [Rules](rules/index.md): every built-in rule and its page.
+- [How gdarch works](how-it-works/index.md): the stages of a check and every entity they pass along.
+- [Sources](sources.md): the published advice each rule rests on, by publisher.

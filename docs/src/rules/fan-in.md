@@ -125,7 +125,7 @@ Family: coupling. Added in gdarch 0.1.0.
 
 | Preset | Level |
 |---|---|
-| [`strict`](../presets.md#strict) | warn |
+| [`strict`](../presets.md#strict) | :lucide-triangle-alert:{ .level-warn } warn |
 
 With no config, the rule's level is `off`.
 

@@ -75,8 +75,8 @@ Family: boundaries. Added in gdarch 0.1.0.
 
 | Preset | Level |
 |---|---|
-| [`recommended`](../presets.md#recommended) | error |
-| [`strict`](../presets.md#strict) | error |
+| [`recommended`](../presets.md#recommended) | :lucide-circle-x:{ .level-error } error |
+| [`strict`](../presets.md#strict) | :lucide-circle-x:{ .level-error } error |
 
 With no config, the rule's level is `error`.
 
@@ -86,10 +86,10 @@ One entry per path, keyed by the path as written: an `ext_resource`'s `uid` when
 
 ## Sources
 
-- Verified: [Godot 4.7 docs, File system](https://docs.godotengine.org/en/4.7/tutorials/scripting/filesystem.html)
+- Verified: [Godot, File system](https://docs.godotengine.org/en/4.7/tutorials/scripting/filesystem.html)
 
   > Never move assets from outside Godot, or dependencies will have to be fixed manually
 
-- Verified: [Godot blog, UID changes coming to Godot 4.4](https://godotengine.org/article/uid-changes-coming-to-godot-4-4/). About paths written as `res://`, which a `uid://` replaces.
+- Verified: [Godot, UID changes coming to Godot 4.4](https://godotengine.org/article/uid-changes-coming-to-godot-4-4/). About paths written as `res://`, which a `uid://` replaces.
 
   > these paths will break if files are moved to a different location in the project

@@ -1,8 +1,10 @@
 # 📚 Sources
 
-Every published reference a built-in rule rests on, with the rules that cite it.
+Every published reference a built-in rule rests on, by publisher, with the rules that cite it.
 
-## Alistair Cockburn, Hexagonal architecture
+## Alistair Cockburn
+
+### Hexagonal architecture
 
 <https://alistair.cockburn.us/hexagonal-architecture/>
 
@@ -10,7 +12,9 @@ Every published reference a built-in rule rests on, with the rules that cite it.
 
 Verified. Cited by [`port-only-use`](rules/port-only-use.md).
 
-## Bill Venners, Design Principles from Design Patterns: A Conversation with Erich Gamma
+## Bill Venners
+
+### Design Principles from Design Patterns: A Conversation with Erich Gamma
 
 <https://www.artima.com/articles/design-principles-from-design-patterns>
 
@@ -18,7 +22,9 @@ Verified. Cited by [`port-only-use`](rules/port-only-use.md).
 
 Loose. Cited by [`script-inheritance-depth`](rules/script-inheritance-depth.md).
 
-## GDQuest, Best practices with Godot signals
+## GDQuest
+
+### Best practices with Godot signals
 
 <https://www.gdquest.com/library/signals_good_practices/>
 
@@ -26,7 +32,7 @@ Loose. Cited by [`script-inheritance-depth`](rules/script-inheritance-depth.md).
 
 Cited by [`local-bus-signal`](rules/local-bus-signal.md) (loose), [`signal-bubbling`](rules/signal-bubbling.md) (verified).
 
-## GDQuest, Composition
+### Composition
 
 <https://www.gdquest.com/library/glossary/composition/>
 
@@ -34,7 +40,7 @@ Cited by [`local-bus-signal`](rules/local-bus-signal.md) (loose), [`signal-bubbl
 
 Loose. Cited by [`script-inheritance-depth`](rules/script-inheritance-depth.md).
 
-## GDQuest, Dependency injection
+### Dependency injection
 
 <https://www.gdquest.com/library/glossary/dependency_injection/>
 
@@ -42,7 +48,7 @@ Loose. Cited by [`script-inheritance-depth`](rules/script-inheritance-depth.md).
 
 Verified. Cited by [`node-search`](rules/node-search.md).
 
-## GDQuest, The Events bus singleton
+### The Events bus singleton
 
 <https://www.gdquest.com/library/pattern_event_bus_singleton/>
 
@@ -50,15 +56,9 @@ Verified. Cited by [`node-search`](rules/node-search.md).
 
 Loose. Cited by [`local-bus-signal`](rules/local-bus-signal.md).
 
-## Godot 4.7 class reference, Object.connect
+## Godot
 
-<https://docs.godotengine.org/en/4.7/classes/class_object.html#class-object-method-connect>
-
-> In GDScript, it is generally recommended to connect signals with Signal.connect() instead.
-
-Verified. Cited by [`signal-by-name`](rules/signal-by-name.md).
-
-## Godot 4.7 docs, Autoloads versus regular nodes
+### Autoloads versus regular nodes
 
 <https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html>
 
@@ -66,7 +66,7 @@ Verified. Cited by [`signal-by-name`](rules/signal-by-name.md).
 
 Loose. Cited by [`allowed-autoloads`](rules/allowed-autoloads.md).
 
-## Godot 4.7 docs, File system
+### File system
 
 <https://docs.godotengine.org/en/4.7/tutorials/scripting/filesystem.html>
 
@@ -74,7 +74,7 @@ Loose. Cited by [`allowed-autoloads`](rules/allowed-autoloads.md).
 
 Verified. Cited by [`missing-resource-path`](rules/missing-resource-path.md).
 
-## Godot 4.7 docs, GDScript reference, Static variables
+### GDScript reference, Static variables
 
 <https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_basics.html#static-variables>
 
@@ -82,7 +82,7 @@ Verified. Cited by [`missing-resource-path`](rules/missing-resource-path.md).
 
 Verified. Cited by [`static-var`](rules/static-var.md).
 
-## Godot 4.7 docs, GDScript style guide
+### GDScript style guide
 
 <https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_styleguide.html#functions-and-variables>
 
@@ -90,63 +90,7 @@ Verified. Cited by [`static-var`](rules/static-var.md).
 
 Loose. Cited by [`private-member-access`](rules/private-member-access.md).
 
-## Godot 4.7 docs, Instancing with signals
-
-<https://docs.godotengine.org/en/4.7/tutorials/scripting/instancing_with_signals.html>
-
-> Referring directly to a node's parent means that you can't easily move that node to another location in the scene tree.
-
-Cited by [`node-path-leaves-scene`](rules/node-path-leaves-scene.md) (loose), [`upward-node-access`](rules/upward-node-access.md) (verified).
-
-## Godot 4.7 docs, Scene organization
-
-<https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html>
-
-> If at all possible, you should design scenes to have no dependencies.
-
-Loose. Cited by [`fan-out`](rules/fan-out.md), [`foreign-node-access`](rules/foreign-node-access.md), [`node-path-leaves-scene`](rules/node-path-leaves-scene.md).
-
-## Godot 4.7 docs, Scene unique nodes
-
-<https://docs.godotengine.org/en/4.7/tutorials/scripting/scene_unique_nodes.html>
-
-> Using `get_node()` to reference nodes from a script can sometimes be fragile.
-
-Loose. Cited by [`foreign-node-access`](rules/foreign-node-access.md), [`long-node-path`](rules/long-node-path.md).
-
-## Godot 4.7 docs, Singletons (Autoload)
-
-<https://docs.godotengine.org/en/4.7/tutorials/scripting/singletons_autoload.html>
-
-> Note that autoload objects (scripts and/or scenes) are accessed just like any other node in the scene tree.
-
-Loose. Cited by [`root-node-access`](rules/root-node-access.md).
-
-## Godot 4.7 source, the GDScript analyzer
-
-<https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_analyzer.cpp#L613>
-
-> Cyclic inheritance.
-
-Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md).
-
-## Godot 4.7 source, the scene tree dock
-
-<https://github.com/godotengine/godot/blob/4.7-stable/editor/docks/scene_tree_dock.cpp#L345>
-
-> Cannot instantiate the scene '%s' because the current scene exists within one of its nodes.
-
-Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md).
-
-## Godot blog, UID changes coming to Godot 4.4
-
-<https://godotengine.org/article/uid-changes-coming-to-godot-4-4/>
-
-> these paths will break if files are moved to a different location in the project
-
-Verified. Cited by [`missing-resource-path`](rules/missing-resource-path.md).
-
-## Godot docs, Import configuration
+### Import configuration
 
 <https://docs.godotengine.org/en/4.7/tutorials/assets_pipeline/importing_3d_scenes/import_configuration.html>
 
@@ -154,7 +98,73 @@ Verified. Cited by [`missing-resource-path`](rules/missing-resource-path.md).
 
 Loose. Cited by [`scene-inheritance-depth`](rules/scene-inheritance-depth.md).
 
-## Karl Lieberherr, Law of Demeter: General Formulation
+### Instancing with signals
+
+<https://docs.godotengine.org/en/4.7/tutorials/scripting/instancing_with_signals.html>
+
+> Referring directly to a node's parent means that you can't easily move that node to another location in the scene tree.
+
+Cited by [`node-path-leaves-scene`](rules/node-path-leaves-scene.md) (loose), [`upward-node-access`](rules/upward-node-access.md) (verified).
+
+### Object.connect
+
+<https://docs.godotengine.org/en/4.7/classes/class_object.html#class-object-method-connect>
+
+> In GDScript, it is generally recommended to connect signals with Signal.connect() instead.
+
+Verified. Cited by [`signal-by-name`](rules/signal-by-name.md).
+
+### Scene organization
+
+<https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html>
+
+> If at all possible, you should design scenes to have no dependencies.
+
+Loose. Cited by [`fan-out`](rules/fan-out.md), [`foreign-node-access`](rules/foreign-node-access.md), [`node-path-leaves-scene`](rules/node-path-leaves-scene.md).
+
+### Scene unique nodes
+
+<https://docs.godotengine.org/en/4.7/tutorials/scripting/scene_unique_nodes.html>
+
+> Using `get_node()` to reference nodes from a script can sometimes be fragile.
+
+Loose. Cited by [`foreign-node-access`](rules/foreign-node-access.md), [`long-node-path`](rules/long-node-path.md).
+
+### Singletons (Autoload)
+
+<https://docs.godotengine.org/en/4.7/tutorials/scripting/singletons_autoload.html>
+
+> Note that autoload objects (scripts and/or scenes) are accessed just like any other node in the scene tree.
+
+Loose. Cited by [`root-node-access`](rules/root-node-access.md).
+
+### Source of the GDScript analyzer
+
+<https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_analyzer.cpp#L613>
+
+> Cyclic inheritance.
+
+Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md).
+
+### Source of the scene tree dock
+
+<https://github.com/godotengine/godot/blob/4.7-stable/editor/docks/scene_tree_dock.cpp#L345>
+
+> Cannot instantiate the scene '%s' because the current scene exists within one of its nodes.
+
+Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md).
+
+### UID changes coming to Godot 4.4
+
+<https://godotengine.org/article/uid-changes-coming-to-godot-4-4/>
+
+> these paths will break if files are moved to a different location in the project
+
+Verified. Cited by [`missing-resource-path`](rules/missing-resource-path.md).
+
+## Karl Lieberherr
+
+### Law of Demeter: General Formulation
 
 <https://www2.ccs.neu.edu/research/demeter/demeter-method/LawOfDemeter/general-formulation.html>
 
@@ -162,7 +172,9 @@ Loose. Cited by [`scene-inheritance-depth`](rules/scene-inheritance-depth.md).
 
 Verified. Cited by [`foreign-node-access`](rules/foreign-node-access.md).
 
-## KidsCanCode, Node communication (the right way)
+## KidsCanCode
+
+### Node communication (the right way)
 
 <https://kidscancode.org/godot_recipes/4.x/basics/node_communication/index.html>
 
@@ -170,7 +182,9 @@ Verified. Cited by [`foreign-node-access`](rules/foreign-node-access.md).
 
 Cited by [`foreign-node-access`](rules/foreign-node-access.md) (loose), [`root-node-access`](rules/root-node-access.md) (loose), [`upward-node-access`](rules/upward-node-access.md) (verified).
 
-## Mark Seemann, Composition Root
+## Mark Seemann
+
+### Composition Root
 
 <https://blog.ploeh.dk/2011/07/28/CompositionRoot/>
 
@@ -178,7 +192,9 @@ Cited by [`foreign-node-access`](rules/foreign-node-access.md) (loose), [`root-n
 
 Loose. Cited by [`port-only-use`](rules/port-only-use.md).
 
-## Martin Fowler, Inversion of Control Containers and the Dependency Injection pattern
+## Martin Fowler
+
+### Inversion of Control Containers and the Dependency Injection pattern
 
 <https://martinfowler.com/articles/injection.html>
 
@@ -186,7 +202,9 @@ Loose. Cited by [`port-only-use`](rules/port-only-use.md).
 
 Verified. Cited by [`port-only-use`](rules/port-only-use.md).
 
-## Microsoft, CA1501: Avoid excessive inheritance
+## Microsoft
+
+### CA1501: Avoid excessive inheritance
 
 <https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/quality-rules/ca1501>
 
@@ -194,7 +212,9 @@ Verified. Cited by [`port-only-use`](rules/port-only-use.md).
 
 Loose. Cited by [`script-inheritance-depth`](rules/script-inheritance-depth.md).
 
-## Robert C. Martin, Granularity, the Acyclic Dependencies Principle
+## Robert C. Martin
+
+### Granularity, the Acyclic Dependencies Principle
 
 <https://web.archive.org/web/20151130032005/http://www.objectmentor.com/resources/articles/granularity.pdf>
 
@@ -202,7 +222,7 @@ Loose. Cited by [`script-inheritance-depth`](rules/script-inheritance-depth.md).
 
 Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md), [`folder-cycle`](rules/folder-cycle.md).
 
-## Robert C. Martin, OO Design Quality Metrics: An Analysis of Dependencies
+### OO Design Quality Metrics: An Analysis of Dependencies
 
 <https://web.archive.org/web/20020904021210/http://www.objectmentor.com/resources/articles/oodmetrc.pdf>
 
@@ -210,7 +230,7 @@ Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md), [`folder-cyc
 
 Loose. Cited by [`fan-in`](rules/fan-in.md), [`fan-out`](rules/fan-out.md).
 
-## Robert C. Martin, The Clean Architecture
+### The Clean Architecture
 
 <https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html>
 
@@ -218,7 +238,9 @@ Loose. Cited by [`fan-in`](rules/fan-in.md), [`fan-out`](rules/fan-out.md).
 
 Loose. Cited by [`layer-dependency`](rules/layer-dependency.md).
 
-## Robert Nystrom, Game Programming Patterns, Singleton
+## Robert Nystrom
+
+### Game Programming Patterns, Singleton
 
 <https://gameprogrammingpatterns.com/singleton.html>
 
@@ -226,7 +248,9 @@ Loose. Cited by [`layer-dependency`](rules/layer-dependency.md).
 
 Verified. Cited by [`static-var`](rules/static-var.md).
 
-## Shyam Chidamber and Chris F. Kemerer, Towards a Metrics Suite for Object Oriented Design
+## Shyam Chidamber and Chris F. Kemerer
+
+### Towards a Metrics Suite for Object Oriented Design
 
 <https://archive.org/stream/towardsmetricssu00chid/towardsmetricssu00chid_djvu.txt>
 
@@ -234,7 +258,9 @@ Verified. Cited by [`static-var`](rules/static-var.md).
 
 Verified. Cited by [`script-inheritance-depth`](rules/script-inheritance-depth.md).
 
-## abmarnie, Game Project Architecture and Organization Advice for Godot 4.0+
+## abmarnie
+
+### Game Project Architecture and Organization Advice for Godot 4.0+
 
 <https://github.com/abmarnie/godot-architecture-organization-advice>
 
@@ -242,7 +268,9 @@ Verified. Cited by [`script-inheritance-depth`](rules/script-inheritance-depth.m
 
 Loose. Cited by [`editable-children`](rules/editable-children.md), [`foreign-node-access`](rules/foreign-node-access.md), [`long-node-path`](rules/long-node-path.md), [`node-path-leaves-scene`](rules/node-path-leaves-scene.md), [`private-member-access`](rules/private-member-access.md), [`root-node-access`](rules/root-node-access.md), [`scene-inheritance-depth`](rules/scene-inheritance-depth.md), [`upward-node-access`](rules/upward-node-access.md).
 
-## gdtoolkit, Linter
+## gdtoolkit
+
+### Linter
 
 <https://github.com/Scony/godot-gdscript-toolkit/wiki/3.-Linter>
 
@@ -250,7 +278,9 @@ Loose. Cited by [`editable-children`](rules/editable-children.md), [`foreign-nod
 
 Loose. Cited by [`public-interface`](rules/public-interface.md).
 
-## import-linter, Acyclic siblings contract
+## import-linter
+
+### Acyclic siblings contract
 
 <https://import-linter.readthedocs.io/en/stable/contract_types/acyclic_siblings/>
 
@@ -258,7 +288,7 @@ Loose. Cited by [`public-interface`](rules/public-interface.md).
 
 Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md), [`folder-cycle`](rules/folder-cycle.md).
 
-## import-linter, Independence contract
+### Independence contract
 
 <https://import-linter.readthedocs.io/en/stable/contract_types/independence/>
 
@@ -266,7 +296,7 @@ Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md), [`folder-cyc
 
 Verified. Cited by [`layer-dependency`](rules/layer-dependency.md).
 
-## import-linter, Layers contract
+### Layers contract
 
 <https://import-linter.readthedocs.io/en/stable/contract_types/layers/>
 
@@ -274,7 +304,7 @@ Verified. Cited by [`layer-dependency`](rules/layer-dependency.md).
 
 Verified. Cited by [`layer-dependency`](rules/layer-dependency.md).
 
-## import-linter, Protected contract
+### Protected contract
 
 <https://import-linter.readthedocs.io/en/stable/contract_types/protected/>
 
@@ -282,7 +312,9 @@ Verified. Cited by [`layer-dependency`](rules/layer-dependency.md).
 
 Verified. Cited by [`protected-use`](rules/protected-use.md).
 
-## pylint, too-many-public-methods (R0904)
+## pylint
+
+### too-many-public-methods (R0904)
 
 <https://pylint.readthedocs.io/en/stable/user_guide/messages/refactor/too-many-public-methods.html>
 

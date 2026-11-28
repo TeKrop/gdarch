@@ -51,7 +51,8 @@ declare_rule! {
         },
         since: "0.1.0",
         sources: &[Source {
-            title: "Godot 4.7 class reference, Object.connect",
+            publisher: "Godot",
+            title: "Object.connect",
             url: "https://docs.godotengine.org/en/4.7/classes/class_object.html#class-object-method-connect",
             quote: "In GDScript, it is generally recommended to connect signals with Signal.connect() instead.",
             strength: Strength::Verified,

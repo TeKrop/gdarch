@@ -93,7 +93,7 @@ Family: coupling. Added in gdarch 0.1.0.
 
 | Preset | Level |
 |---|---|
-| [`strict`](../presets.md#strict) | warn |
+| [`strict`](../presets.md#strict) | :lucide-triangle-alert:{ .level-warn } warn |
 
 With no config, the rule's level is `off`.
 
@@ -107,6 +107,6 @@ A threshold entry with key `depth` that stores the measured depth. The scene pas
 
   > Limit inheritance to one layer if it's too convenient to pass up. It is most useful and necessary when inherting from an imported scene (from a `.blend` or a `.gltf` file).
 
-- Loose: [Godot docs, Import configuration](https://docs.godotengine.org/en/4.7/tutorials/assets_pipeline/importing_3d_scenes/import_configuration.html). Backs the step from an imported file. No number.
+- Loose: [Godot, Import configuration](https://docs.godotengine.org/en/4.7/tutorials/assets_pipeline/importing_3d_scenes/import_configuration.html). Backs the step from an imported file. No number.
 
   > However, it is possible to make local modifications by using *scene inheritance*.

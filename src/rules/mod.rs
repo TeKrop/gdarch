@@ -208,6 +208,9 @@ pub(crate) struct Example {
 
 /// A published reference a built-in rests on.
 pub(crate) struct Source {
+    /// Who published the source, such as `Godot` or `GDQuest`. The sources page groups by it.
+    pub(crate) publisher: &'static str,
+    /// The page or work, without the publisher.
     pub(crate) title: &'static str,
     pub(crate) url: &'static str,
     pub(crate) quote: &'static str,

@@ -101,7 +101,7 @@ Family: boundaries. Added in gdarch 0.1.0.
 
 | Preset | Level |
 |---|---|
-| [`strict`](../presets.md#strict) | warn |
+| [`strict`](../presets.md#strict) | :lucide-triangle-alert:{ .level-warn } warn |
 
 With no config, the rule's level is `off`.
 
@@ -111,7 +111,7 @@ One entry per access, keyed by the access as written with whitespace collapsed.
 
 ## Sources
 
-- Loose: [Godot 4.7 docs, GDScript style guide](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_styleguide.html#functions-and-variables). Defines the convention only. It says nothing about other scripts.
+- Loose: [Godot, GDScript style guide](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_styleguide.html#functions-and-variables). Defines the convention only. It says nothing about other scripts.
 
   > Prepend a single underscore (_) to virtual methods functions the user must override, private functions, and private variables:
 

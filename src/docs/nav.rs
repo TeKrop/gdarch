@@ -17,45 +17,62 @@ const NAV_START: &str = "# Start of the nav that `just generate` writes from the
 /// The line after the generated nav in `docs/zensical.toml`.
 const NAV_END: &str = "# End of the generated nav.\n";
 
-/// The site's `nav`: the hand pages, then the generated ones, with the rule
-/// pages under their family pages. A page with children comes first in its
-/// list, and `navigation.indexes` makes it the section's index page.
+/// The end of the nav: the close of the rules tab, then the internals and sources tabs.
+const NAV_TAIL: &str = concat!(
+    "    ] },\n",
+    "    { \"🛠️ Internals\" = [\n",
+    "        { \"🧠 How gdarch works\" = [\n",
+    "            \"how-it-works/index.md\",\n",
+    "            { \"📁 The project\" = \"how-it-works/project.md\" },\n",
+    "            { \"📝 Script facts\" = \"how-it-works/facts.md\" },\n",
+    "            { \"🕸️ The dependency graph\" = [\n",
+    "                \"how-it-works/graph/index.md\",\n",
+    "                { \"🧭 Resolution\" = \"how-it-works/graph/resolution.md\" },\n",
+    "                { \"📶 Signal receivers and flows\" = \"how-it-works/graph/signals.md\" },\n",
+    "            ] },\n",
+    "            { \"⚖️ The rule model\" = \"how-it-works/rules.md\" },\n",
+    "            { \"📋 Results\" = \"how-it-works/results.md\" },\n",
+    "            { \"🧪 A worked example\" = \"how-it-works/example.md\" },\n",
+    "            { \"🗺️ Where it lives in the code\" = \"how-it-works/code.md\" },\n",
+    "        ] },\n",
+    "    ] },\n",
+    "    { \"📚 Sources\" = \"sources.md\" },\n",
+    "]\n",
+);
+
+/// The site's `nav`, one top-level entry per tab: the home page, the
+/// user guide, the rules, with the rule pages under their family pages,
+/// the internals and the sources. A page with children comes first in its list, and
+/// `navigation.indexes` makes it the section's index page.
 fn nav(builtins: &[Registered]) -> String {
     let mut nav = concat!(
         "nav = [\n",
-        "    { \"👋 Introduction\" = \"index.md\" },\n",
-        "    { \"User guide\" = [\n",
+        "    { \"gdarch\" = \"index.md\" },\n",
+        "    { \"📖 User guide\" = [\n",
         "        { \"🚀 Getting started\" = \"getting-started.md\" },\n",
-        "        { \"📏 Rules\" = [\n",
-        "            \"rules/index.md\",\n",
+        "        { \"📦 Presets\" = \"presets.md\" },\n",
+        "        { \"⚙️ Configuration\" = \"config.md\" },\n",
+        "        { \"💻 Command line\" = \"cli.md\" },\n",
+        "    ] },\n",
+        "    { \"📏 Rules\" = [\n",
+        "        \"rules/index.md\",\n",
     )
     .to_string();
     for family in Family::ALL {
         let _ = writeln!(
             nav,
-            "            {{ \"{} {}\" = [\n                \"rules/{}/index.md\",",
+            "        {{ \"{} {}\" = [\n            \"rules/{}/index.md\",",
             family.emoji(),
             family.title(),
             family.slug()
         );
         for builtin in in_family(builtins, family) {
             let id = builtin.meta.id;
-            let _ = writeln!(nav, "                {{ \"{id}\" = \"rules/{id}.md\" }},");
+            let _ = writeln!(nav, "            {{ \"{id}\" = \"rules/{id}.md\" }},");
         }
-        nav.push_str("            ] },\n");
+        nav.push_str("        ] },\n");
     }
-    nav.push_str(concat!(
-        "        ] },\n",
-        "        { \"📦 Presets\" = \"presets.md\" },\n",
-        "        { \"⚙️ Configuration\" = \"config.md\" },\n",
-        "        { \"💻 Command line\" = \"cli.md\" },\n",
-        "    ] },\n",
-        "    { \"Internals\" = [\n",
-        "        { \"🧠 How gdarch works\" = \"how-it-works.md\" },\n",
-        "        { \"📚 Sources\" = \"sources.md\" },\n",
-        "    ] },\n",
-        "]\n",
-    ));
+    nav.push_str(NAV_TAIL);
     nav
 }
 

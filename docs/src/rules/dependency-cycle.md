@@ -123,8 +123,8 @@ Family: coupling. Added in gdarch 0.1.0.
 
 | Preset | Level |
 |---|---|
-| [`recommended`](../presets.md#recommended) | error |
-| [`strict`](../presets.md#strict) | error |
+| [`recommended`](../presets.md#recommended) | :lucide-circle-x:{ .level-error } error |
+| [`strict`](../presets.md#strict) | :lucide-circle-x:{ .level-error } error |
 
 With no config, the rule's level is `error`.
 
@@ -142,10 +142,10 @@ One entry per distinct file pair inside the tangle. A tangle passes only when ev
 
   > An acyclic siblings contract forbids dependency cycles between siblings.
 
-- Verified: [Godot 4.7 source, the GDScript analyzer](https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_analyzer.cpp#L613). The only cycle GDScript rejects is an `extends` chain that loops back.
+- Verified: [Godot, Source of the GDScript analyzer](https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_analyzer.cpp#L613). The only cycle GDScript rejects is an `extends` chain that loops back.
 
   > Cyclic inheritance.
 
-- Verified: [Godot 4.7 source, the scene tree dock](https://github.com/godotengine/godot/blob/4.7-stable/editor/docks/scene_tree_dock.cpp#L345). The editor refuses to instance a scene inside itself.
+- Verified: [Godot, Source of the scene tree dock](https://github.com/godotengine/godot/blob/4.7-stable/editor/docks/scene_tree_dock.cpp#L345). The editor refuses to instance a scene inside itself.
 
   > Cannot instantiate the scene '%s' because the current scene exists within one of its nodes.

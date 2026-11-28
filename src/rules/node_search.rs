@@ -66,7 +66,8 @@ declare_rule! {
         },
         since: "0.1.0",
         sources: &[Source {
-            title: "GDQuest, Dependency injection",
+            publisher: "GDQuest",
+            title: "Dependency injection",
             url: "https://www.gdquest.com/library/glossary/dependency_injection/",
             quote: "in a team you'll generally want to avoid this pattern to make the UI easier to replace",
             strength: Strength::Verified,

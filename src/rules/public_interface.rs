@@ -141,14 +141,16 @@ declare_rule! {
         since: "0.1.0",
         sources: &[
             Source {
-                title: "pylint, too-many-public-methods (R0904)",
+                publisher: "pylint",
+                title: "too-many-public-methods (R0904)",
                 url: "https://pylint.readthedocs.io/en/stable/user_guide/messages/refactor/too-many-public-methods.html",
                 quote: "Used when class has too many public methods, try to reduce this to get a simpler (and so easier to use) class.",
                 strength: Strength::Loose,
                 note: Some("A Python linter. Its `max-public-methods` defaults to 20."),
             },
             Source {
-                title: "gdtoolkit, Linter",
+                publisher: "gdtoolkit",
+                title: "Linter",
                 url: "https://github.com/Scony/godot-gdscript-toolkit/wiki/3.-Linter",
                 quote: "`max-public-methods` - validates maximum number of public methods (class-level functions).",
                 strength: Strength::Loose,

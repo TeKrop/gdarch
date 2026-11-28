@@ -136,6 +136,6 @@ One entry keyed by the autoload name, at `project.godot`.
 
 ## Sources
 
-- Loose: [Godot 4.7 docs, Autoloads versus regular nodes](https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html). Verified on avoiding global state. The page proposes no allow list.
+- Loose: [Godot, Autoloads versus regular nodes](https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html). Verified on avoiding global state. The page proposes no allow list.
 
   > Godot offers many ways to avoid global state thanks to the node tree and signals.

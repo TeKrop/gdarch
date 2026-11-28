@@ -92,14 +92,16 @@ declare_rule! {
         since: "0.1.0",
         sources: &[
             Source {
-                title: "Godot 4.7 docs, Scene unique nodes",
+                publisher: "Godot",
+                title: "Scene unique nodes",
                 url: "https://docs.godotengine.org/en/4.7/tutorials/scripting/scene_unique_nodes.html",
                 quote: "Using `get_node()` to reference nodes from a script can sometimes be fragile.",
                 strength: Strength::Loose,
                 note: Some("Calls paths fragile, gives no length."),
             },
             Source {
-                title: "abmarnie, Game Project Architecture and Organization Advice for Godot 4.0+",
+                publisher: "abmarnie",
+                title: "Game Project Architecture and Organization Advice for Godot 4.0+",
                 url: "https://github.com/abmarnie/godot-architecture-organization-advice",
                 quote: "Use the new scene unique nodes feature to get nodes in a non-fragile way. Using `@export` is fine too.",
                 strength: Strength::Loose,

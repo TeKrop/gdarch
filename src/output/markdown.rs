@@ -13,7 +13,7 @@ const CODE_INDENT: &str = "    ";
 /// fences or `>`, inline code styled without backticks, links as their text,
 /// and tables aligned. A `mermaid` block is left out, since a terminal can't draw it,
 /// and so is a heading whose section holds only that block. A heading drops the
-/// site's leading ❌ or ✅ mark.
+/// site's leading ❌ or ✅ mark, and a level keeps its name without its icon.
 pub(crate) fn to_terminal(markdown: &str) -> String {
     let mut out = String::new();
     let mut lines = markdown.lines().peekable();
@@ -115,17 +115,19 @@ fn width(text: &str) -> usize {
     parts.map(|part| part.chars().count()).sum()
 }
 
-/// `text` with inline code in [`LITERAL`] and without backticks, and each
-/// link as its text, followed by its URL when the URL is absolute.
+/// `text` with inline code in [`LITERAL`] and without backticks, each
+/// link as its text, followed by its URL when the URL is absolute, and
+/// without the site's icons.
 fn inline(text: &str) -> String {
     let mut out = String::new();
     let mut rest = text;
-    while let Some(at) = rest.find(['`', '[']) {
+    while let Some(at) = rest.find(['`', '[', ':']) {
         let (before, from) = rest.split_at(at);
         out.push_str(before);
-        // A lone `` ` `` or `[` stays as it is.
+        // A lone `` ` ``, `[` or `:` stays as it is.
         let (rendered, after) = code(from)
             .or_else(|| link(from))
+            .or_else(|| icon(from))
             .unwrap_or_else(|| (from[..1].to_string(), &from[1..]));
         out.push_str(&rendered);
         rest = after;
@@ -138,6 +140,14 @@ fn inline(text: &str) -> String {
 fn code(text: &str) -> Option<(String, &str)> {
     let (code, after) = text.strip_prefix('`')?.split_once('`')?;
     Some((paint(LITERAL, code), after))
+}
+
+/// The empty rendering of the icon that starts `text`, such as
+/// `:lucide-circle-x:{ .level-error } `, and the text after it.
+fn icon(text: &str) -> Option<(String, &str)> {
+    let (_, rest) = text.strip_prefix(":lucide-")?.split_once(':')?;
+    let (_, after) = rest.strip_prefix('{')?.split_once("} ")?;
+    Some((String::new(), after))
 }
 
 /// The link that starts `text`, as its rendered label, with the URL in

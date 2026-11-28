@@ -92,14 +92,16 @@ declare_rule! {
         since: "0.1.0",
         sources: &[
             Source {
-                title: "Robert Nystrom, Game Programming Patterns, Singleton",
+                publisher: "Robert Nystrom",
+                title: "Game Programming Patterns, Singleton",
                 url: "https://gameprogrammingpatterns.com/singleton.html",
                 quote: "One lesson we learned is that global variables are bad for a variety of reasons:",
                 strength: Strength::Verified,
                 note: Some("The reasons that follow include \"They make it harder to reason about code.\" and \"They encourage coupling.\""),
             },
             Source {
-                title: "Godot 4.7 docs, GDScript reference, Static variables",
+                publisher: "Godot",
+                title: "GDScript reference, Static variables",
                 url: "https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_basics.html#static-variables",
                 quote: "This means that static variables share values between multiple instances, unlike regular member variables.",
                 strength: Strength::Verified,

@@ -67,14 +67,16 @@ declare_rule! {
         since: "0.1.0",
         sources: &[
             Source {
-                title: "Godot 4.7 docs, File system",
+                publisher: "Godot",
+                title: "File system",
                 url: "https://docs.godotengine.org/en/4.7/tutorials/scripting/filesystem.html",
                 quote: "Never move assets from outside Godot, or dependencies will have to be fixed manually",
                 strength: Strength::Verified,
                 note: None,
             },
             Source {
-                title: "Godot blog, UID changes coming to Godot 4.4",
+                publisher: "Godot",
+                title: "UID changes coming to Godot 4.4",
                 url: "https://godotengine.org/article/uid-changes-coming-to-godot-4-4/",
                 quote: "these paths will break if files are moved to a different location in the project",
                 strength: Strength::Verified,

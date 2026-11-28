@@ -117,8 +117,8 @@ Family: node access. Added in gdarch 0.1.0.
 
 | Preset | Level |
 |---|---|
-| [`recommended`](../presets.md#recommended) | error |
-| [`strict`](../presets.md#strict) | error |
+| [`recommended`](../presets.md#recommended) | :lucide-circle-x:{ .level-error } error |
+| [`strict`](../presets.md#strict) | :lucide-circle-x:{ .level-error } error |
 
 With no config, the rule's level is `error`.
 
@@ -132,7 +132,7 @@ One entry per lookup, keyed by the call as written with whitespace collapsed.
 
   > If you're using `get_parent()` or `get_node("..")`, then you're probably headed for trouble.
 
-- Verified: [Godot 4.7 docs, Instancing with signals](https://docs.godotengine.org/en/4.7/tutorials/scripting/instancing_with_signals.html)
+- Verified: [Godot, Instancing with signals](https://docs.godotengine.org/en/4.7/tutorials/scripting/instancing_with_signals.html)
 
   > Referring directly to a node's parent means that you can't easily move that node to another location in the scene tree.
 

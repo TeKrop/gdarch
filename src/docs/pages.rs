@@ -126,37 +126,32 @@ fn presets_page(builtins: &[Registered]) -> String {
     page
 }
 
-/// The name of `level`, `off` for `None`, after its icon, which
-/// `docs/src/gdarch.css` colors by its `level-*` class.
-fn marked_level(level: Option<Level>) -> String {
-    let icon = match level {
-        Some(Level::Error) => "circle-x",
-        Some(Level::Warn) => "triangle-alert",
-        None => "circle-minus",
-    };
-    let name = level.map_or("off", Level::name);
-    format!(":lucide-{icon}:{{ .level-{name} }} {name}")
-}
-
 /// A rule that cites a source, and how strongly the source backs it.
 type Citer<'r> = (&'r str, Strength);
 
-/// Every source, by title, with the rules that cite it.
+/// Every source, as one section per publisher with one subsection per
+/// title, each with the rules that cite it.
 fn sources_page(builtins: &[Registered]) -> String {
-    let mut cited: BTreeMap<&str, (&Source, Vec<Citer<'_>>)> = BTreeMap::new();
+    let mut cited: BTreeMap<(&str, &str), (&Source, Vec<Citer<'_>>)> = BTreeMap::new();
     for builtin in builtins {
         for source in builtin.meta.sources {
-            let entry = cited.entry(source.title).or_insert((source, Vec::new()));
+            let key = (source.publisher, source.title);
+            let entry = cited.entry(key).or_insert((source, Vec::new()));
             entry.1.push((builtin.meta.id, source.strength));
         }
     }
-    let mut page = "# 📚 Sources\n\nEvery published reference a built-in rule rests on, with the rules that cite it.\n".to_string();
-    for (title, (source, mut citers)) in cited {
+    let mut page = "# 📚 Sources\n\nEvery published reference a built-in rule rests on, by publisher, with the rules that cite it.\n".to_string();
+    let mut last_publisher = "";
+    for ((publisher, title), (source, mut citers)) in cited {
+        if publisher != last_publisher {
+            let _ = write!(page, "\n## {publisher}\n");
+            last_publisher = publisher;
+        }
         // A rule quoting one source twice pushed its id twice in a row.
         citers.dedup();
         let _ = write!(
             page,
-            "\n## {title}\n\n<{}>\n\n> {}\n\n{}\n",
+            "\n### {title}\n\n<{}>\n\n> {}\n\n{}\n",
             source.url,
             source.quote,
             citations(&citers)

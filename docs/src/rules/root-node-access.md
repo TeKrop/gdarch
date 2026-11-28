@@ -98,8 +98,8 @@ Family: node access. Added in gdarch 0.1.0.
 
 | Preset | Level |
 |---|---|
-| [`recommended`](../presets.md#recommended) | error |
-| [`strict`](../presets.md#strict) | error |
+| [`recommended`](../presets.md#recommended) | :lucide-circle-x:{ .level-error } error |
+| [`strict`](../presets.md#strict) | :lucide-circle-x:{ .level-error } error |
 
 With no config, the rule's level is `error`.
 
@@ -117,6 +117,6 @@ One entry per lookup, keyed by the call as written with whitespace collapsed.
 
   > The controller script attached to the root node should only directly reference their children (or descendants); otherwise dependencies need to be externally injected
 
-- Loose: [Godot 4.7 docs, Singletons (Autoload)](https://docs.godotengine.org/en/4.7/tutorials/scripting/singletons_autoload.html). Its C# sample reaches an autoload at `/root/Global`, hence the exemption.
+- Loose: [Godot, Singletons (Autoload)](https://docs.godotengine.org/en/4.7/tutorials/scripting/singletons_autoload.html). Its C# sample reaches an autoload at `/root/Global`, hence the exemption.
 
   > Note that autoload objects (scripts and/or scenes) are accessed just like any other node in the scene tree.

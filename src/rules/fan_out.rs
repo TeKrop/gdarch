@@ -122,14 +122,16 @@ declare_rule! {
         since: "0.1.0",
         sources: &[
             Source {
-                title: "Godot 4.7 docs, Scene organization",
+                publisher: "Godot",
+                title: "Scene organization",
                 url: "https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html",
                 quote: "If at all possible, you should design scenes to have no dependencies.",
                 strength: Strength::Loose,
                 note: Some("About scenes, not every file. No number."),
             },
             Source {
-                title: "Robert C. Martin, OO Design Quality Metrics: An Analysis of Dependencies",
+                publisher: "Robert C. Martin",
+                title: "OO Design Quality Metrics: An Analysis of Dependencies",
                 url: "https://web.archive.org/web/20020904021210/http://www.objectmentor.com/resources/articles/oodmetrc.pdf",
                 quote: "Ce : Efferent Couplings : The number of classes inside this category \
                         that depend upon classes outside this categories.",

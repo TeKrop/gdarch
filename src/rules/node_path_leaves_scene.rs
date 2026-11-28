@@ -100,14 +100,16 @@ declare_rule! {
         since: "0.1.0",
         sources: &[
             Source {
-                title: "Godot 4.7 docs, Instancing with signals",
+                publisher: "Godot",
+                title: "Instancing with signals",
                 url: "https://docs.godotengine.org/en/4.7/tutorials/scripting/instancing_with_signals.html",
                 quote: "Referring directly to a node's parent means that you can't easily move that node to another location in the scene tree.",
                 strength: Strength::Loose,
                 note: Some("About code that reaches for its parent. A saved `NodePath` above the root does the same."),
             },
             Source {
-                title: "Godot 4.7 docs, Scene organization",
+                publisher: "Godot",
+                title: "Scene organization",
                 url: "https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html",
                 quote: "If at all possible, you should design scenes to have no dependencies. \
                         That is, you should create scenes that keep everything they need \
@@ -116,7 +118,8 @@ declare_rule! {
                 note: Some("Lists \"Initialize a NodePath\" among the ways a parent hands a child its dependencies. Says nothing of paths saved in a scene."),
             },
             Source {
-                title: "abmarnie, Game Project Architecture and Organization Advice for Godot 4.0+",
+                publisher: "abmarnie",
+                title: "Game Project Architecture and Organization Advice for Godot 4.0+",
                 url: "https://github.com/abmarnie/godot-architecture-organization-advice",
                 quote: "The controller script attached to the root node should only directly \
                         reference their children (or descendants); otherwise dependencies need \

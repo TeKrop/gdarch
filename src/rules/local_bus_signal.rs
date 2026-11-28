@@ -119,7 +119,8 @@ declare_rule! {
         since: "0.1.0",
         sources: &[
             Source {
-                title: "GDQuest, The Events bus singleton",
+                publisher: "GDQuest",
+                title: "The Events bus singleton",
                 url: "https://www.gdquest.com/library/pattern_event_bus_singleton/",
                 quote: "We use it when we don't have an alternative that is simpler to manage, like \
                         node groups or a direct signal connection in a small number of steps",
@@ -132,7 +133,8 @@ declare_rule! {
                 ),
             },
             Source {
-                title: "GDQuest, Best practices with Godot signals",
+                publisher: "GDQuest",
+                title: "Best practices with Godot signals",
                 url: "https://www.gdquest.com/library/signals_good_practices/",
                 quote: "we tend to encapsulate signals inside of scenes, limiting the need to map \
                         and track them around the project",

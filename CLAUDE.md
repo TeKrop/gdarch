@@ -28,9 +28,11 @@ When you are unsure how Godot behaves (how it resolves a node path, owns nodes, 
 
 The Zensical site in `docs/src` is the one place where emoji are allowed, as an exception to unslop rule 18. Most of its pages are generated, so change a title in the generator (`src/docs/`, `tests/docs.rs`) and run `just generate`.
 
-- Each guide page has one emoji, in its `#` title and in its `nav` entry in `docs/zensical.toml`: 👋 Introduction, 🚀 Getting started, 📏 Rules, 📦 Presets, ⚙️ Configuration, 💻 Command line, 🧠 How gdarch works, 📚 Sources. A new page gets one too.
+- The home page, `gdarch` in the nav, has no emoji. Its `#` title is the banner image.
+- Each tab of the nav has one emoji: 📖 User guide, 📏 Rules, 🛠️ Internals, 📚 Sources.
+- Each guide page has one emoji, in its `#` title and in its `nav` entry in `docs/zensical.toml`: 🚀 Getting started, 📏 Rules, 📦 Presets, ⚙️ Configuration, 💻 Command line, 🧠 How gdarch works, 📚 Sources. Under How gdarch works: 📁 The project, 📝 Script facts, 🕸️ The dependency graph, 🧭 Resolution, 📶 Signal receivers and flows, ⚖️ The rule model, 📋 Results, 🧪 A worked example, 🗺️ Where it lives in the code. A new page gets one too.
 - Each family page has one emoji, in its `#` title and in its `nav` entry: 🔗 Coupling, 🧱 Boundaries, 🌳 Node access, 📡 Signals. A new family gets one too, set in `Family::emoji`. Its section heading on the rules index, which links to the family page, gets the same emoji.
-- Rule pages, part headers, section headings, bullets and prose get no emoji.
+- Rule pages, section headings, bullets and prose get no emoji.
 - A rule page's fix shows `### ❌ Before` and `### ✅ After`. `gdarch rule <id>` prints the same headings without the marks.
 - Notes, warnings and tips use callouts (`> [!NOTE]`, `> [!WARNING]`, `> [!TIP]`), with no emoji inside.
 - The README, SPEC, GLOSSARY, rustdoc and CLI output get no emoji.

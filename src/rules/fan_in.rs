@@ -109,7 +109,8 @@ declare_rule! {
         since: "0.1.0",
         sources: &[
             Source {
-                title: "Robert C. Martin, OO Design Quality Metrics: An Analysis of Dependencies",
+                publisher: "Robert C. Martin",
+                title: "OO Design Quality Metrics: An Analysis of Dependencies",
                 url: "https://web.archive.org/web/20020904021210/http://www.objectmentor.com/resources/articles/oodmetrc.pdf",
                 quote: "Ca : Afferent Couplings : The number of classes outside this category \
                         that depend upon classes within this category.",
@@ -117,7 +118,8 @@ declare_rule! {
                 note: Some("About C++ class categories, not Godot. No number."),
             },
             Source {
-                title: "Robert C. Martin, OO Design Quality Metrics: An Analysis of Dependencies",
+                publisher: "Robert C. Martin",
+                title: "OO Design Quality Metrics: An Analysis of Dependencies",
                 url: "https://web.archive.org/web/20020904021210/http://www.objectmentor.com/resources/articles/oodmetrc.pdf",
                 quote: "Responsible classes tend to be stable because any change has a large impact.",
                 strength: Strength::Loose,

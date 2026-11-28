@@ -92,7 +92,8 @@ declare_rule! {
         },
         since: "0.1.0",
         sources: &[Source {
-            title: "abmarnie, Game Project Architecture and Organization Advice for Godot 4.0+",
+            publisher: "abmarnie",
+            title: "Game Project Architecture and Organization Advice for Godot 4.0+",
             url: "https://github.com/abmarnie/godot-architecture-organization-advice",
             quote: "Keep subscene children non-editable for encapsulation. Exceptions can be \
                     made (e.g., for editing collision shapes), but a design requiring editable \

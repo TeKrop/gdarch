@@ -69,14 +69,16 @@ declare_rule! {
         since: "0.1.0",
         sources: &[
             Source {
-                title: "Godot 4.7 docs, GDScript style guide",
+                publisher: "Godot",
+                title: "GDScript style guide",
                 url: "https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_styleguide.html#functions-and-variables",
                 quote: "Prepend a single underscore (_) to virtual methods functions the user must override, private functions, and private variables:",
                 strength: Strength::Loose,
                 note: Some("Defines the convention only. It says nothing about other scripts."),
             },
             Source {
-                title: "abmarnie, Game Project Architecture and Organization Advice for Godot 4.0+",
+                publisher: "abmarnie",
+                title: "Game Project Architecture and Organization Advice for Godot 4.0+",
                 url: "https://github.com/abmarnie/godot-architecture-organization-advice",
                 quote: "Scene controller has a public (non-underscore-prefixed) method for externals to directly call.",
                 strength: Strength::Loose,

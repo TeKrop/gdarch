@@ -111,7 +111,7 @@ Family: node access. Added in gdarch 0.1.0.
 
 | Preset | Level |
 |---|---|
-| [`strict`](../presets.md#strict) | warn |
+| [`strict`](../presets.md#strict) | :lucide-triangle-alert:{ .level-warn } warn |
 
 With no config, the rule's level is `off`.
 
@@ -125,11 +125,11 @@ One entry per lookup, keyed by the call as written with whitespace collapsed.
 
   > Each unit should only talk to its friends; Don't talk to strangers.
 
-- Loose: [Godot 4.7 docs, Scene unique nodes](https://docs.godotengine.org/en/4.7/tutorials/scripting/scene_unique_nodes.html)
+- Loose: [Godot, Scene unique nodes](https://docs.godotengine.org/en/4.7/tutorials/scripting/scene_unique_nodes.html)
 
   > Using `get_node()` to reference nodes from a script can sometimes be fragile.
 
-- Loose: [Godot 4.7 docs, Scene organization](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html)
+- Loose: [Godot, Scene organization](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html)
 
   > If at all possible, you should design scenes to have no dependencies.
 

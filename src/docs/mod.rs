@@ -240,7 +240,7 @@ fn presets_section(page: &mut String, meta: &Meta) {
             let _ = writeln!(
                 page,
                 "| [`{name}`](../presets.md#{name}) | {} |",
-                level.name()
+                marked_level(Some(level))
             );
         }
     }
@@ -251,11 +251,24 @@ fn presets_section(page: &mut String, meta: &Meta) {
     );
 }
 
-/// One list item: the strength and the linked title, then the note and the quote.
+/// The name of `level`, `off` for `None`, after its icon, which
+/// `docs/src/gdarch.css` colors by its `level-*` class.
+fn marked_level(level: Option<Level>) -> String {
+    let icon = match level {
+        Some(Level::Error) => "circle-x",
+        Some(Level::Warn) => "triangle-alert",
+        None => "circle-minus",
+    };
+    let name = level.map_or("off", Level::name);
+    format!(":lucide-{icon}:{{ .level-{name} }} {name}")
+}
+
+/// One list item: the strength and the linked publisher and title, then the note and the quote.
 fn source_item(source: &Source) -> String {
     let mut item = format!(
-        "- {}: [{}]({})",
+        "- {}: [{}, {}]({})",
         source.strength.name(),
+        source.publisher,
         source.title,
         source.url
     );

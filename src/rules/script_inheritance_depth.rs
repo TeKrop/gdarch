@@ -106,7 +106,8 @@ declare_rule! {
         since: "0.1.0",
         sources: &[
             Source {
-                title: "Shyam Chidamber and Chris F. Kemerer, Towards a Metrics Suite for Object Oriented Design",
+                publisher: "Shyam Chidamber and Chris F. Kemerer",
+                title: "Towards a Metrics Suite for Object Oriented Design",
                 url: "https://archive.org/stream/towardsmetricssu00chid/towardsmetricssu00chid_djvu.txt",
                 quote: "DIT is a measure of how many ancestor classes can potentially affect this class.",
                 strength: Strength::Verified,
@@ -115,21 +116,24 @@ declare_rule! {
                             one less than gdarch's."),
             },
             Source {
-                title: "Bill Venners, Design Principles from Design Patterns: A Conversation with Erich Gamma",
+                publisher: "Bill Venners",
+                title: "Design Principles from Design Patterns: A Conversation with Erich Gamma",
                 url: "https://www.artima.com/articles/design-principles-from-design-patterns",
                 quote: "Favor object composition over class inheritance.",
                 strength: Strength::Loose,
                 note: Some("The Gang of Four principle, as Gamma discusses it ten years on. No number."),
             },
             Source {
-                title: "GDQuest, Composition",
+                publisher: "GDQuest",
+                title: "Composition",
                 url: "https://www.gdquest.com/library/glossary/composition/",
                 quote: "Godot is built on composition and promotes it.",
                 strength: Strength::Loose,
                 note: Some("Backs composition, not a depth. No number."),
             },
             Source {
-                title: "Microsoft, CA1501: Avoid excessive inheritance",
+                publisher: "Microsoft",
+                title: "CA1501: Avoid excessive inheritance",
                 url: "https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/quality-rules/ca1501",
                 quote: "Deeply nested type hierarchies can be difficult to follow, understand, and maintain.",
                 strength: Strength::Loose,

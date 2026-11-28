@@ -87,7 +87,8 @@ declare_rule! {
         since: "0.1.0",
         sources: &[
             Source {
-                title: "abmarnie, Game Project Architecture and Organization Advice for Godot 4.0+",
+                publisher: "abmarnie",
+                title: "Game Project Architecture and Organization Advice for Godot 4.0+",
                 url: "https://github.com/abmarnie/godot-architecture-organization-advice",
                 quote: "Limit inheritance to one layer if it's too convenient to pass up. It is \
                         most useful and necessary when inherting from an imported scene (from a \
@@ -96,7 +97,8 @@ declare_rule! {
                 note: Some("A community guide. \"inherting\" is the guide's spelling."),
             },
             Source {
-                title: "Godot docs, Import configuration",
+                publisher: "Godot",
+                title: "Import configuration",
                 url: "https://docs.godotengine.org/en/4.7/tutorials/assets_pipeline/importing_3d_scenes/import_configuration.html",
                 quote: "However, it is possible to make local modifications by using *scene inheritance*.",
                 strength: Strength::Loose,

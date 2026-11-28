@@ -128,7 +128,7 @@ Family: coupling. Added in gdarch 0.1.0.
 
 | Preset | Level |
 |---|---|
-| [`strict`](../presets.md#strict) | warn |
+| [`strict`](../presets.md#strict) | :lucide-triangle-alert:{ .level-warn } warn |
 
 With no config, the rule's level is `off`.
 
@@ -138,7 +138,7 @@ A threshold entry with key `fan-out` that stores the measured count. The file pa
 
 ## Sources
 
-- Loose: [Godot 4.7 docs, Scene organization](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html). About scenes, not every file. No number.
+- Loose: [Godot, Scene organization](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html). About scenes, not every file. No number.
 
   > If at all possible, you should design scenes to have no dependencies.
 

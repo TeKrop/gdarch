@@ -95,21 +95,24 @@ declare_rule! {
         since: "0.1.0",
         sources: &[
             Source {
-                title: "KidsCanCode, Node communication (the right way)",
+                publisher: "KidsCanCode",
+                title: "Node communication (the right way)",
                 url: "https://kidscancode.org/godot_recipes/4.x/basics/node_communication/index.html",
                 quote: "If you're using `get_parent()` or `get_node(\"..\")`, then you're probably headed for trouble.",
                 strength: Strength::Verified,
                 note: None,
             },
             Source {
-                title: "Godot 4.7 docs, Instancing with signals",
+                publisher: "Godot",
+                title: "Instancing with signals",
                 url: "https://docs.godotengine.org/en/4.7/tutorials/scripting/instancing_with_signals.html",
                 quote: "Referring directly to a node's parent means that you can't easily move that node to another location in the scene tree.",
                 strength: Strength::Verified,
                 note: None,
             },
             Source {
-                title: "abmarnie, Game Project Architecture and Organization Advice for Godot 4.0+",
+                publisher: "abmarnie",
+                title: "Game Project Architecture and Organization Advice for Godot 4.0+",
                 url: "https://github.com/abmarnie/godot-architecture-organization-advice",
                 quote: "The controller script attached to the root node should only directly reference their children (or descendants); otherwise dependencies need to be externally injected",
                 strength: Strength::Loose,

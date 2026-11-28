@@ -120,7 +120,8 @@ declare_rule! {
         },
         since: "0.1.0",
         sources: &[Source {
-            title: "GDQuest, Best practices with Godot signals",
+            publisher: "GDQuest",
+            title: "Best practices with Godot signals",
             url: "https://www.gdquest.com/library/signals_good_practices/",
             quote: "We avoid bubbling signals too many times. That is to say, re-emitting a \
                     child's signal from its parent or owner.",

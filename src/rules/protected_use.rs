@@ -166,7 +166,8 @@ declare_rule! {
         },
         since: "0.1.0",
         sources: &[Source {
-            title: "import-linter, Protected contract",
+            publisher: "import-linter",
+            title: "Protected contract",
             url: "https://import-linter.readthedocs.io/en/stable/contract_types/protected/",
             quote: "Protected contracts prevent modules from being directly imported, except \
                     by modules in an allow-list.",

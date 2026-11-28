@@ -75,8 +75,8 @@ Family: signals. Added in gdarch 0.1.0.
 
 | Preset | Level |
 |---|---|
-| [`recommended`](../presets.md#recommended) | error |
-| [`strict`](../presets.md#strict) | error |
+| [`recommended`](../presets.md#recommended) | :lucide-circle-x:{ .level-error } error |
+| [`strict`](../presets.md#strict) | :lucide-circle-x:{ .level-error } error |
 
 With no config, the rule's level is `error`.
 
@@ -86,6 +86,6 @@ One entry per call, keyed by the signal name.
 
 ## Sources
 
-- Verified: [Godot 4.7 class reference, Object.connect](https://docs.godotengine.org/en/4.7/classes/class_object.html#class-object-method-connect). The `emit_signal()` reference makes no such recommendation.
+- Verified: [Godot, Object.connect](https://docs.godotengine.org/en/4.7/classes/class_object.html#class-object-method-connect). The `emit_signal()` reference makes no such recommendation.
 
   > In GDScript, it is generally recommended to connect signals with Signal.connect() instead.

@@ -101,7 +101,7 @@ Family: coupling. Added in gdarch 0.1.0.
 
 | Preset | Level |
 |---|---|
-| [`strict`](../presets.md#strict) | warn |
+| [`strict`](../presets.md#strict) | :lucide-triangle-alert:{ .level-warn } warn |
 
 With no config, the rule's level is `off`.
 
@@ -115,6 +115,6 @@ One entry per static variable, keyed by its name.
 
   > One lesson we learned is that global variables are bad for a variety of reasons:
 
-- Verified: [Godot 4.7 docs, GDScript reference, Static variables](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_basics.html#static-variables). Backs the fact that the value is shared, not the advice against it.
+- Verified: [Godot, GDScript reference, Static variables](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_basics.html#static-variables). Backs the fact that the value is shared, not the advice against it.
 
   > This means that static variables share values between multiple instances, unlike regular member variables.

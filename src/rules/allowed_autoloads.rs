@@ -79,7 +79,8 @@ declare_rule! {
         },
         since: "0.1.0",
         sources: &[Source {
-            title: "Godot 4.7 docs, Autoloads versus regular nodes",
+            publisher: "Godot",
+            title: "Autoloads versus regular nodes",
             url: "https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html",
             quote: "Godot offers many ways to avoid global state thanks to the node tree and signals.",
             strength: Strength::Loose,

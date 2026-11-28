@@ -80,21 +80,24 @@ declare_rule! {
         since: "0.1.0",
         sources: &[
             Source {
-                title: "KidsCanCode, Node communication (the right way)",
+                publisher: "KidsCanCode",
+                title: "Node communication (the right way)",
                 url: "https://kidscancode.org/godot_recipes/4.x/basics/node_communication/index.html",
                 quote: "If you do this, you'll soon find that node references like this break easily.",
                 strength: Strength::Loose,
                 note: Some("The sentence follows an example that calls `get_tree().get_root().get_node()`."),
             },
             Source {
-                title: "abmarnie, Game Project Architecture and Organization Advice for Godot 4.0+",
+                publisher: "abmarnie",
+                title: "Game Project Architecture and Organization Advice for Godot 4.0+",
                 url: "https://github.com/abmarnie/godot-architecture-organization-advice",
                 quote: "The controller script attached to the root node should only directly reference their children (or descendants); otherwise dependencies need to be externally injected",
                 strength: Strength::Loose,
                 note: Some("About a scene's own root, not the root of the tree."),
             },
             Source {
-                title: "Godot 4.7 docs, Singletons (Autoload)",
+                publisher: "Godot",
+                title: "Singletons (Autoload)",
                 url: "https://docs.godotengine.org/en/4.7/tutorials/scripting/singletons_autoload.html",
                 quote: "Note that autoload objects (scripts and/or scenes) are accessed just like any other node in the scene tree.",
                 strength: Strength::Loose,

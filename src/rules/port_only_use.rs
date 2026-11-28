@@ -209,20 +209,23 @@ declare_rule! {
         },
         since: "0.1.0",
         sources: &[Source {
-            title: "Alistair Cockburn, Hexagonal architecture",
+            publisher: "Alistair Cockburn",
+            title: "Hexagonal architecture",
             url: "https://alistair.cockburn.us/hexagonal-architecture/",
             quote: "The application is blissfully ignorant of the nature of the input device.",
             strength: Strength::Verified,
             note: Some("Verified for ports and adapters. The `wiring` setting is gdarch's choice."),
         }, Source {
-            title: "Martin Fowler, Inversion of Control Containers and the Dependency Injection pattern",
+            publisher: "Martin Fowler",
+            title: "Inversion of Control Containers and the Dependency Injection pattern",
             url: "https://martinfowler.com/articles/injection.html",
             quote: "The names I'm using for them are Constructor Injection, Setter Injection, \
                     and Interface Injection.",
             strength: Strength::Verified,
             note: Some("About Java containers. GDScript has no interfaces, so a port is a base script."),
         }, Source {
-            title: "Mark Seemann, Composition Root",
+            publisher: "Mark Seemann",
+            title: "Composition Root",
             url: "https://blog.ploeh.dk/2011/07/28/CompositionRoot/",
             quote: "A Composition Root is a (preferably) unique location in an application \
                     where modules are composed together.",
