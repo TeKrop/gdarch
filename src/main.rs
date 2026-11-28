@@ -23,7 +23,7 @@ const STYLES: Styles = Styles::styled()
     args_conflicts_with_subcommands = true
 )]
 struct Cli {
-    /// Print the version of the `--format json` document's schema.
+    /// Print the schema version of `--format json`.
     #[arg(long, exclusive = true)]
     schema_version: bool,
     #[command(subcommand)]
@@ -53,7 +53,7 @@ enum Command {
     },
     /// Record the project's violations in `gdarch-baseline.json`.
     #[command(after_long_help = long_help(
-        "Writes `gdarch-baseline.json` next to the config file, or next to `project.godot`.\nWith no file yet, it records every violation. With a file, it drops stale entries\nand lowers counts and values, and only `--add` records new violations.",
+        "Writes `gdarch-baseline.json` next to the config file, or next to\n`project.godot`. With no file yet, it records every violation. With a file, it\ndrops stale entries and lowers counts and values, and only `--add` records new\nviolations.",
         &[
             ("gdarch baseline", "Record today's violations, or shrink the baseline"),
             ("gdarch baseline --add", "Also record the new violations"),
@@ -63,7 +63,7 @@ enum Command {
         /// A path inside the project.
         #[arg(default_value = ".")]
         path: PathBuf,
-        /// The config file to use instead of `gdarch.toml`. The baseline sits next to it.
+        /// The config file to use instead of `gdarch.toml`.
         #[arg(long)]
         config: Option<PathBuf>,
         /// Also record the violations the baseline doesn't hold yet.

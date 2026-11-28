@@ -161,4 +161,4 @@ The summary lines follow, without color.
 - A file that fails to parse prints a warning and counts as `unparsed`. It never changes the exit code, so a check can pass while gdarch skipped part of a file.
 - Config warnings, such as an [unused allow](suppressions.md#unused-allows-and-entries), never change the exit code.
 - There is no flag that turns warnings into errors. Set the rule to `error` in `gdarch.toml` instead.
-- When you name files or folders, only the violations that touch them count. [Command line](cli.md#gdarch-check) lists the options of `gdarch check`.
+- When you name files or folders, only the violations that touch them count. [Command line](cli/check.md) lists the options of `gdarch check`.

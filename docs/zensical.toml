@@ -20,7 +20,13 @@ nav = [
         { "Configuration" = "config.md" },
         { "Suppressions and baseline" = "suppressions.md" },
         { "Output formats and exit codes" = "output.md" },
-        { "Command line" = "cli.md" },
+        { "Command line" = [
+            "cli/index.md",
+            { "check" = "cli/check.md" },
+            { "baseline" = "cli/baseline.md" },
+            { "init" = "cli/init.md" },
+            { "rule" = "cli/rule.md" },
+        ] },
     ] },
     { "Rules" = [
         "rules/index.md",
@@ -87,7 +93,6 @@ nav = [
 features = [
     "navigation.tabs",
     "navigation.indexes",
-    "navigation.sections",
     "navigation.path",
     "navigation.footer",
     "navigation.top",

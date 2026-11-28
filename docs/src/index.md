@@ -54,7 +54,7 @@ Each rule page says why the rule exists and which published advice it rests on. 
 - [Configuration](config.md): every key of `gdarch.toml`.
 - [Suppressions and baseline](suppressions.md): accept a violation in place, for some files, or until the code changes.
 - [Output formats and exit codes](output.md): every `--format`, the JSON schema and what each exit code means.
-- [Command line](cli.md): every command and option.
+- [Command line](cli/index.md): every command and option.
 - [Rules](rules/index.md): every built-in rule and its page.
 - [How gdarch works](how-it-works/index.md): the stages of a check and every entity they pass along.
 - [Sources](sources.md): the published advice each rule rests on, by publisher.

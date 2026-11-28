@@ -1,9 +1,9 @@
-//! Renders the CLI reference from the binary's help, checks that each
+//! Checks that each CLI page shows its command's help, that each
 //! violation's `docs_url` names a committed rule page, and checks the title
 //! page's sample output against a fixture run.
 #![expect(
     clippy::disallowed_methods,
-    reason = "the drift tests read the committed docs pages and write the CLI reference"
+    reason = "the drift tests read the committed docs pages"
 )]
 
 use std::fmt::Write;
@@ -20,7 +20,13 @@ fn help(args: &[&str]) -> String {
         .output()
         .unwrap();
     assert!(output.status.success(), "{output:?}");
-    plain(&output.stdout)
+    let help = plain(&output.stdout);
+    // clap's `wrap_help` feature is off, so the help strings in `main.rs` set the width.
+    // The docs terminal wraps a line past 80 columns in the middle.
+    for line in help.lines() {
+        assert!(line.chars().count() <= 80, "shorten this help line: {line}");
+    }
+    help
 }
 
 /// `stdout` as text with any color escapes removed.
@@ -39,33 +45,44 @@ fn commands(help: &str) -> Vec<String> {
         .collect()
 }
 
-/// The CLI reference: the top-level help, then each command's.
-fn cli_page() -> String {
-    let top = help(&[]);
-    let mut page = format!(
-        "---\nicon: lucide/terminal\n---\n\n# :lucide-terminal: Command line\n\nEach section is what `--help` prints.\n\n## `gdarch`\n\n```text\n{top}```\n"
-    );
-    for command in commands(&top) {
-        let _ = write!(
-            page,
-            "\n## `gdarch {command}`\n\n```text\n{}```\n",
-            help(&[&command])
-        );
+/// `text` without the spaces that end its lines, which the pages leave out.
+fn trimmed(text: &str) -> String {
+    let mut trimmed = String::new();
+    for line in text.lines() {
+        let _ = writeln!(trimmed, "{}", line.trim_end());
     }
-    page
+    trimmed
+}
+
+/// The help block that the page `name` under `docs/src/cli` shows, after `$ gdarch <args> --help`.
+fn shown_help(name: &str, args: &str) -> String {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("docs/src/cli/{name}.md"));
+    let page = std::fs::read_to_string(&path).unwrap();
+    let start = format!("```console\n$ gdarch {args}--help\n");
+    let (_, rest) = page
+        .split_once(&start)
+        .unwrap_or_else(|| panic!("{name}.md has no `{start}` block"));
+    let (block, _) = rest
+        .split_once("```")
+        .unwrap_or_else(|| panic!("{name}.md's help block has no closing fence"));
+    block.to_string()
 }
 
 #[test]
-fn the_committed_cli_reference_matches_the_help() {
-    let page = cli_page();
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/src/cli.md");
-    if std::env::var_os("GDARCH_UPDATE_DOCS").is_some() {
-        std::fs::write(&path, page).unwrap();
-    } else {
-        let committed = std::fs::read_to_string(&path).unwrap_or_default();
+fn each_cli_page_shows_the_help_of_its_command() {
+    let top = help(&[]);
+    assert_eq!(
+        shown_help("index", ""),
+        trimmed(&top),
+        "update cli/index.md"
+    );
+    let commands = commands(&top);
+    assert!(!commands.is_empty(), "the top-level help lists commands");
+    for command in commands {
         assert_eq!(
-            committed, page,
-            "run `just generate` to rewrite docs/src/cli.md"
+            shown_help(&command, &format!("{command} ")),
+            trimmed(&help(&[&command])),
+            "update docs/src/cli/{command}.md"
         );
     }
 }
