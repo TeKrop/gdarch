@@ -68,6 +68,8 @@ nav = [
 
 [project.theme]
 features = ["navigation.indexes", "navigation.sections", "content.code.copy"]
+logo = "assets/gdarch-icon.svg"
+favicon = "assets/gdarch-icon.svg"
 
 [project.theme.icon]
 repo = "fontawesome/brands/github"

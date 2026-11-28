@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240" role="img" aria-labelledby="t">
+<title id="t">gdarch</title>
+<g transform="translate(0 0) scale(1)">
+<defs><pattern id="g0" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="1"/></pattern></defs>
+<rect width="240" height="240" rx="40" fill="#1A3D63"/>
+<rect width="240" height="240" rx="40" fill="url(#g0)"/>
+<g stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+<path d="M60 72V140M60 100H96M60 140H96M108 152V180H140"/>
+</g>
+<rect x="46" y="46" width="28" height="28" rx="6" fill="#FFFFFF"/>
+<rect x="96" y="88" width="24" height="24" rx="5" fill="#FFFFFF"/>
+<rect x="96" y="128" width="24" height="24" rx="5" fill="#FFFFFF"/>
+<rect x="140" y="168" width="24" height="24" rx="5" fill="#F07A3E"/>
+<g stroke-width="8" stroke-linecap="round">
+<path d="M90 60H184M134 100H196M134 140H184" stroke="#FFFFFF" stroke-opacity="0.45"/>
+<path d="M178 180H204" stroke="#F07A3E" stroke-opacity="0.7"/>
+</g>
+</g>
+</svg>

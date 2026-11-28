@@ -1,1 +1,1 @@
-# gdarch
+# ![gdarch, the Godot architecture linter](docs/src/assets/gdarch-banner.svg)
