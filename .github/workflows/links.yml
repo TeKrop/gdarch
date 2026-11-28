@@ -1,0 +1,43 @@
+name: Links
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  links:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: extractions/setup-just@v3
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-run-bin
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/cache@v5
+        with:
+          path: .bin
+          key: bin-${{ runner.os }}-${{ hashFiles('Cargo.toml') }}
+      - run: cargo bin --install
+      - run: just site-links
+      - name: Report broken links
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          number=$(gh issue list --label broken-links --state open --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "Still broken: $RUN_URL"
+          else
+            gh label create broken-links --color D93F0B --description "The weekly link check failed" 2>/dev/null || true
+            gh issue create --label broken-links --title "Broken links on the docs site" --body "The weekly link check failed: $RUN_URL"
+          fi
