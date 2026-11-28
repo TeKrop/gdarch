@@ -158,7 +158,7 @@ A **dependency** is one occurrence, with file, line, mechanism and confidence. E
 
 These make no dependency: a `load` with a non-literal path, `get_tree().change_scene_to_file()`, `add_child()`, group calls, method calls on untyped values, non-vertex files, and engine classes and singletons. A scene change makes none because a menu and the level it opens would form a false cycle.
 
-A relative path resolves the way Godot resolves it. `load()` resolves it against `res://` at run time (`ResourceLoader::_validate_local_path`). `preload()` and `extends "..."` resolve it against the script's own folder at compile time (`GDScriptAnalyzer::reduce_preload` and `resolve_class_inheritance`). A `..` that climbs above the project root resolves to nothing.
+A relative path resolves the way Godot resolves it. `load()` resolves it against `res://` at run time (`ResourceLoader::_validate_local_path`). `preload()` and `extends "..."` resolve it against the script's own folder at compile time (`GDScriptAnalyzer::reduce_preload` and `resolve_class_inheritance`). A `..` that climbs above the project root is unresolved.
 
 A dependency from a file to itself is dropped. The **scene factory drop**: a script's dependency on a scene whose root attaches that same script is dropped too, so the scene factory idiom makes no cycle. An inherited scene whose root sets no `script` runs its base scene's root script, up the chain, and the drop follows it.
 

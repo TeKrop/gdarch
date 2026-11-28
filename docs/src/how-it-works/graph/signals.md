@@ -13,7 +13,8 @@ gdarch reads the type of the object a signal belongs to from the script:
   class;
 - an autoload, and an engine singleton such as `Input`;
 - a node lookup, `$Path`, `%Name` or `get_node()`, that finds a node in a
-  scene;
+  scene, including a lookup that a parent script writes, since it runs on
+  the same node;
 - a variable or parameter by its type hint: `var hud: Hud`,
   `var hud := Hud.new()`, `var hud := node as Hud`, `func f(hud: Hud)`, and
   `@export` and `@onready` variables;

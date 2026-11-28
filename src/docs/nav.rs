@@ -29,6 +29,7 @@ const NAV_TAIL: &str = concat!(
     "            { \"The dependency graph\" = [\n",
     "                \"how-it-works/graph/index.md\",\n",
     "                { \"Resolution\" = \"how-it-works/graph/resolution.md\" },\n",
+    "                { \"Node paths\" = \"how-it-works/graph/node-paths.md\" },\n",
     "                { \"Signal receivers and flows\" = \"how-it-works/graph/signals.md\" },\n",
     "            ] },\n",
     "            { \"The rule model\" = \"how-it-works/rules.md\" },\n",

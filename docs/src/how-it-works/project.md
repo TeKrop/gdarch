@@ -28,15 +28,23 @@ discovery keeps. Discovery skips:
 
 Discovery ignores `.gitignore` files. Only Godot's own skip rules apply.
 
+| Field | Meaning |
+|---|---|
+| path | Relative to the project root |
+| content | The raw bytes, read once |
+
+Project files come out sorted by path.
+
 Discovery also reads `.uid` files. Since Godot 4.4, `player.gd.uid` holds the
 uid of `player.gd`. A `.uid` file is not a project file: it only feeds the uid
 table. An `.import` file isn't one either. `icon.png.import` holds the uid of
 `icon.png` in its `[remap]` section, and feeds the uid table too.
 
-`project.godot` is not a project file either. gdarch reads three things from
-it: the `[autoload]` entries, the `[global_group]` names and
-`application/run/main_scene`. An autoload written `Name="*res://x.gd"` has
-the `*` singleton marker, so scripts reach it by `Name`.
+`project.godot` is not a project file either. gdarch reads four things from
+it: the `[autoload]` entries, the `[global_group]` names,
+`application/run/main_scene` and `editor/script/templates_search_path`. An
+autoload written `Name="*res://x.gd"` has the `*` singleton marker, so
+scripts reach it by `Name`.
 
 ## External file
 
@@ -44,10 +52,3 @@ An external file is a project file under `addons/`. Rules count dependencies
 into it, but gdarch never reports a violation on it: after every rule runs, it
 drops each violation whose path is an external file. It also leaves out every
 unresolved reference in an external file, since you can't fix the addon's code.
-
-| Field | Meaning |
-|---|---|
-| path | Relative to the project root |
-| content | The raw bytes, read once |
-
-Project files come out sorted by path.

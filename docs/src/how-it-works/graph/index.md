@@ -17,17 +17,64 @@ Each reference resolves to zero or one dependency.
 | mechanism | Copied from the reference |
 | confidence | How sure gdarch is that the dependency exists: `certain`, or `inferred` for a `node-path` dependency and a `signal-connect` made in code |
 
-Every occurrence is kept. A script that uses `Pile` on three lines has three
-dependencies on `pile.gd`.
+Every occurrence is kept, one per line. A script that uses `Pile` on three
+lines has three dependencies on `pile.gd`. Two uses on one line, as in
+`var pile: Pile = Pile.new()`, make one.
+
+| Mechanism | From and to | Made by |
+|---|---|---|
+| `extends` | A script to its parent script, by path or `class_name` | [Resolution](resolution.md) |
+| `class-ref` | A script to the script whose `class_name` it names | Resolution |
+| `preload`, `load` | A script to the file at a literal path | Resolution |
+| `autoload` | A script to the file of an autoload it names | Resolution |
+| `attaches` | A scene or resource to the script in `script = ExtResource(...)` | Resolution |
+| `instances` | A scene to the subscene it instances | Resolution |
+| `resource-ref` | A scene or resource to a `.tscn` or `.tres` in a property | Resolution |
+| `node-path` | A script to the file at the node a lookup finds | [Node paths](node-paths.md) |
+| `signal-connect` | The connecting place to the file that declares the signal, and to the file of the handler | [Signal flows](signals.md#signal-flow) |
+
+## Building the graph
+
+Graph building takes every file's facts at once. It builds the lookup
+tables, resolves each reference on its own, then adds what needs the scene
+trees, and drops what doesn't count:
+
+```mermaid
+sequenceDiagram
+    box rgb(from var(--graph) r g b / 0.16) Graph
+        participant graph as Graph building
+        participant resolver as Resolution
+        participant scenes as Node paths and signals
+        participant tangles as Tangle detection
+    end
+    graph->>resolver: build the tables
+    resolver-->>graph: duplicate warnings
+    loop each reference
+        graph->>resolver: the reference
+        resolver-->>graph: file, nothing or unresolved
+    end
+    graph->>graph: drop self-dependencies
+    graph->>scenes: connections, lookups
+    scenes-->>graph: dependencies, signal flows
+    graph->>graph: scene factory drop, dedup
+    graph->>tangles: files and dependencies
+    tangles-->>graph: tangles
+    graph->>graph: event buses, missing paths
+```
 
 ## Dropped dependencies
 
-A dependency from a file to itself is dropped.
+A dependency from a file to itself is dropped, whatever made it. So is a
+`resource-ref` to a file that isn't a `.tscn` or `.tres`.
 
 The scene factory drop removes a script's dependency on a scene whose root node
 attaches that same script, so a script can make its own scene. An inherited
 scene whose root sets no `script` runs its base scene's root script. The drop
 follows the chain to it.
+
+A script that runs in several scenes resolves its node lookups once per scene,
+and each `node-path` dependency counts once. [Node paths](node-paths.md)
+covers lookups.
 
 ## Tangle
 
@@ -81,4 +128,15 @@ The analyzed project bundles the graph that every rule reads.
 | unresolved | Every unresolved reference, sorted, with the target as the file writes it |
 | signal flows | Every signal flow, sorted |
 | event buses | The script of each singleton autoload that declares only signals, by name |
+| missing paths | Every `res://` or `uid://` path that names nothing on disk, sorted |
+| autoloads | Every `[autoload]` entry of `project.godot`, in file order |
+| scripts | What the rules read of each script: declarations, node accesses, signal uses, private accesses, signals by name, inheritance depth and line views |
+| scenes | What the rules read of each scene and resource: nodes, `[editable]` entries, exported `NodePath` values and the text |
+| inherited scenes | Every scene whose root instances another file |
 | warnings | One per `class_name` or uid that an earlier file declares |
+
+Missing paths and unresolved references are two lists. An unresolved
+reference is one that should have made a dependency. Only `missing-resource-path` reads
+missing paths. A missing path can come from any whole `res://` or `uid://`
+string, from an `ext_resource`, or from the main scene and autoloads in
+`project.godot`.

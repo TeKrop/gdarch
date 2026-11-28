@@ -76,6 +76,7 @@ nav = [
             { "The dependency graph" = [
                 "how-it-works/graph/index.md",
                 { "Resolution" = "how-it-works/graph/resolution.md" },
+                { "Node paths" = "how-it-works/graph/node-paths.md" },
                 { "Signal receivers and flows" = "how-it-works/graph/signals.md" },
             ] },
             { "The rule model" = "how-it-works/rules.md" },

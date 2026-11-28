@@ -15,6 +15,8 @@ exceptions:
 - `rules` reads `config` to build each rule's settings, and calls `graph`'s
   Tarjan's algorithm for `folder-cycle`. It masks the examples of project
   rules with `script`'s line views through a function `lib.rs` passes in.
+- `suppress` reads `config` for the per-rule `exclude` lists, and `rules` to
+  reject an inline allow that names an unknown rule.
 - `docs` reads `config` and `rules` to render the rule pages and the config
   schema.
 
@@ -29,7 +31,8 @@ Tests may import any module. `strata.toml` lists these dependencies, and
 | `project.godot` | `src/project.rs` | `ProjectSettings`, `Autoload` |
 | Scene extraction | `src/scene/` | `SceneFacts`, `ExtResource`, `SubResource`, `SceneNode`, `Connection`, `NodePathValue` |
 | Resolution and tangles | `src/graph/` | `Dependency`, `Confidence`, `Project` |
-| Node paths and signals | `src/graph/node_paths/` | `SignalFlow` |
+| Node paths and signals | `src/graph/node_paths/` | `SignalFlow`, `ComposedNode` |
+| Missing paths | `src/graph/missing.rs` | `MissingPath`, in `src/model/analysis.rs` |
 | Engine names | `src/engine.rs`, `src/engine/*.txt` | |
 | Rules | `src/rules/` | `Rule`, `Meta`, `Source`, `Strength` |
 | Project rules | `src/rules/forbid.rs`, `src/config/forbid.rs`, `src/script/lines.rs` | `ProjectRule`, `Forbid`, `Scan`, `LineViews` |

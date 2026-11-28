@@ -4,43 +4,32 @@ icon: lucide/compass
 
 # :lucide-compass: Resolution {.domain .domain-graph}
 
-Resolution turns each reference into a dependency, into nothing, or into an
-unresolved reference. A name and a path take different routes.
+Resolution turns each reference into one of three results: a project file,
+nothing, or an unresolved reference. A project file becomes a dependency
+unless a [drop](index.md#dropped-dependencies) removes it. Nothing means
+the target exists but isn't a project file, like an engine class or a
+texture. Unresolved means gdarch can't find the target.
+
+The route depends on the target. Each double-edged box has a chart of its
+own below.
 
 ```mermaid
 flowchart TD
-    ref(["Reference"]) --> targetKind{"Target?"}
-    targetKind -->|"a name"| inTable{"In the class table?"}
-    inTable -->|yes| named["The script that declares it"]
-    inTable -->|no| isAutoload{"A singleton autoload?"}
-    isAutoload -->|"yes, as autoload"| named
-    isAutoload -->|no| isEngine{"An engine name, or in extension_classes?"}
-    isEngine -->|yes| nothing(["Nothing"])
-    isEngine -->|no| walk{"Up the extends chain?"}
-    walk -->|"an ancestor declares it"| nothing
-    walk -->|"a base gdarch can't read"| nothing
-    walk -->|"no ancestor declares it"| unresolved(["Unresolved"])
-    targetKind -->|"a path"| isUid{"Starts with uid://?"}
-    isUid -->|yes| uidTable{"In the uid table?"}
-    uidTable -->|yes| isFile
-    uidTable -->|"no, but a file on disk has it"| nothing
-    uidTable -->|no| unresolved
-    isUid -->|no| isRes{"Starts with res://?"}
-    isRes -->|yes| fromRoot["Read it from the project root"]
-    isRes -->|no| how{"Mechanism?"}
-    how -->|load| fromRoot
-    how -->|"preload or extends"| fromFolder["Read it from the script's folder"]
-    fromRoot --> climbs{"Climbs above the root?"}
-    fromFolder --> climbs
-    climbs -->|yes| nothing
-    climbs -->|no| isFile{"A project file?"}
-    isFile -->|no| nothing
-    isFile -->|yes| named
-    named --> itself{"The script itself?"}
-    itself -->|yes| nothing
-    itself -->|no| dep(["Dependency"])
+    ref(["Reference"]) --> kind{"Target?"}
+    kind -->|"a name"| names[["Names"]]
+    kind -->|"a path"| paths[["Paths"]]
+    kind -->|"an ext_resource entry"| entries[["Scene entries"]]
+    kind -->|"a load() argument that isn't a literal,<br>or an ExtResource id with no entry"| unresolved(["Unresolved"])
+    names --> results{"Result?"}
+    paths --> results
+    entries --> results
+    results -->|"found"| file(["A project file"])
+    results -->|"exists elsewhere"| nothing(["Nothing"])
+    results -->|"not found"| unresolved
+    file --> drops[["Dropped dependencies"]]
+    drops --> dep(["Dependency"])
     class ref dFacts
-    class dep,named dGraph
+    class names,paths,entries,results,file,drops,dep dGraph
     class nothing,unresolved dNeutral
 ```
 
@@ -51,10 +40,34 @@ that declares it. Godot rejects two scripts with the same `class_name`. When a
 project has one anyway, the first script in path order wins. Each of the others
 gets a warning on stderr that names both paths.
 
+```mermaid
+flowchart TD
+    name(["A name"]) --> classes{"In the class table?"}
+    classes -->|yes| file(["Its script"])
+    classes -->|no| isExtends{"After extends?"}
+    isExtends -->|no| autoload{"A singleton autoload?"}
+    autoload -->|yes| autoloadPath[["Its path, under Paths"]]
+    autoload -->|no| engine
+    isExtends -->|yes| engine{"An engine or global name,<br>or in extension_classes?"}
+    engine -->|yes| nothing(["Nothing"])
+    engine -->|no| walk{"Up each extends chain,<br>innermost class first"}
+    walk -->|"an ancestor declares it"| nothing
+    walk -->|"a base gdarch can't read"| nothing
+    walk -->|"no ancestor declares it"| unresolved(["Unresolved"])
+    class name dFacts
+    class classes,isExtends,autoload,autoloadPath,engine,walk,file dGraph
+    class nothing,unresolved dNeutral
+```
+
 A class name resolves through the class table first. Otherwise it resolves
 through the autoload table, which maps each singleton autoload's name to its
-file. A name found there makes an `autoload` dependency. Godot rejects a
-`class_name` that hides an autoload, so the two tables never compete.
+file. A name found there makes an `autoload` dependency, and its path
+resolves from the project root like a `res://` path. Godot rejects a
+`class_name` that hides an autoload, so the two tables never compete. An
+`extends` can't name an autoload, so it skips that table.
+
+A dotted name such as `Outer.Inner` resolves by its first part, so
+`extends Outer.Inner` depends on the file of `Outer`.
 
 Any other name that names no project class, autoload, engine class, singleton
 or global name goes up the `extends` chain. The walk goes through project
@@ -70,28 +83,7 @@ scripts, then through engine classes. A class with no `extends` inherits
   gdarch can't follow, such as a listed extension class whose members it can't
   see. Then the name isn't counted, since that class may declare it.
 
-## Paths
-
-- A `res://` path resolves from the project root.
-- A relative path resolves the way Godot resolves it. `preload()` and
-  `extends "..."` resolve it from the script's own folder, at compile time.
-  `load()` resolves it from `res://`, at run time.
-- A `..` that climbs above the project root resolves to nothing.
-- A `uid://` path resolves through the uid table. The table holds each scene's
-  and resource's own `uid`, and each `.uid` file whose file is a project file.
-  The first in path order wins. A uid that two files share gets the same
-  warning as a duplicate `class_name`.
-- The uid of a file that isn't a project file, from its `.import` file or its
-  `.uid` file, names a file on disk but makes no dependency. A texture's uid
-  lives in `icon.png.import`, and a shader's in `water.gdshader.uid`.
-- Godot ignores a `.uid` or `.import` file left behind when its file moves
-  outside the editor, and so does gdarch.
-- An `ext_resource` resolves by its `uid` when a table holds it, and by its
-  `path` otherwise. So a file moved outside the editor keeps its dependencies.
-- A `resource-ref` to anything but a `.tscn` or `.tres` makes no dependency.
-- A target that isn't a project file resolves to nothing.
-
-## Engine and extension names
+### Engine and extension names
 
 An engine class like `Node` is the common target that isn't a project file, and
 it resolves to nothing. gdarch embeds Godot 4.7's class, builtin type, global
@@ -103,6 +95,85 @@ A name that `extension_classes` in `gdarch.toml` lists resolves to nothing,
 like an engine class. A GDExtension library registers these classes, and gdarch
 can't read the compiled library.
 
+## Paths
+
+A `uid://` path goes through the uid table, [below](#uid-paths). Any other
+path names a file by where it sits:
+
+```mermaid
+flowchart TD
+    path(["A path that isn't a uid://"]) --> isRes{"Starts with res://?"}
+    isRes -->|yes| fromRoot["Read it from the project root"]
+    isRes -->|no| how{"Mechanism?"}
+    how -->|"load or autoload"| fromRoot
+    how -->|"preload, extends<br>or a scene entry"| fromFolder["Read it from the file's folder"]
+    fromRoot --> climbs{"Climbs above the root?"}
+    fromFolder --> climbs
+    climbs -->|yes| unresolved(["Unresolved"])
+    climbs -->|no| isFile{"A project file?"}
+    isFile -->|yes| file(["Its project file"])
+    isFile -->|no| onDisk{"A file or folder on disk?"}
+    onDisk -->|yes| nothing(["Nothing"])
+    onDisk -->|no| unresolved
+    class path dFacts
+    class isRes,fromRoot,how,fromFolder,climbs,isFile,onDisk,file dGraph
+    class nothing,unresolved dNeutral
+```
+
+- A `res://` path resolves from the project root.
+- A relative path resolves the way Godot resolves it. `preload()` and
+  `extends "..."` resolve it from the script's own folder, at compile time.
+  `load()` resolves it from `res://`, at run time.
+- A `..` that climbs above the project root names no file, so the
+  reference is unresolved.
+- A path to a file on disk that isn't a project file, like `icon.png` or a
+  file `exclude` removes, or to a folder, resolves to nothing.
+
+### uid paths
+
+```mermaid
+flowchart TD
+    path(["A uid:// path"]) --> uids{"In the uid table?"}
+    uids -->|yes| file(["Its project file"])
+    uids -->|no| assetUid{"A uid of another file on disk?"}
+    assetUid -->|yes| nothing(["Nothing"])
+    assetUid -->|no| unresolved(["Unresolved"])
+    class path dFacts
+    class uids,assetUid,file dGraph
+    class nothing,unresolved dNeutral
+```
+
+- A `uid://` path resolves through the uid table. The table holds each scene's
+  and resource's own `uid`, and each `.uid` file whose file is a project file.
+  The first in path order wins. A uid that two files share gets the same
+  warning as a duplicate `class_name`.
+- The uid of a file that isn't a project file, from its `.import` file or its
+  `.uid` file, names a file on disk but makes no dependency. A texture's uid
+  lives in `icon.png.import`, and a shader's in `water.gdshader.uid`.
+- Godot ignores a `.uid` or `.import` file left behind when its file moves
+  outside the editor, and so does gdarch.
+
+## Scene entries
+
+An `attaches`, `instances` or `resource-ref` reference points at one of the
+scene's `ext_resource` entries, which holds a `uid` and a `path`.
+
+```mermaid
+flowchart TD
+    entry(["An ext_resource entry"]) --> uids{"Its uid in the uid table?"}
+    uids -->|yes| file(["Its project file"])
+    uids -->|no| assetUid{"A uid of another file on disk?"}
+    assetUid -->|yes| nothing(["Nothing"])
+    assetUid -->|no| byPath[["Its path, under Paths"]]
+    class entry dFacts
+    class uids,assetUid,byPath,file dGraph
+    class nothing dNeutral
+```
+
+A known uid wins over the path, as it does in Godot, so a file moved outside
+the editor keeps its dependencies. The path resolves from the scene's folder.
+A `resource-ref` to anything but a `.tscn` or `.tres` makes no dependency.
+
 ## Unresolved reference
 
 A reference is **unresolved** when:
@@ -110,17 +181,16 @@ A reference is **unresolved** when:
 - a name resolves to none of the above,
 - a `load()` argument isn't a literal,
 - a path names a file that isn't on disk, or a `uid://` that no file has,
+- a path climbs above the project root,
 - an `ExtResource` id has no entry,
 - or a `connect()` call's signal sits on an object whose type gdarch can't
   infer. See [Signal receivers](signals.md#signal-receivers) for the objects it infers.
 
-These aren't counted:
+A reference in an external file isn't counted. A path into a `.gdignore` or
+dot folder counts, since Godot doesn't import those files. So does a path into
+the script templates folder, which gdarch never reads. A reference from your
+own code into `addons/` counts too. The text formats print the count, and
+`json` lists each one in `unresolved`.
 
-- A file on disk that isn't a project file, like `icon.png` or a file
-  `exclude` removes, and a folder. It resolves to nothing.
-- A reference in an external file.
-
-A path into a `.gdignore` or dot folder counts, since Godot doesn't import
-those files. So does a path into the script templates folder, which gdarch
-never reads. A reference from your own code into `addons/` counts too. The text
-formats print the count, and `json` lists each one in `unresolved`.
+A node lookup isn't a reference, so [Node paths](node-paths.md) covers what
+happens when one finds no node.

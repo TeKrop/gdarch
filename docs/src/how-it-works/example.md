@@ -55,6 +55,10 @@ extends "res://game/board.gd"
        game/board.gd:3 -> game/card.gd (preload)
        game/card.gd:3 -> game/board.gd (load)
        ... 3 more dependencies between 1 more file, see --format full
+
+   Checked 3 files (3 gd) in 0.00s
+   Found 1 error
+   Read the rule with gdarch rule dependency-cycle
    ```
 
    The exit code is 1.

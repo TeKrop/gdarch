@@ -18,6 +18,8 @@ classDiagram
     direction LR
     class facts["Script facts"] {
         path
+        parse error
+        line views
     }
     class declaration["Declaration"] {
         kind
@@ -32,18 +34,14 @@ classDiagram
         line
         enclosing class
     }
-    class kind["Declaration kind"] {
-        <<enumeration>>
-        class_name
-        inner class
-        function
-        static function
-        variable
-        exported variable
-        static variable
-        constant
-        enum
-        signal
+    class other["Other script facts"] {
+        node accesses
+        signal uses
+        signals by name
+        private accesses
+        member types
+        relays
+        resource paths
     }
     class mechanism["Mechanism"] {
         <<enumeration>>
@@ -55,14 +53,17 @@ classDiagram
     class target["Target"] {
         <<one of>>
         a path as written
-        a class name
+        an inner class of a path
+        a name in type position
+        a name used as a value
+        a load() argument that isn't a literal
     }
     facts "1" --> "*" declaration : declares
     facts "1" --> "*" reference : writes
-    declaration --> kind
+    facts "1" --> "1" other : records
     reference --> mechanism
     reference --> target
-    cssClass "facts,declaration,reference,kind,mechanism,target" dFacts
+    cssClass "facts,declaration,reference,other,mechanism,target" dFacts
 ```
 
 Extraction walks the parsed script once, from top to bottom. It keeps a stack
@@ -118,7 +119,7 @@ exists. Resolution turns references into dependencies later.
 | Field | Meaning |
 |---|---|
 | mechanism | How the script uses the target, see below |
-| target | A path as written (`res://`, `uid://` or relative), an inner class of a script by path (`extends "x.gd".Inner`), a name in type position, a name used as a value, a `load()` argument that isn't a literal, or a scene's `ext_resource` entry with its `uid` and `path` |
+| target | A path as written (`res://`, `uid://` or relative), an inner class of a script by path (`extends "x.gd".Inner`), a name in type position, a name used as a value, or a `load()` argument that isn't a literal. Scene facts add two more, below |
 | line | Where the use appears |
 | enclosing class | The inner class it sits in, written `Outer.Inner`, or none at file level. An inner class's own `extends` sits in that class |
 
@@ -142,6 +143,22 @@ name another file. A called name like `foo()` is a function, never a class, so
 it isn't a reference either. Nor is the key of a Lua-style dictionary entry,
 like `k` in `{k = 1}`.
 
+## Other script facts
+
+The rules and the graph read more than declarations and references. Each of
+these lists is in file order.
+
+| Fact | What it records | Read by |
+|---|---|---|
+| node accesses | Every `$Path`, `%Name`, `get_node()`, `get_node_or_null()`, `has_node()`, `get_parent()`, `find_child()`, `find_children()` and `get_tree().root`, with the object it's called on, the path as written, and what the script does with the result | [Node paths](graph/node-paths.md) and the node access rules |
+| signal uses | Every `connect()`, `emit()` and `await` of a signal, with the object the signal belongs to as far as the script tells, and the handler of a connection | [Signal receivers and flows](graph/signals.md) |
+| signals by name | A `connect()` or `emit_signal()` whose first argument is a string literal | `signal-by-name` |
+| private accesses | A member with a leading `_` read on another object, as in `hud._label` | `private-member-access` |
+| member types | What each member variable holds, from its type hint, a `Foo.new()` or `as Foo` value, a node lookup or an engine getter | Signal receivers |
+| relays | Each function whose whole body emits one of the script's own signals | Signal flows |
+| resource paths | Each string literal that is a whole `res://` or `uid://` path | `missing-resource-path` |
+| line views | The file's text three ways: `raw` as written, `code` without comments, and `identifiers` without comments and with string literals blanked | [Project rules](../project-rules.md) |
+
 ## Scene facts
 
 `.tscn` and `.tres` files share one text format. Extraction parses it into
@@ -160,7 +177,13 @@ mechanisms come from them:
 | `instances` | `instance=ExtResource("...")` on a node, or `instance_placeholder="res://..."` |
 | `resource-ref` | `ExtResource("...")` in any other property |
 
-An `ExtResource("...")` with an id that no `ext_resource` declares is still a
-reference, which resolution counts as unresolved. A section with a syntax error
+Their target is the `ext_resource` entry, with its `uid` and `path`. An
+`ExtResource("...")` with an id that no `ext_resource` declares is still a
+reference, which resolution counts as unresolved.
+
+Resolution makes three more mechanisms that no file writes as such:
+`autoload` for a name that names an autoload, `signal-connect` for a
+connection, and `node-path` for a node lookup. [The dependency
+graph](graph/index.md#dependency) lists all ten. A section with a syntax error
 is skipped up to the next line that starts with `[`, and the file counts as
 unparsed.

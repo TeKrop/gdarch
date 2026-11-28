@@ -16,11 +16,11 @@ color, and the diagrams use the same colors.
 
 | Domain | Holds |
 |---|---|
-| :lucide-circle:{ .domain-project } [The project](project.md) | The project root and the project files |
-| :lucide-circle:{ .domain-facts } [Script facts](facts.md) | What each script declares and the references it writes |
-| :lucide-circle:{ .domain-graph } [The dependency graph](graph/index.md) | Dependencies, their [resolution](graph/resolution.md), [signal flows](graph/signals.md), tangles and the analyzed project |
-| :lucide-circle:{ .domain-rules } [The rule model](rules.md) | Rules, their sources and levels |
-| :lucide-circle:{ .domain-results } [Results](results.md) | Violations, the outcome, output, exit codes and errors |
+| :lucide-circle:{ .domain-project } [The project](project.md) | The project root, the project files and `project.godot` |
+| :lucide-circle:{ .domain-facts } [Script facts](facts.md) | What each script and scene declares and the references it writes |
+| :lucide-circle:{ .domain-graph } [The dependency graph](graph/index.md) | Dependencies, their [resolution](graph/resolution.md), [node paths](graph/node-paths.md), [signal flows](graph/signals.md), tangles and the analyzed project |
+| :lucide-circle:{ .domain-rules } [The rule model](rules.md) | Rules, their sources and levels, and the config |
+| :lucide-circle:{ .domain-results } [Results](results.md) | Violations, suppressions, the baseline, the focus, output, exit codes and errors |
 
 ## The pipeline
 
@@ -33,74 +33,28 @@ and dashed boxes are what goes in and comes out.
 flowchart TD
     paths[/"Paths on the<br>command line"/] --> findRoot["1 · Find the root"]
     findRoot --> root(["Project root"])
-    root --> discovery["2 · Discovery"]
-    discovery --> files(["Project files"])
-    files -->|"only .gd files"| extraction["3 · Extraction<br>per script, in parallel"]
-    extraction --> facts(["Script facts"])
-    facts --> resolution["4 · Resolution"]
-    files -->|"to resolve against"| resolution
-    resolution --> dependencies(["Dependencies"])
-    dependencies --> tangleDetection["5 · Tangle detection"]
-    tangleDetection --> analyzed(["Analyzed project<br>files, dependencies, tangles"])
+    root --> settings["2 · Read the config<br>and the baseline"]
+    settings --> config(["Config and<br>baseline entries"])
+    config --> discovery["3 · Discovery<br>and project.godot"]
+    discovery --> files(["Project files<br>and project settings"])
+    files --> extraction["4 · Extraction<br>per file, in parallel"]
+    extraction --> facts(["Script facts,<br>scene facts and uids"])
+    facts --> building["5 · Graph building<br>resolution, node paths,<br>signals, tangles"]
+    building --> analyzed(["Analyzed project"])
     analyzed --> rules["6 · Rules"]
+    config -->|"levels and settings"| rules
     rules --> violations(["Violations"])
-    violations --> counting["7 · Sorting<br>and counting"]
-    counting --> outcome(["Outcome"])
+    violations --> selection["7 · Selection<br>exclude, allows,<br>baseline, focus"]
+    config -->|"exclude and baseline"| selection
+    selection --> outcome(["Outcome"])
     outcome --> output["8 · Output"]
     output --> result[/"Text on stdout<br>and an exit code"/]
     class findRoot,root,discovery,files dProject
     class extraction,facts dFacts
-    class resolution,dependencies,tangleDetection,analyzed dGraph
-    class rules,violations dRules
-    class counting,outcome,output dResults
+    class building,analyzed dGraph
+    class settings,config,rules,violations dRules
+    class selection,outcome,output dResults
     class paths,result dNeutral
-```
-
-The same run, as the calls between the parts:
-
-```mermaid
-sequenceDiagram
-    box rgb(from var(--neutral) r g b / 0.12) Entry point
-        participant cli as Command line
-        participant check as Check
-    end
-    box rgb(from var(--project) r g b / 0.16) The project
-        participant discovery as Discovery
-    end
-    box rgb(from var(--facts) r g b / 0.16) Script facts
-        participant extraction as Extraction
-    end
-    box rgb(from var(--graph) r g b / 0.16) Graph
-        participant resolution as Resolution
-    end
-    box rgb(from var(--rules) r g b / 0.16) Rules
-        participant rules as Rules
-    end
-    cli->>check: check game/
-    check->>discovery: find the root
-    discovery-->>check: project root
-    check->>rules: build the rule list from gdarch.toml
-    rules-->>check: rules and their levels
-    check->>discovery: discover files, minus exclude
-    discovery-->>check: project files
-    rect rgb(from var(--error) r g b / 0.14)
-        break no single root, an invalid config, or a file can't be read
-            check-->>cli: error, exit code 2
-        end
-    end
-    par each .gd file
-        check->>extraction: path and bytes
-        extraction-->>check: script facts
-    end
-    check->>resolution: files and facts
-    resolution-->>check: analyzed project
-    loop each rule
-        check->>rules: analyzed project
-        rules-->>check: violations
-    end
-    check->>check: sort and count
-    check-->>cli: outcome
-    Note over cli: output writes the text,<br>exit code 0 or 1
 ```
 
 These properties hold across all stages:
@@ -108,8 +62,126 @@ These properties hold across all stages:
 - **Static.** gdarch reads files and never runs the game or the Godot editor.
 - **Deterministic.** The same project always produces the same output, byte
   for byte. Every list is sorted before anyone reads it.
-- **One reader per concern.** Only discovery touches the filesystem. Only
-  extraction knows the GDScript parser. Only resolution looks across files.
+- **One reader per concern.** Only discovery walks the project folder, and
+  the config and baseline modules each read their own file. Only extraction
+  knows the GDScript parser. Only graph building looks across files.
+
+## The calls
+
+The same run, as the calls between the parts. The entry point, `check` in
+`src/lib.rs`, makes every call. It hands the middle of the run to `analyze`,
+which the next two charts show step by step.
+
+```mermaid
+sequenceDiagram
+    box rgb(from var(--neutral) r g b / 0.12) Entry point
+        participant cli as Command line
+        participant check as Check
+    end
+    box rgb(from var(--neutral) r g b / 0.12) Analysis
+        participant analyze as Analyze
+    end
+    box rgb(from var(--results) r g b / 0.16) Results
+        participant baseline as Baseline
+        participant output as Output
+    end
+    cli->>check: check game/
+    check->>check: find the root
+    check->>baseline: read the file
+    baseline-->>check: entries
+    check->>analyze: project root
+    analyze-->>check: violations, warnings
+    rect rgb(from var(--error) r g b / 0.14)
+        break any step above fails
+            check-->>cli: error, exit 2
+        end
+    end
+    check->>baseline: violations
+    baseline-->>check: accepted, stale
+    check->>check: focus, counts
+    check->>output: outcome
+    output-->>cli: text, exit 0 or 1
+```
+
+### Reading the project
+
+`analyze` first reads every file it needs. `gdarch baseline` calls it too,
+with no focus.
+
+```mermaid
+sequenceDiagram
+    box rgb(from var(--neutral) r g b / 0.12) Analysis
+        participant analyze as Analyze
+    end
+    box rgb(from var(--rules) r g b / 0.16) Rules
+        participant config as Config
+    end
+    box rgb(from var(--project) r g b / 0.16) The project
+        participant discovery as Discovery
+    end
+    box rgb(from var(--facts) r g b / 0.16) Script facts
+        participant extraction as Extraction
+    end
+    analyze->>config: load gdarch.toml
+    config-->>analyze: config
+    analyze->>discovery: read project.godot
+    discovery-->>analyze: project settings
+    analyze->>discovery: walk the root
+    discovery-->>analyze: project files
+    par each .gd file
+        analyze->>extraction: bytes
+        extraction-->>analyze: script facts
+    end
+    par each .tscn and .tres file
+        analyze->>extraction: bytes
+        extraction-->>analyze: scene facts
+    end
+    loop each .uid and .import file
+        analyze->>extraction: bytes
+        extraction-->>analyze: its uid
+    end
+```
+
+With no `gdarch.toml`, the config is the `recommended` preset. The walk
+skips what `exclude` removes, and also returns every path on disk, so
+resolution can tell a missing file from one that isn't a project file.
+
+### Running the rules
+
+Then `analyze` builds the graph, runs every enabled rule on it, and hides
+what the suppressions cover.
+
+```mermaid
+sequenceDiagram
+    box rgb(from var(--neutral) r g b / 0.12) Analysis
+        participant analyze as Analyze
+    end
+    box rgb(from var(--graph) r g b / 0.16) Graph
+        participant graph as Graph building
+    end
+    box rgb(from var(--rules) r g b / 0.16) Rules
+        participant rules as Rules
+    end
+    box rgb(from var(--results) r g b / 0.16) Results
+        participant suppress as Suppressions
+    end
+    analyze->>graph: files, script and scene facts, uids
+    graph-->>analyze: analyzed project
+    analyze->>rules: config, project
+    rules-->>analyze: enabled rules, levels
+    loop each enabled rule
+        analyze->>rules: project
+        rules-->>analyze: violations
+    end
+    analyze->>analyze: drop external files, sort
+    analyze->>suppress: violations
+    suppress-->>analyze: what no suppression hides
+```
+
+Before any rule runs, each rule reviews its settings against the project. A
+glob that matches no file is an error or a warning there. [The dependency
+graph](graph/index.md#building-the-graph) breaks graph building down the same
+way, and [Results](results.md#selection) shows selection in order.
 
 ## The model at a glance
 
@@ -131,6 +203,7 @@ erDiagram
     related["Related place"]
     outcome["Outcome"]
     summary["Summary"]
+    entry["Baseline entry"]
     root ||--o{ file : holds
     file ||--o| facts : "has, when it's a script"
     facts ||--o{ declaration : declares
@@ -147,11 +220,12 @@ erDiagram
     related |o--o| dependency : shows
     outcome ||--o{ violation : lists
     outcome ||--|| summary : has
+    entry }o--o{ violation : accepts
     class root,file dProject
     class facts,declaration,reference dFacts
     class dependency,tangle dGraph
     class rule,source dRules
-    class violation,related,outcome,summary dResults
+    class violation,related,outcome,summary,entry dResults
 ```
 
 A tangle has at least two members, and a project file belongs to at most one
