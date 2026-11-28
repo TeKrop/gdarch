@@ -73,17 +73,11 @@ h2.domain {
     color: var(--domain);
 }
 
-/* A wider page grid than the theme's 61rem, so wide diagrams and tables get room
-   while prose lines stay readable on a large screen. */
-.md-grid {
-    max-width: 100rem;
-}
-
-/* A diagram takes the content's width up to its drawn size, which Mermaid sets
-   as its max-width. Past that its text would grow larger than the page's. */
+/* A diagram takes the content's whole width. Mermaid caps it at its drawn size otherwise. */
 div.gd-mermaid svg {
-    display: block;
-    margin: 0 auto;
+    width: 100%;
+    max-width: none !important;
+    height: auto;
 }
 
 /* A table heading such as `recommended` stays on one line. */
