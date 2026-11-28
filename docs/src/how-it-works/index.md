@@ -1,4 +1,8 @@
-# 🧠 How gdarch works
+---
+icon: lucide/brain
+---
+
+# :lucide-brain: How gdarch works
 
 This part of the site describes what happens during one `gdarch check`, and
 names every entity involved along the way. It's for anyone who wants to

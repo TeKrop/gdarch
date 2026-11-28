@@ -32,7 +32,7 @@ Do every move, rename and delete in Godot's [FileSystem dock](https://docs.godot
 
 Below, `player.png` moved from `sprites/` to `art/` in a file manager, and `player.gd` still preloads the old path. After the fix, it preloads the new one.
 
-### ❌ Before
+### :lucide-circle-x:{ .fix-before } Before
 
 `player.gd`:
 
@@ -44,7 +44,7 @@ func _ready() -> void:
 	texture = preload("res://sprites/player.png")
 ```
 
-### ✅ After
+### :lucide-circle-check:{ .fix-after } After
 
 `player.gd`:
 

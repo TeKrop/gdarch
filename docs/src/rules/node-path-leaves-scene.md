@@ -51,7 +51,7 @@ Leave the export empty in the scene, and set it on the instance in the parent sc
 
 Below, `enemy.tscn` points its `target` at a `Player` beside it in some parent. After the fix, `level.tscn` sets `target` on its `Enemy` instance, where `../Player` is a node of its own.
 
-### ❌ Before
+### :lucide-circle-x:{ .fix-before } Before
 
 `enemy.tscn`:
 
@@ -79,7 +79,7 @@ target = NodePath("../Player")
 [node name="Enemy" parent="." instance=ExtResource("1_enemy")]
 ```
 
-### ✅ After
+### :lucide-circle-check:{ .fix-after } After
 
 `enemy.tscn`:
 

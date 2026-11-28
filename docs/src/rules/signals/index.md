@@ -1,4 +1,8 @@
-# 📡 Signals
+---
+icon: lucide/radio
+---
+
+# :lucide-radio: Signals
 
 How scripts connect and emit signals.
 

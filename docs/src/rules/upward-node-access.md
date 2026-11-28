@@ -37,7 +37,7 @@ Emit a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step
 
 Below, `coin.gd` adds to the score through its parent. After the fix, the coin emits `collected`, and `level.gd` connects it to `add_score`.
 
-### ❌ Before
+### :lucide-circle-x:{ .fix-before } Before
 
 `coin.gd`:
 
@@ -62,7 +62,7 @@ func add_score(points: int) -> void:
 	score += points
 ```
 
-### ✅ After
+### :lucide-circle-check:{ .fix-after } After
 
 `coin.gd`:
 

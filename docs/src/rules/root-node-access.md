@@ -37,7 +37,7 @@ Emit a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step
 
 Below, `player.gd` finds the HUD from the root. After the fix, the player emits `health_changed`, and `main.gd` connects it to the HUD.
 
-### ❌ Before
+### :lucide-circle-x:{ .fix-before } Before
 
 `player.gd`:
 
@@ -52,7 +52,7 @@ func take_damage(amount: int) -> void:
 	get_tree().root.get_node("Main/Hud").update_health(health)
 ```
 
-### ✅ After
+### :lucide-circle-check:{ .fix-after } After
 
 `player.gd`:
 

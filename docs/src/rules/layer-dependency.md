@@ -135,7 +135,7 @@ When the upper layer never uses the lower one, swap their order. Otherwise move 
 
 Below, `base/card.gd` in the bottom layer types a variable with `Hud` from the top layer to refresh it. After the fix, `card.gd` emits a `flipped` signal, and `hud.gd` connects to it.
 
-### ❌ Before
+### :lucide-circle-x:{ .fix-before } Before
 
 `gdarch.toml`:
 
@@ -168,7 +168,7 @@ func flip() -> void:
 	hud.refresh()
 ```
 
-### ✅ After
+### :lucide-circle-check:{ .fix-after } After
 
 `base/card.gd`:
 

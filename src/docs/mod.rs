@@ -125,9 +125,13 @@ fn examples_section(page: &mut String, meta: &Meta) {
 /// The fix prose, then the quoted files before and after the fix.
 fn fix_section(page: &mut String, meta: &Meta) {
     let fix = &meta.fix;
-    let _ = write!(page, "\n## How to fix\n\n{}\n\n### ❌ Before\n", fix.prose);
+    let _ = write!(
+        page,
+        "\n## How to fix\n\n{}\n\n### :lucide-circle-x:{{ .fix-before }} Before\n",
+        fix.prose
+    );
     quote_files(page, fix.before);
-    page.push_str("\n### ✅ After\n");
+    page.push_str("\n### :lucide-circle-check:{ .fix-after } After\n");
     quote_files(page, fix.after);
 }
 

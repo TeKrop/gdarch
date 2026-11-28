@@ -1,4 +1,8 @@
-# 🧱 Boundaries
+---
+icon: lucide/brick-wall
+---
+
+# :lucide-brick-wall: Boundaries
 
 Which files may use which: layers, ports and their adapters, protected files and private members.
 

@@ -29,7 +29,7 @@ Give the script an [exported node property](https://docs.godotengine.org/en/4.7/
 
 Below, `game_over.gd` searches the current scene for the player. After the fix, it exports `player`, and `level.tscn` assigns the `Player` node.
 
-### ❌ Before
+### :lucide-circle-x:{ .fix-before } Before
 
 `game_over.gd`:
 
@@ -42,7 +42,7 @@ func _ready() -> void:
 	player.died.connect(show)
 ```
 
-### ✅ After
+### :lucide-circle-check:{ .fix-after } After
 
 `game_over.gd`:
 

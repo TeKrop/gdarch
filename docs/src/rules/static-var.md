@@ -33,7 +33,7 @@ Keep the state on an object that a scene owns, and hand it to the scripts that n
 
 Below, `game.gd` writes the best score to a static variable of `Score`. After the fix, `Score` is a resource with an exported `best`, and `game.gd` exports the `Score` it writes to.
 
-### ❌ Before
+### :lucide-circle-x:{ .fix-before } Before
 
 `game.gd`:
 
@@ -54,7 +54,7 @@ extends RefCounted
 static var best := 0
 ```
 
-### ✅ After
+### :lucide-circle-check:{ .fix-after } After
 
 `game.gd`:
 

@@ -1,4 +1,8 @@
-# ⚖️ The rule model {.domain .domain-rules}
+---
+icon: lucide/scale
+---
+
+# :lucide-scale: The rule model {.domain .domain-rules}
 
 ## Rule
 

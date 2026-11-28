@@ -1,4 +1,8 @@
-# 🚀 Getting started
+---
+icon: lucide/rocket
+---
+
+# :lucide-rocket: Getting started
 
 This page installs gdarch and walks through a first run on a project that already exists.
 

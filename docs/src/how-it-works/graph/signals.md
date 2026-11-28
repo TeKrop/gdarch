@@ -1,4 +1,8 @@
-# 📶 Signal receivers and flows {.domain .domain-graph}
+---
+icon: lucide/signal
+---
+
+# :lucide-signal: Signal receivers and flows {.domain .domain-graph}
 
 ## Signal receivers
 

@@ -45,7 +45,7 @@ Move what the deepest class adds into a node of its own, and add that node as a 
 
 Below, `Boss` extends `Enemy`, which extends `Mob` and then `Actor`, so `Boss` is 4 deep. After the fix, `BossPhases` is a node that changes the `Enemy` it exports, and no class is more than 3 deep.
 
-### ❌ Before
+### :lucide-circle-x:{ .fix-before } Before
 
 `enemy.gd`:
 
@@ -70,7 +70,7 @@ func enter_next_phase() -> void:
 	damage *= 2
 ```
 
-### ✅ After
+### :lucide-circle-check:{ .fix-after } After
 
 `boss_phases.gd`:
 

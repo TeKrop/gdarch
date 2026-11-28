@@ -43,7 +43,7 @@ fn commands(help: &str) -> Vec<String> {
 fn cli_page() -> String {
     let top = help(&[]);
     let mut page = format!(
-        "# 💻 Command line\n\nEach section is what `--help` prints.\n\n## `gdarch`\n\n```text\n{top}```\n"
+        "---\nicon: lucide/terminal\n---\n\n# :lucide-terminal: Command line\n\nEach section is what `--help` prints.\n\n## `gdarch`\n\n```text\n{top}```\n"
     );
     for command in commands(&top) {
         let _ = write!(

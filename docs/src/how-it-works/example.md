@@ -1,4 +1,8 @@
-# 🧪 A worked example
+---
+icon: lucide/flask-conical
+---
+
+# :lucide-flask-conical: A worked example
 
 Take three scripts in a `game/` folder.
 

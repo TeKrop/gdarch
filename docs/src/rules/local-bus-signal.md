@@ -57,7 +57,7 @@ Declare the signal on the node that emits it, and connect it in the scene that h
 
 Below, `door.gd` emits `door_opened` on the `Events` bus and `level.gd` connects to it, though `level.tscn` instances the door. After the fix, `door.gd` declares `opened`, and `level.gd` connects to `$Door.opened`.
 
-### ❌ Before
+### :lucide-circle-x:{ .fix-before } Before
 
 `events.gd`:
 
@@ -92,7 +92,7 @@ func _on_door_opened() -> void:
 	Events.level_finished.emit()
 ```
 
-### ✅ After
+### :lucide-circle-check:{ .fix-after } After
 
 `events.gd`:
 

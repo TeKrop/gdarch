@@ -1,8 +1,12 @@
-# 📏 Rules
+---
+icon: lucide/ruler
+---
+
+# :lucide-ruler: Rules
 
 Every built-in rule by family, with what it flags, the presets it's in and its level with no config. `gdarch rule` lists the same rules in a terminal, and `gdarch rule <id>` prints a rule's page.
 
-## [🔗 Coupling](coupling/index.md)
+## [:lucide-link: Coupling](coupling/index.md)
 
 How files depend on each other: cycles, files that many others use or that use many others, global state and deep inheritance.
 
@@ -18,7 +22,7 @@ How files depend on each other: cycles, files that many others use or that use m
 | [`script-inheritance-depth`](script-inheritance-depth.md) | A class more than `max` classes deep in its `extends` chain | `strict` :lucide-triangle-alert:{ .level-warn } warn | :lucide-circle-minus:{ .level-off } off |
 | [`static-var`](static-var.md) | A `static var`, which is global state | `strict` :lucide-triangle-alert:{ .level-warn } warn | :lucide-circle-minus:{ .level-off } off |
 
-## [🧱 Boundaries](boundaries/index.md)
+## [:lucide-brick-wall: Boundaries](boundaries/index.md)
 
 Which files may use which: layers, ports and their adapters, protected files and private members.
 
@@ -30,7 +34,7 @@ Which files may use which: layers, ports and their adapters, protected files and
 | [`private-member-access`](private-member-access.md) | A `_member` used on anything but `self` | `strict` :lucide-triangle-alert:{ .level-warn } warn | :lucide-circle-minus:{ .level-off } off |
 | [`protected-use`](protected-use.md) | A use of protected files from a file outside `allow` | `recommended` :lucide-circle-x:{ .level-error } error, `strict` :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |
 
-## [🌳 Node access](node-access/index.md)
+## [:lucide-list-tree: Node access](node-access/index.md)
 
 How a script reaches other nodes, and how much of the scene tree's shape it then depends on.
 
@@ -44,7 +48,7 @@ How a script reaches other nodes, and how much of the scene tree's shape it then
 | [`root-node-access`](root-node-access.md) | A node lookup from the scene tree's root | `recommended` :lucide-circle-x:{ .level-error } error, `strict` :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |
 | [`upward-node-access`](upward-node-access.md) | A script that reaches up the scene tree | `recommended` :lucide-circle-x:{ .level-error } error, `strict` :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |
 
-## [📡 Signals](signals/index.md)
+## [:lucide-radio: Signals](signals/index.md)
 
 How scripts connect and emit signals.
 

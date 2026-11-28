@@ -1,4 +1,8 @@
-# 🗺️ Where it lives in the code
+---
+icon: lucide/map
+---
+
+# :lucide-map: Where it lives in the code
 
 gdarch is written in Rust. Each stage is one module under `src/`. The types
 that pass between stages live in `src/model.rs`, which depends on no other
