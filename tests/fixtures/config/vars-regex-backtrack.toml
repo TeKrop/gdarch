@@ -1,0 +1,3 @@
+[vars.slow]
+glob = "app/long.gd"
+regex = '(a*)*\1b'

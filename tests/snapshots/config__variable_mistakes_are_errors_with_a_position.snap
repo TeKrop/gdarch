@@ -1,0 +1,6 @@
+---
+source: tests/config.rs
+expression: "errors.join(\"\\n\")"
+---
+[CONFIG]/vars-regex-backtrack.toml:3:9: vars.slow: `regex` hits the backtrack limit on app/long.gd:3
+[CONFIG]/vars-no-group.toml:3:9: vars.spell_ids: `regex` has no group to capture

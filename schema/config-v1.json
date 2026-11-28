@@ -560,6 +560,13 @@
         "$ref": "#/$defs/RuleEntry"
       },
       "default": {}
+    },
+    "vars": {
+      "description": "Variables a `[[forbid]]` pattern names as `<<name>>`.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Var"
+      }
     }
   },
   "additionalProperties": false,
@@ -768,6 +775,25 @@
           "type": "string",
           "const": "identifiers"
         }
+      ]
+    },
+    "Var": {
+      "description": "One `[vars.<name>]` table: what `<<name>>` stands for in a pattern.",
+      "type": "object",
+      "properties": {
+        "glob": {
+          "description": "The files the regex reads, as a glob relative to the project root.",
+          "type": "string"
+        },
+        "regex": {
+          "description": "A `fancy-regex` matched against each raw line of those files. The\nfirst group of each match is one capture.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "glob",
+        "regex"
       ]
     }
   }

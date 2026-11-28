@@ -18,7 +18,7 @@ use crate::model::{Error, Level, Position, Warning};
 mod forbid;
 mod init;
 
-pub(crate) use forbid::Forbid;
+pub(crate) use forbid::{Forbid, Var};
 #[cfg(test)]
 pub(crate) use init::STARTER;
 pub(crate) use init::init;
@@ -57,6 +57,10 @@ struct Raw {
     /// Project rules: a regex each line of the files they cover must not match.
     #[serde(default)]
     forbid: Vec<Forbid>,
+    /// Variables a `[[forbid]]` pattern names as `<<name>>`.
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "BTreeMap<String, Var>"))]
+    vars: BTreeMap<Spanned<String>, Var>,
 }
 
 /// Rule entries keyed by rule ID, as `[rules]` and each custom preset hold them.
@@ -182,9 +186,15 @@ pub(crate) struct Config {
     exclude: Gitignore,
     extension_classes: BTreeSet<String>,
     forbid: Vec<Forbid>,
+    vars: BTreeMap<Spanned<String>, Var>,
 }
 
 impl Config {
+    /// The `[vars.<name>]` tables, by name.
+    pub(crate) const fn vars(&self) -> &BTreeMap<Spanned<String>, Var> {
+        &self.vars
+    }
+
     /// The `[[forbid]]` tables, in file order.
     pub(crate) fn forbid(&self) -> &[Forbid] {
         &self.forbid
@@ -278,9 +288,7 @@ fn parse(root: &Path, file: ConfigFile) -> Result<Config, Error> {
     entries.extend(rules);
     let exclude = exclude_matcher(&file, root, &raw.exclude)?;
     let extension_classes = extension_classes(&file, raw.extension_classes)?;
-    for forbid in &raw.forbid {
-        forbid::validate(&file, forbid)?;
-    }
+    forbid::validate(&file, &raw.forbid, &raw.vars)?;
     Ok(Config {
         file,
         built_in,
@@ -293,6 +301,7 @@ fn parse(root: &Path, file: ConfigFile) -> Result<Config, Error> {
         exclude,
         extension_classes,
         forbid: raw.forbid,
+        vars: raw.vars,
     })
 }
 

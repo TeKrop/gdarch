@@ -15,3 +15,6 @@ var s := "     "
 [CONFIG]/forbid-paths-no-file.toml:2:6: no-print: `paths` entry `nowhere` matches no project file
 [CONFIG]/forbid-multi-line-message.toml:3:11: no-print: `message` must be one line of text
 [CONFIG]/forbid-parent-path.toml:5:10: no-print: `../other` leaves the project with `..`
+[CONFIG]/forbid-unknown-var.toml:4:11: no-spell: `pattern` names `<<spell_ids>>`, an unknown variable
+[CONFIG]/forbid-empty-var.toml:1:7: vars.spell_ids: `regex` captures nothing in the files of `glob`
+[CONFIG]/forbid-backtrack-example.toml:5:10: slow: the pattern hits the backtrack limit on line 1 of this example

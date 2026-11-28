@@ -1,0 +1,29 @@
+# The SPEC.md §6.6 example, then a rule that names its variable.
+[vars.spell_ids]
+glob = "app/magik/spells/*.tres"
+regex = '^id = &"(\w+(?:\.\w+)?)"'
+
+[[forbid]]
+id = "print-through-log"
+message = "Every print() in app/ goes through Log."
+paths = ["app/"]
+exclude = ["log.gd"]
+pattern = '\bprint(_rich)?\('
+match = ['print_rich("[b]hi[/b]")']
+no_match = ['blueprint()', 'Log.info("hi")  # print(x)']
+
+[[forbid]]
+id = "no-spell-id-compare"
+message = "Ask the spell, don't compare its ID."
+paths = ["app/game.gd"]
+scan = "raw"
+pattern = '&"<<spell_ids>>"'
+match = ['if spell.id == &"fire":']
+no_match = ['if spell.id == &"water":', 'if spell.id == &"iceXshard":']
+
+# A `<<` around no word is a shift, not a variable.
+[[forbid]]
+id = "no-shift"
+message = "No shifts."
+pattern = '<< \d+ >>'
+match = ['var x := 1 << 2 >> 1']

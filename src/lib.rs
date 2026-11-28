@@ -118,7 +118,6 @@ pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Ou
         .map(|path| discover::project_path(&root, path).map(root_if_project_godot))
         .collect::<Result<_, _>>()?;
     let config = config::load(&root, config)?;
-    let (rules, mut warnings) = rules::registry(&config, script::line_views)?;
     let settings = project::extract(&discover::project_godot(&root)?);
     let discover::Discovered {
         files,
@@ -134,10 +133,8 @@ pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Ou
         files,
         parse_warnings,
     } = build_project(files, &existing, &settings, config.extension_classes());
-    // The user can't fix an addon's code, so its unresolved items don't count (§2.3).
-    project
-        .unresolved
-        .retain(|unresolved| !model::is_external(&unresolved.from));
+    let vars = rules::variables(&config, &project)?;
+    let (rules, mut warnings) = rules::registry(&config, &vars, script::line_views)?;
     warnings.extend(rules::review(&rules, &project, &config)?);
     let mut violations = violations(&rules, &project);
     // shortcut: only violations follow the focus. Stale entries, unused allows and
@@ -175,7 +172,8 @@ struct Built {
     parse_warnings: Vec<Warning>,
 }
 
-/// The project graph built from every file in `files`. `existing` holds
+/// The project graph built from every file in `files`, without the
+/// unresolved items of external files. `existing` holds
 /// every file on disk, and `extension_classes` the `GDExtension` class names
 /// the config lists.
 fn build_project(
@@ -198,7 +196,7 @@ fn build_project(
     let (uid_files, files): (Vec<_>, Vec<_>) =
         files.into_iter().partition(|file| file.kind.gives_uid());
     let uid_files: Vec<model::UidFile> = uid_files.iter().filter_map(read_uid).collect();
-    let project = graph::build(
+    let mut project = graph::build(
         files.iter().map(|file| file.path.clone()).collect(),
         existing,
         &scripts,
@@ -207,6 +205,10 @@ fn build_project(
         settings,
         extension_classes,
     );
+    // The user can't fix an addon's code, so its unresolved items don't count (§2.3).
+    project
+        .unresolved
+        .retain(|unresolved| !model::is_external(&unresolved.from));
     let script_errors = scripts
         .iter()
         .map(|s| (s.path.as_str(), s.parse_error.as_ref()));

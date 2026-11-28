@@ -1,4 +1,5 @@
 //! The `[[forbid]]` tables of project rules (SPEC.md §6.4).
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use serde::Deserialize;
@@ -48,9 +49,43 @@ pub(crate) struct Forbid {
     query: Option<Spanned<toml::Value>>,
 }
 
+/// One `[vars.<name>]` table: what `<<name>>` stands for in a pattern.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+pub(crate) struct Var {
+    /// The files the regex reads, as a glob relative to the project root.
+    #[cfg_attr(test, schemars(with = "String"))]
+    pub(crate) glob: Spanned<String>,
+    /// A `fancy-regex` matched against each raw line of those files. The
+    /// first group of each match is one capture.
+    #[cfg_attr(test, schemars(with = "String"))]
+    pub(crate) regex: Spanned<String>,
+}
+
+/// The config error of the first `[[forbid]]` field of `forbids` that SPEC.md
+/// §6.4 rejects without reading the project, then of the first glob of `vars`.
+/// A variable's regex compiles when gdarch reads the variable's files.
+pub(super) fn validate(
+    file: &ConfigFile,
+    forbids: &[Forbid],
+    vars: &BTreeMap<Spanned<String>, Var>,
+) -> Result<(), Error> {
+    for forbid in forbids {
+        validate_forbid(file, forbid)?;
+    }
+    for (name, var) in vars {
+        if let Some(message) = path_error(var.glob.get_ref()) {
+            let message = format!("vars.{}: {message}", name.get_ref());
+            return Err(file.error(&var.glob.span(), message));
+        }
+    }
+    Ok(())
+}
+
 /// The config error of the first field of `forbid` that SPEC.md §6.4 rejects
 /// without reading the project.
-pub(super) fn validate(file: &ConfigFile, forbid: &Forbid) -> Result<(), Error> {
+fn validate_forbid(file: &ConfigFile, forbid: &Forbid) -> Result<(), Error> {
     let id = forbid.id.get_ref();
     if let Some(query) = &forbid.query {
         let message = format!("{id}: `query` arrives in a later release, use `pattern`");

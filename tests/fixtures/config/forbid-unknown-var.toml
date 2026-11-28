@@ -1,0 +1,4 @@
+[[forbid]]
+id = "no-spell"
+message = "No spell."
+pattern = '<<spell_ids>>'
