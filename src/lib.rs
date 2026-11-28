@@ -390,7 +390,7 @@ mod tests {
     use std::collections::BTreeSet;
     use std::path::Path;
 
-    use super::check;
+    use super::{check, model};
     use crate::rules::{Scope, builtins};
 
     /// Every folder under `tests/fixtures` that holds a `project.godot`.
@@ -406,36 +406,49 @@ mod tests {
             .collect()
     }
 
+    /// The scope `violation`'s shape shows: a line, a whole file, or a tangle's members.
+    fn found_scope(violation: &model::Violation) -> Scope {
+        match (violation.line, violation.members.is_empty()) {
+            (Some(_), true) => Scope::Line,
+            (None, true) => Scope::File,
+            (_, false) => Scope::Tangle,
+        }
+    }
+
     /// Each built-in's `Meta::scope` says where its violations sit, which the
-    /// suppressions trust: a line, a whole file, or a tangle's members.
+    /// suppressions trust.
     #[test]
     fn each_builtin_reports_violations_at_its_declared_scope() {
         let builtins = builtins();
+        // A fixture whose config is broken on purpose shows no violation.
+        let outcomes: Vec<_> = fixture_projects()
+            .into_iter()
+            .filter_map(|project| Some((check(&project, None, &[]).ok()?, project)))
+            .collect();
+        let violations = outcomes.iter().flat_map(|(outcome, project)| {
+            outcome
+                .report
+                .violations
+                .iter()
+                .map(move |violation| (violation, project))
+        });
+        // Project rules have no `Meta`, and their violations are on lines.
+        let checked = violations.filter_map(|(violation, project)| {
+            let builtin = builtins.iter().find(|b| b.meta.id == violation.rule)?;
+            Some((violation, project, builtin))
+        });
         let mut seen = BTreeSet::new();
-        for project in fixture_projects() {
-            let Ok(outcome) = check(&project, None, &[]) else {
-                continue;
-            };
-            for violation in &outcome.report.violations {
-                let Some(builtin) = builtins.iter().find(|b| b.meta.id == violation.rule) else {
-                    continue;
-                };
-                let found = match (violation.line, violation.members.is_empty()) {
-                    (Some(_), true) => Scope::Line,
-                    (None, true) => Scope::File,
-                    (_, false) => Scope::Tangle,
-                };
-                assert_eq!(
-                    found,
-                    builtin.meta.scope,
-                    "{} at {}:{:?} in {}",
-                    violation.rule,
-                    violation.path,
-                    violation.line,
-                    project.display()
-                );
-                seen.insert(builtin.meta.id);
-            }
+        for (violation, project, builtin) in checked {
+            assert_eq!(
+                found_scope(violation),
+                builtin.meta.scope,
+                "{} at {}:{:?} in {}",
+                violation.rule,
+                violation.path,
+                violation.line,
+                project.display()
+            );
+            seen.insert(builtin.meta.id);
         }
         let unseen: Vec<&str> = builtins
             .iter()
