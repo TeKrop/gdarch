@@ -23,7 +23,12 @@ fn report(focus: &[&str]) -> String {
         .collect();
     lines
         .join("\n")
-        .replace(&root.display().to_string(), "[ROOT]")
+        // `check` canonicalizes the root, which gives a `\\?\` path on Windows.
+        .replace(
+            &root.canonicalize().unwrap().display().to_string(),
+            "[ROOT]",
+        )
+        .replace("[ROOT]\\", "[ROOT]/")
 }
 
 /// Each allow placement, the `exclude` of a tangle, the engine order and

@@ -64,7 +64,7 @@ fn exclude_drops_files_and_warns_on_an_entry_that_removes_nothing() {
     let report = report(&check_with("exclude").unwrap());
     let root = fixture("config").display().to_string();
     insta::with_settings!({ filters => vec![TIME] }, {
-        insta::assert_snapshot!(report.replace(&root, "[CONFIG]"));
+        insta::assert_snapshot!(redact(&report, &root));
     });
 }
 
@@ -113,7 +113,7 @@ fn config_errors(names: &[&str]) -> String {
         .iter()
         .map(|name| match check_with(name) {
             Ok(outcome) => panic!("{name} passed: {outcome}"),
-            Err(error) => error.to_string().replace(&root, "[CONFIG]"),
+            Err(error) => redact(&error.to_string(), &root),
         })
         .collect();
     errors.join("\n")
@@ -145,7 +145,7 @@ fn boundary_rules_warn_on_an_unextended_port_and_an_unused_allow() {
     let report = report(&check_with("boundary-warnings").unwrap());
     let root = fixture("config").display().to_string();
     insta::with_settings!({ filters => vec![TIME] }, {
-        insta::assert_snapshot!(report.replace(&root, "[CONFIG]"));
+        insta::assert_snapshot!(redact(&report, &root));
     });
 }
 
@@ -189,8 +189,9 @@ fn a_dependency_that_breaks_layers_and_protected_files_fails_both_rules() {
 fn project_rules_flag_each_line_their_pattern_matches_in_their_scan_mode() {
     let config = fixture("config").join("forbid.toml");
     let outcome = gdarch::check(&fixture("forbid"), Some(&config), &[]).unwrap();
+    let root = fixture("config").display().to_string();
     insta::with_settings!({ filters => vec![TIME] }, {
-        insta::assert_snapshot!(report(&outcome));
+        insta::assert_snapshot!(redact(&report(&outcome), &root));
     });
 }
 
@@ -234,8 +235,14 @@ fn variable_mistakes_are_errors_with_a_position() {
         .map(|name| {
             let config = fixture("config").join(format!("{name}.toml"));
             let error = gdarch::check(&fixture("vars"), Some(&config), &[]).unwrap_err();
-            error.to_string().replace(&root, "[CONFIG]")
+            redact(&error.to_string(), &root)
         })
         .collect();
     insta::assert_snapshot!(errors.join("\n"));
+}
+
+/// `text` with the fixture `root` shown as `[CONFIG]`, and the `\` after it as `/`, as on Windows.
+fn redact(text: &str, root: &str) -> String {
+    text.replace(&format!("{root}\\"), "[CONFIG]/")
+        .replace(root, "[CONFIG]")
 }

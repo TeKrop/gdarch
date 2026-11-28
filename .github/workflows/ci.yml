@@ -1,0 +1,99 @@
+name: CI
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: extractions/setup-just@v4
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-run-bin
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: true
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+      - id: bin
+        uses: actions/cache/restore@v6
+        with:
+          path: .bin
+          key: bin-${{ runner.os }}-${{ hashFiles('Cargo.toml') }}
+          restore-keys: bin-${{ runner.os }}-
+      - run: cargo bin --install
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      # cargo-strata has no prebuilt binary, and binstall's source fallback fails inside
+      # cargo-run-bin. Install it into the directory `cargo bin` reads, and keep it in `.bin`.
+      - run: |
+          dir=.bin/rust-1.100.0/cargo-strata/0.4.0
+          [ -x "$dir/bin/cargo-strata" ] || cargo install --locked --root "$dir" cargo-strata@0.4.0
+      - uses: actions/cache/save@v6
+        if: always() && steps.bin.outputs.cache-hit != 'true'
+        with:
+          path: .bin
+          key: bin-${{ runner.os }}-${{ hashFiles('Cargo.toml') }}
+      - run: just check
+
+  test:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v7
+      - uses: extractions/setup-just@v4
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-run-bin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+      - id: bin
+        uses: actions/cache/restore@v6
+        with:
+          path: .bin
+          key: bin-${{ runner.os }}-${{ hashFiles('Cargo.toml') }}
+          restore-keys: bin-${{ runner.os }}-
+      - run: just test
+      - uses: actions/cache/save@v6
+        if: always() && steps.bin.outputs.cache-hit != 'true'
+        with:
+          path: .bin
+          key: bin-${{ runner.os }}-${{ hashFiles('Cargo.toml') }}
+
+  pr-title:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      pull-requests: read
+    steps:
+      - uses: amannn/action-semantic-pull-request@v6
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          types: |
+            feat
+            fix
+            perf
+            refactor
+            docs
+            test
+            build
+            ci
+            chore
+            revert
