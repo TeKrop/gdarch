@@ -139,12 +139,15 @@ pub(crate) fn path(root: &Path, config: Option<&Path>) -> PathBuf {
 /// A config error when the file is malformed, holds an unknown field or an
 /// unknown `baseline_version`, and an I/O error when it can't be read.
 pub(crate) fn read(path: &Path) -> Result<Option<Vec<BaselineEntry>>, Error> {
+    let path_buf = || path.to_path_buf();
     let text = match std::fs::read_to_string(path) {
         Ok(text) => text,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(source) => {
-            let path = path.to_path_buf();
-            return Err(Error::Io { path, source });
+            return Err(Error::Io {
+                path: path_buf(),
+                source,
+            });
         }
     };
     let file: FileIn = serde_json::from_str(&text).map_err(|error| config_error(path, &error))?;
@@ -190,13 +193,84 @@ pub(crate) fn write(path: &Path, entries: &[BaselineEntry]) -> Result<(), Error>
 /// A rule, path and key: the place a baseline entry stands for.
 type Place<'a> = (&'a str, &'a str, &'a str);
 
-/// What `violations` found at each place: how many violations need it, or
-/// for a threshold rule the highest measured value.
+/// The places `violation` needs an entry at: one per `(path, key)` pair.
+fn places(violation: &Violation) -> impl Iterator<Item = Place<'_>> {
+    let rule = violation.rule.as_ref();
+    let pairs = violation.key.iter();
+    pairs.map(move |(path, key)| (rule, path.as_str(), key.as_str()))
+}
+
+/// The place `entry` stands for.
+fn place(entry: &BaselineEntry) -> Place<'_> {
+    (&entry.rule, &entry.path, &entry.key)
+}
+
+/// What a run found at each place, next to what the baseline allows there.
+struct Tally<'a> {
+    /// How many violations need each place, or for a threshold rule the
+    /// highest measured value.
+    found: BTreeMap<Place<'a>, Amount>,
+    allowed: BTreeMap<Place<'a>, Amount>,
+}
+
+impl<'a> Tally<'a> {
+    fn new(violations: &'a [Violation], entries: &'a [BaselineEntry]) -> Self {
+        let allowed = entries.iter().map(|entry| (place(entry), entry.allows));
+        Self {
+            found: found(violations),
+            allowed: allowed.collect(),
+        }
+    }
+
+    /// Whether an entry accepts what the run found at every place of
+    /// `violation`. One with no place has no entry to match.
+    fn accepts(&self, violation: &Violation) -> bool {
+        let mut places = places(violation);
+        !violation.key.is_empty()
+            && places.all(|place| {
+                let allows = self.allowed.get(&place);
+                allows.is_some_and(|allows| allows.accepts(self.found[&place]))
+            })
+    }
+
+    /// How the run found more than an entry allows at the first place of
+    /// `violation` where it did.
+    fn note(&self, violation: &Violation) -> Option<String> {
+        places(violation).find_map(|place| excess(*self.allowed.get(&place)?, self.found[&place]))
+    }
+
+    /// `entry` as a stale entry when the run found nothing at its place, less
+    /// than it allows, or the other kind of amount (SPEC.md §9.4).
+    fn stale(&self, entry: &BaselineEntry) -> Option<StaleEntry> {
+        let found = self.found.get(&place(entry)).copied();
+        // At least what the entry allows: an equal amount, or too many found, which fail instead.
+        let fits = found.is_some_and(|found| found.accepts(entry.allows));
+        (!fits).then(|| StaleEntry {
+            entry: entry.clone(),
+            found,
+        })
+    }
+
+    /// How many of `violations` are new: those no entry accepts, less the
+    /// occurrences an entry still allows at a place where the run found more.
+    fn new_violations(&self, violations: &[Violation]) -> usize {
+        let rejected = violations
+            .iter()
+            .filter(|violation| !self.accepts(violation))
+            .count();
+        let found = self.found.iter();
+        let allowed =
+            found.filter_map(|(place, &found)| still_allowed(self.allowed.get(place), found));
+        rejected.saturating_sub(allowed.sum())
+    }
+}
+
+/// How many of `violations` need each place, or for a threshold rule the
+/// highest measured value.
 fn found(violations: &[Violation]) -> BTreeMap<Place<'_>, Amount> {
     let mut found = BTreeMap::new();
     for violation in violations {
-        for (path, key) in &violation.key {
-            let place = (violation.rule.as_ref(), path.as_str(), key.as_str());
+        for place in places(violation) {
             let amount = found.get(&place).copied();
             found.insert(place, tally(amount, violation.value));
         }
@@ -214,73 +288,6 @@ fn tally(amount: Option<Amount>, value: Option<usize>) -> Amount {
     }
 }
 
-/// The place `entry` stands for.
-fn place(entry: &BaselineEntry) -> Place<'_> {
-    (&entry.rule, &entry.path, &entry.key)
-}
-
-/// For each violation, whether `entries` accept it, and the stale entries.
-/// A violation is accepted when an entry accepts what the run found at each
-/// of its places, so too many occurrences fail them all (SPEC.md §9.2). The
-/// level plays no part (SPEC.md §9.5).
-pub(crate) fn classify(
-    violations: &[Violation],
-    entries: &[BaselineEntry],
-) -> (Vec<bool>, Vec<StaleEntry>) {
-    let found = found(violations);
-    let allowed = allowed(entries);
-    let accepted = violations
-        .iter()
-        .map(|violation| accepts(violation, &allowed, &found))
-        .collect();
-    let stale = entries
-        .iter()
-        .filter_map(|entry| stale(entry, found.get(&place(entry)).copied()))
-        .collect();
-    (accepted, stale)
-}
-
-/// What `entries` allow at each place.
-fn allowed(entries: &[BaselineEntry]) -> BTreeMap<Place<'_>, Amount> {
-    let allowed = entries.iter().map(|entry| (place(entry), entry.allows));
-    allowed.collect()
-}
-
-/// Ends the message of each violation with a place where the run found more
-/// than `entries` allow with ` (3 found, baseline allows 2)` (SPEC.md §9.2).
-pub(crate) fn explain(violations: &mut [Violation], entries: &[BaselineEntry]) {
-    let notes = notes(violations, entries);
-    for (violation, note) in violations.iter_mut().zip(notes) {
-        if let Some(note) = note {
-            violation.message = format!("{} ({note})", violation.message);
-        }
-    }
-}
-
-/// For each violation, how the run found more than `entries` allow at its
-/// first place where it did.
-fn notes(violations: &[Violation], entries: &[BaselineEntry]) -> Vec<Option<String>> {
-    let found = found(violations);
-    let allowed = allowed(entries);
-    let notes = violations
-        .iter()
-        .map(|violation| note(violation, &allowed, &found));
-    notes.collect()
-}
-
-/// How the run `found` more than `allowed` at the first place of
-/// `violation` where it did.
-fn note(
-    violation: &Violation,
-    allowed: &BTreeMap<Place<'_>, Amount>,
-    found: &BTreeMap<Place<'_>, Amount>,
-) -> Option<String> {
-    violation.key.iter().find_map(|(path, key)| {
-        let place = (violation.rule.as_ref(), path.as_str(), key.as_str());
-        excess(*allowed.get(&place)?, found[&place])
-    })
-}
-
 /// How the run `found` more than an entry `allows`, if it did.
 fn excess(allows: Amount, found: Amount) -> Option<String> {
     match (allows, found) {
@@ -294,33 +301,56 @@ fn excess(allows: Amount, found: Amount) -> Option<String> {
     }
 }
 
-/// Whether `allowed` accepts what the run `found` at every place of
-/// `violation`. One with no place has no entry to match.
-fn accepts(
-    violation: &Violation,
-    allowed: &BTreeMap<Place<'_>, Amount>,
-    found: &BTreeMap<Place<'_>, Amount>,
-) -> bool {
-    let mut places = violation
-        .key
-        .iter()
-        .map(|(path, key)| (violation.rule.as_ref(), path.as_str(), key.as_str()));
-    !violation.key.is_empty()
-        && places.all(|place| {
-            let allows = allowed.get(&place);
-            allows.is_some_and(|allows| allows.accepts(found[&place]))
-        })
+/// The occurrences an entry that `allows` a count still covers where the
+/// run `found` more, so they aren't new.
+const fn still_allowed(allows: Option<&Amount>, found: Amount) -> Option<usize> {
+    match (allows, found) {
+        (Some(&Amount::Count(allowed)), Amount::Count(found)) if found > allowed => Some(allowed),
+        _ => None,
+    }
 }
 
-/// `entry` as a stale entry when the run `found` nothing at its place, less
-/// than it allows, or the other kind of amount (SPEC.md §9.4).
-fn stale(entry: &BaselineEntry, found: Option<Amount>) -> Option<StaleEntry> {
-    // At least what the entry allows: an equal amount, or too many found, which fail instead.
-    let fits = found.is_some_and(|found| found.accepts(entry.allows));
-    (!fits).then(|| StaleEntry {
-        entry: entry.clone(),
-        found,
-    })
+/// What the baseline makes of a run's violations.
+pub(crate) struct Classified {
+    /// For each violation, whether an entry accepts it. A violation is
+    /// accepted when an entry accepts what the run found at each of its
+    /// places, so too many occurrences fail them all (SPEC.md §9.2).
+    pub(crate) accepted: Vec<bool>,
+    /// For each violation, how the run found more than its entry allows.
+    pub(crate) notes: Vec<Option<String>>,
+    /// Sorted by rule, path and key.
+    pub(crate) stale: Vec<StaleEntry>,
+}
+
+/// Matches `violations` against `entries`. The level plays no part (SPEC.md §9.5).
+pub(crate) fn classify(violations: &[Violation], entries: &[BaselineEntry]) -> Classified {
+    let tally = Tally::new(violations, entries);
+    let mut stale: Vec<StaleEntry> = entries
+        .iter()
+        .filter_map(|entry| tally.stale(entry))
+        .collect();
+    stale.sort_by(|a, b| a.entry.cmp(&b.entry));
+    Classified {
+        accepted: violations
+            .iter()
+            .map(|violation| tally.accepts(violation))
+            .collect(),
+        notes: violations
+            .iter()
+            .map(|violation| tally.note(violation))
+            .collect(),
+        stale,
+    }
+}
+
+/// Ends the message of each violation with its note, as in
+/// ` (3 found, baseline allows 2)` (SPEC.md §9.2).
+pub(crate) fn explain(violations: &mut [Violation], notes: Vec<Option<String>>) {
+    for (violation, note) in violations.iter_mut().zip(notes) {
+        if let Some(note) = note {
+            violation.message = format!("{} ({note})", violation.message);
+        }
+    }
 }
 
 /// The entries to write for `violations`, starting from the file's
@@ -356,8 +386,7 @@ pub(crate) fn update(
         change.added += new.len();
         kept.extend(new);
     }
-    let (accepted, _) = classify(violations, &kept);
-    change.not_added = accepted.iter().filter(|&&accepted| !accepted).count();
+    change.not_added = Tally::new(violations, &kept).new_violations(violations);
     kept.sort();
     (kept, change)
 }
@@ -425,11 +454,17 @@ mod tests {
     fn a_grown_count_fails_every_occurrence_of_its_key() {
         let mut violations = [get_node("x"), get_node("x"), get_node("x"), get_node("y")];
         let entries = [entry("node-search", "a.gd", "x", Amount::Count(2))];
-        let (accepted, stale) = classify(&violations, &entries);
+        let Classified {
+            accepted, stale, ..
+        } = classify(&violations, &entries);
         assert_eq!(accepted, [false, false, false, false]);
         assert_eq!(stale, []);
-        explain(&mut violations, &entries);
-        let messages: Vec<&str> = violations.iter().map(|v| v.message.as_str()).collect();
+        let notes = classify(&violations, &entries).notes;
+        explain(&mut violations, notes);
+        let messages: Vec<&str> = violations
+            .iter()
+            .map(|violation| violation.message.as_str())
+            .collect();
         let note = " (3 found, baseline allows 2)";
         assert_eq!(messages, [note, note, note, ""], "a new key gets no note");
     }
@@ -438,7 +473,9 @@ mod tests {
     fn a_swap_fails_the_new_key_and_makes_the_old_entry_stale() {
         let violations = [get_node("new")];
         let entries = [entry("node-search", "a.gd", "old", Amount::Count(1))];
-        let (accepted, stale) = classify(&violations, &entries);
+        let Classified {
+            accepted, stale, ..
+        } = classify(&violations, &entries);
         assert_eq!(accepted, [false]);
         assert_eq!(stale.len(), 1);
         assert_eq!(stale[0].found, None);
@@ -448,7 +485,9 @@ mod tests {
     fn a_lower_count_is_accepted_and_stale() {
         let violations = [get_node("x")];
         let entries = [entry("node-search", "a.gd", "x", Amount::Count(2))];
-        let (accepted, stale) = classify(&violations, &entries);
+        let Classified {
+            accepted, stale, ..
+        } = classify(&violations, &entries);
         assert_eq!(accepted, [true]);
         assert_eq!(stale[0].found, Some(Amount::Count(1)));
         assert_eq!(
@@ -461,14 +500,21 @@ mod tests {
     fn a_threshold_value_fails_only_when_it_goes_up() {
         let entries = [entry("fan-in", "a.gd", "fan-in", Amount::Value(10))];
         let at = |value| [violation("fan-in", "a.gd", "fan-in", Some(value))];
-        let (accepted, stale) = classify(&at(10), &entries);
+        let Classified {
+            accepted, stale, ..
+        } = classify(&at(10), &entries);
         assert_eq!((accepted, stale), (vec![true], vec![]));
         let mut grown = at(11);
-        let (accepted, stale) = classify(&grown, &entries);
+        let Classified {
+            accepted, stale, ..
+        } = classify(&grown, &entries);
         assert_eq!((accepted, stale), (vec![false], vec![]));
-        explain(&mut grown, &entries);
+        let notes = classify(&grown, &entries).notes;
+        explain(&mut grown, notes);
         assert_eq!(grown[0].message, " (11 measured, baseline allows 10)");
-        let (accepted, stale) = classify(&at(9), &entries);
+        let Classified {
+            accepted, stale, ..
+        } = classify(&at(9), &entries);
         assert_eq!(accepted, [true]);
         assert_eq!(stale[0].found, Some(Amount::Value(9)));
     }
@@ -484,12 +530,15 @@ mod tests {
             ..Violation::default()
         };
         let one = [entry("dependency-cycle", "a.gd", "b.gd", Amount::Count(1))];
-        assert_eq!(classify(std::slice::from_ref(&tangle), &one).0, [false]);
+        assert_eq!(
+            classify(std::slice::from_ref(&tangle), &one).accepted,
+            [false]
+        );
         let both = [
             one[0].clone(),
             entry("dependency-cycle", "b.gd", "a.gd", Amount::Count(1)),
         ];
-        assert_eq!(classify(&[tangle], &both).0, [true]);
+        assert_eq!(classify(&[tangle], &both).accepted, [true]);
     }
 
     #[test]
@@ -498,26 +547,37 @@ mod tests {
             rule: "node-search".into(),
             ..Violation::default()
         };
-        assert_eq!(classify(&[keyless], &[]).0, [false]);
+        assert_eq!(classify(&[keyless], &[]).accepted, [false]);
     }
 
     #[test]
     fn a_rewrite_lowers_and_drops_entries_and_counts_what_it_left_out() {
-        let violations = [get_node("x"), get_node("new"), get_node("new")];
+        // One more `y` than the entry allows is one new violation, not two.
+        let violations = [
+            get_node("x"),
+            get_node("new"),
+            get_node("new"),
+            get_node("y"),
+            get_node("y"),
+        ];
         let entries = vec![
             entry("node-search", "a.gd", "x", Amount::Count(3)),
             entry("node-search", "a.gd", "gone", Amount::Count(1)),
+            entry("node-search", "a.gd", "y", Amount::Count(1)),
         ];
         let (written, change) = update(&violations, Some(entries), BaselineUpdate::Rewrite);
         assert_eq!(
             written,
-            [entry("node-search", "a.gd", "x", Amount::Count(1))]
+            [
+                entry("node-search", "a.gd", "x", Amount::Count(1)),
+                entry("node-search", "a.gd", "y", Amount::Count(1)),
+            ]
         );
         let expected = BaselineChange {
             added: 0,
             removed: 1,
             lowered: 1,
-            not_added: 2,
+            not_added: 3,
         };
         assert_eq!(change, expected);
     }

@@ -253,11 +253,11 @@ fn baseline_written(change: gdarch::BaselineChange) -> ExitCode {
         );
         let _ = writeln!(stderr, "{summary}");
     }
-    let added = format!(
+    let status = format!(
         "gdarch-baseline.json: +{} added, -{} removed",
         change.added, change.removed
     );
-    let _ = writeln!(stderr, "{}", gdarch::status_line("Wrote", &added));
+    let _ = writeln!(stderr, "{}", gdarch::status_line("Wrote", &status));
     ExitCode::SUCCESS
 }
 

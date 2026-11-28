@@ -24,7 +24,7 @@ struct Document<'a> {
     violations: Vec<JsonViolation<'a>>,
     /// The stale baseline entries inside the focus, as the baseline file
     /// writes them.
-    stale: &'a [BaselineEntry],
+    stale: Vec<&'a BaselineEntry>,
     warnings: Vec<JsonWarning<'a>>,
     parse_warnings: Vec<JsonWarning<'a>>,
     unresolved: Vec<JsonUnresolved<'a>>,
@@ -117,19 +117,18 @@ struct JsonWarning<'a> {
 
 /// Writes the document for `outcome`.
 pub(super) fn write(outcome: &Outcome, out: &mut impl fmt::Write) -> fmt::Result {
-    let stale: Vec<BaselineEntry> = outcome
-        .report
-        .stale
-        .iter()
-        .map(|stale| stale.entry.clone())
-        .collect();
     let document = Document {
         tool: env!("CARGO_PKG_NAME"),
         version: env!("CARGO_PKG_VERSION"),
         schema_version: SCHEMA_VERSION,
         summary: &outcome.summary,
         violations: violations(&outcome.report),
-        stale: &stale,
+        stale: outcome
+            .report
+            .stale
+            .iter()
+            .map(|stale| &stale.entry)
+            .collect(),
         warnings: outcome.warnings.iter().map(warning).collect(),
         parse_warnings: outcome.parse_warnings.iter().map(warning).collect(),
         unresolved: outcome.report.unresolved.iter().map(unresolved).collect(),
