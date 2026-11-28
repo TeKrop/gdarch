@@ -6,9 +6,12 @@ icon: lucide/brain
 
 This part of the site describes what happens during one `gdarch check`, and
 names every entity involved along the way. It's for anyone who wants to
-understand the tool or contribute to it. It describes the code as it is today.
-[Not built yet](code.md#not-built-yet) lists the parts the spec plans that
-don't exist yet.
+understand the tool or contribute to it.
+
+> [!NOTE]
+> These pages describe the code as it is today.
+> [Not built yet](code.md#not-built-yet) lists the parts the spec plans that
+> don't exist yet.
 
 The terms follow the project glossary (`GLOSSARY.md` in the repository). The
 full design is in the spec (`SPEC.md`).

@@ -36,7 +36,10 @@ This rule reads every file under `app/` except `log.gd`, and flags each line tha
 | `code` (default) | The line with its `#` and `##` comments removed. Strings stay. |
 | `identifiers` | The line with comments removed and the contents of string, `&"StringName"` and `^"NodePath"` literals blanked. The quotes stay, and so do `$Path` and `%Name`. |
 
-gdarch masks comments and strings with the parse tree, so a `#` inside a string doesn't start a comment. `.tscn` and `.tres` lines are always read raw, whatever `scan` says.
+gdarch masks comments and strings with the parse tree, so a `#` inside a string doesn't start a comment.
+
+> [!NOTE]
+> `.tscn` and `.tres` lines are always read raw, whatever `scan` says.
 
 With `identifiers`, a rule about code doesn't flag a string that holds the same text:
 
@@ -62,7 +65,8 @@ Every project rule needs at least one `match` and one `no_match` example. gdarch
 - gdarch judges an example as a small file, so it may span several lines. A `match` example passes when gdarch flags at least one of its lines, and a `no_match` example passes when gdarch flags none.
 - A failing example is a config error, and gdarch exits with code 2. The message prints the masked text, so you see what the pattern saw.
 
-A `no_match` example tests a near miss, such as `var blueprint := make()` for `\bprint\(`. It isn't a list of exceptions. Use `exclude` to leave files out.
+> [!TIP]
+> A `no_match` example tests a near miss, such as `var blueprint := make()` for `\bprint\(`. It isn't a list of exceptions. Use `exclude` to leave files out.
 
 ## Fields
 
@@ -100,4 +104,7 @@ match = ['print("hi")']
 no_match = ['var blueprint := make()']
 ```
 
-The baseline records a project rule's violations like a built-in's, keyed by the matched text. A project rule has no docs page, so `gdarch rule` doesn't list it and its violations have no `docs_url`. If a later release adds a built-in rule with the same ID, rename yours.
+The baseline records a project rule's violations like a built-in's, keyed by the matched text. A project rule has no docs page, so `gdarch rule` doesn't list it and its violations have no `docs_url`.
+
+> [!WARNING]
+> A project rule can't share its ID with a built-in rule. If a later release adds a built-in rule with your rule's ID, the config fails to load until you rename yours.

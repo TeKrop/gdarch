@@ -23,11 +23,12 @@ source.
 | title | The page or work, without the publisher |
 | URL | Where to read it |
 | quote | The sentence that states the practice |
-| strength | `verified` when the source states the practice the rule checks. The spec also plans `loose`, for sources that only point in its direction. |
+| strength | `verified` when the source states the practice the rule checks, `loose` when it only points in its direction |
+| note | What the reader should know about how the source backs the rule, such as "no number", or none |
 
-The one built-in today is `dependency-cycle`. It flags each tangle, and cites
-Robert C. Martin's Acyclic Dependencies Principle and import-linter's acyclic
-siblings contract.
+Each built-in rule belongs to one family: coupling,
+boundaries, node access or signals. [Rules](../rules/index.md) lists them by
+family, and each rule's page shows its sources.
 
 ```mermaid
 classDiagram
@@ -38,11 +39,19 @@ classDiagram
     }
     class builtIn["Built-in rule"] {
         ID
+        family
+        presets and levels
         sources
-        description
     }
-    class cycle["dependency-cycle"]
+    class family["Family"] {
+        <<enumeration>>
+        coupling
+        boundaries
+        node access
+        signals
+    }
     class source["Source"] {
+        publisher
         title
         URL
         quote
@@ -51,13 +60,13 @@ classDiagram
     class strength["Strength"] {
         <<enumeration>>
         verified
-        loose, planned
+        loose
     }
     rule <|.. builtIn : is a
-    builtIn <|-- cycle
+    builtIn --> family
     builtIn "*" --> "1..*" source : cites
     source --> strength
-    cssClass "rule,builtIn,cycle,source,strength" dRules
+    cssClass "rule,builtIn,family,source,strength" dRules
 ```
 
 Project rules are the other kind of rule. A team writes them as `[[forbid]]`
@@ -77,13 +86,16 @@ its level in each one. A rule outside the chosen preset is `off`.
 With no file, gdarch runs the `recommended` preset. The file sets the
 `preset`, gives rules a level or settings under `[rules]`, and lists
 gitignore patterns under `exclude` and GDExtension class names under
-`extension_classes`. A dump fills that list. Run it in the project folder once
-the library is built and the project is imported:
+`extension_classes`.
 
-```sh
-godot --headless --dump-extension-api
-jq -r '.classes[] | select(.api_type == "extension") | .name' extension_api.json
-```
+> [!TIP]
+> A dump fills `extension_classes`. Run it in the project folder once the
+> library is built and the project is imported:
+>
+> ```sh
+> godot --headless --dump-extension-api
+> jq -r '.classes[] | select(.api_type == "extension") | .name' extension_api.json
+> ```
 
 A `[presets.<name>]` table is a custom preset: rule entries like `[rules]`,
 and an optional `extends` that names one other preset. Each rule setting resolves on its own, and a later step wins:

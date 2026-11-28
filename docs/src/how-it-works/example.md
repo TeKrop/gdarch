@@ -57,4 +57,4 @@ extends "res://game/board.gd"
        ... 3 more dependencies between 1 more file, see --format full
    ```
 
-   The exit code is 1. The `--format full` flag in the hint doesn't exist yet.
+   The exit code is 1.
