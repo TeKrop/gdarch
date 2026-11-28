@@ -97,6 +97,16 @@ features = [
 logo = "assets/gdarch-icon.svg"
 favicon = "assets/gdarch-icon.svg"
 
+[[project.extra.social]]
+icon = "fontawesome/brands/github"
+link = "https://github.com/TeKrop/gdarch"
+name = "gdarch on GitHub"
+
+[[project.extra.social]]
+icon = "fontawesome/brands/rust"
+link = "https://crates.io/crates/gdarch"
+name = "gdarch on crates.io"
+
 [project.theme.icon]
 repo = "fontawesome/brands/github"
 
