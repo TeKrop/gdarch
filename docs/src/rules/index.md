@@ -4,7 +4,7 @@ icon: lucide/ruler
 
 # :lucide-ruler: Rules
 
-Every built-in rule by family, with what it flags, the presets it's in and its level with no config. `gdarch rule` lists the same rules in a terminal, and `gdarch rule <id>` prints a rule's page.
+Every built-in rule by family, then project rules. Each family's table gives what a rule flags, the presets it's in and its level with no config. `gdarch rule` lists the same rules in a terminal, and `gdarch rule <id>` prints a rule's page.
 
 ## [:lucide-link: Coupling](coupling/index.md)
 
@@ -57,3 +57,7 @@ How scripts connect and emit signals.
 | [`local-bus-signal`](local-bus-signal.md) | An event bus signal that only one scene and its child use | `strict` :lucide-triangle-alert:{ .level-warn } warn | :lucide-circle-minus:{ .level-off } off |
 | [`signal-bubbling`](signal-bubbling.md) | A signal re-emitted through two or more parents in a row | `recommended` :lucide-circle-x:{ .level-error } error, `strict` :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |
 | [`signal-by-name`](signal-by-name.md) | A signal connected or emitted by its name as a string | `recommended` :lucide-circle-x:{ .level-error } error, `strict` :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |
+
+## [:lucide-pencil-ruler: Project rules](../project-rules.md)
+
+Rules you write in `gdarch.toml` for your project's own conventions, when no built-in rule checks them.

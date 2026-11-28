@@ -63,6 +63,7 @@ classDiagram
 Project rules are the other kind of rule. A team writes them as `[[forbid]]`
 tables in `gdarch.toml`: a regex that no line of the files they cover may
 match. They cite no source, start at `error`, and have no docs page.
+[Project rules](../project-rules.md) explains how to write one.
 
 ## Level
 

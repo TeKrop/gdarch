@@ -42,10 +42,11 @@ pub(super) fn in_family(
         .filter(move |builtin| builtin.meta.family == family)
 }
 
-/// The rules index: one section per family, each linking its family page.
+/// The rules index: one section per family, each linking its family page,
+/// then one linking the project rules guide.
 fn rules_index(builtins: &[Registered]) -> String {
     let mut page = page_title("ruler", "Rules");
-    page.push_str("\nEvery built-in rule by family, with what it flags, the presets it's in and its level with no config. `gdarch rule` lists the same rules in a terminal, and `gdarch rule <id>` prints a rule's page.\n");
+    page.push_str("\nEvery built-in rule by family, then project rules. Each family's table gives what a rule flags, the presets it's in and its level with no config. `gdarch rule` lists the same rules in a terminal, and `gdarch rule <id>` prints a rule's page.\n");
     for family in Family::ALL {
         let _ = write!(
             page,
@@ -56,6 +57,7 @@ fn rules_index(builtins: &[Registered]) -> String {
             family_section(builtins, family, "")
         );
     }
+    page.push_str("\n## [:lucide-pencil-ruler: Project rules](../project-rules.md)\n\nRules you write in `gdarch.toml` for your project's own conventions, when no built-in rule checks them.\n");
     page
 }
 
@@ -330,6 +332,9 @@ fn config_page(schema: &Value) -> String {
                 .collect();
             let _ = write!(page, "\nBuilt-in rule IDs: {}.\n", ids.join(", "));
         }
+        if key == "forbid" {
+            page.push_str("\n[Project rules](project-rules.md) explains how to write one and lists its fields.\n");
+        }
     }
     page.push_str("\n## Types\n");
     for (name, definition) in schema["$defs"].as_object().unwrap() {
@@ -463,6 +468,12 @@ fn each_toml_block_on_a_rule_page_is_a_valid_config() {
     for builtin in builtins() {
         assert_valid_configs(&rule_page(&builtin));
     }
+}
+
+#[test]
+fn each_toml_block_on_the_project_rules_guide_is_a_valid_config() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/src/project-rules.md");
+    assert_valid_configs(&std::fs::read_to_string(path).unwrap());
 }
 
 /// The text of each `toml` block in `page`.

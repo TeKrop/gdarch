@@ -1,0 +1,103 @@
+---
+icon: lucide/pencil-ruler
+---
+
+# :lucide-pencil-ruler: Project rules
+
+The built-in rules check the architecture that most Godot projects share. Your project also has conventions of its own: every `print()` goes through a logger, only the input folder reads `Input`, no script outside the save system opens a file. A project rule checks one of these conventions. You write it as a `[[forbid]]` table in `gdarch.toml`, and gdarch runs it next to the built-ins on every `gdarch check`.
+
+A project rule is a regex. gdarch matches it against each line of the files it covers, and a line that matches is a violation.
+
+> [!TIP]
+> Project rules are for needs that the built-in rules don't cover. If yours looks like one that many Godot projects share, [open an issue](https://github.com/TeKrop/gdarch/issues/new) to ask for a built-in rule. A built-in rule reads the parse tree and the dependency graph, not single lines, and it comes with a docs page and sources.
+
+## A first rule
+
+```toml
+[[forbid]]
+id = "print-through-log"
+message = "Every print() in app/ goes through Log."
+paths = ["app/"]
+exclude = ["log.gd"]
+pattern = '\bprint(_rich)?\('
+match = ['print("hi")', 'print_rich("[b]hi[/b]")']
+no_match = ['Log.info("hi")', 'var blueprint := make()  # print(x)']
+```
+
+This rule reads every file under `app/` except `log.gd`, and flags each line that calls `print()` or `print_rich()`. The violation shows `message` and the ID `print-through-log`.
+
+## What the pattern sees
+
+`scan` sets what gdarch matches the pattern against in each line of a `.gd` file:
+
+| `scan` | What the pattern sees |
+|---|---|
+| `raw` | The line as written. |
+| `code` (default) | The line with its `#` and `##` comments removed. Strings stay. |
+| `identifiers` | The line with comments removed and the contents of string, `&"StringName"` and `^"NodePath"` literals blanked. The quotes stay, and so do `$Path` and `%Name`. |
+
+gdarch masks comments and strings with the parse tree, so a `#` inside a string doesn't start a comment. `.tscn` and `.tres` lines are always read raw, whatever `scan` says.
+
+With `identifiers`, a rule about code doesn't flag a string that holds the same text:
+
+```toml
+[[forbid]]
+id = "input-in-input-folder"
+message = "Only app/input/ reads Input. Other scripts listen to its signals."
+paths = ["app/"]
+exclude = ["app/input/"]
+scan = "identifiers"
+pattern = '\bInput\.'
+match = ['if Input.is_action_pressed("jump"):']
+no_match = ['var hint := "Press Input.jump"', 'InputMap.add_action("jump")']
+```
+
+The regex engine is [`fancy-regex`](https://docs.rs/fancy-regex), so a pattern can use lookaround, as in `Game(?!\.Rules)`. Set flags inline, as in `(?i)`. A line gives one violation, at the column of the first match.
+
+## Examples
+
+Every project rule needs at least one `match` and one `no_match` example. gdarch runs them before any rule, on every run:
+
+- Each example is GDScript source, masked with the rule's `scan` mode, so it tests the mask as well as the pattern.
+- gdarch judges an example as a small file, so it may span several lines. A `match` example passes when gdarch flags at least one of its lines, and a `no_match` example passes when gdarch flags none.
+- A failing example is a config error, and gdarch exits with code 2. The message prints the masked text, so you see what the pattern saw.
+
+A `no_match` example tests a near miss, such as `var blueprint := make()` for `\bprint\(`. It isn't a list of exceptions. Use `exclude` to leave files out.
+
+## Fields
+
+gdarch rejects unknown keys.
+
+| Field | Required | Default | Config error when |
+|---|---|---|---|
+| `id` | yes | | not kebab-case, the ID of another project rule, or a built-in ID |
+| `message` | yes | | empty or several lines. It has no placeholders. |
+| `paths` | no | every project file | empty, absolute, `res://`, `..`, or an entry that matches no project file |
+| `exclude` | no | `[]` | the same path errors as `paths`. An entry that removes nothing gives a config warning. |
+| `scan` | no | `"code"` | not `raw`, `code` or `identifiers` |
+| `pattern` | yes | | doesn't compile, or hits the backtrack limit |
+| `match` | yes | | empty, or an example gdarch doesn't flag |
+| `no_match` | yes | | empty, or an example gdarch flags |
+| `query` | reserved | | set at all. It arrives in a later release. |
+
+Paths are globs relative to the project root, and a directory stands for every file below it. `exclude` follows gitignore rules, so a bare `log.gd` matches that name in any folder. A project rule reads only project files and never flags an external file, such as one under `addons/`.
+
+## Levels and the baseline
+
+A project rule starts at `error` whatever the preset, and `[[forbid]]` has no `level` field. Its ID works in `[rules]` and in custom presets like a built-in ID:
+
+```toml
+preset = "recommended"
+
+[rules]
+print-through-log = "warn"
+
+[[forbid]]
+id = "print-through-log"
+message = "Every print() in app/ goes through Log."
+pattern = '\bprint\('
+match = ['print("hi")']
+no_match = ['var blueprint := make()']
+```
+
+The baseline records a project rule's violations like a built-in's, keyed by the matched text. A project rule has no docs page, so `gdarch rule` doesn't list it and its violations have no `docs_url`. If a later release adds a built-in rule with the same ID, rename yours.

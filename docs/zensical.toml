@@ -58,6 +58,7 @@ nav = [
             { "signal-bubbling" = "rules/signal-bubbling.md" },
             { "signal-by-name" = "rules/signal-by-name.md" },
         ] },
+        { "Project rules" = "project-rules.md" },
     ] },
     { "Internals" = [
         { "How gdarch works" = [

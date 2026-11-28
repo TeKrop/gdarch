@@ -54,6 +54,8 @@ match = ['print("hi")', 'print_rich("[b]hi[/b]")']
 no_match = ['Log.info("hi")', 'var blueprint := make()  # print(x)']
 ```
 
+[Project rules](project-rules.md) explains how to write one and lists its fields.
+
 ## `preset`
 
 The preset to start from: `recommended`, `strict` or a `[presets]` name.

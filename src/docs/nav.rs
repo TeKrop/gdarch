@@ -41,7 +41,8 @@ const NAV_TAIL: &str = concat!(
 );
 
 /// The site's `nav`, one top-level entry per tab: the home page, the
-/// user guide, the rules, with the rule pages under their family pages,
+/// user guide, the rules, with the rule pages under their family pages and
+/// the project rules guide last,
 /// the internals and the sources. A page with children comes first in its list, and
 /// `navigation.indexes` makes it the section's index page.
 fn nav(builtins: &[Registered]) -> String {
@@ -71,6 +72,7 @@ fn nav(builtins: &[Registered]) -> String {
         }
         nav.push_str("        ] },\n");
     }
+    nav.push_str("        { \"Project rules\" = \"project-rules.md\" },\n");
     nav.push_str(NAV_TAIL);
     nav
 }
