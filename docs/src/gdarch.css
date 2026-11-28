@@ -73,9 +73,22 @@ h2.domain {
     color: var(--domain);
 }
 
-/* Wide diagrams scroll instead of shrinking their text. */
-div.gd-mermaid {
-    overflow-x: auto;
+/* A wider page grid than the theme's 61rem, so wide diagrams and tables get room
+   while prose lines stay readable on a large screen. */
+.md-grid {
+    max-width: 100rem;
+}
+
+/* A diagram takes the content's width up to its drawn size, which Mermaid sets
+   as its max-width. Past that its text would grow larger than the page's. */
+div.gd-mermaid svg {
+    display: block;
+    margin: 0 auto;
+}
+
+/* A table heading such as `recommended` stays on one line. */
+.md-typeset th {
+    white-space: nowrap;
 }
 
 /* Mermaid's own styles sit under the diagram's `#mermaid-N` id, which no

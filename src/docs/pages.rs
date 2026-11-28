@@ -42,34 +42,41 @@ fn rules_index(builtins: &[Registered]) -> String {
     for family in Family::ALL {
         let _ = write!(
             page,
-            "\n## [{} {}]({}.md)\n\n{}",
+            "\n## [{} {}]({}/index.md)\n\n{}",
             family.emoji(),
             family.title(),
             family.slug(),
-            family_section(builtins, family)
+            family_section(builtins, family, "")
         );
     }
     page
 }
 
-/// A family's page: its title, then its section.
+/// A family's page, `rules/<family>/index.md`: its title, then its section.
+/// Its name makes it the index page of the family's nav section.
 fn family_page(builtins: &[Registered], family: Family) -> String {
     format!(
         "# {} {}\n\n{}",
         family.emoji(),
         family.title(),
-        family_section(builtins, family)
+        family_section(builtins, family, "../")
     )
 }
 
 /// A family's description and the table of its rules, under the heading of
-/// its page or of its section on the rules index.
-fn family_section(builtins: &[Registered], family: Family) -> String {
-    format!("{}\n\n{}", family.summary(), family_table(builtins, family))
+/// its page or of its section on the rules index. `to_rules` leads from the
+/// page to the folder of the rule pages.
+fn family_section(builtins: &[Registered], family: Family, to_rules: &str) -> String {
+    format!(
+        "{}\n\n{}",
+        family.summary(),
+        family_table(builtins, family, to_rules)
+    )
 }
 
-/// The table of `family`'s rules, with what each flags, its presets and its level with no config.
-fn family_table(builtins: &[Registered], family: Family) -> String {
+/// The table of `family`'s rules, with what each flags, its presets and its
+/// level with no config. `to_rules` leads to the folder of the rule pages.
+fn family_table(builtins: &[Registered], family: Family, to_rules: &str) -> String {
     let mut table =
         "| Rule | What it flags | Presets | Default level |\n|---|---|---|---|\n".to_string();
     for builtin in in_family(builtins, family) {
@@ -81,7 +88,7 @@ fn family_table(builtins: &[Registered], family: Family) -> String {
             .collect();
         let _ = writeln!(
             table,
-            "| [`{id}`]({id}.md) | {} | {} | {} |",
+            "| [`{id}`]({to_rules}{id}.md) | {} | {} | {} |",
             meta.summary,
             or_none(presets.join(", ")),
             marked_level(meta.level_in(Preset::Recommended)),
@@ -368,7 +375,7 @@ fn the_committed_rule_pages_match_the_rules() {
     let mut pages = vec![("index.md".to_string(), rules_index(&builtins))];
     pages.extend(Family::ALL.map(|family| {
         (
-            format!("{}.md", family.slug()),
+            format!("{}/index.md", family.slug()),
             family_page(&builtins, family),
         )
     }));
@@ -381,9 +388,7 @@ fn the_committed_rule_pages_match_the_rules() {
         assert_generated(&format!("docs/src/rules/{name}"), page);
     }
     // A page no rule renders anymore is stale.
-    let entries = std::fs::read_dir(&dir).unwrap();
-    for entry in entries {
-        let name = entry.unwrap().file_name().to_string_lossy().into_owned();
+    for name in files_under(&dir) {
         if pages.iter().any(|(page, _)| *page == name) {
             continue;
         }
@@ -393,6 +398,22 @@ fn the_committed_rule_pages_match_the_rules() {
             panic!("docs/src/rules/{name} is no rule's or family's page, run `just generate`");
         }
     }
+}
+
+/// The path of each file in `dir` and its subfolders, relative to `dir`, with `/` between folders.
+fn files_under(dir: &Path) -> Vec<String> {
+    let mut files = Vec::new();
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let entry = entry.unwrap();
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if entry.file_type().unwrap().is_dir() {
+            let nested = files_under(&entry.path());
+            files.extend(nested.into_iter().map(|file| format!("{name}/{file}")));
+        } else {
+            files.push(name);
+        }
+    }
+    files
 }
 
 #[test]

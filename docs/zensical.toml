@@ -1,6 +1,10 @@
 [project]
 site_name = "gdarch"
 site_url = "https://tekrop.github.io/gdarch/"
+# The repo link at the top right. The theme asks api.github.com for its stars,
+# forks and latest release, the one request the site makes outside itself.
+repo_url = "https://github.com/TeKrop/gdarch"
+repo_name = "TeKrop/gdarch"
 # Keep `config.html` and `rules/<id>.html`, the URLs the binary prints.
 use_directory_urls = false
 docs_dir = "src"
@@ -15,7 +19,7 @@ nav = [
         { "📏 Rules" = [
             "rules/index.md",
             { "🔗 Coupling" = [
-                "rules/coupling.md",
+                "rules/coupling/index.md",
                 { "allowed-autoloads" = "rules/allowed-autoloads.md" },
                 { "dependency-cycle" = "rules/dependency-cycle.md" },
                 { "fan-in" = "rules/fan-in.md" },
@@ -27,7 +31,7 @@ nav = [
                 { "static-var" = "rules/static-var.md" },
             ] },
             { "🧱 Boundaries" = [
-                "rules/boundaries.md",
+                "rules/boundaries/index.md",
                 { "layer-dependency" = "rules/layer-dependency.md" },
                 { "missing-resource-path" = "rules/missing-resource-path.md" },
                 { "port-only-use" = "rules/port-only-use.md" },
@@ -35,7 +39,7 @@ nav = [
                 { "protected-use" = "rules/protected-use.md" },
             ] },
             { "🌳 Node access" = [
-                "rules/node-access.md",
+                "rules/node-access/index.md",
                 { "editable-children" = "rules/editable-children.md" },
                 { "foreign-node-access" = "rules/foreign-node-access.md" },
                 { "long-node-path" = "rules/long-node-path.md" },
@@ -45,7 +49,7 @@ nav = [
                 { "upward-node-access" = "rules/upward-node-access.md" },
             ] },
             { "📡 Signals" = [
-                "rules/signals.md",
+                "rules/signals/index.md",
                 { "local-bus-signal" = "rules/local-bus-signal.md" },
                 { "signal-bubbling" = "rules/signal-bubbling.md" },
                 { "signal-by-name" = "rules/signal-by-name.md" },
@@ -66,6 +70,9 @@ nav = [
 # The system fonts, so the site loads nothing from outside.
 font = false
 features = ["navigation.indexes", "navigation.sections", "content.code.copy"]
+
+[project.theme.icon]
+repo = "fontawesome/brands/github"
 
 [[project.theme.palette]]
 scheme = "default"

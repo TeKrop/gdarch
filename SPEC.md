@@ -1110,7 +1110,7 @@ hyperfine = { version = "<pin at implementation>", locked = true }
 rust-code-analysis-cli = { version = "0.0.25", locked = true }
 ```
 
-With `cargo-binstall` in the table, cargo-run-bin downloads prebuilt binaries. This table is the only list of Rust tool versions, and CI runs `cargo bin --install` from it. The docs site's Zensical is a Python tool, so `pyproject.toml` and `uv.lock` pin it instead (15.1). Only `just`, `cargo-run-bin`, `jq` and `uv` are installed globally, and uv fetches the Python it needs. `jq` is used only by `just complexity`, and the `ubuntu-24.04` runner ships it.
+With `cargo-binstall` in the table, cargo-run-bin downloads prebuilt binaries. This table is the only list of Rust tool versions, and CI runs `cargo bin --install` from it. The docs site's Zensical is a Python tool, so `pyproject.toml` and `uv.lock` pin it instead (15.1). Only `just`, `cargo-run-bin`, `jq` and `uv` are installed globally, and uv fetches the Python that `.python-version` names, 3.15. `jq` is used only by `just complexity`, and the `ubuntu-24.04` runner ships it.
 
 rust-code-analysis-cli has no prebuilt binary for cargo-binstall, so it builds from source: 26 seconds on a 12-core machine, 3 minutes 20 seconds of CPU time, so longer on a small CI runner with a cold `.bin/` cache. Its last release is from January 2023. On syntax it can't parse, it either drops the whole file, which fails the file count in `just complexity`, or keeps the file and leaves out the functions it couldn't read, which nothing catches. If that starts happening, the fallback is to drop the recipe and keep clippy's `cognitive_complexity` and `excessive_nesting`.
 
@@ -1164,7 +1164,7 @@ No aliases, no `watch` and no `new-rule` scaffold.
 
 ### 15.1 Build
 
-[Zensical](https://zensical.org/) 0.1.4 in `docs/` (`docs/zensical.toml`, pages and assets in `docs/src/`), served at `https://tekrop.github.io/gdarch/`. `use_directory_urls = false` keeps the `config.html` and `rules/<id>.html` URLs that the binary prints. Zensical is a Python tool, pinned in `pyproject.toml` and `uv.lock` and run with `uv run`, outside the `cargo bin` table of 13.8. Search is Zensical's built-in search. `--strict` fails the build on a link to a missing page or anchor, and a test checks that each nav entry names a page, since Zensical builds a missing one as an external link. Diagrams are Mermaid: a ` ```mermaid ` fence becomes a `div.gd-mermaid`, which `docs/src/gd-mermaid.js` renders with the committed `docs/src/mermaid.min.js` (11.6.0). Zensical's own renderer draws into a closed shadow root that `gdarch.css` can't style. With `font = false` the theme uses system fonts, so the site loads nothing from outside.
+[Zensical](https://zensical.org/) 0.1.4 in `docs/` (`docs/zensical.toml`, pages and assets in `docs/src/`), served at `https://tekrop.github.io/gdarch/`. `use_directory_urls = false` keeps the `config.html` and `rules/<id>.html` URLs that the binary prints. Zensical is a Python tool, pinned in `pyproject.toml` and `uv.lock` and run with `uv run` on Python 3.15 (`.python-version`), outside the `cargo bin` table of 13.8. Search is Zensical's built-in search. `--strict` fails the build on a link to a missing page or anchor, and a test checks that each nav entry names a page, since Zensical builds a missing one as an external link. Diagrams are Mermaid: a ` ```mermaid ` fence becomes a `div.gd-mermaid`, which `docs/src/gd-mermaid.js` renders with the committed `docs/src/mermaid.min.js` (11.6.0). Zensical's own renderer draws into a closed shadow root that `gdarch.css` can't style. The site loads nothing from outside, with one exception. `font = false` keeps the theme on system fonts instead of Google Fonts. `repo_url` puts a GitHub link at the top right, and the theme's script asks `api.github.com` for the repo's stars, forks and latest release. That request is the exception. `docs/src/gdarch.css` widens the page grid to 100rem, and a diagram takes the content's width up to its drawn size.
 
 ### 15.2 Pages
 
@@ -1172,7 +1172,7 @@ No aliases, no `watch` and no `new-rule` scaffold.
 |---|---|
 | Introduction and getting started: install, first run, reading the output | hand |
 | Rules index: one table per family, each rule with what it flags, its presets and its level | generated |
-| One page per family, with its description and its table. The sidebar nests each rule page under its family page | generated |
+| One page per family, `rules/<family>/index.md`, with its description and its table. The file name makes it the index page of the family's nav section, which holds the family's rule pages | generated |
 | One page per built-in rule (23) | generated |
 | Presets: one table of the rules any preset holds, with what each flags and its level in each preset | generated |
 | Sources: every source, with the rules that cite it | generated |
@@ -1200,7 +1200,7 @@ The CLI reference shows each help screen as a plain `text` block. The pages hold
 
 - Every PR runs `just site` (a strict Zensical build, which checks page links and anchors) inside `just check`.
 - `links.yml` checks external links weekly (16.6).
-- A reusable `docs.yml` (`workflow_call` with an optional `plan` string input, plus `workflow_dispatch`) runs `just site`, `actions/upload-pages-artifact` and `actions/deploy-pages`. dist calls it through `post-announce-jobs` after the Release exists. `on: release` and `on: push: tags` won't work, because dist creates the tag and Release with `GITHUB_TOKEN`, and GitHub starts no workflow from events that token creates. A manual run redeploys a typo fix between releases.
+- A reusable `docs.yml` (`workflow_call` with an optional `plan` string input, plus `workflow_dispatch`) runs `astral-sh/setup-uv@v10`, then `just site`, `actions/upload-pages-artifact` and `actions/deploy-pages`. dist calls it through `post-announce-jobs` after the Release exists. `on: release` and `on: push: tags` won't work, because dist creates the tag and Release with `GITHUB_TOKEN`, and GitHub starts no workflow from events that token creates. A manual run redeploys a typo fix between releases.
 - `docs.yml` skips when the repo is private (`if: ${{ !github.event.repository.private }}`), because Pages on a private repo needs a paid plan.
 
 ## 16. CI, versioning and release
@@ -1218,6 +1218,7 @@ Runs on `pull_request` and on `push` to `main`. A `concurrency` group per ref ca
 
 - The Windows job exists because gdarch prints `/`-separated paths, and Windows is where path bugs show up.
 - `just` comes from `extractions/setup-just@v3`, and `cargo-run-bin` from `taiki-e/install-action`.
+- The `check` job installs uv with `astral-sh/setup-uv@v10` (`enable-cache: true`), because `just site` runs Zensical through `uv run` (15.1). uv fetches Python 3.15 itself. The Windows job builds no site and skips it.
 - `Swatinem/rust-cache@v2` caches `target/` and `~/.cargo`. An `actions/cache` step caches `.bin/`, keyed on the hash of `Cargo.toml`.
 - rustup reads `rust-toolchain.toml` itself, so there's no toolchain action.
 - Actions are pinned to major tags.
@@ -1264,8 +1265,8 @@ github-custom-job-permissions = { "docs" = { contents = "read", pages = "write",
 
 ### 16.6 Other workflows
 
-- `links.yml` runs every Monday plus `workflow_dispatch`, with `just site-links`. On failure, `gh issue create` opens an issue labelled `broken-links`, or comments on the open one. It needs `issues: write`.
-- Dependabot runs weekly for `cargo` (one grouped PR) and `github-actions`, with the commit prefix `chore(deps)`. Tools in `[package.metadata.bin]` are bumped by hand.
+- `links.yml` runs every Monday plus `workflow_dispatch`, with `just site-links`, after `astral-sh/setup-uv@v10`. On failure, `gh issue create` opens an issue labelled `broken-links`, or comments on the open one. It needs `issues: write`.
+- Dependabot runs weekly for `cargo` (one grouped PR) and `github-actions`, with the commit prefix `chore(deps)`. Tools in `[package.metadata.bin]` and Zensical in `uv.lock` are bumped by hand.
 
 ### 16.7 Setup and the v1 checklist
 

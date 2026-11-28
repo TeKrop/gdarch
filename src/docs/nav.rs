@@ -33,7 +33,7 @@ fn nav(builtins: &[Registered]) -> String {
     for family in Family::ALL {
         let _ = writeln!(
             nav,
-            "            {{ \"{} {}\" = [\n                \"rules/{}.md\",",
+            "            {{ \"{} {}\" = [\n                \"rules/{}/index.md\",",
             family.emoji(),
             family.title(),
             family.slug()
