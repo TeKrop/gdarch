@@ -336,8 +336,15 @@ fn config_page(schema: &Value) -> String {
             page.push_str("\n[Project rules](project-rules.md) explains how to write one and lists its fields.\n");
         }
     }
+    types_section(&mut page, schema["$defs"].as_object().unwrap());
+    page
+}
+
+/// The `Types` section: each type in `definitions` with its doc comment and
+/// its values when it is an enum.
+fn types_section(page: &mut String, definitions: &serde_json::Map<String, Value>) {
     page.push_str("\n## Types\n");
-    for (name, definition) in schema["$defs"].as_object().unwrap() {
+    for (name, definition) in definitions {
         let _ = write!(
             page,
             "\n### `{name}`\n\n{}\n",
@@ -351,7 +358,6 @@ fn config_page(schema: &Value) -> String {
             let _ = write!(page, "\nValues: {}.\n", values.join(", "));
         }
     }
-    page
 }
 
 /// The TOML file that sets each top-level key in `properties` to its default.
