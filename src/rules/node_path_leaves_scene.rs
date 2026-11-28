@@ -180,7 +180,7 @@ fn violation(file: &str, value: &NodePathValue) -> Violation {
         "climbs above the scene's root"
     };
     Violation {
-        rule: NodePathLeavesScene::META.id,
+        rule: NodePathLeavesScene::META.id.into(),
         path: file.to_string(),
         line: Some(*line),
         message: format!(

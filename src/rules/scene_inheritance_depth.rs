@@ -126,7 +126,7 @@ impl SceneInheritanceDepth {
     /// The violation at the root node of `scene`.
     fn violation(&self, scene: &InheritedScene) -> Violation {
         Violation {
-            rule: Self::META.id,
+            rule: Self::META.id.into(),
             path: scene.path.clone(),
             line: Some(scene.line),
             message: format!(

@@ -1,0 +1,18 @@
+---
+source: tests/config.rs
+expression: config_errors(&names)
+---
+[CONFIG]/forbid-query.toml:7:9: no-print: `query` arrives in a later release, use `pattern`
+[CONFIG]/forbid-unknown-key.toml:7:1: unknown field `level`, expected one of `id`, `message`, `paths`, `exclude`, `scan`, `pattern`, `match`, `no_match`, `query`
+[CONFIG]/forbid-builtin-id.toml:2:6: `fan-in` is a built-in rule, give the project rule another ID
+[CONFIG]/forbid-duplicate-id.toml:9:6: another project rule already has the ID `no-print`
+[CONFIG]/forbid-empty-match.toml:5:9: no-print: `match` needs at least one example
+[CONFIG]/forbid-failing-example.toml:6:49: no-print: the pattern flags a line of this `no_match` example, masked with `code`:
+var y := "print(y)"
+[CONFIG]/forbid-failing-match.toml:6:10: no-print: the pattern flags no line of this `match` example, masked with `identifiers`:
+var s := "     "
+[CONFIG]/forbid-bad-pattern.toml:4:11: no-print: `pattern` doesn't compile: Parsing error at position 6: Opening parenthesis without closing parenthesis
+[CONFIG]/forbid-rule-setting.toml:2:12: no-print: a project rule takes only a level here, set the rest in its `[[forbid]]` table
+[CONFIG]/forbid-paths-no-file.toml:2:6: no-print: `paths` entry `nowhere` matches no project file
+[CONFIG]/forbid-multi-line-message.toml:3:11: no-print: `message` must be one line of text
+[CONFIG]/forbid-parent-path.toml:5:10: no-print: `../other` leaves the project with `..`

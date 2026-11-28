@@ -209,7 +209,7 @@ fn message(subscene: &str, reach: &Reach) -> String {
 /// The violation for the subscene at `subscene` in the scene `file`.
 fn violation(file: &str, subscene: &str, reach: &Reach) -> Violation {
     Violation {
-        rule: EditableChildren::META.id,
+        rule: EditableChildren::META.id.into(),
         path: file.to_string(),
         line: reach.line,
         message: message(subscene, reach),

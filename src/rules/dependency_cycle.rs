@@ -157,7 +157,7 @@ fn violation(members: &[String], dependencies: &[Dependency]) -> Violation {
         .map(|d| (d.from.as_str(), d.to.as_str()))
         .collect();
     Violation {
-        rule: DependencyCycle::META.id,
+        rule: DependencyCycle::META.id.into(),
         // An all-external tangle keeps an external path, so the engine drops it.
         path: members
             .iter()

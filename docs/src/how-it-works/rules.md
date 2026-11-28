@@ -60,8 +60,9 @@ classDiagram
     cssClass "rule,builtIn,cycle,source,strength" dRules
 ```
 
-Project rules, which users will write in their config, are the other kind of
-rule the spec plans. They will cite no source.
+Project rules are the other kind of rule. A team writes them as `[[forbid]]`
+tables in `gdarch.toml`: a regex that no line of the files they cover may
+match. They cite no source, start at `error`, and have no docs page.
 
 ## Level
 

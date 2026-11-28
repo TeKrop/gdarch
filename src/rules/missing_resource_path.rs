@@ -93,7 +93,7 @@ impl Rule for MissingResourcePath {
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
         out.extend(project.missing_paths.iter().map(|missing| Violation {
-            rule: Self::META.id,
+            rule: Self::META.id.into(),
             path: missing.from.clone(),
             line: Some(missing.line),
             message: format!("`{}` names no file or folder", missing.path),

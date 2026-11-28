@@ -1,0 +1,42 @@
+preset = "mine"
+
+[presets.mine]
+extends = "recommended"
+identifier-game = "warn"
+
+[rules]
+raw-game = "warn"
+
+[[forbid]]
+id = "game-outside-rules"
+message = "Reach Game only through Game.Rules."
+pattern = 'Game\.(?!Rules)'
+match = ['Game.state = 1']
+no_match = ['Game.Rules.check()', '# Game.state']
+
+[[forbid]]
+id = "raw-game"
+message = "Game is named, even in a comment."
+scan = "raw"
+pattern = 'Game\.(?!Rules)'
+match = ['# Game.state']
+no_match = ['Game.Rules.check()']
+
+[[forbid]]
+id = "identifier-game"
+message = "Game is named outside a string."
+scan = "identifiers"
+# A `!` entry that keeps a file back counts as used.
+exclude = ["app/", "!app/game.gd"]
+pattern = 'Game\.(?!Rules)'
+match = ['Game.state = 1']
+no_match = ['var s := "Game.state"']
+
+[[forbid]]
+id = "print-through-log"
+message = "Every print() goes through Log."
+paths = ["app/"]
+exclude = ["log.gd", "nothing.gd"]
+pattern = '(?i)\bPRINT\('
+match = ['print("hi")']
+no_match = ['var blueprint := make()']

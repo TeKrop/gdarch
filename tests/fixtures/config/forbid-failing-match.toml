@@ -1,0 +1,7 @@
+[[forbid]]
+id = "no-print"
+message = "No print."
+scan = "identifiers"
+pattern = 'print'
+match = ['var s := "print"']
+no_match = ['log(1)']

@@ -1,5 +1,5 @@
 //! The `Rule` trait, `declare_rule!`, the registry and one file per built-in.
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
 use serde::de::DeserializeOwned;
@@ -15,6 +15,7 @@ mod editable_children;
 mod fan_in;
 mod fan_out;
 mod folder_cycle;
+mod forbid;
 mod foreign_node_access;
 mod glob;
 mod layer_dependency;
@@ -35,6 +36,7 @@ mod signal_by_name;
 mod static_var;
 mod upward_node_access;
 
+pub(crate) use forbid::Mask;
 pub(crate) use glob::Glob;
 
 pub(crate) trait Rule {
@@ -383,22 +385,29 @@ pub(crate) fn review(
 
 /// The rules that run under `config`, each at its resolved level and
 /// settings, and a warning per entry that sets settings on a rule that is off.
-pub(crate) fn registry(config: &Config) -> Result<(Vec<Enabled>, Vec<Warning>), Error> {
-    enable(&builtins(), config)
+/// Every project rule's examples run first, masked with `mask`, on or off.
+pub(crate) fn registry(config: &Config, mask: Mask) -> Result<(Vec<Enabled>, Vec<Warning>), Error> {
+    enable(&builtins(), config, mask)
 }
 
 /// The registry over `builtins`, which tests swap for stand-in rules.
-fn enable(builtins: &[Registered], config: &Config) -> Result<(Vec<Enabled>, Vec<Warning>), Error> {
+fn enable(
+    builtins: &[Registered],
+    config: &Config,
+    mask: Mask,
+) -> Result<(Vec<Enabled>, Vec<Warning>), Error> {
+    let projects = project_rules(builtins, config, mask)?;
     for entry in config.all_entries() {
         let id = entry.id.get_ref();
-        if !builtins.iter().any(|builtin| builtin.meta.id == id) {
+        let project = projects.iter().any(|(rule, _)| rule.id() == id);
+        if !is_builtin(builtins, id) && !project {
             return Err(config.error(&entry.id.span(), format!("unknown rule `{id}`")));
         }
     }
     let mut enabled = Vec::new();
     let mut warnings = Vec::new();
     for Registered { meta, build, .. } in builtins {
-        let resolved = resolve(meta, config);
+        let resolved = resolve(meta.id, preset_level(meta, config), config);
         // The last entry with settings is the likeliest culprit, else the rule's last entry.
         let culprit = resolved
             .setting_spans
@@ -417,7 +426,83 @@ fn enable(builtins: &[Registered], config: &Config) -> Result<(Vec<Enabled>, Vec
             })),
         }
     }
+    for (rule, span) in projects {
+        enabled.extend(enable_project_rule(rule, span, config)?);
+    }
     Ok((enabled, warnings))
+}
+
+/// The project rule `rule` at the level `config` resolves for it, or `None`
+/// when it's off. `span` is where its ID sits. A project rule starts at
+/// `error` whatever the preset (SPEC.md §6.5), and its `[rules]` and preset
+/// entries set only its level.
+fn enable_project_rule(
+    rule: forbid::ProjectRule,
+    span: Range<usize>,
+    config: &Config,
+) -> Result<Option<Enabled>, Error> {
+    let resolved = resolve(rule.id(), Some(Level::Error), config);
+    // shortcut: `exclude` is rejected too, though SPEC.md §8.2 gives every rule one.
+    // Let it through once per-rule exclude lands.
+    if let Some(setting) = resolved.setting_spans.last() {
+        let message = format!(
+            "{}: a project rule takes only a level here, set the rest in its `[[forbid]]` table",
+            rule.id()
+        );
+        return Err(config.error(setting, message));
+    }
+    Ok(resolved.level.map(|level| Enabled {
+        rule: Box::new(rule),
+        level,
+        span,
+    }))
+}
+
+/// The project rules of `config`, each with where its ID sits, after their
+/// examples pass. An ID must be kebab-case, unique and no built-in's.
+fn project_rules(
+    builtins: &[Registered],
+    config: &Config,
+    mask: Mask,
+) -> Result<Vec<(forbid::ProjectRule, Range<usize>)>, Error> {
+    let mut seen = BTreeSet::new();
+    let mut rules = Vec::new();
+    for table in config.forbid() {
+        let id = table.id.get_ref();
+        if let Some(message) = id_error(builtins, &seen, id) {
+            return Err(config.error(&table.id.span(), message));
+        }
+        seen.insert(id.as_str());
+        rules.push((forbid::build(config, table, mask)?, table.id.span()));
+    }
+    Ok(rules)
+}
+
+/// Why `id` can't be a project rule's ID, when it isn't kebab-case, is a
+/// built-in's or is in `seen`, the IDs of the project rules before it.
+fn id_error(builtins: &[Registered], seen: &BTreeSet<&str>, id: &str) -> Option<String> {
+    if !is_kebab_case(id) {
+        Some(format!("project rule ID `{id}` is not kebab-case"))
+    } else if is_builtin(builtins, id) {
+        Some(format!(
+            "`{id}` is a built-in rule, give the project rule another ID"
+        ))
+    } else if seen.contains(id) {
+        Some(format!("another project rule already has the ID `{id}`"))
+    } else {
+        None
+    }
+}
+
+/// Whether `id` is the ID of one of `builtins`.
+fn is_builtin(builtins: &[Registered], id: &str) -> bool {
+    builtins.iter().any(|builtin| builtin.meta.id == id)
+}
+
+/// The level the built-in preset at the root of `config`'s chain gives
+/// `meta`'s rule, or `None` when it leaves the rule out or there is no such preset.
+fn preset_level(meta: &Meta, config: &Config) -> Option<Level> {
+    config.built_in().and_then(|preset| meta.level_in(preset))
 }
 
 /// One rule's level and settings after every config entry applied.
@@ -432,18 +517,18 @@ struct Resolved {
     last_entry: Option<Range<usize>>,
 }
 
-/// Resolves each field of `meta`'s rule on its own: the built-in preset's level
-/// and the rule's defaults, then each entry of `config` in merge order. An entry's setting
+/// Resolves each field of the rule `id` on its own: the `start` level and the
+/// rule's defaults, then each entry of `config` in merge order. An entry's setting
 /// replaces the earlier value, lists included.
-fn resolve(meta: &Meta, config: &Config) -> Resolved {
+fn resolve(id: &str, start: Option<Level>, config: &Config) -> Resolved {
     let mut resolved = Resolved {
-        level: config.built_in().and_then(|preset| meta.level_in(preset)),
+        level: start,
         settings: toml::Table::new(),
         setting_spans: Vec::new(),
         last_entry: None,
     };
     let entries = config.entries().iter();
-    for entry in entries.filter(|entry| entry.id.get_ref() == meta.id) {
+    for entry in entries.filter(|entry| entry.id.get_ref() == id) {
         resolved.last_entry = Some(entry.span.clone());
         if let Some(level) = entry.level {
             resolved.level = level.to_level();
@@ -485,7 +570,7 @@ fn fan_violation(
     let mut dependencies: Vec<&Dependency> = others.values().copied().collect();
     dependencies.sort();
     Violation {
-        rule,
+        rule: rule.into(),
         path: path.to_string(),
         message,
         key: vec![(path.to_string(), rule.to_string())],
@@ -521,7 +606,7 @@ fn script_violation(
     key: &str,
 ) -> Violation {
     Violation {
-        rule,
+        rule: rule.into(),
         path: file.to_string(),
         line: Some(line),
         message,
@@ -622,7 +707,7 @@ mod tests {
     }
 
     fn fan_out(text: &str) -> Resolved {
-        resolve(&FAN_OUT, &crate::config::from_text(text).unwrap())
+        resolve(FAN_OUT.id, None, &crate::config::from_text(text).unwrap())
     }
 
     #[test]
@@ -632,7 +717,8 @@ mod tests {
             .iter()
             .flat_map(|builtin| builtin.meta.examples.iter().map(|e| (builtin.meta.id, e)));
         for (id, example) in examples {
-            let loaded = crate::config::from_text(example.config).and_then(|c| registry(&c));
+            let loaded = crate::config::from_text(example.config)
+                .and_then(|c| registry(&c, crate::script::line_views));
             assert!(
                 loaded.is_ok(),
                 "{id}: example `{}` doesn't load: {:?}",
@@ -701,7 +787,8 @@ mod tests {
     fn a_setting_on_a_rule_that_resolves_to_off_is_a_config_warning() {
         let text = "[presets.unused]\nfan-out = \"error\"\n[rules]\nfan-out = { max = 12 }\n";
         let config = crate::config::from_text(text).unwrap();
-        let (enabled, warnings) = enable(&[fan_out_registered()], &config).unwrap();
+        let (enabled, warnings) =
+            enable(&[fan_out_registered()], &config, crate::script::line_views).unwrap();
         assert!(enabled.is_empty(), "recommended leaves fan-out out");
         let [warning] = warnings.as_slice() else {
             panic!("expected one warning, got {warnings:?}")
@@ -716,14 +803,18 @@ mod tests {
     #[test]
     fn a_missing_setting_points_at_the_rule_entry() {
         let config = crate::config::from_text("[rules]\nfan-out = \"warn\"\n").unwrap();
-        let error = enable(&[fan_out_registered()], &config).err().unwrap();
+        let error = enable(&[fan_out_registered()], &config, crate::script::line_views)
+            .err()
+            .unwrap();
         assert!(error.to_string().contains("gdarch.toml:2:11"), "{error}");
     }
 
     #[test]
     fn a_preset_nobody_chose_still_names_known_rules() {
         let config = crate::config::from_text("[presets.unused]\nno-such-rule = \"warn\"\n");
-        let error = enable(&[], &config.unwrap()).err().unwrap();
+        let error = enable(&[], &config.unwrap(), crate::script::line_views)
+            .err()
+            .unwrap();
         assert!(
             error.to_string().contains("unknown rule `no-such-rule`"),
             "{error}"
@@ -808,9 +899,13 @@ mod tests {
     /// The level `config` resolves for the built-in `id`.
     fn level_of(id: &str, config: &str) -> Option<Level> {
         let builtins = builtins();
-        let builtin = builtins.iter().find(|builtin| builtin.meta.id == id);
+        let meta = &builtins
+            .iter()
+            .find(|builtin| builtin.meta.id == id)
+            .unwrap()
+            .meta;
         let config = crate::config::from_text(config).unwrap();
-        resolve(&builtin.unwrap().meta, &config).level
+        resolve(id, preset_level(meta, &config), &config).level
     }
 
     #[test]
@@ -836,10 +931,11 @@ mod tests {
         #[expect(clippy::disallowed_methods, reason = "the test lists the rule files")]
         let entries = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/src/rules")).unwrap();
         // A rule is a file `x.rs`, or a folder `x` when it has submodules.
-        // `glob.rs` holds the glob type that rule settings share.
+        // `glob.rs` holds the glob type that rule settings share, and
+        // `forbid.rs` the project rules.
         let mut files: Vec<String> = entries
             .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-            .filter(|name| name != "mod.rs" && name != "glob.rs")
+            .filter(|name| !["mod.rs", "glob.rs", "forbid.rs"].contains(&name.as_str()))
             .map(|name| name.trim_end_matches(".rs").to_string())
             .collect();
         files.sort();

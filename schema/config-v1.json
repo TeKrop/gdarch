@@ -20,6 +20,13 @@
         "type": "string"
       }
     },
+    "forbid": {
+      "description": "Project rules: a regex each line of the files they cover must not match.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Forbid"
+      }
+    },
     "preset": {
       "description": "The preset to start from: `recommended`, `strict` or a `[presets]` name.",
       "$ref": "#/$defs/PresetName",
@@ -576,6 +583,69 @@
         "$ref": "#/$defs/RuleEntry"
       }
     },
+    "Forbid": {
+      "description": "One `[[forbid]]` table: a project rule.",
+      "type": "object",
+      "properties": {
+        "exclude": {
+          "description": "Gitignore patterns for files of `paths` the rule doesn't read.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "id": {
+          "description": "The rule's kebab-case ID, which `[rules]` and custom presets name.",
+          "type": "string"
+        },
+        "match": {
+          "description": "`GDScript` sources the pattern flags, each judged as a small file.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "message": {
+          "description": "What the violation says, on one line.",
+          "type": "string"
+        },
+        "no_match": {
+          "description": "Near-miss `GDScript` sources the pattern passes.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "paths": {
+          "description": "The files the rule reads, as globs relative to the project root.\nEvery project file when left out.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "default": null,
+          "items": {
+            "type": "string"
+          }
+        },
+        "pattern": {
+          "description": "A `fancy-regex` pattern, flags inline, matched against each line.",
+          "type": "string"
+        },
+        "scan": {
+          "description": "What the pattern sees of each line.",
+          "$ref": "#/$defs/Scan"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "message",
+        "pattern",
+        "match",
+        "no_match"
+      ]
+    },
     "Layer": {
       "description": "One `[[rules.layer-dependency.layers]]` table.",
       "type": "object",
@@ -678,6 +748,26 @@
         "off",
         "warn",
         "error"
+      ]
+    },
+    "Scan": {
+      "description": "What a project rule reads of each line: `raw`, `code` or `identifiers`.",
+      "oneOf": [
+        {
+          "description": "The line as written.",
+          "type": "string",
+          "const": "raw"
+        },
+        {
+          "description": "The line without its comment.",
+          "type": "string",
+          "const": "code"
+        },
+        {
+          "description": "The line without its comment, with every string literal blanked.",
+          "type": "string",
+          "const": "identifiers"
+        }
       ]
     }
   }

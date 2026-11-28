@@ -39,6 +39,21 @@ Default: `[]`.
 extension_classes = ["Steam", "FMODStudio"]
 ```
 
+## `forbid`
+
+Project rules: a regex each line of the files they cover must not match.
+
+```toml
+[[forbid]]
+id = "print-through-log"
+message = "Every print() in app/ goes through Log."
+paths = ["app/"]
+exclude = ["log.gd"]
+pattern = '\bprint(_rich)?\('
+match = ['print("hi")', 'print_rich("[b]hi[/b]")']
+no_match = ['Log.info("hi")', 'var blueprint := make()  # print(x)']
+```
+
 ## `preset`
 
 The preset to start from: `recommended`, `strict` or a `[presets]` name.
@@ -87,6 +102,10 @@ Built-in rule IDs: [`allowed-autoloads`](rules/allowed-autoloads.md), [`dependen
 
 A custom preset: the preset it extends, and rule entries keyed by rule ID.
 
+### `Forbid`
+
+One `[[forbid]]` table: a project rule.
+
 ### `Layer`
 
 One `[[rules.layer-dependency.layers]]` table.
@@ -114,3 +133,7 @@ A level string, or a table of `level` and the rule's settings.
 A rule's level as `[rules]` or a custom preset sets it.
 
 Values: `off`, `warn`, `error`.
+
+### `Scan`
+
+What a project rule reads of each line: `raw`, `code` or `identifiers`.

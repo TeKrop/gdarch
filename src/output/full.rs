@@ -72,7 +72,7 @@ fn snippet<'a>(
         .annotation(AnnotationKind::Primary.span(line.start + at.start..line.start + at.end));
     let group = level
         .primary_title(violation.message.as_str())
-        .id(violation.rule)
+        .id(violation.rule.as_ref())
         .element(primary);
     let related = violation
         .related
@@ -140,7 +140,7 @@ mod tests {
     #[test]
     fn a_violation_with_a_line_gets_a_caret_and_its_related_lines() {
         let violation = Violation {
-            rule: "upward-node-access",
+            rule: "upward-node-access".into(),
             level: Level::Error,
             path: "hud.gd".to_string(),
             line: Some(2),
@@ -156,6 +156,7 @@ mod tests {
                 to: Some("hud.gd".to_string()),
                 note: "instances".to_string(),
             }],
+            ..Violation::default()
         };
         let file_texts = BTreeMap::from([
             (

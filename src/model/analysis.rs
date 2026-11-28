@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 
 use super::{
-    Autoload, Declaration, Editable, Mechanism, NodeAccess, NodePathValue, PrivateAccess,
-    SceneFacts, SceneNode, ScriptFacts, SignalByName, SignalUse, Warning,
+    Autoload, Declaration, Editable, LineViews, Mechanism, NodeAccess, NodePathValue,
+    PrivateAccess, SceneFacts, SceneNode, ScriptFacts, SignalByName, SignalUse, Warning,
 };
 
 /// A file under `addons/`: rules count dependencies into it but never flag it.
@@ -114,6 +114,8 @@ pub(crate) struct Script {
     pub(crate) signal_uses: Vec<SignalUse>,
     /// How many project classes deep each class is, the file's class first.
     pub(crate) depths: Vec<ClassDepth>,
+    /// The text project rules match.
+    pub(crate) lines: LineViews,
 }
 
 /// What the rules read of one scene or resource, each list in file order.
@@ -130,6 +132,8 @@ pub(crate) struct Scene {
     /// each `[editable]` path that names one through a base scene or a
     /// subscene.
     pub(crate) imported: Vec<String>,
+    /// The file's text, which project rules match raw.
+    pub(crate) text: String,
 }
 
 impl From<&SceneFacts> for Scene {
@@ -138,6 +142,8 @@ impl From<&SceneFacts> for Scene {
             nodes: facts.nodes.clone(),
             editable: facts.editable.clone(),
             node_paths: facts.node_paths.clone(),
+            // shortcut: copied like a script's line views.
+            text: facts.text.clone(),
             imported: facts
                 .nodes
                 .iter()
@@ -191,6 +197,9 @@ impl From<&ScriptFacts> for Script {
             signals_by_name: facts.signals_by_name.clone(),
             signal_uses: facts.signal_uses.clone(),
             depths: Vec::new(),
+            // shortcut: the text is copied, so it sits in memory twice until the facts drop.
+            // Move it out once `graph::build` takes the facts by value.
+            lines: facts.lines.clone(),
         }
     }
 }

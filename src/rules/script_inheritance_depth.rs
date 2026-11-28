@@ -161,7 +161,7 @@ impl ScriptInheritanceDepth {
     fn violation(&self, file: &str, class: &ClassDepth) -> Violation {
         let (owner, key) = class_owner_key(class.class.as_deref(), "depth");
         Violation {
-            rule: Self::META.id,
+            rule: Self::META.id.into(),
             path: file.to_string(),
             message: format!(
                 "{owner} is {} project classes deep, more than the max of {}",

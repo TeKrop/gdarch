@@ -5,7 +5,7 @@
 )]
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::io::{self, Write};
+use std::io;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 
@@ -15,12 +15,15 @@ use toml::Spanned;
 
 use crate::model::{Error, Level, Position, Warning};
 
-const FILE_NAME: &str = "gdarch.toml";
+mod forbid;
+mod init;
 
-pub(crate) const STARTER: &str = "\
-# The gdarch config. Every key is listed at https://tekrop.github.io/gdarch/config.html
-preset = \"recommended\"
-";
+pub(crate) use forbid::Forbid;
+#[cfg(test)]
+pub(crate) use init::STARTER;
+pub(crate) use init::init;
+
+const FILE_NAME: &str = "gdarch.toml";
 
 /// The gdarch config file.
 #[derive(Debug, Deserialize)]
@@ -51,6 +54,9 @@ struct Raw {
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "BTreeMap<String, schema::RuleEntry>"))]
     rules: RuleTable,
+    /// Project rules: a regex each line of the files they cover must not match.
+    #[serde(default)]
+    forbid: Vec<Forbid>,
 }
 
 /// Rule entries keyed by rule ID, as `[rules]` and each custom preset hold them.
@@ -175,9 +181,15 @@ pub(crate) struct Config {
     exclude_entries: Vec<Spanned<String>>,
     exclude: Gitignore,
     extension_classes: BTreeSet<String>,
+    forbid: Vec<Forbid>,
 }
 
 impl Config {
+    /// The `[[forbid]]` tables, in file order.
+    pub(crate) fn forbid(&self) -> &[Forbid] {
+        &self.forbid
+    }
+
     /// The top-level `exclude` patterns, rooted at the project root.
     pub(crate) const fn exclude(&self) -> &Gitignore {
         &self.exclude
@@ -266,6 +278,9 @@ fn parse(root: &Path, file: ConfigFile) -> Result<Config, Error> {
     entries.extend(rules);
     let exclude = exclude_matcher(&file, root, &raw.exclude)?;
     let extension_classes = extension_classes(&file, raw.extension_classes)?;
+    for forbid in &raw.forbid {
+        forbid::validate(&file, forbid)?;
+    }
     Ok(Config {
         file,
         built_in,
@@ -277,6 +292,7 @@ fn parse(root: &Path, file: ConfigFile) -> Result<Config, Error> {
         exclude_entries: raw.exclude,
         exclude,
         extension_classes,
+        forbid: raw.forbid,
     })
 }
 
@@ -460,35 +476,6 @@ fn is_identifier(name: &str) -> bool {
         .next()
         .is_some_and(|first| first == '_' || first.is_alphabetic())
         && chars.all(|c| c == '_' || c.is_alphanumeric())
-}
-
-/// Writes the starter `gdarch.toml` in `root`, never over an existing one.
-pub(crate) fn init(root: &Path) -> Result<(), Error> {
-    let path = root.join(FILE_NAME);
-    let written = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&path)
-        .and_then(|mut file| {
-            file.write_all(STARTER.as_bytes()).inspect_err(|_| {
-                // A partial file would make the next init refuse to run.
-                let _ = std::fs::remove_file(&path);
-            })
-        });
-    written.map_err(|source| init_error(path, source))
-}
-
-/// The error for a failed `init`, worded for a `gdarch.toml` that already exists.
-fn init_error(path: PathBuf, source: io::Error) -> Error {
-    let source = if source.kind() == io::ErrorKind::AlreadyExists {
-        io::Error::new(
-            source.kind(),
-            "already exists, and init never overwrites it",
-        )
-    } else {
-        source
-    };
-    Error::Io { path, source }
 }
 
 /// Types that only describe the config file to `schemars`.

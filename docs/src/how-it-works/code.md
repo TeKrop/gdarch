@@ -13,7 +13,8 @@ exceptions:
   that scenes, resources and `project.godot` share.
 - `graph` and `rules` read `src/engine.rs`, the embedded engine names.
 - `rules` reads `config` to build each rule's settings, and calls `graph`'s
-  Tarjan's algorithm for `folder-cycle`.
+  Tarjan's algorithm for `folder-cycle`. It masks the examples of project
+  rules with `script`'s line views through a function `lib.rs` passes in.
 - `docs` reads `config` and `rules` to render the rule pages and the config
   schema.
 
@@ -31,9 +32,10 @@ Tests may import any module. `strata.toml` lists these dependencies, and
 | Node paths and signals | `src/graph/node_paths/` | `SignalFlow` |
 | Engine names | `src/engine.rs`, `src/engine/*.txt` | |
 | Rules | `src/rules/` | `Rule`, `Meta`, `Source`, `Strength` |
+| Project rules | `src/rules/forbid.rs`, `src/config/forbid.rs`, `src/script/lines.rs` | `ProjectRule`, `Forbid`, `Scan`, `LineViews` |
 | Results | `src/model/violation.rs` | `Violation`, `Related`, `Level` |
 | Output | `src/output/` | `Format`, `Report` |
-| Config | `src/config.rs` | `Config`, `Preset`, `RuleEntry`, `RuleLevel` |
+| Config | `src/config/` | `Config`, `Preset`, `RuleEntry`, `RuleLevel` |
 | Errors | `src/model/error.rs` | `Error`, `PathProblem`, `Warning` |
 | Docs and `gdarch rule` | `src/docs/` | |
 
@@ -48,6 +50,5 @@ nothing on disk.
 
 The spec plans these, and these pages will describe them once they exist:
 
-- Project rules.
 - Suppressions and per-rule exclusions.
 - The baseline (#66).

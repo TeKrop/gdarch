@@ -12,10 +12,13 @@ use crate::model::{
     Target, class_path, is_resource_path,
 };
 
+mod lines;
 mod members;
 mod node_access;
 mod objects;
 mod signals;
+
+pub(crate) use lines::line_views;
 
 /// Facts about the script at project-relative `path`.
 pub(crate) fn extract(path: &str, bytes: &[u8]) -> ScriptFacts {
@@ -27,6 +30,7 @@ pub(crate) fn extract(path: &str, bytes: &[u8]) -> ScriptFacts {
             column: error.start.column,
             message: error.message,
         }),
+        lines: lines::views(&tree),
         ..ScriptFacts::default()
     };
     let file = tree.file();
