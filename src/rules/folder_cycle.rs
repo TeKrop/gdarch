@@ -212,7 +212,10 @@ pub(crate) fn tangle_files<'p>(members: &[String], files: &'p [String]) -> Vec<&
     let folder = match members.iter().find(|group| holds_another(group, members)) {
         Some(group) if group == "." => "",
         Some(group) => group.as_str(),
-        None => members[0].rsplit_once('/').map_or("", |(parent, _)| parent),
+        None => members
+            .first()
+            .and_then(|group| group.rsplit_once('/'))
+            .map_or("", |(parent, _)| parent),
     };
     let inside = files.iter().map(String::as_str);
     inside

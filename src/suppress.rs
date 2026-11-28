@@ -204,13 +204,11 @@ pub(crate) fn apply(
     let mut kept = Vec::new();
     for violation in violations {
         let enabled = by_id.get(violation.rule.as_ref()).copied();
-        let excluded = enabled.and_then(|enabled| excluding(&violation, enabled, project));
-        if let Some(entries) = excluded {
-            used_excludes.extend(
-                entries
-                    .into_iter()
-                    .map(|entry| (violation.rule.to_string(), entry)),
-            );
+        let excluded = enabled.and_then(|enabled| {
+            excluding(&violation, enabled, project).map(|entries| (enabled.rule.id(), entries))
+        });
+        if let Some((id, entries)) = excluded {
+            used_excludes.extend(entries.into_iter().map(|entry| (id, entry)));
         } else if let Some(used) = covering(&violation, &suppressions) {
             used_suppressions.insert(used);
         } else if violation.touches(focus) {
@@ -259,10 +257,8 @@ fn covering(violation: &Violation, suppressions: &[Suppression]) -> Option<(usiz
         .enumerate()
         .filter(|(_, suppression)| sits_over(suppression, violation));
     placed.find_map(|(index, suppression)| {
-        let ids = suppression.ids.iter();
-        let id = ids
-            .clone()
-            .position(|named| named.id == violation.rule.as_ref());
+        let mut ids = suppression.ids.iter();
+        let id = ids.position(|named| named.id == violation.rule.as_ref());
         id.map(|id| (index, id))
     })
 }
@@ -284,7 +280,7 @@ fn sits_over(suppression: &Suppression, violation: &Violation) -> bool {
 /// index)`, that matches a project file inside `focus`.
 fn unused_excludes(
     rules: &[Enabled],
-    used: &BTreeSet<(String, usize)>,
+    used: &BTreeSet<(&str, usize)>,
     project: &Project,
     config: &Config,
     focus: &[String],
@@ -293,7 +289,7 @@ fn unused_excludes(
     for enabled in rules {
         let id = enabled.rule.id();
         let entries = enabled.exclude.globs.iter().enumerate();
-        let unused = entries.filter(|&(index, _)| !used.contains(&(id.to_string(), index)));
+        let unused = entries.filter(|&(index, _)| !used.contains(&(id, index)));
         // With no focus, an entry that matches no file warns too.
         let shown = unused.filter(|(_, glob)| {
             focus.is_empty() || glob.files(project).any(|file| in_focus(file, focus))
