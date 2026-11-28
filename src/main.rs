@@ -18,6 +18,7 @@ const STYLES: Styles = Styles::styled()
 #[derive(Parser)]
 #[command(
     version,
+    bin_name = "gdarch",
     styles = STYLES,
     arg_required_else_help = true,
     args_conflicts_with_subcommands = true

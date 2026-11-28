@@ -29,11 +29,20 @@ jobs:
         with:
           enable-cache: true
       - uses: Swatinem/rust-cache@v2
-      - uses: actions/cache@v6
+        with:
+          cache-on-failure: true
+      - id: bin
+        uses: actions/cache/restore@v6
         with:
           path: .bin
           key: bin-${{ runner.os }}-${{ hashFiles('Cargo.toml') }}
+          restore-keys: bin-${{ runner.os }}-
       - run: cargo bin --install
+      - uses: actions/cache/save@v6
+        if: always() && steps.bin.outputs.cache-hit != 'true'
+        with:
+          path: .bin
+          key: bin-${{ runner.os }}-${{ hashFiles('Cargo.toml') }}
       - run: just check
 
   test:
@@ -45,11 +54,20 @@ jobs:
         with:
           tool: cargo-run-bin
       - uses: Swatinem/rust-cache@v2
-      - uses: actions/cache@v6
+        with:
+          cache-on-failure: true
+      - id: bin
+        uses: actions/cache/restore@v6
         with:
           path: .bin
           key: bin-${{ runner.os }}-${{ hashFiles('Cargo.toml') }}
+          restore-keys: bin-${{ runner.os }}-
       - run: just test
+      - uses: actions/cache/save@v6
+        if: always() && steps.bin.outputs.cache-hit != 'true'
+        with:
+          path: .bin
+          key: bin-${{ runner.os }}-${{ hashFiles('Cargo.toml') }}
 
   pr-title:
     if: github.event_name == 'pull_request'
