@@ -85,6 +85,9 @@ pub(crate) enum RuleOrigin {
     BuiltIn,
     /// A `[[forbid]]` project rule, which has no page.
     Project,
+    /// A stale baseline entry the reporters print as a violation. It is no
+    /// rule and has no page.
+    Baseline,
 }
 
 impl Violation {

@@ -112,8 +112,7 @@ fn stale_violation(stale: &StaleEntry) -> Violation {
         level: Level::Error,
         path: stale.entry.path.clone(),
         message: stale.message(),
-        // Like a project rule's, it has no page to read.
-        origin: RuleOrigin::Project,
+        origin: RuleOrigin::Baseline,
         ..Violation::default()
     }
 }

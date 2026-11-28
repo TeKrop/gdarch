@@ -107,7 +107,7 @@ fn a_malformed_baseline_is_a_config_error_and_stays_as_it_is() {
         ),
         (
             r#"{"tool": "gdarch", "baseline_version": 1, "entries": [], "more": 1}"#,
-            "unknown field `more`",
+            "unknown field `more`, expected one of `tool`, `baseline_version`, `entries`",
         ),
         (
             r#"{"tool": "gdarch", "baseline_version": 1, "entries": [{"rule": "r", "path": "p", "key": "k"}]}"#,
@@ -118,7 +118,8 @@ fn a_malformed_baseline_is_a_config_error_and_stays_as_it_is() {
         fs::write(dir.join(BASELINE), text).unwrap();
         let error = update_baseline(&dir, None, BaselineUpdate::Rewrite).unwrap_err();
         assert!(matches!(error, gdarch::Error::Config { .. }), "{error}");
-        assert!(error.to_string().contains(expected), "{error}");
+        // `ends_with` fails if serde_json's ` at line N column M` suffix stops being stripped.
+        assert!(error.to_string().ends_with(expected), "{error}");
         assert_eq!(baseline(&dir), text, "the file stays as it is");
         assert!(gdarch::check(&dir, None, &[]).is_err());
     }
