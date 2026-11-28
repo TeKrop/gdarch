@@ -3,7 +3,7 @@ source: tests/config.rs
 expression: config_errors(&names)
 ---
 [CONFIG]/bad-toml.toml:1:17: invalid basic string, expected `"`
-[CONFIG]/unknown-key.toml:1:1: unknown field `presett`, expected one of `preset`, `exclude`, `extension_classes`, `presets`, `rules`, `forbid`
+[CONFIG]/unknown-key.toml:1:1: unknown field `presett`, expected one of `preset`, `exclude`, `extension_classes`, `presets`, `rules`, `forbid`, `vars`
 [CONFIG]/unknown-preset.toml:1:10: unknown preset `loose`, expected one of `recommended`, `strict`
 [CONFIG]/preset-list.toml:1:10: invalid type: sequence, expected a string
 [CONFIG]/res-path.toml:1:21: `res://same` is a res:// path, write it relative to the project root

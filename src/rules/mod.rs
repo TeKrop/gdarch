@@ -36,7 +36,7 @@ mod signal_by_name;
 mod static_var;
 mod upward_node_access;
 
-pub(crate) use forbid::Mask;
+pub(crate) use forbid::{Mask, Vars, variables};
 pub(crate) use glob::Glob;
 
 pub(crate) trait Rule {
@@ -385,18 +385,24 @@ pub(crate) fn review(
 
 /// The rules that run under `config`, each at its resolved level and
 /// settings, and a warning per entry that sets settings on a rule that is off.
-/// Every project rule's examples run first, masked with `mask`, on or off.
-pub(crate) fn registry(config: &Config, mask: Mask) -> Result<(Vec<Enabled>, Vec<Warning>), Error> {
-    enable(&builtins(), config, mask)
+/// Every project rule's examples run first, masked with `mask`, on or off,
+/// with `vars` in its pattern.
+pub(crate) fn registry(
+    config: &Config,
+    vars: &Vars,
+    mask: Mask,
+) -> Result<(Vec<Enabled>, Vec<Warning>), Error> {
+    enable(&builtins(), config, vars, mask)
 }
 
 /// The registry over `builtins`, which tests swap for stand-in rules.
 fn enable(
     builtins: &[Registered],
     config: &Config,
+    vars: &Vars,
     mask: Mask,
 ) -> Result<(Vec<Enabled>, Vec<Warning>), Error> {
-    let projects = project_rules(builtins, config, mask)?;
+    let projects = project_rules(builtins, config, vars, mask)?;
     for entry in config.all_entries() {
         let id = entry.id.get_ref();
         let project = projects.iter().any(|(rule, _)| rule.id() == id);
@@ -463,6 +469,7 @@ fn enable_project_rule(
 fn project_rules(
     builtins: &[Registered],
     config: &Config,
+    vars: &Vars,
     mask: Mask,
 ) -> Result<Vec<(forbid::ProjectRule, Range<usize>)>, Error> {
     let mut seen = BTreeSet::new();
@@ -473,7 +480,7 @@ fn project_rules(
             return Err(config.error(&table.id.span(), message));
         }
         seen.insert(id.as_str());
-        rules.push((forbid::build(config, table, mask)?, table.id.span()));
+        rules.push((forbid::build(config, table, vars, mask)?, table.id.span()));
     }
     Ok(rules)
 }
@@ -718,7 +725,7 @@ mod tests {
             .flat_map(|builtin| builtin.meta.examples.iter().map(|e| (builtin.meta.id, e)));
         for (id, example) in examples {
             let loaded = crate::config::from_text(example.config)
-                .and_then(|c| registry(&c, crate::script::line_views));
+                .and_then(|c| registry(&c, &Vars::new(), crate::script::line_views));
             assert!(
                 loaded.is_ok(),
                 "{id}: example `{}` doesn't load: {:?}",
@@ -787,8 +794,13 @@ mod tests {
     fn a_setting_on_a_rule_that_resolves_to_off_is_a_config_warning() {
         let text = "[presets.unused]\nfan-out = \"error\"\n[rules]\nfan-out = { max = 12 }\n";
         let config = crate::config::from_text(text).unwrap();
-        let (enabled, warnings) =
-            enable(&[fan_out_registered()], &config, crate::script::line_views).unwrap();
+        let (enabled, warnings) = enable(
+            &[fan_out_registered()],
+            &config,
+            &Vars::new(),
+            crate::script::line_views,
+        )
+        .unwrap();
         assert!(enabled.is_empty(), "recommended leaves fan-out out");
         let [warning] = warnings.as_slice() else {
             panic!("expected one warning, got {warnings:?}")
@@ -803,18 +815,28 @@ mod tests {
     #[test]
     fn a_missing_setting_points_at_the_rule_entry() {
         let config = crate::config::from_text("[rules]\nfan-out = \"warn\"\n").unwrap();
-        let error = enable(&[fan_out_registered()], &config, crate::script::line_views)
-            .err()
-            .unwrap();
+        let error = enable(
+            &[fan_out_registered()],
+            &config,
+            &Vars::new(),
+            crate::script::line_views,
+        )
+        .err()
+        .unwrap();
         assert!(error.to_string().contains("gdarch.toml:2:11"), "{error}");
     }
 
     #[test]
     fn a_preset_nobody_chose_still_names_known_rules() {
         let config = crate::config::from_text("[presets.unused]\nno-such-rule = \"warn\"\n");
-        let error = enable(&[], &config.unwrap(), crate::script::line_views)
-            .err()
-            .unwrap();
+        let error = enable(
+            &[],
+            &config.unwrap(),
+            &Vars::new(),
+            crate::script::line_views,
+        )
+        .err()
+        .unwrap();
         assert!(
             error.to_string().contains("unknown rule `no-such-rule`"),
             "{error}"

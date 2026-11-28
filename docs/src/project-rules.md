@@ -88,6 +88,27 @@ gdarch runs the examples before any rule, on every run:
 > [!TIP]
 > A `no_match` example tests the pattern. It doesn't stop gdarch from flagging that line in your project. Use `exclude` to leave files out, or an inline suppression for one line.
 
+## Variables
+
+A pattern can name a list that the project already holds, such as every spell ID, so nobody keeps a copy of it in the rule. A `[vars.<name>]` table builds the list, and `<<name>>` in a pattern stands for it:
+
+```toml
+[vars.spell_ids]
+glob = "app/magik/spells/*.tres"
+regex = '^id = &"(\w+)"'
+
+[[forbid]]
+id = "no-spell-id-compare"
+message = "Ask the spell, don't compare its ID."
+paths = ["app/"]
+scan = "raw"
+pattern = '&"<<spell_ids>>"'
+```
+
+gdarch runs `regex` on each raw line of the project files that `glob` matches, and keeps the first group of each match. `<<spell_ids>>` becomes those captures, escaped, sorted and joined as `(?:fire|ice)`. A new spell file adds its ID to the rule on the next run.
+
+A variable that captures nothing is a config error, whether a pattern names it or not, and so is a pattern that names an unknown variable. `glob` follows the path rules of `paths`.
+
 ## Fields
 
 gdarch rejects unknown keys.
@@ -99,7 +120,7 @@ gdarch rejects unknown keys.
 | `paths` | no | every project file | empty, absolute, `res://`, `..`, or an entry that matches no project file |
 | `exclude` | no | `[]` | the same path errors as `paths`. An entry that removes nothing gives a config warning. |
 | `scan` | no | `"code"` | not `raw`, `code` or `identifiers` |
-| `pattern` | yes | | doesn't compile, or hits the backtrack limit |
+| `pattern` | yes | | doesn't compile, names an unknown variable, or hits the backtrack limit on an example or a line. The error names the file and line. |
 | `match` | no | `[]` | an example gdarch doesn't flag |
 | `no_match` | no | `[]` | an example gdarch flags |
 | `query` | reserved | | set at all. It arrives in a later release. |

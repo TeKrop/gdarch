@@ -462,7 +462,7 @@ A project rule is a `[[forbid]]` table in `gdarch.toml`. It is a regex matched a
 
 ### 6.3 Variables
 
-`[vars.<name>]` has `glob` and `regex`. `<<name>>` in a pattern becomes the alternation of every capture across the matching files, each escaped and sorted. A variable that captures nothing is a config error.
+`[vars.<name>]` has `glob` and `regex`. The regex runs on each raw line of the project files the glob matches, and each match's first group is one capture. `<<name>>` in a pattern becomes the alternation of every capture across those files, each escaped and sorted, as a non-capturing group: `(?:fire|ice\.shard)`. A variable that captures nothing is a config error, used or not. So is a variable regex that hits the backtrack limit, naming the variable, file and line.
 
 ### 6.4 Fields
 

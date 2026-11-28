@@ -1,0 +1,10 @@
+---
+source: tests/config.rs
+expression: report(&outcome)
+---
+app/game.gd:2:2: error[print-through-log] Every print() in app/ goes through Log.
+app/game.gd:4:17: error[no-spell-id-compare] Ask the spell, don't compare its ID.
+app/game.gd:6:17: error[no-spell-id-compare] Ask the spell, don't compare its ID.
+
+Checked 6 files (3 gd, 3 tres) in [TIME], 4 unresolved
+Found 3 errors

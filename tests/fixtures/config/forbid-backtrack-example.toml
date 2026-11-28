@@ -1,0 +1,5 @@
+[[forbid]]
+id = "slow"
+message = "Slow."
+pattern = '(a*)*\1b'
+match = ['aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa']
