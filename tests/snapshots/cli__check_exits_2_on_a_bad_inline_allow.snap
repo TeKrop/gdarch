@@ -1,0 +1,14 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/suppress-error
+---
+success: false
+exit_code: 2
+----- stdout -----
+
+----- stderr -----
+error: bad.gd:3:36: unknown rule `no-such-rule` in `gdarch:allow`

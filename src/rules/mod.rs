@@ -358,11 +358,16 @@ pub(crate) struct Enabled {
     pub(crate) level: Level,
     /// Where the rule's settings sit in the config, for what `review` finds.
     span: Range<usize>,
-    /// The rule's `exclude` globs (SPEC.md §8.2).
-    pub(crate) exclude: Vec<Glob>,
-    /// Where the entry that set `exclude` sits, for the warning on an entry
-    /// that excludes nothing.
-    pub(crate) exclude_span: Range<usize>,
+    pub(crate) exclude: Exclude,
+}
+
+/// A rule's `exclude` (SPEC.md §8.2).
+#[derive(Debug, Default)]
+pub(crate) struct Exclude {
+    pub(crate) globs: Vec<Glob>,
+    /// Where the entry that set the list sits, for the warning on a glob that
+    /// excludes nothing. Empty when no entry did, so there is no glob.
+    pub(crate) span: Range<usize>,
 }
 
 /// The config warnings every rule's `review` gives on `project`, each at its
@@ -435,7 +440,6 @@ fn enable(
                 level,
                 span,
                 exclude,
-                exclude_span: resolved.exclude_span.unwrap_or_default(),
             }),
             None => warnings.extend(off_warnings(meta.id, &resolved.setting_spans, config)),
         }
@@ -481,7 +485,6 @@ fn enable_project_rule(
         level,
         span,
         exclude,
-        exclude_span: resolved.exclude_span.unwrap_or_default(),
     };
     Ok((Some(enabled), Vec::new()))
 }
@@ -497,14 +500,15 @@ fn off_warnings(id: &str, spans: &[Range<usize>], config: &Config) -> Vec<Warnin
 
 /// Takes the `exclude` list out of `resolved`'s settings, every rule's own
 /// setting (SPEC.md §8.2), so the rule's struct never sees it.
-fn take_exclude(id: &str, resolved: &mut Resolved, config: &Config) -> Result<Vec<Glob>, Error> {
+fn take_exclude(id: &str, resolved: &mut Resolved, config: &Config) -> Result<Exclude, Error> {
     let Some(exclude) = resolved.settings.remove("exclude") else {
-        return Ok(Vec::new());
+        return Ok(Exclude::default());
     };
     let span = resolved.exclude_span.clone().unwrap_or_default();
-    exclude.try_into().map_err(|error: toml::de::Error| {
+    let globs = exclude.try_into().map_err(|error: toml::de::Error| {
         config.error(&span, format!("{id}: exclude: {}", error.message()))
-    })
+    })?;
+    Ok(Exclude { globs, span })
 }
 
 /// The project rules of `config`, each with where its ID sits, after their
@@ -544,9 +548,16 @@ fn id_error(builtins: &[Registered], seen: &BTreeSet<&str>, id: &str) -> Option<
     }
 }
 
-/// Whether `id` names a built-in or a project rule of `config`, on or off.
-pub(crate) fn is_known(config: &Config, id: &str) -> bool {
-    is_builtin(&builtins(), id) || config.forbid().iter().any(|table| table.id.get_ref() == id)
+/// The IDs of every built-in and every project rule of `config`, on or off.
+pub(crate) fn known_ids(config: &Config) -> BTreeSet<String> {
+    let builtins = builtins()
+        .into_iter()
+        .map(|builtin| builtin.meta.id.to_string());
+    let projects = config
+        .forbid()
+        .iter()
+        .map(|table| table.id.get_ref().clone());
+    builtins.chain(projects).collect()
 }
 
 /// Whether `id` is the ID of one of `builtins`.
@@ -842,6 +853,27 @@ mod tests {
         }
 
         fn check(&self, _: &Project, _: &mut Vec<Violation>) {}
+    }
+
+    #[test]
+    fn exclude_is_every_rules_setting_and_never_reaches_its_struct() {
+        let text = "[rules]\nfan-out = { level = \"error\", max = 3, exclude = [\"a\", \"b\"] }\n";
+        let config = crate::config::from_text(text).unwrap();
+        let (enabled, warnings) = enable(
+            &[fan_out_registered()],
+            &config,
+            &Vars::new(),
+            crate::script::line_views,
+        )
+        .unwrap();
+        assert_eq!(warnings, []);
+        let globs: Vec<&str> = enabled[0]
+            .exclude
+            .globs
+            .iter()
+            .map(|glob| glob.text.as_str())
+            .collect();
+        assert_eq!(globs, ["a", "b"]);
     }
 
     #[test]

@@ -136,6 +136,11 @@ fn check_exits_2_on_a_config_error() {
 }
 
 #[test]
+fn check_exits_2_on_a_bad_inline_allow() {
+    assert_check_snapshot!(gdarch().args(["check", "tests/fixtures/suppress-error"]));
+}
+
+#[test]
 fn check_prints_config_warnings_on_stderr() {
     assert_check_snapshot!(gdarch().args([
         "check",

@@ -140,7 +140,7 @@ pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Ou
     warnings.extend(config.unused_excludes(&used_excludes));
     let found = violations(&rules, &project);
     // shortcut: stale baseline entries must follow the focus too (§11) once the baseline lands.
-    let (violations, unused) = suppress::suppress(found, &rules, &project, &config, &focus_paths)?;
+    let (violations, unused) = suppress::apply(found, &rules, &project, &config, &focus_paths)?;
     warnings.extend(unused);
     warnings.extend(not_project_files(&project, focus, &focus_paths));
     warnings.append(&mut project.warnings);

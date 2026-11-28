@@ -203,19 +203,13 @@ fn folder_group(file: &str, folder_len: usize) -> &str {
 }
 
 /// The files of `files` in the folder groups `members` of one `folder-cycle`
-/// tangle. A group's name alone is ambiguous, since `app/magik` names the files
-/// directly in `app/magik` when the tangle sits in `app/magik`, and every file
-/// below it when the tangle sits in `app`. All members share one folder, so
-/// the member that holds another is that folder's own group.
+/// tangle, which has two or more. A group's name alone is ambiguous, since
+/// `app/magik` names the files directly in `app/magik` when the tangle sits
+/// in `app/magik`, and every file below it when the tangle sits in `app`.
+/// All members share one folder, so the member that holds another is that
+/// folder's own group.
 pub(crate) fn tangle_files<'p>(members: &[String], files: &'p [String]) -> Vec<&'p str> {
-    let holds_another = |group: &String| {
-        let others = members.iter();
-        group == "."
-            || others
-                .clone()
-                .any(|other| other.starts_with(&format!("{group}/")))
-    };
-    let folder = match members.iter().find(|group| holds_another(group)) {
+    let folder = match members.iter().find(|group| holds_another(group, members)) {
         Some(group) if group == "." => "",
         Some(group) => group.as_str(),
         None => members[0].rsplit_once('/').map_or("", |(parent, _)| parent),
@@ -228,6 +222,13 @@ pub(crate) fn tangle_files<'p>(members: &[String], files: &'p [String]) -> Vec<&
             members.iter().any(|member| member == group)
         })
         .collect()
+}
+
+/// Whether the folder group `group` holds another of `members`, so it is the
+/// files directly in their shared folder. The root's own files, `.`, always are.
+fn holds_another(group: &str, members: &[String]) -> bool {
+    let prefix = format!("{group}/");
+    group == "." || members.iter().any(|other| other.starts_with(&prefix))
 }
 
 /// The violation for the tangle `members`, keyed by the file pairs between them.

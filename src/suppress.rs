@@ -1,5 +1,6 @@
-//! Inline allows and per-rule `exclude` (SPEC.md §8): which violations they
-//! hide, and the warnings on the ones that hide nothing.
+//! Suppressions, the inline `# gdarch:allow` comments, and exclusions, each
+//! rule's `exclude` (SPEC.md §8): which violations they hide, and the
+//! warnings on the ones that hide nothing.
 use std::collections::{BTreeMap, BTreeSet};
 use std::iter;
 use std::path::PathBuf;
@@ -8,7 +9,7 @@ use crate::config::Config;
 use crate::model::{
     Error, LineViews, MemberKind, Position, Project, Violation, Warning, is_external, is_inside,
 };
-use crate::rules::{Enabled, is_known, tangle_files};
+use crate::rules::{Enabled, known_ids, tangle_files};
 
 /// The rules whose violations sit on a whole file, which only a header allow
 /// covers (SPEC.md §8.1).
@@ -22,41 +23,49 @@ const FILE_LEVEL: [&str; 4] = [
 /// What an allow comment must look like, for the malformed-allow error.
 const SYNTAX: &str = "expected `# gdarch:allow <id>[, <id>...] -- <reason>`";
 
-/// One `# gdarch:allow` comment of a script.
+/// One suppression: a `# gdarch:allow` comment of a script.
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) struct Allow {
+pub(crate) struct Suppression {
     path: String,
     /// The 1-based line of the comment.
     line: usize,
-    /// Each rule ID with its 1-based column.
-    ids: Vec<(String, usize)>,
-    /// The code line the allow covers, if the file has one after it.
-    covers: Option<usize>,
+    ids: Vec<AllowedId>,
+    /// The 1-based code line the suppression covers, if the file has one after it.
+    covered_line: Option<usize>,
     /// Whether the comment sits in the file's header, before any code line,
     /// so it covers the file-level violations too.
     header: bool,
 }
 
-/// The inline allows of every project script. An addon's allows can only be
-/// unused, since the engine drops its violations first, and the user can't
-/// fix its code, so gdarch never reads them.
-fn project_allows(project: &Project, config: &Config) -> Result<Vec<Allow>, Error> {
-    let scripts = project.scripts.iter();
-    let scripts = scripts.filter(|(path, _)| !is_external(path));
-    let allows =
-        scripts.map(|(path, script)| allows(path, &script.lines, |id| is_known(config, id)));
-    let allows: Vec<Vec<Allow>> = allows.collect::<Result<_, _>>()?;
-    Ok(allows.into_iter().flatten().collect())
+/// One rule ID a suppression names.
+#[derive(Debug, PartialEq, Eq)]
+struct AllowedId {
+    id: String,
+    /// 1-based.
+    column: usize,
 }
 
-/// The allows of the script at `path`, read from `lines`. A comment that
-/// starts with `gdarch:allow` and doesn't parse, or that names an ID
+/// The suppressions of every project script. An addon's can only be unused,
+/// since the engine drops its violations first, and the user can't fix its
+/// code, so gdarch never reads them.
+fn project_suppressions(project: &Project, config: &Config) -> Result<Vec<Suppression>, Error> {
+    let known = known_ids(config);
+    let scripts = project.scripts.iter();
+    let scripts = scripts.filter(|(path, _)| !is_external(path));
+    let found =
+        scripts.map(|(path, script)| suppressions(path, &script.lines, |id| known.contains(id)));
+    let found: Vec<Vec<Suppression>> = found.collect::<Result<_, _>>()?;
+    Ok(found.into_iter().flatten().collect())
+}
+
+/// The suppressions of the script at `path`, read from `lines`. A comment
+/// that starts with `gdarch:allow` and doesn't parse, or that names an ID
 /// `is_known` rejects, is a config error at the script.
-pub(crate) fn allows(
+fn suppressions(
     path: &str,
     lines: &LineViews,
     is_known: impl Fn(&str) -> bool,
-) -> Result<Vec<Allow>, Error> {
+) -> Result<Vec<Suppression>, Error> {
     // A comment runs to the end of its line, so the code view of a line is a
     // prefix of the raw line, and what follows it is the comment.
     let code: Vec<bool> = lines
@@ -70,37 +79,37 @@ pub(crate) fn allows(
         .unwrap_or(usize::MAX);
     // A last line that holds only a comment has no code line at all.
     let code_lines = lines.code.lines().chain(iter::repeat(""));
-    let mut allows = Vec::new();
+    let mut found = Vec::new();
     for (index, (raw_line, code_line)) in lines.raw.lines().zip(code_lines).enumerate() {
         let comment = raw_line
             .get(code_line.len()..)
             .unwrap_or_default()
             .trim_start();
-        let Some(ids) = ids(path, index + 1, raw_line, comment, &is_known)? else {
+        let Some(ids) = parse_ids(path, index + 1, raw_line, comment, &is_known)? else {
             continue;
         };
-        allows.push(Allow {
+        found.push(Suppression {
             path: path.to_string(),
             line: index + 1,
             ids,
-            covers: covered_line(&code, index),
+            covered_line: covered_line(&code, index),
             header: index < first_code,
         });
     }
-    Ok(allows)
+    Ok(found)
 }
 
-/// The rule IDs of the allow `comment` ends `raw_line` with, the 1-based
+/// The rule IDs of the suppression `comment` ends `raw_line` with, the 1-based
 /// `line` of the script at `path`, each with its 1-based column. `None` when
 /// the comment is no allow, and a config error when it is a malformed one or
 /// names an ID `is_known` rejects.
-fn ids(
+fn parse_ids(
     path: &str,
     line: usize,
     raw_line: &str,
     comment: &str,
     is_known: &impl Fn(&str) -> bool,
-) -> Result<Option<Vec<(String, usize)>>, Error> {
+) -> Result<Option<Vec<AllowedId>>, Error> {
     let Some(parsed) = parse(comment) else {
         return Ok(None);
     };
@@ -124,13 +133,14 @@ fn ids(
             format!("unknown rule `{id}` in `gdarch:allow`"),
         ));
     }
-    let ids = ids
-        .iter()
-        .map(|&(id, offset)| (id.to_string(), column(offset)));
+    let ids = ids.iter().map(|&(id, offset)| AllowedId {
+        id: id.to_string(),
+        column: column(offset),
+    });
     Ok(Some(ids.collect()))
 }
 
-/// The 1-based code line an allow on the 0-based line `index` covers: that
+/// The 1-based code line a suppression on the 0-based line `index` covers: that
 /// line when it holds code, else the next line that does. `code` says which
 /// lines hold code.
 fn covered_line(code: &[bool], index: usize) -> Option<usize> {
@@ -172,25 +182,25 @@ fn parse(comment: &str) -> Option<Result<Vec<(&str, usize)>, String>> {
 }
 
 /// The violations inside `focus` that no rule's `exclude` and no allow of a
-/// project script hides, applied in that order (SPEC.md §8.4), and a warning
+/// project script's suppression hides, applied in that order (SPEC.md §8.4), and a warning
 /// per `exclude` entry or allow ID that hides nothing. The warnings follow
 /// `focus` too (SPEC.md §11), and a rule that is off, so not in `rules`, gets
 /// none.
 ///
 /// # Errors
 ///
-/// A config error at a malformed allow or one that names an unknown rule.
-pub(crate) fn suppress(
+/// A config error at a malformed suppression or one that names an unknown rule.
+pub(crate) fn apply(
     violations: Vec<Violation>,
     rules: &[Enabled],
     project: &Project,
     config: &Config,
     focus: &[String],
 ) -> Result<(Vec<Violation>, Vec<Warning>), Error> {
-    let allows = project_allows(project, config)?;
+    let suppressions = project_suppressions(project, config)?;
     let by_id: BTreeMap<&str, &Enabled> = rules.iter().map(|rule| (rule.rule.id(), rule)).collect();
     let mut used_excludes = BTreeSet::new();
-    let mut used_allows = BTreeSet::new();
+    let mut used_suppressions = BTreeSet::new();
     let mut kept = Vec::new();
     for violation in violations {
         let enabled = by_id.get(violation.rule.as_ref()).copied();
@@ -201,14 +211,19 @@ pub(crate) fn suppress(
                     .into_iter()
                     .map(|entry| (violation.rule.to_string(), entry)),
             );
-        } else if let Some(used) = covering(&violation, &allows) {
-            used_allows.insert(used);
+        } else if let Some(used) = covering(&violation, &suppressions) {
+            used_suppressions.insert(used);
         } else if violation.touches(focus) {
             kept.push(violation);
         }
     }
     let mut warnings = unused_excludes(rules, &used_excludes, project, config, focus);
-    warnings.extend(unused_allows(&allows, &by_id, &used_allows, focus));
+    warnings.extend(unused_suppressions(
+        &suppressions,
+        &by_id,
+        &used_suppressions,
+        focus,
+    ));
     Ok((kept, warnings))
 }
 
@@ -227,7 +242,7 @@ fn excluding(
     };
     let mut used = BTreeSet::new();
     for path in named {
-        let entries = enabled.exclude.iter().enumerate();
+        let entries = enabled.exclude.globs.iter().enumerate();
         let mut matching = entries.filter(|(_, glob)| glob.matches(path)).peekable();
         matching.peek()?;
         used.extend(matching.map(|(index, _)| index));
@@ -235,33 +250,33 @@ fn excluding(
     (!used.is_empty()).then_some(used)
 }
 
-/// The allow and ID index that covers `violation`, if one does: a header
-/// allow for a file-level rule, else an allow on the violation's line. A
-/// tangle has no line, so no allow covers it.
-fn covering(violation: &Violation, allows: &[Allow]) -> Option<(usize, usize)> {
-    let mut placed = allows
+/// The suppression and ID index that covers `violation`, if one does: one in
+/// the header for a file-level rule, else one over the violation's line. A
+/// tangle has no line, so no suppression covers it.
+fn covering(violation: &Violation, suppressions: &[Suppression]) -> Option<(usize, usize)> {
+    let mut placed = suppressions
         .iter()
         .enumerate()
-        .filter(|(_, allow)| covers(allow, violation));
-    placed.find_map(|(index, allow)| {
-        let id = allow
-            .ids
-            .iter()
-            .position(|(id, _)| id == violation.rule.as_ref());
+        .filter(|(_, suppression)| sits_over(suppression, violation));
+    placed.find_map(|(index, suppression)| {
+        let ids = suppression.ids.iter();
+        let id = ids
+            .clone()
+            .position(|named| named.id == violation.rule.as_ref());
         id.map(|id| (index, id))
     })
 }
 
-/// Whether `allow` sits where it covers `violation`, whatever IDs it names.
-fn covers(allow: &Allow, violation: &Violation) -> bool {
-    if allow.path != violation.path {
+/// Whether `suppression` sits where it covers `violation`, whatever IDs it names.
+fn sits_over(suppression: &Suppression, violation: &Violation) -> bool {
+    if suppression.path != violation.path {
         return false;
     }
     if FILE_LEVEL.contains(&violation.rule.as_ref()) {
-        allow.header
+        suppression.header
     } else {
         // A tangle has no line, so this never covers one.
-        violation.line.is_some() && allow.covers == violation.line
+        violation.line.is_some() && suppression.covered_line == violation.line
     }
 }
 
@@ -277,41 +292,43 @@ fn unused_excludes(
     let mut warnings = Vec::new();
     for enabled in rules {
         let id = enabled.rule.id();
-        let entries = enabled.exclude.iter().enumerate();
+        let entries = enabled.exclude.globs.iter().enumerate();
         let unused = entries.filter(|&(index, _)| !used.contains(&(id.to_string(), index)));
+        // With no focus, an entry that matches no file warns too.
         let shown = unused.filter(|(_, glob)| {
             focus.is_empty() || glob.files(project).any(|file| in_focus(file, focus))
         });
         warnings.extend(shown.map(|(_, glob)| {
             let message = format!("{id}: exclude entry `{}` excludes no violation", glob.text);
-            config.warning(&enabled.exclude_span, message)
+            config.warning(&enabled.exclude.span, message)
         }));
     }
     warnings
 }
 
-/// A warning per ID of `allows` not in `used`, as `(allow index, ID index)`,
-/// in a script inside `focus`, skipping rules not in `by_id`, which are off.
-fn unused_allows(
-    allows: &[Allow],
+/// A warning per ID of `suppressions` not in `used`, as `(suppression index,
+/// ID index)`, in a script inside `focus`, skipping rules not in `by_id`,
+/// which are off.
+fn unused_suppressions(
+    suppressions: &[Suppression],
     by_id: &BTreeMap<&str, &Enabled>,
     used: &BTreeSet<(usize, usize)>,
     focus: &[String],
 ) -> Vec<Warning> {
-    let shown = allows.iter().enumerate();
-    let shown = shown.filter(|(_, allow)| in_focus(&allow.path, focus));
-    let ids = shown.flat_map(|(index, allow)| {
-        let ids = allow.ids.iter().enumerate();
-        ids.map(move |(id_index, (id, column))| (allow, (index, id_index), id, *column))
+    let shown = suppressions.iter().enumerate();
+    let shown = shown.filter(|(_, suppression)| in_focus(&suppression.path, focus));
+    let ids = shown.flat_map(|(index, suppression)| {
+        let ids = suppression.ids.iter().enumerate();
+        ids.map(move |(id_index, named)| (suppression, (index, id_index), named))
     });
-    ids.filter(|&(_, at, id, _)| by_id.contains_key(id.as_str()) && !used.contains(&at))
-        .map(|(allow, _, id, column)| Warning {
-            path: PathBuf::from(&allow.path),
+    ids.filter(|&(_, at, named)| by_id.contains_key(named.id.as_str()) && !used.contains(&at))
+        .map(|(suppression, _, named)| Warning {
+            path: PathBuf::from(&suppression.path),
             position: Some(Position {
-                line: allow.line,
-                column,
+                line: suppression.line,
+                column: named.column,
             }),
-            message: format!("`gdarch:allow {id}` covers no violation"),
+            message: format!("`gdarch:allow {}` covers no violation", named.id),
         })
         .collect()
 }
@@ -326,10 +343,10 @@ fn in_focus(path: &str, focus: &[String]) -> bool {
 mod tests {
     use super::*;
 
-    /// The allows of `source`, where every rule ID but `unknown-rule` is known.
-    fn allows_in(source: &str) -> Result<Vec<Allow>, Error> {
+    /// The suppressions of `source`, where every rule ID but `unknown-rule` is known.
+    fn allows_in(source: &str) -> Result<Vec<Suppression>, Error> {
         let lines = crate::script::line_views(source);
-        allows("a.gd", &lines, |id| id != "unknown-rule")
+        suppressions("a.gd", &lines, |id| id != "unknown-rule")
     }
 
     /// Each allow of `source` as `(line, covered line, header)`.
@@ -337,7 +354,7 @@ mod tests {
         let allows = allows_in(source).unwrap();
         allows
             .iter()
-            .map(|a| (a.line, a.covers, a.header))
+            .map(|a| (a.line, a.covered_line, a.header))
             .collect()
     }
 
@@ -373,15 +390,17 @@ func f():
         let source =
             "var a = 1  # gdarch:allow a, b -- two\r\nvar é = 2 #gdarch:allow c -- tight\r\n";
         let allows = allows_in(source).unwrap();
-        let ids: Vec<&[(String, usize)]> = allows.iter().map(|a| a.ids.as_slice()).collect();
-        assert_eq!(
-            ids,
-            [
-                &[("a".to_string(), 27), ("b".to_string(), 30)][..],
-                &[("c".to_string(), 25)][..],
-            ]
-        );
-        assert_eq!(allows[1].covers, Some(2));
+        let ids: Vec<Vec<(&str, usize)>> = allows
+            .iter()
+            .map(|a| {
+                a.ids
+                    .iter()
+                    .map(|named| (named.id.as_str(), named.column))
+                    .collect()
+            })
+            .collect();
+        assert_eq!(ids, [vec![("a", 27), ("b", 30)], vec![("c", 25)]]);
+        assert_eq!(allows[1].covered_line, Some(2));
     }
 
     #[test]
