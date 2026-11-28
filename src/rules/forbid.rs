@@ -404,3 +404,27 @@ fn text<'p>(project: &'p Project, file: &str, scan: Scan) -> Option<&'p str> {
     let script = script.map(|script| script.lines.get(scan));
     script.or_else(|| project.scenes.get(file).map(|scene| scene.text.as_str()))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn expand_replaces_each_word_between_angle_pairs_and_leaves_the_rest() {
+        let vars = Vars::from([
+            ("a".to_string(), "(?:x)".to_string()),
+            ("b".to_string(), "(?:y)".to_string()),
+        ]);
+        let cases = [
+            ("<<a>><<b>>", "(?:x)(?:y)"),
+            ("<<<<a>>", "<<(?:x)"),
+            ("<<>> <<a>>", "<<>> (?:x)"),
+            (r"1 << \d >> 2", r"1 << \d >> 2"),
+            ("<<a", "<<a"),
+        ];
+        for (pattern, want) in cases {
+            assert_eq!(expand(pattern, &vars).as_deref(), Ok(want), "{pattern}");
+        }
+        assert!(expand("<<c>>", &vars).is_err());
+    }
+}
