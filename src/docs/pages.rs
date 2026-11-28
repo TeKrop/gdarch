@@ -122,11 +122,12 @@ fn presets_page(builtins: &[Registered]) -> String {
 /// The name of `level`, `off` for `None`, after its icon, which
 /// `docs/src/gdarch.css` colors by its `level-*` class.
 fn marked_level(level: Option<Level>) -> String {
-    let (icon, name) = match level {
-        Some(Level::Error) => ("circle-x", "error"),
-        Some(Level::Warn) => ("triangle-alert", "warn"),
-        None => ("circle-minus", "off"),
+    let icon = match level {
+        Some(Level::Error) => "circle-x",
+        Some(Level::Warn) => "triangle-alert",
+        None => "circle-minus",
     };
+    let name = level.map_or("off", Level::name);
     format!(":lucide-{icon}:{{ .level-{name} }} {name}")
 }
 
