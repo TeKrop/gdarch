@@ -2,7 +2,7 @@
 //! the exit code.
 use std::fmt::Write as _;
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::builder::Styles;
@@ -50,6 +50,25 @@ enum Command {
         /// How to write the violations.
         #[arg(long, value_enum, default_value_t = Format::Regular)]
         format: Format,
+    },
+    /// Record the project's violations in `gdarch-baseline.json`.
+    #[command(after_long_help = long_help(
+        "Writes `gdarch-baseline.json` next to the config file, or next to `project.godot`.\nWith no file yet, it records every violation. With a file, it drops stale entries\nand lowers counts and values, and only `--add` records new violations.",
+        &[
+            ("gdarch baseline", "Record today's violations, or shrink the baseline"),
+            ("gdarch baseline --add", "Also record the new violations"),
+        ],
+    ))]
+    Baseline {
+        /// A path inside the project.
+        #[arg(default_value = ".")]
+        path: PathBuf,
+        /// The config file to use instead of `gdarch.toml`. The baseline sits next to it.
+        #[arg(long)]
+        config: Option<PathBuf>,
+        /// Also record the violations the baseline doesn't hold yet.
+        #[arg(long)]
+        add: bool,
     },
     /// Write a starter `gdarch.toml` next to `project.godot`.
     #[command(after_long_help = long_help(
@@ -153,7 +172,7 @@ fn report(outcome: &gdarch::Outcome, format: gdarch::Format) -> ExitCode {
     }
     // A closed stdout leaves nothing to write to. anstream drops color off a terminal.
     let _ = write!(anstream::stdout(), "{}", outcome.display(format));
-    if outcome.summary.errors > 0 {
+    if outcome.failed() {
         ExitCode::FAILURE
     } else {
         ExitCode::SUCCESS
@@ -172,12 +191,14 @@ fn main() -> ExitCode {
             paths,
             config,
             format,
-        } => {
-            let root = paths.first().cloned().unwrap_or_else(|| PathBuf::from("."));
-            match gdarch::check(&root, config.as_deref(), &paths) {
-                Ok(outcome) => report(&outcome, format.into()),
-                Err(error) => fail(&error),
-            }
+        } => check(&paths, config.as_deref(), format.into()),
+        Command::Baseline { path, config, add } => {
+            let update = if add {
+                gdarch::BaselineUpdate::Add
+            } else {
+                gdarch::BaselineUpdate::Rewrite
+            };
+            baseline(&path, config.as_deref(), update)
         }
         Command::Init { path } => match gdarch::init_config(&path) {
             Ok(()) => {
@@ -199,6 +220,50 @@ fn main() -> ExitCode {
             Err(error) => fail(&error),
         },
     }
+}
+
+/// Runs `gdarch check` on `paths`, the first locating the project, or on the
+/// current folder.
+fn check(paths: &[PathBuf], config: Option<&Path>, format: gdarch::Format) -> ExitCode {
+    let root = paths.first().map_or(Path::new("."), PathBuf::as_path);
+    match gdarch::check(root, config, paths) {
+        Ok(outcome) => report(&outcome, format),
+        Err(error) => fail(&error),
+    }
+}
+
+/// Runs `gdarch baseline` on the project that holds `path`.
+fn baseline(path: &Path, config: Option<&Path>, update: gdarch::BaselineUpdate) -> ExitCode {
+    match gdarch::update_baseline(path, config, update) {
+        Ok(change) => baseline_written(change),
+        Err(error) => fail(&error),
+    }
+}
+
+/// Prints on stderr what `gdarch baseline` changed, with a hint to use
+/// `--add` when it left new violations out, and returns exit code 0.
+fn baseline_written(change: gdarch::BaselineChange) -> ExitCode {
+    let mut stderr = anstream::stderr();
+    if change.not_added > 0 {
+        let summary = format!(
+            "{} removed, {} lowered, {} not added. Run `gdarch baseline --add` to add them.",
+            counted(change.removed, "entry", "entries"),
+            change.lowered,
+            counted(change.not_added, "new violation", "new violations"),
+        );
+        let _ = writeln!(stderr, "{summary}");
+    }
+    let status = format!(
+        "gdarch-baseline.json: +{} added, -{} removed",
+        change.added, change.removed
+    );
+    let _ = writeln!(stderr, "{}", gdarch::status_line("Wrote", &status));
+    ExitCode::SUCCESS
+}
+
+/// `count` and `one`, or `many` unless `count` is 1.
+fn counted(count: usize, one: &str, many: &str) -> String {
+    format!("{count} {}", if count == 1 { one } else { many })
 }
 
 /// Prints `error` on stderr and returns exit code 2.

@@ -13,10 +13,11 @@ Usage: gdarch [OPTIONS]
        gdarch <COMMAND>
 
 Commands:
-  check  Check a project's architecture
-  init   Write a starter `gdarch.toml` next to `project.godot`
-  rule   List the built-in rules, or print one rule's page
-  help   Print this message or the help of the given subcommand(s)
+  check     Check a project's architecture
+  baseline  Record the project's violations in `gdarch-baseline.json`
+  init      Write a starter `gdarch.toml` next to `project.godot`
+  rule      List the built-in rules, or print one rule's page
+  help      Print this message or the help of the given subcommand(s)
 
 Options:
       --schema-version  Print the version of the `--format json` document's schema
@@ -62,6 +63,38 @@ Examples:
   gdarch check                   Check the project in the current folder
   gdarch check scenes/player.gd  Report only what touches one file
   gdarch check --format github   Write GitHub Actions annotations
+```
+
+## `gdarch baseline`
+
+```text
+Record the project's violations in `gdarch-baseline.json`
+
+Usage: gdarch baseline [OPTIONS] [PATH]
+
+Arguments:
+  [PATH]
+          A path inside the project
+          
+          [default: .]
+
+Options:
+      --config <CONFIG>
+          The config file to use instead of `gdarch.toml`. The baseline sits next to it
+
+      --add
+          Also record the violations the baseline doesn't hold yet
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+Writes `gdarch-baseline.json` next to the config file, or next to `project.godot`.
+With no file yet, it records every violation. With a file, it drops stale entries
+and lowers counts and values, and only `--add` records new violations.
+
+Examples:
+  gdarch baseline        Record today's violations, or shrink the baseline
+  gdarch baseline --add  Also record the new violations
 ```
 
 ## `gdarch init`

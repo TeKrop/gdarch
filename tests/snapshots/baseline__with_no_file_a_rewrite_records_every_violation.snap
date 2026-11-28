@@ -1,0 +1,40 @@
+---
+source: tests/baseline.rs
+expression: baseline(&dir)
+---
+{
+  "tool": "gdarch",
+  "baseline_version": 1,
+  "entries": [
+    {
+      "rule": "fan-out",
+      "path": "hub.gd",
+      "key": "fan-out",
+      "value": 2
+    },
+    {
+      "rule": "no-print",
+      "path": "log.gd",
+      "key": "print(",
+      "count": 1
+    },
+    {
+      "rule": "node-search",
+      "path": "grown.gd",
+      "key": "find_child(\"Player\")",
+      "count": 2
+    },
+    {
+      "rule": "node-search",
+      "path": "lowered.gd",
+      "key": "find_child(\"Enemy\")",
+      "count": 1
+    },
+    {
+      "rule": "node-search",
+      "path": "swap.gd",
+      "key": "find_child(\"New\")",
+      "count": 1
+    }
+  ]
+}

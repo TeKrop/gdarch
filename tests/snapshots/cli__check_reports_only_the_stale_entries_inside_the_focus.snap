@@ -1,0 +1,17 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/baseline/lowered.gd
+---
+success: false
+exit_code: 1
+----- stdout -----
+lowered.gd: error[stale-baseline-entry] baseline entry `node-search` `find_child("Enemy")` allows 2, 1 found, run `gdarch baseline` to update the baseline
+
+Checked 5 files (5 gd) in [TIME]
+Found 1 stale baseline entry (1 baselined)
+
+----- stderr -----

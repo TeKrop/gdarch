@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 use crate::config::Config;
 use crate::model::{
-    Error, LineViews, MemberKind, Position, Project, Violation, Warning, is_external, is_inside,
+    Error, LineViews, MemberKind, Position, Project, Violation, Warning, in_focus, is_external,
 };
 use crate::rules::{Enabled, Scope, known_ids, tangle_files};
 
@@ -172,10 +172,10 @@ fn parse(comment: &str) -> Option<Result<Vec<(&str, usize)>, String>> {
     Some(Ok(parsed))
 }
 
-/// The violations inside `focus` that no rule's `exclude` and no allow of a
-/// project script's suppression hides, applied in that order (SPEC.md §8.4), and a warning
-/// per `exclude` entry or allow ID that hides nothing. The warnings follow
-/// `focus` too (SPEC.md §11), and a rule that is off, so not in `rules`, gets
+/// The violations that no rule's `exclude` and no allow of a project
+/// script's suppression hides, applied in that order (SPEC.md §8.4), and a warning
+/// per `exclude` entry or allow ID that hides nothing. Only the warnings
+/// follow `focus` (SPEC.md §11), and a rule that is off, so not in `rules`, gets
 /// none.
 ///
 /// # Errors
@@ -201,7 +201,7 @@ pub(crate) fn apply(
             used_excludes.extend(entries.into_iter().map(|entry| (id, entry)));
         } else if let Some(used) = covering(&violation, enabled.scope, &suppressions) {
             used_suppressions.insert(used);
-        } else if violation.touches(focus) {
+        } else {
             kept.push(violation);
         }
     }
@@ -319,12 +319,6 @@ fn unused_suppressions(
             message: format!("`gdarch:allow {}` covers no violation", named.id),
         })
         .collect()
-}
-
-/// Whether the project path `path` lies inside `focus`, where no focus is the
-/// whole project.
-fn in_focus(path: &str, focus: &[String]) -> bool {
-    focus.is_empty() || focus.iter().any(|focus_path| is_inside(path, focus_path))
 }
 
 #[cfg(test)]

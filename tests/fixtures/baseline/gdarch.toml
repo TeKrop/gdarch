@@ -1,0 +1,14 @@
+preset = "only"
+
+[presets.only]
+
+[rules]
+node-search = "error"
+fan-out = { level = "error", max = 1 }
+
+[[forbid]]
+id = "no-print"
+message = "Log through Log."
+pattern = 'print\('
+match = ['print("x")']
+no_match = ['Log.info("x")']

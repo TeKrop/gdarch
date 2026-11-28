@@ -6,15 +6,16 @@ use super::style::PLAIN;
 use super::{docs_url, note};
 use crate::model::{Violation, Warning};
 
-/// One annotation per violation, then one `::warning` per parse warning.
-// shortcut: no stale entries until #66; print them here as `::error` then.
+/// One annotation per violation, then one `::error` per stale baseline
+/// entry, given as a violation, then one `::warning` per parse warning.
 pub(super) fn write(
     out: &mut impl fmt::Write,
     violations: &[Violation],
+    stale: &[Violation],
     parse_warnings: &[Warning],
     root_from_cwd: &str,
 ) -> fmt::Result {
-    for violation in violations {
+    for violation in violations.iter().chain(stale) {
         let file = format!("{root_from_cwd}{}", violation.path);
         let at = violation
             .line

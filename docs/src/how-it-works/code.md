@@ -34,6 +34,8 @@ Tests may import any module. `strata.toml` lists these dependencies, and
 | Rules | `src/rules/` | `Rule`, `Meta`, `Source`, `Strength` |
 | Project rules | `src/rules/forbid.rs`, `src/config/forbid.rs`, `src/script/lines.rs` | `ProjectRule`, `Forbid`, `Scan`, `LineViews` |
 | Results | `src/model/violation.rs` | `Violation`, `Related`, `Level` |
+| Suppressions and exclusions | `src/suppress.rs` | `Suppression` |
+| Baseline | `src/baseline.rs`, `src/model/baseline.rs` | `BaselineEntry`, `Amount`, `StaleEntry` |
 | Output | `src/output/` | `Format`, `Report` |
 | Config | `src/config/` | `Config`, `Preset`, `RuleEntry`, `RuleLevel` |
 | Errors | `src/model/error.rs` | `Error`, `PathProblem`, `Warning` |
@@ -45,10 +47,3 @@ resolves node lookups against each scene's composed tree, and its
 `signals.rs` builds the `signal-connect` dependencies and the signal flows.
 `tangles.rs` finds tangles, and `missing.rs` finds resource paths that name
 nothing on disk.
-
-## Not built yet
-
-The spec plans these, and these pages will describe them once they exist:
-
-- Suppressions and per-rule exclusions.
-- The baseline (#66).
