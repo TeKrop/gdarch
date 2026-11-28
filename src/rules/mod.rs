@@ -442,6 +442,8 @@ fn enable_project_rule(
     config: &Config,
 ) -> Result<Option<Enabled>, Error> {
     let resolved = resolve(rule.id(), Some(Level::Error), config);
+    // shortcut: `exclude` is rejected too, though SPEC.md §8.2 gives every rule one.
+    // Let it through once per-rule exclude lands.
     if let Some(setting) = resolved.setting_spans.last() {
         let message = format!(
             "{}: a project rule takes only a level here, set the rest in its `[[forbid]]` table",

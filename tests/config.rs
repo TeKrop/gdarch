@@ -191,3 +191,12 @@ fn project_rules_flag_each_line_their_pattern_matches_in_their_scan_mode() {
         insta::assert_snapshot!(report(&outcome));
     });
 }
+
+#[test]
+fn a_project_rule_violation_has_no_docs_url() {
+    let config = fixture("config").join("forbid.toml");
+    let outcome = gdarch::check(&fixture("forbid"), Some(&config), &[]).unwrap();
+    let json = outcome.display(gdarch::Format::Json).to_string();
+    assert!(json.contains("\"rule\": \"raw-game\""), "{json}");
+    assert!(!json.contains("docs_url"), "{json}");
+}
