@@ -5,27 +5,44 @@ icon: lucide/map
 # :lucide-map: Where it lives in the code
 
 gdarch is written in Rust. Each stage is one module under `src/`. The types
-that pass between stages live in `src/model.rs`, which depends on no other
-module, and every stage depends only on it. The one exception is
-`src/text.rs`, the parser for the text format that scenes, resources and
-`project.godot` share, which both readers import. The other is
-`src/engine.rs`, the embedded engine names, which `graph` and `rules` read.
-`just arch` checks this.
+that pass between stages live in `src/model/`, which depends on no other
+module. A stage depends on `model` and on nothing else, with these
+exceptions:
+
+- `scene` and `project` import `src/text.rs`, the parser for the text format
+  that scenes, resources and `project.godot` share.
+- `graph` and `rules` read `src/engine.rs`, the embedded engine names.
+- `rules` reads `config` to build each rule's settings, and calls `graph`'s
+  Tarjan's algorithm for `folder-cycle`.
+- `docs` reads `config` and `rules` to render the rule pages and the config
+  schema.
+
+Tests may import any module. `strata.toml` lists these dependencies, and
+`just arch` checks them.
 
 | Stage or domain | Module | Main types |
 |---|---|---|
 | Entry point and exit codes | `src/main.rs`, `src/lib.rs` | `Outcome`, `Summary` |
 | Root and discovery | `src/discover.rs` | `SourceFile` |
-| Extraction | `src/script/` | `ScriptFacts`, `Declaration`, `Reference`, `Target`, `Mechanism` |
+| Extraction | `src/script/` | `ScriptFacts`, `Declaration`, `Reference`, `Target`, `Mechanism`, `NodeAccess`, `SignalUse` |
 | `project.godot` | `src/project.rs` | `ProjectSettings`, `Autoload` |
 | Scene extraction | `src/scene/` | `SceneFacts`, `ExtResource`, `SubResource`, `SceneNode`, `Connection`, `NodePathValue` |
-| Resolution and tangles | `src/graph.rs` | `Dependency`, `Confidence`, `Project` |
+| Resolution and tangles | `src/graph/` | `Dependency`, `Confidence`, `Project` |
+| Node paths and signals | `src/graph/node_paths/` | `SignalFlow` |
 | Engine names | `src/engine.rs`, `src/engine/*.txt` | |
 | Rules | `src/rules/` | `Rule`, `Meta`, `Source`, `Strength` |
-| Results | `src/model.rs` | `Violation`, `Related`, `Level` |
-| Output | `src/output.rs` | |
+| Results | `src/model/violation.rs` | `Violation`, `Related`, `Level` |
+| Output | `src/output/` | `Format`, `Report` |
 | Config | `src/config.rs` | `Config`, `Preset`, `RuleEntry`, `RuleLevel` |
-| Errors | `src/model.rs` | `Error`, `PathProblem`, `Warning` |
+| Errors | `src/model/error.rs` | `Error`, `PathProblem`, `Warning` |
+| Docs and `gdarch rule` | `src/docs/` | |
+
+`src/graph/` splits resolution into parts. `resolver/` resolves one
+reference through the class, autoload, uid and file tables. `node_paths/`
+resolves node lookups against each scene's composed tree, and its
+`signals.rs` builds the `signal-connect` dependencies and the signal flows.
+`tangles.rs` finds tangles, and `missing.rs` finds resource paths that name
+nothing on disk.
 
 ## Not built yet
 
