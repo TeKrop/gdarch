@@ -244,3 +244,10 @@ div.gd-mermaid .flowchart-link[id^="passes"] {
 .ty-error { color: var(--check-error); font-weight: bold; }
 .ty-warning { color: var(--check-caution); font-weight: bold; }
 .ty-caution { color: var(--check-caution); }
+
+/* The mobile drawer lists the tabs. The desktop tabs show no icon, so the
+   drawer's top-level entries show none either. */
+.md-nav--primary > .md-nav__list > .md-nav__item > .md-nav__link > svg,
+.md-nav--primary > .md-nav__list > .md-nav__item > .md-nav__container > .md-nav__link > svg {
+  display: none;
+}
