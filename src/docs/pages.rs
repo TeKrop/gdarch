@@ -28,7 +28,7 @@ pub(super) fn assert_generated(path: &str, text: &str) {
 
 /// A page's front matter, which sets its sidebar icon, then its `#` title
 /// led by the same icon. `icon` is a Lucide name, as `rocket`.
-pub(super) fn title(icon: &str, title: &str) -> String {
+fn page_title(icon: &str, title: &str) -> String {
     format!("---\nicon: lucide/{icon}\n---\n\n# :lucide-{icon}: {title}\n")
 }
 
@@ -44,7 +44,7 @@ pub(super) fn in_family(
 
 /// The rules index: one section per family, each linking its family page.
 fn rules_index(builtins: &[Registered]) -> String {
-    let mut page = title("ruler", "Rules");
+    let mut page = page_title("ruler", "Rules");
     page.push_str("\nEvery built-in rule by family, with what it flags, the presets it's in and its level with no config. `gdarch rule` lists the same rules in a terminal, and `gdarch rule <id>` prints a rule's page.\n");
     for family in Family::ALL {
         let _ = write!(
@@ -64,7 +64,7 @@ fn rules_index(builtins: &[Registered]) -> String {
 fn family_page(builtins: &[Registered], family: Family) -> String {
     format!(
         "{}\n{}",
-        title(family.icon(), family.title()),
+        page_title(family.icon(), family.title()),
         family_section(builtins, family, "../")
     )
 }
@@ -107,7 +107,7 @@ fn family_table(builtins: &[Registered], family: Family, to_rules: &str) -> Stri
 /// A section per preset, whose heading the rule pages link to, then one
 /// table of every rule a preset holds, with its level in each preset.
 fn presets_page(builtins: &[Registered]) -> String {
-    let mut page = title("package", "Presets");
+    let mut page = page_title("package", "Presets");
     page.push_str("\n`preset` in `gdarch.toml` picks one, and gdarch runs `recommended` when it's unset. A rule no preset holds is off until `[rules]` turns it on.\n\n## `recommended`\n\nThe rules with a verified source and few false positives.\n\n## `strict`\n\nThe rules of `recommended`, plus the rules with loose sources or thresholds nobody published, at `warn`.\n\n## Rules by preset\n\n| Rule | What it flags |");
     for preset in Preset::ALL {
         let _ = write!(page, " `{}` |", preset.name());
@@ -147,7 +147,7 @@ fn sources_page(builtins: &[Registered]) -> String {
             entry.1.push((builtin.meta.id, source.strength));
         }
     }
-    let mut page = title("library", "Sources");
+    let mut page = page_title("library", "Sources");
     page.push_str("\nEvery published reference a built-in rule rests on, by publisher, with the rules that cite it.\n");
     let mut last_publisher = "";
     for ((publisher, title), (source, mut citers)) in cited {
@@ -306,7 +306,7 @@ fn config_page(schema: &Value) -> String {
     let properties = schema["properties"].as_object().unwrap();
     let mut page = format!(
         "{}\ngdarch reads `gdarch.toml` next to `project.godot`, and `--config` names another file. `gdarch init` writes a starter file whose first line links to this page. `schema/config-v1.json` describes the same keys for editors.\n\nThis file holds every default, so gdarch runs the same with it as with no file:\n\n```toml\n{}```\n",
-        title("settings", "Configuration"),
+        page_title("settings", "Configuration"),
         default_file(properties)
     );
     for (key, property) in properties {
