@@ -399,19 +399,15 @@ fn enable(
     let projects = project_rules(builtins, config, mask)?;
     for entry in config.all_entries() {
         let id = entry.id.get_ref();
-        let known = builtins.iter().map(|builtin| builtin.meta.id);
-        if !known
-            .chain(projects.iter().map(|(rule, _)| rule.id()))
-            .any(|known| known == id)
-        {
+        let project = projects.iter().any(|(rule, _)| rule.id() == id);
+        if !is_builtin(builtins, id) && !project {
             return Err(config.error(&entry.id.span(), format!("unknown rule `{id}`")));
         }
     }
     let mut enabled = Vec::new();
     let mut warnings = Vec::new();
     for Registered { meta, build, .. } in builtins {
-        let start = config.built_in().and_then(|preset| meta.level_in(preset));
-        let resolved = resolve(meta.id, start, config);
+        let resolved = resolve(meta.id, preset_level(meta, config), config);
         // The last entry with settings is the likeliest culprit, else the rule's last entry.
         let culprit = resolved
             .setting_spans
@@ -471,7 +467,7 @@ fn project_rules(
     let mut rules = Vec::new();
     for table in config.forbid() {
         let id = table.id.get_ref();
-        if let Some(message) = id_problem(builtins, &seen, id) {
+        if let Some(message) = id_error(builtins, &seen, id) {
             return Err(config.error(&table.id.span(), message));
         }
         seen.insert(id.as_str());
@@ -482,10 +478,10 @@ fn project_rules(
 
 /// Why `id` can't be a project rule's ID, when it isn't kebab-case, is a
 /// built-in's or is in `seen`, the IDs of the project rules before it.
-fn id_problem(builtins: &[Registered], seen: &BTreeSet<&str>, id: &str) -> Option<String> {
+fn id_error(builtins: &[Registered], seen: &BTreeSet<&str>, id: &str) -> Option<String> {
     if !is_kebab_case(id) {
         Some(format!("project rule ID `{id}` is not kebab-case"))
-    } else if builtins.iter().any(|builtin| builtin.meta.id == id) {
+    } else if is_builtin(builtins, id) {
         Some(format!(
             "`{id}` is a built-in rule, give the project rule another ID"
         ))
@@ -494,6 +490,17 @@ fn id_problem(builtins: &[Registered], seen: &BTreeSet<&str>, id: &str) -> Optio
     } else {
         None
     }
+}
+
+/// Whether `id` is the ID of one of `builtins`.
+fn is_builtin(builtins: &[Registered], id: &str) -> bool {
+    builtins.iter().any(|builtin| builtin.meta.id == id)
+}
+
+/// The level the built-in preset at the root of `config`'s chain gives
+/// `meta`'s rule, or `None` when it leaves the rule out or there is no such preset.
+fn preset_level(meta: &Meta, config: &Config) -> Option<Level> {
+    config.built_in().and_then(|preset| meta.level_in(preset))
 }
 
 /// One rule's level and settings after every config entry applied.
@@ -896,8 +903,7 @@ mod tests {
             .unwrap()
             .meta;
         let config = crate::config::from_text(config).unwrap();
-        let start = config.built_in().and_then(|preset| meta.level_in(preset));
-        resolve(id, start, &config).level
+        resolve(id, preset_level(meta, &config), &config).level
     }
 
     #[test]

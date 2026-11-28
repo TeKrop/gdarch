@@ -26,6 +26,8 @@ no_match = ['Game.Rules.check()']
 id = "identifier-game"
 message = "Game is named outside a string."
 scan = "identifiers"
+# A `!` entry that keeps a file back counts as used.
+exclude = ["app/", "!app/game.gd"]
 pattern = 'Game\.(?!Rules)'
 match = ['Game.state = 1']
 no_match = ['var s := "Game.state"']

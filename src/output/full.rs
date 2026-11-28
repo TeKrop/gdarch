@@ -156,6 +156,7 @@ mod tests {
                 to: Some("hud.gd".to_string()),
                 note: "instances".to_string(),
             }],
+            ..Violation::default()
         };
         let file_texts = BTreeMap::from([
             (

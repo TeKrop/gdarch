@@ -19,7 +19,7 @@ use style::{CAUTION, DIM, VERB};
 pub use style::{HEADING, LITERAL, PLACEHOLDER, error_line, paint, status_line, warning_line};
 
 use crate::Outcome;
-use crate::model::{Level, Related, Summary, Unresolved, Violation};
+use crate::model::{Level, Related, RuleOrigin, Summary, Unresolved, Violation};
 
 /// How `check` writes its outcome.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -124,10 +124,11 @@ fn summary_lines(out: &mut impl fmt::Write, summary: &Summary, elapsed: Duration
 /// Nothing when `violations` is empty.
 // shortcut: reads every violation; skip the baselined ones once the baseline lands (#66).
 fn rules_line(out: &mut impl fmt::Write, violations: &[Violation]) -> fmt::Result {
-    let rules: BTreeSet<&str> = violations
+    // A project rule has no page to read.
+    let built_in = violations
         .iter()
-        .map(|violation| violation.rule.as_ref())
-        .collect();
+        .filter(|violation| violation.origin == RuleOrigin::BuiltIn);
+    let rules: BTreeSet<&str> = built_in.map(|violation| violation.rule.as_ref()).collect();
     let rules: Vec<&str> = rules.into_iter().collect();
     let line = match rules.as_slice() {
         [] => return Ok(()),
@@ -193,10 +194,17 @@ fn note(related: &Related, prefix: &str, dim: Style) -> String {
     }
 }
 
-/// The docs page of the rule `rule`, which lists its sources.
+/// The docs page of the rule of `violation`, which lists its sources, or
+/// `None` for a project rule, which has no page.
 // shortcut: the page doesn't exist until #51 generates the rule pages; keep this scheme there.
-fn docs_url(rule: &str) -> String {
-    format!("https://tekrop.github.io/gdarch/rules/{rule}.html")
+fn docs_url(violation: &Violation) -> Option<String> {
+    let page = violation.origin == RuleOrigin::BuiltIn;
+    page.then(|| {
+        format!(
+            "https://tekrop.github.io/gdarch/rules/{}.html",
+            violation.rule
+        )
+    })
 }
 
 #[cfg(test)]

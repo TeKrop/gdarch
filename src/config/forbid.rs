@@ -48,7 +48,7 @@ pub(crate) struct Forbid {
 
 /// The config error of the first field of `forbid` that SPEC.md §6.4 rejects
 /// without reading the project.
-pub(super) fn check(file: &ConfigFile, forbid: &Forbid) -> Result<(), Error> {
+pub(super) fn validate(file: &ConfigFile, forbid: &Forbid) -> Result<(), Error> {
     let id = forbid.id.get_ref();
     if let Some(query) = &forbid.query {
         let message = format!("{id}: `query` arrives in a later release, use `pattern`");

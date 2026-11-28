@@ -279,7 +279,7 @@ fn parse(root: &Path, file: ConfigFile) -> Result<Config, Error> {
     let exclude = exclude_matcher(&file, root, &raw.exclude)?;
     let extension_classes = extension_classes(&file, raw.extension_classes)?;
     for forbid in &raw.forbid {
-        forbid::check(&file, forbid)?;
+        forbid::validate(&file, forbid)?;
     }
     Ok(Config {
         file,

@@ -9,7 +9,7 @@ use toml::Spanned;
 
 use super::{Glob, Rule};
 use crate::config::{Config, Forbid};
-use crate::model::{Error, LineViews, Project, Scan, Violation, is_external};
+use crate::model::{Error, LineViews, Project, RuleOrigin, Scan, Violation, is_external};
 
 /// Masks a `GDScript` source the way extraction does, for the examples.
 pub(crate) type Mask = fn(&str) -> LineViews;
@@ -94,15 +94,14 @@ impl Example {
     }
 }
 
-/// What a project rule does with one project file.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Reading<'r> {
-    /// The file is one of `paths` and no `exclude` entry removes it.
-    Read,
-    /// The `exclude` entry, as written, removes the file from `paths`.
-    Excluded(&'r str),
-    /// The file is outside `paths`, or external.
-    Outside,
+/// A line the pattern flags.
+struct Flagged<'t> {
+    /// 0-based.
+    index: usize,
+    /// The line's text in the rule's mode.
+    line: &'t str,
+    /// The first match on the line.
+    found: fancy_regex::Match<'t>,
 }
 
 impl ProjectRule {
@@ -113,29 +112,38 @@ impl ProjectRule {
         forbid: &'f Forbid,
         mask: Mask,
     ) -> Option<(&'f Spanned<String>, String)> {
-        let examples = forbid.matches.get_ref().iter().map(|e| (e, Example::Match));
+        let matching = forbid.matches.get_ref().iter().map(|e| (e, Example::Match));
         let near_misses = forbid
             .no_match
             .get_ref()
             .iter()
             .map(|e| (e, Example::NoMatch));
-        examples.chain(near_misses).find_map(|(example, kind)| {
-            let masked = mask(example.get_ref());
-            let masked = masked.get(self.scan);
-            let failed = self.flags(masked) != (kind == Example::Match);
-            failed.then(|| (example, kind.failure(self.scan, masked)))
-        })
+        matching
+            .chain(near_misses)
+            .find_map(|(example, kind)| Some((example, self.misjudged(example, kind, mask)?)))
     }
 
-    /// Each line of `text` the pattern flags, as its 0-based index, its text
-    /// and the first match on it.
+    /// Why the rule judges `example`, an example of `kind`, wrong once `mask`
+    /// masks it in the rule's mode, or `None` when it judges it right.
+    fn misjudged(&self, example: &Spanned<String>, kind: Example, mask: Mask) -> Option<String> {
+        let masked = mask(example.get_ref());
+        let masked = masked.get(self.scan);
+        let failed = self.flags(masked) != (kind == Example::Match);
+        failed.then(|| kind.failure(self.scan, masked))
+    }
+
+    /// Each line of `text` the pattern flags, with the first match on it.
     fn matches<'t>(&self, text: &'t str) -> impl Iterator<Item = Flagged<'t>> {
-        text.lines().enumerate().filter_map(|(index, line)| {
-            // shortcut: a pattern that errors, such as one hitting the backtrack limit,
-            // flags nothing. #64 turns that into a config error naming the rule, file and line.
-            let found = self.regex.find(line).ok().flatten()?;
-            Some(Flagged { index, line, found })
-        })
+        let lines = text.lines().enumerate();
+        lines.filter_map(|(index, line)| self.flagged(index, line))
+    }
+
+    /// The line `line`, 0-based `index`, when the pattern flags it.
+    fn flagged<'t>(&self, index: usize, line: &'t str) -> Option<Flagged<'t>> {
+        // shortcut: a pattern that errors, such as one hitting the backtrack limit,
+        // flags nothing. #64 turns that into a config error naming the rule, file and line.
+        let found = self.regex.find(line).ok().flatten()?;
+        Some(Flagged { index, line, found })
     }
 
     /// Whether the pattern flags a line of `text`, as an example judges it.
@@ -143,19 +151,32 @@ impl ProjectRule {
         self.matches(text).next().is_some()
     }
 
-    /// What the rule does with the project file `file`.
-    fn reading(&self, file: &str) -> Reading<'_> {
+    /// Whether the project file `file` is one of `paths` and isn't external,
+    /// before `exclude` applies.
+    fn covers(&self, file: &str) -> bool {
         let in_paths = self
             .paths
             .as_ref()
             .is_none_or(|paths| paths.iter().any(|glob| glob.matches(file)));
-        if !in_paths || is_external(file) {
-            return Reading::Outside;
-        }
+        in_paths && !is_external(file)
+    }
+
+    /// The last `exclude` entry, as written, that matches `file` or a folder
+    /// holding it: a pattern that removes it, or a `!` pattern that keeps it.
+    fn exclude_entry(&self, file: &str) -> Option<&str> {
         match self.exclude.matched_path_or_any_parents(file, false) {
-            Match::Ignore(glob) => Reading::Excluded(glob.original()),
-            _ => Reading::Read,
+            Match::Ignore(glob) | Match::Whitelist(glob) => Some(glob.original()),
+            Match::None => None,
         }
+    }
+
+    /// Whether the rule reads the project file `file`.
+    fn reads(&self, file: &str) -> bool {
+        self.covers(file)
+            && !self
+                .exclude
+                .matched_path_or_any_parents(file, false)
+                .is_ignore()
     }
 
     /// The text of the project file `file` in the rule's mode. Scenes and
@@ -165,65 +186,7 @@ impl ProjectRule {
         let script = script.map(|script| script.lines.get(self.scan));
         script.or_else(|| project.scenes.get(file).map(|scene| scene.text.as_str()))
     }
-}
 
-impl Rule for ProjectRule {
-    fn id(&self) -> &str {
-        &self.id
-    }
-
-    fn check(&self, project: &Project, out: &mut Vec<Violation>) {
-        let files = project.files.iter();
-        let read = files.filter(|file| self.reading(file) == Reading::Read);
-        let texts = read.filter_map(|file| Some((file, self.text(project, file)?)));
-        for (file, text) in texts {
-            out.extend(
-                self.matches(text)
-                    .map(|flagged| self.violation(file, &flagged)),
-            );
-        }
-    }
-
-    fn review(&self, project: &Project) -> Result<Vec<String>, String> {
-        if let Some(glob) = self
-            .paths
-            .iter()
-            .flatten()
-            .find(|glob| glob.matches_no_file(project))
-        {
-            return Err(format!(
-                "`paths` entry `{}` matches no project file",
-                glob.text
-            ));
-        }
-        let used: BTreeSet<&str> = project
-            .files
-            .iter()
-            .filter_map(|file| match self.reading(file) {
-                Reading::Excluded(entry) => Some(entry),
-                Reading::Read | Reading::Outside => None,
-            })
-            .collect();
-        let unused = self
-            .exclude_entries
-            .iter()
-            .filter(|entry| !used.contains(entry.as_str()));
-        Ok(unused
-            .map(|entry| format!("`exclude` entry `{entry}` removes no file"))
-            .collect())
-    }
-}
-
-/// A line the pattern flags.
-struct Flagged<'t> {
-    /// 0-based.
-    index: usize,
-    line: &'t str,
-    /// The first match on the line.
-    found: fancy_regex::Match<'t>,
-}
-
-impl ProjectRule {
     /// The violation at `flagged` in `file`: at the first match's character
     /// column, keyed by the matched text.
     fn violation(&self, file: &str, flagged: &Flagged<'_>) -> Violation {
@@ -235,7 +198,44 @@ impl ProjectRule {
             column: Some(before.chars().count() + 1),
             message: self.message.clone(),
             key: vec![(file.to_string(), flagged.found.as_str().to_string())],
+            origin: RuleOrigin::Project,
             ..Violation::default()
         }
+    }
+}
+
+impl Rule for ProjectRule {
+    fn id(&self) -> &str {
+        &self.id
+    }
+
+    fn check(&self, project: &Project, out: &mut Vec<Violation>) {
+        let read = project.files.iter().filter(|file| self.reads(file));
+        let texts = read.filter_map(|file| Some((file, self.text(project, file)?)));
+        for (file, text) in texts {
+            out.extend(
+                self.matches(text)
+                    .map(|flagged| self.violation(file, &flagged)),
+            );
+        }
+    }
+
+    fn review(&self, project: &Project) -> Result<Vec<String>, String> {
+        let mut paths = self.paths.iter().flatten();
+        if let Some(glob) = paths.find(|glob| glob.matches_no_file(project)) {
+            let text = &glob.text;
+            return Err(format!("`paths` entry `{text}` matches no project file"));
+        }
+        let covered = project.files.iter().filter(|file| self.covers(file));
+        let used: BTreeSet<&str> = covered
+            .filter_map(|file| self.exclude_entry(file))
+            .collect();
+        let unused = self
+            .exclude_entries
+            .iter()
+            .filter(|entry| !used.contains(entry.as_str()));
+        Ok(unused
+            .map(|entry| format!("`exclude` entry `{entry}` removes no file"))
+            .collect())
     }
 }

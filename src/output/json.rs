@@ -57,8 +57,10 @@ struct JsonViolation<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     column: Option<usize>,
     message: &'a str,
-    /// The rule's page, which lists its sources.
-    docs_url: String,
+    /// The rule's page, which lists its sources. Left out for a project rule,
+    /// which has no page.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    docs_url: Option<String>,
     /// The baseline entries the violation needs.
     keys: Vec<Key<'a>>,
     baselined: bool,
@@ -149,7 +151,7 @@ fn violation(violation: &Violation) -> JsonViolation<'_> {
         line: violation.line,
         column: violation.column,
         message: &violation.message,
-        docs_url: docs_url(&violation.rule),
+        docs_url: docs_url(violation),
         keys: violation.key.iter().map(key).collect(),
         // shortcut: nothing is baselined until the baseline lands (#66).
         baselined: false,

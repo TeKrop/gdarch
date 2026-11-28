@@ -19,8 +19,11 @@ pub(crate) enum Scan {
 /// lines and the character columns of what it keeps.
 #[derive(Debug, Default, Clone)]
 pub(crate) struct LineViews {
+    /// The source as written.
     pub(crate) raw: String,
+    /// The source without its comments.
     pub(crate) code: String,
+    /// The source without its comments, with every string literal blanked.
     pub(crate) identifiers: String,
 }
 

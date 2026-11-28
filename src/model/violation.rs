@@ -73,6 +73,18 @@ pub(crate) struct Violation {
     /// Other places the violation points to. For a tangle, every dependency
     /// inside it, sorted.
     pub(crate) related: Vec<Related>,
+    /// Whether a built-in or a `[[forbid]]` rule found it.
+    pub(crate) origin: RuleOrigin,
+}
+
+/// Where the rule of a violation comes from, which decides whether it has a docs page.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RuleOrigin {
+    /// A built-in, with a page on the docs site and in `gdarch rule`.
+    #[default]
+    BuiltIn,
+    /// A `[[forbid]]` project rule, which has no page.
+    Project,
 }
 
 impl Violation {

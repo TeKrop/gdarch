@@ -128,6 +128,7 @@ fn project_rule_mistakes_are_errors_with_a_position() {
         "forbid-duplicate-id",
         "forbid-empty-match",
         "forbid-failing-example",
+        "forbid-failing-match",
         "forbid-bad-pattern",
         "forbid-rule-setting",
         "forbid-paths-no-file",
@@ -180,7 +181,7 @@ fn a_dependency_that_breaks_layers_and_protected_files_fails_both_rules() {
 }
 
 /// Project rules over each scan mode, lookaround and inline flags: `.tscn`
-/// lines are read raw, `addons/` is never flagged, `[rules]` and a custom
+/// and `.tres` lines are read raw, `addons/` is never flagged, `[rules]` and a custom
 /// preset set levels, and an `exclude` entry that removes nothing warns.
 #[test]
 fn project_rules_flag_each_line_their_pattern_matches_in_their_scan_mode() {
