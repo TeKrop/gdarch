@@ -48,19 +48,21 @@ fn is_blanked(token: &SyntaxToken) -> bool {
 /// The string literal `text` with a space for each character between its
 /// quotes. Line breaks stay, so the lines after a multi-line string keep their numbers.
 fn blanked(text: &str) -> String {
-    let prefix = text.find(['"', '\'']).unwrap_or(0);
-    let quote = &text[prefix..];
-    let quotes = if quote.starts_with("\"\"\"") || quote.starts_with("'''") {
-        3
-    } else {
-        1
-    };
-    let (open, rest) = text.split_at((prefix + quotes).min(text.len()));
-    let (inside, close) = rest.split_at(rest.len().saturating_sub(quotes));
-    let inside = inside
+    let prefix = text.find(['"', '\'']).unwrap_or(text.len());
+    let (prefix, literal) = text.split_at(prefix);
+    let quote = ["\"\"\"", "'''", "\"", "'"]
+        .into_iter()
+        .find(|quote| literal.starts_with(quote))
+        .unwrap_or_default();
+    let inside = &literal[quote.len()..];
+    // The lexer only gives a closed literal this kind, but a missing closing quote blanks to the end.
+    let inside = inside.strip_suffix(quote).unwrap_or(inside);
+    let close = &literal[quote.len() + inside.len()..];
+    let inside: String = inside
         .chars()
-        .map(|c| if matches!(c, '\n' | '\r') { c } else { ' ' });
-    format!("{open}{}{close}", inside.collect::<String>())
+        .map(|c| if matches!(c, '\n' | '\r') { c } else { ' ' })
+        .collect();
+    format!("{prefix}{quote}{inside}{close}")
 }
 
 #[cfg(test)]
@@ -110,5 +112,18 @@ two\"\"\"
             "   \"\"\"\n",
         );
         assert_eq!(view(Scan::Identifiers), expected);
+    }
+
+    #[test]
+    fn an_unterminated_string_stays_as_written() {
+        // gdsyntax gives it no string token, so nothing blanks it.
+        let views = line_views("var a := \"né");
+        assert_eq!(views.get(Scan::Identifiers), "var a := \"né");
+    }
+
+    #[test]
+    fn blanking_keeps_a_prefix_and_survives_a_missing_closing_quote() {
+        assert_eq!(blanked("r\"a\\b\""), "r\"   \"");
+        assert_eq!(blanked("\"né"), "\"  ");
     }
 }

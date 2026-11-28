@@ -48,3 +48,18 @@ impl LineViews {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_scan_name_reads_back_as_its_mode() {
+        for scan in [Scan::Raw, Scan::Code, Scan::Identifiers] {
+            let read: Scan = toml::Value::String(scan.name().to_string())
+                .try_into()
+                .unwrap();
+            assert_eq!(read, scan);
+        }
+    }
+}
