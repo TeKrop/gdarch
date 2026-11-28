@@ -38,6 +38,13 @@ jobs:
           key: bin-${{ runner.os }}-${{ hashFiles('Cargo.toml') }}
           restore-keys: bin-${{ runner.os }}-
       - run: cargo bin --install
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      # cargo-strata has no prebuilt binary, and binstall's source fallback fails inside
+      # cargo-run-bin. Install it into the directory `cargo bin` reads, and keep it in `.bin`.
+      - run: |
+          dir=.bin/rust-1.100.0/cargo-strata/0.4.0
+          [ -x "$dir/bin/cargo-strata" ] || cargo install --locked --root "$dir" cargo-strata@0.4.0
       - uses: actions/cache/save@v6
         if: always() && steps.bin.outputs.cache-hit != 'true'
         with:

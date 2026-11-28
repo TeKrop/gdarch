@@ -189,8 +189,9 @@ fn a_dependency_that_breaks_layers_and_protected_files_fails_both_rules() {
 fn project_rules_flag_each_line_their_pattern_matches_in_their_scan_mode() {
     let config = fixture("config").join("forbid.toml");
     let outcome = gdarch::check(&fixture("forbid"), Some(&config), &[]).unwrap();
+    let root = fixture("config").display().to_string();
     insta::with_settings!({ filters => vec![TIME] }, {
-        insta::assert_snapshot!(report(&outcome));
+        insta::assert_snapshot!(redact(&report(&outcome), &root));
     });
 }
 

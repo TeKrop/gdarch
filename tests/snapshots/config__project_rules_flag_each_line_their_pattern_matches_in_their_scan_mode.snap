@@ -2,7 +2,7 @@
 source: tests/config.rs
 expression: report(&outcome)
 ---
-warning: /home/valentin/workspace/gdarch/tests/fixtures/config/forbid.toml:36:6: print-through-log: `exclude` entry `nothing.gd` removes no file
+warning: [CONFIG]/forbid.toml:36:6: print-through-log: `exclude` entry `nothing.gd` removes no file
 app/game.gd:3:3: warning[raw-game] Game is named, even in a comment.
 app/game.gd:6:2: error[game-outside-rules] Reach Game only through Game.Rules.
 app/game.gd:6:2: warning[identifier-game] Game is named outside a string.

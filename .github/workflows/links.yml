@@ -31,6 +31,8 @@ jobs:
           key: bin-${{ runner.os }}-${{ hashFiles('Cargo.toml') }}
           restore-keys: bin-${{ runner.os }}-
       - run: cargo bin --install
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - uses: actions/cache/save@v6
         if: always() && steps.bin.outputs.cache-hit != 'true'
         with:
