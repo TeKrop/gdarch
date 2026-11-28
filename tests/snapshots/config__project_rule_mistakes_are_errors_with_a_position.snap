@@ -6,7 +6,6 @@ expression: config_errors(&names)
 [CONFIG]/forbid-unknown-key.toml:7:1: unknown field `level`, expected one of `id`, `message`, `paths`, `exclude`, `scan`, `pattern`, `match`, `no_match`, `query`
 [CONFIG]/forbid-builtin-id.toml:2:6: `fan-in` is a built-in rule, give the project rule another ID
 [CONFIG]/forbid-duplicate-id.toml:9:6: another project rule already has the ID `no-print`
-[CONFIG]/forbid-empty-match.toml:5:9: no-print: `match` needs at least one example
 [CONFIG]/forbid-failing-example.toml:6:49: no-print: the pattern flags a line of this `no_match` example, masked with `code`:
 var y := "print(y)"
 [CONFIG]/forbid-failing-match.toml:6:10: no-print: the pattern flags no line of this `match` example, masked with `identifiers`:

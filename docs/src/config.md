@@ -50,8 +50,8 @@ message = "Every print() in app/ goes through Log."
 paths = ["app/"]
 exclude = ["log.gd"]
 pattern = '\bprint(_rich)?\('
-match = ['print("hi")', 'print_rich("[b]hi[/b]")']
-no_match = ['Log.info("hi")', 'var blueprint := make()  # print(x)']
+match = ['print_rich("[b]hi[/b]")']
+no_match = ['blueprint()', 'Log.info("hi")  # print(x)']
 ```
 
 [Project rules](project-rules.md) explains how to write one and lists its fields.

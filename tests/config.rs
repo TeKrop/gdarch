@@ -126,7 +126,6 @@ fn project_rule_mistakes_are_errors_with_a_position() {
         "forbid-unknown-key",
         "forbid-builtin-id",
         "forbid-duplicate-id",
-        "forbid-empty-match",
         "forbid-failing-example",
         "forbid-failing-match",
         "forbid-bad-pattern",

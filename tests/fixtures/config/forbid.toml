@@ -39,4 +39,10 @@ paths = ["app/"]
 exclude = ["log.gd", "nothing.gd"]
 pattern = '(?i)\bPRINT\('
 match = ['print("hi")']
-no_match = ['var blueprint := make()']
+no_match = ['blueprint()']
+
+# A rule needs no examples.
+[[forbid]]
+id = "no-shell-open"
+message = "Open URLs through Links."
+pattern = '\bOS\.shell_open\('

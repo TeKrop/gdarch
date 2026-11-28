@@ -33,13 +33,15 @@ pub(crate) struct Forbid {
     /// A `fancy-regex` pattern, flags inline, matched against each line.
     #[cfg_attr(test, schemars(with = "String"))]
     pub(crate) pattern: Spanned<String>,
-    /// `GDScript` sources the pattern flags, each judged as a small file.
-    #[serde(rename = "match")]
+    /// `GDScript` sources the pattern must flag, each judged as a small file.
+    /// None when left out.
+    #[serde(rename = "match", default)]
     #[cfg_attr(test, schemars(with = "Vec<String>"))]
-    pub(crate) matches: Spanned<Vec<Spanned<String>>>,
-    /// Near-miss `GDScript` sources the pattern passes.
+    pub(crate) matches: Vec<Spanned<String>>,
+    /// Near-miss `GDScript` sources the pattern must pass. None when left out.
+    #[serde(default)]
     #[cfg_attr(test, schemars(with = "Vec<String>"))]
-    pub(crate) no_match: Spanned<Vec<Spanned<String>>>,
+    pub(crate) no_match: Vec<Spanned<String>>,
     /// Reserved for tree-sitter queries.
     #[serde(default)]
     #[cfg_attr(test, schemars(skip))]
@@ -69,12 +71,6 @@ pub(super) fn validate(file: &ConfigFile, forbid: &Forbid) -> Result<(), Error> 
     for entry in paths.chain(&forbid.exclude) {
         if let Some(message) = path_error(entry.get_ref()) {
             return Err(file.error(&entry.span(), format!("{id}: {message}")));
-        }
-    }
-    for (examples, field) in [(&forbid.matches, "match"), (&forbid.no_match, "no_match")] {
-        if examples.get_ref().is_empty() {
-            let message = format!("{id}: `{field}` needs at least one example");
-            return Err(file.error(&examples.span(), message));
         }
     }
     Ok(())

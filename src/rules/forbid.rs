@@ -112,12 +112,14 @@ impl ProjectRule {
         forbid: &'f Forbid,
         mask: Mask,
     ) -> Option<(&'f Spanned<String>, String)> {
-        let matching = forbid.matches.get_ref().iter().map(|e| (e, Example::Match));
+        let matching = forbid
+            .matches
+            .iter()
+            .map(|example| (example, Example::Match));
         let near_misses = forbid
             .no_match
-            .get_ref()
             .iter()
-            .map(|e| (e, Example::NoMatch));
+            .map(|example| (example, Example::NoMatch));
         matching
             .chain(near_misses)
             .find_map(|(example, kind)| Some((example, self.misjudged(example, kind, mask)?)))

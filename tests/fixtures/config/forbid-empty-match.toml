@@ -1,6 +1,0 @@
-[[forbid]]
-id = "no-print"
-message = "No print."
-pattern = '\bprint\('
-match = []
-no_match = ['log(1)']

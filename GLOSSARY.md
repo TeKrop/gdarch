@@ -46,7 +46,7 @@ A baseline entry that accepts more violations than the project now has, or that 
 A rule that ships with the tool and cites at least one source.
 
 **Project rule**
-A rule a user writes for their own project. It carries examples of code it must and must not flag, and the tool checks those examples. It cites no source.
+A rule a user writes for their own project. It may carry examples of code it must and must not flag, and the tool checks them on every run. It cites no source.
 
 **Project file**
 A `.gd`, `.tscn` or `.tres` file the tool analyzes. It is one vertex of the dependency graph.

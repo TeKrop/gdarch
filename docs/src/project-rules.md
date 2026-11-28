@@ -20,11 +20,11 @@ message = "Every print() in app/ goes through Log."
 paths = ["app/"]
 exclude = ["log.gd"]
 pattern = '\bprint(_rich)?\('
-match = ['print("hi")', 'print_rich("[b]hi[/b]")']
-no_match = ['Log.info("hi")', 'var blueprint := make()  # print(x)']
 ```
 
 This rule reads every file under `app/` except `log.gd`, and flags each line that calls `print()` or `print_rich()`. The violation shows `message` and the ID `print-through-log`.
+
+A rule needs only `id`, `message` and `pattern`. Add [examples](#examples) when the pattern gets a line wrong.
 
 ## What the pattern sees
 
@@ -59,14 +59,34 @@ The regex engine is [`fancy-regex`](https://docs.rs/fancy-regex), so a pattern c
 
 ## Examples
 
-Every project rule needs at least one `match` and one `no_match` example. gdarch runs them before any rule, on every run:
+`match` and `no_match` are optional lists of GDScript examples that test your pattern. Most rules don't need them. Add one when the pattern gets a line wrong, so a later edit of the pattern can't break that line again:
 
-- Each example is GDScript source, masked with the rule's `scan` mode, so it tests the mask as well as the pattern.
+- The pattern misses a line it should flag. Fix the pattern, then add the line to `match`.
+- The pattern flags a line it shouldn't. Fix the pattern, then add the line to `no_match`.
+
+The first rule, with the examples that pin down the bugs it once had:
+
+```toml
+[[forbid]]
+id = "print-through-log"
+message = "Every print() in app/ goes through Log."
+paths = ["app/"]
+exclude = ["log.gd"]
+pattern = '\bprint(_rich)?\('
+match = ['print_rich("[b]hi[/b]")']
+no_match = ['blueprint()', 'Log.info("hi")  # print(x)']
+```
+
+Without `(_rich)?`, the `print_rich()` example fails. Without `\b`, the `blueprint()` example fails. With `scan = "raw"`, the comment example fails.
+
+gdarch runs the examples before any rule, on every run:
+
+- gdarch masks each example with the rule's `scan` mode, so it tests the mask as well as the pattern.
 - gdarch judges an example as a small file, so it may span several lines. A `match` example passes when gdarch flags at least one of its lines, and a `no_match` example passes when gdarch flags none.
 - A failing example is a config error, and gdarch exits with code 2. The message prints the masked text, so you see what the pattern saw.
 
 > [!TIP]
-> A `no_match` example tests a near miss, such as `var blueprint := make()` for `\bprint\(`. It isn't a list of exceptions. Use `exclude` to leave files out.
+> A `no_match` example tests the pattern. It doesn't stop gdarch from flagging that line in your project. Use `exclude` to leave files out, or an inline suppression for one line.
 
 ## Fields
 
@@ -80,8 +100,8 @@ gdarch rejects unknown keys.
 | `exclude` | no | `[]` | the same path errors as `paths`. An entry that removes nothing gives a config warning. |
 | `scan` | no | `"code"` | not `raw`, `code` or `identifiers` |
 | `pattern` | yes | | doesn't compile, or hits the backtrack limit |
-| `match` | yes | | empty, or an example gdarch doesn't flag |
-| `no_match` | yes | | empty, or an example gdarch flags |
+| `match` | no | `[]` | an example gdarch doesn't flag |
+| `no_match` | no | `[]` | an example gdarch flags |
 | `query` | reserved | | set at all. It arrives in a later release. |
 
 Paths are globs relative to the project root, and a directory stands for every file below it. `exclude` follows gitignore rules, so a bare `log.gd` matches that name in any folder. A project rule reads only project files and never flags an external file, such as one under `addons/`.
@@ -100,8 +120,6 @@ print-through-log = "warn"
 id = "print-through-log"
 message = "Every print() in app/ goes through Log."
 pattern = '\bprint\('
-match = ['print("hi")']
-no_match = ['var blueprint := make()']
 ```
 
 The baseline records a project rule's violations like a built-in's, keyed by the matched text. A project rule has no docs page, so `gdarch rule` doesn't list it and its violations have no `docs_url`.
