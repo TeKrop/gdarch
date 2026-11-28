@@ -34,10 +34,11 @@ pub(crate) struct Forbid {
     #[cfg_attr(test, schemars(with = "String"))]
     pub(crate) pattern: Spanned<String>,
     /// `GDScript` sources the pattern must flag, each judged as a small file.
+    /// None when left out.
     #[serde(rename = "match", default)]
     #[cfg_attr(test, schemars(with = "Vec<String>"))]
     pub(crate) matches: Vec<Spanned<String>>,
-    /// Near-miss `GDScript` sources the pattern must pass.
+    /// Near-miss `GDScript` sources the pattern must pass. None when left out.
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "Vec<String>"))]
     pub(crate) no_match: Vec<Spanned<String>>,

@@ -600,7 +600,7 @@
           "type": "string"
         },
         "match": {
-          "description": "`GDScript` sources the pattern must flag, each judged as a small file.",
+          "description": "`GDScript` sources the pattern must flag, each judged as a small file.\nNone when left out.",
           "type": "array",
           "default": [],
           "items": {
@@ -612,7 +612,7 @@
           "type": "string"
         },
         "no_match": {
-          "description": "Near-miss `GDScript` sources the pattern must pass.",
+          "description": "Near-miss `GDScript` sources the pattern must pass. None when left out.",
           "type": "array",
           "default": [],
           "items": {
