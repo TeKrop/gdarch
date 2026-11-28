@@ -219,7 +219,7 @@ fn violation(
         .map(|d| (d.from.as_str(), d.to.as_str()))
         .collect();
     Violation {
-        rule: FolderCycle::META.id,
+        rule: FolderCycle::META.id.into(),
         path: members[0].to_string(),
         message: format!(
             "{} folder groups depend on each other through {} folder dependencies ({} file pairs)",

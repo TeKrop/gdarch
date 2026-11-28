@@ -1,0 +1,7 @@
+[[forbid]]
+id = "no-print"
+message = "No print."
+pattern = '\bprint\('
+paths = ["nowhere"]
+match = ['print(1)']
+no_match = ['log(1)']

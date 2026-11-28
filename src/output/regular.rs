@@ -251,7 +251,7 @@ mod tests {
             note: "preload".to_string(),
         });
         Violation {
-            rule: "fan-in",
+            rule: "fan-in".into(),
             path: "score.gd".to_string(),
             message: "depends".to_string(),
             value: Some(users.len()),
@@ -299,7 +299,7 @@ mod tests {
             note: "preload".to_string(),
         };
         let violation = Violation {
-            rule: "folder-cycle",
+            rule: "folder-cycle".into(),
             path: ".".to_string(),
             message: "depends".to_string(),
             members: vec![".".into(), "game".into(), "ui".into()],

@@ -20,7 +20,7 @@ pub(super) fn write(
             .line
             .map(|line| (line, violation.column.unwrap_or(1)));
         annotation_start(out, violation.level.label(), &file, at)?;
-        let title = escape_property(violation.rule);
+        let title = escape_property(&violation.rule);
         writeln!(
             out,
             ",title={title}::{}",
@@ -59,7 +59,7 @@ fn message(violation: &Violation, root_from_cwd: &str) -> String {
     });
     iter::once(violation.message.clone())
         .chain(related)
-        .chain(iter::once(docs_url(violation.rule)))
+        .chain(iter::once(docs_url(&violation.rule)))
         .collect::<Vec<_>>()
         .join("\n")
 }

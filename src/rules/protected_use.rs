@@ -309,7 +309,7 @@ impl Rule for ProtectedUse {
             .iter()
             .filter_map(|d| Some((d, self.forbidding(d)?)));
         out.extend(forbidden.map(|(d, entry)| Violation {
-            rule: Self::META.id,
+            rule: Self::META.id.into(),
             path: d.from.clone(),
             line: Some(d.line),
             message: entry.message(d),

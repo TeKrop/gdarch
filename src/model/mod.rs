@@ -3,6 +3,7 @@
 mod analysis;
 mod error;
 mod facts;
+mod lines;
 mod node_path;
 mod signals;
 mod violation;
@@ -18,6 +19,7 @@ pub(crate) use facts::{
     ProjectSettings, Reference, ResourcePath, ResultUse, SceneFacts, SceneNode, ScriptFacts,
     ScriptValue, SourceFile, SubResource, Target, UidFile, class_path, is_resource_path,
 };
+pub(crate) use lines::{LineViews, Scan};
 pub(crate) use node_path::{node_path, walk, without_property};
 pub(crate) use signals::{
     Handler, MemberType, Object, Origin, Relay, SignalByName, SignalMethod, SignalUse,

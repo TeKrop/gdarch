@@ -124,7 +124,10 @@ fn summary_lines(out: &mut impl fmt::Write, summary: &Summary, elapsed: Duration
 /// Nothing when `violations` is empty.
 // shortcut: reads every violation; skip the baselined ones once the baseline lands (#66).
 fn rules_line(out: &mut impl fmt::Write, violations: &[Violation]) -> fmt::Result {
-    let rules: BTreeSet<&str> = violations.iter().map(|violation| violation.rule).collect();
+    let rules: BTreeSet<&str> = violations
+        .iter()
+        .map(|violation| violation.rule.as_ref())
+        .collect();
     let rules: Vec<&str> = rules.into_iter().collect();
     let line = match rules.as_slice() {
         [] => return Ok(()),
@@ -301,7 +304,7 @@ mod tests {
         let violations: Vec<Violation> = ids
             .iter()
             .map(|&rule| Violation {
-                rule,
+                rule: rule.into(),
                 ..Violation::default()
             })
             .collect();

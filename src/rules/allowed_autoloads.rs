@@ -100,7 +100,7 @@ impl Rule for AllowedAutoloads {
             .iter()
             .filter(|autoload| !self.allow.contains(&autoload.name));
         out.extend(unlisted.map(|autoload| Violation {
-            rule: Self::META.id,
+            rule: Self::META.id.into(),
             path: PROJECT_GODOT.to_string(),
             line: Some(autoload.line),
             message: format!("autoload `{}` isn't in `allow`", autoload.name),

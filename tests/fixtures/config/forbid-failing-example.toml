@@ -1,0 +1,6 @@
+[[forbid]]
+id = "no-print"
+message = "No print."
+pattern = '\bprint\('
+match = ['print(1)']
+no_match = ['log(1)', 'var x := 1  # print(x)', 'var y := "print(y)"']

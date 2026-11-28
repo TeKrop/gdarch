@@ -17,16 +17,7 @@ pub(crate) struct Glob {
 
 impl<'de> Deserialize<'de> for Glob {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let text = String::deserialize(deserializer)?;
-        if let Some(message) = res_path_error(&text) {
-            return Err(serde::de::Error::custom(message));
-        }
-        let mut builder = GitignoreBuilder::new("");
-        builder
-            .add_line(None, &anchored(&text))
-            .map_err(serde::de::Error::custom)?;
-        let matcher = builder.build().map_err(serde::de::Error::custom)?;
-        Ok(Self { text, matcher })
+        Self::new(&String::deserialize(deserializer)?).map_err(serde::de::Error::custom)
     }
 }
 
@@ -41,6 +32,22 @@ fn anchored(glob: &str) -> String {
 }
 
 impl Glob {
+    /// The glob `text`, or why it isn't one.
+    pub(crate) fn new(text: &str) -> Result<Self, String> {
+        if let Some(message) = res_path_error(text) {
+            return Err(message);
+        }
+        let mut builder = GitignoreBuilder::new("");
+        builder
+            .add_line(None, &anchored(text))
+            .map_err(|error| error.to_string())?;
+        let matcher = builder.build().map_err(|error| error.to_string())?;
+        Ok(Self {
+            text: text.to_string(),
+            matcher,
+        })
+    }
+
     /// The deepest of the project file `file` and its folders that the glob
     /// matches: `app/ui` for `app/ui/hud.gd` and the glob `app/ui`.
     pub(crate) fn matched_prefix<'p>(&self, file: &'p str) -> Option<&'p str> {

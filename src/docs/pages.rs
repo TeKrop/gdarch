@@ -290,6 +290,10 @@ const EXAMPLES: &[(&str, &str)] = &[
         "extension_classes",
         "extension_classes = [\"Steam\", \"FMODStudio\"]\n",
     ),
+    (
+        "forbid",
+        "[[forbid]]\nid = \"print-through-log\"\nmessage = \"Every print() in app/ goes through Log.\"\npaths = [\"app/\"]\nexclude = [\"log.gd\"]\npattern = '\\bprint(_rich)?\\('\nmatch = ['print(\"hi\")', 'print_rich(\"[b]hi[/b]\")']\nno_match = ['Log.info(\"hi\")', 'var blueprint := make()  # print(x)']\n",
+    ),
     ("preset", "preset = \"strict\"\n"),
     (
         "presets",
@@ -476,8 +480,8 @@ fn assert_valid_configs(page: &str) {
     for block in toml_blocks(page) {
         let config =
             crate::config::from_text(block).unwrap_or_else(|error| panic!("{error}\n{block}"));
-        let (_, warnings) =
-            crate::rules::registry(&config).unwrap_or_else(|error| panic!("{error}\n{block}"));
+        let (_, warnings) = crate::rules::registry(&config, crate::script::line_views)
+            .unwrap_or_else(|error| panic!("{error}\n{block}"));
         assert!(warnings.is_empty(), "{warnings:?}\n{block}");
     }
 }

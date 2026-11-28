@@ -232,7 +232,7 @@ impl PublicInterface {
     fn violation(&self, file: &str, class: Option<&str>, count: Count, found: usize) -> Violation {
         let (owner, key) = class_owner_key(class, count.name());
         Violation {
-            rule: Self::META.id,
+            rule: Self::META.id.into(),
             path: file.to_string(),
             message: format!(
                 "{owner} declares {found} public {}, more than the max of {}",

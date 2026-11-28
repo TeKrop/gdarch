@@ -1,4 +1,5 @@
 //! What a rule reports, and the counts of the summary.
+use std::borrow::Cow;
 use std::cmp::Ordering;
 
 use serde::Serialize;
@@ -49,7 +50,7 @@ pub(crate) enum MemberKind {
 /// One place where a rule's check fails.
 #[derive(Debug, Default)]
 pub(crate) struct Violation {
-    pub(crate) rule: &'static str,
+    pub(crate) rule: Cow<'static, str>,
     /// The engine sets it from the level config resolved for the rule.
     pub(crate) level: Level,
     pub(crate) path: String,
@@ -77,13 +78,20 @@ pub(crate) struct Violation {
 impl Violation {
     /// The report order: path, line, column, rule, then message.
     pub(crate) fn cmp_report_order(&self, other: &Self) -> Ordering {
-        (&self.path, self.line, self.column, self.rule, &self.message).cmp(&(
-            &other.path,
-            other.line,
-            other.column,
-            other.rule,
-            &other.message,
-        ))
+        (
+            &self.path,
+            self.line,
+            self.column,
+            &self.rule,
+            &self.message,
+        )
+            .cmp(&(
+                &other.path,
+                other.line,
+                other.column,
+                &other.rule,
+                &other.message,
+            ))
     }
 
     /// Whether the violation's path or a related path lies inside `focus`,

@@ -1,0 +1,9 @@
+[rules]
+no-print = { level = "warn", max = 3 }
+
+[[forbid]]
+id = "no-print"
+message = "No print."
+pattern = '\bprint\('
+match = ['print(1)']
+no_match = ['log(1)']

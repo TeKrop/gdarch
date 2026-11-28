@@ -118,7 +118,7 @@ pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Ou
         .map(|path| discover::project_path(&root, path).map(root_if_project_godot))
         .collect::<Result<_, _>>()?;
     let config = config::load(&root, config)?;
-    let (rules, mut warnings) = rules::registry(&config)?;
+    let (rules, mut warnings) = rules::registry(&config, script::line_views)?;
     let settings = project::extract(&discover::project_godot(&root)?);
     let discover::Discovered {
         files,

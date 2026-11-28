@@ -366,6 +366,7 @@ dependencies = [
  "annotate-snippets",
  "anstream",
  "clap",
+ "fancy-regex",
  "gdsyntax",
  "ignore",
  "insta",

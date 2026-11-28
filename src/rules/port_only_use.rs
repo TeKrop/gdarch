@@ -338,7 +338,7 @@ fn is_extends(d: &Dependency) -> bool {
 /// The violation for `d`, which names an adapter of `port`.
 fn violation(d: &Dependency, port: &str) -> Violation {
     Violation {
-        rule: PortOnlyUse::META.id,
+        rule: PortOnlyUse::META.id.into(),
         path: d.from.clone(),
         line: Some(d.line),
         message: format!(

@@ -408,7 +408,7 @@ impl Rule for LayerDependency {
         };
         let crossings = self.crossings(project, &places);
         out.extend(crossings.map(|(d, crossing)| Violation {
-            rule: Self::META.id,
+            rule: Self::META.id.into(),
             path: d.from.clone(),
             line: Some(d.line),
             message: self.message(d, crossing),

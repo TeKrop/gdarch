@@ -1,0 +1,19 @@
+---
+source: tests/config.rs
+expression: report(&outcome)
+---
+warning: /home/valentin/workspace/gdarch/tests/fixtures/config/forbid.toml:34:6: print-through-log: `exclude` entry `nothing.gd` removes no file
+app/game.gd:3:3: warning[raw-game] Game is named, even in a comment.
+app/game.gd:6:2: error[game-outside-rules] Reach Game only through Game.Rules.
+app/game.gd:6:2: warning[identifier-game] Game is named outside a string.
+app/game.gd:6:2: warning[raw-game] Game is named, even in a comment.
+app/game.gd:7:12: error[game-outside-rules] Reach Game only through Game.Rules.
+app/game.gd:7:12: warning[raw-game] Game is named, even in a comment.
+app/game.gd:8:2: error[print-through-log] Every print() goes through Log.
+app/hud.tscn:4:9: error[game-outside-rules] Reach Game only through Game.Rules.
+app/hud.tscn:4:9: warning[identifier-game] Game is named outside a string.
+app/hud.tscn:4:9: warning[raw-game] Game is named, even in a comment.
+
+Checked 4 files (3 gd, 1 tscn) in [TIME], 2 unresolved
+Found 4 errors and 6 warnings
+Read a rule with gdarch rule <id>: game-outside-rules, identifier-game, print-through-log, raw-game

@@ -103,6 +103,11 @@ fn config_mistakes_are_errors_with_a_position() {
         "protected-allow-no-file",
         "protected-allow-inside",
     ];
+    insta::assert_snapshot!(config_errors(&names));
+}
+
+/// The error `check_with` gives on each config of `names`, one per line.
+fn config_errors(names: &[&str]) -> String {
     let root = fixture("config").display().to_string();
     let errors: Vec<String> = names
         .iter()
@@ -111,7 +116,25 @@ fn config_mistakes_are_errors_with_a_position() {
             Err(error) => error.to_string().replace(&root, "[CONFIG]"),
         })
         .collect();
-    insta::assert_snapshot!(errors.join("\n"));
+    errors.join("\n")
+}
+
+#[test]
+fn project_rule_mistakes_are_errors_with_a_position() {
+    let names = [
+        "forbid-query",
+        "forbid-unknown-key",
+        "forbid-builtin-id",
+        "forbid-duplicate-id",
+        "forbid-empty-match",
+        "forbid-failing-example",
+        "forbid-bad-pattern",
+        "forbid-rule-setting",
+        "forbid-paths-no-file",
+        "forbid-multi-line-message",
+        "forbid-parent-path",
+    ];
+    insta::assert_snapshot!(config_errors(&names));
 }
 
 #[test]
@@ -154,4 +177,16 @@ fn a_dependency_that_breaks_layers_and_protected_files_fails_both_rules() {
             "{rule} misses a.gd:2: {report}"
         );
     }
+}
+
+/// Project rules over each scan mode, lookaround and inline flags: `.tscn`
+/// lines are read raw, `addons/` is never flagged, `[rules]` and a custom
+/// preset set levels, and an `exclude` entry that removes nothing warns.
+#[test]
+fn project_rules_flag_each_line_their_pattern_matches_in_their_scan_mode() {
+    let config = fixture("config").join("forbid.toml");
+    let outcome = gdarch::check(&fixture("forbid"), Some(&config), &[]).unwrap();
+    insta::with_settings!({ filters => vec![TIME] }, {
+        insta::assert_snapshot!(report(&outcome));
+    });
 }
