@@ -422,7 +422,7 @@ pub fn update_baseline(
     let entries = baseline::read(&path)?;
     let analyzed = analyze(&root, config, &[])?;
     let (entries, change) = baseline::update(&analyzed.violations, entries, update);
-    baseline::write(&path, &entries)?;
+    baseline::write(&path, entries)?;
     Ok(change)
 }
 

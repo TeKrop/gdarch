@@ -174,8 +174,7 @@ fn config_error(path: &Path, error: &serde_json::Error) -> Error {
 /// # Errors
 ///
 /// An I/O error when the file can't be written.
-pub(crate) fn write(path: &Path, entries: &[BaselineEntry]) -> Result<(), Error> {
-    let mut entries = entries.to_vec();
+pub(crate) fn write(path: &Path, mut entries: Vec<BaselineEntry>) -> Result<(), Error> {
     entries.sort();
     let file = FileOut {
         tool: env!("CARGO_PKG_NAME"),
@@ -206,6 +205,8 @@ fn place(entry: &BaselineEntry) -> Place<'_> {
 }
 
 /// What a run found at each place, next to what the baseline allows there.
+/// `found` holds every place of the violations it was built from, so
+/// indexing it with one of their places can't panic.
 struct Tally<'a> {
     /// How many violations need each place, or for a threshold rule the
     /// highest measured value.
