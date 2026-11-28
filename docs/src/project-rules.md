@@ -59,7 +59,7 @@ The regex engine is [`fancy-regex`](https://docs.rs/fancy-regex), so a pattern c
 
 ## Examples
 
-`match` and `no_match` are optional lists of GDScript examples that test your pattern. Most rules don't need them. Add one when the pattern gets a line wrong, so it can't get that line wrong again:
+`match` and `no_match` are optional lists of GDScript examples that test your pattern. Most rules don't need them. Add one when the pattern gets a line wrong, so a later edit of the pattern can't break that line again:
 
 - The pattern misses a line it should flag. Fix the pattern, then add the line to `match`.
 - The pattern flags a line it shouldn't. Fix the pattern, then add the line to `no_match`.
@@ -77,7 +77,7 @@ match = ['print_rich("[b]hi[/b]")']
 no_match = ['blueprint()', 'Log.info("hi")  # print(x)']
 ```
 
-`print_rich()` fails a pattern that ends in `print\(`. `blueprint()` fails one with no `\b`. The comment would fail with `scan = "raw"`.
+Without `(_rich)?`, the `print_rich()` example fails. Without `\b`, the `blueprint()` example fails. With `scan = "raw"`, the comment example fails.
 
 gdarch runs the examples before any rule, on every run:
 

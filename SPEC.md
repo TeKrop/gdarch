@@ -499,8 +499,8 @@ message = "Every print() in app/ goes through Log."
 paths = ["app/"]
 exclude = ["log.gd"]
 pattern = '\bprint(_rich)?\('
-match = ['print("hi")', 'print_rich("[b]hi[/b]")']
-no_match = ['Log.info("hi")', 'blueprint()  # print(x)']
+match = ['print_rich("[b]hi[/b]")']
+no_match = ['blueprint()', 'Log.info("hi")  # print(x)']
 ```
 
 teklondike's 31 forbid rules in `scripts/archlint.toml` are a test corpus, not a spec.
