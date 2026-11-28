@@ -23,6 +23,7 @@ rustc-ice-*.txt
 #  option (not recommended) you can uncomment the following to ignore the entire idea folder.
 #.idea/
 
-# cargo-run-bin tools and the built docs site
+# cargo-run-bin tools, uv's environment and the built docs site
 .bin/
-docs/book/
+.venv/
+docs/site/

@@ -5,7 +5,7 @@ use super::{
 use crate::model::{Level, Project, Violation};
 
 /// The fixture's three users with `max = 2`. A link's id starts with its
-/// mechanism group, which `docs/gdarch.css` colors.
+/// mechanism group, which `docs/src/gdarch.css` colors.
 const DIAGRAM: &str = r#"flowchart LR
     hud["hud.gd"]:::script
     menu["menu.gd"]:::script

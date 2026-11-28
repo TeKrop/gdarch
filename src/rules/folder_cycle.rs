@@ -8,7 +8,7 @@ use crate::model::{Dependency, Level, MemberKind, Project, Related, Violation, i
 
 /// A tangle between `app/magik` and its subfolder `spells` that no file pair
 /// closes, and `ui`, which uses `app/magik` but which it doesn't use back. A
-/// link's id starts with its mechanism group, which `docs/gdarch.css` colors.
+/// link's id starts with its mechanism group, which `docs/src/gdarch.css` colors.
 const DIAGRAM: &str = r#"flowchart LR
     subgraph flagged["Tangle in app/magik"]
         subgraph loose["app/magik"]

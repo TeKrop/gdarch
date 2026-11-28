@@ -4,105 +4,109 @@ Each section is what `--help` prints.
 
 ## `gdarch`
 
-<pre class="help"><span class="heading">Usage:</span> <span class="literal">gdarch</span> <span class="placeholder">[OPTIONS]</span>
-       <span class="literal">gdarch</span> <span class="placeholder">&lt;COMMAND&gt;</span>
+```text
+Usage: gdarch [OPTIONS]
+       gdarch <COMMAND>
 
-<span class="heading">Commands:</span>
-  <span class="literal">check</span>  Check a project's architecture
-  <span class="literal">init</span>   Write a starter `gdarch.toml` next to `project.godot`
-  <span class="literal">rule</span>   List the built-in rules, or print one rule's page
-  <span class="literal">help</span>   Print this message or the help of the given subcommand(s)
+Commands:
+  check  Check a project's architecture
+  init   Write a starter `gdarch.toml` next to `project.godot`
+  rule   List the built-in rules, or print one rule's page
+  help   Print this message or the help of the given subcommand(s)
 
-<span class="heading">Options:</span>
-      <span class="literal">--schema-version</span>  Print the version of the `--format json` document's schema
-  <span class="literal">-h</span>, <span class="literal">--help</span>            Print help
-  <span class="literal">-V</span>, <span class="literal">--version</span>         Print version
-</pre>
+Options:
+      --schema-version  Print the version of the `--format json` document's schema
+  -h, --help            Print help
+  -V, --version         Print version
+```
 
 ## `gdarch check`
 
-<pre class="help">Check a project's architecture
+```text
+Check a project's architecture
 
-<span class="heading">Usage:</span> <span class="literal">gdarch check</span> <span class="placeholder">[OPTIONS]</span> <span class="placeholder">[PATHS]...</span>
+Usage: gdarch check [OPTIONS] [PATHS]...
 
-<span class="heading">Arguments:</span>
-  <span class="placeholder">[PATHS]...</span>
+Arguments:
+  [PATHS]...
           Files and folders to report on. The whole project is still analyzed
 
-<span class="heading">Options:</span>
-      <span class="literal">--config</span><span class="placeholder"> </span><span class="placeholder">&lt;CONFIG&gt;</span>
+Options:
+      --config <CONFIG>
           The config file to use instead of `gdarch.toml`
 
-      <span class="literal">--format</span><span class="placeholder"> </span><span class="placeholder">&lt;FORMAT&gt;</span>
+      --format <FORMAT>
           How to write the violations
 
           Possible values:
-          - <span class="literal">concise</span>: One line per violation
-          - <span class="literal">regular</span>: Each violation, then its related lines indented below
-          - <span class="literal">full</span>:    Snippets with carets, and every dependency inside a tangle
-          - <span class="literal">github</span>:  GitHub Actions annotations
-          - <span class="literal">json</span>:    One versioned document, with baselined violations kept
+          - concise: One line per violation
+          - regular: Each violation, then its related lines indented below
+          - full:    Snippets with carets, and every dependency inside a tangle
+          - github:  GitHub Actions annotations
+          - json:    One versioned document, with baselined violations kept
           
           [default: regular]
 
-  <span class="literal">-h</span>, <span class="literal">--help</span>
+  -h, --help
           Print help (see a summary with '-h')
 
 Analyzes the whole project, then reports the violations that touch the given
 paths, or every violation with no path. Exits 1 when a violation is an error,
 and 2 when the check can't run.
 
-<span class="heading">Examples:</span>
-  <span class="literal">gdarch check</span>                   Check the project in the current folder
-  <span class="literal">gdarch check scenes/player.gd</span>  Report only what touches one file
-  <span class="literal">gdarch check --format github</span>   Write GitHub Actions annotations
-</pre>
+Examples:
+  gdarch check                   Check the project in the current folder
+  gdarch check scenes/player.gd  Report only what touches one file
+  gdarch check --format github   Write GitHub Actions annotations
+```
 
 ## `gdarch init`
 
-<pre class="help">Write a starter `gdarch.toml` next to `project.godot`
+```text
+Write a starter `gdarch.toml` next to `project.godot`
 
-<span class="heading">Usage:</span> <span class="literal">gdarch init</span> <span class="placeholder">[PATH]</span>
+Usage: gdarch init [PATH]
 
-<span class="heading">Arguments:</span>
-  <span class="placeholder">[PATH]</span>
+Arguments:
+  [PATH]
           A path inside the project
           
           [default: .]
 
-<span class="heading">Options:</span>
-  <span class="literal">-h</span>, <span class="literal">--help</span>
+Options:
+  -h, --help
           Print help (see a summary with '-h')
 
 Writes `gdarch.toml` with `preset = "recommended"` next to the `project.godot`
 that PATH is in. It never overwrites an existing file.
 
-<span class="heading">Examples:</span>
-  <span class="literal">gdarch init</span>             Write the config of the project in the current folder
-  <span class="literal">gdarch init ../my-game</span>  Write the config of another project
-</pre>
+Examples:
+  gdarch init             Write the config of the project in the current folder
+  gdarch init ../my-game  Write the config of another project
+```
 
 ## `gdarch rule`
 
-<pre class="help">List the built-in rules, or print one rule's page
+```text
+List the built-in rules, or print one rule's page
 
-<span class="heading">Usage:</span> <span class="literal">gdarch rule</span> <span class="placeholder">[ID]</span>
+Usage: gdarch rule [ID]
 
-<span class="heading">Arguments:</span>
-  <span class="placeholder">[ID]</span>
+Arguments:
+  [ID]
           The rule to print, such as `dependency-cycle`
 
-<span class="heading">Options:</span>
-  <span class="literal">-h</span>, <span class="literal">--help</span>
+Options:
+  -h, --help
           Print help (see a summary with '-h')
 
 Reads no project and no config, so the list holds only the built-in rules.
 
-<span class="heading">Examples:</span>
-  <span class="literal">gdarch rule</span>                   List the built-in rules
-  <span class="literal">gdarch rule dependency-cycle</span>  Print the page of one rule
+Examples:
+  gdarch rule                   List the built-in rules
+  gdarch rule dependency-cycle  Print the page of one rule
 
-<span class="heading">Built-in rules:</span>
+Built-in rules:
   rule                      family       presets              default
   allowed-autoloads         coupling     none                 off
   dependency-cycle          coupling     recommended, strict  error
@@ -128,4 +132,4 @@ Reads no project and no config, so the list holds only the built-in rules.
   signal-by-name            signals      recommended, strict  error
   static-var                coupling     strict               off
   upward-node-access        node access  recommended, strict  error
-</pre>
+```

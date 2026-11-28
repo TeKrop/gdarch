@@ -7,7 +7,7 @@ use super::{
 use crate::model::{Dependency, FileKind, Level, Mechanism, Project, Violation};
 
 /// The fixture: a port, two adapters, and the files that use them. A link's
-/// id starts with its mechanism group, which `docs/gdarch.css` colors.
+/// id starts with its mechanism group, which `docs/src/gdarch.css` colors.
 const DIAGRAM: &str = r#"flowchart TB
     game["game.gd"]:::script
     main["main.gd, in wiring"]:::script

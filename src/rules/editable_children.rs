@@ -9,7 +9,7 @@ use crate::model::{Level, Project, Scene, SceneNode, Violation};
 /// tints the enemy's sprite in `before`, and sets the exported `tint` in
 /// `after`.
 /// A tree line has no arrow, and a lookup's link id, `flagged` or `passes`,
-/// picks its color in `docs/gdarch.css`.
+/// picks its color in `docs/src/gdarch.css`.
 const DIAGRAM: &str = r#"flowchart TB
     level["Level"]:::treeNode
     subgraph instance["Enemy, an instance of enemy.tscn"]

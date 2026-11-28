@@ -8,7 +8,7 @@ use crate::model::{Level, NodeAccess, NodeAccessKind, Project, ResultUse, Violat
 /// reaches the panel through its score label in `before`, and keeps it in a
 /// `%` field in `after`.
 /// A tree line has no arrow, and a lookup's link id, `flagged` or `passes`,
-/// picks its color in `docs/gdarch.css`.
+/// picks its color in `docs/src/gdarch.css`.
 const DIAGRAM: &str = r#"flowchart TB
     hud["Hud (hud.gd)"]:::treeNode
     panel["Panel"]:::treeNode

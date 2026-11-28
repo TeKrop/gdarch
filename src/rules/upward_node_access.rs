@@ -13,7 +13,7 @@ const fn default_max() -> usize {
 /// climbs to the level in `before`, and `level.gd` looks its child up in
 /// `after`.
 /// A tree line has no arrow, and a lookup's link id, `flagged` or `passes`,
-/// picks its color in `docs/gdarch.css`.
+/// picks its color in `docs/src/gdarch.css`.
 const DIAGRAM: &str = r#"flowchart TB
     level["Level (level.gd)"]:::treeNode
     coin["Coin (coin.gd)"]:::treeNode

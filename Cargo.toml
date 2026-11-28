@@ -9,7 +9,7 @@ repository = "https://github.com/TeKrop/gdarch"
 homepage = "https://tekrop.github.io/gdarch/"
 readme = "README.md"
 # The vendored Mermaid scripts only serve the docs site.
-exclude = ["docs/mermaid.min.js", "docs/mermaid-init.js"]
+exclude = ["docs/src/mermaid.min.js", "docs/src/gd-mermaid.js"]
 keywords = ["godot", "gdscript", "linter", "architecture"]
 categories = ["command-line-utilities", "development-tools"]
 
@@ -77,8 +77,6 @@ cognitive_complexity = "warn"
 
 [package.metadata.bin]
 cargo-binstall = { version = "1.27.0" }
-mdbook = { version = "0.5.4", locked = true }
-mdbook-mermaid = { version = "0.17.1", locked = true }
 lychee = { version = "0.24.2", locked = true }
 cargo-insta = { version = "1.49.0", locked = true }
 cargo-deny = { version = "0.20.2", locked = true }

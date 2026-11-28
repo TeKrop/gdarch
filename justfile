@@ -117,19 +117,18 @@ deps:
 package:
     cargo package --locked
 
-# Build the docs site and check its links offline.
+# Build the docs site and fail on any broken page link or anchor.
 site:
-    cargo bin mdbook build docs
-    cargo bin lychee --offline --no-progress docs/book
+    uv run zensical build --strict --clean -f docs/zensical.toml
 
 # Build the docs site and check every link, external ones included.
 site-links:
-    cargo bin mdbook build docs
-    cargo bin lychee --no-progress docs/book
+    just site
+    cargo bin lychee --no-progress docs/site
 
 # Serve the docs site locally and open it in the browser.
 site-serve:
-    cargo bin mdbook serve docs --open
+    uv run zensical serve -f docs/zensical.toml --open
 
 # Build the release binary. Timing it on the corpora comes with the corpora ticket.
 bench:

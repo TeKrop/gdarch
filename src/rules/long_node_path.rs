@@ -13,7 +13,7 @@ const fn default_max() -> usize {
 /// `max = 2`: `hud.gd` walks three segments down in `before`, and names the
 /// unique `%Score` in `after`.
 /// A tree line has no arrow, and a lookup's link id, `flagged` or `passes`,
-/// picks its color in `docs/gdarch.css`.
+/// picks its color in `docs/src/gdarch.css`.
 const DIAGRAM: &str = r#"flowchart TB
     hud["Hud (hud.gd)"]:::treeNode
     margin["Margin"]:::treeNode

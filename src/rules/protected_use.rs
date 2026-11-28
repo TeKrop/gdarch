@@ -7,7 +7,7 @@ use super::{
 use crate::model::{Dependency, Level, Project, Violation};
 
 /// The fixture: an addon behind `app/audio` and a private folder. A link's
-/// id starts with its mechanism group, which `docs/gdarch.css` colors.
+/// id starts with its mechanism group, which `docs/src/gdarch.css` colors.
 const DIAGRAM: &str = r#"flowchart TB
     game["app/game.gd"]:::script
     music["app/audio/music.gd"]:::script

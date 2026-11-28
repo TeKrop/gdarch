@@ -13,7 +13,7 @@ mod examples;
 use examples::{DEEPEST, DEEPEST_DIAGRAM, INDEPENDENT, INDEPENDENT_DIAGRAM, STACK, STACK_DIAGRAM};
 
 /// The fixture's three layers, top to bottom. A link's id starts with its
-/// mechanism group, which `docs/gdarch.css` colors. The flagged link goes up.
+/// mechanism group, which `docs/src/gdarch.css` colors. The flagged link goes up.
 const DIAGRAM: &str = r#"flowchart TB
     subgraph board["Layer board"]
         hud["board/hud.gd"]:::script

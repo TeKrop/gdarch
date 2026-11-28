@@ -8,7 +8,7 @@ use crate::model::{Level, Project, SignalFlow, Violation};
 
 /// The fixture's tree: the player's `died` climbs two parents. A tree line
 /// has no arrow, and a re-emit's link id, `flagged` or `passes`, picks its
-/// color in `docs/gdarch.css`.
+/// color in `docs/src/gdarch.css`.
 const DIAGRAM: &str = r#"flowchart TB
     main["Main (main.gd)"]:::treeNode
     level["Level (level.gd)"]:::treeNode

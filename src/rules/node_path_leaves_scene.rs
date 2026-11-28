@@ -7,7 +7,7 @@ use crate::model::{Level, NodePathValue, Project, Violation, walk, without_prope
 /// sets `target` on its root to a node of `level.tscn`, and `sprite` to its
 /// own child.
 /// A tree line has no arrow, and a lookup's link id, `flagged` or `passes`,
-/// picks its color in `docs/gdarch.css`.
+/// picks its color in `docs/src/gdarch.css`.
 const DIAGRAM: &str = r#"flowchart TB
     subgraph levelScene["level.tscn"]
         level["Level"]:::treeNode

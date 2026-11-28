@@ -9,7 +9,7 @@ use crate::config::res_path_error;
 use crate::model::{Level, Project, Violation};
 
 /// The fixture's two files with `max = 2`. A link's id starts with its
-/// mechanism group, which `docs/gdarch.css` colors. The dashed link goes to
+/// mechanism group, which `docs/src/gdarch.css` colors. The dashed link goes to
 /// the exempt target.
 const DIAGRAM: &str = r#"flowchart LR
     subgraph flagged["Flagged, 3 targets"]
