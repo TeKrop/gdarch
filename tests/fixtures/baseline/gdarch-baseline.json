@@ -1,0 +1,42 @@
+{
+  "tool": "gdarch",
+  "baseline_version": 1,
+  "entries": [
+    {
+      "rule": "fan-out",
+      "path": "hub.gd",
+      "key": "fan-out",
+      "value": 3
+    },
+    {
+      "rule": "gone-rule",
+      "path": "log.gd",
+      "key": "anything",
+      "count": 1
+    },
+    {
+      "rule": "no-print",
+      "path": "log.gd",
+      "key": "print(",
+      "count": 1
+    },
+    {
+      "rule": "node-search",
+      "path": "grown.gd",
+      "key": "find_child(\"Player\")",
+      "count": 1
+    },
+    {
+      "rule": "node-search",
+      "path": "lowered.gd",
+      "key": "find_child(\"Enemy\")",
+      "count": 2
+    },
+    {
+      "rule": "node-search",
+      "path": "swap.gd",
+      "key": "find_child(\"Old\")",
+      "count": 1
+    }
+  ]
+}

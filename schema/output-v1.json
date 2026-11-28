@@ -16,9 +16,10 @@
       "minimum": 0
     },
     "stale": {
+      "description": "The stale baseline entries inside the focus, as the baseline file\nwrites them.",
       "type": "array",
       "items": {
-        "$ref": "#/$defs/Stale"
+        "$ref": "#/$defs/BaselineEntry"
       }
     },
     "summary": {
@@ -61,6 +62,56 @@
     "unresolved"
   ],
   "$defs": {
+    "BaselineEntry": {
+      "description": "One entry of `gdarch-baseline.json`, also the record of a stale entry in\nthe `json` document.",
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "rule": {
+          "type": "string"
+        }
+      },
+      "oneOf": [
+        {
+          "description": "How many violations hold the key.",
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "count"
+          ]
+        },
+        {
+          "description": "The measured value of a threshold rule (SPEC.md §9.3).",
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "value"
+          ]
+        }
+      ],
+      "required": [
+        "rule",
+        "path",
+        "key"
+      ]
+    },
     "JsonRelated": {
       "description": "Another place a violation points to.",
       "type": "object",
@@ -266,32 +317,6 @@
       "enum": [
         "warn",
         "error"
-      ]
-    },
-    "Stale": {
-      "description": "A baseline entry that matches nothing, or allows more than the run found.",
-      "type": "object",
-      "properties": {
-        "count": {
-          "type": "integer",
-          "format": "uint",
-          "minimum": 0
-        },
-        "key": {
-          "type": "string"
-        },
-        "path": {
-          "type": "string"
-        },
-        "rule": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "rule",
-        "path",
-        "key",
-        "count"
       ]
     },
     "Summary": {

@@ -1,6 +1,7 @@
 //! Every fact type, and the library's `Error`. This module imports nothing
 //! from the crate.
 mod analysis;
+mod baseline;
 mod error;
 mod facts;
 mod lines;
@@ -12,6 +13,7 @@ pub(crate) use analysis::{
     ClassDepth, Confidence, Dependency, InheritedScene, MissingPath, Project, Scene, Script,
     SignalFlow, Unresolved, is_external, is_imported,
 };
+pub(crate) use baseline::{Amount, BaselineEntry, StaleEntry};
 pub use error::{Error, PathProblem, Position, Warning};
 pub(crate) use facts::{
     Autoload, Connection, Declaration, DeclarationKind, Editable, ExtResource, FileKind, Mechanism,
@@ -26,4 +28,6 @@ pub(crate) use signals::{
     SignalUseKind, Start,
 };
 pub use violation::Summary;
-pub(crate) use violation::{Level, MemberKind, Related, RuleOrigin, Violation, is_inside};
+pub(crate) use violation::{
+    Level, MemberKind, Related, RuleOrigin, Violation, in_focus, is_inside,
+};

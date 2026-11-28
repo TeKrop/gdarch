@@ -1,0 +1,170 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/baseline
+    - "--format"
+    - json
+---
+success: false
+exit_code: 1
+----- stdout -----
+{
+  "tool": "gdarch",
+  "version": "[VERSION]",
+  "schema_version": 1,
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "baselined": 3,
+    "files": 5,
+    "gd": 5,
+    "tscn": 0,
+    "tres": 0,
+    "unparsed": 0,
+    "unresolved": 0
+  },
+  "violations": [
+    {
+      "rule": "node-search",
+      "level": "error",
+      "path": "grown.gd",
+      "line": 5,
+      "message": "`find_child(\"Player\")` searches the tree for a node (2 found, baseline allows 1)",
+      "docs_url": "https://tekrop.github.io/gdarch/rules/node-search.html",
+      "keys": [
+        {
+          "path": "grown.gd",
+          "key": "find_child(\"Player\")"
+        }
+      ],
+      "baselined": false,
+      "related": []
+    },
+    {
+      "rule": "node-search",
+      "level": "error",
+      "path": "grown.gd",
+      "line": 6,
+      "message": "`find_child(\"Player\")` searches the tree for a node (2 found, baseline allows 1)",
+      "docs_url": "https://tekrop.github.io/gdarch/rules/node-search.html",
+      "keys": [
+        {
+          "path": "grown.gd",
+          "key": "find_child(\"Player\")"
+        }
+      ],
+      "baselined": false,
+      "related": []
+    },
+    {
+      "rule": "fan-out",
+      "level": "error",
+      "path": "hub.gd",
+      "message": "depends on 2 project files, more than the max of 1",
+      "docs_url": "https://tekrop.github.io/gdarch/rules/fan-out.html",
+      "keys": [
+        {
+          "path": "hub.gd",
+          "key": "fan-out"
+        }
+      ],
+      "baselined": true,
+      "related": [
+        {
+          "path": "hub.gd",
+          "line": 2,
+          "target": "grown.gd",
+          "mechanism": "preload"
+        },
+        {
+          "path": "hub.gd",
+          "line": 3,
+          "target": "swap.gd",
+          "mechanism": "preload"
+        }
+      ]
+    },
+    {
+      "rule": "no-print",
+      "level": "error",
+      "path": "log.gd",
+      "line": 5,
+      "column": 2,
+      "message": "Log through Log.",
+      "keys": [
+        {
+          "path": "log.gd",
+          "key": "print("
+        }
+      ],
+      "baselined": true,
+      "related": []
+    },
+    {
+      "rule": "node-search",
+      "level": "error",
+      "path": "lowered.gd",
+      "line": 5,
+      "message": "`find_child(\"Enemy\")` searches the tree for a node",
+      "docs_url": "https://tekrop.github.io/gdarch/rules/node-search.html",
+      "keys": [
+        {
+          "path": "lowered.gd",
+          "key": "find_child(\"Enemy\")"
+        }
+      ],
+      "baselined": true,
+      "related": []
+    },
+    {
+      "rule": "node-search",
+      "level": "error",
+      "path": "swap.gd",
+      "line": 5,
+      "message": "`find_child(\"New\")` searches the tree for a node",
+      "docs_url": "https://tekrop.github.io/gdarch/rules/node-search.html",
+      "keys": [
+        {
+          "path": "swap.gd",
+          "key": "find_child(\"New\")"
+        }
+      ],
+      "baselined": false,
+      "related": []
+    }
+  ],
+  "stale": [
+    {
+      "rule": "fan-out",
+      "path": "hub.gd",
+      "key": "fan-out",
+      "value": 3
+    },
+    {
+      "rule": "gone-rule",
+      "path": "log.gd",
+      "key": "anything",
+      "count": 1
+    },
+    {
+      "rule": "node-search",
+      "path": "lowered.gd",
+      "key": "find_child(\"Enemy\")",
+      "count": 2
+    },
+    {
+      "rule": "node-search",
+      "path": "swap.gd",
+      "key": "find_child(\"Old\")",
+      "count": 1
+    }
+  ],
+  "warnings": [],
+  "parse_warnings": [],
+  "unresolved": []
+}
+
+----- stderr -----

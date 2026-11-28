@@ -111,12 +111,14 @@ impl Violation {
     pub(crate) fn touches(&self, focus: &[String]) -> bool {
         let related = self.related.iter().map(|related| related.path.as_str());
         let mut paths = std::iter::once(self.path.as_str()).chain(related);
-        focus.is_empty()
-            || paths.any(|path| {
-                let mut focus_paths = focus.iter();
-                focus_paths.any(|focus_path| is_inside(path, focus_path))
-            })
+        focus.is_empty() || paths.any(|path| in_focus(path, focus))
     }
+}
+
+/// Whether the project path `path` lies inside one of the `focus` paths. An
+/// empty `focus` is the whole project.
+pub(crate) fn in_focus(path: &str, focus: &[String]) -> bool {
+    focus.is_empty() || focus.iter().any(|focus_path| is_inside(path, focus_path))
 }
 
 /// Whether the project path `path` is `focus` or lies in the folder `focus`.

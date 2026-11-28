@@ -5,9 +5,9 @@ use std::fmt;
 
 use serde::Serialize;
 
-use super::docs_url;
+use super::{Report, docs_url};
 use crate::Outcome;
-use crate::model::{Level, Related, Summary, Unresolved, Violation, Warning};
+use crate::model::{BaselineEntry, Level, Related, Summary, Unresolved, Violation, Warning};
 
 /// The version of the document's shape. Adding a field keeps it; removing,
 /// renaming or changing the meaning of one bumps it.
@@ -22,8 +22,9 @@ struct Document<'a> {
     schema_version: u32,
     summary: &'a Summary,
     violations: Vec<JsonViolation<'a>>,
-    // shortcut: always empty until the baseline lands (#66).
-    stale: Vec<Stale>,
+    /// The stale baseline entries inside the focus, as the baseline file
+    /// writes them.
+    stale: &'a [BaselineEntry],
     warnings: Vec<JsonWarning<'a>>,
     parse_warnings: Vec<JsonWarning<'a>>,
     unresolved: Vec<JsonUnresolved<'a>>,
@@ -98,16 +99,6 @@ enum Link<'a> {
     Note { note: &'a str },
 }
 
-/// A baseline entry that matches nothing, or allows more than the run found.
-#[derive(Serialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema))]
-struct Stale {
-    rule: String,
-    path: String,
-    key: String,
-    count: usize,
-}
-
 /// A config problem, a focus path that is no project file, a `class_name`
 /// or uid declared twice, or in `parse_warnings` a file that failed to
 /// parse at its first error. None changes the exit code.
@@ -126,13 +117,19 @@ struct JsonWarning<'a> {
 
 /// Writes the document for `outcome`.
 pub(super) fn write(outcome: &Outcome, out: &mut impl fmt::Write) -> fmt::Result {
+    let stale: Vec<BaselineEntry> = outcome
+        .report
+        .stale
+        .iter()
+        .map(|stale| stale.entry.clone())
+        .collect();
     let document = Document {
         tool: env!("CARGO_PKG_NAME"),
         version: env!("CARGO_PKG_VERSION"),
         schema_version: SCHEMA_VERSION,
         summary: &outcome.summary,
-        violations: outcome.report.violations.iter().map(violation).collect(),
-        stale: Vec::new(),
+        violations: violations(&outcome.report),
+        stale: &stale,
         warnings: outcome.warnings.iter().map(warning).collect(),
         parse_warnings: outcome.parse_warnings.iter().map(warning).collect(),
         unresolved: outcome.report.unresolved.iter().map(unresolved).collect(),
@@ -142,7 +139,21 @@ pub(super) fn write(outcome: &Outcome, out: &mut impl fmt::Write) -> fmt::Result
     writeln!(out, "{text}")
 }
 
-/// The record of `violation`, with its rule's docs page.
+/// The records of the shown and the baselined violations, in report order.
+fn violations(report: &Report) -> Vec<JsonViolation<'_>> {
+    let shown = report.violations.iter().map(|shown| (shown, false));
+    let baselined = report.baselined.iter().map(|baselined| (baselined, true));
+    let mut all: Vec<_> = shown.chain(baselined).collect();
+    all.sort_by(|(a, _), (b, _)| a.cmp_report_order(b));
+    all.into_iter()
+        .map(|(found, baselined)| JsonViolation {
+            baselined,
+            ..violation(found)
+        })
+        .collect()
+}
+
+/// The record of `violation`, with its rule's docs page, not baselined.
 fn violation(violation: &Violation) -> JsonViolation<'_> {
     JsonViolation {
         rule: &violation.rule,
@@ -153,7 +164,6 @@ fn violation(violation: &Violation) -> JsonViolation<'_> {
         message: &violation.message,
         docs_url: docs_url(violation),
         keys: violation.key.iter().map(key).collect(),
-        // shortcut: nothing is baselined until the baseline lands (#66).
         baselined: false,
         members: &violation.members,
         related: violation.related.iter().map(related).collect(),

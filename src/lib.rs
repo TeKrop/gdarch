@@ -11,6 +11,7 @@ use std::time::Instant;
 
 use rayon::prelude::*;
 
+mod baseline;
 mod config;
 mod discover;
 mod docs;
@@ -25,6 +26,7 @@ mod script;
 mod suppress;
 mod text;
 
+pub use baseline::{BaselineChange, BaselineUpdate};
 pub use model::{Error, PathProblem, Position, Summary, Warning};
 pub use output::{
     Format, HEADING, LITERAL, PLACEHOLDER, SCHEMA_VERSION, error_line, paint, status_line,
@@ -50,6 +52,13 @@ pub struct Outcome {
 }
 
 impl Outcome {
+    /// Whether the run fails, exit code 1: an `error`-level violation the
+    /// baseline doesn't accept, or a stale baseline entry.
+    #[must_use]
+    pub const fn failed(&self) -> bool {
+        self.summary.errors > 0 || !self.report.stale.is_empty()
+    }
+
     /// The violations in `format`, then the two summary lines, then in
     /// `concise`, `regular` and `full` the line naming the reported rules.
     /// The text may hold ANSI styles, so write it through `anstream` to drop
@@ -81,26 +90,6 @@ impl fmt::Display for Formatted<'_> {
     }
 }
 
-/// How `update_baseline` changed the baseline file.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct BaselineChange {
-    /// Entries written that the file didn't hold before.
-    pub added: usize,
-    /// Entries dropped because nothing matches them anymore.
-    pub removed: usize,
-}
-
-/// What `update_baseline` does with violations the baseline doesn't hold yet.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum BaselineUpdate {
-    /// Drop stale entries and leave new violations out.
-    Rewrite,
-    /// Drop stale entries and add every new violation.
-    Add,
-}
-
 /// Checks the project that holds `root`, reporting only what lies inside
 /// `focus`. Every focus path must belong to that project. The root's
 /// `project.godot` stands for the whole project.
@@ -118,19 +107,84 @@ pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Ou
         .iter()
         .map(|path| discover::project_path(&root, path).map(root_if_project_godot))
         .collect::<Result<_, _>>()?;
-    let config = config::load(&root, config)?;
-    let settings = project::extract(&discover::project_godot(&root)?);
+    let entries = baseline::read(&baseline::path(&root, config))?.unwrap_or_default();
+    let Analyzed {
+        mut project,
+        files,
+        mut violations,
+        mut warnings,
+        parse_warnings,
+    } = analyze(&root, config, &focus_paths)?;
+    let (accepted, mut stale) = baseline::classify(&violations, &entries);
+    baseline::explain(&mut violations, &entries);
+    stale.retain(|stale| model::in_focus(&stale.entry.path, &focus_paths));
+    let (shown, baselined) = in_focus(violations, &accepted, &focus_paths);
+    warnings.extend(not_project_files(&project, focus, &focus_paths));
+    warnings.append(&mut project.warnings);
+    let mut summary = summary(&project, &shown, parse_warnings.len());
+    summary.baselined = baselined.len();
+    let mut report = report(&root, files, shown, project.unresolved);
+    report.baselined = baselined;
+    report.stale = stale;
+    Ok(Outcome {
+        summary,
+        warnings,
+        parse_warnings,
+        report,
+        started,
+    })
+}
+
+/// The `violations` that touch `focus`, split into the ones to show and the
+/// ones the baseline accepts, as `accepted` says for each.
+fn in_focus(
+    violations: Vec<model::Violation>,
+    accepted: &[bool],
+    focus: &[String],
+) -> (Vec<model::Violation>, Vec<model::Violation>) {
+    let mut shown = Vec::new();
+    let mut baselined = Vec::new();
+    for (violation, &accepted) in violations.into_iter().zip(accepted) {
+        if !violation.touches(focus) {
+            continue;
+        }
+        if accepted {
+            baselined.push(violation);
+        } else {
+            shown.push(violation);
+        }
+    }
+    (shown, baselined)
+}
+
+/// What [`analyze`] finds in a project.
+struct Analyzed {
+    project: model::Project,
+    /// The files that are vertices.
+    files: Vec<model::SourceFile>,
+    /// Every violation that no `exclude` or inline allow hides, focus or not.
+    violations: Vec<model::Violation>,
+    /// The config warnings, then the unused suppressions inside the focus.
+    warnings: Vec<Warning>,
+    parse_warnings: Vec<Warning>,
+}
+
+/// Reads the config and the project in `root`, runs the rules, and applies
+/// the suppressions. `focus` only picks the unused suppressions that warn.
+fn analyze(root: &Path, config: Option<&Path>, focus: &[String]) -> Result<Analyzed, Error> {
+    let config = config::load(root, config)?;
+    let settings = project::extract(&discover::project_godot(root)?);
     let discover::Discovered {
         files,
         used_excludes,
         existing,
     } = discover::discover(
-        &root,
+        root,
         config.exclude(),
         settings.templates_search_path.as_deref(),
     )?;
     let Built {
-        mut project,
+        project,
         files,
         parse_warnings,
     } = build_project(files, &existing, &settings, config.extension_classes());
@@ -139,18 +193,14 @@ pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Ou
     warnings.extend(rules::review(&rules, &project, &config)?);
     warnings.extend(config.unused_excludes(&used_excludes));
     let found = violations(&rules, &project);
-    // shortcut: stale baseline entries must follow the focus too (§11) once the baseline lands.
-    let (violations, unused) = suppress::apply(found, &rules, &project, &config, &focus_paths)?;
+    let (violations, unused) = suppress::apply(found, &rules, &project, &config, focus)?;
     warnings.extend(unused);
-    warnings.extend(not_project_files(&project, focus, &focus_paths));
-    warnings.append(&mut project.warnings);
-    let summary = summary(&project, &violations, parse_warnings.len());
-    Ok(Outcome {
-        summary,
+    Ok(Analyzed {
+        project,
+        files,
+        violations,
         warnings,
         parse_warnings,
-        report: report(&root, files, violations, project.unresolved),
-        started,
     })
 }
 
@@ -304,6 +354,7 @@ fn report(
         unresolved,
         file_texts,
         root_from_cwd: discover::root_from_cwd(root),
+        ..output::Report::default()
     }
 }
 
@@ -348,18 +399,27 @@ fn summary(project: &model::Project, violations: &[model::Violation], unparsed: 
     summary
 }
 
-/// Rewrites the baseline file, dropping stale entries. With
-/// [`BaselineUpdate::Add`], new violations join it.
+/// Rewrites the baseline file next to the config in use, or next to
+/// `project.godot`, from the violations of the whole project: drops stale
+/// entries and lowers the others. With [`BaselineUpdate::Add`], or with no
+/// file yet, every new violation joins it (SPEC.md §9.6).
 ///
 /// # Errors
 ///
-/// Any error [`check`] returns, a config error, or an I/O error writing the file.
+/// Any error [`check`] returns, a config error for a malformed baseline,
+/// which stays as it is, or an I/O error writing the file.
 pub fn update_baseline(
-    _root: &Path,
-    _config: Option<&Path>,
-    _update: BaselineUpdate,
+    root: &Path,
+    config: Option<&Path>,
+    update: BaselineUpdate,
 ) -> Result<BaselineChange, Error> {
-    Ok(BaselineChange::default())
+    let root = discover::find_root(root, &[])?;
+    let path = baseline::path(&root, config);
+    let entries = baseline::read(&path)?;
+    let analyzed = analyze(&root, config, &[])?;
+    let (entries, change) = baseline::update(&analyzed.violations, entries, update);
+    baseline::write(&path, &entries)?;
+    Ok(change)
 }
 
 /// Writes a starter `gdarch.toml` next to `project.godot`.

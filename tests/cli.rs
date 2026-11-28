@@ -418,3 +418,31 @@ fn rule_needs_no_project() {
     assert!(output.status.success(), "{output:?}");
     assert!(!output.stdout.is_empty(), "{output:?}");
 }
+
+/// The baseline fixture holds a grown count, a swap, a lower count, a lower
+/// threshold value, an entry for a rule that is gone and a project rule's
+/// entry that still fits.
+#[test]
+fn check_hides_baselined_violations_and_fails_on_stale_entries() {
+    assert_check_snapshot!(gdarch().args(["check", "tests/fixtures/baseline"]));
+}
+
+#[test]
+fn check_format_json_marks_baselined_violations_and_lists_stale_entries() {
+    assert_check_snapshot!(check_json(&["tests/fixtures/baseline"]));
+}
+
+#[test]
+fn check_format_github_annotates_stale_entries() {
+    assert_check_snapshot!(gdarch().args([
+        "check",
+        "tests/fixtures/baseline",
+        "--format",
+        "github"
+    ]));
+}
+
+#[test]
+fn check_reports_only_the_stale_entries_inside_the_focus() {
+    assert_check_snapshot!(gdarch().args(["check", "tests/fixtures/baseline/lowered.gd"]));
+}

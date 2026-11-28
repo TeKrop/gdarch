@@ -19,7 +19,7 @@ use style::{CAUTION, DIM, VERB};
 pub use style::{HEADING, LITERAL, PLACEHOLDER, error_line, paint, status_line, warning_line};
 
 use crate::Outcome;
-use crate::model::{Level, Related, RuleOrigin, Summary, Unresolved, Violation};
+use crate::model::{Level, Related, RuleOrigin, StaleEntry, Summary, Unresolved, Violation};
 
 /// How `check` writes its outcome.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -43,6 +43,11 @@ pub enum Format {
 pub(crate) struct Report {
     /// In report order.
     pub(crate) violations: Vec<Violation>,
+    /// The violations the baseline accepts, in report order. Only `json`
+    /// lists them, the other formats count them.
+    pub(crate) baselined: Vec<Violation>,
+    /// The stale baseline entries inside the focus, sorted.
+    pub(crate) stale: Vec<StaleEntry>,
     /// Sorted. Only `json` lists them, the text formats count them.
     pub(crate) unresolved: Vec<Unresolved>,
     /// The text of each file a violation's line points into, by project path.
@@ -57,6 +62,7 @@ pub(crate) struct Report {
 /// `regular` and `full` end with the line that names each reported rule.
 pub(crate) fn write(outcome: &Outcome, format: Format, out: &mut impl fmt::Write) -> fmt::Result {
     let report = &outcome.report;
+    let stale: Vec<Violation> = report.stale.iter().map(stale_violation).collect();
     let mut violations = String::new();
     match format {
         Format::Json => return json::write(outcome, out),
@@ -66,10 +72,15 @@ pub(crate) fn write(outcome: &Outcome, format: Format, out: &mut impl fmt::Write
         Format::Github => github::write(
             &mut violations,
             &report.violations,
+            &stale,
             &outcome.parse_warnings,
             &report.root_from_cwd,
         ),
     }?;
+    if format != Format::Github {
+        // A stale entry has no line or related entry, so every text format shows its header.
+        concise::write(&mut violations, &stale)?;
+    }
     // `full` ends a snippet with a blank line, and the summary needs exactly one.
     let violations = violations.trim_end_matches('\n');
     if !violations.is_empty() {
@@ -77,7 +88,12 @@ pub(crate) fn write(outcome: &Outcome, format: Format, out: &mut impl fmt::Write
     }
     writeln!(out)?;
     let mut lines = String::new();
-    summary_lines(&mut lines, &outcome.summary, outcome.started.elapsed())?;
+    summary_lines(
+        &mut lines,
+        &outcome.summary,
+        stale.len(),
+        outcome.started.elapsed(),
+    )?;
     // `github` keeps the summary plain even when color is forced, since a CI log shows it as is.
     if format == Format::Github {
         write!(out, "{}", anstream::adapter::strip_str(&lines))
@@ -87,9 +103,28 @@ pub(crate) fn write(outcome: &Outcome, format: Format, out: &mut impl fmt::Write
     }
 }
 
+/// `stale` as an `error` with no line, at the entry's path, under the
+/// `stale-baseline-entry` title, which has no docs page.
+fn stale_violation(stale: &StaleEntry) -> Violation {
+    Violation {
+        rule: "stale-baseline-entry".into(),
+        level: Level::Error,
+        path: stale.entry.path.clone(),
+        message: stale.message(),
+        // Like a project rule's, it has no page to read.
+        origin: RuleOrigin::Project,
+        ..Violation::default()
+    }
+}
+
 /// The two summary lines: what `check` read and how long it took, then
-/// what it found. Each leaves out the counts that are 0.
-fn summary_lines(out: &mut impl fmt::Write, summary: &Summary, elapsed: Duration) -> fmt::Result {
+/// what it found, `stale` entries included. Each leaves out the counts that are 0.
+fn summary_lines(
+    out: &mut impl fmt::Write,
+    summary: &Summary,
+    stale: usize,
+    elapsed: Duration,
+) -> fmt::Result {
     write!(
         out,
         "{} {}",
@@ -116,13 +151,12 @@ fn summary_lines(out: &mut impl fmt::Write, summary: &Summary, elapsed: Duration
         write!(out, ", {}", paint(CAUTION, format!("{count} {word}")))?;
     }
     writeln!(out)?;
-    found_line(out, summary)
+    found_line(out, summary, stale)
 }
 
 /// The command that prints the page of the one rule in `violations`, or
 /// `gdarch rule <id>` and the IDs of several, sorted and once each, dimmed.
 /// Nothing when `violations` is empty.
-// shortcut: reads every violation; skip the baselined ones once the baseline lands (#66).
 fn rules_line(out: &mut impl fmt::Write, violations: &[Violation]) -> fmt::Result {
     // A project rule has no page to read.
     let built_in = violations
@@ -138,16 +172,23 @@ fn rules_line(out: &mut impl fmt::Write, violations: &[Violation]) -> fmt::Resul
     writeln!(out, "{}", paint(DIM, line))
 }
 
-/// `Found 3 errors and 1 warning`, or `All checks passed` when neither is
-/// above 0, then `(N baselined)` when N is. Each count is in its level's style.
-fn found_line(out: &mut impl fmt::Write, summary: &Summary) -> fmt::Result {
+/// `Found 3 errors and 1 warning`, then `and 1 stale baseline entry` when
+/// there is one, or `All checks passed` when none is above 0, then `(N
+/// baselined)` when N is. Each count is in its level's style, a stale
+/// entry's in the error style.
+fn found_line(out: &mut impl fmt::Write, summary: &Summary, stale: usize) -> fmt::Result {
     let found = [
         (summary.errors, Level::Error),
         (summary.warnings, Level::Warn),
     ];
-    let found: Vec<String> = nonzero(found)
+    let mut found: Vec<String> = nonzero(found)
         .map(|(count, level)| paint(style::level(level), counted(count, level.label())))
         .collect();
+    if stale > 0 {
+        let entries = if stale == 1 { "entry" } else { "entries" };
+        let stale = format!("{stale} stale baseline {entries}");
+        found.push(paint(style::level(Level::Error), stale));
+    }
     if found.is_empty() {
         write!(out, "{}", paint(VERB, "All checks passed"))?;
     } else {
@@ -213,7 +254,7 @@ mod tests {
 
     fn styled_lines(summary: Summary, elapsed: Duration) -> String {
         let mut out = String::new();
-        summary_lines(&mut out, &summary, elapsed).unwrap();
+        summary_lines(&mut out, &summary, 0, elapsed).unwrap();
         out
     }
 

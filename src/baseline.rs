@@ -1,0 +1,556 @@
+//! The baseline, `gdarch-baseline.json`: reading it, matching a run's
+//! violations against it, and writing it back (SPEC.md §9).
+#![expect(
+    clippy::disallowed_methods,
+    reason = "the baseline module reads and writes gdarch-baseline.json"
+)]
+use std::collections::{BTreeMap, BTreeSet};
+use std::io;
+use std::path::{Path, PathBuf};
+
+use serde::de::{self, Deserializer};
+use serde::{Deserialize, Serialize};
+
+use crate::model::{Amount, BaselineEntry, Error, StaleEntry, Violation};
+
+/// The baseline file's name, which no config key changes.
+const FILE_NAME: &str = "gdarch-baseline.json";
+
+/// The only `baseline_version` this gdarch reads and writes.
+const VERSION: u32 = 1;
+
+/// How `update_baseline` changed the baseline file.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct BaselineChange {
+    /// Entries written that the file didn't hold before, and with
+    /// [`BaselineUpdate::Add`] entries raised to what the run found.
+    pub added: usize,
+    /// Entries dropped because nothing matches them anymore.
+    pub removed: usize,
+    /// Entries whose count or value went down to what the run found.
+    pub lowered: usize,
+    /// Violations the new file still doesn't accept, because
+    /// [`BaselineUpdate::Rewrite`] never adds one.
+    pub not_added: usize,
+}
+
+/// What `update_baseline` does with violations the baseline doesn't hold yet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum BaselineUpdate {
+    /// Drop stale entries and lower the others, and leave new violations
+    /// out. With no file yet, write every violation.
+    Rewrite,
+    /// Drop stale entries, and add or raise an entry for every new violation.
+    Add,
+}
+
+/// The file as it is read: `deny_unknown_fields` turns any other field into
+/// a config error.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FileIn {
+    #[serde(rename = "tool", deserialize_with = "tool")]
+    _tool: (),
+    #[serde(rename = "baseline_version", deserialize_with = "version")]
+    _version: (),
+    entries: Vec<EntryIn>,
+}
+
+/// An entry as it is read, with either a `count` or a `value`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, try_from = "RawEntry")]
+struct EntryIn(BaselineEntry);
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawEntry {
+    rule: String,
+    path: String,
+    key: String,
+    count: Option<usize>,
+    value: Option<usize>,
+}
+
+impl TryFrom<RawEntry> for EntryIn {
+    type Error = String;
+
+    fn try_from(raw: RawEntry) -> Result<Self, Self::Error> {
+        let allows = match (raw.count, raw.value) {
+            (Some(count), None) => Amount::Count(count),
+            (None, Some(value)) => Amount::Value(value),
+            _ => return Err("an entry needs either `count` or `value`".to_string()),
+        };
+        Ok(Self(BaselineEntry {
+            rule: raw.rule,
+            path: raw.path,
+            key: raw.key,
+            allows,
+        }))
+    }
+}
+
+/// Checks that `tool` is `gdarch`.
+fn tool<'de, D: Deserializer<'de>>(deserializer: D) -> Result<(), D::Error> {
+    let tool = String::deserialize(deserializer)?;
+    if tool == env!("CARGO_PKG_NAME") {
+        Ok(())
+    } else {
+        Err(de::Error::custom(format!(
+            "`tool` is `{tool}`, not `gdarch`"
+        )))
+    }
+}
+
+/// Checks that `baseline_version` is one this gdarch reads.
+fn version<'de, D: Deserializer<'de>>(deserializer: D) -> Result<(), D::Error> {
+    let version = u32::deserialize(deserializer)?;
+    if version == VERSION {
+        Ok(())
+    } else {
+        Err(de::Error::custom(format!(
+            "unknown `baseline_version` {version}, this gdarch reads {VERSION}"
+        )))
+    }
+}
+
+/// The file as it is written.
+#[derive(Serialize)]
+struct FileOut<'a> {
+    tool: &'static str,
+    baseline_version: u32,
+    entries: &'a [BaselineEntry],
+}
+
+/// Where the baseline sits: next to the `config` file given, or in `root`,
+/// next to `project.godot` and the default `gdarch.toml`.
+pub(crate) fn path(root: &Path, config: Option<&Path>) -> PathBuf {
+    config
+        .and_then(Path::parent)
+        .unwrap_or(root)
+        .join(FILE_NAME)
+}
+
+/// The entries of the baseline at `path`, or `None` when there is no file.
+///
+/// # Errors
+///
+/// A config error when the file is malformed, holds an unknown field or an
+/// unknown `baseline_version`, and an I/O error when it can't be read.
+pub(crate) fn read(path: &Path) -> Result<Option<Vec<BaselineEntry>>, Error> {
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(source) => {
+            let path = path.to_path_buf();
+            return Err(Error::Io { path, source });
+        }
+    };
+    let file: FileIn = serde_json::from_str(&text).map_err(|error| config_error(path, &error))?;
+    let entries = file.entries.into_iter().map(|EntryIn(entry)| entry);
+    Ok(Some(entries.collect()))
+}
+
+/// The config error at the line and column where `serde_json` stopped.
+fn config_error(path: &Path, error: &serde_json::Error) -> Error {
+    let message = error.to_string();
+    // The message of `serde_json` ends with the position, which `Error::Config` prints first.
+    let at = format!(" at line {} column {}", error.line(), error.column());
+    Error::Config {
+        file: path.to_path_buf(),
+        line: error.line(),
+        column: error.column(),
+        message: message.strip_suffix(&at).unwrap_or(&message).to_string(),
+    }
+}
+
+/// Writes `entries`, sorted, pretty-printed and ending with a newline, so
+/// the same entries always give the same bytes.
+///
+/// # Errors
+///
+/// An I/O error when the file can't be written.
+pub(crate) fn write(path: &Path, entries: &[BaselineEntry]) -> Result<(), Error> {
+    let mut entries = entries.to_vec();
+    entries.sort();
+    let file = FileOut {
+        tool: env!("CARGO_PKG_NAME"),
+        baseline_version: VERSION,
+        entries: &entries,
+    };
+    let text = serde_json::to_string_pretty(&file).map_err(io::Error::from);
+    let written = text.and_then(|text| std::fs::write(path, format!("{text}\n")));
+    written.map_err(|source| Error::Io {
+        path: path.to_path_buf(),
+        source,
+    })
+}
+
+/// A rule, path and key: the place a baseline entry stands for.
+type Place<'a> = (&'a str, &'a str, &'a str);
+
+/// What `violations` found at each place: how many violations need it, or
+/// for a threshold rule the highest measured value.
+fn found(violations: &[Violation]) -> BTreeMap<Place<'_>, Amount> {
+    let mut found = BTreeMap::new();
+    for violation in violations {
+        for (path, key) in &violation.key {
+            let place = (violation.rule.as_ref(), path.as_str(), key.as_str());
+            let amount = found.get(&place).copied();
+            found.insert(place, tally(amount, violation.value));
+        }
+    }
+    found
+}
+
+/// `amount` with one more violation, measured at `value` for a threshold rule.
+fn tally(amount: Option<Amount>, value: Option<usize>) -> Amount {
+    match (amount, value) {
+        (Some(Amount::Value(highest)), Some(value)) => Amount::Value(highest.max(value)),
+        (Some(Amount::Count(count)), None) => Amount::Count(count + 1),
+        (_, Some(value)) => Amount::Value(value),
+        (_, None) => Amount::Count(1),
+    }
+}
+
+/// The place `entry` stands for.
+fn place(entry: &BaselineEntry) -> Place<'_> {
+    (&entry.rule, &entry.path, &entry.key)
+}
+
+/// For each violation, whether `entries` accept it, and the stale entries.
+/// A violation is accepted when an entry accepts what the run found at each
+/// of its places, so too many occurrences fail them all (SPEC.md §9.2). The
+/// level plays no part (SPEC.md §9.5).
+pub(crate) fn classify(
+    violations: &[Violation],
+    entries: &[BaselineEntry],
+) -> (Vec<bool>, Vec<StaleEntry>) {
+    let found = found(violations);
+    let allowed = allowed(entries);
+    let accepted = violations
+        .iter()
+        .map(|violation| accepts(violation, &allowed, &found))
+        .collect();
+    let stale = entries
+        .iter()
+        .filter_map(|entry| stale(entry, found.get(&place(entry)).copied()))
+        .collect();
+    (accepted, stale)
+}
+
+/// What `entries` allow at each place.
+fn allowed(entries: &[BaselineEntry]) -> BTreeMap<Place<'_>, Amount> {
+    let allowed = entries.iter().map(|entry| (place(entry), entry.allows));
+    allowed.collect()
+}
+
+/// Ends the message of each violation with a place where the run found more
+/// than `entries` allow with ` (3 found, baseline allows 2)` (SPEC.md §9.2).
+pub(crate) fn explain(violations: &mut [Violation], entries: &[BaselineEntry]) {
+    let notes = notes(violations, entries);
+    for (violation, note) in violations.iter_mut().zip(notes) {
+        if let Some(note) = note {
+            violation.message = format!("{} ({note})", violation.message);
+        }
+    }
+}
+
+/// For each violation, how the run found more than `entries` allow at its
+/// first place where it did.
+fn notes(violations: &[Violation], entries: &[BaselineEntry]) -> Vec<Option<String>> {
+    let found = found(violations);
+    let allowed = allowed(entries);
+    let notes = violations
+        .iter()
+        .map(|violation| note(violation, &allowed, &found));
+    notes.collect()
+}
+
+/// How the run `found` more than `allowed` at the first place of
+/// `violation` where it did.
+fn note(
+    violation: &Violation,
+    allowed: &BTreeMap<Place<'_>, Amount>,
+    found: &BTreeMap<Place<'_>, Amount>,
+) -> Option<String> {
+    violation.key.iter().find_map(|(path, key)| {
+        let place = (violation.rule.as_ref(), path.as_str(), key.as_str());
+        excess(*allowed.get(&place)?, found[&place])
+    })
+}
+
+/// How the run `found` more than an entry `allows`, if it did.
+fn excess(allows: Amount, found: Amount) -> Option<String> {
+    match (allows, found) {
+        (Amount::Count(allowed), Amount::Count(found)) if found > allowed => {
+            Some(format!("{found} found, baseline allows {allowed}"))
+        }
+        (Amount::Value(allowed), Amount::Value(found)) if found > allowed => {
+            Some(format!("{found} measured, baseline allows {allowed}"))
+        }
+        _ => None,
+    }
+}
+
+/// Whether `allowed` accepts what the run `found` at every place of
+/// `violation`. One with no place has no entry to match.
+fn accepts(
+    violation: &Violation,
+    allowed: &BTreeMap<Place<'_>, Amount>,
+    found: &BTreeMap<Place<'_>, Amount>,
+) -> bool {
+    let mut places = violation
+        .key
+        .iter()
+        .map(|(path, key)| (violation.rule.as_ref(), path.as_str(), key.as_str()));
+    !violation.key.is_empty()
+        && places.all(|place| {
+            let allows = allowed.get(&place);
+            allows.is_some_and(|allows| allows.accepts(found[&place]))
+        })
+}
+
+/// `entry` as a stale entry when the run `found` nothing at its place, less
+/// than it allows, or the other kind of amount (SPEC.md §9.4).
+fn stale(entry: &BaselineEntry, found: Option<Amount>) -> Option<StaleEntry> {
+    // At least what the entry allows: an equal amount, or too many found, which fail instead.
+    let fits = found.is_some_and(|found| found.accepts(entry.allows));
+    (!fits).then(|| StaleEntry {
+        entry: entry.clone(),
+        found,
+    })
+}
+
+/// The entries to write for `violations`, starting from the file's
+/// `entries`, if there is a file, and what changed (SPEC.md §9.6).
+pub(crate) fn update(
+    violations: &[Violation],
+    entries: Option<Vec<BaselineEntry>>,
+    update: BaselineUpdate,
+) -> (Vec<BaselineEntry>, BaselineChange) {
+    let found = found(violations);
+    let mut change = BaselineChange::default();
+    let (mut kept, update) = match entries {
+        Some(entries) => (entries, update),
+        // A first baseline records everything.
+        None => (Vec::new(), BaselineUpdate::Add),
+    };
+    kept.retain_mut(|entry| {
+        let found = found.get(&place(entry)).copied();
+        revise(entry, found, update, &mut change)
+    });
+    if update == BaselineUpdate::Add {
+        let known: BTreeSet<Place<'_>> = kept.iter().map(place).collect();
+        let new: Vec<BaselineEntry> = found
+            .iter()
+            .filter(|(place, _)| !known.contains(place))
+            .map(|(&(rule, path, key), &allows)| BaselineEntry {
+                rule: rule.to_string(),
+                path: path.to_string(),
+                key: key.to_string(),
+                allows,
+            })
+            .collect();
+        change.added += new.len();
+        kept.extend(new);
+    }
+    let (accepted, _) = classify(violations, &kept);
+    change.not_added = accepted.iter().filter(|&&accepted| !accepted).count();
+    kept.sort();
+    (kept, change)
+}
+
+/// Lowers `entry` to what the run `found`, or with [`BaselineUpdate::Add`]
+/// raises it, counting it in `change`. False when the run found nothing at
+/// its place or the other kind of amount, so the entry goes.
+fn revise(
+    entry: &mut BaselineEntry,
+    found: Option<Amount>,
+    update: BaselineUpdate,
+    change: &mut BaselineChange,
+) -> bool {
+    let Some(found) = found else {
+        change.removed += 1;
+        return false;
+    };
+    if entry.allows.accepts(found) {
+        if entry.allows != found {
+            change.lowered += 1;
+            entry.allows = found;
+        }
+    } else if found.accepts(entry.allows) {
+        // Too many found: only `--add` takes them in.
+        if update == BaselineUpdate::Add {
+            change.added += 1;
+            entry.allows = found;
+        }
+    } else {
+        // A count where the rule now measures a value, or the reverse.
+        change.removed += 1;
+        return false;
+    }
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn violation(rule: &'static str, path: &str, key: &str, value: Option<usize>) -> Violation {
+        Violation {
+            rule: rule.into(),
+            path: path.to_string(),
+            key: vec![(path.to_string(), key.to_string())],
+            value,
+            ..Violation::default()
+        }
+    }
+
+    fn entry(rule: &str, path: &str, key: &str, allows: Amount) -> BaselineEntry {
+        BaselineEntry {
+            rule: rule.to_string(),
+            path: path.to_string(),
+            key: key.to_string(),
+            allows,
+        }
+    }
+
+    fn get_node(key: &str) -> Violation {
+        violation("node-search", "a.gd", key, None)
+    }
+
+    #[test]
+    fn a_grown_count_fails_every_occurrence_of_its_key() {
+        let mut violations = [get_node("x"), get_node("x"), get_node("x"), get_node("y")];
+        let entries = [entry("node-search", "a.gd", "x", Amount::Count(2))];
+        let (accepted, stale) = classify(&violations, &entries);
+        assert_eq!(accepted, [false, false, false, false]);
+        assert_eq!(stale, []);
+        explain(&mut violations, &entries);
+        let messages: Vec<&str> = violations.iter().map(|v| v.message.as_str()).collect();
+        let note = " (3 found, baseline allows 2)";
+        assert_eq!(messages, [note, note, note, ""], "a new key gets no note");
+    }
+
+    #[test]
+    fn a_swap_fails_the_new_key_and_makes_the_old_entry_stale() {
+        let violations = [get_node("new")];
+        let entries = [entry("node-search", "a.gd", "old", Amount::Count(1))];
+        let (accepted, stale) = classify(&violations, &entries);
+        assert_eq!(accepted, [false]);
+        assert_eq!(stale.len(), 1);
+        assert_eq!(stale[0].found, None);
+    }
+
+    #[test]
+    fn a_lower_count_is_accepted_and_stale() {
+        let violations = [get_node("x")];
+        let entries = [entry("node-search", "a.gd", "x", Amount::Count(2))];
+        let (accepted, stale) = classify(&violations, &entries);
+        assert_eq!(accepted, [true]);
+        assert_eq!(stale[0].found, Some(Amount::Count(1)));
+        assert_eq!(
+            stale[0].message(),
+            "baseline entry `node-search` `x` allows 2, 1 found, run `gdarch baseline` to update the baseline"
+        );
+    }
+
+    #[test]
+    fn a_threshold_value_fails_only_when_it_goes_up() {
+        let entries = [entry("fan-in", "a.gd", "fan-in", Amount::Value(10))];
+        let at = |value| [violation("fan-in", "a.gd", "fan-in", Some(value))];
+        let (accepted, stale) = classify(&at(10), &entries);
+        assert_eq!((accepted, stale), (vec![true], vec![]));
+        let mut grown = at(11);
+        let (accepted, stale) = classify(&grown, &entries);
+        assert_eq!((accepted, stale), (vec![false], vec![]));
+        explain(&mut grown, &entries);
+        assert_eq!(grown[0].message, " (11 measured, baseline allows 10)");
+        let (accepted, stale) = classify(&at(9), &entries);
+        assert_eq!(accepted, [true]);
+        assert_eq!(stale[0].found, Some(Amount::Value(9)));
+    }
+
+    #[test]
+    fn a_tangle_is_accepted_only_when_every_pair_is() {
+        let tangle = Violation {
+            rule: "dependency-cycle".into(),
+            key: vec![
+                ("a.gd".to_string(), "b.gd".to_string()),
+                ("b.gd".to_string(), "a.gd".to_string()),
+            ],
+            ..Violation::default()
+        };
+        let one = [entry("dependency-cycle", "a.gd", "b.gd", Amount::Count(1))];
+        assert_eq!(classify(std::slice::from_ref(&tangle), &one).0, [false]);
+        let both = [
+            one[0].clone(),
+            entry("dependency-cycle", "b.gd", "a.gd", Amount::Count(1)),
+        ];
+        assert_eq!(classify(&[tangle], &both).0, [true]);
+    }
+
+    #[test]
+    fn a_violation_with_no_key_is_never_accepted() {
+        let keyless = Violation {
+            rule: "node-search".into(),
+            ..Violation::default()
+        };
+        assert_eq!(classify(&[keyless], &[]).0, [false]);
+    }
+
+    #[test]
+    fn a_rewrite_lowers_and_drops_entries_and_counts_what_it_left_out() {
+        let violations = [get_node("x"), get_node("new"), get_node("new")];
+        let entries = vec![
+            entry("node-search", "a.gd", "x", Amount::Count(3)),
+            entry("node-search", "a.gd", "gone", Amount::Count(1)),
+        ];
+        let (written, change) = update(&violations, Some(entries), BaselineUpdate::Rewrite);
+        assert_eq!(
+            written,
+            [entry("node-search", "a.gd", "x", Amount::Count(1))]
+        );
+        let expected = BaselineChange {
+            added: 0,
+            removed: 1,
+            lowered: 1,
+            not_added: 2,
+        };
+        assert_eq!(change, expected);
+    }
+
+    #[test]
+    fn add_adds_new_keys_and_raises_grown_ones() {
+        let violations = [get_node("x"), get_node("x"), get_node("new")];
+        let entries = vec![entry("node-search", "a.gd", "x", Amount::Count(1))];
+        let (written, change) = update(&violations, Some(entries), BaselineUpdate::Add);
+        assert_eq!(
+            written,
+            [
+                entry("node-search", "a.gd", "new", Amount::Count(1)),
+                entry("node-search", "a.gd", "x", Amount::Count(2)),
+            ]
+        );
+        assert_eq!((change.added, change.not_added), (2, 0));
+    }
+
+    #[test]
+    fn with_no_file_a_rewrite_records_every_violation() {
+        let violations = [
+            get_node("x"),
+            violation("fan-in", "a.gd", "fan-in", Some(7)),
+        ];
+        let (written, change) = update(&violations, None, BaselineUpdate::Rewrite);
+        assert_eq!(
+            written,
+            [
+                entry("fan-in", "a.gd", "fan-in", Amount::Value(7)),
+                entry("node-search", "a.gd", "x", Amount::Count(1)),
+            ]
+        );
+        assert_eq!(change.added, 2);
+    }
+}

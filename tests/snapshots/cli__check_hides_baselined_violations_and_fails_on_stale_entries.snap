@@ -1,0 +1,24 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/baseline
+---
+success: false
+exit_code: 1
+----- stdout -----
+grown.gd:5:1: error[node-search] `find_child("Player")` searches the tree for a node (2 found, baseline allows 1)
+grown.gd:6:1: error[node-search] `find_child("Player")` searches the tree for a node (2 found, baseline allows 1)
+swap.gd:5:1: error[node-search] `find_child("New")` searches the tree for a node
+hub.gd: error[stale-baseline-entry] baseline entry `fan-out` `fan-out` allows a value of 3, 2 measured, run `gdarch baseline` to update the baseline
+log.gd: error[stale-baseline-entry] baseline entry `gone-rule` `anything` matches no violation, run `gdarch baseline` to update the baseline
+lowered.gd: error[stale-baseline-entry] baseline entry `node-search` `find_child("Enemy")` allows 2, 1 found, run `gdarch baseline` to update the baseline
+swap.gd: error[stale-baseline-entry] baseline entry `node-search` `find_child("Old")` matches no violation, run `gdarch baseline` to update the baseline
+
+Checked 5 files (5 gd) in [TIME]
+Found 3 errors and 4 stale baseline entries (3 baselined)
+Read the rule with gdarch rule node-search
+
+----- stderr -----
