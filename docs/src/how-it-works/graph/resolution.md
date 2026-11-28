@@ -1,4 +1,8 @@
-# 🧭 Resolution {.domain .domain-graph}
+---
+icon: lucide/compass
+---
+
+# :lucide-compass: Resolution {.domain .domain-graph}
 
 Resolution turns each reference into a dependency, into nothing, or into an
 unresolved reference. A name and a path take different routes.

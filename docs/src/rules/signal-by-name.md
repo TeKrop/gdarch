@@ -20,7 +20,7 @@ Use the [signal's property](https://docs.godotengine.org/en/4.7/classes/class_si
 
 Below, `pause_menu.gd` connects its button and emits its own signal by name. After the fix, it uses both signal properties.
 
-### ❌ Before
+### :lucide-circle-x:{ .fix-before } Before
 
 `pause_menu.gd`:
 
@@ -38,7 +38,7 @@ func _on_resume_pressed() -> void:
 	emit_signal("closed")
 ```
 
-### ✅ After
+### :lucide-circle-check:{ .fix-after } After
 
 `pause_menu.gd`:
 

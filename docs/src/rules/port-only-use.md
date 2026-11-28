@@ -122,7 +122,7 @@ This is dependency injection, since `game.gd` gets its storage from outside inst
 
 Below, `game.gd` creates a `FileStorage` and types its `storage` variable with it. After the fix, `game.gd` types it with the port `Storage`, and `main.gd`, listed in `wiring`, creates the adapter and sets it.
 
-### ❌ Before
+### :lucide-circle-x:{ .fix-before } Before
 
 `game.gd`:
 
@@ -136,7 +136,7 @@ func end(score: int) -> void:
 	storage.save(score)
 ```
 
-### ✅ After
+### :lucide-circle-check:{ .fix-after } After
 
 `gdarch.toml`:
 

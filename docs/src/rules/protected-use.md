@@ -88,7 +88,7 @@ Use what an allowed file offers instead of the protected file. When no allowed f
 
 Below, `app/game.gd` calls the `fmod` addon's `FmodApi` to play a sound. After the fix, `app/audio/audio.gd`, which `allow` lists, wraps the addon, and `game.gd` calls it.
 
-### ❌ Before
+### :lucide-circle-x:{ .fix-before } Before
 
 `gdarch.toml`:
 
@@ -115,7 +115,7 @@ func _ready() -> void:
 	FmodApi.play("start")
 ```
 
-### ✅ After
+### :lucide-circle-check:{ .fix-after } After
 
 `app/game.gd`:
 

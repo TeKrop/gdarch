@@ -25,7 +25,7 @@ Give the owner a public member for what others need: a method, a [signal](https:
 
 Below, `hud.gd` reads the player's private `_health` each frame. After the fix, `player.gd` emits `health_changed` when its health changes, and `hud.gd` connects to it.
 
-### ❌ Before
+### :lucide-circle-x:{ .fix-before } Before
 
 `hud.gd`:
 
@@ -48,7 +48,7 @@ extends CharacterBody2D
 var _health := 100
 ```
 
-### ✅ After
+### :lucide-circle-check:{ .fix-after } After
 
 `hud.gd`:
 

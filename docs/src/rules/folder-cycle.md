@@ -47,7 +47,7 @@ Find the dependency that points the wrong way, and move the file it points to in
 
 Below, `ui/health_bar.gd` uses `Damage` from `combat`, and `Damage` uses `Palette` from `ui`, so `combat` and `ui` depend on each other. After the fix, `palette.gd` sits in `theme`, and `ui` depends on `combat`, which depends on `theme`.
 
-### ❌ Before
+### :lucide-circle-x:{ .fix-before } Before
 
 `combat/damage.gd`:
 
@@ -81,7 +81,7 @@ const HURT := Color.RED
 const HEAL := Color.GREEN
 ```
 
-### ✅ After
+### :lucide-circle-check:{ .fix-after } After
 
 `combat/damage.gd`:
 

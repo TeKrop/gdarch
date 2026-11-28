@@ -54,7 +54,7 @@ Split the class by what its callers use. Move a group of members that one kind o
 
 Below, with `max-methods = 3`, `inventory.gd` both holds the items and writes them to disk. After the fix, `inventory_file.gd` saves and loads an inventory, and `inventory.gd` keeps two methods.
 
-### ❌ Before
+### :lucide-circle-x:{ .fix-before } Before
 
 `inventory.gd`:
 
@@ -83,7 +83,7 @@ func load_from(path: String) -> void:
 	items.assign(file.get_var())
 ```
 
-### ✅ After
+### :lucide-circle-check:{ .fix-after } After
 
 `inventory.gd`:
 

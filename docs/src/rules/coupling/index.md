@@ -1,4 +1,8 @@
-# 🔗 Coupling
+---
+icon: lucide/link
+---
+
+# :lucide-link: Coupling
 
 How files depend on each other: cycles, files that many others use or that use many others, global state and deep inheritance.
 

@@ -1,4 +1,8 @@
-# 🌳 Node access
+---
+icon: lucide/list-tree
+---
+
+# :lucide-list-tree: Node access
 
 How a script reaches other nodes, and how much of the scene tree's shape it then depends on.
 

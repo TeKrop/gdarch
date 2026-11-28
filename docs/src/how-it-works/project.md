@@ -1,4 +1,8 @@
-# 📁 The project {.domain .domain-project}
+---
+icon: lucide/folder
+---
+
+# :lucide-folder: The project {.domain .domain-project}
 
 ## Project root
 

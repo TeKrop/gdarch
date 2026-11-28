@@ -44,7 +44,7 @@ Reach the node yourself. Mark the container in your own scene as a [scene unique
 
 Below, `hud.gd` shows the panel around its score label through the label's parent. After the fix, `hud.tscn` marks `Panel` and `Score` as unique, and `hud.gd` keeps both in `%` fields.
 
-### ❌ Before
+### :lucide-circle-x:{ .fix-before } Before
 
 `hud.gd`:
 
@@ -59,7 +59,7 @@ func show_score(score: int) -> void:
 	(_score.get_parent() as Control).visible = true
 ```
 
-### ✅ After
+### :lucide-circle-check:{ .fix-after } After
 
 `hud.gd`:
 

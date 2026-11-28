@@ -1,4 +1,8 @@
-# 📝 Script facts {.domain .domain-facts}
+---
+icon: lucide/file-code
+---
+
+# :lucide-file-code: Script facts {.domain .domain-facts}
 
 Extraction turns one script into its **script facts**: what the file declares,
 and what it refers to. It reads the file's bytes and nothing else, with no

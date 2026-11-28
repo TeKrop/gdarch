@@ -1,4 +1,8 @@
-# 🕸️ The dependency graph {.domain .domain-graph}
+---
+icon: lucide/network
+---
+
+# :lucide-network: The dependency graph {.domain .domain-graph}
 
 ## Dependency
 

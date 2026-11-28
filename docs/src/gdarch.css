@@ -27,6 +27,8 @@
     /* A rule level, in the palette of `gdarch check`'s CAUTION and error styles. */
     --check-caution: #9a6700;
     --check-error: #cf222e;
+    /* A rule page's fix, after. */
+    --fix-after: #1a7f37;
 }
 
 [data-md-color-scheme="slate"] {
@@ -41,6 +43,7 @@
     --link-flagged: #f87171;
     --check-caution: #facc15;
     --check-error: #f87171;
+    --fix-after: #4ade80;
 }
 
 /* Domain colors for the how-it-works/ pages. Its diagrams' `dProject` and other
@@ -68,8 +71,12 @@ div.gd-mermaid .treeNode { --domain: var(--tree-node); }
 .level-warn { --domain: var(--check-caution); }
 .level-off { --domain: var(--neutral); }
 
-/* A level or domain icon takes its color. */
-.twemoji:is(.level-error, .level-warn, .level-off, .domain-project, .domain-facts, .domain-graph, .domain-rules, .domain-results) {
+/* A rule page's fix headings. */
+.fix-before { --domain: var(--check-error); }
+.fix-after { --domain: var(--fix-after); }
+
+/* A level, fix or domain icon takes its color. */
+.twemoji:is(.level-error, .level-warn, .level-off, .fix-before, .fix-after, .domain-project, .domain-facts, .domain-graph, .domain-rules, .domain-results) {
     color: var(--domain);
 }
 
@@ -176,4 +183,17 @@ div.gd-mermaid .flowchart-link[id^="flagged"] { stroke: var(--link-flagged) !imp
 div.gd-mermaid .flowchart-link[id^="passes"] {
     stroke: var(--link-passes) !important;
     stroke-dasharray: 5 4 !important;
+}
+
+/* An animated terminal from gd-termynal.js, sized and set like the site's code blocks. */
+[data-termynal] {
+    width: auto;
+    font-family: var(--md-code-font-family);
+    font-size: 0.75rem;
+    padding: 3.5em 1.5em 1.5em;
+}
+
+[data-termynal] [data-ty] {
+    line-height: 1.5;
+    white-space: pre-wrap;
 }

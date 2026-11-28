@@ -1,4 +1,8 @@
-# 📚 Sources
+---
+icon: lucide/library
+---
+
+# :lucide-library: Sources
 
 Every published reference a built-in rule rests on, by publisher, with the rules that cite it.
 

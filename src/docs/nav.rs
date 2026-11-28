@@ -20,23 +20,23 @@ const NAV_END: &str = "# End of the generated nav.\n";
 /// The end of the nav: the close of the rules tab, then the internals and sources tabs.
 const NAV_TAIL: &str = concat!(
     "    ] },\n",
-    "    { \"🛠️ Internals\" = [\n",
-    "        { \"🧠 How gdarch works\" = [\n",
+    "    { \"Internals\" = [\n",
+    "        { \"How gdarch works\" = [\n",
     "            \"how-it-works/index.md\",\n",
-    "            { \"📁 The project\" = \"how-it-works/project.md\" },\n",
-    "            { \"📝 Script facts\" = \"how-it-works/facts.md\" },\n",
-    "            { \"🕸️ The dependency graph\" = [\n",
+    "            { \"The project\" = \"how-it-works/project.md\" },\n",
+    "            { \"Script facts\" = \"how-it-works/facts.md\" },\n",
+    "            { \"The dependency graph\" = [\n",
     "                \"how-it-works/graph/index.md\",\n",
-    "                { \"🧭 Resolution\" = \"how-it-works/graph/resolution.md\" },\n",
-    "                { \"📶 Signal receivers and flows\" = \"how-it-works/graph/signals.md\" },\n",
+    "                { \"Resolution\" = \"how-it-works/graph/resolution.md\" },\n",
+    "                { \"Signal receivers and flows\" = \"how-it-works/graph/signals.md\" },\n",
     "            ] },\n",
-    "            { \"⚖️ The rule model\" = \"how-it-works/rules.md\" },\n",
-    "            { \"📋 Results\" = \"how-it-works/results.md\" },\n",
-    "            { \"🧪 A worked example\" = \"how-it-works/example.md\" },\n",
-    "            { \"🗺️ Where it lives in the code\" = \"how-it-works/code.md\" },\n",
+    "            { \"The rule model\" = \"how-it-works/rules.md\" },\n",
+    "            { \"Results\" = \"how-it-works/results.md\" },\n",
+    "            { \"A worked example\" = \"how-it-works/example.md\" },\n",
+    "            { \"Where it lives in the code\" = \"how-it-works/code.md\" },\n",
     "        ] },\n",
     "    ] },\n",
-    "    { \"📚 Sources\" = \"sources.md\" },\n",
+    "    { \"Sources\" = \"sources.md\" },\n",
     "]\n",
 );
 
@@ -48,21 +48,20 @@ fn nav(builtins: &[Registered]) -> String {
     let mut nav = concat!(
         "nav = [\n",
         "    { \"gdarch\" = \"index.md\" },\n",
-        "    { \"📖 User guide\" = [\n",
-        "        { \"🚀 Getting started\" = \"getting-started.md\" },\n",
-        "        { \"📦 Presets\" = \"presets.md\" },\n",
-        "        { \"⚙️ Configuration\" = \"config.md\" },\n",
-        "        { \"💻 Command line\" = \"cli.md\" },\n",
+        "    { \"User guide\" = [\n",
+        "        { \"Getting started\" = \"getting-started.md\" },\n",
+        "        { \"Presets\" = \"presets.md\" },\n",
+        "        { \"Configuration\" = \"config.md\" },\n",
+        "        { \"Command line\" = \"cli.md\" },\n",
         "    ] },\n",
-        "    { \"📏 Rules\" = [\n",
+        "    { \"Rules\" = [\n",
         "        \"rules/index.md\",\n",
     )
     .to_string();
     for family in Family::ALL {
         let _ = writeln!(
             nav,
-            "        {{ \"{} {}\" = [\n            \"rules/{}/index.md\",",
-            family.emoji(),
+            "        {{ \"{}\" = [\n            \"rules/{}/index.md\",",
             family.title(),
             family.slug()
         );

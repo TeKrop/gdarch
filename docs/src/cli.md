@@ -1,4 +1,8 @@
-# 💻 Command line
+---
+icon: lucide/terminal
+---
+
+# :lucide-terminal: Command line
 
 Each section is what `--help` prints.
 

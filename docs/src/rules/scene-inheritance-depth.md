@@ -33,7 +33,7 @@ Instance the base scene as a child of a new scene instead of inheriting it. [Ins
 
 Below, `robot.tscn` inherits `robot.glb` and `boss.tscn` inherits `robot.tscn`, so `boss.tscn` is 2 deep. After the fix, `boss.tscn` has a `Node3D` root with `robot.tscn` instanced under it.
 
-### ❌ Before
+### :lucide-circle-x:{ .fix-before } Before
 
 `robot.tscn`:
 
@@ -55,7 +55,7 @@ Below, `robot.tscn` inherits `robot.glb` and `boss.tscn` inherits `robot.tscn`, 
 [node name="Boss" instance=ExtResource("1_base")]
 ```
 
-### ✅ After
+### :lucide-circle-check:{ .fix-after } After
 
 `boss.tscn`:
 

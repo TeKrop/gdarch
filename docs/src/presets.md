@@ -1,4 +1,8 @@
-# 📦 Presets
+---
+icon: lucide/package
+---
+
+# :lucide-package: Presets
 
 `preset` in `gdarch.toml` picks one, and gdarch runs `recommended` when it's unset. A rule no preset holds is off until `[rules]` turns it on.
 

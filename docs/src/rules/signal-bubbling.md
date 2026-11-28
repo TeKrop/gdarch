@@ -53,7 +53,7 @@ func _ready() -> void:
 
 When they sit further apart, declare the signal in an event bus [autoload](https://docs.godotengine.org/en/4.7/tutorials/scripting/singletons_autoload.html) that both reach. Below, `player.tscn` sits in `level.tscn`, which sits in `main.tscn`, so `main.tscn` doesn't instance the player directly. `level.gd` re-emits the player's `died`, and `main.gd` re-emits it again. After the fix, `player.gd` emits `player_died` on the `Events` autoload, and `main.gd` connects to it there.
 
-### ❌ Before
+### :lucide-circle-x:{ .fix-before } Before
 
 `player.gd`:
 
@@ -95,7 +95,7 @@ func _on_player_died() -> void:
 	game_over.emit()
 ```
 
-### ✅ After
+### :lucide-circle-check:{ .fix-after } After
 
 `events.gd`:
 

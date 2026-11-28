@@ -26,13 +26,14 @@ When you are unsure how Godot behaves (how it resolves a node path, owns nodes, 
 
 ## Docs style
 
-The Zensical site in `docs/src` is the one place where emoji are allowed, as an exception to unslop rule 18. Most of its pages are generated, so change a title in the generator (`src/docs/`, `tests/docs.rs`) and run `just generate`.
+The Zensical site in `docs/src` is the one place where icons are allowed, as an exception to unslop rule 18. It uses Lucide icons from the theme, never emoji. Most of its pages are generated, so change a title or icon in the generator (`src/docs/`, `tests/docs.rs`) and run `just generate`.
 
-- The home page, `gdarch` in the nav, has no emoji. Its `#` title is the banner image.
-- Each tab of the nav has one emoji: 📖 User guide, 📏 Rules, 🛠️ Internals, 📚 Sources.
-- Each guide page has one emoji, in its `#` title and in its `nav` entry in `docs/zensical.toml`: 🚀 Getting started, 📏 Rules, 📦 Presets, ⚙️ Configuration, 💻 Command line, 🧠 How gdarch works, 📚 Sources. Under How gdarch works: 📁 The project, 📝 Script facts, 🕸️ The dependency graph, 🧭 Resolution, 📶 Signal receivers and flows, ⚖️ The rule model, 📋 Results, 🧪 A worked example, 🗺️ Where it lives in the code. A new page gets one too.
-- Each family page has one emoji, in its `#` title and in its `nav` entry: 🔗 Coupling, 🧱 Boundaries, 🌳 Node access, 📡 Signals. A new family gets one too, set in `Family::emoji`. Its section heading on the rules index, which links to the family page, gets the same emoji.
-- Rule pages, section headings, bullets and prose get no emoji.
-- A rule page's fix shows `### ❌ Before` and `### ✅ After`. `gdarch rule <id>` prints the same headings without the marks.
-- Notes, warnings and tips use callouts (`> [!NOTE]`, `> [!WARNING]`, `> [!TIP]`), with no emoji inside.
-- The README, SPEC, GLOSSARY, rustdoc and CLI output get no emoji.
+- A page with an icon sets it twice: `icon: lucide/<name>` in its front matter, which the sidebar shows, and `:lucide-<name>:` at the start of its `#` title. Nav titles in `docs/zensical.toml` stay plain text.
+- The home page, `gdarch` in the nav, has no icon. Its `#` title is the banner image.
+- The nav tabs (User guide, Rules, Internals, Sources) have no icon, since the theme's tabs show none.
+- Each guide page has one icon: `rocket` Getting started, `ruler` Rules, `package` Presets, `settings` Configuration, `terminal` Command line, `brain` How gdarch works, `library` Sources. Under How gdarch works: `folder` The project, `file-code` Script facts, `network` The dependency graph, `compass` Resolution, `signal` Signal receivers and flows, `scale` The rule model, `clipboard-list` Results, `flask-conical` A worked example, `map` Where it lives in the code. A new page gets one too.
+- Each family page has one icon, set in `Family::icon`: `link` Coupling, `brick-wall` Boundaries, `list-tree` Node access, `radio` Signals. A new family gets one too. Its section heading on the rules index, which links to the family page, gets the same icon.
+- Rule pages, section headings, bullets and prose get no icon, except a rule's level and its fix headings.
+- A rule page's fix shows `### :lucide-circle-x:{ .fix-before } Before` and `### :lucide-circle-check:{ .fix-after } After`. `gdarch rule <id>` prints the same headings without the icons.
+- Notes, warnings and tips use callouts (`> [!NOTE]`, `> [!WARNING]`, `> [!TIP]`), with no icon inside.
+- The README, SPEC, GLOSSARY, rustdoc and CLI output get no icons.

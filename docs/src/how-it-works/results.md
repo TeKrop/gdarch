@@ -1,4 +1,8 @@
-# 📋 Results {.domain .domain-results}
+---
+icon: lucide/clipboard-list
+---
+
+# :lucide-clipboard-list: Results {.domain .domain-results}
 
 ## Violation
 

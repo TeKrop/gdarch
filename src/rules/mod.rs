@@ -121,14 +121,14 @@ impl Family {
         }
     }
 
-    /// The emoji of the family page's title, its sidebar entry and its
-    /// section heading on the rules index.
-    pub(crate) const fn emoji(self) -> &'static str {
+    /// The Lucide icon of the family page's title, its sidebar entry and its
+    /// section heading on the rules index, as `link` for `lucide/link`.
+    pub(crate) const fn icon(self) -> &'static str {
         match self {
-            Self::Coupling => "🔗",
-            Self::Boundaries => "🧱",
-            Self::NodeAccess => "🌳",
-            Self::Signals => "📡",
+            Self::Coupling => "link",
+            Self::Boundaries => "brick-wall",
+            Self::NodeAccess => "list-tree",
+            Self::Signals => "radio",
         }
     }
 

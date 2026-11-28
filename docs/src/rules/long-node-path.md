@@ -34,7 +34,7 @@ Mark the node as a [scene unique node](https://docs.godotengine.org/en/4.7/tutor
 
 Below, `hud.gd` reaches the score label through two containers. After the fix, `hud.tscn` marks `Score` as unique, and `hud.gd` uses `%Score`.
 
-### ❌ Before
+### :lucide-circle-x:{ .fix-before } Before
 
 `hud.gd`:
 
@@ -63,7 +63,7 @@ script = ExtResource("1_hud")
 [node name="Score" type="Label" parent="Margin/Panel"]
 ```
 
-### ✅ After
+### :lucide-circle-check:{ .fix-after } After
 
 `hud.gd`:
 

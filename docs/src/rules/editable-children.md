@@ -43,7 +43,7 @@ Have the subscene's root script export what the parent needs to change, and set 
 
 Below, `level.tscn` turns on Editable Children to tint the enemy's sprite. After the fix, `enemy.gd` exports a `tint` and applies it to `$Sprite`, and `level.tscn` sets `tint` on its `Enemy` instance.
 
-### ❌ Before
+### :lucide-circle-x:{ .fix-before } Before
 
 `enemy.gd`:
 
@@ -68,7 +68,7 @@ modulate = Color(1, 0, 0, 1)
 [editable path="Enemy"]
 ```
 
-### ✅ After
+### :lucide-circle-check:{ .fix-after } After
 
 `enemy.gd`:
 
