@@ -77,14 +77,14 @@ fn family_table(builtins: &[Registered], family: Family) -> String {
         let presets: Vec<String> = meta
             .presets
             .iter()
-            .map(|&(preset, level)| format!("`{}` {}", preset.name(), marked_level(level.name())))
+            .map(|&(preset, level)| format!("`{}` {}", preset.name(), marked_level(Some(level))))
             .collect();
         let _ = writeln!(
             table,
             "| [`{id}`]({id}.md) | {} | {} | {} |",
             meta.summary,
             or_none(presets.join(", ")),
-            marked_level(default_level(meta)),
+            marked_level(meta.level_in(Preset::Recommended)),
             id = meta.id,
         );
     }
@@ -112,26 +112,22 @@ fn presets_page(builtins: &[Registered]) -> String {
             builtin.meta.summary
         );
         for preset in Preset::ALL {
-            let _ = write!(
-                page,
-                " {} |",
-                marked_level(level_name_in(&builtin.meta, preset))
-            );
+            let _ = write!(page, " {} |", marked_level(builtin.meta.level_in(preset)));
         }
         page.push('\n');
     }
     page
 }
 
-/// `level` after its icon, which `docs/src/gdarch.css` colors by its `level-*` class.
-fn marked_level(level: &str) -> String {
-    let icon = match level {
-        "error" => "circle-x",
-        "warn" => "triangle-alert",
-        "off" => "circle-minus",
-        _ => panic!("no icon for the level {level}: add one here"),
+/// The name of `level`, `off` for `None`, after its icon, which
+/// `docs/src/gdarch.css` colors by its `level-*` class.
+fn marked_level(level: Option<Level>) -> String {
+    let (icon, name) = match level {
+        Some(Level::Error) => ("circle-x", "error"),
+        Some(Level::Warn) => ("triangle-alert", "warn"),
+        None => ("circle-minus", "off"),
     };
-    format!(":lucide-{icon}:{{ .level-{level} }} {level}")
+    format!(":lucide-{icon}:{{ .level-{name} }} {name}")
 }
 
 /// A rule that cites a source, and how strongly the source backs it.

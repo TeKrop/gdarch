@@ -10,7 +10,7 @@ use crate::model::{
 
 /// The fixture's scenes and the `Events` bus. A scene is a subgraph, a tree
 /// line has no arrow, and a bus use's link id, `flagged` or `passes`, picks
-/// its color in `docs/gdarch.css`.
+/// its color in `docs/src/gdarch.css`.
 const DIAGRAM: &str = r#"flowchart TB
     events["Events (events.gd), autoload"]:::script
     subgraph mainScene["main.tscn"]

@@ -25,7 +25,7 @@ fn help(args: &[&str]) -> String {
 
 /// `stdout` as text with any color escapes removed.
 fn plain(stdout: &[u8]) -> String {
-    anstream::adapter::strip_str(&String::from_utf8_lossy(stdout)).to_string()
+    anstream::adapter::strip_str(std::str::from_utf8(stdout).unwrap()).to_string()
 }
 
 /// The commands `help` lists under `Commands:`, without `help` itself.

@@ -1,2 +1,2 @@
-# The 404 page links to the root-relative site_url, which an offline check can't resolve.
+# The 404 page links to the root-relative site_url, which lychee can't resolve in local files.
 exclude_path = ["docs/site/404.html"]

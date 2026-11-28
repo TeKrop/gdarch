@@ -4,7 +4,7 @@ use super::{
 use crate::model::{InheritedScene, Level, Project, Violation};
 
 /// The fixture's chain with `max = 1`. A link's id starts with its
-/// mechanism group, which `docs/gdarch.css` colors.
+/// mechanism group, which `docs/src/gdarch.css` colors.
 const DIAGRAM: &str = r#"flowchart LR
     glb["robot.glb"]
     subgraph clean["Passes, 1 step"]

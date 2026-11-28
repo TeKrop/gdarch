@@ -7,7 +7,7 @@ use crate::model::{Dependency, Level, Project, Related, Violation, is_external};
 
 /// The fixture's two tangles, and `log.gd`, which `game/board.gd` uses but
 /// which uses nothing back. A link's id starts with its mechanism group,
-/// which `docs/gdarch.css` colors.
+/// which `docs/src/gdarch.css` colors.
 const DIAGRAM: &str = r#"flowchart LR
     subgraph first["First tangle"]
         a["a.gd"]:::script

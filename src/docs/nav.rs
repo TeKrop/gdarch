@@ -85,6 +85,7 @@ fn each_nav_path_names_a_page() {
     let mut paths = Vec::new();
     nav_paths(&config["project"]["nav"], &mut paths);
     // Zensical builds a missing page's entry as a link to an external URL, and passes.
+    // The guide pages alone number more than 10, so fewer means the walk lost entries.
     assert!(paths.len() > 10, "{paths:?}");
     for path in paths {
         assert!(

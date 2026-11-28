@@ -10,7 +10,7 @@ use crate::model::{Level, NodeAccess, NodeAccessKind, Project, Violation};
 /// starts at the tree's root to find the HUD in `before`, and `main.gd`
 /// connects its two children in `after`.
 /// A tree line has no arrow, and a lookup's link id, `flagged` or `passes`,
-/// picks its color in `docs/gdarch.css`.
+/// picks its color in `docs/src/gdarch.css`.
 const DIAGRAM: &str = r#"flowchart TB
     root["/root"]:::treeNode
     main["Main (main.gd)"]:::treeNode

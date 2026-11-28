@@ -8,7 +8,7 @@ use crate::model::{Level, NodeAccessKind, Project, Violation};
 /// searches the level for the player in `before`, and exports a `player`
 /// set to `../Player` in `after`.
 /// A tree line has no arrow, and a lookup's link id, `flagged` or `passes`,
-/// picks its color in `docs/gdarch.css`.
+/// picks its color in `docs/src/gdarch.css`.
 const DIAGRAM: &str = r#"flowchart TB
     level["Level"]:::treeNode
     player["Player (player.gd)"]:::treeNode

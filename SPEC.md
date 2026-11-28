@@ -1110,7 +1110,7 @@ hyperfine = { version = "<pin at implementation>", locked = true }
 rust-code-analysis-cli = { version = "0.0.25", locked = true }
 ```
 
-With `cargo-binstall` in the table, cargo-run-bin downloads prebuilt binaries. This table is the only list of tool versions, and CI runs `cargo bin --install` from it. Only `just`, `cargo-run-bin` and `jq` are installed globally. `jq` is used only by `just complexity`, and the `ubuntu-24.04` runner ships it.
+With `cargo-binstall` in the table, cargo-run-bin downloads prebuilt binaries. This table is the only list of Rust tool versions, and CI runs `cargo bin --install` from it. The docs site's Zensical is a Python tool, so `pyproject.toml` and `uv.lock` pin it instead (15.1). Only `just`, `cargo-run-bin`, `jq` and `uv` are installed globally, and uv fetches the Python it needs. `jq` is used only by `just complexity`, and the `ubuntu-24.04` runner ships it.
 
 rust-code-analysis-cli has no prebuilt binary for cargo-binstall, so it builds from source: 26 seconds on a 12-core machine, 3 minutes 20 seconds of CPU time, so longer on a small CI runner with a cold `.bin/` cache. Its last release is from January 2023. On syntax it can't parse, it either drops the whole file, which fails the file count in `just complexity`, or keeps the file and leaves out the functions it couldn't read, which nothing catches. If that starts happening, the fallback is to drop the recipe and keep clippy's `cognitive_complexity` and `excessive_nesting`.
 
