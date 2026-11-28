@@ -26,6 +26,7 @@ just install-tools
     - `fix` holds prose that names the Godot feature and links its 4.7 docs page, then the files before and after the fix.
 
     The rule doesn't compile without a source, a `why` and a fix.
+
 2. Add the fix's fixture projects, `tests/fixtures/<id>-fix/before/` and `tests/fixtures/<id>-fix/after/`. A test checks that the rule flags the first and passes the second, and that the page quotes their files as they are.
 3. Write `check`. It reads the whole analyzed project and pushes a violation for each problem. It filters nothing. gdarch applies `exclude`, allows and the baseline afterwards.
 4. Add one line for the rule to `builtins()` in `src/rules/mod.rs`.
