@@ -8,8 +8,15 @@ license = "MIT"
 repository = "https://github.com/TeKrop/gdarch"
 homepage = "https://tekrop.github.io/gdarch/"
 readme = "README.md"
-# The vendored Mermaid scripts only serve the docs site.
-exclude = ["docs/src/mermaid.min.js", "docs/src/gd-mermaid.js", "docs/src/assets/"]
+# The vendored Mermaid and Termynal files only serve the docs site.
+exclude = [
+    "docs/src/mermaid.min.js",
+    "docs/src/gd-mermaid.js",
+    "docs/src/termynal.js",
+    "docs/src/termynal.css",
+    "docs/src/gd-termynal.js",
+    "docs/src/assets/",
+]
 keywords = ["godot", "gdscript", "linter", "architecture"]
 categories = ["command-line-utilities", "development-tools"]
 

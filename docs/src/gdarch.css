@@ -184,3 +184,16 @@ div.gd-mermaid .flowchart-link[id^="passes"] {
     stroke: var(--link-passes) !important;
     stroke-dasharray: 5 4 !important;
 }
+
+/* An animated terminal from gd-termynal.js, sized and set like the site's code blocks. */
+[data-termynal] {
+    width: auto;
+    font-family: var(--md-code-font-family);
+    font-size: 0.75rem;
+    padding: 3.5em 1.5em 1.5em;
+}
+
+[data-termynal] [data-ty] {
+    line-height: 1.5;
+    white-space: pre-wrap;
+}
