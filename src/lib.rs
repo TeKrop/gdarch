@@ -116,13 +116,12 @@ pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Ou
         parse_warnings,
     } = analyze(&root, config, &focus_paths)?;
     let baseline::Classified {
-        accepted,
-        notes,
+        verdicts,
         mut stale,
     } = baseline::classify(&violations, &entries);
-    baseline::explain(&mut violations, notes);
+    baseline::explain(&mut violations, &verdicts);
     stale.retain(|stale| model::in_focus(&stale.entry.path, &focus_paths));
-    let (shown, baselined) = split_in_focus(violations, &accepted, &focus_paths);
+    let (shown, baselined) = split_in_focus(violations, &verdicts, &focus_paths);
     warnings.extend(not_project_files(&project, focus, &focus_paths));
     warnings.append(&mut project.warnings);
     let mut summary = summary(&project, &shown, parse_warnings.len());
@@ -140,19 +139,19 @@ pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Ou
 }
 
 /// The `violations` that touch `focus`, split into the ones to show and the
-/// ones the baseline accepts, as `accepted` says for each.
+/// ones the baseline accepts, as each one's verdict says.
 fn split_in_focus(
     violations: Vec<model::Violation>,
-    accepted: &[bool],
+    verdicts: &[baseline::Verdict],
     focus: &[String],
 ) -> (Vec<model::Violation>, Vec<model::Violation>) {
     let mut shown = Vec::new();
     let mut baselined = Vec::new();
-    for (violation, &accepted) in violations.into_iter().zip(accepted) {
+    for (violation, verdict) in violations.into_iter().zip(verdicts) {
         if !violation.touches(focus) {
             continue;
         }
-        if accepted {
+        if *verdict == baseline::Verdict::Accepted {
             baselined.push(violation);
         } else {
             shown.push(violation);

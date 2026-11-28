@@ -41,6 +41,31 @@ impl Amount {
     }
 }
 
+impl Amount {
+    /// The count or the value.
+    pub(crate) const fn number(self) -> usize {
+        match self {
+            Self::Count(number) | Self::Value(number) => number,
+        }
+    }
+
+    /// The number alone, or `a value of N` for a threshold.
+    pub(crate) fn amount(self) -> String {
+        match self {
+            Self::Count(count) => count.to_string(),
+            Self::Value(value) => format!("a value of {value}"),
+        }
+    }
+
+    /// What a run found, as `2 found` or `53 measured` for a threshold.
+    pub(crate) fn found(self) -> String {
+        match self {
+            Self::Count(count) => format!("{count} found"),
+            Self::Value(value) => format!("{value} measured"),
+        }
+    }
+}
+
 /// An entry that matches nothing, or allows more than the run found.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct StaleEntry {
@@ -64,14 +89,11 @@ impl StaleEntry {
 
 /// How what a run `found` differs from what an entry `allows`.
 fn mismatch(allows: Amount, found: Option<Amount>) -> String {
-    match (allows, found) {
-        (_, None) => "matches no violation".to_string(),
-        (Amount::Count(allowed), Some(Amount::Count(found))) => {
-            format!("allows {allowed}, {found} found")
+    match found {
+        None => "matches no violation".to_string(),
+        Some(found) if allows.accepts(found) => {
+            format!("allows {}, {}", allows.amount(), found.found())
         }
-        (Amount::Value(allowed), Some(Amount::Value(found))) => {
-            format!("allows a value of {allowed}, {found} measured")
-        }
-        (_, Some(_)) => "doesn't fit the rule's violation".to_string(),
+        Some(_) => "doesn't fit the rule's violation".to_string(),
     }
 }

@@ -66,9 +66,14 @@ pub(crate) fn write(outcome: &Outcome, format: Format, out: &mut impl fmt::Write
     let mut violations = String::new();
     match format {
         Format::Json => return json::write(outcome, out),
-        Format::Concise => concise::write(&mut violations, &report.violations),
-        Format::Regular => regular::write(&mut violations, &report.violations),
-        Format::Full => full::write(&mut violations, &report.violations, &report.file_texts),
+        // A stale entry has no line or related entry, so every text format
+        // shows only its header, as `concise` does.
+        Format::Concise => concise::write(&mut violations, &report.violations)
+            .and_then(|()| concise::write(&mut violations, &stale)),
+        Format::Regular => regular::write(&mut violations, &report.violations)
+            .and_then(|()| concise::write(&mut violations, &stale)),
+        Format::Full => full::write(&mut violations, &report.violations, &report.file_texts)
+            .and_then(|()| concise::write(&mut violations, &stale)),
         Format::Github => github::write(
             &mut violations,
             &report.violations,
@@ -77,10 +82,6 @@ pub(crate) fn write(outcome: &Outcome, format: Format, out: &mut impl fmt::Write
             &report.root_from_cwd,
         ),
     }?;
-    if format != Format::Github {
-        // A stale entry has no line or related entry, so every text format shows its header.
-        concise::write(&mut violations, &stale)?;
-    }
     // `full` ends a snippet with a blank line, and the summary needs exactly one.
     let violations = violations.trim_end_matches('\n');
     if !violations.is_empty() {
@@ -346,6 +347,17 @@ mod tests {
                 .to_owned()
         };
         assert_eq!(found(errors), "Found 1 error");
+        let mut stale = String::new();
+        let all = Summary {
+            errors: 1,
+            warnings: 2,
+            ..Summary::default()
+        };
+        found_line(&mut stale, &all, 1).unwrap();
+        assert_eq!(
+            anstream::adapter::strip_str(&stale).to_string(),
+            "Found 1 error and 2 warnings and 1 stale baseline entry\n"
+        );
         assert_eq!(found(warnings), "Found 2 warnings");
     }
 

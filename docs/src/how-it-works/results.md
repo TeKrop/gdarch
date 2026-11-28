@@ -17,7 +17,16 @@ One place where a rule's check fails.
 | message | One sentence that states the problem |
 | members | For a tangle, its member files, otherwise empty |
 | related places | Other places the violation points to. For a tangle, every dependency between two of its members. |
-| baseline keys | What a future baseline will match on. For a tangle, one key per pair of member files that depend on each other. |
+| baseline keys | What the baseline matches on, each a path and a key. For a tangle, one key per pair of member files that depend on each other. |
+
+## Baseline
+
+`gdarch-baseline.json` records how many violations of each rule, path and
+key the project accepts, or for a threshold rule the measured value. A check
+hides a violation when the baseline accepts every one of its keys, and
+counts it as baselined. A key found more often than its entry allows fails
+every occurrence. An entry that matches nothing, or allows more than the
+check found, is stale and fails the check, so the baseline only shrinks.
 
 A tangle violation is reported on its first member in path order that isn't
 an external file. A tangle made only of external files isn't reported.
@@ -41,9 +50,9 @@ never depends on the order the rules ran in.
 
 | Summary count | Meaning |
 |---|---|
-| errors | Violations at `error` |
-| warnings | Violations at `warn` |
-| baselined | Violations the baseline hides, always 0 for now |
+| errors | Violations at `error` that the baseline doesn't hide |
+| warnings | Violations at `warn` that the baseline doesn't hide |
+| baselined | Violations the baseline hides |
 | files | Project files analyzed |
 | gd, tscn, tres | Files of each kind, which add up to `files` |
 | unparsed | Scripts, scenes and resources that failed to parse |
@@ -65,8 +74,8 @@ each violation, so each violation is one line for `grep` or `wc -l`.
 
 | Code | Meaning |
 |---|---|
-| 0 | No violation at `error` |
-| 1 | At least one violation at `error` |
+| 0 | No violation at `error` outside the baseline, and no stale baseline entry |
+| 1 | At least one violation at `error` outside the baseline, or a stale baseline entry |
 | 2 | gdarch couldn't run the check |
 
 A run moves through the stages in order, and each exit code is a final state:
@@ -87,7 +96,7 @@ stateDiagram-v2
     analyzing --> checking
     checking --> reporting
     reporting --> errors
-    errors --> exit1: at least one violation at error
+    errors --> exit1: a violation at error outside the baseline, or a stale entry
     errors --> exit0: none
     exit0: Exit 0
     exit1: Exit 1
@@ -113,4 +122,4 @@ An error stops the check before any rule runs, and exits with code 2.
 |---|---|
 | path | A command-line path doesn't exist, isn't inside any project, or lies in a different project than the first path |
 | I/O | A project file or folder can't be read. The error names the file and gives the OS's reason. |
-| config | `gdarch.toml` has an unknown key, a `res://` path, an unknown preset or rule, or a bad value. The error names the file, line and column. |
+| config | `gdarch.toml` has an unknown key, a `res://` path, an unknown preset or rule, or a bad value, an inline allow is malformed, or `gdarch-baseline.json` is malformed or has an unknown field or `baseline_version`. The error names the file, line and column. |

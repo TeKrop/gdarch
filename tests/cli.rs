@@ -446,3 +446,8 @@ fn check_format_github_annotates_stale_entries() {
 fn check_reports_only_the_stale_entries_inside_the_focus() {
     assert_check_snapshot!(gdarch().args(["check", "tests/fixtures/baseline/lowered.gd"]));
 }
+
+#[test]
+fn check_format_full_lists_stale_entries_after_the_snippets() {
+    assert_check_snapshot!(gdarch().args(["check", "tests/fixtures/baseline", "--format", "full"]));
+}

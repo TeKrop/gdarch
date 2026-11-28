@@ -169,7 +169,8 @@ fn config_error(path: &Path, error: &serde_json::Error) -> Error {
 }
 
 /// Writes `entries`, sorted, pretty-printed and ending with a newline, so
-/// the same entries always give the same bytes.
+/// the same entries always give the same bytes. It writes a temporary file
+/// next to `path`, then renames it over `path`.
 ///
 /// # Errors
 ///
@@ -182,11 +183,15 @@ pub(crate) fn write(path: &Path, mut entries: Vec<BaselineEntry>) -> Result<(), 
         entries: &entries,
     };
     let text = serde_json::to_string_pretty(&file).map_err(io::Error::from);
-    let written = text.and_then(|text| std::fs::write(path, format!("{text}\n")));
-    written.map_err(|source| Error::Io {
-        path: path.to_path_buf(),
-        source,
-    })
+    // A rename replaces the file whole, so a crash mid-write leaves the old one.
+    let temporary = path.with_extension("json.tmp");
+    let written = text.and_then(|text| std::fs::write(&temporary, format!("{text}\n")));
+    written
+        .and_then(|()| std::fs::rename(&temporary, path))
+        .map_err(|source| Error::Io {
+            path: path.to_path_buf(),
+            source,
+        })
 }
 
 /// A rule, path and key: the place a baseline entry stands for.
@@ -234,10 +239,14 @@ impl<'a> Tally<'a> {
             })
     }
 
-    /// How the run found more than an entry allows at the first place of
-    /// `violation` where it did.
-    fn note(&self, violation: &Violation) -> Option<String> {
-        places(violation).find_map(|place| excess(*self.allowed.get(&place)?, self.found[&place]))
+    /// What the baseline makes of `violation`.
+    fn verdict(&self, violation: &Violation) -> Verdict {
+        if self.accepts(violation) {
+            return Verdict::Accepted;
+        }
+        let mut places = places(violation);
+        let grown = places.find_map(|place| excess(*self.allowed.get(&place)?, self.found[&place]));
+        grown.map_or(Verdict::New, Verdict::Grown)
     }
 
     /// `entry` as a stale entry when the run found nothing at its place, less
@@ -291,15 +300,8 @@ fn tally(amount: Option<Amount>, value: Option<usize>) -> Amount {
 
 /// How the run `found` more than an entry `allows`, if it did.
 fn excess(allows: Amount, found: Amount) -> Option<String> {
-    match (allows, found) {
-        (Amount::Count(allowed), Amount::Count(found)) if found > allowed => {
-            Some(format!("{found} found, baseline allows {allowed}"))
-        }
-        (Amount::Value(allowed), Amount::Value(found)) if found > allowed => {
-            Some(format!("{found} measured, baseline allows {allowed}"))
-        }
-        _ => None,
-    }
+    let grown = found.accepts(allows) && found != allows;
+    grown.then(|| format!("{}, baseline allows {}", found.found(), allows.number()))
 }
 
 /// The occurrences an entry that `allows` a count still covers where the
@@ -311,14 +313,23 @@ const fn still_allowed(allows: Option<&Amount>, found: Amount) -> Option<usize> 
     }
 }
 
+/// What the baseline makes of one violation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Verdict {
+    /// An entry accepts what the run found at each of the violation's places.
+    Accepted,
+    /// No entry holds one of its places, or holds the other kind of amount.
+    New,
+    /// The run found more than an entry allows at one of its places, so it
+    /// fails with every other occurrence (SPEC.md §9.2). Holds how, as in
+    /// `3 found, baseline allows 2`.
+    Grown(String),
+}
+
 /// What the baseline makes of a run's violations.
 pub(crate) struct Classified {
-    /// For each violation, whether an entry accepts it. A violation is
-    /// accepted when an entry accepts what the run found at each of its
-    /// places, so too many occurrences fail them all (SPEC.md §9.2).
-    pub(crate) accepted: Vec<bool>,
-    /// For each violation, how the run found more than its entry allows.
-    pub(crate) notes: Vec<Option<String>>,
+    /// One per violation, in order.
+    pub(crate) verdicts: Vec<Verdict>,
     /// Sorted by rule, path and key.
     pub(crate) stale: Vec<StaleEntry>,
 }
@@ -331,25 +342,19 @@ pub(crate) fn classify(violations: &[Violation], entries: &[BaselineEntry]) -> C
         .filter_map(|entry| tally.stale(entry))
         .collect();
     stale.sort_by(|a, b| a.entry.cmp(&b.entry));
+    let verdicts = violations.iter().map(|violation| tally.verdict(violation));
     Classified {
-        accepted: violations
-            .iter()
-            .map(|violation| tally.accepts(violation))
-            .collect(),
-        notes: violations
-            .iter()
-            .map(|violation| tally.note(violation))
-            .collect(),
+        verdicts: verdicts.collect(),
         stale,
     }
 }
 
-/// Ends the message of each violation with its note, as in
+/// Ends the message of each grown violation with how it grew, as in
 /// ` (3 found, baseline allows 2)` (SPEC.md §9.2).
-pub(crate) fn explain(violations: &mut [Violation], notes: Vec<Option<String>>) {
-    for (violation, note) in violations.iter_mut().zip(notes) {
-        if let Some(note) = note {
-            violation.message = format!("{} ({note})", violation.message);
+pub(crate) fn explain(violations: &mut [Violation], verdicts: &[Verdict]) {
+    for (violation, verdict) in violations.iter_mut().zip(verdicts) {
+        if let Verdict::Grown(how) = verdict {
+            violation.message = format!("{} ({how})", violation.message);
         }
     }
 }
@@ -447,6 +452,11 @@ mod tests {
         }
     }
 
+    fn are_accepted(verdicts: &[Verdict]) -> Vec<bool> {
+        let accepted = verdicts.iter().map(|verdict| *verdict == Verdict::Accepted);
+        accepted.collect()
+    }
+
     fn get_node(key: &str) -> Violation {
         violation("node-search", "a.gd", key, None)
     }
@@ -455,13 +465,11 @@ mod tests {
     fn a_grown_count_fails_every_occurrence_of_its_key() {
         let mut violations = [get_node("x"), get_node("x"), get_node("x"), get_node("y")];
         let entries = [entry("node-search", "a.gd", "x", Amount::Count(2))];
-        let Classified {
-            accepted, stale, ..
-        } = classify(&violations, &entries);
+        let Classified { verdicts, stale } = classify(&violations, &entries);
+        let accepted = are_accepted(&verdicts);
         assert_eq!(accepted, [false, false, false, false]);
         assert_eq!(stale, []);
-        let notes = classify(&violations, &entries).notes;
-        explain(&mut violations, notes);
+        explain(&mut violations, &verdicts);
         let messages: Vec<&str> = violations
             .iter()
             .map(|violation| violation.message.as_str())
@@ -474,9 +482,8 @@ mod tests {
     fn a_swap_fails_the_new_key_and_makes_the_old_entry_stale() {
         let violations = [get_node("new")];
         let entries = [entry("node-search", "a.gd", "old", Amount::Count(1))];
-        let Classified {
-            accepted, stale, ..
-        } = classify(&violations, &entries);
+        let Classified { verdicts, stale } = classify(&violations, &entries);
+        let accepted = are_accepted(&verdicts);
         assert_eq!(accepted, [false]);
         assert_eq!(stale.len(), 1);
         assert_eq!(stale[0].found, None);
@@ -486,9 +493,8 @@ mod tests {
     fn a_lower_count_is_accepted_and_stale() {
         let violations = [get_node("x")];
         let entries = [entry("node-search", "a.gd", "x", Amount::Count(2))];
-        let Classified {
-            accepted, stale, ..
-        } = classify(&violations, &entries);
+        let Classified { verdicts, stale } = classify(&violations, &entries);
+        let accepted = are_accepted(&verdicts);
         assert_eq!(accepted, [true]);
         assert_eq!(stale[0].found, Some(Amount::Count(1)));
         assert_eq!(
@@ -501,21 +507,18 @@ mod tests {
     fn a_threshold_value_fails_only_when_it_goes_up() {
         let entries = [entry("fan-in", "a.gd", "fan-in", Amount::Value(10))];
         let at = |value| [violation("fan-in", "a.gd", "fan-in", Some(value))];
-        let Classified {
-            accepted, stale, ..
-        } = classify(&at(10), &entries);
+        let Classified { verdicts, stale } = classify(&at(10), &entries);
+        let accepted = are_accepted(&verdicts);
         assert_eq!((accepted, stale), (vec![true], vec![]));
         let mut grown = at(11);
-        let Classified {
-            accepted, stale, ..
-        } = classify(&grown, &entries);
+        let Classified { verdicts, stale } = classify(&grown, &entries);
+        let accepted = are_accepted(&verdicts);
         assert_eq!((accepted, stale), (vec![false], vec![]));
-        let notes = classify(&grown, &entries).notes;
-        explain(&mut grown, notes);
+        let verdicts = classify(&grown, &entries).verdicts;
+        explain(&mut grown, &verdicts);
         assert_eq!(grown[0].message, " (11 measured, baseline allows 10)");
-        let Classified {
-            accepted, stale, ..
-        } = classify(&at(9), &entries);
+        let Classified { verdicts, stale } = classify(&at(9), &entries);
+        let accepted = are_accepted(&verdicts);
         assert_eq!(accepted, [true]);
         assert_eq!(stale[0].found, Some(Amount::Value(9)));
     }
@@ -532,14 +535,14 @@ mod tests {
         };
         let one = [entry("dependency-cycle", "a.gd", "b.gd", Amount::Count(1))];
         assert_eq!(
-            classify(std::slice::from_ref(&tangle), &one).accepted,
+            are_accepted(&classify(std::slice::from_ref(&tangle), &one).verdicts),
             [false]
         );
         let both = [
             one[0].clone(),
             entry("dependency-cycle", "b.gd", "a.gd", Amount::Count(1)),
         ];
-        assert_eq!(classify(&[tangle], &both).accepted, [true]);
+        assert_eq!(are_accepted(&classify(&[tangle], &both).verdicts), [true]);
     }
 
     #[test]
@@ -548,7 +551,7 @@ mod tests {
             rule: "node-search".into(),
             ..Violation::default()
         };
-        assert_eq!(classify(&[keyless], &[]).accepted, [false]);
+        assert_eq!(are_accepted(&classify(&[keyless], &[]).verdicts), [false]);
     }
 
     #[test]
