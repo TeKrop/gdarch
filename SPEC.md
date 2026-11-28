@@ -37,7 +37,7 @@ In v1:
 - 23 built-in rules in two presets, plus `[[forbid]]` project rules.
 - Inline suppressions, per-rule exclusions and a baseline.
 - Five output formats: `concise`, `regular`, `full`, `json`, `github`.
-- An mdBook site on GitHub Pages, binaries for six targets, and a crates.io package from 1.0.0.
+- A Zensical site on GitHub Pages, binaries for six targets, and a crates.io package from 1.0.0.
 
 Out of v1:
 
@@ -940,7 +940,7 @@ Only three modules touch the filesystem: `discover` (the walk and reading each f
 - A toolchain bump is one commit that also fixes new clippy warnings.
 - `Cargo.lock` is committed, and every cargo call in the justfile passes `--locked`.
 - `.cargo/config.toml` sets `registry.global-min-publish-age = "7 days"`.
-- `.gitignore` covers `target/`, `.bin/` and `docs/book/`.
+- `.gitignore` covers `target/`, `.bin/`, `.venv/` and `docs/site/`.
 - `.gitattributes` holds `* text=auto eol=lf`.
 
 ### 13.2 Dependencies named by the decisions
@@ -1061,7 +1061,7 @@ cargo-deny runs four checks from `deny.toml`:
 - `bans` sets `multiple-versions = "warn"`;
 - `sources` allows crates.io only.
 
-Cargo's built-in `unused_dependencies` lint covers unused dependencies. typos runs with a `_typos.toml` that only excludes the vendored `docs/mermaid.min.js`, and gets more config only when a false positive shows up.
+Cargo's built-in `unused_dependencies` lint covers unused dependencies. typos runs with a `_typos.toml` that only excludes the vendored `docs/src/mermaid.min.js` and the engine name lists, and gets more config only when a false positive shows up.
 
 ### 13.7 Module direction
 
@@ -1101,8 +1101,6 @@ Cargo has no tool dependencies, so tools are pinned in `Cargo.toml` metadata and
 ```toml
 [package.metadata.bin]
 cargo-binstall = { version = "1.27.0" }
-mdbook = { version = "0.5.4", locked = true }
-mdbook-mermaid = { version = "0.17.1", locked = true }
 lychee = { version = "0.24.2", locked = true }
 cargo-insta = { version = "1.49.0", locked = true }
 cargo-deny = { version = "0.20.2", locked = true }
@@ -1141,9 +1139,9 @@ Every recipe has a full-sentence comment above it. `check` is what CI runs, and 
 | `typos` | `cargo bin typos` |
 | `deps` | `cargo bin cargo-deny check` |
 | `package` | `cargo package --locked` |
-| `site` | `cargo bin mdbook build docs`, then `cargo bin lychee --offline --no-progress docs/book` |
-| `site-links` | `cargo bin mdbook build docs`, then `cargo bin lychee --no-progress docs/book` |
-| `site-serve` | `cargo bin mdbook serve docs --open` |
+| `site` | `uv run zensical build --strict --clean -f docs/zensical.toml` |
+| `site-links` | `just site`, then `cargo bin lychee --no-progress docs/site` |
+| `site-serve` | `uv run zensical serve -f docs/zensical.toml --open` |
 | `bench` | builds the release binary, then hyperfine on material-maker and Pixelorama at pinned commits |
 | `check` | `cargo fmt --all --check`, then `just lint`, `complexity`, `arch`, `doc`, `test --check` (writes no `.snap.new` files), `typos`, `deps`, `package`, `site` |
 
@@ -1166,7 +1164,7 @@ No aliases, no `watch` and no `new-rule` scaffold.
 
 ### 15.1 Build
 
-mdBook in `docs/` (`docs/book.toml`, pages in `docs/src/`), served at `https://tekrop.github.io/gdarch/` with `site-url = "/gdarch/"`. Search is mdBook's built-in search. Diagrams are Mermaid, rendered by the mdbook-mermaid preprocessor, whose two script files are committed in `docs/`, so the site loads nothing from outside. VitePress is the fallback if the site ever needs custom components.
+[Zensical](https://zensical.org/) 0.1.4 in `docs/` (`docs/zensical.toml`, pages and assets in `docs/src/`), served at `https://tekrop.github.io/gdarch/`. `use_directory_urls = false` keeps the `config.html` and `rules/<id>.html` URLs that the binary prints. Zensical is a Python tool, pinned in `pyproject.toml` and `uv.lock` and run with `uv run`, outside the `cargo bin` table of 13.8. Search is Zensical's built-in search. `--strict` fails the build on a link to a missing page or anchor, and a test checks that each nav entry names a page, since Zensical builds a missing one as an external link. Diagrams are Mermaid: a ` ```mermaid ` fence becomes a `div.gd-mermaid`, which `docs/src/gd-mermaid.js` renders with the committed `docs/src/mermaid.min.js` (11.6.0). Zensical's own renderer draws into a closed shadow root that `gdarch.css` can't style. With `font = false` the theme uses system fonts, so the site loads nothing from outside.
 
 ### 15.2 Pages
 
@@ -1189,20 +1187,20 @@ mdBook in `docs/` (`docs/book.toml`, pages in `docs/src/`), served at `https://t
 
 A rule page shows the doc-comment prose, then `## Diagram` with the rule's optional Mermaid diagram (`diagram` in its `Meta`, left out of `gdarch rule <id>`), then `## How to fix` with the `fix` from its `Meta`: prose that names the Godot feature and links its 4.7 docs page, then the files before and after the fix, from the fixture projects `tests/fixtures/<id>-fix/before/` and `tests/fixtures/<id>-fix/after/`. A test checks that the rule flags the first and passes the second. Then comes `## Why` with the `why` from its `Meta` (also in `gdarch rule <id>`), the settings with defaults, the presets and level, the baseline key, and each source as a line like `Verified: KidsCanCode, node communication 4.x`, followed by its note. The sources page groups sources and lists the rules that cite each one.
 
-The CLI reference renders each help screen with color forced and turns clap's SGR codes into `<span>` classes inside a raw `<pre>`. `docs/gdarch.css` holds every color of the site, for light and dark themes: the help palette, the domain colors, the diagram colors and the rule level chips of the rules, family and presets tables. A diagram names classes and defines none. A node takes its file type with `:::script`, `:::scene` or `:::resource`, and a file under `addons/` also takes `addon`. A link keeps its mechanism label and names its group at the start of its id, since Mermaid 11.6 drops a link's classes: `inheritance` (`extends`), `compile` (`class-ref`, `preload`), `runtime` (`load`, `autoload`) or `wiring` (`attaches`, `instances`, `resource-ref`), as in `a compile1@-->|class-ref| b`.
+The CLI reference shows each help screen as a plain `text` block. The pages hold no raw HTML: a rule level in the rules, family and presets tables is a Lucide icon with a `level-*` class before the level's name, and a domain in `how-it-works.md` is an icon with a `domain-*` class. `docs/src/gdarch.css` holds every color of the site, for the light and dark palettes: the domain colors, the diagram colors and the level icons. A diagram names classes and defines none. A node takes its file type with `:::script`, `:::scene` or `:::resource`, and a file under `addons/` also takes `addon`. A link keeps its mechanism label and names its group at the start of its id, since Mermaid 11.6 drops a link's classes: `inheritance` (`extends`), `compile` (`class-ref`, `preload`), `runtime` (`load`, `autoload`) or `wiring` (`attaches`, `instances`, `resource-ref`), as in `a compile1@-->|class-ref| b`.
 
 ### 15.3 Generation and versions
 
 - Generated files are committed, and `cargo test` is the drift check (14). No `xtask` binary.
-- `SUMMARY.md` is generated too, so a new rule needs no hand edit. A new hand page goes in the list in `src/docs/pages.rs`.
+- The `nav` in `docs/zensical.toml` is generated too, between two marker comments, so a new rule needs no hand edit. A new hand page goes in `nav()` in `src/docs/nav.rs`. The rest of the file is hand-written.
 - There are no versioned docs. The site shows the latest release, and the footer names its version.
 - Each schema file has its version in its name and stays in the repo, so old schema URLs keep working when a deploy replaces the site.
 
 ### 15.4 Deploy
 
-- Every PR runs `just site` (mdBook build plus an offline link check) inside `just check`.
+- Every PR runs `just site` (a strict Zensical build, which checks page links and anchors) inside `just check`.
 - `links.yml` checks external links weekly (16.6).
-- A reusable `docs.yml` (`workflow_call` with an optional `plan` string input, plus `workflow_dispatch`) runs `cargo bin mdbook build docs` (plain `mdbook` would miss the pinned mdbook-mermaid preprocessor), `actions/upload-pages-artifact` and `actions/deploy-pages`. dist calls it through `post-announce-jobs` after the Release exists. `on: release` and `on: push: tags` won't work, because dist creates the tag and Release with `GITHUB_TOKEN`, and GitHub starts no workflow from events that token creates. A manual run redeploys a typo fix between releases.
+- A reusable `docs.yml` (`workflow_call` with an optional `plan` string input, plus `workflow_dispatch`) runs `just site`, `actions/upload-pages-artifact` and `actions/deploy-pages`. dist calls it through `post-announce-jobs` after the Release exists. `on: release` and `on: push: tags` won't work, because dist creates the tag and Release with `GITHUB_TOKEN`, and GitHub starts no workflow from events that token creates. A manual run redeploys a typo fix between releases.
 - `docs.yml` skips when the repo is private (`if: ${{ !github.event.repository.private }}`), because Pages on a private repo needs a paid plan.
 
 ## 16. CI, versioning and release

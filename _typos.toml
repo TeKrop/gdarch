@@ -1,7 +1,7 @@
 [files]
-# Vendored by mdbook-mermaid, minified.
+# Mermaid 11.6.0, vendored and minified.
 # Generated from Godot's extension API by `just engine-names`.
-extend-exclude = ["docs/mermaid.min.js", "src/engine/*.txt"]
+extend-exclude = ["docs/src/mermaid.min.js", "src/engine/*.txt"]
 
 [default.extend-words]
 # abmarnie's spelling, quoted as written by scene-inheritance-depth.

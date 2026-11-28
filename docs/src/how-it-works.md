@@ -14,11 +14,11 @@ the diagrams use the same colors.
 
 | Domain | Holds |
 |---|---|
-| <span class="chip domain-project">The project</span> | The project root and the project files |
-| <span class="chip domain-facts">Script facts</span> | What each script declares and the references it writes |
-| <span class="chip domain-graph">The dependency graph</span> | Dependencies, tangles and the analyzed project |
-| <span class="chip domain-rules">Rules</span> | Rules, their sources and levels |
-| <span class="chip domain-results">Results</span> | Violations, the outcome, output, exit codes and errors |
+| :lucide-circle:{ .domain-project } The project | The project root and the project files |
+| :lucide-circle:{ .domain-facts } Script facts | What each script declares and the references it writes |
+| :lucide-circle:{ .domain-graph } The dependency graph | Dependencies, tangles and the analyzed project |
+| :lucide-circle:{ .domain-rules } Rules | Rules, their sources and levels |
+| :lucide-circle:{ .domain-results } Results | Violations, the outcome, output, exit codes and errors |
 
 ## The pipeline
 

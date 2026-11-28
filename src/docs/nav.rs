@@ -1,0 +1,114 @@
+//! The site's nav in `docs/zensical.toml`, and the tests that keep it in
+//! step with the pages.
+#![expect(
+    clippy::disallowed_methods,
+    reason = "the drift tests read and write the committed docs config"
+)]
+
+use std::fmt::Write;
+use std::path::Path;
+
+use super::pages::{assert_generated, in_family};
+use crate::rules::{Family, Registered, builtins};
+
+/// The line before the nav in `docs/zensical.toml`, which `just generate` rewrites up to [`NAV_END`].
+const NAV_START: &str = "# Start of the nav that `just generate` writes from the code.\n";
+
+/// The line after the generated nav in `docs/zensical.toml`.
+const NAV_END: &str = "# End of the generated nav.\n";
+
+/// The site's `nav`: the hand pages, then the generated ones, with the rule
+/// pages under their family pages. A page with children comes first in its
+/// list, and `navigation.indexes` makes it the section's index page.
+fn nav(builtins: &[Registered]) -> String {
+    let mut nav = concat!(
+        "nav = [\n",
+        "    { \"👋 Introduction\" = \"index.md\" },\n",
+        "    { \"User guide\" = [\n",
+        "        { \"🚀 Getting started\" = \"getting-started.md\" },\n",
+        "        { \"📏 Rules\" = [\n",
+        "            \"rules/index.md\",\n",
+    )
+    .to_string();
+    for family in Family::ALL {
+        let _ = writeln!(
+            nav,
+            "            {{ \"{} {}\" = [\n                \"rules/{}.md\",",
+            family.emoji(),
+            family.title(),
+            family.slug()
+        );
+        for builtin in in_family(builtins, family) {
+            let id = builtin.meta.id;
+            let _ = writeln!(nav, "                {{ \"{id}\" = \"rules/{id}.md\" }},");
+        }
+        nav.push_str("            ] },\n");
+    }
+    nav.push_str(concat!(
+        "        ] },\n",
+        "        { \"📦 Presets\" = \"presets.md\" },\n",
+        "        { \"⚙️ Configuration\" = \"config.md\" },\n",
+        "        { \"💻 Command line\" = \"cli.md\" },\n",
+        "    ] },\n",
+        "    { \"Internals\" = [\n",
+        "        { \"🧠 How gdarch works\" = \"how-it-works.md\" },\n",
+        "        { \"📚 Sources\" = \"sources.md\" },\n",
+        "    ] },\n",
+        "]\n",
+    ));
+    nav
+}
+
+/// `config` with the lines between [`NAV_START`] and [`NAV_END`] replaced by `nav`.
+fn with_nav(config: &str, nav: &str) -> String {
+    let (head, rest) = config
+        .split_once(NAV_START)
+        .expect("docs/zensical.toml has the nav start line");
+    let (_, tail) = rest
+        .split_once(NAV_END)
+        .expect("docs/zensical.toml has the nav end line");
+    format!("{head}{NAV_START}{nav}{NAV_END}{tail}")
+}
+
+#[test]
+fn the_committed_nav_matches_the_pages() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/zensical.toml");
+    let config = std::fs::read_to_string(path).unwrap();
+    assert_generated("docs/zensical.toml", &with_nav(&config, &nav(&builtins())));
+}
+
+#[test]
+fn each_nav_path_names_a_page() {
+    let docs = Path::new(env!("CARGO_MANIFEST_DIR")).join("docs");
+    let config: toml::Table =
+        toml::from_str(&std::fs::read_to_string(docs.join("zensical.toml")).unwrap()).unwrap();
+    let mut paths = Vec::new();
+    nav_paths(&config["project"]["nav"], &mut paths);
+    // Zensical builds a missing page's entry as a link to an external URL, and passes.
+    assert!(paths.len() > 10, "{paths:?}");
+    for path in paths {
+        assert!(
+            docs.join("src").join(path).is_file(),
+            "docs/zensical.toml's nav names {path}, which docs/src lacks"
+        );
+    }
+}
+
+/// Pushes every page path in the nav entry `entry` onto `paths`. An entry is
+/// a path, a list of entries, or a table from a title to an entry.
+fn nav_paths<'n>(entry: &'n toml::Value, paths: &mut Vec<&'n str>) {
+    match entry {
+        toml::Value::String(path) => paths.push(path),
+        toml::Value::Array(entries) => {
+            for entry in entries {
+                nav_paths(entry, paths);
+            }
+        }
+        toml::Value::Table(titled) => {
+            for entry in titled.values() {
+                nav_paths(entry, paths);
+            }
+        }
+        other => panic!("a nav entry that is no path, list or table: {other}"),
+    }
+}

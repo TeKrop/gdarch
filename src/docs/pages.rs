@@ -15,7 +15,7 @@ use crate::rules::{Family, Strength};
 
 /// Compares `text` with the committed file at `path`, relative to the
 /// crate root, or writes `text` there when `GDARCH_UPDATE_DOCS` is set.
-fn assert_generated(path: &str, text: &str) {
+pub(super) fn assert_generated(path: &str, text: &str) {
     let full = Path::new(env!("CARGO_MANIFEST_DIR")).join(path);
     if std::env::var_os("GDARCH_UPDATE_DOCS").is_some() {
         std::fs::create_dir_all(full.parent().unwrap()).unwrap();
@@ -26,28 +26,11 @@ fn assert_generated(path: &str, text: &str) {
     }
 }
 
-/// The hand pages, then the generated ones, with the rule pages under their family pages.
-fn summary(builtins: &[Registered]) -> String {
-    let mut summary = "# Summary\n\n[👋 Introduction](introduction.md)\n\n# User guide\n\n- [🚀 Getting started](getting-started.md)\n- [📏 Rules](rules/index.md)\n".to_string();
-    for family in Family::ALL {
-        let _ = writeln!(
-            summary,
-            "  - [{} {}](rules/{}.md)",
-            family.emoji(),
-            family.title(),
-            family.slug()
-        );
-        for builtin in in_family(builtins, family) {
-            let id = builtin.meta.id;
-            let _ = writeln!(summary, "    - [{id}](rules/{id}.md)");
-        }
-    }
-    summary.push_str("- [📦 Presets](presets.md)\n- [⚙️ Configuration](config.md)\n- [💻 Command line](cli.md)\n\n# Internals\n\n- [🧠 How gdarch works](how-it-works.md)\n- [📚 Sources](sources.md)\n");
-    summary
-}
-
 /// The built-ins of `family`, in registry order.
-fn in_family(builtins: &[Registered], family: Family) -> impl Iterator<Item = &Registered> {
+pub(super) fn in_family(
+    builtins: &[Registered],
+    family: Family,
+) -> impl Iterator<Item = &Registered> {
     builtins
         .iter()
         .filter(move |builtin| builtin.meta.family == family)
@@ -94,14 +77,14 @@ fn family_table(builtins: &[Registered], family: Family) -> String {
         let presets: Vec<String> = meta
             .presets
             .iter()
-            .map(|&(preset, level)| format!("`{}` {}", preset.name(), chip(level.name())))
+            .map(|&(preset, level)| format!("`{}` {}", preset.name(), marked_level(level.name())))
             .collect();
         let _ = writeln!(
             table,
             "| [`{id}`]({id}.md) | {} | {} | {} |",
             meta.summary,
             or_none(presets.join(", ")),
-            chip(default_level(meta)),
+            marked_level(default_level(meta)),
             id = meta.id,
         );
     }
@@ -129,16 +112,26 @@ fn presets_page(builtins: &[Registered]) -> String {
             builtin.meta.summary
         );
         for preset in Preset::ALL {
-            let _ = write!(page, " {} |", chip(level_name_in(&builtin.meta, preset)));
+            let _ = write!(
+                page,
+                " {} |",
+                marked_level(level_name_in(&builtin.meta, preset))
+            );
         }
         page.push('\n');
     }
     page
 }
 
-/// `level` as a chip in its color, which `docs/gdarch.css` gives each `level-*` class.
-fn chip(level: &str) -> String {
-    format!("<span class=\"chip level-{level}\">{level}</span>")
+/// `level` after its icon, which `docs/src/gdarch.css` colors by its `level-*` class.
+fn marked_level(level: &str) -> String {
+    let icon = match level {
+        "error" => "circle-x",
+        "warn" => "triangle-alert",
+        "off" => "circle-minus",
+        _ => panic!("no icon for the level {level}: add one here"),
+    };
+    format!(":lucide-{icon}:{{ .level-{level} }} {level}")
 }
 
 /// A rule that cites a source, and how strongly the source backs it.
@@ -408,7 +401,6 @@ fn the_committed_rule_pages_match_the_rules() {
 #[test]
 fn the_committed_site_pages_match_the_code() {
     let builtins = builtins();
-    assert_generated("docs/src/SUMMARY.md", &summary(&builtins));
     assert_generated("docs/src/presets.md", &presets_page(&builtins));
     assert_generated("docs/src/sources.md", &sources_page(&builtins));
 }

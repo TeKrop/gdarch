@@ -1,0 +1,96 @@
+[project]
+site_name = "gdarch"
+site_url = "https://tekrop.github.io/gdarch/"
+# Keep `config.html` and `rules/<id>.html`, the URLs the binary prints.
+use_directory_urls = false
+docs_dir = "src"
+site_dir = "site"
+extra_css = ["gdarch.css"]
+extra_javascript = ["mermaid.min.js", "gd-mermaid.js"]
+# Start of the nav that `just generate` writes from the code.
+nav = [
+    { "👋 Introduction" = "index.md" },
+    { "User guide" = [
+        { "🚀 Getting started" = "getting-started.md" },
+        { "📏 Rules" = [
+            "rules/index.md",
+            { "🔗 Coupling" = [
+                "rules/coupling.md",
+                { "allowed-autoloads" = "rules/allowed-autoloads.md" },
+                { "dependency-cycle" = "rules/dependency-cycle.md" },
+                { "fan-in" = "rules/fan-in.md" },
+                { "fan-out" = "rules/fan-out.md" },
+                { "folder-cycle" = "rules/folder-cycle.md" },
+                { "public-interface" = "rules/public-interface.md" },
+                { "scene-inheritance-depth" = "rules/scene-inheritance-depth.md" },
+                { "script-inheritance-depth" = "rules/script-inheritance-depth.md" },
+                { "static-var" = "rules/static-var.md" },
+            ] },
+            { "🧱 Boundaries" = [
+                "rules/boundaries.md",
+                { "layer-dependency" = "rules/layer-dependency.md" },
+                { "missing-resource-path" = "rules/missing-resource-path.md" },
+                { "port-only-use" = "rules/port-only-use.md" },
+                { "private-member-access" = "rules/private-member-access.md" },
+                { "protected-use" = "rules/protected-use.md" },
+            ] },
+            { "🌳 Node access" = [
+                "rules/node-access.md",
+                { "editable-children" = "rules/editable-children.md" },
+                { "foreign-node-access" = "rules/foreign-node-access.md" },
+                { "long-node-path" = "rules/long-node-path.md" },
+                { "node-path-leaves-scene" = "rules/node-path-leaves-scene.md" },
+                { "node-search" = "rules/node-search.md" },
+                { "root-node-access" = "rules/root-node-access.md" },
+                { "upward-node-access" = "rules/upward-node-access.md" },
+            ] },
+            { "📡 Signals" = [
+                "rules/signals.md",
+                { "local-bus-signal" = "rules/local-bus-signal.md" },
+                { "signal-bubbling" = "rules/signal-bubbling.md" },
+                { "signal-by-name" = "rules/signal-by-name.md" },
+            ] },
+        ] },
+        { "📦 Presets" = "presets.md" },
+        { "⚙️ Configuration" = "config.md" },
+        { "💻 Command line" = "cli.md" },
+    ] },
+    { "Internals" = [
+        { "🧠 How gdarch works" = "how-it-works.md" },
+        { "📚 Sources" = "sources.md" },
+    ] },
+]
+# End of the generated nav.
+
+[project.theme]
+# The system fonts, so the site loads nothing from outside.
+font = false
+features = ["navigation.indexes", "navigation.sections", "content.code.copy"]
+
+[[project.theme.palette]]
+scheme = "default"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+scheme = "slate"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to light mode"
+
+[project.markdown_extensions.attr_list]
+[project.markdown_extensions.md_in_html]
+[project.markdown_extensions.tables]
+[project.markdown_extensions.toc]
+permalink = true
+[project.markdown_extensions.admonition]
+[project.markdown_extensions.pymdownx.quotes]
+callouts = true
+[project.markdown_extensions.pymdownx.highlight]
+[project.markdown_extensions.pymdownx.inlinehilite]
+[project.markdown_extensions.pymdownx.superfences]
+# A `div`, not Zensical's `pre.mermaid`, which renders into a closed shadow root
+# that gdarch.css can't style. gd-mermaid.js renders it instead.
+custom_fences = [{ name = "mermaid", class = "gd-mermaid", format = "pymdownx.superfences.fence_div_format" }]
+[project.markdown_extensions.pymdownx.emoji]
+emoji_index = "zensical.extensions.emoji.twemoji"
+emoji_generator = "zensical.extensions.emoji.to_svg"
