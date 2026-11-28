@@ -456,7 +456,7 @@ A project rule is a `[[forbid]]` table in `gdarch.toml`. It is a regex matched a
 
 ### 6.2 Examples
 
-- Every rule needs at least one `match` and one `no_match`. A missing or empty list is a config error. A `no_match` is a near-miss test (`var blueprint := make()` for `\bprint\(`), not an exception list.
+- `match` and `no_match` are optional, and empty by default. They are tests of the pattern: a `match` example catches a pattern that misses a line it should flag, and a `no_match` example catches one that flags a line it shouldn't. A `no_match` is a near-miss test (`blueprint()` for `\bprint\(`), not an exception list.
 - Examples are real GDScript source, masked with the rule's scan mode, so they test the mask as well as the pattern. An example may span lines and is judged as a small file: `match` passes if at least one line is flagged, and `no_match` passes if none is.
 - Examples run on every run, before any rule. A failing example is a config error (exit 2), and the message prints the masked text.
 
@@ -476,8 +476,8 @@ Unknown keys are config errors.
 | `exclude` | no | `[]` | same path errors as `paths`. An entry that removes nothing is a config warning. |
 | `scan` | no | `"code"` | not `raw`, `code` or `identifiers` |
 | `pattern` | yes | | doesn't compile, names an unknown or empty variable, or hits the backtrack limit |
-| `match` | yes | | empty, or an example not flagged |
-| `no_match` | yes | | empty, or an example flagged |
+| `match` | no | `[]` | an example not flagged |
+| `no_match` | no | `[]` | an example flagged |
 | `query` | reserved | | set at all |
 
 Paths are globs relative to the project root, and a directory stands for every file below it. `exclude` follows gitignore rules, so a bare `log.gd` matches that name in any folder. Project rules read only project files and never flag external files.
@@ -500,7 +500,7 @@ paths = ["app/"]
 exclude = ["log.gd"]
 pattern = '\bprint(_rich)?\('
 match = ['print("hi")', 'print_rich("[b]hi[/b]")']
-no_match = ['Log.info("hi")', 'var blueprint := make()  # print(x)']
+no_match = ['Log.info("hi")', 'blueprint()  # print(x)']
 ```
 
 teklondike's 31 forbid rules in `scripts/archlint.toml` are a test corpus, not a spec.

@@ -294,7 +294,7 @@ const EXAMPLES: &[(&str, &str)] = &[
     ),
     (
         "forbid",
-        "[[forbid]]\nid = \"print-through-log\"\nmessage = \"Every print() in app/ goes through Log.\"\npaths = [\"app/\"]\nexclude = [\"log.gd\"]\npattern = '\\bprint(_rich)?\\('\nmatch = ['print(\"hi\")', 'print_rich(\"[b]hi[/b]\")']\nno_match = ['Log.info(\"hi\")', 'var blueprint := make()  # print(x)']\n",
+        "[[forbid]]\nid = \"print-through-log\"\nmessage = \"Every print() in app/ goes through Log.\"\npaths = [\"app/\"]\nexclude = [\"log.gd\"]\npattern = '\\bprint(_rich)?\\('\nmatch = ['print(\"hi\")', 'print_rich(\"[b]hi[/b]\")']\nno_match = ['Log.info(\"hi\")', 'blueprint()  # print(x)']\n",
     ),
     ("preset", "preset = \"strict\"\n"),
     (
