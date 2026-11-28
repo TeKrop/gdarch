@@ -1,8 +1,8 @@
 use serde::{Deserialize, Deserializer};
 
 use super::{
-    Builtin, Example, Family, Field, Fix, FixtureFile, Glob, Meta, Preset, Rule, Setting, Source,
-    Strength, declare_rule,
+    Builtin, Example, Family, Field, Fix, FixtureFile, Glob, Meta, Preset, Rule, Scope, Setting,
+    Source, Strength, declare_rule,
 };
 use crate::model::{Dependency, Level, Project, Violation};
 
@@ -82,6 +82,7 @@ declare_rule! {
         id: "protected-use",
         summary: "A use of protected files from a file outside `allow`",
         family: Family::Boundaries,
+        scope: Scope::Line,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],
         settings: &[Setting {
             name: "protected",

@@ -9,16 +9,7 @@ use crate::config::Config;
 use crate::model::{
     Error, LineViews, MemberKind, Position, Project, Violation, Warning, is_external, is_inside,
 };
-use crate::rules::{Enabled, known_ids, tangle_files};
-
-/// The rules whose violations sit on a whole file, which only a header allow
-/// covers (SPEC.md §8.1).
-const FILE_LEVEL: [&str; 4] = [
-    "fan-in",
-    "fan-out",
-    "public-interface",
-    "script-inheritance-depth",
-];
+use crate::rules::{Enabled, Scope, known_ids, tangle_files};
 
 /// What an allow comment must look like, for the malformed-allow error.
 const SYNTAX: &str = "expected `# gdarch:allow <id>[, <id>...] -- <reason>`";
@@ -203,13 +194,12 @@ pub(crate) fn apply(
     let mut used_suppressions = BTreeSet::new();
     let mut kept = Vec::new();
     for violation in violations {
-        let enabled = by_id.get(violation.rule.as_ref()).copied();
-        let excluded = enabled.and_then(|enabled| {
-            excluding(&violation, enabled, project).map(|entries| (enabled.rule.id(), entries))
-        });
-        if let Some((id, entries)) = excluded {
+        // Every violation comes from a rule that runs.
+        let enabled = by_id[violation.rule.as_ref()];
+        if let Some(entries) = excluding(&violation, enabled, project) {
+            let id = enabled.rule.id();
             used_excludes.extend(entries.into_iter().map(|entry| (id, entry)));
-        } else if let Some(used) = covering(&violation, &suppressions) {
+        } else if let Some(used) = covering(&violation, enabled.scope, &suppressions) {
             used_suppressions.insert(used);
         } else if violation.touches(focus) {
             kept.push(violation);
@@ -248,14 +238,17 @@ fn excluding(
     (!used.is_empty()).then_some(used)
 }
 
-/// The suppression and ID index that covers `violation`, if one does: one in
-/// the header for a file-level rule, else one over the violation's line. A
-/// tangle has no line, so no suppression covers it.
-fn covering(violation: &Violation, suppressions: &[Suppression]) -> Option<(usize, usize)> {
+/// The suppression and ID index that covers `violation`, whose rule's
+/// violations sit at `scope`, if one does.
+fn covering(
+    violation: &Violation,
+    scope: Scope,
+    suppressions: &[Suppression],
+) -> Option<(usize, usize)> {
     let mut placed = suppressions
         .iter()
         .enumerate()
-        .filter(|(_, suppression)| sits_over(suppression, violation));
+        .filter(|(_, suppression)| sits_over(suppression, violation, scope));
     placed.find_map(|(index, suppression)| {
         let mut ids = suppression.ids.iter();
         let id = ids.position(|named| named.id == violation.rule.as_ref());
@@ -263,17 +256,16 @@ fn covering(violation: &Violation, suppressions: &[Suppression]) -> Option<(usiz
     })
 }
 
-/// Whether `suppression` sits where it covers `violation`, whatever IDs it names.
-fn sits_over(suppression: &Suppression, violation: &Violation) -> bool {
-    if suppression.path != violation.path {
-        return false;
-    }
-    if FILE_LEVEL.contains(&violation.rule.as_ref()) {
-        suppression.header
-    } else {
-        // A tangle has no line, so this never covers one.
-        violation.line.is_some() && suppression.covered_line == violation.line
-    }
+/// Whether `suppression` sits where it covers `violation`, whatever IDs it
+/// names: in the header for a file-level rule, over the violation's line for
+/// a line rule, and never for a tangle (SPEC.md §8.1).
+fn sits_over(suppression: &Suppression, violation: &Violation, scope: Scope) -> bool {
+    let placed = match scope {
+        Scope::Line => violation.line.is_some() && suppression.covered_line == violation.line,
+        Scope::File => suppression.header,
+        Scope::Tangle => false,
+    };
+    placed && suppression.path == violation.path
 }
 
 /// A warning per `exclude` entry of `rules` not in `used`, as `(rule, entry

@@ -1,5 +1,5 @@
 use super::{
-    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Source, Strength, declare_rule,
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, declare_rule,
 };
 use crate::model::{Level, Project, Violation};
 
@@ -34,6 +34,7 @@ declare_rule! {
         id: "missing-resource-path",
         summary: "A `res://` or `uid://` path that names nothing",
         family: Family::Boundaries,
+        scope: Scope::Line,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],
         settings: &[],
         baseline: "One entry per path, keyed by the path as written: an `ext_resource`'s `uid` when it has one.",

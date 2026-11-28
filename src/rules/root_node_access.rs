@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use super::{
-    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Source, Strength, declare_rule,
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, declare_rule,
     node_violation,
 };
 use crate::model::{Level, NodeAccess, NodeAccessKind, Project, Violation};
@@ -44,6 +44,7 @@ declare_rule! {
         id: "root-node-access",
         summary: "A node lookup from the scene tree's root",
         family: Family::NodeAccess,
+        scope: Scope::Line,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],
         settings: &[],
         baseline: "One entry per lookup, keyed by the call as written with whitespace collapsed.",

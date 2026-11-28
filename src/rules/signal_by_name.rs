@@ -1,5 +1,5 @@
 use super::{
-    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Source, Strength, declare_rule,
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, declare_rule,
     per_script, script_violation,
 };
 use crate::model::{Level, Project, Violation};
@@ -23,6 +23,7 @@ declare_rule! {
         id: "signal-by-name",
         summary: "A signal connected or emitted by its name as a string",
         family: Family::Signals,
+        scope: Scope::Line,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],
         settings: &[],
         baseline: "One entry per call, keyed by the signal name.",

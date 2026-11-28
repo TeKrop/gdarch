@@ -1,5 +1,5 @@
 use super::{
-    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Setting, Source, Strength,
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Setting, Source, Strength,
     class_owner_key, declare_rule,
 };
 use crate::model::{ClassDepth, Level, Project, Violation};
@@ -56,6 +56,7 @@ declare_rule! {
         id: "script-inheritance-depth",
         summary: "A class more than `max` classes deep in its `extends` chain",
         family: Family::Coupling,
+        scope: Scope::File,
         presets: &[(Preset::Strict, Level::Warn)],
         settings: &[Setting {
             name: "max",

@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
-    Builtin, Example, Family, Fix, FixtureFile, Glob, Meta, Preset, Rule, Setting, Source,
+    Builtin, Example, Family, Fix, FixtureFile, Glob, Meta, Preset, Rule, Scope, Setting, Source,
     Strength, declare_rule,
 };
 use crate::model::{Dependency, FileKind, Level, Mechanism, Project, Violation};
@@ -111,6 +111,7 @@ declare_rule! {
         id: "port-only-use",
         summary: "Code that names a port's adapter outside the wiring",
         family: Family::Boundaries,
+        scope: Scope::Line,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],
         settings: &[
             Setting {

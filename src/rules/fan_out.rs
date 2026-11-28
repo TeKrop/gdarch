@@ -2,8 +2,8 @@ use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use serde::{Deserialize, Deserializer};
 
 use super::{
-    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Setting, Source, Strength, declare_rule,
-    distinct_others, fan_violation,
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Setting, Source, Strength,
+    declare_rule, distinct_others, fan_violation,
 };
 use crate::config::res_path_error;
 use crate::model::{Level, Project, Violation};
@@ -59,6 +59,7 @@ declare_rule! {
         id: "fan-out",
         summary: "A file that depends on more than `max` files",
         family: Family::Coupling,
+        scope: Scope::File,
         presets: &[(Preset::Strict, Level::Warn)],
         settings: &[
             Setting {

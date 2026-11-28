@@ -1,6 +1,6 @@
 use super::{
-    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Setting, Source, Strength, declare_rule,
-    node_accesses, node_violation,
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Setting, Source, Strength,
+    declare_rule, node_accesses, node_violation,
 };
 use crate::model::{Level, Project, Violation};
 
@@ -47,6 +47,7 @@ declare_rule! {
         id: "long-node-path",
         summary: "A node path with more than `max` segments",
         family: Family::NodeAccess,
+        scope: Scope::Line,
         presets: &[(Preset::Strict, Level::Warn)],
         settings: &[Setting {
             name: "max",

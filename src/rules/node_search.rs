@@ -1,5 +1,5 @@
 use super::{
-    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Source, Strength, declare_rule,
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, declare_rule,
     node_accesses, node_violation,
 };
 use crate::model::{Level, NodeAccessKind, Project, Violation};
@@ -34,6 +34,7 @@ declare_rule! {
         id: "node-search",
         summary: "A `find_child()` or `find_children()` call",
         family: Family::NodeAccess,
+        scope: Scope::Line,
         presets: &[(Preset::Strict, Level::Warn)],
         settings: &[],
         baseline: "One entry per lookup, keyed by the call as written with whitespace collapsed.",

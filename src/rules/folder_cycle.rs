@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
-    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Source, Strength, declare_rule,
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, declare_rule,
 };
 use crate::graph::strongly_connected;
 use crate::model::{
@@ -54,6 +54,7 @@ declare_rule! {
         id: "folder-cycle",
         summary: "A dependency cycle between folder groups",
         family: Family::Coupling,
+        scope: Scope::Tangle,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],
         settings: &[],
         baseline: "One entry per distinct file pair between the tangle's folder \

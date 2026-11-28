@@ -63,6 +63,7 @@ pub(crate) struct Meta {
     )]
     pub(crate) summary: &'static str,
     pub(crate) family: Family,
+    pub(crate) scope: Scope,
     /// Each preset the rule is in, with its level there.
     pub(crate) presets: &'static [(Preset, Level)],
     /// The rule's settings besides `level`, as its page lists them.
@@ -81,6 +82,18 @@ pub(crate) struct Meta {
     /// The gdarch version that added the rule, such as `0.1.0`.
     pub(crate) since: &'static str,
     pub(crate) sources: &'static [Source],
+}
+
+/// Where a rule's violations sit, which decides what can suppress them
+/// (SPEC.md §8.1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Scope {
+    /// A line: an allow on that line or on its own line above it.
+    Line,
+    /// A whole file: an allow in the file's header.
+    File,
+    /// A tangle, which has no line: only `exclude` hides it.
+    Tangle,
 }
 
 /// The group a rule's page and the rules index file it under.
@@ -359,6 +372,8 @@ pub(crate) struct Enabled {
     /// Where the rule's settings sit in the config, for what `review` finds.
     span: Range<usize>,
     pub(crate) exclude: Exclude,
+    /// Where the rule's violations sit. A project rule's are on lines.
+    pub(crate) scope: Scope,
 }
 
 /// A rule's `exclude` (SPEC.md §8.2).
@@ -440,6 +455,7 @@ fn enable(
                 level,
                 span,
                 exclude,
+                scope: meta.scope,
             }),
             None => warnings.extend(off_warnings(meta.id, &resolved.setting_spans, config)),
         }
@@ -485,6 +501,7 @@ fn enable_project_rule(
         level,
         span,
         exclude,
+        scope: Scope::Line,
     };
     Ok((Some(enabled), Vec::new()))
 }
@@ -753,6 +770,7 @@ mod tests {
         id: "fan-out",
         summary: "",
         family: Family::Coupling,
+        scope: Scope::File,
         presets: &[(Preset::Strict, Level::Warn)],
         settings: &[],
         baseline: "",

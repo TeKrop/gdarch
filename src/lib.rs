@@ -384,3 +384,68 @@ pub fn rule_docs(id: Option<&str>) -> Result<String, Error> {
     // The list holds no Markdown, so only a page changes.
     docs::rule_docs(id).map(|docs| output::to_terminal(&docs))
 }
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+    use std::path::Path;
+
+    use super::check;
+    use crate::rules::{Scope, builtins};
+
+    /// Every folder under `tests/fixtures` that holds a `project.godot`.
+    fn fixture_projects() -> Vec<std::path::PathBuf> {
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+        let walk = ignore::WalkBuilder::new(fixtures)
+            .standard_filters(false)
+            .build();
+        let entries = walk.filter_map(Result::ok);
+        let godot = entries.filter(|entry| entry.file_name() == "project.godot");
+        godot
+            .filter_map(|entry| Some(entry.path().parent()?.to_path_buf()))
+            .collect()
+    }
+
+    /// Each built-in's `Meta::scope` says where its violations sit, which the
+    /// suppressions trust: a line, a whole file, or a tangle's members.
+    #[test]
+    fn each_builtin_reports_violations_at_its_declared_scope() {
+        let builtins = builtins();
+        let mut seen = BTreeSet::new();
+        for project in fixture_projects() {
+            let Ok(outcome) = check(&project, None, &[]) else {
+                continue;
+            };
+            for violation in &outcome.report.violations {
+                let Some(builtin) = builtins.iter().find(|b| b.meta.id == violation.rule) else {
+                    continue;
+                };
+                let found = match (violation.line, violation.members.is_empty()) {
+                    (Some(_), true) => Scope::Line,
+                    (None, true) => Scope::File,
+                    (_, false) => Scope::Tangle,
+                };
+                assert_eq!(
+                    found,
+                    builtin.meta.scope,
+                    "{} at {}:{:?} in {}",
+                    violation.rule,
+                    violation.path,
+                    violation.line,
+                    project.display()
+                );
+                seen.insert(builtin.meta.id);
+            }
+        }
+        let unseen: Vec<&str> = builtins
+            .iter()
+            .map(|builtin| builtin.meta.id)
+            .filter(|id| !seen.contains(id))
+            .collect();
+        assert_eq!(
+            unseen,
+            Vec::<&str>::new(),
+            "no fixture shows these rules' violations"
+        );
+    }
+}
