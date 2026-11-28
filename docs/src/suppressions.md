@@ -67,9 +67,9 @@ folder-cycle = { exclude = ["app/magik"] }
 dependency-cycle = { exclude = ["app/magik"] }
 ```
 
-The rule still reads excluded files, so their dependencies still count for other files. It just reports no violation on them.
+The rule still reads excluded files, so their dependencies still count for other files. It reports no violation on them.
 
-A violation is excluded only when every path it names matches. A `dependency-cycle` violation names each file in the cycle, so `dependency-cycle = { exclude = ["app/magik"] }` accepts a cycle that stays inside `magik`, and a cycle that reaches outside it still fails.
+`exclude` drops a violation only when every path it names matches. A `dependency-cycle` violation names each file in the cycle, so `dependency-cycle = { exclude = ["app/magik"] }` accepts a cycle that stays inside `magik`, and a cycle that reaches outside it still fails.
 
 `exclude` has no reason field. Write the reason in a TOML comment above the entry.
 
@@ -87,7 +87,9 @@ warning: gdarch.toml:7:20: dependency-cycle: exclude entry `nothing` excludes no
 
 Each ID of an allow counts on its own, and the warning names the ID that covered nothing. Remove it once the code it allowed is gone. A warning never changes the exit code.
 
-gdarch doesn't warn for a rule that is `off`, so switching to a smaller preset doesn't flood the output.
+gdarch doesn't warn about the allows of a rule that is `off`, so switching to a smaller preset doesn't print a warning for each of them. An `exclude` entry of a rule that is `off` gives one warning instead: `` `fan-out` is off, so its settings do nothing ``.
+
+When you name files or folders on `gdarch check`, an unused allow warns only when its script is among them, and an unused `exclude` entry only when it matches a file among them.
 
 ## The baseline
 
@@ -127,13 +129,13 @@ grown.gd:5:1: error[node-search] `find_child("Player")` searches the tree for a 
 grown.gd:6:1: error[node-search] `find_child("Player")` searches the tree for a node (2 found, baseline allows 1)
 ```
 
-The rules with a threshold, `fan-in`, `fan-out`, `public-interface`, `script-inheritance-depth` and `scene-inheritance-depth`, store the measured `value` instead. The check fails when the file measures above it. A file at or below its value passes, even when it is still over the rule's threshold, so the value works as a cap for that one file that can only go down.
+The rules with a threshold, `fan-in`, `fan-out`, `public-interface`, `script-inheritance-depth` and `scene-inheritance-depth`, store the measured `value` instead. The check fails when the file measures above it. A file at or below its value passes, even when it is still over the rule's threshold. `gdarch baseline` lowers the value when the file improves and never raises it without `--add`.
 
 The baseline records `warn` violations too, and matching ignores the level. Raising a rule from `warn` to `error` doesn't break a baselined project.
 
 ### Stale entries
 
-An entry is stale when it matches nothing or allows more than the check finds. An entry whose rule is now `off`, or whose violation is now excluded or allowed, is stale too. A stale entry fails the check with exit code 1:
+An entry is stale when it matches nothing or allows more than the check finds. An entry whose rule is now `off` or no longer exists, or whose violation is now excluded or allowed, is stale too. A stale entry fails the check with exit code 1:
 
 ```text
 lowered.gd: error[stale-baseline-entry] baseline entry `node-search` `find_child("Enemy")` allows 2, 1 found, run `gdarch baseline` to update the baseline
@@ -163,9 +165,9 @@ Moving or renaming a file changes its path, so its entries go stale and its viol
 
 After the rules run, gdarch:
 
-1. drops violations in files under `addons/`;
-2. applies per-rule `exclude`;
-3. applies inline allows. An allow in a file that `exclude` already covers is unused, and warns;
-4. applies the baseline.
+1. Drops violations in files under `addons/`.
+2. Applies per-rule `exclude`.
+3. Applies inline allows. An allow in a file that `exclude` already covers is unused, and warns.
+4. Applies the baseline.
 
-Excluded and allowed violations appear in no output, and `gdarch baseline` never records them. Baselined violations are hidden from the text formats and counted on the summary line, as in `Found 3 errors (40 baselined)`. The [JSON format](output.md#json) keeps them, marked `"baselined": true`.
+Excluded and allowed violations appear in no output, and `gdarch baseline` never records them. The text formats hide baselined violations and count them on the summary line, as in `Found 3 errors (40 baselined)`. The [JSON format](output.md#json) keeps them, marked `"baselined": true`.

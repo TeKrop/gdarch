@@ -24,7 +24,7 @@ To pick another preset or change a rule's level, write a starter config with `gd
 
 ## Exit codes
 
-CI can gate on the exit code of `gdarch check`. It is 0 when no `error` violation is left, 1 when one is, and 2 when the check couldn't run. [Output formats and exit codes](output.md#exit-codes) has the details and the other formats, such as annotations for GitHub Actions.
+CI can gate on the exit code of `gdarch check`. It is 0 when no `error` violation is left, 1 when one is or a baseline entry is stale, and 2 when the check couldn't run. [Output formats and exit codes](output.md#exit-codes) has the details and the other formats, such as annotations for GitHub Actions.
 
 ## Adopt a baseline
 

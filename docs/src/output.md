@@ -109,7 +109,8 @@ One pretty-printed document. [`schema/output-v1.json`](https://github.com/TeKrop
       "keys": [{ "path": "hub.gd", "key": "fan-out" }],
       "baselined": true,
       "related": [
-        { "path": "hub.gd", "line": 2, "target": "grown.gd", "mechanism": "preload" }
+        { "path": "hub.gd", "line": 2, "target": "grown.gd", "mechanism": "preload" },
+        { "path": "hub.gd", "line": 3, "target": "swap.gd", "mechanism": "preload" }
       ]
     }
   ],
@@ -124,9 +125,11 @@ What sets `json` apart from the text formats:
 
 - It keeps baselined violations, marked `"baselined": true`. `summary.errors` and `summary.warnings` count only the others.
 - `keys` lists the baseline entries the violation needs, each a path and a key.
+- A `dependency-cycle` or `folder-cycle` violation also has `members`, its sorted member paths, and lists every dependency between them in `related`.
 - `stale` lists the stale baseline entries as `gdarch-baseline.json` writes them.
-- `warnings` holds the config warnings, `parse_warnings` the files gdarch couldn't parse, and `unresolved` each reference it couldn't follow, which the text formats only count.
-- `line` and `column` are left out, not `null`, when the violation has none. A project rule has no page, so its violations have no `docs_url`.
+- `warnings` holds the config warnings, and `parse_warnings` the files gdarch couldn't parse.
+- `unresolved` lists each reference gdarch couldn't follow. The text formats only count them.
+- A violation with no line or column has no `line` or `column` field, rather than `null`. A project rule has no page, so its violations have no `docs_url`.
 - The summary holds no run time, so two runs on the same project print the same bytes.
 
 A new field keeps `schema_version`. Removing a field, renaming one or changing its meaning raises it.
@@ -142,7 +145,7 @@ One [workflow command](https://docs.github.com/en/actions/reference/workflows-an
 - An `error` violation becomes `::error` and a `warn` one `::warning`. `title` holds the rule ID.
 - The places a violation points to go on extra lines of the same annotation, so they don't use up GitHub's limit of 10 error and 10 warning annotations per step. The rule's page comes last.
 - A parse warning becomes a `::warning`, and a stale baseline entry an `::error` on its file.
-- Paths are relative to the current folder, not the project root. In Actions the current folder is the checkout, so the annotation lands on the right file even when the project sits in a subfolder.
+- Paths are relative to the current folder, not the project root. In Actions the current folder is the checkout, so GitHub shows the annotation on the file even when the project is in a subfolder.
 
 The summary lines follow, without color.
 
@@ -152,7 +155,7 @@ The summary lines follow, without color.
 |---|---|
 | 0 | No `error` violation outside the baseline, and no stale baseline entry. Warnings don't fail the run. |
 | 1 | At least one `error` violation outside the baseline, or a stale baseline entry. |
-| 2 | The check couldn't run: no `project.godot` above the path, an unknown key in `gdarch.toml`, a failing project-rule example, a malformed allow, or a malformed baseline. |
+| 2 | The check couldn't run, for example because of no `project.godot` above the path, an unknown key in `gdarch.toml`, a failing project-rule example, a malformed allow, or a malformed baseline. |
 | 101 | gdarch crashed. [Open an issue](https://github.com/TeKrop/gdarch/issues/new) with the output. |
 
 - A file that fails to parse prints a warning and counts as `unparsed`. It never changes the exit code, so a check can pass while gdarch skipped part of a file.
