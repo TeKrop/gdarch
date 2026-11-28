@@ -54,8 +54,15 @@ fn variable(
     let glob = Glob::new(var.glob.get_ref()).map_err(|message| error(&var.glob, message))?;
     let regex = Regex::new(var.regex.get_ref())
         .map_err(|source| error(&var.regex, format!("`regex` doesn't compile: {source}")))?;
+    if regex.captures_len() < 2 {
+        return Err(error(
+            &var.regex,
+            "`regex` has no group to capture".to_string(),
+        ));
+    }
     let mut captures = BTreeSet::new();
-    let files = project.files.iter().filter(|file| glob.matches(file));
+    let files = project.files.iter();
+    let files = files.filter(|file| glob.matches(file) && !is_external(file));
     for file in files {
         let text = text(project, file, Scan::Raw).unwrap_or_default();
         capture(&regex, text, &mut captures)
@@ -73,14 +80,14 @@ fn variable(
 }
 
 /// Adds to `captures` the first group of each match of `regex` on each line
-/// of `text`, escaped, or fails at the first line `regex` fails on.
+/// of `text`, escaped, unless it is empty, or fails at the first line `regex` fails on.
 fn capture(regex: &Regex, text: &str, captures: &mut BTreeSet<String>) -> Result<(), Failed> {
     for (index, line) in text.lines().enumerate() {
         for found in regex.captures_iter(line) {
             let found = found.map_err(|source| Failed { index, source })?;
-            let group = found
-                .get(1)
-                .map(|group| fancy_regex::escape(group.as_str()));
+            // An empty alternative would match everywhere.
+            let group = found.get(1).filter(|group| !group.as_str().is_empty());
+            let group = group.map(|group| fancy_regex::escape(group.as_str()));
             captures.extend(group.map(String::from));
         }
     }
@@ -88,25 +95,32 @@ fn capture(regex: &Regex, text: &str, captures: &mut BTreeSet<String>) -> Result
 }
 
 /// `pattern` with each `<<name>>` replaced by the variable `name` of `vars`,
-/// or why a name isn't one.
+/// or why a name isn't one. `<<` and `>>` around anything but a word, such as
+/// a `GDScript` shift `x << 2 >> 1`, stay as written.
 fn expand(pattern: &str, vars: &Vars) -> Result<String, String> {
     let mut expanded = String::new();
     let mut rest = pattern;
-    while let Some(start) = rest.find("<<")
-        && let Some(length) = rest[start..].find(">>")
-    {
-        let name = &rest[start + 2..start + length];
+    while let Some(start) = rest.find("<<") {
+        let name = rest[start + 2..].split_once(">>").map(|(name, _)| name);
+        let Some(name) = name.filter(|name| is_word(name)) else {
+            expanded.push_str(&rest[..start + 2]);
+            rest = &rest[start + 2..];
+            continue;
+        };
         let Some(value) = vars.get(name) else {
-            return Err(format!(
-                "`pattern` names `<<{name}>>`, which is no variable"
-            ));
+            return Err(format!("`pattern` names `<<{name}>>`, an unknown variable"));
         };
         expanded.push_str(&rest[..start]);
         expanded.push_str(value);
-        rest = &rest[start + length + 2..];
+        rest = &rest[start + 2 + name.len() + 2..];
     }
     expanded.push_str(rest);
     Ok(expanded)
+}
+
+/// Whether `name` is a variable name: word characters, at least one.
+fn is_word(name: &str) -> bool {
+    !name.is_empty() && name.chars().all(|c| c.is_alphanumeric() || c == '_')
 }
 
 /// Builds the project rule of `forbid`, with `vars` in its pattern, after its
@@ -201,6 +215,15 @@ impl Failed {
         }
     }
 
+    /// Why the pattern fails on this line of an example.
+    fn example_message(&self) -> String {
+        let line = self.index + 1;
+        format!(
+            "the pattern {} on line {line} of this example",
+            self.reason()
+        )
+    }
+
     /// Why `what`, a regex, fails on this line of the project file `file`.
     fn message(&self, what: &str, file: &str) -> String {
         format!("{what} {} on {file}:{}", self.reason(), self.index + 1)
@@ -243,17 +266,12 @@ impl ProjectRule {
     fn misjudged(&self, example: &Spanned<String>, kind: Example, mask: Mask) -> Option<String> {
         let masked = mask(example.get_ref());
         let masked = masked.get(self.scan);
-        let flags = match self.flags(masked) {
-            Ok(flags) => flags,
-            Err(failed) => {
-                let line = failed.index + 1;
-                return Some(format!(
-                    "the pattern {} on line {line} of this example",
-                    failed.reason()
-                ));
+        match self.flags(masked) {
+            Ok(flags) => {
+                (flags != (kind == Example::Match)).then(|| kind.failure(self.scan, masked))
             }
-        };
-        (flags != (kind == Example::Match)).then(|| kind.failure(self.scan, masked))
+            Err(failed) => Some(failed.example_message()),
+        }
     }
 
     /// Each line of `text` the pattern flags, with the first match on it, and
@@ -288,7 +306,7 @@ impl ProjectRule {
 
     /// The first line of a file the rule reads that the pattern fails on, as
     /// a config error message.
-    fn failure(&self, project: &Project) -> Option<String> {
+    fn first_runtime_error(&self, project: &Project) -> Option<String> {
         let mut texts = self.texts(project);
         texts.find_map(|(file, text)| {
             let failed = self.matches(text).find_map(Result::err);
@@ -362,7 +380,7 @@ impl Rule for ProjectRule {
         }
         // shortcut: this scans every file once more than `check` does. Keep the
         // violations found here if project rules show up in profiles.
-        if let Some(message) = self.failure(project) {
+        if let Some(message) = self.first_runtime_error(project) {
             return Err(message);
         }
         let covered = project.files.iter().filter(|file| self.covers(file));

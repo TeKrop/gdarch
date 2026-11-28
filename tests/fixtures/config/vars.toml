@@ -20,3 +20,10 @@ scan = "raw"
 pattern = '&"<<spell_ids>>"'
 match = ['if spell.id == &"fire":']
 no_match = ['if spell.id == &"water":', 'if spell.id == &"iceXshard":']
+
+# A `<<` around no word is a shift, not a variable.
+[[forbid]]
+id = "no-shift"
+message = "No shifts."
+pattern = '<< \d+ >>'
+match = ['var x := 1 << 2 >> 1']

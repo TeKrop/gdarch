@@ -786,7 +786,7 @@
           "type": "string"
         },
         "regex": {
-          "description": "A `fancy-regex` matched against each raw line of those files. Each\nmatch's first group is one alternative.",
+          "description": "A `fancy-regex` matched against each raw line of those files. The\nfirst group of each match is one capture.",
           "type": "string"
         }
       },

@@ -57,15 +57,15 @@ pub(crate) struct Var {
     /// The files the regex reads, as a glob relative to the project root.
     #[cfg_attr(test, schemars(with = "String"))]
     pub(crate) glob: Spanned<String>,
-    /// A `fancy-regex` matched against each raw line of those files. Each
-    /// match's first group is one alternative.
+    /// A `fancy-regex` matched against each raw line of those files. The
+    /// first group of each match is one capture.
     #[cfg_attr(test, schemars(with = "String"))]
     pub(crate) regex: Spanned<String>,
 }
 
 /// The config error of the first `[[forbid]]` field of `forbids` that SPEC.md
 /// §6.4 rejects without reading the project, then of the first glob of `vars`.
-/// A variable's regex compiles once the rules build.
+/// A variable's regex compiles when gdarch reads the variable's files.
 pub(super) fn validate(
     file: &ConfigFile,
     forbids: &[Forbid],

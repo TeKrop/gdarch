@@ -203,8 +203,9 @@ fn a_project_rule_violation_has_no_docs_url() {
     assert!(!json.contains("docs_url"), "{json}");
 }
 
-/// The SPEC.md §6.6 example: `<<spell_ids>>` becomes every spell ID the
-/// `.tres` files declare, escaped, so `ice.shard` never matches `iceXshard`.
+/// The SPEC.md §6.6 example with a regex that also captures dotted IDs:
+/// `<<spell_ids>>` becomes every spell ID the `.tres` files declare, escaped,
+/// so `ice.shard` never matches `iceXshard`. A `<<` around no word stays as written.
 #[test]
 fn a_variable_becomes_every_capture_across_its_files() {
     let config = fixture("config").join("vars.toml");
@@ -223,4 +224,18 @@ fn a_pattern_that_hits_the_backtrack_limit_on_a_file_is_a_config_error() {
         message.contains("slow: `pattern` hits the backtrack limit on app/long.gd:3"),
         "{message}"
     );
+}
+
+#[test]
+fn variable_mistakes_are_errors_with_a_position() {
+    let root = fixture("config").display().to_string();
+    let errors: Vec<String> = ["vars-regex-backtrack", "vars-no-group"]
+        .iter()
+        .map(|name| {
+            let config = fixture("config").join(format!("{name}.toml"));
+            let error = gdarch::check(&fixture("vars"), Some(&config), &[]).unwrap_err();
+            error.to_string().replace(&root, "[CONFIG]")
+        })
+        .collect();
+    insta::assert_snapshot!(errors.join("\n"));
 }

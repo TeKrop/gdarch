@@ -8,8 +8,8 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use super::config_page::{config_page, config_schema};
 use super::*;
-use crate::docs::config_page::{config_page, config_schema};
 use crate::rules::{Family, Strength};
 
 /// Compares `text` with the committed file at `path`, relative to the

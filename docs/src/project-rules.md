@@ -105,7 +105,7 @@ scan = "raw"
 pattern = '&"<<spell_ids>>"'
 ```
 
-gdarch runs `regex` on each raw line of the project files that `glob` matches, and keeps the first group of each match. `<<spell_ids>>` becomes those captures, escaped, sorted and joined as `(?:fire|ice)`. A new spell file adds its ID to the rule on the next run.
+gdarch runs `regex` on each raw line of the project files that `glob` matches, and keeps the first group of each match. A regex with no group is a config error, and an empty group adds nothing. Variables never read external files, such as those under `addons/`. `<<spell_ids>>` becomes those captures, escaped, sorted and joined as `(?:fire|ice)`. A new spell file adds its ID to the rule on the next run.
 
 A variable that captures nothing is a config error, whether a pattern names it or not, and so is a pattern that names an unknown variable. `glob` follows the path rules of `paths`.
 
