@@ -1,5 +1,5 @@
-//! The site's nav in `docs/zensical.toml`, and the tests that keep it in
-//! step with the pages.
+//! The site's nav and footer version in `docs/zensical.toml`, and the tests
+//! that keep them in step with the pages and `Cargo.toml`.
 #![expect(
     clippy::disallowed_methods,
     reason = "the drift tests read and write the committed docs config"
@@ -17,7 +17,8 @@ const NAV_START: &str = "# Start of the nav that `just generate` writes from the
 /// The line after the generated nav in `docs/zensical.toml`.
 const NAV_END: &str = "# End of the generated nav.\n";
 
-/// The end of the nav: the close of the rules tab, then the internals and sources tabs.
+/// The end of the nav: the close of the rules tab, then the internals tab with the
+/// contributor guide last, and the sources tab.
 const NAV_TAIL: &str = concat!(
     "    ] },\n",
     "    { \"Internals\" = [\n",
@@ -35,6 +36,7 @@ const NAV_TAIL: &str = concat!(
     "            { \"A worked example\" = \"how-it-works/example.md\" },\n",
     "            { \"Where it lives in the code\" = \"how-it-works/code.md\" },\n",
     "        ] },\n",
+    "        { \"Contributor guide\" = \"contributing.md\" },\n",
     "    ] },\n",
     "    { \"Sources\" = \"sources.md\" },\n",
     "]\n",
@@ -53,6 +55,8 @@ fn nav(builtins: &[Registered]) -> String {
         "        { \"Getting started\" = \"getting-started.md\" },\n",
         "        { \"Presets\" = \"presets.md\" },\n",
         "        { \"Configuration\" = \"config.md\" },\n",
+        "        { \"Suppressions and baseline\" = \"suppressions.md\" },\n",
+        "        { \"Output formats and exit codes\" = \"output.md\" },\n",
         "        { \"Command line\" = \"cli.md\" },\n",
         "    ] },\n",
         "    { \"Rules\" = [\n",
@@ -77,6 +81,18 @@ fn nav(builtins: &[Registered]) -> String {
     nav
 }
 
+/// The `copyright` line, which the theme prints in the footer, naming this release.
+const COPYRIGHT: &str = concat!("copyright = \"gdarch ", env!("CARGO_PKG_VERSION"), "\"\n");
+
+/// `config` with its `copyright` line replaced by [`COPYRIGHT`].
+fn with_version(config: &str) -> String {
+    let (head, rest) = config
+        .split_once("\ncopyright = ")
+        .expect("docs/zensical.toml has a copyright line");
+    let (_, tail) = rest.split_once('\n').unwrap_or((rest, ""));
+    format!("{head}\n{COPYRIGHT}{tail}")
+}
+
 /// `config` with the lines between [`NAV_START`] and [`NAV_END`] replaced by `nav`.
 fn with_nav(config: &str, nav: &str) -> String {
     let (head, rest) = config
@@ -89,10 +105,11 @@ fn with_nav(config: &str, nav: &str) -> String {
 }
 
 #[test]
-fn the_committed_nav_matches_the_pages() {
+fn the_committed_nav_and_footer_match_the_code() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/zensical.toml");
     let config = std::fs::read_to_string(path).unwrap();
-    assert_generated("docs/zensical.toml", &with_nav(&config, &nav(&builtins())));
+    let generated = with_version(&with_nav(&config, &nav(&builtins())));
+    assert_generated("docs/zensical.toml", &generated);
 }
 
 #[test]

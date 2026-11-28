@@ -1,0 +1,171 @@
+---
+icon: lucide/eye-off
+---
+
+# :lucide-eye-off: Suppressions and baseline
+
+gdarch has three ways to accept a violation instead of fixing it:
+
+| Tool | Where it lives | Use it for |
+|---|---|---|
+| [Inline allow](#inline-allows) | A `# gdarch:allow` comment in a `.gd` file | One place in a script that breaks a rule on purpose, with the reason next to it |
+| [Per-rule `exclude`](#per-rule-exclude) | A rule's entry in `gdarch.toml` | Files or folders where a rule never applies |
+| [Baseline](#the-baseline) | `gdarch-baseline.json` | Violations the project has today and should fix over time |
+
+An allow and an `exclude` accept a violation for good. The baseline accepts it until the code changes, and it only shrinks.
+
+## Inline allows
+
+An allow is a `#` comment that names one or more rule IDs, then `--` and a reason:
+
+```gdscript
+# gdarch:allow foreign-node-access, private-member-access -- the HUD owns this panel until the split
+var label := hud._title_label
+
+var p := get_parent()  # gdarch:allow upward-node-access -- tool script, runs in the editor only
+```
+
+- On its own line, an allow covers the next line that holds code. gdarch skips blank lines and other comments to find it.
+- At the end of a line, an allow covers that line.
+- Several IDs share one reason. Built-in rule IDs and [project rule](project-rules.md) IDs both work.
+- A `##` doc comment is never an allow.
+
+### File-level violations
+
+`fan-in`, `fan-out`, `public-interface` and `script-inheritance-depth` report on a whole file, with no line. To allow one, put the comment in the file's header, the comment lines before the first line of code:
+
+```gdscript
+# gdarch:allow fan-in -- every screen logs through this file
+extends Node
+```
+
+An allow on a line of code never covers a file-level violation.
+
+### Mistakes
+
+A comment whose text starts with `gdarch:allow` must follow the syntax. A missing or empty reason, an unknown rule ID or any other malformed allow stops the check with exit code 2:
+
+```text
+error: bad.gd:3:36: unknown rule `no-such-rule` in `gdarch:allow`
+```
+
+### What has no inline allow
+
+- `.tscn` and `.tres` files, and `project.godot`. Godot drops comments when it saves a text resource, so an allow there wouldn't last. gdarch ignores a `;` comment that looks like one. Use [`exclude`](#per-rule-exclude) instead.
+- `dependency-cycle` and `folder-cycle` violations. A cycle spans several files and has no line. Use `exclude` or the baseline.
+
+## Per-rule `exclude`
+
+Every rule, built-in or project, takes an `exclude` list in `gdarch.toml`. Each entry is a glob relative to the project root, and a folder stands for every file below it:
+
+```toml
+[rules]
+# The logger is meant to be used everywhere.
+fan-in = { exclude = ["app/log"] }
+# magik is a third-party folder we don't refactor.
+folder-cycle = { exclude = ["app/magik"] }
+dependency-cycle = { exclude = ["app/magik"] }
+```
+
+The rule still reads excluded files, so their dependencies still count for other files. It just reports no violation on them.
+
+A violation is excluded only when every path it names matches. A `dependency-cycle` violation names each file in the cycle, so `dependency-cycle = { exclude = ["app/magik"] }` accepts a cycle that stays inside `magik`, and a cycle that reaches outside it still fails.
+
+`exclude` has no reason field. Write the reason in a TOML comment above the entry.
+
+> [!NOTE]
+> A per-rule `exclude` is not the top-level `exclude`. The top-level key removes files from the project, so no rule reads them. [Configuration](config.md) lists both.
+
+## Unused allows and entries
+
+An allow that covers no violation, and an `exclude` entry that excludes none, give a warning on stderr:
+
+```text
+warning: loud.gd:3:55: `gdarch:allow fan-out` covers no violation
+warning: gdarch.toml:7:20: dependency-cycle: exclude entry `nothing` excludes no violation
+```
+
+Each ID of an allow counts on its own, and the warning names the ID that covered nothing. Remove it once the code it allowed is gone. A warning never changes the exit code.
+
+gdarch doesn't warn for a rule that is `off`, so switching to a smaller preset doesn't flood the output.
+
+## The baseline
+
+A project that has run without gdarch often has many violations on its first run. The baseline records them, so only new ones fail the check. [Getting started](getting-started.md#adopt-a-baseline) shows the first run.
+
+### The file
+
+`gdarch baseline` writes `gdarch-baseline.json` next to the config file the run uses, or next to `project.godot` when there's no config file. Commit it. Each entry is a rule, a path, a key and how many violations it allows:
+
+```json
+{
+  "tool": "gdarch",
+  "baseline_version": 1,
+  "entries": [
+    {
+      "rule": "fan-out",
+      "path": "hub.gd",
+      "key": "fan-out",
+      "value": 2
+    },
+    {
+      "rule": "node-search",
+      "path": "grown.gd",
+      "key": "find_child(\"Player\")",
+      "count": 2
+    }
+  ]
+}
+```
+
+The key is readable text, never a line number, so an entry survives edits above the violation. Each rule's page has a Baseline section that says what its key is, for example [`node-search`](rules/node-search.md#baseline). A `dependency-cycle` or `folder-cycle` violation has one entry per pair of files in it, and the baseline accepts it only when every pair has one.
+
+`count` says how many violations of that key the file may have. If the check finds more, every one of them fails, and the message says by how much:
+
+```text
+grown.gd:5:1: error[node-search] `find_child("Player")` searches the tree for a node (2 found, baseline allows 1)
+grown.gd:6:1: error[node-search] `find_child("Player")` searches the tree for a node (2 found, baseline allows 1)
+```
+
+The rules with a threshold, `fan-in`, `fan-out`, `public-interface`, `script-inheritance-depth` and `scene-inheritance-depth`, store the measured `value` instead. The check fails when the file measures above it. A file at or below its value passes, even when it is still over the rule's threshold, so the value works as a cap for that one file that can only go down.
+
+The baseline records `warn` violations too, and matching ignores the level. Raising a rule from `warn` to `error` doesn't break a baselined project.
+
+### Stale entries
+
+An entry is stale when it matches nothing or allows more than the check finds. An entry whose rule is now `off`, or whose violation is now excluded or allowed, is stale too. A stale entry fails the check with exit code 1:
+
+```text
+lowered.gd: error[stale-baseline-entry] baseline entry `node-search` `find_child("Enemy")` allows 2, 1 found, run `gdarch baseline` to update the baseline
+swap.gd: error[stale-baseline-entry] baseline entry `node-search` `find_child("Old")` matches no violation, run `gdarch baseline` to update the baseline
+```
+
+This is how the baseline shrinks. A fix leaves a stale entry, and `gdarch baseline` lowers or removes it. Turning a rule off for a while drops its entries.
+
+### Updating the baseline
+
+| Command | What it does |
+|---|---|
+| `gdarch baseline` with no file | Records every current violation. |
+| `gdarch baseline` with a file | Removes stale entries and lowers counts and values. Never adds a violation. |
+| `gdarch baseline --add` | Also records new violations and raises counts and values that grew. |
+
+Without `--add`, new violations stay out of the file and keep failing the check. The command says so:
+
+```text
+2 entries removed, 1 lowered, 3 new violations not added. Run `gdarch baseline --add` to add them.
+Wrote gdarch-baseline.json: +0 added, -2 removed
+```
+
+Moving or renaming a file changes its path, so its entries go stale and its violations come back as new. Run `gdarch baseline --add` after the move.
+
+## Order
+
+After the rules run, gdarch:
+
+1. drops violations in files under `addons/`;
+2. applies per-rule `exclude`;
+3. applies inline allows. An allow in a file that `exclude` already covers is unused, and warns;
+4. applies the baseline.
+
+Excluded and allowed violations appear in no output, and `gdarch baseline` never records them. Baselined violations are hidden from the text formats and counted on the summary line, as in `Found 3 errors (40 baselined)`. The [JSON format](output.md#json) keeps them, marked `"baselined": true`.

@@ -1,0 +1,161 @@
+---
+icon: lucide/file-output
+---
+
+# :lucide-file-output: Output formats and exit codes
+
+`gdarch check --format <format>` picks how violations print. The default is `regular`. The report goes to stdout. Parse warnings, config warnings and config errors go to stderr, so a pipe or a redirect gets only the report.
+
+| Format | Use it for |
+|---|---|
+| [`concise`](#concise) | One line per violation, for `grep` and `wc -l` |
+| [`regular`](#regular) | Reading in a terminal |
+| [`full`](#full) | Reading a violation with the source lines it points to |
+| [`json`](#json) | Tools and scripts |
+| [`github`](#github) | Annotations on a GitHub Actions run |
+
+Paths are relative to the project root, with `/` and no `res://`, except in `github`.
+
+## `regular`
+
+Each violation starts with a header line: the path, the line and column, the level, the rule ID in brackets and a message. A violation about a whole file or a cycle has no line, so its header starts with just the path. The indented lines below the header are the places the violation points to, such as the dependencies in a cycle:
+
+```text
+a.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies
+    a.gd:2 -> b.gd (class-ref)
+    b.gd:2 -> a.gd (extends)
+game/board.gd: error[dependency-cycle] 3 files depend on each other through 5 dependencies
+    game/board.gd:3 -> game/card.gd (preload)
+    game/card.gd:3 -> game/board.gd (load)
+    ... 3 more dependencies between 1 more file, see --format full
+
+Checked 21 files (18 gd, 3 tscn) in 0.04s
+Found 2 errors
+Read the rule with gdarch rule dependency-cycle
+```
+
+A cycle prints one shortest loop through the reported file, then counts the dependencies it leaves out. A threshold rule such as `fan-out` prints its first 3 places and counts the rest.
+
+After the violations, each [stale baseline entry](suppressions.md#stale-entries) prints a line with the rule ID `stale-baseline-entry`.
+
+### The summary
+
+The text formats end with a blank line and two summary lines:
+
+```text
+Checked 41 files (30 gd, 8 tscn, 3 tres) in 0.12s, 1 unparsed, 7 unresolved
+Found 3 errors and 1 warning (40 baselined)
+```
+
+- `Checked` counts the project files by kind, then the time the check took. `unparsed` counts the files gdarch couldn't parse, and `unresolved` the references it couldn't follow to a file. Each count shows only when it isn't 0.
+- `Found` counts the errors, warnings and stale baseline entries shown. With none it reads `All checks passed`. The count of [baselined](suppressions.md#the-baseline) violations, hidden from the report, follows in parentheses.
+
+`concise`, `regular` and `full` add a third line when they show a violation of a built-in rule. It names the rules shown, so you can open their pages with `gdarch rule <id>`.
+
+### Color
+
+The text formats use color in a terminal that supports it. They print no color when the output is piped, when `NO_COLOR` is set or when `TERM=dumb`, and the spacing stays the same. `json` and `github` never use color.
+
+## `concise`
+
+The header line of each violation, with nothing below it:
+
+```text
+a.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies
+events.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies
+```
+
+## `full`
+
+Each violation with the source lines it points to, in the style of the Rust compiler, and a blank line between violations:
+
+```text
+error[node-search]: `find_child("Player")` searches the tree for a node
+ --> grown.gd:5:1
+  |
+5 |     find_child("Player")
+  | ^^^^
+```
+
+A violation with no line, such as a cycle, prints its `regular` header and then every dependency between its files, where `regular` prints one loop.
+
+## `json`
+
+One pretty-printed document. [`schema/output-v1.json`](https://github.com/TeKrop/gdarch/blob/main/schema/output-v1.json) is its JSON Schema, and `gdarch --schema-version` prints the schema version the binary writes.
+
+```json
+{
+  "tool": "gdarch",
+  "version": "0.1.0",
+  "schema_version": 1,
+  "summary": {
+    "errors": 0,
+    "warnings": 0,
+    "baselined": 1,
+    "files": 5,
+    "gd": 5,
+    "tscn": 0,
+    "tres": 0,
+    "unparsed": 0,
+    "unresolved": 0
+  },
+  "violations": [
+    {
+      "rule": "fan-out",
+      "level": "error",
+      "path": "hub.gd",
+      "message": "depends on 2 project files, more than the max of 1",
+      "docs_url": "https://tekrop.github.io/gdarch/rules/fan-out.html",
+      "keys": [{ "path": "hub.gd", "key": "fan-out" }],
+      "baselined": true,
+      "related": [
+        { "path": "hub.gd", "line": 2, "target": "grown.gd", "mechanism": "preload" }
+      ]
+    }
+  ],
+  "stale": [],
+  "warnings": [],
+  "parse_warnings": [],
+  "unresolved": []
+}
+```
+
+What sets `json` apart from the text formats:
+
+- It keeps baselined violations, marked `"baselined": true`. `summary.errors` and `summary.warnings` count only the others.
+- `keys` lists the baseline entries the violation needs, each a path and a key.
+- `stale` lists the stale baseline entries as `gdarch-baseline.json` writes them.
+- `warnings` holds the config warnings, `parse_warnings` the files gdarch couldn't parse, and `unresolved` each reference it couldn't follow, which the text formats only count.
+- `line` and `column` are left out, not `null`, when the violation has none. A project rule has no page, so its violations have no `docs_url`.
+- The summary holds no run time, so two runs on the same project print the same bytes.
+
+A new field keeps `schema_version`. Removing a field, renaming one or changing its meaning raises it.
+
+## `github`
+
+One [workflow command](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands) per violation, which GitHub shows as an annotation on the file and line:
+
+```text
+::error file=app/missing.gd,line=3,col=1,title=missing-resource-path::`res://gone.gd` names no file or folder%0Ahttps://tekrop.github.io/gdarch/rules/missing-resource-path.html
+```
+
+- An `error` violation becomes `::error` and a `warn` one `::warning`. `title` holds the rule ID.
+- The places a violation points to go on extra lines of the same annotation, so they don't use up GitHub's limit of 10 error and 10 warning annotations per step. The rule's page comes last.
+- A parse warning becomes a `::warning`, and a stale baseline entry an `::error` on its file.
+- Paths are relative to the current folder, not the project root. In Actions the current folder is the checkout, so the annotation lands on the right file even when the project sits in a subfolder.
+
+The summary lines follow, without color.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | No `error` violation outside the baseline, and no stale baseline entry. Warnings don't fail the run. |
+| 1 | At least one `error` violation outside the baseline, or a stale baseline entry. |
+| 2 | The check couldn't run: no `project.godot` above the path, an unknown key in `gdarch.toml`, a failing project-rule example, a malformed allow, or a malformed baseline. |
+| 101 | gdarch crashed. [Open an issue](https://github.com/TeKrop/gdarch/issues/new) with the output. |
+
+- A file that fails to parse prints a warning and counts as `unparsed`. It never changes the exit code, so a check can pass while gdarch skipped part of a file.
+- Config warnings, such as an [unused allow](suppressions.md#unused-allows-and-entries), never change the exit code.
+- There is no flag that turns warnings into errors. Set the rule to `error` in `gdarch.toml` instead.
+- When you name files or folders, only the violations that touch them count. [Command line](cli.md#gdarch-check) lists the options of `gdarch check`.
