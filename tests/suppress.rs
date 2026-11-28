@@ -28,6 +28,7 @@ fn report(focus: &[&str]) -> String {
             &root.canonicalize().unwrap().display().to_string(),
             "[ROOT]",
         )
+        .replace("[ROOT]\\", "[ROOT]/")
 }
 
 /// Each allow placement, the `exclude` of a tangle, the engine order and
