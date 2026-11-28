@@ -87,8 +87,16 @@ fn rule_entry_schema(builtin: &Registered, settings: &Value) -> Value {
         "{}: META.settings must name every field",
         builtin.meta.id
     );
-    // shortcut: no `exclude` yet, so editors flag one until per-rule exclude (#65) adds it here.
     properties.insert("level".to_string(), json!({ "$ref": "#/$defs/RuleLevel" }));
+    properties.insert(
+        "exclude".to_string(),
+        json!({
+            "description": "Project-relative globs of files the rule reports no violation on. \
+                            A violation is excluded only when every path it names matches.",
+            "type": "array",
+            "items": { "type": "string" },
+        }),
+    );
     let summary = prose(builtin.docs)
         .split("\n\n")
         .next()
@@ -128,6 +136,10 @@ const EXAMPLES: &[(&str, &str)] = &[
     ),
     ("rules", "[rules]\ndependency-cycle = \"warn\"\n"),
     ("rules", "[rules.dependency-cycle]\nlevel = \"warn\"\n"),
+    (
+        "rules",
+        "[rules]\ndependency-cycle = { exclude = [\"app/magik\"] }\n",
+    ),
 ];
 
 /// The configuration reference: a file with every default, then each

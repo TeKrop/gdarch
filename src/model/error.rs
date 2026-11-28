@@ -6,9 +6,9 @@ use std::path::PathBuf;
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum Error {
-    /// `gdarch.toml` is invalid at a position.
+    /// `gdarch.toml`, or an inline allow in a script, is invalid at a position.
     Config {
-        /// The config file, as given or found.
+        /// The config file, as given or found, or the script by project path.
         file: PathBuf,
         /// 1-based.
         line: usize,
@@ -39,13 +39,15 @@ pub enum Error {
 }
 
 /// A problem that doesn't stop the run or change the exit code: one in the
-/// config file, or a focus path that is no project file.
+/// config file, an inline allow that covers nothing, or a focus path that is
+/// no project file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Warning {
-    /// The config file, as given or found, or the focus path as given.
+    /// The config file, as given or found, the script of an allow by project
+    /// path, or the focus path as given.
     pub path: PathBuf,
-    /// Where in the config file. `None` for a focus path.
+    /// Where in the file. `None` for a focus path.
     pub position: Option<Position>,
     /// What is wrong, naming the key or value.
     pub message: String,

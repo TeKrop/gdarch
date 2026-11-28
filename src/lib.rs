@@ -22,6 +22,7 @@ mod project;
 mod rules;
 mod scene;
 mod script;
+mod suppress;
 mod text;
 
 pub use model::{Error, PathProblem, Position, Summary, Warning};
@@ -136,11 +137,11 @@ pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Ou
     let vars = rules::variables(&config, &project)?;
     let (rules, mut warnings) = rules::registry(&config, &vars, script::line_views)?;
     warnings.extend(rules::review(&rules, &project, &config)?);
-    let mut violations = violations(&rules, &project);
-    // shortcut: only violations follow the focus. Stale entries, unused allows and
-    // unused per-rule excludes must too (§7.8, §11) once the baseline and allows land.
-    violations.retain(|violation| violation.touches(&focus_paths));
     warnings.extend(config.unused_excludes(&used_excludes));
+    let found = violations(&rules, &project);
+    // shortcut: stale baseline entries must follow the focus too (§11) once the baseline lands.
+    let (violations, unused) = suppress::suppress(found, &rules, &project, &config, &focus_paths)?;
+    warnings.extend(unused);
     warnings.extend(not_project_files(&project, focus, &focus_paths));
     warnings.append(&mut project.warnings);
     let summary = summary(&project, &violations, parse_warnings.len());

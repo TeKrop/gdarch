@@ -60,6 +60,13 @@
                     "type": "string"
                   }
                 },
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "level": {
                   "$ref": "#/$defs/RuleLevel"
                 }
@@ -77,6 +84,13 @@
             {
               "type": "object",
               "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "level": {
                   "$ref": "#/$defs/RuleLevel"
                 }
@@ -94,6 +108,13 @@
             {
               "type": "object",
               "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "level": {
                   "$ref": "#/$defs/RuleLevel"
                 }
@@ -111,6 +132,13 @@
             {
               "type": "object",
               "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "level": {
                   "$ref": "#/$defs/RuleLevel"
                 },
@@ -134,6 +162,13 @@
             {
               "type": "object",
               "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "exempt": {
                   "type": "array",
                   "default": [],
@@ -164,6 +199,13 @@
             {
               "type": "object",
               "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "level": {
                   "$ref": "#/$defs/RuleLevel"
                 }
@@ -181,6 +223,13 @@
             {
               "type": "object",
               "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "level": {
                   "$ref": "#/$defs/RuleLevel"
                 }
@@ -198,6 +247,13 @@
             {
               "type": "object",
               "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "layers": {
                   "type": "array",
                   "default": [],
@@ -222,6 +278,13 @@
             {
               "type": "object",
               "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "level": {
                   "$ref": "#/$defs/RuleLevel"
                 }
@@ -239,6 +302,13 @@
             {
               "type": "object",
               "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "level": {
                   "$ref": "#/$defs/RuleLevel"
                 },
@@ -262,6 +332,13 @@
             {
               "type": "object",
               "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "level": {
                   "$ref": "#/$defs/RuleLevel"
                 }
@@ -279,6 +356,13 @@
             {
               "type": "object",
               "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "level": {
                   "$ref": "#/$defs/RuleLevel"
                 }
@@ -296,6 +380,13 @@
             {
               "type": "object",
               "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "level": {
                   "$ref": "#/$defs/RuleLevel"
                 }
@@ -313,6 +404,13 @@
             {
               "type": "object",
               "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "level": {
                   "$ref": "#/$defs/RuleLevel"
                 },
@@ -344,6 +442,13 @@
             {
               "type": "object",
               "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "level": {
                   "$ref": "#/$defs/RuleLevel"
                 }
@@ -361,6 +466,13 @@
             {
               "type": "object",
               "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "level": {
                   "$ref": "#/$defs/RuleLevel"
                 },
@@ -385,6 +497,13 @@
             {
               "type": "object",
               "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "level": {
                   "$ref": "#/$defs/RuleLevel"
                 },
@@ -420,6 +539,13 @@
             {
               "type": "object",
               "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "level": {
                   "$ref": "#/$defs/RuleLevel"
                 }
@@ -437,6 +563,13 @@
             {
               "type": "object",
               "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "level": {
                   "$ref": "#/$defs/RuleLevel"
                 },
@@ -460,6 +593,13 @@
             {
               "type": "object",
               "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "level": {
                   "$ref": "#/$defs/RuleLevel"
                 },
@@ -483,6 +623,13 @@
             {
               "type": "object",
               "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "level": {
                   "$ref": "#/$defs/RuleLevel"
                 }
@@ -500,6 +647,13 @@
             {
               "type": "object",
               "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "level": {
                   "$ref": "#/$defs/RuleLevel"
                 }
@@ -524,6 +678,13 @@
                     "type": "string"
                   }
                 },
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "level": {
                   "$ref": "#/$defs/RuleLevel"
                 }
@@ -541,6 +702,13 @@
             {
               "type": "object",
               "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "level": {
                   "$ref": "#/$defs/RuleLevel"
                 },
