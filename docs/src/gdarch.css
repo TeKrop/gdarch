@@ -73,11 +73,12 @@ h2.domain {
     color: var(--domain);
 }
 
-/* A diagram takes the content's whole width. Mermaid caps it at its drawn size otherwise. */
+/* A diagram takes the content's width, up to the cap gd-mermaid.js sets, centered. */
 div.gd-mermaid svg {
+    display: block;
     width: 100%;
-    max-width: none !important;
     height: auto;
+    margin: 0 auto;
 }
 
 /* A table heading such as `recommended` stays on one line. */
