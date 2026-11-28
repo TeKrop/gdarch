@@ -1198,7 +1198,7 @@ The CLI reference shows each help screen as a plain `text` block. The pages hold
 
 - Generated files are committed, and `cargo test` is the drift check (14). No `xtask` binary.
 - The `nav` in `docs/zensical.toml` is generated too, between two marker comments, so a new rule needs no hand edit. A new hand page goes in `nav()` or `NAV_TAIL` in `src/docs/nav.rs`. The nav has one tab per top-level entry: gdarch, the home page, then User guide, Rules, Internals and Sources. The home page's title is the banner image, so the page shows no title text. The rest of the file is hand-written.
-- There are no versioned docs. The site shows the latest release, and the footer names its version.
+- There are no versioned docs. The site shows the latest release.
 - Each schema file has its version in its name and stays in the repo, so old schema URLs keep working when a deploy replaces the site.
 
 ### 15.4 Deploy

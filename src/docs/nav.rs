@@ -1,4 +1,4 @@
-//! The site's nav and footer version in `docs/zensical.toml`, and the tests
+//! The site's nav in `docs/zensical.toml`, and the tests
 //! that keep them in step with the pages and `Cargo.toml`.
 #![expect(
     clippy::disallowed_methods,
@@ -81,18 +81,6 @@ fn nav(builtins: &[Registered]) -> String {
     nav
 }
 
-/// The `copyright` line, which the theme prints in the footer, naming this release.
-const COPYRIGHT: &str = concat!("copyright = \"gdarch ", env!("CARGO_PKG_VERSION"), "\"\n");
-
-/// `config` with its `copyright` line replaced by [`COPYRIGHT`].
-fn with_version(config: &str) -> String {
-    let (head, rest) = config
-        .split_once("\ncopyright = ")
-        .expect("docs/zensical.toml has a copyright line");
-    let (_, tail) = rest.split_once('\n').unwrap_or((rest, ""));
-    format!("{head}\n{COPYRIGHT}{tail}")
-}
-
 /// `config` with the lines between [`NAV_START`] and [`NAV_END`] replaced by `nav`.
 fn with_nav(config: &str, nav: &str) -> String {
     let (head, rest) = config
@@ -105,10 +93,10 @@ fn with_nav(config: &str, nav: &str) -> String {
 }
 
 #[test]
-fn the_committed_nav_and_footer_match_the_code() {
+fn the_committed_nav_matches_the_code() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/zensical.toml");
     let config = std::fs::read_to_string(path).unwrap();
-    let generated = with_version(&with_nav(&config, &nav(&builtins())));
+    let generated = with_nav(&config, &nav(&builtins()));
     assert_generated("docs/zensical.toml", &generated);
 }
 

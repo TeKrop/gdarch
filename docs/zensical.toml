@@ -5,8 +5,6 @@ site_url = "https://tekrop.github.io/gdarch/"
 # forks and latest release.
 repo_url = "https://github.com/TeKrop/gdarch"
 repo_name = "TeKrop/gdarch"
-# The footer text. `just generate` writes the version from Cargo.toml.
-copyright = "gdarch 0.1.0"
 # Keep `config.html` and `rules/<id>.html`, the URLs the binary prints.
 use_directory_urls = false
 docs_dir = "src"
