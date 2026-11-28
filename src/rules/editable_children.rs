@@ -12,13 +12,13 @@ use crate::model::{Level, Project, Scene, SceneNode, Violation};
 /// picks its color in `docs/src/gdarch.css`.
 const DIAGRAM: &str = r#"flowchart TB
     level["Level"]:::treeNode
-    subgraph instance["Enemy, an instance of enemy.tscn"]
+    subgraph instance["enemy.tscn"]
         enemy["Enemy (enemy.gd)"]:::treeNode
         sprite["Sprite"]:::treeNode
     end
     level --- enemy
     enemy --- sprite
-    level flagged1@-->|"Editable Children on, to set Enemy/Sprite modulate (flagged)"| sprite
+    level flagged1@-->|"Editable Children on (flagged)"| sprite
     level passes1@-->|"Enemy tint"| enemy
 "#;
 
