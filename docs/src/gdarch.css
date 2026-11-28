@@ -197,3 +197,9 @@ div.gd-mermaid .flowchart-link[id^="passes"] {
     line-height: 1.5;
     white-space: pre-wrap;
 }
+
+/* The home page's banner title. Its hidden permalink would wrap to an empty
+   line under the full-width image. */
+.md-typeset h1:has(> img) .headerlink { display: none; }
+.md-typeset h1:has(> img) { margin-bottom: 0.5em; }
+.md-typeset h1 > img { display: block; }
