@@ -1,8 +1,8 @@
-# gdarch v1 spec
+# gdarch v0.1 spec
 
 gdarch is a Rust CLI that statically lints Godot 4.7+ projects (GDScript, `.tscn`, `.tres`, `project.godot`) against built-in architecture rules. Each rule cites published sources, and rules are grouped into presets. Users add their own project rules in `gdarch.toml`.
 
-This file collects every decision from the map [Chart the way to a gdarch v1 spec](https://github.com/TeKrop/gdarch/issues/1) and its tickets, with all later amendments applied. Where two tickets disagree, the later one wins, and [Reading notes](#reading-notes) lists each place where this spec had to pick a reading. Terms follow [GLOSSARY.md](GLOSSARY.md).
+This file collects every decision from the map [Chart the way to a gdarch v0.1 spec](https://github.com/TeKrop/gdarch/issues/1) and its tickets, with all later amendments applied. Where two tickets disagree, the later one wins, and [Reading notes](#reading-notes) lists each place where this spec had to pick a reading. Terms follow [GLOSSARY.md](GLOSSARY.md).
 
 Analysis is static and deterministic. gdarch runs no LLM and never runs the game, and the same input always gives the same output.
 
@@ -30,19 +30,19 @@ Analysis is static and deterministic. gdarch runs no LLM and never runs the game
 
 ## 1. Scope
 
-In v1:
+In v0.1:
 
 - Godot 4.7 and later, GDScript only.
 - A CLI with four commands: `check`, `baseline`, `init`, `rule`.
 - 23 built-in rules in two presets, plus `[[forbid]]` project rules.
 - Inline suppressions, per-rule exclusions and a baseline.
 - Five output formats: `concise`, `regular`, `full`, `json`, `github`.
-- A Zensical site on GitHub Pages, binaries for six targets, and a crates.io package from 1.0.0.
+- A Zensical site on GitHub Pages, binaries for six targets, and a crates.io package from 0.1.0.
 
-Out of v1:
+Out of v0.1:
 
 - C# projects, and Godot versions below 4.7.
-- An editor plugin or LSP server.
+- An editor plugin or LSP server. v1.0 needs the Godot editor plugin (16.2).
 - Integration with gdsuite. gdarch is standalone with its own `gdarch.toml`.
 - Style and naming rules, which gdlint covers.
 - Complexity metrics that measure code inside a file (cognitive and cyclomatic complexity, function and file length). Interface width is a coupling rule (`public-interface`), not a complexity metric, because it counts what other files can depend on.
@@ -50,11 +50,11 @@ Out of v1:
 - Performance rules, such as `get_node()` inside `_process()`.
 - Signal chain length and signal loops, which have no published source.
 - Checks that only guard export correctness, such as requiring the `[editable]` tag.
-- A fact cache (planned for v1.x, see [12.6](#126-speed-determinism-and-cache-readiness)).
-- Tree-sitter `query` matching and a `[[require]]` kind for project rules (v1.x).
-- A SARIF reporter (v1.x, a fifth `Format` variant).
-- An HTML architecture report (v1.x, its own map, [issue 30](https://github.com/TeKrop/gdarch/issues/30)).
-- An `exempt` setting on `dependency-cycle` (v1.x if users ask).
+- A fact cache (planned for after v0.1, see [12.6](#126-speed-determinism-and-cache-readiness)).
+- Tree-sitter `query` matching and a `[[require]]` kind for project rules (after v0.1).
+- A SARIF reporter (after v0.1, a fifth `Format` variant).
+- An HTML architecture report (after v0.1, its own map, [issue 30](https://github.com/TeKrop/gdarch/issues/30)).
+- An `exempt` setting on `dependency-cycle` (after v0.1 if users ask).
 - A `--color`, `--quiet` or `--verbose` flag, `--format json` on `rule`, filtering for `baseline`, and listing project rules in `rule`.
 - Versioned docs, rule redirects, a changelog page and a playground on the site.
 - macOS in CI, musl targets, SHA-pinned actions, a tag ruleset on `v*`, and Dependabot for the dev tool table.
@@ -425,7 +425,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 - **Source:** GDQuest, Events bus singleton (loose).
 - **Baseline:** key is the signal name.
 
-### 5.4 Practices dropped from v1
+### 5.4 Practices dropped from v0.1
 
 - Addon isolation, which conflicts with never flagging external files.
 - `get_parent().add_child()` and calling a parent's method. `upward-node-access` covers both.
@@ -795,7 +795,7 @@ The palette uses only the 16 basic ANSI colors, bold and dim. `src/output/style.
 
 ```json
 {
-  "tool": "gdarch", "version": "1.0.0", "schema_version": 1,
+  "tool": "gdarch", "version": "0.1.0", "schema_version": 1,
   "summary": { "errors": 3, "warnings": 2, "baselined": 40, "files": 41, "gd": 30, "tscn": 8, "tres": 3,
                "unparsed": 1, "unresolved": 7 },
   "violations": [
@@ -922,10 +922,10 @@ A closed `Format` enum (`Concise`, `Regular`, `Full`, `Json`, `Github`), one `ma
 ### 12.6 Speed, determinism and cache readiness
 
 - **Target.** A cold run takes under 1 s on a laptop on material-maker (431 files) and Pixelorama (331 files). `just bench` runs hyperfine on the release binary against both, cloned at pinned commits into a gitignored folder. It reports times and never fails CI. The 1 s figure stays an estimate until the parser is benchmarked.
-- **No cache in v1.** rayon parallelizes extraction. The walk stays single-threaded. Each file is read once, and a `.gd` file's facts carry the three line views project rules match.
+- **No cache in v0.1.** rayon parallelizes extraction. The walk stays single-threaded. Each file is read once, and a `.gd` file's facts carry the three line views project rules match.
 - **Determinism.** Before any reporter runs, gdarch sorts violations on the total key path, line, column, rule ID, message. Iteration over hash maps is linted (`iter_over_hash_type`), but `.iter().map(...)` chains aren't, so the final sort stays. A snapshot test runs the same corpus several times and checks that the output is byte-identical.
-- **Cache-ready guarantees.** Extraction is pure (section 3). Facts keep references unresolved, owned and project-relative. Config that changes extraction is kept apart from rule config, and in v1 extraction reads no config at all. The graph and every rule rerun every time, and violations are never cached.
-- **The v1.x cache, for later.** A map from file to (content hash, facts). If a file's modification time and size match, reuse its facts without reading it. Otherwise read and hash it, and reuse the facts if the hash matches. Otherwise parse again. A new gdarch or parser version invalidates everything, and config never does. Known gap: an edit within the clock's resolution that keeps the size passes the first check.
+- **Cache-ready guarantees.** Extraction is pure (section 3). Facts keep references unresolved, owned and project-relative. Config that changes extraction is kept apart from rule config, and in v0.1 extraction reads no config at all. The graph and every rule rerun every time, and violations are never cached.
+- **The cache, for after v0.1.** A map from file to (content hash, facts). If a file's modification time and size match, reuse its facts without reading it. Otherwise read and hash it, and reuse the facts if the hash matches. Otherwise parse again. A new gdarch or parser version invalidates everything, and config never does. Known gap: an edit within the clock's resolution that keeps the size passes the first check.
 
 ### 12.7 File I/O
 
@@ -1010,7 +1010,7 @@ The table merges gdarch's own lints into the drop-in set from the `beautiful-rus
 
 Why the non-obvious ones are there:
 
-- `cargo` is on from day one because gdarch publishes to crates.io at v1.
+- `cargo` is on from day one because gdarch publishes to crates.io at v0.1.
 - `unwrap_used`, `expect_used` and `panic`: a panic on a user's broken file is a bug, not a violation. The skill allows `expect`, and gdarch doesn't.
 - `missing_docs`, `missing_errors_doc`, `missing_panics_doc` and `exhaustive_enums`: the `pub` types and four functions are a crates.io API, so each documents its failures and each public enum is `#[non_exhaustive]`.
 - `max-fn-params-bools = 0`: a `bool` argument can't be read at the call site and can't grow a third mode, so a parameter with two modes is an enum.
@@ -1227,8 +1227,9 @@ Runs on `pull_request` and on `push` to `main`. A `concurrency` group per ref ca
 
 - PR titles are Conventional Commits. Allowed types: `feat fix perf refactor docs test build ci chore revert`. Scopes are optional and free. A breaking change uses `!`.
 - Repo settings: squash-only merges, squash title `PR_TITLE`, squash message `BLANK`.
-- `release-plz.toml`: `git_only = true`, `semver_check = false`, `features_always_increment_minor = true`. In 0.x, `feat` bumps the minor version and `fix` the patch.
-- The first version is `0.1.0`. v1 ships as `1.0.0`.
+- `release-plz.toml`: `git_only = true`, `semver_check = false`, `features_always_increment_minor = false`, the default. In 0.x, `feat` and `fix` bump the patch version and a breaking change bumps the minor.
+- The first release is v0.1, version `0.1.0`. Features after it ship as 0.1.x. v0.2 is the next major step, and so on through 0.x.
+- v1.0 comes when gdarch is stable, useful to the Godot community, and complete in both the CLI and a Godot editor plugin.
 
 ### 16.3 Release PR (`release-plz.yml`)
 
@@ -1251,7 +1252,7 @@ post-announce-jobs = ["./docs"]
 github-custom-job-permissions = { "docs" = { contents = "read", pages = "write", id-token = "write" } }
 ```
 
-- `checksum` keeps its `sha256` default. Every target builds on dist's default native runner. arm64 standard runners work in private repos on Free, so 0.x releases build all six.
+- `checksum` keeps its `sha256` default. Every target builds on dist's default native runner. arm64 standard runners work in private repos on Free, so releases from the private repo build all six.
 - To release, run `Release` from the Actions tab with `tag = vX.Y.Z`. `tag = dry-run` builds without releasing. dist checks the tag against `Cargo.toml`, then creates the tag and the GitHub Release with that version's `CHANGELOG.md` section.
 - `github-release = "announce"` creates the Release only after the publish job succeeds.
 - `contents = "read"` is listed for `docs` because a job-level `permissions` block drops every scope it doesn't list.
@@ -1259,8 +1260,8 @@ github-custom-job-permissions = { "docs" = { contents = "read", pages = "write",
 ### 16.5 crates.io (`publish-crates.yml`)
 
 - A `workflow_call` with a `plan` string input. It gets a token from `rust-lang/crates-io-auth-action` (trusted publishing) and runs `cargo publish --locked`. dist gives publish jobs `id-token: write` by default.
-- It skips when the repo is private, so 0.x never publishes.
-- It asks the crates.io API whether the version exists and skips if it does, which makes reruns safe and covers the hand-published 1.0.0.
+- It skips when the repo is private, so nothing publishes before v0.1.
+- It asks the crates.io API whether the version exists and skips if it does, which makes reruns safe and covers the hand-published 0.1.0.
 - The crates.io trusted publisher names `release.yml`, because crates.io checks the caller's workflow filename.
 
 ### 16.6 Other workflows
@@ -1268,20 +1269,20 @@ github-custom-job-permissions = { "docs" = { contents = "read", pages = "write",
 - `links.yml` runs every Monday plus `workflow_dispatch`, with `just site-links`, after `astral-sh/setup-uv@v10`. On failure, `gh issue create` opens an issue labelled `broken-links`, or comments on the open one. It needs `issues: write`.
 - Dependabot runs weekly for `cargo` (one grouped PR) and `github-actions`, with the commit prefix `chore(deps)`. Tools in `[package.metadata.bin]` and Zensical in `uv.lock` are bumped by hand.
 
-### 16.7 Setup and the v1 checklist
+### 16.7 Setup and the v0.1 checklist
 
-When implementation starts: the merge settings, the Actions PR setting, the GitHub App and its secrets, all the workflows above, Dependabot, a placeholder `Cargo.toml` and README, and `RELEASING.md`, which describes a normal release. The repo stays private, so nothing enforces PR-only changes. That stays a habit until v1.
+When implementation starts: the merge settings, the Actions PR setting, the GitHub App and its secrets, all the workflows above, Dependabot, a placeholder `Cargo.toml` and README, and `RELEASING.md`, which describes a normal release. The repo stays private, so nothing enforces PR-only changes. That stays a habit until v0.1.
 
-The day v1 ships:
+The day v0.1 ships:
 
 1. One PR fills in the `Cargo.toml` metadata (`description`, `repository`, `homepage`, `keywords`, `categories`, `readme`) and finishes the README.
-2. Edit the open release PR so the version is `1.0.0`, then merge it.
+2. Check that the open release PR's version is `0.1.0`, edit it if not, then merge it.
 3. Make the repo public.
 4. Create the `main` ruleset: restrict deletions, block force pushes, require linear history, require a PR with 0 approvals and squash only, and require the `check`, `test`, PR title and dist `plan` checks. The bypass list stays empty.
 5. Set Pages to the "GitHub Actions" source.
 6. Run `cargo publish --locked` locally with a crates.io token scoped to publishing new crates, then revoke the token.
 7. Add the crates.io trusted publisher: `TeKrop/gdarch`, workflow `release.yml`.
-8. Run `Release` with `tag = v1.0.0`. The publish job skips because 1.0.0 already exists, then the Release is created and the docs deploy.
+8. Run `Release` with `tag = v0.1.0`. The publish job skips because 0.1.0 already exists, then the Release is created and the docs deploy.
 
 ## 17. Build order
 
@@ -1338,7 +1339,7 @@ Places where the tickets left a gap or disagreed, and the reading this spec take
 | [Catalog of statically checkable Godot practices](https://github.com/TeKrop/gdarch/issues/5) | the 61 practices |
 | [How other architecture linters model rules and config](https://github.com/TeKrop/gdarch/issues/6) | rule model prior art |
 | [Config format and preset selection](https://github.com/TeKrop/gdarch/issues/7) | `gdarch.toml` |
-| [The v1 rule list](https://github.com/TeKrop/gdarch/issues/8) | rules and sources |
+| [The v0.1 rule list](https://github.com/TeKrop/gdarch/issues/8) | rules and sources |
 | [Output formats and exit codes](https://github.com/TeKrop/gdarch/issues/9) | formats, JSON, exit codes |
 | [Measure parser false errors on Godot's test scripts](https://github.com/TeKrop/gdarch/issues/10) | parser measurement |
 | [The shape of project rules](https://github.com/TeKrop/gdarch/issues/11) | `[[forbid]]` |
