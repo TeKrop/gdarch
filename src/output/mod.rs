@@ -73,21 +73,29 @@ pub(crate) fn write(outcome: &Outcome, format: Format, out: &mut impl fmt::Write
         // One blank line between the violations and the summary.
         writeln!(out, "{violations}\n")?;
     }
-    let mut lines = String::new();
-    summary_lines(
-        &mut lines,
-        &outcome.summary,
-        stale.len(),
-        outcome.started.elapsed(),
-    )?;
     // `github` keeps the summary plain even when color is forced, since a CI log shows it as is.
     if format == Format::Github {
+        let mut lines = String::new();
+        summary_lines(
+            &mut lines,
+            &outcome.summary,
+            stale.len(),
+            outcome.started.elapsed(),
+        )?;
         write!(out, "{}", anstream::adapter::strip_str(&lines))
     } else {
-        write!(out, "{lines}")?;
-        rules_line(out, &report.violations)?;
-        stale_line(out, stale.len())
+        write_summary(outcome, out)
     }
+}
+
+/// Writes the two summary lines of `outcome`, then the line that names each
+/// reported rule and the line on stale entries, each when it applies.
+pub(crate) fn write_summary(outcome: &Outcome, out: &mut impl fmt::Write) -> fmt::Result {
+    let report = &outcome.report;
+    let stale = report.stale.len();
+    summary_lines(out, &outcome.summary, stale, outcome.started.elapsed())?;
+    rules_line(out, &report.violations)?;
+    stale_line(out, stale)
 }
 
 /// The violations and stale entries of `outcome` in `format`, which isn't

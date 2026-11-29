@@ -745,6 +745,8 @@ Accepted cost: moving or renaming a file churns its entries.
 
 `--format concise|regular|full|json|github`, default `regular`. The output goes to stdout. Parse warnings, config warnings and config errors go to stderr.
 
+`-o <file>` (`--output-file`) writes the report to the file in the `--format` format, without color, and replaces a file already there. stdout then gets only the summary lines below, with the rule line and the stale entry line when they apply, so a CI step can keep `json` on disk and a readable summary in its log. `-o` takes no second format for stdout, as in ruff and eslint. A file that can't be written exits 2 after the warnings, with nothing on stdout.
+
 A message describes the problem at its location and never restates the path the header opens with, since every format prints that path next to it. A cycle's chain is the exception, since it starts and ends at that path.
 
 - **`concise`:** one line per violation, the header line `regular` prints, with nothing below it.
@@ -859,7 +861,7 @@ Built with clap. A bare `gdarch` prints help and exits 2. `--version` and `--sch
 
 | Command | Arguments | Flags | Library function |
 |---|---|---|---|
-| `check` | `[PATH]...`, the focus | `--config`, `--format` | `check(root, config, focus)` |
+| `check` | `[PATH]...`, the focus | `--config`, `--format`, `-o`/`--output-file` | `check(root, config, focus)` |
 | `baseline` | `[PATH]`, only locates the project. More than one exits 2. | `--config`, `--add` | `update_baseline(root, config, update)`, where `--add` gives `BaselineUpdate::Add` |
 | `init` | `[PATH]`, only locates the project | none | `init_config` |
 | `rule` | `[ID]` | none | `rule_docs` |
@@ -942,7 +944,7 @@ A closed `Format` enum (`Concise`, `Regular`, `Full`, `Json`, `Github`), one `ma
 
 ### 12.7 File I/O
 
-Only three modules touch the filesystem: `discover` (the walk and reading each file once), `config` (reading `gdarch.toml`, writing `init`'s file) and `baseline` (reading and writing the baseline). `clippy.toml` bans `std::fs` through `disallowed-methods`, and each of those three modules opens with a module-level `#![expect(clippy::disallowed_methods, reason = "...")]`. `main.rs` touches no files. Test files that read fixtures or committed docs carry the same `#![expect]` with a reason.
+Only three modules touch the filesystem: `discover` (the walk and reading each file once), `config` (reading `gdarch.toml`, writing `init`'s file) and `baseline` (reading and writing the baseline). `clippy.toml` bans `std::fs` through `disallowed-methods`, and each of those three modules opens with a module-level `#![expect(clippy::disallowed_methods, reason = "...")]`. One function outside them writes a file: `Outcome::write_to` in `lib.rs`, which writes `check -o`'s report, with its own `#[expect]`. `main.rs` touches no files. Test files that read fixtures or committed docs carry the same `#![expect]` with a reason.
 
 ## 13. Toolchain, lints and dev tools
 
@@ -1049,13 +1051,13 @@ allow-expect-in-tests = true
 allow-panic-in-tests = true
 allow-print-in-tests = true
 disallowed-methods = [
-  { path = "std::fs::read", reason = "only discover, config and baseline do I/O" },
-  { path = "std::fs::read_to_string", reason = "only discover, config and baseline do I/O" },
-  { path = "std::fs::read_dir", reason = "only discover, config and baseline do I/O" },
-  { path = "std::fs::write", reason = "only discover, config and baseline do I/O" },
-  { path = "std::fs::metadata", reason = "only discover, config and baseline do I/O" },
-  { path = "std::fs::File::open", reason = "only discover, config and baseline do I/O" },
-  { path = "std::fs::File::create", reason = "only discover, config and baseline do I/O" },
+  { path = "std::fs::read", reason = "only discover, config, baseline and check -o do I/O" },
+  { path = "std::fs::read_to_string", reason = "only discover, config, baseline and check -o do I/O" },
+  { path = "std::fs::read_dir", reason = "only discover, config, baseline and check -o do I/O" },
+  { path = "std::fs::write", reason = "only discover, config, baseline and check -o do I/O" },
+  { path = "std::fs::metadata", reason = "only discover, config, baseline and check -o do I/O" },
+  { path = "std::fs::File::open", reason = "only discover, config, baseline and check -o do I/O" },
+  { path = "std::fs::File::create", reason = "only discover, config, baseline and check -o do I/O" },
 ]
 ```
 

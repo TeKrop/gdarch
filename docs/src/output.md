@@ -6,6 +6,8 @@ icon: lucide/file-output
 
 `gdarch check --format <format>` picks how violations print. The default is `regular`. The report goes to stdout. Parse warnings, config warnings and config errors go to stderr, so a pipe or a redirect gets only the report.
 
+`-o <file>` writes the report to a file instead, without color, and the terminal gets only the summary. In CI, `gdarch check --format json -o report.json` keeps the document for a later step and a readable summary in the log.
+
 | Format | Use it for |
 |---|---|
 | [`concise`](#concise) | One line per violation, for `grep` and `wc -l` |

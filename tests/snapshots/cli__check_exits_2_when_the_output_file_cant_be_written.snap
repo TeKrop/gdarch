@@ -1,0 +1,17 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/minimal
+    - "-o"
+    - tests/fixtures/missing/report.json
+---
+success: false
+exit_code: 2
+----- stdout -----
+
+----- stderr -----
+warning: [REPO]/tests/fixtures/minimal holds no .gd, .tscn or .tres file
+error: tests/fixtures/missing/report.json: [OS ERROR]

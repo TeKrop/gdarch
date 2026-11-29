@@ -40,6 +40,7 @@ enum Command {
             ("gdarch check", "Check the project in the current folder"),
             ("gdarch check scenes/player.gd", "Report only what touches one file"),
             ("gdarch check --format github", "Write GitHub Actions annotations"),
+            ("gdarch check -o report.txt", "Write the report to a file"),
         ],
     ))]
     Check {
@@ -51,6 +52,9 @@ enum Command {
         /// How to write the violations.
         #[arg(long, value_enum, default_value_t = Format::Regular)]
         format: Format,
+        /// Write the violations to this file, and only the summary to stdout.
+        #[arg(short, long, value_name = "FILE")]
+        output_file: Option<PathBuf>,
     },
     /// Record the project's violations in `gdarch-baseline.json`.
     #[command(after_long_help = long_help(
@@ -150,14 +154,25 @@ fn long_help(description: &str, examples: &[(&str, &str)]) -> String {
     help
 }
 
-/// Prints the warnings, the parse warnings and the outcome, and fails if any
-/// violation is an error.
-fn report(outcome: &gdarch::Outcome, format: gdarch::Format) -> ExitCode {
+/// Prints the warnings and the parse warnings, then the outcome, or with
+/// `output_file` writes the outcome there and prints its summary. Fails if
+/// any violation is an error, and exits 2 if the file can't be written.
+fn report(
+    outcome: &gdarch::Outcome,
+    format: gdarch::Format,
+    output_file: Option<&Path>,
+) -> ExitCode {
     for warning in outcome.warnings.iter().chain(&outcome.parse_warnings) {
         let _ = writeln!(anstream::stderr(), "{}", gdarch::warning_line(warning));
     }
     // A closed stdout leaves nothing to write to. anstream drops color off a terminal.
-    let _ = write!(anstream::stdout(), "{}", outcome.display(format));
+    let _ = match output_file {
+        Some(path) => match outcome.write_to(path, format) {
+            Ok(()) => write!(anstream::stdout(), "{}", outcome.display_summary()),
+            Err(error) => return fail(&error),
+        },
+        None => write!(anstream::stdout(), "{}", outcome.display(format)),
+    };
     if outcome.failed() {
         ExitCode::FAILURE
     } else {
@@ -177,7 +192,13 @@ fn main() -> ExitCode {
             paths,
             config,
             format,
-        } => check(&paths, config.as_deref(), format.into()),
+            output_file,
+        } => check(
+            &paths,
+            config.as_deref(),
+            format.into(),
+            output_file.as_deref(),
+        ),
         Command::Baseline { path, config, add } => {
             let update = if add {
                 gdarch::BaselineUpdate::Add
@@ -186,18 +207,7 @@ fn main() -> ExitCode {
             };
             baseline(&path, config.as_deref(), update)
         }
-        Command::Init { path } => match gdarch::init_config(&path) {
-            Ok(()) => {
-                let message = "gdarch.toml. Run `gdarch baseline` to record the violations the project has today.";
-                let _ = writeln!(
-                    anstream::stdout(),
-                    "{}",
-                    gdarch::status_line("Wrote", message)
-                );
-                ExitCode::SUCCESS
-            }
-            Err(error) => fail(&error),
-        },
+        Command::Init { path } => init(&path),
         Command::Rule { id } => match gdarch::rule_docs(id.as_deref()) {
             Ok(docs) => {
                 let _ = write!(anstream::stdout(), "{docs}");
@@ -210,10 +220,32 @@ fn main() -> ExitCode {
 
 /// Runs `gdarch check` on `paths`, the first locating the project, or on the
 /// current folder.
-fn check(paths: &[PathBuf], config: Option<&Path>, format: gdarch::Format) -> ExitCode {
+fn check(
+    paths: &[PathBuf],
+    config: Option<&Path>,
+    format: gdarch::Format,
+    output_file: Option<&Path>,
+) -> ExitCode {
     let root = paths.first().map_or(Path::new("."), PathBuf::as_path);
     match gdarch::check(root, config, paths) {
-        Ok(outcome) => report(&outcome, format),
+        Ok(outcome) => report(&outcome, format, output_file),
+        Err(error) => fail(&error),
+    }
+}
+
+/// Runs `gdarch init` on the project that holds `path`, and prints a hint
+/// to run `gdarch baseline` next.
+fn init(path: &Path) -> ExitCode {
+    match gdarch::init_config(path) {
+        Ok(()) => {
+            let message = "gdarch.toml. Run `gdarch baseline` to record the violations the project has today.";
+            let _ = writeln!(
+                anstream::stdout(),
+                "{}",
+                gdarch::status_line("Wrote", message)
+            );
+            ExitCode::SUCCESS
+        }
         Err(error) => fail(&error),
     }
 }

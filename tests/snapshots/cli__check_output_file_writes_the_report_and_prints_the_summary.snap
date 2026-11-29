@@ -1,0 +1,20 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/dependency-cycle
+    - "--format"
+    - json
+    - "-o"
+    - target/tmp/report.json
+---
+success: false
+exit_code: 1
+----- stdout -----
+Checked 21 files (18 gd, 3 tscn) in [TIME]
+Found 6 errors
+Read the rule with gdarch rule dependency-cycle
+
+----- stderr -----

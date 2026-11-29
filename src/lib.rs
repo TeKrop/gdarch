@@ -70,6 +70,38 @@ impl Outcome {
             format,
         }
     }
+
+    /// The two summary lines, then the line naming the reported rules and
+    /// the line on stale entries when they apply: what `check -o` prints on
+    /// the terminal. Like [`Outcome::display`], it may hold ANSI styles.
+    pub fn display_summary(&self) -> impl fmt::Display + '_ {
+        SummaryLines(self)
+    }
+
+    /// Writes the outcome in `format` to `path`, without ANSI styles, since
+    /// a file isn't a terminal. It replaces a file already there.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Io`] when `path` can't be written.
+    #[expect(clippy::disallowed_methods, reason = "check -o writes its report file")]
+    pub fn write_to(&self, path: &Path, format: Format) -> Result<(), Error> {
+        let text = self.display(format).to_string();
+        let text = anstream::adapter::strip_str(&text).to_string();
+        std::fs::write(path, text).map_err(|source| Error::Io {
+            path: path.to_owned(),
+            source,
+        })
+    }
+}
+
+/// An outcome's summary lines.
+struct SummaryLines<'a>(&'a Outcome);
+
+impl fmt::Display for SummaryLines<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        output::write_summary(self.0, f)
+    }
 }
 
 impl fmt::Display for Outcome {
