@@ -143,6 +143,8 @@ impl<'s> Cursor<'s> {
     fn position(&self) -> Position {
         // shortcut: counts the line's characters each time, fine for the
         // short lines Godot writes; keep a running count if a profile shows it.
+        // Callers stand on `[`, a key's first byte or just past a value's
+        // ASCII end, so `pos` is a char boundary and the slice can't panic.
         let column = self.text[self.line_start..self.pos].chars().count() + 1;
         Position {
             line: self.line,
