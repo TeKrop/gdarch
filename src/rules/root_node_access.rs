@@ -25,17 +25,19 @@ const DIAGRAM: &str = r#"flowchart TB
 "#;
 
 declare_rule! {
-    /// Flags `get_tree().root` and `get_tree().get_root()`, and a node path
-    /// that starts at `/root`. A lookup called on the root, as in
-    /// `get_tree().root.get_node("Main")`, is one violation. A path to an
-    /// autoload, `/root/<Name>` or `get_tree().root.get_node("<Name>")` with
-    /// nothing after the name, passes, because Godot adds each autoload as a
-    /// child of the root.
+    /// Flags a node lookup that starts at the root of the scene tree:
+    /// `get_node()`, `get_node_or_null()` or `has_node()` called on
+    /// `get_tree().root` or `get_tree().get_root()`, and a node path that
+    /// starts at `/root`. Using the root `Window` without looking a node up,
+    /// as in `get_tree().root.add_child(popup)`, names no node and passes. A
+    /// path to an autoload, `/root/<Name>` or `get_tree().root.get_node("<Name>")`
+    /// with nothing after the name, passes too, because Godot adds each
+    /// autoload as a child of the root.
     ///
     /// ```gdscript
     /// get_tree().root.get_node("Main/Hud")  # flagged
-    /// get_tree().get_root()                 # flagged
     /// get_node("/root/Main/Hud")            # flagged
+    /// get_tree().root.add_child(popup)      # passes, names no node
     /// get_node("/root/Events")              # passes, an autoload
     /// get_tree().root.get_node("Events")    # passes, an autoload
     /// ```
@@ -127,12 +129,8 @@ fn check_script(project: &Project, file: &str, accesses: &[NodeAccess], out: &mu
         .iter()
         .filter(|a| a.kind == NodeAccessKind::TreeRoot);
     let tree_roots: BTreeSet<At<'_>> = tree_roots.map(|a| (a.span.line, a.text.as_str())).collect();
-    let receivers = accesses
-        .iter()
-        .filter_map(|a| Some((a.span.line, a.receiver.as_deref()?)));
-    let receivers: BTreeSet<At<'_>> = receivers.collect();
     for access in accesses {
-        let message = message(project, access, &tree_roots, &receivers);
+        let message = message(project, access, &tree_roots);
         out.extend(
             message.map(|m| node_violation(RootNodeAccess::META.id, file, access, m, &access.text)),
         );
@@ -140,27 +138,21 @@ fn check_script(project: &Project, file: &str, accesses: &[NodeAccess], out: &mu
 }
 
 /// An expression of a script by its line and its text as written, which
-/// tells which lookup another one is called on.
+/// tells which lookup is called on the root.
 type At<'p> = (usize, &'p str);
 
-/// Why `access` reaches the root of the scene tree, or `None` when it
-/// doesn't or when it names an autoload of `project`. `tree_roots` holds the
-/// script's `get_tree().root` expressions and `receivers` what its lookups
-/// are called on.
+/// Why `access` looks a node up from the root of the scene tree, or `None`
+/// when it doesn't or when it names an autoload of `project`. `tree_roots`
+/// holds the script's `get_tree().root` expressions. The root alone, as in
+/// `get_tree().root.add_child(popup)`, names no node and passes.
 fn message(
     project: &Project,
     access: &NodeAccess,
     tree_roots: &BTreeSet<At<'_>>,
-    receivers: &BTreeSet<At<'_>>,
 ) -> Option<String> {
-    if access.kind == NodeAccessKind::TreeRoot {
-        // A lookup called on the root reports it once, keyed by the whole call.
-        let looked_up = receivers.contains(&(access.span.line, access.text.as_str()));
-        return (!looked_up)
-            .then(|| format!("`{}` reaches the root of the scene tree", access.text));
-    }
     let receiver = access.receiver.as_deref();
-    let on_root = receiver.is_some_and(|r| tree_roots.contains(&(access.span.line, r)));
+    let on_root = access.kind.takes_path()
+        && receiver.is_some_and(|r| tree_roots.contains(&(access.span.line, r)));
     let path = access.path.as_deref();
     // A path that isn't a literal names no autoload, so the empty name flags it.
     let child = if on_root && !path.is_some_and(|path| path.starts_with('/')) {
@@ -225,14 +217,33 @@ mod tests {
         out.into_iter().map(|v| v.key[0].1.clone()).collect()
     }
 
+    fn keys_of(source: &str) -> Vec<String> {
+        let facts = crate::script::extract("a.gd", source.as_bytes());
+        keys(&project(facts.node_accesses))
+    }
+
     #[test]
     fn a_lookup_on_the_tree_root_is_one_violation_and_may_name_an_autoload() {
-        let source = "func f():\n\tget_tree().root.get_node(\"Main\")\n\tget_tree().root.get_node(\"Events\")\n\tget_tree().root.add_child(self)\n";
-        let facts = crate::script::extract("a.gd", source.as_bytes());
+        let source = "func f():\n\tget_tree().root.get_node(\"Main\")\n\tget_tree().root.get_node(\"Events\")\n";
+        assert_eq!(keys_of(source), [r#"get_tree().root.get_node("Main")"#]);
+    }
+
+    #[test]
+    fn get_node_or_null_and_has_node_on_the_root_are_lookups_too() {
+        let source = "func f():\n\tget_tree().get_root().get_node_or_null(\"Main/Hud\")\n\tget_tree().root.has_node(\"Main\")\n";
         assert_eq!(
-            keys(&project(facts.node_accesses)),
-            [r#"get_tree().root.get_node("Main")"#, "get_tree().root"]
+            keys_of(source),
+            [
+                r#"get_tree().get_root().get_node_or_null("Main/Hud")"#,
+                r#"get_tree().root.has_node("Main")"#,
+            ]
         );
+    }
+
+    #[test]
+    fn using_the_root_window_without_looking_a_node_up_passes() {
+        let source = "func f(popup):\n\tget_tree().root.add_child(popup)\n\tget_tree().get_root().add_child(popup)\n\tget_tree().root.content_scale_factor = 2.0\n\tget_tree().root.get_child(-1)\n\tget_tree().root.find_child(\"Hud\")\n";
+        assert_eq!(keys_of(source), Vec::<String>::new());
     }
 
     #[test]
