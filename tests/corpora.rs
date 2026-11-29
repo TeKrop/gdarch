@@ -15,8 +15,16 @@ fn check(dir: &Path) -> String {
         .args(["check", "--format", "concise"])
         .current_dir(dir)
         .output()
-        .unwrap();
-    String::from_utf8(out.stdout).unwrap()
+        .unwrap_or_else(|e| panic!("gdarch failed to run in {}: {e}", dir.display()));
+    // 0 is clean and 1 holds violations, which the corpora have; anything else is a failure.
+    assert!(
+        matches!(out.status.code(), Some(0 | 1)),
+        "gdarch exited with {:?} in {}: {}",
+        out.status.code(),
+        dir.display(),
+        String::from_utf8_lossy(&out.stderr),
+    );
+    String::from_utf8(out.stdout).expect("gdarch printed non-UTF-8")
 }
 
 /// The `concise` output of `gdarch check` on a public corpus cloned by `just corpora`.
@@ -35,8 +43,9 @@ fn tangles(output: &str, rule: &str, unit: &str) -> Vec<usize> {
     let mut sizes: Vec<usize> = output
         .lines()
         .filter_map(|line| line.split_once(&head)?.1.split_once(&tail))
-        .map(|(count, _)| count.parse().unwrap())
+        .map(|(count, _)| count.parse().expect("tangle size is a number"))
         .collect();
+    assert!(!sizes.is_empty(), "no {rule} lines in output");
     sizes.sort_unstable();
     sizes
 }
@@ -78,12 +87,11 @@ fn teklondike() {
         ("foreign-node-access", "app/menu/leaderboard_page.gd:202:"),
         ("foreign-node-access", "app/card/card_flight.gd:141:"),
     ] {
-        let flagged = out
-            .lines()
-            .any(|l| l.contains(site) && l.contains(&format!("[{rule}]")));
+        let tag = format!("[{rule}]");
+        let flagged = out.lines().any(|l| l.contains(site) && l.contains(&tag));
         assert!(flagged, "{rule} should flag {site}");
     }
-    for site in ["pile.gd:129:", "card_dealer.gd:139:"] {
+    for site in ["app/pile/pile.gd:129:", "app/game/card_dealer.gd:139:"] {
         assert!(!out.contains(site), "{site} should pass");
     }
 }
