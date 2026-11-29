@@ -252,7 +252,7 @@ The loop stops counting at the first superclass that matches the built-in framew
 
 **Secondary: Aivosto Project Analyzer** (https://www.aivosto.com/project/help/pm-oo-ck.html):
 
-> "A recommended DIT is 5 or less. The Visual Studio .NET documentation recommends that DIT <= 5 because excessively deep class hierachies are complex to develop. Some sources allow up to 8."
+> "A recommended DIT is 5 or less. The Visual Studio .NET documentation recommends that DIT <= 5 because excessively deep class hierarchies are complex to develop. Some sources allow up to 8."
 
 ### What this means for the rule
 

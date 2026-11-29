@@ -6,3 +6,6 @@ extend-exclude = ["docs/src/mermaid.min.js", "docs/src/termynal.js", "docs/src/t
 [default.extend-words]
 # abmarnie's spelling, quoted as written by scene-inheritance-depth.
 inherting = "inherting"
+
+# Graph layout name (fcose, cose-bilkent).
+cose = "cose"

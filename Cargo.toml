@@ -16,6 +16,7 @@ exclude = [
     "docs/src/termynal.css",
     "docs/src/gd-termynal.js",
     "docs/src/assets/",
+    "docs/research/",
 ]
 keywords = ["godot", "gdscript", "linter", "architecture"]
 categories = ["command-line-utilities", "development-tools"]
