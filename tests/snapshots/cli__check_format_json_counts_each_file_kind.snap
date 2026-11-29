@@ -16,7 +16,7 @@ exit_code: 1
   "version": "[VERSION]",
   "schema_version": 1,
   "summary": {
-    "errors": 5,
+    "errors": 4,
     "warnings": 0,
     "baselined": 0,
     "files": 5,
@@ -83,24 +83,6 @@ exit_code: 1
         {
           "path": "level.tscn",
           "key": "res://weapons/gun.tscn"
-        }
-      ],
-      "baselined": false,
-      "related": []
-    },
-    {
-      "rule": "missing-resource-path",
-      "level": "error",
-      "path": "level.tscn",
-      "line": 5,
-      "column": 1,
-      "message": "`uid://icon` names no file or folder",
-      "docs_url": "https://tekrop.github.io/gdarch/rules/missing-resource-path.html",
-      "help": "Point the reference at the file's new path or at its `uid://`",
-      "keys": [
-        {
-          "path": "level.tscn",
-          "key": "uid://icon"
         }
       ],
       "baselined": false,

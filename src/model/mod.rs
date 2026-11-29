@@ -17,7 +17,7 @@ pub(crate) use baseline::{Amount, BaselineEntry, StaleEntry, allows_found};
 pub use error::{Error, PathProblem, Position, Warning};
 pub(crate) use facts::{
     Autoload, Connection, Declaration, DeclarationKind, Editable, ExtResource, FileKind, Mechanism,
-    NodeAccess, NodeAccessKind, NodePathValue, PROJECT_GODOT, ParseError, PrivateAccess,
+    NodeAccess, NodeAccessKind, NodePathValue, OnDisk, PROJECT_GODOT, ParseError, PrivateAccess,
     ProjectSettings, Reference, ResourcePath, ResultUse, SceneFacts, SceneNode, ScriptFacts,
     ScriptValue, SourceFile, Span, SubResource, Target, UidFile, class_path, is_resource_path,
     without_bom,

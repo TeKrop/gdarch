@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://binary"]
+
+[ext_resource type="Theme" uid="uid://theme" path="res://art/theme.res" id="1"]
+[ext_resource type="Resource" uid="uid://blob" path="res://ignored/blob.res" id="2"]
+
+[node name="Binary" type="Control"]
+theme = ExtResource("1")

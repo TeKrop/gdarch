@@ -191,7 +191,7 @@ mod tests {
         let files = ["addons/mobs/mob.gd", "boss.gd", "enemy.gd"]
             .map(String::from)
             .to_vec();
-        let existing = files.iter().cloned().collect();
+        let existing = crate::model::OnDisk::with_existing(files.iter().cloned());
         let settings = crate::model::ProjectSettings::default();
         let none = std::collections::BTreeSet::new();
         let project = crate::graph::build(files, &existing, &facts, &[], &[], &settings, &none);
@@ -218,7 +218,7 @@ mod tests {
             crate::script::extract("b.gd", b"class_name B\nextends A\n"),
         ];
         let files = vec!["a.gd".to_string(), "b.gd".to_string()];
-        let existing = files.iter().cloned().collect();
+        let existing = crate::model::OnDisk::with_existing(files.iter().cloned());
         let settings = crate::model::ProjectSettings::default();
         let none = std::collections::BTreeSet::new();
         let project = crate::graph::build(files, &existing, &facts, &[], &[], &settings, &none);

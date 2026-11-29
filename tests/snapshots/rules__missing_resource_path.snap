@@ -10,6 +10,6 @@ tests/fixtures/missing-resource-path/player.gd:8:20: error[missing-resource-path
 tests/fixtures/missing-resource-path/project.godot:8:1: error[missing-resource-path] `uid://gone_main` names no file or folder
 tests/fixtures/missing-resource-path/project.godot:13:1: error[missing-resource-path] `res://sound.gd` names no file or folder
 
-Checked 3 files (2 gd, 1 tscn) in [TIME], 1 reference not resolved, listed in --format json
+Checked 4 files (2 gd, 2 tscn) in [TIME], 1 reference not resolved, listed in --format json
 Found 7 errors
 Read the rule with gdarch rule missing-resource-path

@@ -11,7 +11,7 @@ use std::path::{Component, Path, PathBuf};
 use ignore::Match;
 use ignore::gitignore::Gitignore;
 
-use crate::model::{Error, FileKind, PathProblem, ProjectSettings, SourceFile};
+use crate::model::{Error, FileKind, OnDisk, PathProblem, ProjectSettings, SourceFile};
 
 /// The folder holding `project.godot`, searched upward from `root` and each
 /// focus path. Every path must exist and belong to the same project.
@@ -110,9 +110,8 @@ pub(crate) struct Discovered {
     pub(crate) files: Vec<SourceFile>,
     /// The `exclude` patterns that matched a file.
     pub(crate) used_excludes: BTreeSet<String>,
-    /// The path of every file and folder the walk reached, of any kind,
-    /// excluded or not.
-    pub(crate) existing: BTreeSet<String>,
+    /// Every file and folder the walk reached, and the hidden ones apart.
+    pub(crate) on_disk: OnDisk,
 }
 
 /// Every `.gd`, `.tscn` and `.tres` file below `root` that `exclude` keeps,
@@ -134,10 +133,16 @@ pub(crate) fn discover(
     let mut files = Vec::new();
     let mut used_excludes = BTreeSet::new();
     let mut existing = BTreeSet::new();
+    let mut hidden = BTreeSet::new();
+    let mut hidden_root: Option<PathBuf> = None;
     for entry in walk {
         let entry = entry.map_err(|error| walk_error(root, error))?;
         let path = entry.path();
         let relative_path = relative(root, path);
+        if enters_hidden(&mut hidden_root, &entry) {
+            hidden.insert(relative_path);
+            continue;
+        }
         // A path to a folder counts as existing too (SPEC.md §5.3).
         existing.insert(relative_path.clone());
         if !entry.file_type().is_some_and(|kind| kind.is_file()) {
@@ -151,28 +156,32 @@ pub(crate) fn discover(
         if !kind.gives_uid() && is_excluded(exclude, path, &mut used_excludes) {
             continue;
         }
-        let bytes = std::fs::read(path).map_err(|source| Error::Io {
-            path: path.to_path_buf(),
-            source,
-        })?;
-        files.push(SourceFile {
-            path: relative_path,
-            kind,
-            bytes,
-        });
+        files.push(read_source(path, relative_path, kind)?);
     }
     // The walk sorts per folder, so `a/b.gd` and `a.gd` need a total sort.
     files.sort_by(|a, b| a.path.cmp(&b.path));
     Ok(Discovered {
         files,
         used_excludes,
-        existing,
+        on_disk: OnDisk { existing, hidden },
     })
 }
 
-/// Whether the walk keeps `entry`. Skips dot-named entries below the root,
-/// the `skipped` folders, and folders holding a `.gdignore` or a nested
-/// `project.godot`.
+/// The file at `path`, read whole, as the project file `relative_path`.
+fn read_source(path: &Path, relative_path: String, kind: FileKind) -> Result<SourceFile, Error> {
+    let bytes = std::fs::read(path).map_err(|source| Error::Io {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    Ok(SourceFile {
+        path: relative_path,
+        kind,
+        bytes,
+    })
+}
+
+/// Whether the walk keeps `entry`. Skips dot-named entries below the root
+/// and the `skipped` folders.
 fn is_walked(entry: &ignore::DirEntry, skipped: &[PathBuf]) -> bool {
     if entry.depth() == 0 {
         return true;
@@ -181,14 +190,31 @@ fn is_walked(entry: &ignore::DirEntry, skipped: &[PathBuf]) -> bool {
         return false;
     }
     // By name, not ignore's hidden filter, which also skips Windows hidden-attribute files.
-    if entry.file_name().as_encoded_bytes().starts_with(b".") {
-        return false;
-    }
-    if !entry.file_type().is_some_and(|kind| kind.is_dir()) {
+    !entry.file_name().as_encoded_bytes().starts_with(b".")
+}
+
+/// Whether `entry` is a hidden folder or below one, recording a hidden folder
+/// as `hidden_root`. The walk is sorted, so a folder comes before what it
+/// holds, and nothing after a hidden root is outside it until the walk leaves.
+fn enters_hidden(hidden_root: &mut Option<PathBuf>, entry: &ignore::DirEntry) -> bool {
+    let path = entry.path();
+    if hidden_root
+        .as_ref()
+        .is_some_and(|root| path.starts_with(root))
+    {
         return true;
     }
+    let is_dir = entry.file_type().is_some_and(|kind| kind.is_dir());
+    let hides = entry.depth() > 0 && is_dir && is_hidden_folder(path);
+    *hidden_root = hides.then(|| path.to_path_buf());
+    hides
+}
+
+/// Whether the folder `path` holds a `.gdignore` or a nested `project.godot`,
+/// so Godot's editor scan skips everything below it.
+fn is_hidden_folder(path: &Path) -> bool {
     // The .gdignore file is never read: Godot ignores its contents.
-    !(entry.path().join(".gdignore").exists() || entry.path().join("project.godot").exists())
+    path.join(".gdignore").exists() || path.join("project.godot").exists()
 }
 
 /// The folders below `root` that `settings` make the walk skip: the script
@@ -321,6 +347,42 @@ mod tests {
             error.to_string(),
             format!("{}: Permission denied (os error 13)", locked.display())
         );
+    }
+
+    #[test]
+    fn discover_hides_a_nested_gdignore_folder_and_a_nested_project() {
+        let root = std::env::temp_dir().join(format!("gdarch-hidden-{}", std::process::id()));
+        for folder in ["a/ignored/deep", "b/nested", "c"] {
+            std::fs::create_dir_all(root.join(folder)).unwrap();
+        }
+        for file in [
+            "project.godot",
+            "a/ignored/.gdignore",
+            "a/ignored/deep/x.res",
+            "a/keep.res",
+            "b/nested/project.godot",
+            "b/nested/y.res",
+            "c/z.res",
+        ] {
+            std::fs::write(root.join(file), "").unwrap();
+        }
+        let result = discover(&root, &Gitignore::empty(), &ProjectSettings::default());
+        std::fs::remove_dir_all(&root).unwrap();
+        let on_disk = result.unwrap().on_disk;
+        let hidden: Vec<_> = on_disk.hidden.iter().map(String::as_str).collect();
+        assert_eq!(
+            hidden,
+            [
+                "a/ignored",
+                "a/ignored/deep",
+                "a/ignored/deep/x.res",
+                "b/nested",
+                "b/nested/project.godot",
+                "b/nested/y.res"
+            ]
+        );
+        assert!(on_disk.existing.contains("a/keep.res"));
+        assert!(on_disk.existing.contains("c/z.res"));
     }
 
     /// A temp project named `name` holding `scripts/a.gd` and a template at

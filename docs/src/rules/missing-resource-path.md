@@ -17,7 +17,26 @@ Any file on disk counts, such as a `.png`, and so does a folder. A
 the `[remap]` section of an `.import` file gives it. An
 `ext_resource` with a known `uid` passes even when its `path` is
 stale, because Godot loads it by uid. One with an unknown `uid` fails
-even when its `path` is valid, because Godot then warns on every load.
+even when its `path` is valid, because Godot then warns on every load,
+unless the path is a binary resource, as listed below.
+
+These pass without a report:
+
+- a path below a `.gdignore` folder or in a nested project, since the
+  file is on disk even though Godot's editor scan skips it;
+- a `res://..` path that climbs out of the project, which only a tool
+  script reads;
+- a string with a `%`, a format template such as
+  `res://icons/%s.png`, and a bare `uid://`, a prefix to test for;
+- an `ext_resource` with an unknown `uid` whose `path` is a file that
+  is no project file and has no `.uid` or `.import` file beside it,
+  such as a binary `.res`, `.mesh` or `.theme`, which keeps its uid in
+  a header gdarch doesn't read.
+
+A save or generation target that doesn't exist yet, such as
+`ResourceSaver.save(theme, "res://temp.tres")`, and a path to build
+output that is gitignored, such as `res://doc/_build/html`, are still
+flagged. Baseline them.
 
 ```gdscript
 preload("res://events.gd")           # passes, the file exists

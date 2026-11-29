@@ -31,7 +31,7 @@ pub(super) fn missing_paths(
         .chain(scene_paths)
         .chain(main_scene)
         .chain(autoloads)
-        .filter(|missing| !resolver.exists("", &missing.path))
+        .filter(|missing| resolver.names_nothing("", &missing.path))
         .collect();
     let entries = scenes
         .iter()
@@ -55,15 +55,24 @@ fn written<'p>(from: &'p str, paths: &'p [ResourcePath]) -> impl Iterator<Item =
 /// nothing, named by its `uid` when it has one. Godot loads by a known uid
 /// whatever the path says, and warns on an unknown uid before it falls back
 /// to the path (`scene/resources/resource_format_text.cpp`, 4.7-stable,
-/// lines 491-504).
+/// lines 491-504). It skips the warning in the editor when the file at the
+/// path has that uid, which gdarch can't tell for a binary resource, whose
+/// header holds the uid (`core/io/resource_format_binary.cpp`, 4.7-stable,
+/// lines 978-986). So such a file passes.
 fn missing_entry(from: &str, entry: &ExtResource, resolver: &Resolver<'_>) -> Option<MissingPath> {
-    let (path, found) = match &entry.uid {
-        Some(uid) => (uid, resolver.is_known_uid(uid)),
-        None => (&entry.path, resolver.exists(from, &entry.path)),
+    let (path, missing) = match &entry.uid {
+        Some(uid) => (uid, uid_missing(from, uid, &entry.path, resolver)),
+        None => (&entry.path, resolver.names_nothing(from, &entry.path)),
     };
-    (!found).then(|| MissingPath {
+    missing.then(|| MissingPath {
         from: from.to_string(),
         span: entry.span,
         path: path.clone(),
     })
+}
+
+/// Whether the `ext_resource` `uid` of the scene `from` is missing: no file
+/// has it, and `path` is not a file whose uid gdarch can't read.
+fn uid_missing(from: &str, uid: &str, path: &str, resolver: &Resolver<'_>) -> bool {
+    !resolver.is_known_uid(uid) && !resolver.has_unreadable_uid(from, path)
 }

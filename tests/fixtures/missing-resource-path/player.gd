@@ -16,3 +16,10 @@ func level_path(level: String) -> String:
 
 func save_path(slot: String) -> String:
 	return "res://saves/" + slot
+
+
+const IGNORED_FILE = "res://ignored/data.ptex"
+const IGNORED_FOLDER = "res://ignored"
+const FORMAT = "res://art/%s.png"
+const SCHEME = "uid://"
+const TOOL_ONLY = "res://../modules"

@@ -248,7 +248,7 @@ fn instanced(scene: &SceneFacts, node: &SceneNode, resolver: &Resolver<'_>) -> O
 mod tests {
     use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-    use crate::model::{FileKind, Mechanism, ProjectSettings};
+    use crate::model::{FileKind, Mechanism, OnDisk, ProjectSettings};
 
     const LEVEL: &str = r#"[gd_scene format=3]
 
@@ -286,7 +286,7 @@ script = ExtResource("3")
         ];
         let project = super::super::build(
             files.to_vec(),
-            &BTreeSet::new(),
+            &OnDisk::default(),
             &scripts,
             &scenes,
             &[],
@@ -366,7 +366,7 @@ script = ExtResource("3")
         ];
         let project = super::super::build(
             files.to_vec(),
-            &BTreeSet::new(),
+            &OnDisk::default(),
             &scripts,
             &scenes,
             &[],
@@ -412,7 +412,7 @@ target = NodePath("..")
         ];
         let project = super::super::build(
             files.to_vec(),
-            &BTreeSet::new(),
+            &OnDisk::default(),
             &scripts,
             &scenes,
             &[],
@@ -444,7 +444,7 @@ target = NodePath("..")
         paths.sort();
         super::super::build(
             paths,
-            &BTreeSet::new(),
+            &OnDisk::default(),
             &scripts,
             &scenes,
             &[],
@@ -718,7 +718,8 @@ script = ExtResource("2")
             crate::scene::extract("crowd.tscn", crowd.as_bytes()),
             crate::scene::extract("player.tscn", PLAYER.as_bytes()),
         ];
-        let (existing, extension_classes) = (BTreeSet::new(), BTreeSet::new());
+        let (existing, hidden, extension_classes) =
+            (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
         let resolver = super::Resolver {
             scripts: BTreeMap::new(),
             declared: HashMap::new(),
@@ -728,6 +729,7 @@ script = ExtResource("2")
             asset_uids: BTreeSet::new(),
             files: files.into_iter().collect(),
             existing: &existing,
+            hidden: &hidden,
             extension_classes: &extension_classes,
         };
         let by_path = super::scenes_by_path(&scenes);

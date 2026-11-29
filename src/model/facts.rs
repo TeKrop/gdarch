@@ -1,4 +1,6 @@
 //! The facts discovery and the parsers read from each file, unresolved.
+use std::collections::BTreeSet;
+
 use serde::Serialize;
 
 use super::{LineViews, MemberType, Relay, SignalByName, SignalUse};
@@ -97,9 +99,14 @@ pub(crate) fn without_bom(bytes: &[u8]) -> &[u8] {
     bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes)
 }
 
-/// Whether `text` is a whole `res://` or `uid://` path.
+/// Whether `text` is a whole `res://` or `uid://` path. A bare `uid://` is
+/// a prefix to test for, and a `%` makes the text a format template, so
+/// neither names a file. A literal `%` in a real path is not checked.
 pub(crate) fn is_resource_path(text: &str) -> bool {
-    text.starts_with("res://") || text.starts_with("uid://")
+    let named = text
+        .strip_prefix("res://")
+        .or_else(|| text.strip_prefix("uid://"));
+    named.is_some_and(|name| !name.is_empty() && !text.contains('%'))
 }
 
 /// Where a token or entry sits in its file: 1-based lines and character
@@ -508,4 +515,27 @@ pub(crate) struct Autoload {
     /// The `*` marker: scripts reach the autoload by its name.
     pub(crate) singleton: bool,
     pub(crate) span: Span,
+}
+
+/// The files and folders on disk, beyond the project files.
+#[derive(Debug, Default)]
+pub(crate) struct OnDisk {
+    /// The path of every file and folder the walk reached, of any kind,
+    /// excluded or not, but not the hidden ones.
+    pub(crate) existing: BTreeSet<String>,
+    /// The path of every file and folder that Godot's editor scan skips: a
+    /// `.gdignore` folder or a nested project, and what is below it. They are
+    /// on disk, but not in `existing`.
+    pub(crate) hidden: BTreeSet<String>,
+}
+
+#[cfg(test)]
+impl OnDisk {
+    /// A disk with no hidden folder and these `existing` paths, for tests.
+    pub(crate) fn with_existing(paths: impl IntoIterator<Item = String>) -> Self {
+        Self {
+            existing: paths.into_iter().collect(),
+            hidden: BTreeSet::new(),
+        }
+    }
 }
