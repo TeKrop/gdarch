@@ -1272,7 +1272,7 @@ github-custom-job-permissions = { "docs" = { contents = "read", pages = "write",
 ```
 
 - `Cargo.toml` has a `[profile.dist]` that inherits `release` with thin LTO, which dist builds with and fails without.
-- `checksum` keeps its `sha256` default. Every target builds on dist's default native runner. arm64 standard runners work in private repos on Free, so releases from the private repo build all six.
+- `checksum` keeps its `sha256` default. Every target builds on dist's default native runner, except `aarch64-apple-darwin`: dist 0.33.1 picks `macos-14`, which GitHub retired on 2026-11-02, so `github-custom-runners` sets `macos-15`. arm64 standard runners work in private repos on Free, so releases from the private repo build all six.
 - To release, run `Release` from the Actions tab with `tag = vX.Y.Z`. `tag = dry-run` builds without releasing. dist checks the tag against `Cargo.toml`, then creates the tag and the GitHub Release with that version's `CHANGELOG.md` section.
 - `github-release = "announce"` creates the Release only after the publish job succeeds.
 - `contents = "read"` is listed for `docs` and `publish-crates` because a job-level `permissions` block drops every scope it doesn't list, and a called workflow can't ask for more than its caller grants.
