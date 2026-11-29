@@ -8,15 +8,36 @@ license = "MIT"
 repository = "https://github.com/TeKrop/gdarch"
 homepage = "https://tekrop.github.io/gdarch/"
 readme = "README.md"
-# The vendored Mermaid and Termynal files only serve the docs site.
+# Only the sources, schemas, README and LICENSE ship. The tests need their fixtures and the
+# docs site, so they stay out too. The `*-fix` fixtures stay: the rules embed them with
+# `include_str!` for `gdarch rule <id>`.
 exclude = [
-    "docs/src/mermaid.min.js",
-    "docs/src/gd-mermaid.js",
-    "docs/src/termynal.js",
-    "docs/src/termynal.css",
-    "docs/src/gd-termynal.js",
-    "docs/src/assets/",
-    "docs/research/",
+    "/.github/",
+    "/.codegraph/",
+    ".gitattributes",
+    ".python-version",
+    "CLAUDE.md",
+    "_typos.toml",
+    "justfile",
+    "lychee.toml",
+    "pyproject.toml",
+    "strata.toml",
+    "uv.lock",
+    "/docs/",
+    "/.cargo/",
+    "/clippy.toml",
+    "/deny.toml",
+    "/rust-toolchain.toml",
+    "/CONTRIBUTING.md",
+    "/GLOSSARY.md",
+    "/RELEASING.md",
+    "/SECURITY.md",
+    "/SPEC.md",
+    "/tests/*.rs",
+    "/tests/common/",
+    "/tests/snapshots/",
+    "/tests/fixtures/*",
+    "!/tests/fixtures/*-fix/",
 ]
 keywords = ["godot", "gdscript", "linter", "architecture"]
 categories = ["command-line-utilities", "development-tools"]
