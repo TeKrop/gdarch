@@ -221,15 +221,19 @@ fn check(paths: &[PathBuf], config: Option<&Path>, format: gdarch::Format) -> Ex
 /// Runs `gdarch baseline` on the project that holds `path`.
 fn baseline(path: &Path, config: Option<&Path>, update: gdarch::BaselineUpdate) -> ExitCode {
     match gdarch::update_baseline(path, config, update) {
-        Ok(change) => baseline_written(change),
+        Ok(change) => baseline_written(&change),
         Err(error) => fail(&error),
     }
 }
 
-/// Prints on stderr what `gdarch baseline` changed, with a hint to use
-/// `--add` when it left new violations out, and returns exit code 0.
-fn baseline_written(change: gdarch::BaselineChange) -> ExitCode {
+/// Prints on stderr the run's warnings and what `gdarch baseline` changed,
+/// with a hint to use `--add` when it left new violations out, and returns
+/// exit code 0.
+fn baseline_written(change: &gdarch::BaselineChange) -> ExitCode {
     let mut stderr = anstream::stderr();
+    for warning in &change.warnings {
+        let _ = writeln!(stderr, "{}", gdarch::warning_line(warning));
+    }
     if change.not_added > 0 {
         let summary = format!(
             "{} removed, {} lowered, {} not added. Run `gdarch baseline --add` to add them.",
