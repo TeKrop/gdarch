@@ -26,7 +26,7 @@ flowchart LR
         a compile1@-->|class-ref| b
         b inheritance1@-->|extends| a
     end
-    subgraph second["Reached through a class-ref, in game/"]
+    subgraph second["Tangle, in game/"]
         board["game/board.gd"]:::script
         card["game/card.gd"]:::script
         pile["game/pile.gd"]:::script
@@ -108,12 +108,12 @@ func _on_player_coin_collected() -> void:
 
 ## Why
 
-Godot compiles a cycle that needs a `class-ref` dependency, a type hint or a use of a `class_name`, so it is no defect. It is still coupling: each script knows the other's type, and a change to one means checking the other. What the engine does, in source order (all in `modules/gdscript/`, tag 4.7-stable):
+Godot compiles a cycle that needs a `class-ref` dependency, a type hint or a use of a `class_name`, so it is no defect. It is still coupling: each script knows the other's type, and a change to one means checking the other. What the engine does, in source order (in the GDScript module, tag 4.7-stable):
 
-- `gdscript_analyzer.cpp` 706 and 797: to resolve a type hint, the analyzer raises the other script only to `INHERITANCE_SOLVED`, its name and base class. The stages are in `gdscript_cache.h` 47-53.
-- `gdscript_analyzer.cpp` 359, 664, 985 and 1737: "Cyclic reference" is an error only when a class, type, member or function is still resolving when something needs it.
-- `gdscript_analyzer.cpp` 609-615: an `extends` chain that loops back fails with "Cyclic inheritance."
-- `gdscript_analyzer.cpp` 4755-4756: `preload` uses its own loader to permit cycles, since `ResourceLoader::load()` rejects them.
+- To resolve a type hint, the analyzer takes the other script only as far as its name and base class, the first of the cache's three solved stages.
+- A cyclic reference is an error only when a class, type, member or function is still resolving when something needs it.
+- An `extends` chain that loops back is an error.
+- `preload` uses its own loader to permit cycles, since the regular resource loader rejects them.
 
 A cycle couples its files, so you can't read, test, reuse or move one of them without the others. The Martin and import-linter sources state the rule for packages in other languages. gdarch applies it per file, since a Godot project has no package boundary.
 
@@ -156,8 +156,8 @@ One entry per distinct file pair inside the tangle. A tangle passes only when ev
 
 - Verified: [Godot, Source of the GDScript analyzer, preload](https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_analyzer.cpp#L4755-L4756). A `preload` cycle works only through this special loader.
 
-  > Must load GDScript separately to permit cyclic references as ResourceLoader::load() detects and rejects those.
+  > A comment says the loader for a preload is separate on purpose: the regular resource loader detects and rejects cyclic references.
 
 - Verified: [Godot, Source of the GDScript cache](https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_cache.h#L47-L53). The stages a script goes through. A type hint raises the other script only to `INHERITANCE_SOLVED`.
 
-  > INHERITANCE_SOLVED,
+  > A parsed script goes through three solved stages in turn: inheritance, interface, then fully solved.

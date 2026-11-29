@@ -18,7 +18,7 @@ types a variable as `B` and `B` extends `A`, since that cycle needs the
 
 ```mermaid
 flowchart LR
-    subgraph first["Not reported: it needs a class-ref"]
+    subgraph first["No tangle"]
         a["a.gd"]:::script
         b["b.gd"]:::script
         a compile1@-->|class-ref| b

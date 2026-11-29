@@ -170,7 +170,7 @@ Verified. Cited by [`class-ref-cycle`](rules/class-ref-cycle.md), [`dependency-c
 
 <https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_analyzer.cpp#L4755-L4756>
 
-> Must load GDScript separately to permit cyclic references as ResourceLoader::load() detects and rejects those.
+> A comment says the loader for a preload is separate on purpose: the regular resource loader detects and rejects cyclic references.
 
 Verified. Cited by [`class-ref-cycle`](rules/class-ref-cycle.md).
 
@@ -178,7 +178,7 @@ Verified. Cited by [`class-ref-cycle`](rules/class-ref-cycle.md).
 
 <https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_cache.h#L47-L53>
 
-> INHERITANCE_SOLVED,
+> A parsed script goes through three solved stages in turn: inheritance, interface, then fully solved.
 
 Verified. Cited by [`class-ref-cycle`](rules/class-ref-cycle.md).
 

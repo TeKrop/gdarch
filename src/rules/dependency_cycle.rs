@@ -10,7 +10,7 @@ use crate::model::{Dependency, Level, Project, Related, Violation, is_external, 
 /// `class-ref`. A link's id starts with its mechanism group, which
 /// `docs/src/gdarch.css` colors.
 const DIAGRAM: &str = r#"flowchart LR
-    subgraph first["Not reported: it needs a class-ref"]
+    subgraph first["No tangle"]
         a["a.gd"]:::script
         b["b.gd"]:::script
         a compile1@-->|class-ref| b
