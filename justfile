@@ -147,7 +147,7 @@ corpora:
 
 # Check the corpora's expected results. Add teklondike with GDARCH_TEKLONDIKE=<path to 5fd4750>.
 test-corpora: corpora
-    cargo test --locked --test corpora -- --include-ignored
+    cargo test --locked --test corpora -- --include-ignored {{ if env("GDARCH_TEKLONDIKE", "") == "" { "--skip teklondike" } else { "" } }}
 
 # Time the release binary on both corpora with hyperfine, and write the table to bench.md.
 # It reports times and never fails on one, since a laptop and a CI runner differ.

@@ -19,8 +19,8 @@ fn check(dir: &Path) -> String {
     String::from_utf8(out.stdout).unwrap()
 }
 
-/// The checkout of a public corpus made by `just corpora`.
-fn corpus(name: &str) -> String {
+/// The `concise` output of `gdarch check` on a public corpus cloned by `just corpora`.
+fn check_corpus(name: &str) -> String {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join(".corpora")
         .join(name);
@@ -44,7 +44,7 @@ fn tangles(output: &str, rule: &str, unit: &str) -> Vec<usize> {
 #[test]
 #[ignore = "needs `just corpora`"]
 fn material_maker() {
-    let out = corpus("material-maker");
+    let out = check_corpus("material-maker");
     assert_eq!(tangles(&out, "dependency-cycle", "files"), [3, 3, 3, 4]);
     assert_eq!(tangles(&out, "folder-cycle", "folder groups"), [2, 4, 7]);
 }
@@ -52,7 +52,7 @@ fn material_maker() {
 #[test]
 #[ignore = "needs `just corpora`"]
 fn pixelorama() {
-    let out = corpus("pixelorama");
+    let out = check_corpus("pixelorama");
     assert_eq!(tangles(&out, "dependency-cycle", "files"), [2, 2, 4, 26]);
     assert_eq!(tangles(&out, "folder-cycle", "folder groups"), [3, 7, 12]);
 }
@@ -64,22 +64,24 @@ fn teklondike() {
         env::var("GDARCH_TEKLONDIKE").expect("GDARCH_TEKLONDIKE names a checkout of 5fd4750");
     let out = check(Path::new(&path));
     assert_eq!(tangles(&out, "folder-cycle", "folder groups"), [3, 14]);
-    for site in [
-        "warning[editable-children]",
-        "app/menu/play_page.tscn:",
-        "app/menu/patch_notes_popup.tscn:",
-        "app/pause_popup/pause_popup.tscn:",
-        "app/menu/alert.tscn:",
-        "app/ui/motes.gd:5:",
-        "app/magik/fx/ward_break_fx.gd:50:",
-        "app/menu/alert.gd:45:",
-        "app/menu/alert.gd:142:",
-        "app/menu/leaderboard_page.gd:130:",
-        "app/menu/leaderboard_page.gd:131:",
-        "app/menu/leaderboard_page.gd:202:",
-        "app/card/card_flight.gd:141:",
+    for (rule, site) in [
+        ("editable-children", "app/menu/play_page.tscn:"),
+        ("editable-children", "app/menu/patch_notes_popup.tscn:"),
+        ("editable-children", "app/pause_popup/pause_popup.tscn:"),
+        ("editable-children", "app/menu/alert.tscn:"),
+        ("upward-node-access", "app/ui/motes.gd:5:"),
+        ("upward-node-access", "app/magik/fx/ward_break_fx.gd:50:"),
+        ("foreign-node-access", "app/menu/alert.gd:45:"),
+        ("foreign-node-access", "app/menu/alert.gd:142:"),
+        ("foreign-node-access", "app/menu/leaderboard_page.gd:130:"),
+        ("foreign-node-access", "app/menu/leaderboard_page.gd:131:"),
+        ("foreign-node-access", "app/menu/leaderboard_page.gd:202:"),
+        ("foreign-node-access", "app/card/card_flight.gd:141:"),
     ] {
-        assert!(out.contains(site), "missing {site}");
+        let flagged = out
+            .lines()
+            .any(|l| l.contains(site) && l.contains(&format!("[{rule}]")));
+        assert!(flagged, "{rule} should flag {site}");
     }
     for site in ["pile.gd:129:", "card_dealer.gd:139:"] {
         assert!(!out.contains(site), "{site} should pass");
