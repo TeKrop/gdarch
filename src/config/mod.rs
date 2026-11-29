@@ -162,6 +162,7 @@ impl ConfigFile {
         let (line, column) = self.position(span);
         Warning {
             path: self.path.clone(),
+            is_project_path: false,
             position: Some(Position { line, column }),
             message,
         }

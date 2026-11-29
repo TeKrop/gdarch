@@ -47,6 +47,10 @@ pub struct Warning {
     /// The config file, as given or found, the script of an allow by project
     /// path, or the focus path as given.
     pub path: PathBuf,
+    /// Whether `path` is a project path, such as a script's, rather than a
+    /// path as given or found. Only a project path needs the root from the
+    /// cwd before it to open the file.
+    pub is_project_path: bool,
     /// Where in the file. `None` for a focus path.
     pub position: Option<Position>,
     /// What is wrong, naming the key or value.
@@ -63,19 +67,30 @@ pub struct Position {
     pub column: usize,
 }
 
-impl fmt::Display for Warning {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Warning {
+    /// The warning's text, with `root_from_cwd` before its path when that is
+    /// a project path.
+    #[must_use]
+    pub fn display_from(&self, root_from_cwd: &str) -> String {
         let Self {
             path,
+            is_project_path,
             position,
             message,
         } = self;
-        let path = path.display();
+        let prefix = if *is_project_path { root_from_cwd } else { "" };
+        let path = format!("{prefix}{}", path.display());
         match position {
-            Some(Position { line, column }) => write!(f, "{path}:{line}:{column}: {message}"),
+            Some(Position { line, column }) => format!("{path}:{line}:{column}: {message}"),
             // Reads as one sentence, like `Error::Path`.
-            None => write!(f, "{path} {message}"),
+            None => format!("{path} {message}"),
         }
+    }
+}
+
+impl fmt::Display for Warning {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.display_from(""))
     }
 }
 

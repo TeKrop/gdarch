@@ -304,6 +304,43 @@ fn check_prints_paths_from_a_subfolder_cwd() {
 }
 
 #[test]
+fn check_prints_a_warning_path_from_the_cwd() {
+    let output = gdarch()
+        .args(["check", "tests/fixtures/partial"])
+        .output()
+        .expect("gdarch runs");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("warning: tests/fixtures/partial/broken.gd:"),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn baseline_prints_a_warning_path_from_the_cwd() {
+    let dir = scratch("baseline-warning");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join(&dir);
+    fs::create_dir_all(&root).expect("scratch folder");
+    fs::write(root.join("project.godot"), "").expect("project.godot");
+    fs::write(
+        root.join("bad.gd"),
+        "extends Node\n# gdarch:allow no-such-rule -- typo\n",
+    )
+    .expect("bad.gd");
+    let output = gdarch()
+        .args(["baseline"])
+        .arg(&dir)
+        .output()
+        .expect("gdarch runs");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        // The output joins with `/` on every platform, unlike `dir.display()`.
+        stderr.contains("warning: target/tmp/baseline-warning/bad.gd:"),
+        "{stderr}"
+    );
+}
+
+#[test]
 fn check_warns_on_a_broken_script_and_counts_what_it_could_not_see() {
     // broken.gd fails to parse, missing.gd preloads a missing file, and the
     // a.gd and b.gd cycle still fails the run. engine.gd names only engine classes.

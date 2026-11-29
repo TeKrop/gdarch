@@ -19,5 +19,5 @@ Found 2 errors
 Read a rule with gdarch rule <id>: dependency-cycle, missing-resource-path
 
 ----- stderr -----
-warning: duplicate.gd declares class_name A like a.gd, so gdarch resolves A to a.gd
-warning: broken.gd:3:1: Expected function name after "func".
+warning: tests/fixtures/partial/duplicate.gd declares class_name A like a.gd, so gdarch resolves A to a.gd
+warning: tests/fixtures/partial/broken.gd:3:1: Expected function name after "func".

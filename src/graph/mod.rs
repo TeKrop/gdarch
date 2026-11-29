@@ -203,6 +203,7 @@ fn first_wins<'s>(
         }
         Entry::Occupied(entry) if *entry.get() != path => warnings.push(Warning {
             path: PathBuf::from(path),
+            is_project_path: true,
             position: None,
             message: format!(
                 "{verb} {name} like {first}, so gdarch resolves {name} to {first}",

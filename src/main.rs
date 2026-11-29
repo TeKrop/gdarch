@@ -163,7 +163,8 @@ fn report(
     output_file: Option<&Path>,
 ) -> ExitCode {
     for warning in outcome.warnings.iter().chain(&outcome.parse_warnings) {
-        let _ = writeln!(anstream::stderr(), "{}", gdarch::warning_line(warning));
+        let line = gdarch::warning_line(warning, outcome.root_from_cwd());
+        let _ = writeln!(anstream::stderr(), "{line}");
     }
     // A closed stdout leaves nothing to write to. anstream drops color off a terminal.
     if let Some(path) = output_file {
@@ -265,7 +266,8 @@ fn baseline(path: &Path, config: Option<&Path>, update: gdarch::BaselineUpdate) 
 fn baseline_written(change: &gdarch::BaselineChange) -> ExitCode {
     let mut stderr = anstream::stderr();
     for warning in &change.warnings {
-        let _ = writeln!(stderr, "{}", gdarch::warning_line(warning));
+        let line = gdarch::warning_line(warning, &change.root_from_cwd);
+        let _ = writeln!(stderr, "{line}");
     }
     if change.not_added > 0 {
         let summary = format!(

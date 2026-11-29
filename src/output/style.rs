@@ -52,8 +52,9 @@ pub fn error_line(error: &Error) -> String {
 }
 
 /// `warning: {warning}` for stderr, with `warning:` in bold bright yellow.
-pub fn warning_line(warning: &Warning) -> String {
-    prefixed(Level::Warn, warning)
+/// `root_from_cwd` goes before a project path.
+pub fn warning_line(warning: &Warning, root_from_cwd: &str) -> String {
+    prefixed(Level::Warn, &warning.display_from(root_from_cwd))
 }
 
 /// `verb message` with `verb` in bold green, such as `Wrote gdarch.toml`.

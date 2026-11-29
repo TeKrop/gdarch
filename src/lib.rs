@@ -52,6 +52,11 @@ pub struct Outcome {
 }
 
 impl Outcome {
+    /// The project root as seen from the cwd, for [`warning_line`].
+    pub fn root_from_cwd(&self) -> &str {
+        &self.report.root_from_cwd
+    }
+
     /// Whether the run fails, exit code 1: an `error`-level violation the
     /// baseline doesn't accept, or a stale baseline entry.
     #[must_use]
@@ -322,6 +327,7 @@ fn parse_warning((path, error): (&str, Option<&model::ParseError>)) -> Option<Wa
     let error = error?;
     Some(Warning {
         path: PathBuf::from(path),
+        is_project_path: true,
         position: Some(Position {
             line: error.line,
             column: error.column,
@@ -343,6 +349,7 @@ fn not_project_files(
         .filter(|(_, focus_path)| !holds_a_file(project, focus_path))
         .map(|(path, _)| Warning {
             path: path.clone(),
+            is_project_path: false,
             position: None,
             message: "is not a project file".to_string(),
         })
@@ -354,6 +361,7 @@ fn not_project_files(
 fn no_files(project: &model::Project, root: &Path) -> Option<Warning> {
     project.files.is_empty().then(|| Warning {
         path: discover::shown(root),
+        is_project_path: false,
         position: None,
         message: "holds no .gd, .tscn or .tres file".to_string(),
     })
@@ -463,6 +471,7 @@ pub fn update_baseline(
     let (entries, mut change) = baseline::update(&analyzed.violations, entries, update);
     baseline::write(&path, entries)?;
     change.warnings = analyzed.warnings;
+    change.root_from_cwd = discover::root_from_cwd(&root);
     Ok(change)
 }
 

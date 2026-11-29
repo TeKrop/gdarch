@@ -36,6 +36,8 @@ pub struct BaselineChange {
     /// The warnings of the run, the ones `check` prints too, such as a bad
     /// `gdarch:allow` that hides nothing and so leaves its violation to record.
     pub warnings: Vec<Warning>,
+    /// The project root as seen from the cwd, for [`warning_line`](crate::warning_line).
+    pub root_from_cwd: String,
 }
 
 /// What `update_baseline` does with violations the baseline doesn't hold yet.
