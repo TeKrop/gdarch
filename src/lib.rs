@@ -218,13 +218,13 @@ fn analyze(root: &Path, config: Option<&Path>, focus: &[String]) -> Result<Analy
     let discover::Discovered {
         files,
         used_excludes,
-        existing,
+        on_disk,
     } = discover::discover(root, config.exclude(), &settings)?;
     let Built {
         project,
         files,
         parse_warnings,
-    } = build_project(files, &existing, &settings, config.extension_classes());
+    } = build_project(files, &on_disk, &settings, config.extension_classes());
     let vars = rules::variables(&config, &project)?;
     let (rules, mut warnings) = rules::registry(&config, &vars, script::line_views)?;
     warnings.extend(rules::review(&rules, &project, &config)?);
@@ -261,12 +261,12 @@ struct Built {
 }
 
 /// The project graph built from every file in `files`, without the
-/// unresolved items of external files. `existing` holds
+/// unresolved items of external files. `on_disk` holds
 /// every file on disk, and `extension_classes` the `GDExtension` class names
 /// the config lists.
 fn build_project(
     files: Vec<model::SourceFile>,
-    existing: &BTreeSet<String>,
+    on_disk: &model::OnDisk,
     settings: &model::ProjectSettings,
     extension_classes: &BTreeSet<String>,
 ) -> Built {
@@ -286,7 +286,7 @@ fn build_project(
     let uid_files: Vec<model::UidFile> = uid_files.iter().filter_map(read_uid).collect();
     let mut project = graph::build(
         files.iter().map(|file| file.path.clone()).collect(),
-        existing,
+        on_disk,
         &scripts,
         &scenes,
         &uid_files,

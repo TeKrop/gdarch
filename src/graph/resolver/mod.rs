@@ -9,6 +9,7 @@ use crate::model::{
     is_external,
 };
 
+mod disk;
 mod members;
 mod path;
 
@@ -29,6 +30,9 @@ pub(super) struct Resolver<'f> {
     pub(super) files: BTreeSet<&'f str>,
     /// Every file and folder on disk the walk reached, project file or not.
     pub(super) existing: &'f BTreeSet<String>,
+    /// Every file and folder Godot's editor scan skips, such as one below a
+    /// `.gdignore`. They are on disk but make no dependency.
+    pub(super) hidden: &'f BTreeSet<String>,
     /// The `GDExtension` class names `gdarch.toml` lists.
     pub(super) extension_classes: &'f BTreeSet<String>,
 }

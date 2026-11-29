@@ -15,17 +15,24 @@ use tangles::tangles;
 
 use crate::model::{
     ClassDepth, Confidence, DeclarationKind, Dependency, ExtResource, FileKind, InheritedScene,
-    Mechanism, Project, ProjectSettings, SceneFacts, SceneNode, Script, ScriptFacts, ScriptValue,
-    SignalFlow, UidFile, Unresolved, Warning, class_path,
+    Mechanism, OnDisk, Project, ProjectSettings, SceneFacts, SceneNode, Script, ScriptFacts,
+    ScriptValue, SignalFlow, UidFile, Unresolved, Warning, class_path,
 };
+
+/// Every script's facts, by path.
+fn scripts_by_path(scripts: &[ScriptFacts]) -> BTreeMap<&str, &ScriptFacts> {
+    scripts
+        .iter()
+        .map(|script| (script.path.as_str(), script))
+        .collect()
+}
 
 /// The analyzed project from every project file, the facts of its scripts,
 /// scenes and resources, its `.uid` and `.import` files and `project.godot`.
-/// `existing` holds every file and folder on disk that the walk reached,
-/// project file or not.
+/// `on_disk` holds every file and folder on disk, project file or not.
 pub(crate) fn build(
     files: Vec<String>,
-    existing: &BTreeSet<String>,
+    OnDisk { existing, hidden }: &OnDisk,
     scripts: &[ScriptFacts],
     scenes: &[SceneFacts],
     uid_files: &[UidFile],
@@ -35,10 +42,7 @@ pub(crate) fn build(
     let project_files: BTreeSet<&str> = files.iter().map(String::as_str).collect();
     let mut warnings = Vec::new();
     let resolver = Resolver {
-        scripts: scripts
-            .iter()
-            .map(|script| (script.path.as_str(), script))
-            .collect(),
+        scripts: scripts_by_path(scripts),
         declared: declared(scripts),
         classes: class_paths(scripts, &mut warnings),
         autoloads: autoload_paths(settings),
@@ -46,6 +50,7 @@ pub(crate) fn build(
         asset_uids: asset_uids(uid_files, &project_files, existing),
         files: project_files,
         existing,
+        hidden,
         extension_classes,
     };
     let Resolved {
@@ -501,7 +506,7 @@ mod tests {
         ];
         let project = build(
             files.map(str::to_string).to_vec(),
-            &BTreeSet::new(),
+            &OnDisk::default(),
             &[script],
             &scenes,
             &uid_files,
@@ -553,7 +558,7 @@ mod tests {
         let settings = ProjectSettings::default();
         let project = build(
             files,
-            &existing,
+            &OnDisk::existing(existing),
             &[],
             &scenes,
             &[],
@@ -616,7 +621,7 @@ mod tests {
         };
         let project = build(
             files.map(str::to_string).to_vec(),
-            &BTreeSet::new(),
+            &OnDisk::default(),
             &[script],
             &[base, boss, cleared, looped],
             &[],
@@ -685,7 +690,7 @@ mod tests {
         let music = scene("music.tscn", "uid://music", &[]);
         let project = build(
             files.map(str::to_string).to_vec(),
-            &BTreeSet::new(),
+            &OnDisk::default(),
             &[script],
             &[music],
             &[],
@@ -750,7 +755,7 @@ mod tests {
         };
         let project = build(
             files.map(str::to_string).to_vec(),
-            &files.map(str::to_string).into(),
+            &OnDisk::existing(files.map(str::to_string)),
             &[by_path, by_uid, game, of_scene],
             &[scene("game.tscn", "uid://scene", &[])],
             &[uid_file("uid://game", "game.gd")],
@@ -843,12 +848,10 @@ mod tests {
             Mechanism::Attaches,
             Target::Undeclared("9".to_string()),
         ));
-        let existing = ["a.gd", "b.gd", "c.tscn", "icon.png"]
-            .map(str::to_string)
-            .into();
+        let existing = ["a.gd", "b.gd", "c.tscn", "icon.png"].map(str::to_string);
         let project = build(
             ["a.gd", "b.gd", "c.tscn"].map(str::to_string).to_vec(),
-            &existing,
+            &OnDisk::existing(existing),
             &[a, b],
             &[c],
             &[uid_file("uid://imported", "icon.png")],
@@ -934,6 +937,12 @@ mod tests {
                 // A path without a uid is relative to the scene's folder.
                 (Mechanism::ResourceRef, None, "c.tscn"),
                 (Mechanism::ResourceRef, None, "gone.tres"),
+                // A binary resource keeps its uid in a header gdarch can't read.
+                (
+                    Mechanism::ResourceRef,
+                    Some("uid://binary"),
+                    "res://theme.res",
+                ),
             ],
         );
         c.resource_paths = vec![resource_path("res://gone.tscn", 7)];
@@ -953,15 +962,16 @@ mod tests {
             "levels",
             "levels/c.tscn",
             "icon.png",
+            "icon.png.import",
+            "theme.res",
             "fx.gdshader",
         ]
-        .map(str::to_string)
-        .into();
+        .map(str::to_string);
         let project = build(
             ["a.gd", "b.gd", "levels/c.tscn"]
                 .map(str::to_string)
                 .to_vec(),
-            &existing,
+            &OnDisk::existing(existing),
             &[a, script("b.gd", None, Vec::new())],
             &[c],
             &[
@@ -1044,7 +1054,7 @@ mod tests {
         extension_classes: &BTreeSet<String>,
     ) -> Vec<String> {
         let files: Vec<String> = scripts.iter().map(|s| s.path.clone()).collect();
-        let existing = files.iter().cloned().collect();
+        let existing = OnDisk::existing(files.clone());
         let project = build(
             files,
             &existing,
@@ -1253,7 +1263,7 @@ mod tests {
         let files = ["a.gd", "b.gd", "c.gd", "x.tscn", "y.tscn"].map(str::to_string);
         let project = build(
             files.to_vec(),
-            &files.into(),
+            &OnDisk::existing(files),
             &scripts,
             &scenes,
             &[],

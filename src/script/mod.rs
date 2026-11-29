@@ -582,6 +582,17 @@ mod tests {
     }
 
     #[test]
+    fn extract_skips_a_format_template_and_a_bare_scheme() {
+        let source = b"var a = \"res://a/%s.png\"\nvar b = \"uid://\"\nvar c = \"uid://c\"\n";
+        let paths: Vec<String> = extract("a.gd", source)
+            .resource_paths
+            .iter()
+            .map(|path| path.path.clone())
+            .collect();
+        assert_eq!(paths, ["uid://c"]);
+    }
+
+    #[test]
     fn extract_makes_no_dependency_from_a_scene_change() {
         // A menu and the level it opens would form a false cycle.
         let source = b"func f():\n\tget_tree().change_scene_to_file(\"res://level.tscn\")\n";
