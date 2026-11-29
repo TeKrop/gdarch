@@ -17,7 +17,7 @@ Here an autoload, `events.gd`, preloads the HUD script, and the HUD script uses 
 
 ```console
 $ gdarch check hud.gd
-events.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies
+events.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies: events.gd -> hud.gd -> events.gd
     events.gd:2 -> hud.gd (preload)
     hud.gd:4 -> events.gd (autoload)
 

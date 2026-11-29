@@ -11,25 +11,25 @@ info:
 success: true
 exit_code: 0
 ----- stdout -----
-a.gd: warning[dependency-cycle] 2 files depend on each other through 2 dependencies
+a.gd: warning[dependency-cycle] 2 files depend on each other through 2 dependencies: a.gd -> b.gd -> a.gd
     a.gd:2 -> b.gd (class-ref)
     b.gd:2 -> a.gd (extends)
-events.gd: warning[dependency-cycle] 2 files depend on each other through 2 dependencies
+events.gd: warning[dependency-cycle] 2 files depend on each other through 2 dependencies: events.gd -> hud.gd -> events.gd
     events.gd:2 -> hud.gd (preload)
     hud.gd:4 -> events.gd (autoload)
-game/board.gd: warning[dependency-cycle] 3 files depend on each other through 5 dependencies
+game/board.gd: warning[dependency-cycle] 3 files depend on each other through 5 dependencies: game/board.gd -> game/card.gd -> game/board.gd
     game/board.gd:3 -> game/card.gd (preload)
     game/card.gd:3 -> game/board.gd (load)
     ... 3 more dependencies between 1 more file, see --format full
-quest.gd: warning[dependency-cycle] 2 files depend on each other through 2 dependencies
+quest.gd: warning[dependency-cycle] 2 files depend on each other through 2 dependencies: quest.gd -> addons/dialog/dialog.gd -> quest.gd
     quest.gd:2 -> addons/dialog/dialog.gd (preload)
     addons/dialog/dialog.gd:2 -> quest.gd (preload)
-same/a.gd: warning[dependency-cycle] 3 files depend on each other through 4 dependencies
+same/a.gd: warning[dependency-cycle] 3 files depend on each other through 4 dependencies: same/a.gd -> same/b.gd -> same/c.gd -> same/a.gd
     same/a.gd:3 -> same/b.gd (preload)
     same/b.gd:2 -> same/c.gd (preload)
     same/c.gd:2 -> same/a.gd (preload)
     ... 1 more dependency between the same files, see --format full
-scenes/enemy.gd: warning[dependency-cycle] 3 files depend on each other through 3 dependencies
+scenes/enemy.gd: warning[dependency-cycle] 3 files depend on each other through 3 dependencies: scenes/enemy.gd -> scenes/level.tscn -> scenes/enemy.tscn -> scenes/enemy.gd
     scenes/enemy.gd:2 -> scenes/level.tscn (preload)
     scenes/level.tscn:8 -> scenes/enemy.tscn (instances)
     scenes/enemy.tscn:7 -> scenes/enemy.gd (attaches)

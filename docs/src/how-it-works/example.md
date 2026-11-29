@@ -51,7 +51,7 @@ extends "res://game/board.gd"
    the rest:
 
    ```text
-   game/board.gd: error[dependency-cycle] 3 files depend on each other through 5 dependencies
+   game/board.gd: error[dependency-cycle] 3 files depend on each other through 5 dependencies: game/board.gd -> game/card.gd -> game/board.gd
        game/board.gd:3 -> game/card.gd (preload)
        game/card.gd:3 -> game/board.gd (load)
        ... 3 more dependencies between 1 more file, see --format full

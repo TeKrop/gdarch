@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::{
     Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, declare_rule,
 };
-use crate::graph::strongly_connected;
+use crate::graph::{shortest_cycle, strongly_connected};
 use crate::model::{
     Dependency, Level, MemberKind, Project, Related, Violation, is_external, is_inside,
 };
@@ -253,11 +253,13 @@ fn violation(
         .iter()
         .map(|d| (d.from.as_str(), d.to.as_str()))
         .collect();
+    let folder_pairs: BTreeSet<(&str, &str)> = inner.iter().map(|&(&pair, _)| pair).collect();
+    let cycle = shortest_cycle(members[0], &folder_pairs).join(" -> ");
     Violation {
         rule: FolderCycle::META.id.into(),
         path: members[0].to_string(),
         message: format!(
-            "{} folder groups depend on each other through {} folder dependencies ({} file pairs)",
+            "{} folder groups depend on each other through {} folder dependencies ({} file pairs): {cycle}",
             members.len(),
             inner.len(),
             pairs.len()

@@ -31,7 +31,7 @@ exit_code: 1
       "rule": "dependency-cycle",
       "level": "error",
       "path": "a.gd",
-      "message": "2 files depend on each other through 2 dependencies",
+      "message": "2 files depend on each other through 2 dependencies: a.gd -> b.gd -> a.gd",
       "docs_url": "https://tekrop.github.io/gdarch/rules/dependency-cycle.html",
       "keys": [
         {
@@ -67,7 +67,7 @@ exit_code: 1
       "rule": "dependency-cycle",
       "level": "error",
       "path": "events.gd",
-      "message": "2 files depend on each other through 2 dependencies",
+      "message": "2 files depend on each other through 2 dependencies: events.gd -> hud.gd -> events.gd",
       "docs_url": "https://tekrop.github.io/gdarch/rules/dependency-cycle.html",
       "keys": [
         {
@@ -103,7 +103,7 @@ exit_code: 1
       "rule": "dependency-cycle",
       "level": "error",
       "path": "game/board.gd",
-      "message": "3 files depend on each other through 5 dependencies",
+      "message": "3 files depend on each other through 5 dependencies: game/board.gd -> game/card.gd -> game/board.gd",
       "docs_url": "https://tekrop.github.io/gdarch/rules/dependency-cycle.html",
       "keys": [
         {
@@ -170,7 +170,7 @@ exit_code: 1
       "rule": "dependency-cycle",
       "level": "error",
       "path": "quest.gd",
-      "message": "2 files depend on each other through 2 dependencies",
+      "message": "2 files depend on each other through 2 dependencies: quest.gd -> addons/dialog/dialog.gd -> quest.gd",
       "docs_url": "https://tekrop.github.io/gdarch/rules/dependency-cycle.html",
       "keys": [
         {
@@ -206,7 +206,7 @@ exit_code: 1
       "rule": "dependency-cycle",
       "level": "error",
       "path": "same/a.gd",
-      "message": "3 files depend on each other through 4 dependencies",
+      "message": "3 files depend on each other through 4 dependencies: same/a.gd -> same/b.gd -> same/c.gd -> same/a.gd",
       "docs_url": "https://tekrop.github.io/gdarch/rules/dependency-cycle.html",
       "keys": [
         {
@@ -263,7 +263,7 @@ exit_code: 1
       "rule": "dependency-cycle",
       "level": "error",
       "path": "scenes/enemy.gd",
-      "message": "3 files depend on each other through 3 dependencies",
+      "message": "3 files depend on each other through 3 dependencies: scenes/enemy.gd -> scenes/level.tscn -> scenes/enemy.tscn -> scenes/enemy.gd",
       "docs_url": "https://tekrop.github.io/gdarch/rules/dependency-cycle.html",
       "keys": [
         {

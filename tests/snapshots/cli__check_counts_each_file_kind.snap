@@ -9,7 +9,7 @@ info:
 success: false
 exit_code: 1
 ----- stdout -----
-level.tscn: error[dependency-cycle] 2 files depend on each other through 2 dependencies
+level.tscn: error[dependency-cycle] 2 files depend on each other through 2 dependencies: level.tscn -> stats.tres -> level.tscn
     level.tscn:19 -> stats.tres (resource-ref)
     stats.tres:8 -> level.tscn (resource-ref)
 level.tscn:4: error[missing-resource-path] `res://weapons/gun.tscn` names no file or folder

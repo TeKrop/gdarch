@@ -21,10 +21,10 @@ Paths are relative to the project root, with `/` and no `res://`, except in `git
 Each violation starts with a header line: the path, the line and column, the level, the rule ID in brackets and a message. Most rules don't record a column yet, so their header gives only the line, as `grown.gd:5:`. A violation about a whole file or a cycle has no line, so its header starts with just the path. The indented lines below the header are the places the violation points to, such as the dependencies in a cycle:
 
 ```text
-a.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies
+a.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies: a.gd -> b.gd -> a.gd
     a.gd:2 -> b.gd (class-ref)
     b.gd:2 -> a.gd (extends)
-game/board.gd: error[dependency-cycle] 3 files depend on each other through 5 dependencies
+game/board.gd: error[dependency-cycle] 3 files depend on each other through 5 dependencies: game/board.gd -> game/card.gd -> game/board.gd
     game/board.gd:3 -> game/card.gd (preload)
     game/card.gd:3 -> game/board.gd (load)
     ... 3 more dependencies between 1 more file, see --format full
@@ -34,7 +34,7 @@ Found 2 errors
 Read the rule with gdarch rule dependency-cycle
 ```
 
-A cycle prints one shortest loop through the reported file, then counts the dependencies it leaves out. A threshold rule such as `fan-out` prints its first 3 places and counts the rest.
+The message of a cycle names one shortest loop through the reported file. The indented lines show each dependency on that loop, then count the dependencies it leaves out. A threshold rule such as `fan-out` prints its first 3 places and counts the rest.
 
 After the violations, each [stale baseline entry](suppressions.md#stale-entries) prints a line with the rule ID `stale-baseline-entry`.
 
@@ -61,8 +61,8 @@ The text formats use color in a terminal that supports it. They print no color w
 The header line of each violation, with nothing below it:
 
 ```text
-a.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies
-events.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies
+a.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies: a.gd -> b.gd -> a.gd
+events.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies: events.gd -> hud.gd -> events.gd
 ```
 
 ## `full`
@@ -79,7 +79,7 @@ error[node-search]: `find_child("Player")` searches the tree for a node
 
 Most rules don't record the column they flag yet. Then `full` underlines the whole line without its indentation, and the `-->` line points where the code starts.
 
-A violation with no line, such as a cycle, prints its `regular` header and then every dependency between its files, where `regular` prints one loop.
+A violation with no line, such as a cycle, prints its `regular` header and then every dependency between its files: first the loop the message names, in order, then the rest in sort order.
 
 ## `json`
 

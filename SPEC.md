@@ -246,7 +246,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 #### `dependency-cycle`
 
 - **Flags** one tangle of project files per violation. `path` is the first member in sort order that isn't an external file, with no line or column. The named paths are all member files. `related` holds the dependencies inside the tangle. A tangle made only of external files isn't reported.
-- **Message:** `N files depend on each other through M dependencies`, where M counts distinct file pairs.
+- **Message:** `N files depend on each other through M dependencies: a.gd -> b.gd -> a.gd`, where M counts distinct file pairs and the chain is one shortest cycle from `path` back to it, ties going to the first path in sort order.
 - **regular:** the summary line, one shortest cycle through `path` (breadth-first search over sorted successors, ties broken by sort order), then `... X more dependencies between Y more files, see --format full`. X counts the distinct file pairs off the shown cycle, and Y the member files off it. When every member is on the cycle, the line ends `between the same files`. A count of 1 takes the singular (`1 more dependency`, `1 more file`). With nothing left out, the line is omitted.
 - **No `exempt`.** Accepted debt goes in the baseline. Per-rule `exclude` doesn't break a tangle, but top-level `exclude` does.
 - **Sources:** Martin, acyclic dependencies principle; import-linter acyclic siblings (verified for packages).
@@ -257,17 +257,17 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 - **Folder groups.** Every folder, the project root included, splits into folder groups: each subfolder with every project file below it, and the files directly in the folder as one more group. A loose-file group takes its folder's path (`app/magik` next to `app/magik/spells`), and the root's own files are `.`. `addons/` is never a folder group and nothing below it is checked. There is no `folders` setting.
 - **Comparison.** gdarch uses `dependency-cycle`'s dependencies and drops those to or from external files. A file pair is compared only at the deepest folder holding both files, where they fall in different groups. Pairs that map to the same group are dropped. Per folder, Tarjan's algorithm over its groups finds tangles of two or more groups. Each file pair sits in at most one tangle.
 - **Violation:** one per tangle of folder groups, at any depth. `path` is the first member in sort order, with no line. The named paths are all members. A member matches `exclude` when every project file in it matches. `related` holds the file dependencies between different members.
-- **Message:** `N folder groups depend on each other through M folder dependencies (K file pairs)`.
+- **Message:** `N folder groups depend on each other through M folder dependencies (K file pairs): a -> b -> a`, the chain one shortest cycle from `path` back to it, as for `dependency-cycle`.
 - **regular:** the summary line, one shortest folder cycle through `path` with a file-pair count per hop, then a line counting the rest.
 
   ```
-  app/magik: warning[folder-cycle] 3 folder groups depend on each other through 5 folder dependencies (128 file pairs)
+  app/magik: warning[folder-cycle] 3 folder groups depend on each other through 5 folder dependencies (128 file pairs): app/magik -> app/magik/spells -> app/magik
       app/magik -> app/magik/spells (19 file pairs)
       app/magik/spells -> app/magik (71 file pairs)
       ... 3 more folder dependencies between 1 more folder group, see --format full
   ```
 
-- **full:** every folder dependency with its file dependencies (file, line, mechanism).
+- **full:** every folder dependency with its file dependencies (file, line, mechanism), the ones on the cycle the message names first and in its order.
 - **Sources:** Martin, acyclic dependencies principle; import-linter acyclic siblings contract (verified for packages): "An *acyclic siblings* contract forbids dependency cycles between siblings." gdarch checks siblings at every depth and has none of the contract's `ancestors`, `depth` or `skip_descendants` settings: `exclude` and the baseline do their job.
 - **Baseline:** one entry per inner file pair, the same key as `dependency-cycle`.
 - **Corpus:** with no config, 2 tangles on teklondike `5fd4750`, 2 on material-maker `7d6daae`, 3 on Pixelorama `6e76284`.
@@ -746,7 +746,7 @@ Accepted cost: moving or renaming a file churns its entries.
 
 - **`concise`:** one line per violation, the header line `regular` prints, with nothing below it.
 - **`regular`:** a header line per violation, `path:line:col: error[rule-id] message`, with `related` entries on indented lines below. A tangle prints one shortest cycle and a count of the rest instead (see 5.3). A threshold violation prints its first 3 related entries and a count of the rest (see 5.3). A violation with no column prints `path:line: error[rule-id] message`, and one with no line `path: error[rule-id] message`. gdarch never prints a column it doesn't know. Text formats print `error` and `warning`. After the violations, each stale entry prints `path: error[stale-baseline-entry] message`, the message naming the entry's rule and key, what it allows, what the run found, and `gdarch baseline` as the fix.
-- **`full`:** rustc-style snippets with carets, rendered with `annotate-snippets`. With no column, the caret underlines the line without its leading and trailing blanks. A violation with no line prints its `regular` header, then every inner dependency (see 5.3).
+- **`full`:** rustc-style snippets with carets, rendered with `annotate-snippets`. With no column, the caret underlines the line without its leading and trailing blanks. A violation with no line prints its `regular` header, then every inner dependency (see 5.3), the ones on the cycle the message names first and in its order.
 - **`json`:** one pretty-printed document (10.3).
 - **`github`:** `error` becomes `::error` and `warn` becomes `::warning`. `col=` is left out when the violation has no column. `title=` holds `gdarch (rule-id)`, and the message ends with `docs_url`, except for a project rule, which has none. `related` entries are extra lines (`%0A`) in the same annotation, so they don't use up GitHub's 10 error and 10 warning annotations per step. Parse warnings become `::warning`. A stale entry becomes `::error file=<path>,title=gdarch (stale-baseline-entry)::...` with no line, telling the reader to run `gdarch baseline`. The same two summary lines follow, without color.
 

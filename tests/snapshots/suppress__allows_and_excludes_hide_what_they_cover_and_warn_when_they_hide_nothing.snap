@@ -7,13 +7,13 @@ warning: [ROOT]/gdarch.toml:11:16: folder-cycle: exclude entry `other.gd` exclud
 warning: excluded/e.gd:5:29: `gdarch:allow no-print` covers no violation
 warning: loud.gd:3:55: `gdarch:allow fan-out` covers no violation
 warning: wiring.gd:17:34: `gdarch:allow no-print` covers no violation
-.: error[folder-cycle] 2 folder groups depend on each other through 2 folder dependencies (5 file pairs)
+.: error[folder-cycle] 2 folder groups depend on each other through 2 folder dependencies (5 file pairs): . -> magik -> .
     . -> magik (4 file pairs)
     magik -> . (1 file pair)
 loud.gd: error[fan-out] depends on 2 project files, more than the max of 1
     loud.gd:3 -> magik/a.gd (preload)
     loud.gd:4 -> magik/b.gd (preload)
-magik/c.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies
+magik/c.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies: magik/c.gd -> other.gd -> magik/c.gd
     magik/c.gd:3 -> other.gd (preload)
     other.gd:3 -> magik/c.gd (preload)
 wiring.gd:15:2: error[no-print] No print.

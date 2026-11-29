@@ -4,11 +4,14 @@
 use std::collections::BTreeMap;
 use std::fmt;
 use std::ops::Range;
+use std::ptr;
 
 use annotate_snippets::{AnnotationKind, Element, Group, Renderer, Snippet};
 
 use super::note;
-use super::regular::{folder_dependencies, folder_dependency_line, header, related_line};
+use super::regular::{
+    folder_dependencies, folder_dependency_line, folder_walk, header, related_line, walk,
+};
 use super::style::{self, COLON, PLAIN};
 use crate::model::{Level, MemberKind, Related, Violation};
 
@@ -33,17 +36,29 @@ pub(super) fn write(
     Ok(())
 }
 
-/// Every related entry of a violation with no snippet. A `folder-cycle`
-/// violation shows each folder dependency, then its file dependencies
-/// indented below it.
+/// Every related entry of a violation with no snippet, the walk of one
+/// shortest cycle first, so the cycle reads in order, then the rest in sort
+/// order. A `folder-cycle` violation shows each folder dependency, then its
+/// file dependencies indented below it.
 fn related_lines(out: &mut impl fmt::Write, violation: &Violation) -> fmt::Result {
     if violation.member_kind == MemberKind::File {
-        for related in &violation.related {
+        let walk = walk(violation);
+        let rest = violation.related.iter().filter(|related| {
+            // Two dependencies can share a path, a line and a target, so compare addresses.
+            !walk.iter().any(|walked| ptr::eq(*walked, *related))
+        });
+        for related in walk.iter().copied().chain(rest) {
             related_line(out, related)?;
         }
         return Ok(());
     }
-    for ((from, to), related) in folder_dependencies(violation) {
+    let mut folder_dependencies = folder_dependencies(violation);
+    let walk = folder_walk(&violation.path, &folder_dependencies);
+    let walked: Vec<_> = walk
+        .iter()
+        .filter_map(|hop| Some((*hop, folder_dependencies.remove(hop)?)))
+        .collect();
+    for ((from, to), related) in walked.into_iter().chain(folder_dependencies) {
         folder_dependency_line(out, from, to, &related)?;
         for related in related {
             write!(out, "    ")?;

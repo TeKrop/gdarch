@@ -11,7 +11,7 @@ info:
 success: false
 exit_code: 1
 ----- stdout -----
-::error file=tests/fixtures/partial/a.gd,title=gdarch (dependency-cycle)::2 files depend on each other through 2 dependencies%0Atests/fixtures/partial/a.gd:2 -> tests/fixtures/partial/b.gd (class-ref)%0Atests/fixtures/partial/b.gd:2 -> tests/fixtures/partial/a.gd (extends)%0Ahttps://tekrop.github.io/gdarch/rules/dependency-cycle.html
+::error file=tests/fixtures/partial/a.gd,title=gdarch (dependency-cycle)::2 files depend on each other through 2 dependencies: a.gd -> b.gd -> a.gd%0Atests/fixtures/partial/a.gd:2 -> tests/fixtures/partial/b.gd (class-ref)%0Atests/fixtures/partial/b.gd:2 -> tests/fixtures/partial/a.gd (extends)%0Ahttps://tekrop.github.io/gdarch/rules/dependency-cycle.html
 ::error file=tests/fixtures/partial/missing.gd,line=3,title=gdarch (missing-resource-path)::`res://gone.gd` names no file or folder%0Ahttps://tekrop.github.io/gdarch/rules/missing-resource-path.html
 ::warning file=tests/fixtures/partial/broken.gd,line=3,col=1::Expected function name after "func".
 

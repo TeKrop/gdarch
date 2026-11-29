@@ -9,7 +9,7 @@ info:
 success: false
 exit_code: 1
 ----- stdout -----
-events.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies
+events.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies: events.gd -> hud.gd -> events.gd
     events.gd:2 -> hud.gd (preload)
     hud.gd:4 -> events.gd (autoload)
 

@@ -9,7 +9,7 @@ info:
 success: false
 exit_code: 1
 ----- stdout -----
-a.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies
+a.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies: a.gd -> b.gd -> a.gd
     a.gd:2 -> b.gd (class-ref)
     b.gd:2 -> a.gd (extends)
 missing.gd:3: error[missing-resource-path] `res://gone.gd` names no file or folder

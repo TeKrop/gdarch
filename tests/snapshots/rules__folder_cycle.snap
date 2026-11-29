@@ -2,14 +2,14 @@
 source: tests/rules.rs
 expression: "regular(\"folder-cycle\")"
 ---
-.: error[folder-cycle] 3 folder groups depend on each other through 5 folder dependencies (5 file pairs)
+.: error[folder-cycle] 3 folder groups depend on each other through 5 folder dependencies (5 file pairs): . -> game -> .
     . -> game (1 file pair)
     game -> . (1 file pair)
     ... 3 more folder dependencies between 1 more folder group, see --format full
-app: error[folder-cycle] 2 folder groups depend on each other through 2 folder dependencies (2 file pairs)
+app: error[folder-cycle] 2 folder groups depend on each other through 2 folder dependencies (2 file pairs): app -> app/magik -> app
     app -> app/magik (1 file pair)
     app/magik -> app (1 file pair)
-app/magik: error[folder-cycle] 2 folder groups depend on each other through 2 folder dependencies (3 file pairs)
+app/magik: error[folder-cycle] 2 folder groups depend on each other through 2 folder dependencies (3 file pairs): app/magik -> app/magik/spells -> app/magik
     app/magik -> app/magik/spells (2 file pairs)
     app/magik/spells -> app/magik (1 file pair)
 

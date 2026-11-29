@@ -2,7 +2,7 @@
 source: tests/rules.rs
 expression: "full(\"folder-cycle\")"
 ---
-.: error[folder-cycle] 3 folder groups depend on each other through 5 folder dependencies (5 file pairs)
+.: error[folder-cycle] 3 folder groups depend on each other through 5 folder dependencies (5 file pairs): . -> game -> .
     . -> game (1 file pair)
         main.gd:3 -> game/rules.gd (preload)
     game -> . (1 file pair)
@@ -14,13 +14,13 @@ expression: "full(\"folder-cycle\")"
     ui -> game (1 file pair)
         ui/menu.gd:4 -> game/board.gd (preload)
 
-app: error[folder-cycle] 2 folder groups depend on each other through 2 folder dependencies (2 file pairs)
+app: error[folder-cycle] 2 folder groups depend on each other through 2 folder dependencies (2 file pairs): app -> app/magik -> app
     app -> app/magik (1 file pair)
         app/menu.gd:3 -> app/magik/magik.gd (preload)
     app/magik -> app (1 file pair)
         app/magik/spells/fire.gd:4 -> app/menu.gd (preload)
 
-app/magik: error[folder-cycle] 2 folder groups depend on each other through 2 folder dependencies (3 file pairs)
+app/magik: error[folder-cycle] 2 folder groups depend on each other through 2 folder dependencies (3 file pairs): app/magik -> app/magik/spells -> app/magik
     app/magik -> app/magik/spells (2 file pairs)
         app/magik/magik.gd:3 -> app/magik/spells/fire.gd (preload)
         app/magik/magik.gd:4 -> app/magik/spells/ice.gd (preload)

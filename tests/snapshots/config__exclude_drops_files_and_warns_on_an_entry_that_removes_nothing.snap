@@ -1,21 +1,21 @@
 ---
 source: tests/config.rs
-expression: "report.replace(&root, \"[CONFIG]\")"
+expression: "redact(&report, &root)"
 ---
 warning: [CONFIG]/exclude.toml:2:34: exclude entry `nothing/` removes no file
-a.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies
+a.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies: a.gd -> b.gd -> a.gd
     a.gd:2 -> b.gd (class-ref)
     b.gd:2 -> a.gd (extends)
-events.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies
+events.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies: events.gd -> hud.gd -> events.gd
     events.gd:2 -> hud.gd (preload)
     hud.gd:4 -> events.gd (autoload)
-quest.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies
+quest.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies: quest.gd -> addons/dialog/dialog.gd -> quest.gd
     quest.gd:2 -> addons/dialog/dialog.gd (preload)
     addons/dialog/dialog.gd:2 -> quest.gd (preload)
-same/b.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies
+same/b.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies: same/b.gd -> same/c.gd -> same/b.gd
     same/b.gd:2 -> same/c.gd (preload)
     same/c.gd:3 -> same/b.gd (preload)
-scenes/enemy.gd: error[dependency-cycle] 3 files depend on each other through 3 dependencies
+scenes/enemy.gd: error[dependency-cycle] 3 files depend on each other through 3 dependencies: scenes/enemy.gd -> scenes/level.tscn -> scenes/enemy.tscn -> scenes/enemy.gd
     scenes/enemy.gd:2 -> scenes/level.tscn (preload)
     scenes/level.tscn:8 -> scenes/enemy.tscn (instances)
     scenes/enemy.tscn:7 -> scenes/enemy.gd (attaches)
