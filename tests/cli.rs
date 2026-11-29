@@ -194,6 +194,21 @@ fn check_format_full_prints_every_dependency_in_a_tangle() {
 }
 
 #[test]
+fn check_prints_no_column_it_does_not_know() {
+    // No rule records the column of `get_node("..")`, so no format invents one.
+    for format in ["regular", "full", "github"] {
+        insta::with_settings!({ snapshot_suffix => format, filters => vec![common::TIME] }, {
+            assert_cmd_snapshot!(gdarch().args([
+                "check",
+                "tests/fixtures/node-path/hud.gd",
+                "--format",
+                format
+            ]));
+        });
+    }
+}
+
+#[test]
 fn check_format_full_uses_color_when_forced() {
     assert_check_snapshot!(
         gdarch()

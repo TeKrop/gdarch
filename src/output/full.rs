@@ -53,16 +53,16 @@ fn related_lines(out: &mut impl fmt::Write, violation: &Violation) -> fmt::Resul
     Ok(())
 }
 
-/// The violation as a snippet with a caret at its line and column, and each
-/// related entry as a labeled line. `None` when the violation has no line or
-/// its line isn't in `file_texts`.
+/// The violation as a snippet with a caret at its line and column, or under
+/// its code with no column, and each related entry as a labeled line. `None`
+/// when the violation has no line or its line isn't in `file_texts`.
 fn snippet<'a>(
     violation: &'a Violation,
     file_texts: &'a BTreeMap<String, String>,
 ) -> Option<Group<'a>> {
     let text = file_texts.get(&violation.path)?;
     let line = line_span(text, violation.line?)?;
-    let at = caret(&text[line.clone()], violation.column.unwrap_or(1));
+    let at = caret(&text[line.clone()], violation.column);
     let level = match violation.level {
         Level::Error => annotate_snippets::Level::ERROR,
         Level::Warn => annotate_snippets::Level::WARNING,
@@ -124,8 +124,13 @@ fn line_span(text: &str, line: usize) -> Option<Range<usize>> {
 }
 
 /// The byte range of the character at 1-based `column` in `line`, empty at
-/// the end of the line.
-fn caret(line: &str, column: usize) -> Range<usize> {
+/// the end of the line. With no column, the line without its leading and
+/// trailing blanks, so the underline doesn't sit under the indentation.
+fn caret(line: &str, column: Option<usize>) -> Range<usize> {
+    let Some(column) = column else {
+        let start = line.len() - line.trim_start().len();
+        return start..line.trim_end().len().max(start);
+    };
     line.char_indices()
         .nth(column.saturating_sub(1))
         .map_or(line.len()..line.len(), |(at, char)| {
@@ -136,6 +141,12 @@ fn caret(line: &str, column: usize) -> Range<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn with_no_column_the_caret_skips_the_blanks_around_the_code() {
+        assert_eq!(caret("\tfind_child(\"A\")  ", None), 1..16);
+        assert_eq!(caret(" \t ", None), 3..3);
+    }
 
     #[test]
     fn a_violation_with_a_line_gets_a_caret_and_its_related_lines() {

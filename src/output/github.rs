@@ -17,10 +17,13 @@ pub(super) fn write(
 ) -> fmt::Result {
     for violation in violations.iter().chain(stale) {
         let file = format!("{root_from_cwd}{}", violation.path);
-        let at = violation
-            .line
-            .map(|line| (line, violation.column.unwrap_or(1)));
-        annotation_start(out, violation.level.label(), &file, at)?;
+        annotation_start(
+            out,
+            violation.level.label(),
+            &file,
+            violation.line,
+            violation.column,
+        )?;
         let title = escape_property(&violation.rule);
         writeln!(
             out,
@@ -30,24 +33,30 @@ pub(super) fn write(
     }
     for warning in parse_warnings {
         let file = format!("{root_from_cwd}{}", warning.path.display());
-        let at = warning.position.map(|at| (at.line, at.column));
-        annotation_start(out, "warning", &file, at)?;
+        let (line, column) = warning
+            .position
+            .map_or((None, None), |at| (Some(at.line), Some(at.column)));
+        annotation_start(out, "warning", &file, line, column)?;
         writeln!(out, "::{}", escape_data(&warning.message))?;
     }
     Ok(())
 }
 
-/// `::command file=...`, then `,line=...,col=...` when there is a `(line,
-/// column)`.
+/// `::command file=...`, then `,line=...` and `,col=...` for the ones it
+/// knows.
 fn annotation_start(
     out: &mut impl fmt::Write,
     command: &str,
     file: &str,
-    at: Option<(usize, usize)>,
+    line: Option<usize>,
+    column: Option<usize>,
 ) -> fmt::Result {
     write!(out, "::{command} file={}", escape_property(file))?;
-    match at {
-        Some((line, column)) => write!(out, ",line={line},col={column}"),
+    if let Some(line) = line {
+        write!(out, ",line={line}")?;
+    }
+    match column {
+        Some(column) => write!(out, ",col={column}"),
         None => Ok(()),
     }
 }

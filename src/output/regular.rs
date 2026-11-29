@@ -30,14 +30,17 @@ pub(super) fn write(out: &mut impl fmt::Write, violations: &[Violation]) -> fmt:
     Ok(())
 }
 
-/// The violation's first line, `path:line:col: error[rule-id] message`: the
-/// path bold, the colons cyan, and `error[rule-id]` in the level's style.
+/// The violation's first line, `path:line:col: error[rule-id] message`, with
+/// no line or column it doesn't know: the path bold, the colons cyan, and
+/// `error[rule-id]` in the level's style.
 pub(super) fn header(out: &mut impl fmt::Write, violation: &Violation) -> fmt::Result {
     let colon = style::colon();
     write!(out, "{}", paint(PATH, &violation.path))?;
     if let Some(line) = violation.line {
-        let column = violation.column.unwrap_or(1);
-        write!(out, "{colon}{line}{colon}{column}")?;
+        write!(out, "{colon}{line}")?;
+        if let Some(column) = violation.column {
+            write!(out, "{colon}{column}")?;
+        }
     }
     let level = violation.level.label();
     let id = paint(

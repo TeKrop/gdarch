@@ -125,8 +125,8 @@ The key is readable text, never a line number, so an entry survives edits above 
 `count` says how many violations of that key the file may have. If the check finds more, every one of them fails, and the message says by how much:
 
 ```text
-grown.gd:5:1: error[node-search] `find_child("Player")` searches the tree for a node (2 found, baseline allows 1)
-grown.gd:6:1: error[node-search] `find_child("Player")` searches the tree for a node (2 found, baseline allows 1)
+grown.gd:5: error[node-search] `find_child("Player")` searches the tree for a node (2 found, baseline allows 1)
+grown.gd:6: error[node-search] `find_child("Player")` searches the tree for a node (2 found, baseline allows 1)
 ```
 
 The rules with a threshold, `fan-in`, `fan-out`, `public-interface`, `script-inheritance-depth` and `scene-inheritance-depth`, store the measured `value` instead. The check fails when the file measures above it. A file at or below its value passes, even when it is still over the rule's threshold. `gdarch baseline` lowers the value when the file improves and never raises it without `--add`.

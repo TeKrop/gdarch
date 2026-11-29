@@ -1,0 +1,28 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/node-path/hud.gd
+    - "--format"
+    - full
+---
+success: false
+exit_code: 1
+----- stdout -----
+hud.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies
+    hud.gd:9 -> level.gd (node-path)
+    level.gd:5 -> hud.gd (node-path)
+
+error[upward-node-access]: `get_node("..")` climbs 1 level with `..`, and `max` is 0
+ --> hud.gd:9:2
+  |
+9 |     get_node("..").pause()
+  |     ^^^^^^^^^^^^^^^^^^^^^^
+
+Checked 4 files (2 gd, 2 tscn) in [TIME]
+Found 2 errors
+Read a rule with gdarch rule <id>: dependency-cycle, upward-node-access
+
+----- stderr -----

@@ -18,7 +18,7 @@ Paths are relative to the project root, with `/` and no `res://`, except in `git
 
 ## `regular`
 
-Each violation starts with a header line: the path, the line and column, the level, the rule ID in brackets and a message. A violation about a whole file or a cycle has no line, so its header starts with just the path. The indented lines below the header are the places the violation points to, such as the dependencies in a cycle:
+Each violation starts with a header line: the path, the line and column, the level, the rule ID in brackets and a message. Most rules don't record a column yet, so their header gives only the line, as `grown.gd:5:`. A violation about a whole file or a cycle has no line, so its header starts with just the path. The indented lines below the header are the places the violation points to, such as the dependencies in a cycle:
 
 ```text
 a.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies
@@ -71,11 +71,13 @@ Each violation with the source lines it points to, in the style of the Rust comp
 
 ```text
 error[node-search]: `find_child("Player")` searches the tree for a node
- --> grown.gd:5:1
+ --> grown.gd:5:2
   |
 5 |     find_child("Player")
-  | ^^^^
+  |     ^^^^^^^^^^^^^^^^^^^^
 ```
+
+Most rules don't record the column they flag yet. Then `full` underlines the whole line without its indentation, and the `-->` line points where the code starts.
 
 A violation with no line, such as a cycle, prints its `regular` header and then every dependency between its files, where `regular` prints one loop.
 
@@ -139,7 +141,7 @@ A new field keeps `schema_version`. Removing a field, renaming one or changing i
 One [workflow command](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands) per violation, which GitHub shows as an annotation on the file and line:
 
 ```text
-::error file=app/missing.gd,line=3,col=1,title=missing-resource-path::`res://gone.gd` names no file or folder%0Ahttps://tekrop.github.io/gdarch/rules/missing-resource-path.html
+::error file=app/missing.gd,line=3,title=missing-resource-path::`res://gone.gd` names no file or folder%0Ahttps://tekrop.github.io/gdarch/rules/missing-resource-path.html
 ```
 
 - An `error` violation becomes `::error` and a `warn` one `::warning`. `title` holds the rule ID.
