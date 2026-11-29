@@ -53,7 +53,6 @@ pub struct Outcome {
 
 impl Outcome {
     /// The project root as seen from the cwd, for [`warning_line`].
-    #[must_use]
     pub fn root_from_cwd(&self) -> &str {
         &self.report.root_from_cwd
     }
