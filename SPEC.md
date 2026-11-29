@@ -34,7 +34,7 @@ In v0.1:
 
 - Godot 4.7 and later, GDScript only.
 - A CLI with four commands: `check`, `baseline`, `init`, `rule`.
-- 23 built-in rules in two presets, plus `[[forbid]]` project rules.
+- 26 built-in rules in two presets, plus `[[forbid]]` project rules.
 - Inline suppressions, per-rule exclusions and a baseline.
 - Five output formats: `concise`, `regular`, `full`, `json`, `github`.
 - A Zensical site on GitHub Pages, binaries for six targets, and a crates.io package from 0.1.0.
@@ -1218,7 +1218,7 @@ No aliases, no `watch` and no `new-rule` scaffold.
 | Introduction and getting started: install, first run, reading the output | hand |
 | Rules index: one table per family, each rule with what it flags, its presets and its level | generated |
 | One page per family, `rules/<family>/index.md`, with its description and its table. The file name makes it the index page of the family's nav section, which holds the family's rule pages | generated |
-| One page per built-in rule (23) | generated |
+| One page per built-in rule (26) | generated |
 | Presets: one table of the rules any preset holds, with what each flags and its level in each preset | generated |
 | Sources: every source, with the rules that cite it | generated |
 | Project rules guide | hand |
