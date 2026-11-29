@@ -61,10 +61,7 @@ fn written<'p>(from: &'p str, paths: &'p [ResourcePath]) -> impl Iterator<Item =
 /// lines 978-986). So such a file passes.
 fn missing_entry(from: &str, entry: &ExtResource, resolver: &Resolver<'_>) -> Option<MissingPath> {
     let (path, missing) = match &entry.uid {
-        Some(uid) => (
-            uid,
-            !resolver.is_known_uid(uid) && !resolver.has_unreadable_uid(from, &entry.path),
-        ),
+        Some(uid) => (uid, uid_missing(from, uid, &entry.path, resolver)),
         None => (&entry.path, resolver.names_nothing(from, &entry.path)),
     };
     missing.then(|| MissingPath {
@@ -72,4 +69,10 @@ fn missing_entry(from: &str, entry: &ExtResource, resolver: &Resolver<'_>) -> Op
         span: entry.span,
         path: path.clone(),
     })
+}
+
+/// Whether the `ext_resource` `uid` of the scene `from` is missing: no file
+/// has it, and `path` is not a file whose uid gdarch can't read.
+fn uid_missing(from: &str, uid: &str, path: &str, resolver: &Resolver<'_>) -> bool {
+    !resolver.is_known_uid(uid) && !resolver.has_unreadable_uid(from, path)
 }

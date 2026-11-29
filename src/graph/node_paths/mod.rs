@@ -248,8 +248,7 @@ fn instanced(scene: &SceneFacts, node: &SceneNode, resolver: &Resolver<'_>) -> O
 mod tests {
     use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-    use crate::model::OnDisk;
-    use crate::model::{FileKind, Mechanism, ProjectSettings};
+    use crate::model::{FileKind, Mechanism, OnDisk, ProjectSettings};
 
     const LEVEL: &str = r#"[gd_scene format=3]
 

@@ -521,7 +521,7 @@ pub(crate) struct Autoload {
 #[derive(Debug, Default)]
 pub(crate) struct OnDisk {
     /// The path of every file and folder the walk reached, of any kind,
-    /// excluded or not.
+    /// excluded or not, but not the hidden ones.
     pub(crate) existing: BTreeSet<String>,
     /// The path of every file and folder that Godot's editor scan skips: a
     /// `.gdignore` folder or a nested project, and what is below it. They are
@@ -533,13 +533,6 @@ pub(crate) struct OnDisk {
 impl OnDisk {
     /// A disk with no hidden folder and these `existing` paths, for tests.
     pub(crate) fn existing(paths: impl IntoIterator<Item = String>) -> Self {
-        paths.into_iter().collect()
-    }
-}
-
-#[cfg(test)]
-impl FromIterator<String> for OnDisk {
-    fn from_iter<I: IntoIterator<Item = String>>(paths: I) -> Self {
         Self {
             existing: paths.into_iter().collect(),
             hidden: BTreeSet::new(),

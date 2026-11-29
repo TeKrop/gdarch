@@ -110,6 +110,7 @@ pub(crate) struct Discovered {
     pub(crate) files: Vec<SourceFile>,
     /// The `exclude` patterns that matched a file.
     pub(crate) used_excludes: BTreeSet<String>,
+    /// Every file and folder the walk reached, and the hidden ones apart.
     pub(crate) on_disk: OnDisk,
 }
 
