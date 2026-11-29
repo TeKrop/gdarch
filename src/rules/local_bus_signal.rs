@@ -63,7 +63,7 @@ declare_rule! {
     meta: Meta {
         id: "local-bus-signal",
         summary: "An event bus signal that only one scene and its child use",
-        help: "Declare the signal on its emitter and connect it in the scene with both",
+        help: "Declare the signal on its emitter and connect it directly (%Name or @export)",
         family: Family::Signals,
         scope: Scope::Line,
         presets: &[(Preset::Strict, Level::Warn)],
@@ -88,7 +88,13 @@ declare_rule! {
                      Below, `door.gd` emits `door_opened` on the `Events` bus and \
                      `level.gd` connects to it, though `level.tscn` instances the door. \
                      After the fix, `door.gd` declares `opened`, and `level.gd` connects \
-                     to `$Door.opened`.",
+                     to `$Door.opened`.\n\n\
+                     When the emitter sits deeper in the scene, the scene root connects \
+                     to it by its [scene unique name](https://docs.godotengine.org/en/4.7/tutorials/scripting/scene_unique_nodes.html), \
+                     as in `%Door.opened.connect(_on_door_opened)`, or through an \
+                     `@export var door: Door` set in the scene. That is one segment for \
+                     [`long-node-path`](long-node-path.md), and not a lookup \
+                     [`foreign-node-access`](foreign-node-access.md) flags.",
             before: &[
                 FixtureFile {
                     path: "events.gd",

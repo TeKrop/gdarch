@@ -51,6 +51,8 @@ func _ready() -> void:
 	$Level/Player.died.connect(game_over.emit)
 ```
 
+A deep path reads better as a [scene unique name](https://docs.godotengine.org/en/4.7/tutorials/scripting/scene_unique_nodes.html): `%Player.died.connect(game_over.emit)` counts as one segment for [`long-node-path`](long-node-path.md), and the scene root looking up its own descendant isn't flagged by [`foreign-node-access`](foreign-node-access.md). An `@export var player: Player` set in the scene works too.
+
 When they sit further apart, declare the signal in an event bus [autoload](https://docs.godotengine.org/en/4.7/tutorials/scripting/singletons_autoload.html) that both reach. Below, `player.tscn` sits in `level.tscn`, which sits in `main.tscn`, so `main.tscn` doesn't instance the player directly. `level.gd` re-emits the player's `died`, and `main.gd` re-emits it again. After the fix, `player.gd` emits `player_died` on the `Events` autoload, and `main.gd` connects to it there.
 
 ### :lucide-circle-x:{ .fix-before } Before

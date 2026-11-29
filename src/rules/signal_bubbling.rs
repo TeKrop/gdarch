@@ -49,7 +49,7 @@ declare_rule! {
     meta: Meta {
         id: "signal-bubbling",
         summary: "A signal re-emitted through two or more parents in a row",
-        help: "Connect to the emitter directly, or through an event bus autoload",
+        help: "Connect to the emitter directly (%Name or @export), or use an event bus",
         family: Family::Signals,
         scope: Scope::Line,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],
@@ -80,6 +80,12 @@ declare_rule! {
                      func _ready() -> void:\n\
                      \t$Level/Player.died.connect(game_over.emit)\n\
                      ```\n\n\
+                     A deep path reads better as a [scene unique name](https://docs.godotengine.org/en/4.7/tutorials/scripting/scene_unique_nodes.html): \
+                     `%Player.died.connect(game_over.emit)` counts as one segment for \
+                     [`long-node-path`](long-node-path.md), and the scene root looking up \
+                     its own descendant isn't flagged by \
+                     [`foreign-node-access`](foreign-node-access.md). An \
+                     `@export var player: Player` set in the scene works too.\n\n\
                      When they sit further apart, declare the signal in an event bus \
                      [autoload](https://docs.godotengine.org/en/4.7/tutorials/scripting/singletons_autoload.html) \
                      that both reach. Below, `player.tscn` sits in `level.tscn`, which \
