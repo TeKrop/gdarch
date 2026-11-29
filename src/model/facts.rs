@@ -464,6 +464,9 @@ pub(crate) struct ProjectSettings {
     /// `editor/script/templates_search_path`: the script templates folder, as
     /// a `res://` path.
     pub(crate) templates_search_path: Option<String>,
+    /// `application/config/use_hidden_project_data_directory = false`: the
+    /// project data folder is `godot/`, not `.godot/`.
+    pub(crate) visible_data_folder: bool,
 }
 
 /// An `[autoload]` entry: `Name="*res://x.gd"`.

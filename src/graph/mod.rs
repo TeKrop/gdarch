@@ -649,8 +649,6 @@ mod tests {
                 (Mechanism::ClassRef, "Save"),
                 // A scene autoload by uid, as Godot 4.4+ may write it.
                 (Mechanism::ClassRef, "Music"),
-                // Godot can't extend an autoload by name.
-                (Mechanism::Extends, "Events"),
             ]
             .into_iter()
             .map(|(mechanism, name)| Reference {
@@ -698,6 +696,81 @@ mod tests {
                 ("hud.gd", "music.tscn", Mechanism::Autoload),
             ]
         );
+    }
+
+    #[expect(clippy::too_many_lines, reason = "fixture data")]
+    #[test]
+    fn build_resolves_an_extends_of_a_singleton_autoload_script() {
+        use Mechanism::{ClassRef, Extends};
+        let files = [
+            "by_path.gd",
+            "by_uid.gd",
+            "game.gd",
+            "game.tscn",
+            "of_scene.gd",
+        ];
+        let mut game = script("game.gd", None, vec![reference(Extends, class("Node"))]);
+        game.declarations
+            .push(declared(DeclarationKind::Var, "score"));
+        let by_path = script(
+            "by_path.gd",
+            None,
+            vec![
+                reference(Extends, class("Game")),
+                // Inherited from `game.gd`, or from `Node` above it.
+                reference(ClassRef, value("score")),
+                reference(ClassRef, value("name")),
+                reference(ClassRef, value("nope")),
+            ],
+        );
+        let by_uid = script("by_uid.gd", None, vec![reference(Extends, class("Saved"))]);
+        // Godot rejects a singleton that is no GDScript.
+        let of_scene = script("of_scene.gd", None, vec![reference(Extends, class("Hud"))]);
+        let autoload = |name: &str, path: &str| Autoload {
+            name: name.to_string(),
+            path: path.to_string(),
+            singleton: true,
+            line: 1,
+        };
+        let settings = ProjectSettings {
+            autoloads: vec![
+                autoload("Game", "res://game.gd"),
+                autoload("Saved", "uid://game"),
+                autoload("Hud", "res://game.tscn"),
+            ],
+            ..ProjectSettings::default()
+        };
+        let project = build(
+            files.map(str::to_string).to_vec(),
+            &files.map(str::to_string).into(),
+            &[by_path, by_uid, game, of_scene],
+            &[scene("game.tscn", "uid://scene", &[])],
+            &[uid_file("uid://game", "game.gd")],
+            &settings,
+            &BTreeSet::new(),
+        );
+        let found: Vec<_> = project
+            .dependencies
+            .iter()
+            .map(|d| (d.from.as_str(), d.to.as_str(), d.mechanism))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                ("by_path.gd", "game.gd", Extends),
+                ("by_uid.gd", "game.gd", Extends),
+            ]
+        );
+        let unresolved: Vec<_> = project
+            .unresolved
+            .iter()
+            .map(|u| (u.from.as_str(), u.target.as_deref()))
+            .collect();
+        assert_eq!(
+            unresolved,
+            [("by_path.gd", Some("nope")), ("of_scene.gd", Some("Hud"))]
+        );
+        assert_eq!(project.scripts["by_path.gd"].depths[0].depth, 2);
     }
 
     /// A script at `path` declaring `class_name`, if any, with `references`.

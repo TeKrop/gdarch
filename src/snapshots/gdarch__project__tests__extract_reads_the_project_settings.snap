@@ -8,13 +8,13 @@ expression: "extract(&std::fs::read(path).unwrap())"
       "name": "Events",
       "path": "res://events.gd",
       "singleton": true,
-      "line": 12
+      "line": 13
     },
     {
       "name": "Save",
       "path": "res://save/save.gd",
       "singleton": false,
-      "line": 13
+      "line": 14
     }
   ],
   "global_groups": [
@@ -22,7 +22,8 @@ expression: "extract(&std::fs::read(path).unwrap())"
   ],
   "main_scene": {
     "path": "uid://level",
-    "line": 8
+    "line": 9
   },
-  "templates_search_path": "res://missing_tpl"
+  "templates_search_path": "res://missing_tpl",
+  "visible_data_folder": true
 }

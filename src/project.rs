@@ -1,5 +1,5 @@
-//! Reads `project.godot`: the autoloads, the global groups, the main scene
-//! and the script templates folder.
+//! Reads `project.godot`: the autoloads, the global groups, the main scene,
+//! the script templates folder and the project data folder.
 use crate::model::{Autoload, ProjectSettings, ResourcePath};
 use crate::text;
 
@@ -25,6 +25,11 @@ pub(crate) fn extract(bytes: &[u8]) -> ProjectSettings {
                     path: path.to_string(),
                     line: property.line,
                 });
+            }
+            // Godot names the folder `godot` only for `false`
+            // (`core/config/project_settings.cpp`, 4.7-stable, lines 885-886).
+            ("application", "config/use_hidden_project_data_directory") => {
+                settings.visible_data_folder = property.value.text() == Some("false");
             }
             ("editor", "script/templates_search_path") => {
                 settings.templates_search_path = property.value.text().map(str::to_string);

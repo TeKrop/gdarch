@@ -67,10 +67,11 @@ The project root is the folder holding `project.godot`. gdarch finds it by searc
 
 ### 2.2 Discovery
 
-- gdarch walks the project root single-threaded. It skips any file or folder whose name starts with `.`, folders that contain a `.gdignore` file, nested Godot projects (a subfolder with its own `project.godot`), and the script templates folder.
+- gdarch walks the project root single-threaded. It skips any file or folder whose name starts with `.`, folders that contain a `.gdignore` file, nested Godot projects (a subfolder with its own `project.godot`), the script templates folder and the project data folder.
+- The project data folder is `.godot/`, which the dot rule skips. When `project.godot` sets `application/config/use_hidden_project_data_directory=false`, it is `godot/` at the project root, and gdarch skips that folder too. A `godot/` folder below the root is walked. Godot's `EditorFileSystem::_should_skip_directory` skips the same folder (`editor/file_system/editor_file_system.cpp`, 4.7-stable, lines 3477-3480), named by `ProjectSettings` (`core/config/project_settings.cpp`, 4.7-stable, lines 885-886).
 - The script templates folder is the one the `editor/script/templates_search_path` setting of `project.godot` names, `res://script_templates` when the setting is absent. The name and default come from Godot's `doc/classes/ProjectSettings.xml` at `4.7-stable` (checked 2026-11-22). A setting that names a missing folder, `res://` itself or a path outside `res://` skips nothing and is not an error.
-- Godot's editor scan does not skip that folder: `EditorFileSystem::_should_skip_directory` checks only for `.gdignore` and nested projects. gdarch skips it anyway. Templates hold placeholders such as `extends _BASE_` that never resolve, and a template with a `class_name` or a `preload` would add fake vertices and dependencies. Godot's own guide says the same and tells users to add a `.gdignore` there. **Source:** Godot docs, "Creating script templates" (checked 2026-11-22): "This may lead to an issue of a script parser treating those templates as actual scripts within a project. To avoid this, make sure to ignore the directory containing them by creating an empty .gdignore file."
-- The dot rule matches Godot's editor scan on Linux and macOS, where `DirAccessUnix::is_hidden` treats a leading `.` as hidden. On Windows, Godot skips only entries with the hidden attribute, so it scans a file like `.tool.gd`. gdarch skips dot names on every OS, so one project gives the same output everywhere.
+- Godot's editor scan does not skip the script templates folder: `EditorFileSystem::_should_skip_directory` checks only for the project data folder, nested projects and `.gdignore`. gdarch skips it anyway. Templates hold placeholders such as `extends _BASE_` that never resolve, and a template with a `class_name` or a `preload` would add fake vertices and dependencies. Godot's own guide says the same and tells users to add a `.gdignore` there. **Source:** Godot docs, "Creating script templates" (checked 2026-11-22): "This may lead to an issue of a script parser treating those templates as actual scripts within a project. To avoid this, make sure to ignore the directory containing them by creating an empty .gdignore file."
+- Godot's editor scan skips every folder whose name starts with `.`, on every OS (`editor/file_system/editor_file_system.cpp`, 4.7-stable, lines 1178-1180). For a file it asks the OS whether the file is hidden. On Linux, `DirAccessUnix::is_hidden` treats a leading `.` as hidden. On macOS, `DirAccessMacOS::is_hidden` reads the Finder hidden flag (`NSURLIsHiddenKey`) and falls back to the leading `.` only when that read fails (`platform/macos/dir_access_macos.mm`, 4.7-stable, lines 83-91). On Windows, Godot skips only a file with the hidden attribute (`drivers/windows/dir_access_windows.cpp`, 4.7-stable, line 111), so it scans a file like `.tool.gd`. gdarch skips dot names on every OS, so one project gives the same output everywhere.
 - A `.gdignore` file's contents are ignored, as Godot does. Discovery checks only that the file exists and never reads it as a pattern file.
 - The top-level `exclude` list in `gdarch.toml` (gitignore patterns) removes more files, on top of `.gdignore`. It never removes a `.uid` or `.import` file, which still gives the uid of a file on disk.
 - Each discovered file is read once.
@@ -128,11 +129,11 @@ The parser stays swappable. Switching to a gdsyntax fork is a `Cargo.toml` chang
 - complete `res://` or `uid://` string values in properties, which `missing-resource-path` reads and which make no dependency;
 - whether the root node is an instance of another scene (an inherited scene).
 
-The `format=` number doesn't identify the engine version, since most 4.7 files still write `format=3`. Files from 4.6 and later may carry node `unique_id` and `*_id_path` keys and no `load_steps`.
+The `format=` number doesn't identify the engine version, since most 4.7 files still write `format=3`. Godot writes `format=4` only for a file that holds a byte array over 64 bytes or a `PackedVector4Array` (`scene/resources/resource_format_text.h`, 4.7-stable, lines 46-48). A node may carry `unique_id`, `parent_id_path` and `owner_uid_path` keys, and a connection `from_uid_path` and `to_uid_path` keys (`scene/resources/resource_format_text.cpp`, 4.7-stable, lines 2031-2047 and 2116-2126). gdarch reads none of them. Godot writes no `load_steps`.
 
 ### 3.3 `project.godot` (`project` module)
 
-The `project` module reads `[autoload]` (`Name="*res://x.gd"`, where `*` means global singleton), `[global_group]` and `application/run/main_scene`.
+The `project` module reads `[autoload]` (`Name="*res://x.gd"`, where `*` means global singleton), `[global_group]`, `application/run/main_scene`, `editor/script/templates_search_path` and `application/config/use_hidden_project_data_directory`.
 
 ## 4. The dependency graph
 
@@ -146,7 +147,7 @@ A **dependency** is one occurrence, with file, line, mechanism and confidence. E
 
 | Mechanism | From → to | Confidence |
 |---|---|---|
-| `extends` | script → parent script, by path or `class_name` | certain |
+| `extends` | script → parent script, by path, `class_name` or singleton autoload whose file is a `.gd` script | certain |
 | `class-ref` | script → script whose `class_name` appears in a type hint or as a name that isn't called: `is`, `as`, `.new()`, a static call, a constant, or a value such as `foo(Board)` or `var t = Board`, after filtering shadowed names | certain |
 | `preload` / `load` | script → file at a literal path or `uid://`, from `preload()`, `load()`, `ResourceLoader.load()` or `ResourceLoader.load_threaded_request()` | certain |
 | `autoload` | script → the autoload's file | certain |
@@ -370,7 +371,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 - **Flags** one violation per subscene X that a project scene reaches into. Scenes under `addons/` are never flagged, and neither is an X that instances an imported file such as a `.glb`, which has no root script to export anything. It fires when:
   - the scene adds a child below a node inside X and has `[editable path="X"]`;
-  - the scene adds a child below a node inside X without the tag, and the message also says the export drops that child;
+  - the scene adds a child below a node inside X without the tag, and the message also says Godot drops that child when it saves or exports the scene. The packer skips a node whose owner is a non-editable instance, and every node below it (`scene/resources/packed_scene.cpp`, 4.7-stable, lines 799-801). The editor runs it on every save, and an export runs it again on each scene (`editor/export/editor_export_platform.cpp`, 4.7-stable, lines 1086-1094).
   - the scene has `[editable path="X"]` and adds no children, which means it edits X's inner properties.
 - There is no exemption option. Exceptions such as collision shapes use the baseline or `exclude`, since `.tscn` files have no inline suppression.
 - **Source:** abmarnie, README line 93 (loose, checked 2026-11-15): "Keep subscene children non-editable for encapsulation. Exceptions can be made (e.g., for editing collision shapes)."
@@ -1330,7 +1331,7 @@ Places where the tickets left a gap or disagreed, and the reading this spec take
 - **Unresolved paths** (4.4). "A path names a missing file" is read as a file that isn't on disk. A file on disk that isn't a project file (`icon.png`, an excluded script) resolves to nothing, and so does a folder. An unknown `uid://` counts as unresolved, since gdarch reads the uids of imported files from their `.import` files. An `ext_resource` with a known uid of such a file resolves to nothing whatever its `path` says.
 - **Unresolved in the output** (4.4). "Unresolved items stay in the output" is read as the `json` `unresolved` list (10.3). The user picked this in #48.
 - **`.gdignore` targets** (4.4). A path into a `.gdignore` or dot folder counts as unresolved even when the file is on disk, since Godot doesn't import it and an export leaves it out. The user picked this in #48.
-- **Unparsed scenes.** A syntax error in a `.tscn` or `.tres` file is a parse warning and counts as `unparsed`, like a script's. One in `project.godot` stays silent.
+- **Unparsed scenes.** A syntax error in a `.tscn` or `.tres` file is a parse warning and counts as `unparsed`, like a script's. So is an `ext_resource` entry without `path`, `type` or `id`, with Godot's message, such as `Missing 'type' in external resource tag`: Godot rejects the whole file with `ERR_FILE_CORRUPT` (`scene/resources/resource_format_text.cpp`, 4.7-stable, lines 466-485). gdarch still reads the rest of the file, and an entry with an `id` and a `path`. The warning names the first error in the file. One in `project.godot` stays silent.
 - **Glob matching.** Only `ignore` is named, for the walk and gitignore patterns. Matching the other config globs is an implementation detail.
 - **Quotes** in every source still need checking against the `/en/4.7/` pages before a rule page cites them. The abmarnie quotes were checked on 2026-11-15.
 

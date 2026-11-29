@@ -44,18 +44,19 @@ gets a warning on stderr that names both paths.
 flowchart TD
     name(["A name"]) --> classes{"In the class table?"}
     classes -->|yes| file(["Its script"])
-    classes -->|no| isExtends{"After extends?"}
-    isExtends -->|no| autoload{"A singleton autoload?"}
-    autoload -->|yes| autoloadPath[["Its path, under Paths"]]
-    autoload -->|no| engine
-    isExtends -->|yes| engine{"An engine or global name,<br>or in extension_classes?"}
+    classes -->|no| autoload{"A singleton autoload?"}
+    autoload -->|"yes, after extends"| isScript{"Its file a .gd script?"}
+    isScript -->|yes| file
+    isScript -->|no| unresolved
+    autoload -->|"yes, elsewhere"| autoloadPath[["Its path, under Paths"]]
+    autoload -->|no| engine{"An engine or global name,<br>or in extension_classes?"}
     engine -->|yes| nothing(["Nothing"])
     engine -->|no| walk{"Up each extends chain,<br>innermost class first"}
     walk -->|"an ancestor declares it"| nothing
     walk -->|"a base gdarch can't read"| nothing
     walk -->|"no ancestor declares it"| unresolved(["Unresolved"])
     class name dFacts
-    class classes,isExtends,autoload,autoloadPath,engine,walk,file dGraph
+    class classes,autoload,isScript,autoloadPath,engine,walk,file dGraph
     class nothing,unresolved dNeutral
 ```
 
@@ -63,8 +64,12 @@ A class name resolves through the class table first. Otherwise it resolves
 through the autoload table, which maps each singleton autoload's name to its
 file. A name found there makes an `autoload` dependency, and its path
 resolves from the project root like a `res://` path. Godot rejects a
-`class_name` that hides an autoload, so the two tables never compete. An
-`extends` can't name an autoload, so it skips that table.
+`class_name` that hides an autoload, so the two tables never compete.
+
+An `extends` can name a singleton autoload too, as in `extends Game`, and
+then makes an `extends` dependency on its file. Godot accepts it only when
+that file is a `.gd` script, and tests the file a `uid://` path resolves to.
+An `extends` of a scene autoload is unresolved.
 
 A dotted name such as `Outer.Inner` resolves by its first part, so
 `extends Outer.Inner` depends on the file of `Outer`.

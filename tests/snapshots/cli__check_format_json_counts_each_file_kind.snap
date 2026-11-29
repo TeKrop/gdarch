@@ -105,7 +105,7 @@ exit_code: 1
       "rule": "missing-resource-path",
       "level": "error",
       "path": "project.godot",
-      "line": 12,
+      "line": 13,
       "message": "`res://events.gd` names no file or folder",
       "docs_url": "https://tekrop.github.io/gdarch/rules/missing-resource-path.html",
       "keys": [
@@ -121,7 +121,7 @@ exit_code: 1
       "rule": "missing-resource-path",
       "level": "error",
       "path": "project.godot",
-      "line": 13,
+      "line": 14,
       "message": "`res://save/save.gd` names no file or folder",
       "docs_url": "https://tekrop.github.io/gdarch/rules/missing-resource-path.html",
       "keys": [

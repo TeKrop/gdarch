@@ -1,8 +1,9 @@
 //! Turns one `.tscn` or `.tres` file into owned, unresolved facts, and reads
 //! `.uid` files.
 use crate::model::{
-    Connection, Editable, ExtResource, Mechanism, NodePathValue, Reference, ResourcePath,
-    SceneFacts, SceneNode, ScriptValue, SubResource, Target, UidFile, is_resource_path, node_path,
+    Connection, Editable, ExtResource, Mechanism, NodePathValue, ParseError, Reference,
+    ResourcePath, SceneFacts, SceneNode, ScriptValue, SubResource, Target, UidFile,
+    is_resource_path, node_path,
 };
 use crate::text::{self, Property, Section, Value};
 
@@ -17,12 +18,15 @@ pub(crate) fn extract(path: &str, bytes: &[u8]) -> SceneFacts {
             ..SceneFacts::default()
         },
         uses: Vec::new(),
+        error: None,
     };
     let parsed = text::parse(&text);
     for section in &parsed.sections {
         extractor.section(section);
     }
-    extractor.facts.parse_error = parsed.error;
+    // The first error in the file, a syntax error or an entry Godot rejects.
+    let errors = [parsed.error, extractor.error.take()].into_iter().flatten();
+    extractor.facts.parse_error = errors.min_by_key(|error| error.line);
     extractor.finish()
 }
 
@@ -56,11 +60,12 @@ pub(crate) fn import_uid(path: &str, bytes: &[u8]) -> Option<UidFile> {
     })
 }
 
-/// The facts so far, and the `ExtResource` uses that become references once
-/// every entry is known.
+/// The facts so far, the `ExtResource` uses that become references once
+/// every entry is known, and the first entry Godot rejects.
 struct Extractor {
     facts: SceneFacts,
     uses: Vec<Use>,
+    error: Option<ParseError>,
 }
 
 /// One `ExtResource("id")` in the file, before its entry is looked up.
@@ -85,7 +90,19 @@ impl Extractor {
     }
 
     fn ext_resource(&mut self, section: &Section<'_>) {
-        // Godot needs both, and loads nothing from an entry without them.
+        // Godot rejects the whole file when an entry lacks one of them
+        // (`scene/resources/resource_format_text.cpp`, 4.7-stable, lines 466-485).
+        let missing = ["path", "type", "id"]
+            .into_iter()
+            .find(|&key| section.attribute(key).is_none());
+        if let Some(key) = missing {
+            self.error.get_or_insert_with(|| ParseError {
+                line: section.line,
+                column: 1,
+                message: format!("Missing '{key}' in external resource tag"),
+            });
+        }
+        // gdarch still reads an entry with an id and a path.
         let (Some(id), Some(path)) = (section.text("id"), section.text("path")) else {
             return;
         };
@@ -372,6 +389,23 @@ mod tests {
             .map(|r| format!("{:?}", r.target))
             .collect();
         assert_eq!(targets, [r#"Undeclared("9")"#]);
+    }
+
+    #[test]
+    fn extract_reports_an_ext_resource_without_a_type_as_godot_does() {
+        let text = "[gd_scene format=3]\n\n\
+                    [ext_resource path=\"res://a.gd\" id=\"1\"]\n\n\
+                    [node name=\"A\" type=\"Node\"]\n\
+                    script = ExtResource(\"1\")\n\
+                    foo = ]\n";
+        let facts = extract("a.tscn", text.as_bytes());
+        let error = facts.parse_error.expect("the entry has no `type`");
+        assert_eq!(
+            (error.line, error.column, error.message.as_str()),
+            (3, 1, "Missing 'type' in external resource tag"),
+            "the first error in the file wins"
+        );
+        assert_eq!(facts.ext_resources.len(), 1, "the entry is still read");
     }
 
     #[test]

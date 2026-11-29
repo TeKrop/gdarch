@@ -5,10 +5,14 @@ use std::ops::ControlFlow;
 
 use crate::engine;
 use crate::model::{
-    DeclarationKind, Mechanism, Reference, SceneFacts, ScriptFacts, Target, class_path, is_external,
+    DeclarationKind, FileKind, Mechanism, Reference, SceneFacts, ScriptFacts, Target, class_path,
+    is_external,
 };
 
 mod members;
+mod path;
+
+use path::relative_path;
 
 /// The tables a reference resolves through.
 pub(super) struct Resolver<'f> {
@@ -171,40 +175,63 @@ impl<'f> Resolver<'f> {
             _ => return Parent::Unknown,
         };
         let found = self.resolve_path(&script.path, written);
-        // The scripts table's own key, so the walk borrows instead of copying.
-        let script = found.and_then(|path| self.scripts.get_key_value(path.as_str()));
+        found.map_or(Parent::Unknown, |path| self.script_class(&path, inner))
+    }
+
+    /// The class `class` of the project script at `path`, `Unknown` when
+    /// `path` is no script gdarch read. It borrows the scripts table's own
+    /// key, so the walk doesn't copy it.
+    fn script_class(&self, path: &str, class: Option<&'f str>) -> Parent<'f> {
+        let script = self.scripts.get_key_value(path);
         script.map_or(Parent::Unknown, |(&path, _)| {
-            Parent::Script(ScriptClass { path, class: inner })
+            Parent::Script(ScriptClass { path, class })
         })
     }
 
     /// The class an `extends` names: a project class or one of its inner
-    /// classes, as in `Outer.Inner`, or an engine class.
+    /// classes, as in `Outer.Inner`, a singleton autoload's script, or an
+    /// engine class, in the order `resolve_class_inheritance` tries them
+    /// (`modules/gdscript/gdscript_analyzer.cpp`, 4.7-stable, lines 495-520).
     fn class_parent(&self, name: &'f str) -> Parent<'f> {
         let (outer, inner) = split_outer(name);
-        match self.classes.get(outer) {
-            Some(path) => Parent::Script(ScriptClass { path, class: inner }),
-            None if inner.is_none() && engine::is_class(outer) => Parent::Engine(outer),
-            // A sibling inner class, a missing name, or a listed extension
-            // class, whose members gdarch can't see. A listed engine class
-            // took the arm above.
-            None => Parent::Unknown,
+        if let Some(path) = self.classes.get(outer) {
+            return Parent::Script(ScriptClass { path, class: inner });
         }
+        if let Some(path) = self.autoload(outer) {
+            return self.script_class(&path, inner);
+        }
+        if inner.is_none() && engine::is_class(outer) {
+            return Parent::Engine(outer);
+        }
+        // A sibling inner class, a missing name, or a listed extension
+        // class, whose members gdarch can't see.
+        Parent::Unknown
     }
 
-    /// A name through the class table, else through the autoload table,
-    /// which makes an `autoload` dependency. `None` when neither holds it.
-    /// Godot rejects a `class_name` that hides an autoload, so the table
-    /// order changes nothing, and `extends` can't name an autoload.
+    /// A name through the class table, else through the autoload table.
+    /// `None` when neither holds it. A use makes an `autoload` dependency.
+    /// An `extends` makes an `extends` dependency on a singleton's `.gd`
+    /// file, and is unresolved for a singleton that is a project file of
+    /// another kind, as Godot rejects it. Godot tests the extension of the
+    /// path it resolved a `uid://` to. Godot rejects a `class_name` that
+    /// hides an autoload, so the table order changes nothing.
     fn resolve_class(&self, name: &str, mechanism: Mechanism) -> Option<Resolution> {
         if let Some(path) = self.classes.get(name) {
             return Some(Resolution::File((*path).to_string(), mechanism));
         }
-        if mechanism == Mechanism::Extends {
-            return None;
-        }
         let path = self.autoloads.get(name)?;
-        Some(self.resolve_written_path("", path, Mechanism::Autoload))
+        let mechanism = match mechanism {
+            Mechanism::Extends => Mechanism::Extends,
+            _ => Mechanism::Autoload,
+        };
+        match self.resolve_written_path("", path, mechanism) {
+            Resolution::File(file, Mechanism::Extends)
+                if FileKind::of(&file) != Some(FileKind::Script) =>
+            {
+                Some(Resolution::Unresolved)
+            }
+            found => Some(found),
+        }
     }
 
     /// The project class `class` extends, if it is one.
@@ -459,43 +486,4 @@ pub(super) fn declared(scripts: &[ScriptFacts]) -> HashMap<Declared<'_>, Declara
         })
     });
     declarations.collect()
-}
-
-/// A path as a file writes it, as a project-relative path. `None` when a
-/// `..` climbs above the project root.
-fn relative_path(from: &str, path: &str) -> Option<String> {
-    let joined = match path.strip_prefix("res://") {
-        Some(rest) => rest.to_string(),
-        None => match from.rsplit_once('/') {
-            Some((folder, _)) => format!("{folder}/{path}"),
-            None => path.to_string(),
-        },
-    };
-    let mut parts: Vec<&str> = Vec::new();
-    for part in joined.split('/') {
-        match part {
-            "" | "." => {}
-            ".." => {
-                parts.pop()?;
-            }
-            _ => parts.push(part),
-        }
-    }
-    Some(parts.join("/"))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn relative_path_reads_res_and_relative_paths() {
-        assert_eq!(
-            relative_path("a/b.gd", "res://c/d.gd").as_deref(),
-            Some("c/d.gd")
-        );
-        assert_eq!(relative_path("a/b.gd", "d.gd").as_deref(), Some("a/d.gd"));
-        assert_eq!(relative_path("a/b.gd", "../d.gd").as_deref(), Some("d.gd"));
-        assert_eq!(relative_path("b.gd", "../d.gd"), None);
-    }
 }
