@@ -1,6 +1,6 @@
 use super::{
-    Builtin, Family, Fix, FixtureFile, Glob, Meta, Preset, Rule, Scope, Setting, Source, Strength,
-    declare_rule, per_script, script_violation,
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, declare_rule,
+    per_script, script_violation,
 };
 use crate::model::{DeclarationKind, Level, Project, Violation};
 
@@ -11,7 +11,7 @@ declare_rule! {
     /// same value: it is global state. Inner classes and private caches
     /// such as `_cache` are flagged too. `static func` and `const` pass.
     ///
-    /// Files that may keep static state go in `allow`.
+    /// Files that may keep static state go in the rule's `exclude`.
     ///
     /// The [autoloads versus regular nodes](https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html)
     /// page offers `static var` as a way to share variables without an
@@ -36,11 +36,7 @@ declare_rule! {
     /// static func clamp_score(score: int) -> int:
     ///     return clampi(score, 0, MAX_SCORE)
     /// ```
-    pub(crate) struct StaticVar {
-        #[serde(default)]
-        #[cfg_attr(test, schemars(with = "Vec<String>", extend("default" = [])))]
-        allow: Vec<Glob>,
-    }
+    pub(crate) struct StaticVar {}
     meta: Meta {
         id: "static-var",
         summary: "A `static var`, which is global state",
@@ -48,14 +44,7 @@ declare_rule! {
         family: Family::Coupling,
         scope: Scope::Line,
         presets: &[(Preset::Strict, Level::Warn)],
-        settings: &[Setting {
-            name: "allow",
-            default: "[]",
-            doc: "Project-relative globs of files whose static variables pass, in the \
-                  gitignore syntax of the top-level `exclude`, anchored at the project \
-                  root. A glob that matches no project file is a config error.",
-            fields: &[],
-        }],
+        settings: &[],
         baseline: "One entry per static variable, keyed by its name.",
         why: "GDScript 4.1 added `static var`. Its value lives on the class, so any \
               script that names the class can change it, and it keeps its value \
@@ -123,17 +112,9 @@ impl Rule for StaticVar {
         Self::META.id
     }
 
-    fn review(&self, project: &Project) -> Result<Vec<String>, String> {
-        match self.allow.iter().find(|glob| glob.matches_no_file(project)) {
-            Some(glob) => Err(format!("allow `{}` matches no project file", glob.text)),
-            None => Ok(Vec::new()),
-        }
-    }
-
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
         let statics = per_script(project, |script| &script.declarations)
-            .filter(|(_, declaration)| declaration.kind == DeclarationKind::StaticVar)
-            .filter(|(file, _)| !self.allow.iter().any(|glob| glob.matches(file)));
+            .filter(|(_, declaration)| declaration.kind == DeclarationKind::StaticVar);
         for (file, declaration) in statics {
             let message = format!(
                 "`static var {}` keeps state that every user of the class shares",
@@ -142,48 +123,5 @@ impl Rule for StaticVar {
             let (span, name) = (declaration.span, &declaration.name);
             out.push(script_violation(Self::META.id, file, span, message, name));
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::model::{Declaration, Script, Span};
-
-    /// A script that declares only `declaration`.
-    fn script(declaration: Declaration) -> Script {
-        Script {
-            declarations: vec![declaration],
-            ..Script::default()
-        }
-    }
-
-    #[test]
-    fn allow_passes_its_files_and_rejects_a_glob_that_matches_nothing() {
-        let rule: StaticVar = toml::from_str(r#"allow = ["cache"]"#).unwrap();
-        let declaration = Declaration {
-            kind: DeclarationKind::StaticVar,
-            name: "icons".to_string(),
-            span: Span::on_line(1),
-            public: true,
-            class: None,
-        };
-        let project = Project {
-            files: vec!["cache/icons.gd".into(), "game.gd".into()],
-            scripts: ["cache/icons.gd", "game.gd"]
-                .map(|path| (path.to_string(), script(declaration.clone())))
-                .into(),
-            ..Project::default()
-        };
-        let mut found = Vec::new();
-        rule.check(&project, &mut found);
-        let paths: Vec<&str> = found.iter().map(|v| v.path.as_str()).collect();
-        assert_eq!(paths, ["game.gd"]);
-        assert!(rule.review(&project).is_ok());
-        let unmatched: StaticVar = toml::from_str(r#"allow = ["ui"]"#).unwrap();
-        assert_eq!(
-            unmatched.review(&project).unwrap_err(),
-            "allow `ui` matches no project file"
-        );
     }
 }

@@ -228,7 +228,7 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 | `fan-in` | coupling | `max = 8` | strict |
 | `script-inheritance-depth` | coupling | `max = 3` | strict |
 | `scene-inheritance-depth` | coupling | `max = 1` | strict |
-| `static-var` | coupling | `allow = []` | strict |
+| `static-var` | coupling | none | strict |
 | `public-interface` | coupling | `max-methods = 20`, `max-properties = 20`, `max-signals = 10` | strict |
 | `private-member-access` | boundaries | none | strict |
 | `foreign-node-access` | node access | none | strict |
@@ -395,7 +395,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 #### `static-var`
 
-- **Flags** every `static var` in any project script, with or without `class_name`, inner classes and private caches like `_cache` included. `static func` and `const` are never flagged. Files opt back in with `allow` globs, and single lines with a suppression.
+- **Flags** every `static var` in any project script, with or without `class_name`, inner classes and private caches like `_cache` included. `static func` and `const` are never flagged. Files opt out with the rule's `exclude`, and single lines with a suppression.
 - **Sources:** Nystrom, Game Programming Patterns, Singleton (verified); Godot docs, GDScript basics, static variables (verified for the fact that they are shared).
 - **Framing.** Godot's autoloads versus regular nodes page offers `static var` as a way to share variables "without having to create a separate autoload". gdarch counts both as global state, and the rule page says so. Hevery, Root cause of singletons, is left out: its site no longer resolves.
 - **Baseline:** key is the variable name.
