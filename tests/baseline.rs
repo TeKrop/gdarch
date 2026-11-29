@@ -8,7 +8,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use gdarch::{BaselineChange, BaselineUpdate, update_baseline};
+use gdarch::{BaselineUpdate, update_baseline};
 
 const BASELINE: &str = "gdarch-baseline.json";
 
@@ -69,7 +69,7 @@ fn a_rerun_with_no_change_writes_the_same_bytes() {
         change.not_added,
     );
     assert_eq!(counts, (0, 0, 0, 0));
-    assert!(change.warnings.is_empty());
+    assert_eq!(change.warnings, []);
     assert_eq!(baseline(&dir), first);
 }
 
