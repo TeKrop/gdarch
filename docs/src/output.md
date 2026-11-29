@@ -141,10 +141,10 @@ A new field keeps `schema_version`. Removing a field, renaming one or changing i
 One [workflow command](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands) per violation, which GitHub shows as an annotation on the file and line:
 
 ```text
-::error file=app/missing.gd,line=3,title=missing-resource-path::`res://gone.gd` names no file or folder%0Ahttps://tekrop.github.io/gdarch/rules/missing-resource-path.html
+::error file=app/missing.gd,line=3,title=gdarch (missing-resource-path)::`res://gone.gd` names no file or folder%0Ahttps://tekrop.github.io/gdarch/rules/missing-resource-path.html
 ```
 
-- An `error` violation becomes `::error` and a `warn` one `::warning`. `title` holds the rule ID.
+- An `error` violation becomes `::error` and a `warn` one `::warning`. `title` holds `gdarch` and the rule ID, as `gdarch (missing-resource-path)`.
 - The places a violation points to go on extra lines of the same annotation, so they don't use up GitHub's limit of 10 error and 10 warning annotations per step. The rule's page comes last.
 - A parse warning becomes a `::warning`, and a stale baseline entry an `::error` on its file.
 - Paths are relative to the current folder, not the project root. In Actions the current folder is the checkout, so GitHub shows the annotation on the file even when the project is in a subfolder.

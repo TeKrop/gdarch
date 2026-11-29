@@ -24,7 +24,9 @@ pub(super) fn write(
             violation.line,
             violation.column,
         )?;
-        let title = escape_property(&violation.rule);
+        // Named after the tool, as ruff's `Ruff (F401)`, so a reader of the
+        // checks tab can tell which linter wrote it.
+        let title = escape_property(&format!("gdarch ({})", violation.rule));
         writeln!(
             out,
             ",title={title}::{}",
