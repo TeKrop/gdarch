@@ -26,7 +26,7 @@ jobs:
       - name: Check whether crates.io has this version
         id: exists
         run: |
-          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
+          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "gdarch") | .version')
           code=$(curl -s -o /dev/null -w '%{http_code}' -A "gdarch release workflow" "https://crates.io/api/v1/crates/gdarch/$version")
           if [ "$code" = 200 ]; then echo "found=true" >> "$GITHUB_OUTPUT"; else echo "found=false" >> "$GITHUB_OUTPUT"; fi
       - if: steps.exists.outputs.found == 'false'
