@@ -61,7 +61,7 @@ declare_rule! {
             publisher: "Godot",
             title: "scene/resources/packed_scene.cpp, 4.7-stable, SceneState::_parse_node",
             url: "https://github.com/godotengine/godot/blob/4.7-stable/scene/resources/packed_scene.cpp#L799-L801",
-            quote: "if (p_node != p_owner && p_node->get_owner() != p_owner && !p_owner->is_editable_instance(p_node->get_owner())) {\n\t\treturn OK;",
+            quote: "if (p_node != p_owner && p_node->get_owner() != p_owner && !p_owner->is_editable_instance(p_node->get_owner()))",
             strength: Strength::Verified,
             note: Some("The engine source, read at the 4.7-stable tag. The editor packs a scene with it on every save, and an export packs each scene again (`editor/export/editor_export_platform.cpp`, lines 1086-1094)."),
         }],
@@ -77,7 +77,7 @@ impl Rule for DroppedSceneChild {
         for (file, scene) in &project.scenes {
             let dropped = reached(scene)
                 .into_iter()
-                .filter(|(_, reach)| reach.adds && !reach.editable);
+                .filter(|(_, reach)| reach.is_dropped());
             out.extend(dropped.map(|(subscene, reach)| Violation {
                 rule: Self::META.id.into(),
                 path: file.clone(),
@@ -138,5 +138,25 @@ mod tests {
 "#,
         );
         assert_eq!(found, [(Some(7), "Guard".to_string())]);
+    }
+
+    #[test]
+    fn an_inherited_scene_and_an_imported_model_pass() {
+        let found = check(
+            r#"[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://enemy.tscn" id="1"]
+[ext_resource type="PackedScene" path="res://player.glb" id="2"]
+
+[node name="Boss" instance=ExtResource("1")]
+
+[node name="Crown" type="Sprite2D" parent="Body/Sprite"]
+
+[node name="Model" parent="." instance=ExtResource("2")]
+
+[node name="Light" type="OmniLight3D" parent="Model/Skeleton3D"]
+"#,
+        );
+        assert_eq!(found, []);
     }
 }

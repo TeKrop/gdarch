@@ -87,5 +87,4 @@ One entry per subscene, keyed by the instance's node path in the scene.
 
 - Verified: [Godot, scene/resources/packed_scene.cpp, 4.7-stable, SceneState::_parse_node](https://github.com/godotengine/godot/blob/4.7-stable/scene/resources/packed_scene.cpp#L799-L801). The engine source, read at the 4.7-stable tag. The editor packs a scene with it on every save, and an export packs each scene again (`editor/export/editor_export_platform.cpp`, lines 1086-1094).
 
-  > if (p_node != p_owner && p_node->get_owner() != p_owner && !p_owner->is_editable_instance(p_node->get_owner())) {
-		return OK;
+  > if (p_node != p_owner && p_node->get_owner() != p_owner && !p_owner->is_editable_instance(p_node->get_owner()))

@@ -130,9 +130,17 @@ pub(super) struct Reach {
     /// The header of the node that instances it, else of its `[editable]` entry.
     pub(super) span: Option<Span>,
     /// `[editable path=]` names it.
-    pub(super) editable: bool,
+    editable: bool,
     /// The scene adds a node below one of its inner nodes.
-    pub(super) adds: bool,
+    adds: bool,
+}
+
+impl Reach {
+    /// The scene adds a node inside the subscene with Editable Children off,
+    /// so Godot drops it on save.
+    pub(super) const fn is_dropped(&self) -> bool {
+        self.adds && !self.editable
+    }
 }
 
 /// Each subscene that `scene` reaches into, by the node path of its
