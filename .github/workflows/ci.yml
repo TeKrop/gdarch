@@ -24,7 +24,7 @@ jobs:
       - uses: extractions/setup-just@v4
       - uses: taiki-e/install-action@v2
         with:
-          tool: cargo-run-bin
+          tool: cargo-binstall@1.27.0,cargo-run-bin
       - uses: astral-sh/setup-uv@v10.4.0
         with:
           enable-cache: true
@@ -37,6 +37,11 @@ jobs:
           path: .bin
           key: bin-${{ runner.os }}-${{ hashFiles('Cargo.toml') }}
           restore-keys: bin-${{ runner.os }}-
+      # cargo-run-bin always builds cargo-binstall from source (8 min). Seed its slot in `.bin`
+      # with the prebuilt binary install-action already put on PATH.
+      - run: |
+          dir=.bin/rust-1.100.0/cargo-binstall/1.27.0/bin
+          mkdir -p "$dir" && cp "$(command -v cargo-binstall)" "$dir/"
       - run: cargo bin --install
         env:
           GITHUB_TOKEN: ${{ github.token }}
