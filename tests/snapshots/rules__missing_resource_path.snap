@@ -9,6 +9,6 @@ player.gd:7: error[missing-resource-path] `res://sprites/icon.png` names no file
 project.godot:8: error[missing-resource-path] `uid://gone_main` names no file or folder
 project.godot:13: error[missing-resource-path] `res://sound.gd` names no file or folder
 
-Checked 3 files (2 gd, 1 tscn) in [TIME], 1 unresolved
+Checked 3 files (2 gd, 1 tscn) in [TIME], 1 reference not resolved, listed in --format json
 Found 6 errors
 Read the rule with gdarch rule missing-resource-path

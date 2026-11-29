@@ -10,11 +10,15 @@ use insta_cmd::{assert_cmd_snapshot, get_cargo_bin};
 /// release doesn't rewrite every snapshot.
 const VERSION: (&str, &str) = (r#""version": "[^"]+""#, r#""version": "[VERSION]""#);
 
-/// `assert_cmd_snapshot!` with the run time in the summary and the version
-/// in the `json` document masked.
+/// The insta filter that masks the repo's absolute path, which a warning
+/// about the project root prints.
+const REPO: (&str, &str) = (env!("CARGO_MANIFEST_DIR"), "[REPO]");
+
+/// `assert_cmd_snapshot!` with the run time in the summary, the repo path
+/// and the version in the `json` document masked.
 macro_rules! assert_check_snapshot {
     ($cmd:expr) => {
-        insta::with_settings!({ filters => vec![common::TIME, VERSION] }, {
+        insta::with_settings!({ filters => vec![common::TIME, REPO, VERSION] }, {
             assert_cmd_snapshot!($cmd);
         })
     };

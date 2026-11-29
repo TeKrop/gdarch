@@ -43,11 +43,11 @@ After the violations, each [stale baseline entry](suppressions.md#stale-entries)
 The text formats end with a blank line and two summary lines:
 
 ```text
-Checked 41 files (30 gd, 8 tscn, 3 tres) in 0.12s, 1 unparsed, 7 unresolved
+Checked 41 files (30 gd, 8 tscn, 3 tres) in 0.12s, 1 unparsed, 7 references not resolved, listed in --format json
 Found 3 errors and 1 warning, and the baseline accepted 40 violations
 ```
 
-- `Checked` counts the project files by kind, then the time the check took. `unparsed` counts the files gdarch couldn't parse, and `unresolved` the references it couldn't follow to a file. Each count shows only when it isn't 0.
+- `Checked` counts the project files by kind, then the time the check took. `unparsed` counts the files gdarch couldn't parse, and the references not resolved are the ones it couldn't follow to a file, which `--format json` lists. Each count shows only when it isn't 0. When the project holds no `.gd`, `.tscn` or `.tres` file, gdarch also warns on stderr, naming the folder it checked.
 - `Found` counts the errors, warnings and stale baseline entries shown. With none it reads `All checks passed`. The count of [baselined](suppressions.md#the-baseline) violations, hidden from the report, follows as `, and the baseline accepted N violations`.
 
 `concise`, `regular` and `full` add a third line when they show a violation of a built-in rule. It names the rules shown, so you can open their pages with `gdarch rule <id>`. When they show a stale baseline entry, a last line says to run `gdarch baseline`.

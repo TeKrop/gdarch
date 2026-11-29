@@ -20,3 +20,4 @@ exit_code: 0
 [1m[93mwarning:[0m tests/fixtures/config/exclude.toml:2:12: exclude entry `game/` removes no file
 [1m[93mwarning:[0m tests/fixtures/config/exclude.toml:2:21: exclude entry `same/a.gd` removes no file
 [1m[93mwarning:[0m tests/fixtures/config/exclude.toml:2:34: exclude entry `nothing/` removes no file
+[1m[93mwarning:[0m [REPO]/tests/fixtures/minimal holds no .gd, .tscn or .tres file

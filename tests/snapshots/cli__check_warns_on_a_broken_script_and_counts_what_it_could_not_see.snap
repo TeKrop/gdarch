@@ -14,7 +14,7 @@ a.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencie
     b.gd:2 -> a.gd (extends)
 missing.gd:3: error[missing-resource-path] `res://gone.gd` names no file or folder
 
-Checked 6 files (6 gd) in [TIME], 1 unparsed, 2 unresolved
+Checked 6 files (6 gd) in [TIME], 1 unparsed, 2 references not resolved, listed in --format json
 Found 2 errors
 Read a rule with gdarch rule <id>: dependency-cycle, missing-resource-path
 

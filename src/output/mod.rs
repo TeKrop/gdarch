@@ -144,12 +144,20 @@ fn summary_lines(
         write!(out, " ({})", kinds.join(", "))?;
     }
     write!(out, " in {}", seconds(elapsed))?;
-    let partial = [
-        (summary.unparsed, "unparsed"),
-        (summary.unresolved, "unresolved"),
-    ];
-    for (count, word) in nonzero(partial) {
-        write!(out, ", {}", paint(CAUTION, format!("{count} {word}")))?;
+    if summary.unparsed > 0 {
+        write!(
+            out,
+            ", {}",
+            paint(CAUTION, format!("{} unparsed", summary.unparsed))
+        )?;
+    }
+    if summary.unresolved > 0 {
+        // Only `json` lists them, so the line says where to look.
+        let unresolved = format!(
+            "{} not resolved, listed in --format json",
+            counted(summary.unresolved, "reference")
+        );
+        write!(out, ", {}", paint(CAUTION, unresolved))?;
     }
     writeln!(out)?;
     found_line(out, summary, stale)
@@ -318,7 +326,7 @@ mod tests {
         };
         assert_eq!(
             lines(summary, Duration::from_millis(120)),
-            "Checked 41 files (30 gd, 8 tscn, 3 tres) in 0.12s, 1 unparsed, 7 unresolved\n\
+            "Checked 41 files (30 gd, 8 tscn, 3 tres) in 0.12s, 1 unparsed, 7 references not resolved, listed in --format json\n\
              Found 3 errors and 1 warning, and the baseline accepted 40 violations\n"
         );
     }

@@ -17,7 +17,7 @@ level.tscn:5: error[missing-resource-path] `uid://icon` names no file or folder
 project.godot:13: error[missing-resource-path] `res://events.gd` names no file or folder
 project.godot:14: error[missing-resource-path] `res://save/save.gd` names no file or folder
 
-Checked 5 files (3 gd, 1 tscn, 1 tres) in [TIME], 11 unresolved
+Checked 5 files (3 gd, 1 tscn, 1 tres) in [TIME], 11 references not resolved, listed in --format json
 Found 5 errors
 Read a rule with gdarch rule <id>: dependency-cycle, missing-resource-path
 

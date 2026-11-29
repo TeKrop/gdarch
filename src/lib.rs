@@ -123,6 +123,7 @@ pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Ou
     stale.retain(|stale| model::in_focus(&stale.entry.path, &focus_paths));
     let (shown, baselined) = split_in_focus(violations, &verdicts, &focus_paths);
     warnings.extend(not_project_files(&project, focus, &focus_paths));
+    warnings.extend(no_files(&project, &root));
     warnings.append(&mut project.warnings);
     let mut summary = summary(&project, &shown, parse_warnings.len());
     summary.baselined = baselined.len();
@@ -314,6 +315,16 @@ fn not_project_files(
             message: "is not a project file".to_string(),
         })
         .collect()
+}
+
+/// A warning naming `root` when `project` holds no file, as when gdarch
+/// runs in the wrong folder, since the run would pass with nothing checked.
+fn no_files(project: &model::Project, root: &Path) -> Option<Warning> {
+    project.files.is_empty().then(|| Warning {
+        path: root.to_path_buf(),
+        position: None,
+        message: "holds no .gd, .tscn or .tres file".to_string(),
+    })
 }
 
 /// Whether the project path `focus_path` is a file of `project` or a folder

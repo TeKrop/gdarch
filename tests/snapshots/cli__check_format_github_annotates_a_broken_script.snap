@@ -15,7 +15,7 @@ exit_code: 1
 ::error file=tests/fixtures/partial/missing.gd,line=3,title=gdarch (missing-resource-path)::`res://gone.gd` names no file or folder%0Ahttps://tekrop.github.io/gdarch/rules/missing-resource-path.html
 ::warning file=tests/fixtures/partial/broken.gd,line=3,col=1::Expected function name after "func".
 
-Checked 6 files (6 gd) in [TIME], 1 unparsed, 2 unresolved
+Checked 6 files (6 gd) in [TIME], 1 unparsed, 2 references not resolved, listed in --format json
 Found 2 errors
 
 ----- stderr -----

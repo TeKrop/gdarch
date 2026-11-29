@@ -755,11 +755,11 @@ A message describes the problem at its location and never restates the path the 
 The text formats end with one blank line, then two summary lines, and `concise`, `regular` and `full` add a third line when they show a violation (below):
 
 ```
-Checked 41 files (30 gd, 8 tscn, 3 tres) in 0.12s, 1 unparsed, 7 unresolved
+Checked 41 files (30 gd, 8 tscn, 3 tres) in 0.12s, 1 unparsed, 7 references not resolved, listed in --format json
 Found 3 errors and 1 warning, and the baseline accepted 40 violations
 ```
 
-- The `Checked` line leaves out a file kind, `unparsed` or `unresolved` when its count is 0. With 0 files it reads `Checked 0 files in 0.01s`.
+- The `Checked` line leaves out a file kind, `unparsed` or the unresolved count when its count is 0. The unresolved count reads `N references not resolved, listed in --format json`, since only `json` lists them. With 0 files it reads `Checked 0 files in 0.01s`, and stderr warns `warning: <absolute root> holds no .gd, .tscn or .tres file`, which `json` lists in `warnings` too. The exit code doesn't change.
 - The time is wall-clock, from the start of `check` to the end of reporting. Under 1 second it has two decimals (`0.12s`), above it one (`3.4s`). A time that would round to `1.00s` prints `1.0s`.
 - The `Found` line lists only the nonzero counts, in the singular at 1: `Found 1 warning`. Stale entries come last, in the error style: `Found 2 errors, 1 warning and 1 stale baseline entry`. With no errors, warnings or stale entries shown it reads `All checks passed`. `, and the baseline accepted N violations` follows either one when N is above 0.
 
@@ -787,7 +787,7 @@ The palette uses only the 16 basic ANSI colors, bold and dim. `src/output/style.
 | `warning[rule-id]` | bold bright yellow |
 | The `->` arrow and the `(kind)` on related lines, and the `... N more` line | dim |
 | `Checked` and `All checks passed` | bold green |
-| `N unparsed` and `N unresolved` | yellow |
+| `N unparsed` and `N references not resolved, ...` | yellow |
 | The error count and word on the `Found` line | bold bright red |
 | The warning count and word on the `Found` line | bold bright yellow |
 | `, and the baseline accepted N violations` | dim |
@@ -832,7 +832,7 @@ The palette uses only the 16 basic ANSI colors, bold and dim. `src/output/style.
 - A `related` entry for a dependency has `target` and `mechanism`, any other entry a `note`.
 - The fingerprint is rule, path and key, all readable. There is no hash.
 - Violations are sorted by path, line, column, rule ID, then message. Enum strings are snake_case. Mechanisms are names, like rule IDs, so they keep the kebab-case of section 4 (`class-ref`).
-- `warnings` holds the config warnings, then the focus warnings (11), then the duplicate `class_name` and uid warnings (4), which stderr prints too. `path` is the config file as given or found, or the focus path as given. A focus warning has no `line` or `column`.
+- `warnings` holds the config warnings, then the focus warnings (11), then the warning that the project holds no file (10.1), then the duplicate `class_name` and uid warnings (4), which stderr prints too. `path` is the config file as given or found, the focus path as given, or the absolute project root. A focus warning and the no-file warning have no `line` or `column`.
 - `unresolved` lists every unresolved reference (4.4) outside external files (2.3), sorted by path, line, mechanism, then target, with no focus applied. `target` is as the file writes it, and is left out for a `load` whose argument isn't a literal. The text formats only count them.
 - Adding a field keeps `schema_version`. Removing a field, renaming one or changing its meaning bumps it.
 - A committed `schemars` JSON Schema (`output-v1.json`) describes the document, and a test checks it.
