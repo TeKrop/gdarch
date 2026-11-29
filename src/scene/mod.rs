@@ -2,7 +2,7 @@
 //! `.uid` files.
 use crate::model::{
     Connection, Editable, ExtResource, Mechanism, NodePathValue, ParseError, Reference,
-    ResourcePath, SceneFacts, SceneNode, ScriptValue, SubResource, Target, UidFile,
+    ResourcePath, SceneFacts, SceneNode, ScriptValue, Span, SubResource, Target, UidFile,
     is_resource_path, node_path,
 };
 use crate::text::{self, Property, Section, Value};
@@ -72,7 +72,7 @@ struct Extractor {
 struct Use {
     mechanism: Mechanism,
     id: String,
-    line: usize,
+    span: Span,
 }
 
 impl Extractor {
@@ -97,8 +97,8 @@ impl Extractor {
             .find(|&key| section.attribute(key).is_none());
         if let Some(key) = missing {
             self.error.get_or_insert_with(|| ParseError {
-                line: section.line,
-                column: 1,
+                line: section.span.line,
+                column: section.span.column,
                 message: format!("Missing '{key}' in external resource tag"),
             });
         }
@@ -111,7 +111,7 @@ impl Extractor {
             uid: section.text("uid"),
             path,
             kind: section.text("type"),
-            line: section.line,
+            span: section.span,
         });
     }
 
@@ -127,7 +127,7 @@ impl Extractor {
         self.facts.sub_resources.push(SubResource {
             id,
             kind: section.text("type"),
-            line: section.line,
+            line: section.span.line,
             script,
             source,
         });
@@ -146,7 +146,7 @@ impl Extractor {
             self.uses.push(Use {
                 mechanism: Mechanism::Instances,
                 id: id.clone(),
-                line: section.line,
+                span: section.span,
             });
         }
         // An InstancePlaceholder names its scene by path, and loads it later.
@@ -154,7 +154,7 @@ impl Extractor {
             self.facts.references.push(Reference {
                 mechanism: Mechanism::Instances,
                 target: Target::Path(path),
-                line: section.line,
+                span: section.span,
                 class: None,
             });
         }
@@ -168,7 +168,7 @@ impl Extractor {
             groups: groups(section),
             unique_name: is_unique_name(section),
             script,
-            line: section.line,
+            span: section.span,
         });
     }
 
@@ -178,7 +178,7 @@ impl Extractor {
         };
         self.facts.editable.push(Editable {
             path,
-            line: section.line,
+            span: section.span,
         });
     }
 
@@ -204,7 +204,7 @@ impl Extractor {
             flags: number("flags"),
             binds,
             unbinds: number("unbinds"),
-            line: section.line,
+            span: section.span,
         });
     }
 
@@ -236,7 +236,7 @@ impl Extractor {
             self.uses.push(Use {
                 mechanism: Mechanism::Attaches,
                 id,
-                line: property.line,
+                span: property.span,
             });
         }
     }
@@ -249,7 +249,7 @@ impl Extractor {
         {
             self.facts.resource_paths.push(ResourcePath {
                 path: text.clone(),
-                line: property.line,
+                span: property.span,
             });
             return;
         }
@@ -257,7 +257,7 @@ impl Extractor {
             self.uses.push(Use {
                 mechanism: Mechanism::ResourceRef,
                 id: id.to_string(),
-                line: property.line,
+                span: property.span,
             });
             return;
         }
@@ -266,7 +266,7 @@ impl Extractor {
                 node: node.to_string(),
                 property: property.key.clone(),
                 path: path.to_string(),
-                line: property.line,
+                span: property.span,
             });
             return;
         }
@@ -308,7 +308,7 @@ fn use_reference(facts: &SceneFacts, used: Use) -> Reference {
     Reference {
         mechanism: used.mechanism,
         target,
-        line: used.line,
+        span: used.span,
         class: None,
     }
 }
@@ -420,7 +420,7 @@ mod tests {
         let paths: Vec<String> = extract("a.tscn", text.as_bytes())
             .resource_paths
             .iter()
-            .map(|path| format!("{} {}", path.path, path.line))
+            .map(|path| format!("{} {}", path.path, path.span.line))
             .collect();
         assert_eq!(paths, ["res://level.tscn 6", "uid://next 7"]);
     }

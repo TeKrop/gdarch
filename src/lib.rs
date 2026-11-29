@@ -345,7 +345,7 @@ fn report(
 ) -> output::Report {
     let named: BTreeSet<&str> = violations
         .iter()
-        .filter(|violation| violation.line.is_some())
+        .filter(|violation| violation.span.is_some())
         .flat_map(|violation| {
             let related = violation
                 .related
@@ -357,7 +357,7 @@ fn report(
     let file_texts = files
         .into_iter()
         .filter(|file| named.contains(file.path.as_str()))
-        .map(|file| (file.path, String::from_utf8_lossy(&file.bytes).into_owned()))
+        .map(|file| (file.path, text::decode(&file.bytes).into_owned()))
         .collect();
     output::Report {
         violations,
@@ -479,11 +479,24 @@ mod tests {
 
     /// The scope `violation`'s shape shows: a line, a whole file, or a tangle's members.
     fn found_scope(violation: &model::Violation) -> Scope {
-        match (violation.line, violation.members.is_empty()) {
+        match (violation.span, violation.members.is_empty()) {
             (Some(_), true) => Scope::Line,
             (None, true) => Scope::File,
             (_, false) => Scope::Tangle,
         }
+    }
+
+    /// Asserts that `violation` has no span, or one that starts at a real
+    /// column and ends no earlier than it starts.
+    fn assert_real_span(violation: &model::Violation) {
+        let real = violation.span.is_none_or(|span| {
+            span.column >= 1 && (span.end_line, span.end_column) >= (span.line, span.column)
+        });
+        assert!(
+            real,
+            "{} has no real span: {:?}",
+            violation.rule, violation.span
+        );
     }
 
     /// Each built-in's `Meta::scope` says where its violations sit, which the
@@ -516,9 +529,10 @@ mod tests {
                 "{} at {}:{:?} in {}",
                 violation.rule,
                 violation.path,
-                violation.line,
+                violation.line(),
                 project.display()
             );
+            assert_real_span(violation);
             seen.insert(builtin.meta.id);
         }
         let unseen: Vec<&str> = builtins

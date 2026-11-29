@@ -312,7 +312,7 @@ impl Rule for ProtectedUse {
         out.extend(forbidden.map(|(d, entry)| Violation {
             rule: Self::META.id.into(),
             path: d.from.clone(),
-            line: Some(d.line),
+            span: Some(d.span),
             message: entry.message(d),
             key: vec![(d.from.clone(), d.to.clone())],
             ..Violation::default()
@@ -342,7 +342,7 @@ impl Rule for ProtectedUse {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Confidence, Mechanism};
+    use crate::model::{Confidence, Mechanism, Span};
 
     fn rule(text: &str) -> Result<ProtectedUse, String> {
         toml::from_str(text).map_err(|error| error.message().to_string())
@@ -351,7 +351,7 @@ mod tests {
     fn dependency(from: &str, to: &str) -> Dependency {
         Dependency {
             from: from.to_string(),
-            line: 1,
+            span: Span::on_line(1),
             to: to.to_string(),
             mechanism: Mechanism::Preload,
             confidence: Confidence::Certain,

@@ -20,7 +20,7 @@ error[upward-node-access]: `get_node("..")` climbs 1 level with `..`, and `max` 
  --> tests/fixtures/node-path/hud.gd:9:2
   |
 9 |     get_node("..").pause()
-  |     ^^^^^^^^^^^^^^^^^^^^^^
+  |     ^^^^^^^^^^^^^^
 
 Checked 4 files (2 gd, 2 tscn) in [TIME]
 Found 2 errors

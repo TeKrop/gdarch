@@ -81,7 +81,7 @@ warning on stderr: `x.gd is not a project file`.
 ## Outcome and summary
 
 The outcome is everything a check found: the sorted violations and a summary.
-gdarch sorts violations by path, line, column, rule and message, so output
+gdarch sorts violations by path, line, column, end, rule and message, so output
 never depends on the order the rules ran in.
 
 | Summary count | Meaning |

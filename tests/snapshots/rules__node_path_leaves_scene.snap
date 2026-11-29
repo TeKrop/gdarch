@@ -2,9 +2,9 @@
 source: tests/rules.rs
 expression: "regular(\"node-path-leaves-scene\")"
 ---
-tests/fixtures/node-path-leaves-scene/enemy.tscn:8: warning[node-path-leaves-scene] `target` on the root node is `../Player`, which climbs above the scene's root
-tests/fixtures/node-path-leaves-scene/enemy.tscn:9: warning[node-path-leaves-scene] `home` on the root node is `/root/Level/Home`, which starts at the tree's root
-tests/fixtures/node-path-leaves-scene/enemy.tscn:16: warning[node-path-leaves-scene] `look` on node `Sprite/Eye` is `../../../Player:position`, which climbs above the scene's root
+tests/fixtures/node-path-leaves-scene/enemy.tscn:8:1: warning[node-path-leaves-scene] `target` on the root node is `../Player`, which climbs above the scene's root
+tests/fixtures/node-path-leaves-scene/enemy.tscn:9:1: warning[node-path-leaves-scene] `home` on the root node is `/root/Level/Home`, which starts at the tree's root
+tests/fixtures/node-path-leaves-scene/enemy.tscn:16:1: warning[node-path-leaves-scene] `look` on node `Sprite/Eye` is `../../../Player:position`, which climbs above the scene's root
 
 Checked 5 files (2 gd, 3 tscn) in [TIME]
 Found 3 warnings

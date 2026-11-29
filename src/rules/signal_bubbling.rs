@@ -168,7 +168,7 @@ fn violation(flow: &SignalFlow, relay: &str) -> Violation {
     script_violation(
         SignalBubbling::META.id,
         &flow.place,
-        flow.line,
+        flow.span,
         message,
         &flow.signal,
     )

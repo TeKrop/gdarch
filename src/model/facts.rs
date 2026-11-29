@@ -87,12 +87,42 @@ pub(crate) struct ScriptFacts {
 #[derive(Debug, Clone, Serialize)]
 pub(crate) struct ResourcePath {
     pub(crate) path: String,
-    pub(crate) line: usize,
+    pub(crate) span: Span,
+}
+
+/// `bytes` without a leading UTF-8 byte order mark, which Godot skips
+/// (`core/string/ustring.cpp`, 4.7-stable, lines 1756-1765), so it takes no
+/// column.
+pub(crate) fn without_bom(bytes: &[u8]) -> &[u8] {
+    bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes)
 }
 
 /// Whether `text` is a whole `res://` or `uid://` path.
 pub(crate) fn is_resource_path(text: &str) -> bool {
     text.starts_with("res://") || text.starts_with("uid://")
+}
+
+/// Where a token or entry sits in its file: 1-based lines and character
+/// columns, the end one past the last character, as ruff's `end_location`.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+pub(crate) struct Span {
+    pub(crate) line: usize,
+    pub(crate) column: usize,
+    pub(crate) end_line: usize,
+    pub(crate) end_column: usize,
+}
+
+#[cfg(test)]
+impl Span {
+    /// A span at the start of 1-based `line`, for tests that only care about the line.
+    pub(crate) const fn on_line(line: usize) -> Self {
+        Self {
+            line,
+            column: 1,
+            end_line: line,
+            end_column: 1,
+        }
+    }
 }
 
 /// Where and why a file first failed to parse.
@@ -115,7 +145,7 @@ pub(crate) fn class_path(outer: Option<&str>, name: &str) -> String {
 pub(crate) struct Declaration {
     pub(crate) kind: DeclarationKind,
     pub(crate) name: String,
-    pub(crate) line: usize,
+    pub(crate) span: Span,
     /// No leading `_`.
     pub(crate) public: bool,
     /// The inner class it sits in, as `Outer.Inner`, or `None` at file level.
@@ -142,7 +172,7 @@ pub(crate) enum DeclarationKind {
 pub(crate) struct Reference {
     pub(crate) mechanism: Mechanism,
     pub(crate) target: Target,
-    pub(crate) line: usize,
+    pub(crate) span: Span,
     /// The inner class it sits in, as `Outer.Inner`, or `None` at file level
     /// and in scenes. An inner class's own `extends` sits in that class.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -239,7 +269,7 @@ pub(crate) struct NodeAccess {
     pub(crate) path: Option<String>,
     /// The whole lookup as written, receiver included, whitespace collapsed.
     pub(crate) text: String,
-    pub(crate) line: usize,
+    pub(crate) span: Span,
     #[serde(skip_serializing_if = "ResultUse::is_value")]
     pub(crate) used_as: ResultUse,
 }
@@ -316,7 +346,7 @@ pub(crate) struct PrivateAccess {
     pub(crate) name: String,
     /// The receiver and the member as written, whitespace collapsed: `hud._label`.
     pub(crate) text: String,
-    pub(crate) line: usize,
+    pub(crate) span: Span,
 }
 
 /// What one `.tscn` or `.tres` file holds, unresolved.
@@ -369,7 +399,7 @@ pub(crate) struct ExtResource {
     pub(crate) path: String,
     #[serde(rename = "type")]
     pub(crate) kind: Option<String>,
-    pub(crate) line: usize,
+    pub(crate) span: Span,
 }
 
 /// A `[sub_resource]` entry: a resource stored inside the file.
@@ -407,7 +437,7 @@ pub(crate) struct SceneNode {
     pub(crate) groups: Vec<String>,
     pub(crate) unique_name: bool,
     pub(crate) script: Option<ScriptValue>,
-    pub(crate) line: usize,
+    pub(crate) span: Span,
 }
 
 impl SceneNode {
@@ -422,7 +452,7 @@ impl SceneNode {
 pub(crate) struct Editable {
     /// The instance's node path from the scene root.
     pub(crate) path: String,
-    pub(crate) line: usize,
+    pub(crate) span: Span,
 }
 
 /// A `[connection]` entry: a signal the scene connects in the editor.
@@ -436,7 +466,7 @@ pub(crate) struct Connection {
     /// How many values `binds=[...]` holds.
     pub(crate) binds: usize,
     pub(crate) unbinds: Option<u32>,
-    pub(crate) line: usize,
+    pub(crate) span: Span,
 }
 
 /// A node property set to a `NodePath(...)`, an exported node path.
@@ -446,7 +476,7 @@ pub(crate) struct NodePathValue {
     pub(crate) node: String,
     pub(crate) property: String,
     pub(crate) path: String,
-    pub(crate) line: usize,
+    pub(crate) span: Span,
 }
 
 /// The project settings file, as a project-relative path.
@@ -477,5 +507,5 @@ pub(crate) struct Autoload {
     pub(crate) path: String,
     /// The `*` marker: scripts reach the autoload by its name.
     pub(crate) singleton: bool,
-    pub(crate) line: usize,
+    pub(crate) span: Span,
 }

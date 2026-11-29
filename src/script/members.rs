@@ -2,9 +2,9 @@
 use gdsyntax::ast::{self, AstNode};
 use gdsyntax::{SyntaxNode, SyntaxTree};
 
-use super::line;
 use super::node_access::collapsed;
 use super::signals::name_literal;
+use super::token_span;
 use crate::model::{PrivateAccess, SignalByName, SignalMethod};
 
 /// The private member `node` reads, when it is `x._name` and `x` isn't `self`.
@@ -20,7 +20,7 @@ pub(super) fn private_access(tree: &SyntaxTree, node: &SyntaxNode) -> Option<Pri
     Some(PrivateAccess {
         name: name.text().to_string(),
         text: collapsed(node),
-        line: line(tree, &name),
+        span: token_span(tree, &name),
     })
 }
 
@@ -37,6 +37,6 @@ pub(super) fn signal_by_name(tree: &SyntaxTree, node: &SyntaxNode) -> Option<Sig
     Some(SignalByName {
         signal: name_literal(&call.arguments().next()?)?,
         method,
-        line: line(tree, &name),
+        span: token_span(tree, &name),
     })
 }

@@ -21,7 +21,7 @@ pub(super) fn missing_paths(
         .flat_map(|scene| written(&scene.path, &scene.resource_paths));
     let autoloads = settings.autoloads.iter().map(|autoload| MissingPath {
         from: PROJECT_GODOT.to_string(),
-        line: autoload.line,
+        span: autoload.span,
         path: autoload.path.clone(),
     });
     let main_scene = written(PROJECT_GODOT, settings.main_scene.as_slice());
@@ -46,7 +46,7 @@ pub(super) fn missing_paths(
 fn written<'p>(from: &'p str, paths: &'p [ResourcePath]) -> impl Iterator<Item = MissingPath> {
     paths.iter().map(move |path| MissingPath {
         from: from.to_string(),
-        line: path.line,
+        span: path.span,
         path: path.path.clone(),
     })
 }
@@ -63,7 +63,7 @@ fn missing_entry(from: &str, entry: &ExtResource, resolver: &Resolver<'_>) -> Op
     };
     (!found).then(|| MissingPath {
         from: from.to_string(),
-        line: entry.line,
+        span: entry.span,
         path: path.clone(),
     })
 }

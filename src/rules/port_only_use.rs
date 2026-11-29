@@ -341,7 +341,7 @@ fn violation(d: &Dependency, port: &str) -> Violation {
     Violation {
         rule: PortOnlyUse::META.id.into(),
         path: d.from.clone(),
-        line: Some(d.line),
+        span: Some(d.span),
         message: format!(
             "names `{}`, an adapter of the port `{port}`, outside its own file and the `wiring` scripts",
             d.to
@@ -354,12 +354,12 @@ fn violation(d: &Dependency, port: &str) -> Violation {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::Confidence;
+    use crate::model::{Confidence, Span};
 
     fn extends(from: &str, to: &str) -> Dependency {
         Dependency {
             from: from.to_string(),
-            line: 1,
+            span: Span::on_line(1),
             to: to.to_string(),
             mechanism: Mechanism::Extends,
             confidence: Confidence::Certain,

@@ -76,7 +76,7 @@ impl Rule for SignalByName {
             out.push(script_violation(
                 Self::META.id,
                 file,
-                call.line,
+                call.span,
                 message,
                 &call.signal,
             ));

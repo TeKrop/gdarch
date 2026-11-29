@@ -18,7 +18,7 @@ Paths use `/` and no `res://`. The paths at the start of a line are relative to 
 
 ## `regular`
 
-Each violation starts with a header line: the path, the line and column, the level, the rule ID in brackets and a message. Most rules don't record a column yet, so their header gives only the line, as `grown.gd:5:`. A violation about a whole file or a cycle has no line, so its header starts with just the path. The indented lines below the header are the places the violation points to, such as the dependencies in a cycle:
+Each violation starts with a header line: the path, the line and column, the level, the rule ID in brackets and a message, as in `grown.gd:5:2:`. The column counts characters and points at the code the rule flags. In a `.tscn`, `.tres` or `project.godot` file it points at the start of the whole entry, a `[node]` header or a `key = value` line. A violation about a whole file or a cycle has no line, so its header starts with just the path. The indented lines below the header are the places the violation points to, such as the dependencies in a cycle:
 
 ```text
 a.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies: a.gd -> b.gd -> a.gd
@@ -77,7 +77,7 @@ error[node-search]: `find_child("Player")` searches the tree for a node
   |     ^^^^^^^^^^^^^^^^^^^^
 ```
 
-Most rules don't record the column they flag yet. Then `full` underlines the whole line without its indentation, and the `-->` line points where the code starts.
+The carets underline the code the rule flags. In a `.tscn`, `.tres` or `project.godot` file they underline the whole entry.
 
 A violation with no snippet, such as a cycle or a stale baseline entry, keeps the same header and a `-->` line with its path. A cycle then lists every dependency between its files: first the loop the message names, in order, then the rest in sort order.
 
@@ -141,10 +141,10 @@ A new field keeps `schema_version`. Removing a field, renaming one or changing i
 One [workflow command](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands) per violation, which GitHub shows as an annotation on the file and line:
 
 ```text
-::error file=app/missing.gd,line=3,title=gdarch (missing-resource-path)::`res://gone.gd` names no file or folder%0Ahttps://tekrop.github.io/gdarch/rules/missing-resource-path.html
+::error file=app/missing.gd,line=3,col=22,endLine=3,endColumn=37,title=gdarch (missing-resource-path)::`res://gone.gd` names no file or folder%0Ahttps://tekrop.github.io/gdarch/rules/missing-resource-path.html
 ```
 
-- An `error` violation becomes `::error` and a `warn` one `::warning`. `title` holds `gdarch` and the rule ID, as `gdarch (missing-resource-path)`.
+- An `error` violation becomes `::error` and a `warn` one `::warning`. `col`, `endLine` and `endColumn` mark the flagged code, as ruff sends them, so GitHub can highlight it. `title` holds `gdarch` and the rule ID, as `gdarch (missing-resource-path)`.
 - The places a violation points to go on extra lines of the same annotation, so they don't use up GitHub's limit of 10 error and 10 warning annotations per step. The rule's page comes last.
 - A parse warning becomes a `::warning`, and a stale baseline entry an `::error` on its file.
 - Paths are relative to the current folder, not the project root. In Actions the current folder is the checkout, so GitHub shows the annotation on the file even when the project is in a subfolder.

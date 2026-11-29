@@ -105,7 +105,7 @@ impl Rule for PrivateMemberAccess {
             out.push(script_violation(
                 Self::META.id,
                 file,
-                access.line,
+                access.span,
                 message,
                 &access.text,
             ));

@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::{
     Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, declare_rule,
 };
-use crate::model::{Level, Project, Scene, SceneNode, Violation};
+use crate::model::{Level, Project, Scene, SceneNode, Span, Violation};
 
 /// The scene tree of `tests/fixtures/editable-children-fix`: `level.tscn`
 /// tints the enemy's sprite in `before`, and sets the exported `tint` in
@@ -122,8 +122,8 @@ impl Rule for EditableChildren {
 /// How a scene reaches into one subscene it instances.
 #[derive(Debug, Default)]
 struct Reach {
-    /// The line of the node that instances it, else of its `[editable]` entry.
-    line: Option<usize>,
+    /// The header of the node that instances it, else of its `[editable]` entry.
+    span: Option<Span>,
     /// `[editable path=]` names it.
     editable: bool,
     /// The scene adds a node below one of its inner nodes.
@@ -152,7 +152,7 @@ fn reached(scene: &Scene) -> BTreeMap<String, Reach> {
             (
                 path.clone(),
                 Reach {
-                    line: Some(node.line),
+                    span: Some(node.span),
                     ..Reach::default()
                 },
             )
@@ -160,7 +160,7 @@ fn reached(scene: &Scene) -> BTreeMap<String, Reach> {
         .collect();
     for editable in &scene.editable {
         let reach = subscenes.entry(editable.path.clone()).or_default();
-        reach.line = reach.line.or(Some(editable.line));
+        reach.span = reach.span.or(Some(editable.span));
         reach.editable = true;
     }
     let parents = added.iter().filter_map(|(node, _)| node.parent.as_deref());
@@ -212,7 +212,7 @@ fn violation(file: &str, subscene: &str, reach: &Reach) -> Violation {
     Violation {
         rule: EditableChildren::META.id.into(),
         path: file.to_string(),
-        line: reach.line,
+        span: reach.span,
         message: message(subscene, reach),
         key: vec![(file.to_string(), subscene.to_string())],
         ..Violation::default()
@@ -232,7 +232,7 @@ mod tests {
         let mut out = Vec::new();
         EditableChildren {}.check(&project, &mut out);
         out.into_iter()
-            .map(|v| (v.line, v.key[0].1.clone(), v.message))
+            .map(|v| (v.line(), v.key[0].1.clone(), v.message))
             .collect()
     }
 

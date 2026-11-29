@@ -32,6 +32,7 @@ exit_code: 1
       "level": "error",
       "path": "grown.gd",
       "line": 5,
+      "column": 2,
       "message": "`find_child(\"Player\")` searches the tree for a node (baseline allows 1, found 2)",
       "docs_url": "https://tekrop.github.io/gdarch/rules/node-search.html",
       "keys": [
@@ -48,6 +49,7 @@ exit_code: 1
       "level": "error",
       "path": "grown.gd",
       "line": 6,
+      "column": 2,
       "message": "`find_child(\"Player\")` searches the tree for a node (baseline allows 1, found 2)",
       "docs_url": "https://tekrop.github.io/gdarch/rules/node-search.html",
       "keys": [
@@ -108,6 +110,7 @@ exit_code: 1
       "level": "error",
       "path": "lowered.gd",
       "line": 5,
+      "column": 2,
       "message": "`find_child(\"Enemy\")` searches the tree for a node",
       "docs_url": "https://tekrop.github.io/gdarch/rules/node-search.html",
       "keys": [
@@ -124,6 +127,7 @@ exit_code: 1
       "level": "error",
       "path": "swap.gd",
       "line": 5,
+      "column": 2,
       "message": "`find_child(\"New\")` searches the tree for a node",
       "docs_url": "https://tekrop.github.io/gdarch/rules/node-search.html",
       "keys": [

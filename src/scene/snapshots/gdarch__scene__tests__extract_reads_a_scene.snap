@@ -11,28 +11,48 @@ expression: "fixture(\"level.tscn\")"
       "uid": "uid://player",
       "path": "res://player.gd",
       "type": "Script",
-      "line": 3
+      "span": {
+        "line": 3,
+        "column": 1,
+        "end_line": 3,
+        "end_column": 85
+      }
     },
     {
       "id": "2_gun",
       "uid": null,
       "path": "res://weapons/gun.tscn",
       "type": "PackedScene",
-      "line": 4
+      "span": {
+        "line": 4,
+        "column": 1,
+        "end_line": 4,
+        "end_column": 75
+      }
     },
     {
       "id": "3_icon",
       "uid": "uid://icon",
       "path": "res://icon.png",
       "type": "Texture2D",
-      "line": 5
+      "span": {
+        "line": 5,
+        "column": 1,
+        "end_line": 5,
+        "end_column": 83
+      }
     },
     {
       "id": "4_stats",
       "uid": null,
       "path": "stats.tres",
       "type": "Resource",
-      "line": 6
+      "span": {
+        "line": 6,
+        "column": 1,
+        "end_line": 6,
+        "end_column": 62
+      }
     }
   ],
   "sub_resources": [
@@ -64,7 +84,12 @@ expression: "fixture(\"level.tscn\")"
       "script": {
         "ext": "1_player"
       },
-      "line": 21
+      "span": {
+        "line": 21,
+        "column": 1,
+        "end_line": 21,
+        "end_column": 49
+      }
     },
     {
       "name": "Gun",
@@ -77,7 +102,12 @@ expression: "fixture(\"level.tscn\")"
       ],
       "unique_name": true,
       "script": null,
-      "line": 25
+      "span": {
+        "line": 25,
+        "column": 1,
+        "end_line": 25,
+        "end_column": 102
+      }
     },
     {
       "name": "Door",
@@ -89,7 +119,12 @@ expression: "fixture(\"level.tscn\")"
       "script": {
         "sub": "GDScript_door"
       },
-      "line": 30
+      "span": {
+        "line": 30,
+        "column": 1,
+        "end_line": 30,
+        "end_column": 95
+      }
     },
     {
       "name": "Barrel",
@@ -99,7 +134,12 @@ expression: "fixture(\"level.tscn\")"
       "groups": [],
       "unique_name": false,
       "script": null,
-      "line": 38
+      "span": {
+        "line": 38,
+        "column": 1,
+        "end_line": 38,
+        "end_column": 49
+      }
     },
     {
       "name": "Boss",
@@ -109,7 +149,12 @@ expression: "fixture(\"level.tscn\")"
       "groups": [],
       "unique_name": false,
       "script": null,
-      "line": 41
+      "span": {
+        "line": 41,
+        "column": 1,
+        "end_line": 41,
+        "end_column": 91
+      }
     }
   ],
   "script": null,
@@ -122,7 +167,12 @@ expression: "fixture(\"level.tscn\")"
       "flags": 3,
       "binds": 2,
       "unbinds": 1,
-      "line": 43
+      "span": {
+        "line": 43,
+        "column": 1,
+        "end_line": 43,
+        "end_column": 104
+      }
     },
     {
       "signal": "opened",
@@ -132,13 +182,23 @@ expression: "fixture(\"level.tscn\")"
       "flags": null,
       "binds": 0,
       "unbinds": null,
-      "line": 44
+      "span": {
+        "line": 44,
+        "column": 1,
+        "end_line": 44,
+        "end_column": 73
+      }
     }
   ],
   "editable": [
     {
       "path": "Gun",
-      "line": 46
+      "span": {
+        "line": 46,
+        "column": 1,
+        "end_line": 46,
+        "end_column": 22
+      }
     }
   ],
   "node_paths": [
@@ -146,13 +206,23 @@ expression: "fixture(\"level.tscn\")"
       "node": "Gun",
       "property": "target",
       "path": "../Door",
-      "line": 27
+      "span": {
+        "line": 27,
+        "column": 1,
+        "end_line": 27,
+        "end_column": 29
+      }
     },
     {
       "node": "Door",
       "property": "data",
       "path": "Gun",
-      "line": 33
+      "span": {
+        "line": 33,
+        "column": 1,
+        "end_line": 36,
+        "end_column": 2
+      }
     }
   ],
   "inherited": false,
@@ -163,7 +233,12 @@ expression: "fixture(\"level.tscn\")"
       "target": {
         "path": "res://weapons/gun.tscn"
       },
-      "line": 41
+      "span": {
+        "line": 41,
+        "column": 1,
+        "end_line": 41,
+        "end_column": 91
+      }
     },
     {
       "mechanism": "attaches",
@@ -173,7 +248,12 @@ expression: "fixture(\"level.tscn\")"
           "path": "res://player.gd"
         }
       },
-      "line": 18
+      "span": {
+        "line": 18,
+        "column": 1,
+        "end_line": 18,
+        "end_column": 33
+      }
     },
     {
       "mechanism": "resource-ref",
@@ -183,7 +263,12 @@ expression: "fixture(\"level.tscn\")"
           "path": "stats.tres"
         }
       },
-      "line": 19
+      "span": {
+        "line": 19,
+        "column": 1,
+        "end_line": 19,
+        "end_column": 56
+      }
     },
     {
       "mechanism": "attaches",
@@ -193,7 +278,12 @@ expression: "fixture(\"level.tscn\")"
           "path": "res://player.gd"
         }
       },
-      "line": 22
+      "span": {
+        "line": 22,
+        "column": 1,
+        "end_line": 22,
+        "end_column": 33
+      }
     },
     {
       "mechanism": "instances",
@@ -203,7 +293,12 @@ expression: "fixture(\"level.tscn\")"
           "path": "res://weapons/gun.tscn"
         }
       },
-      "line": 25
+      "span": {
+        "line": 25,
+        "column": 1,
+        "end_line": 25,
+        "end_column": 102
+      }
     },
     {
       "mechanism": "resource-ref",
@@ -213,7 +308,12 @@ expression: "fixture(\"level.tscn\")"
           "path": "res://icon.png"
         }
       },
-      "line": 28
+      "span": {
+        "line": 28,
+        "column": 1,
+        "end_line": 28,
+        "end_column": 29
+      }
     },
     {
       "mechanism": "resource-ref",
@@ -223,7 +323,12 @@ expression: "fixture(\"level.tscn\")"
           "path": "stats.tres"
         }
       },
-      "line": 33
+      "span": {
+        "line": 33,
+        "column": 1,
+        "end_line": 36,
+        "end_column": 2
+      }
     }
   ]
 }

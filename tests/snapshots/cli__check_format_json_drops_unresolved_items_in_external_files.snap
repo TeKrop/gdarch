@@ -32,6 +32,7 @@ exit_code: 1
       "level": "error",
       "path": "app/b.gd",
       "line": 3,
+      "column": 22,
       "message": "`res://addons/missing.gd` names no file or folder",
       "docs_url": "https://tekrop.github.io/gdarch/rules/missing-resource-path.html",
       "keys": [

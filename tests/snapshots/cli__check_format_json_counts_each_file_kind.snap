@@ -74,6 +74,7 @@ exit_code: 1
       "level": "error",
       "path": "level.tscn",
       "line": 4,
+      "column": 1,
       "message": "`res://weapons/gun.tscn` names no file or folder",
       "docs_url": "https://tekrop.github.io/gdarch/rules/missing-resource-path.html",
       "keys": [
@@ -90,6 +91,7 @@ exit_code: 1
       "level": "error",
       "path": "level.tscn",
       "line": 5,
+      "column": 1,
       "message": "`uid://icon` names no file or folder",
       "docs_url": "https://tekrop.github.io/gdarch/rules/missing-resource-path.html",
       "keys": [
@@ -106,6 +108,7 @@ exit_code: 1
       "level": "error",
       "path": "project.godot",
       "line": 13,
+      "column": 1,
       "message": "`res://events.gd` names no file or folder",
       "docs_url": "https://tekrop.github.io/gdarch/rules/missing-resource-path.html",
       "keys": [
@@ -122,6 +125,7 @@ exit_code: 1
       "level": "error",
       "path": "project.godot",
       "line": 14,
+      "column": 1,
       "message": "`res://save/save.gd` names no file or folder",
       "docs_url": "https://tekrop.github.io/gdarch/rules/missing-resource-path.html",
       "keys": [

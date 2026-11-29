@@ -279,7 +279,7 @@ mod tests {
         rule.check(&project, &mut found);
         let found: Vec<_> = found
             .iter()
-            .map(|v| format!("{:?} {} {:?} {}", v.line, v.key[0].1, v.value, v.message))
+            .map(|v| format!("{:?} {} {:?} {}", v.line(), v.key[0].1, v.value, v.message))
             .collect();
         assert_eq!(
             found,

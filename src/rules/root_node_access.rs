@@ -125,10 +125,10 @@ fn check_script(project: &Project, file: &str, accesses: &[NodeAccess], out: &mu
     let tree_roots = accesses
         .iter()
         .filter(|a| a.kind == NodeAccessKind::TreeRoot);
-    let tree_roots: BTreeSet<At<'_>> = tree_roots.map(|a| (a.line, a.text.as_str())).collect();
+    let tree_roots: BTreeSet<At<'_>> = tree_roots.map(|a| (a.span.line, a.text.as_str())).collect();
     let receivers = accesses
         .iter()
-        .filter_map(|a| Some((a.line, a.receiver.as_deref()?)));
+        .filter_map(|a| Some((a.span.line, a.receiver.as_deref()?)));
     let receivers: BTreeSet<At<'_>> = receivers.collect();
     for access in accesses {
         let message = message(project, access, &tree_roots, &receivers);
@@ -154,12 +154,12 @@ fn message(
 ) -> Option<String> {
     if access.kind == NodeAccessKind::TreeRoot {
         // A lookup called on the root reports it once, keyed by the whole call.
-        let looked_up = receivers.contains(&(access.line, access.text.as_str()));
+        let looked_up = receivers.contains(&(access.span.line, access.text.as_str()));
         return (!looked_up)
             .then(|| format!("`{}` reaches the root of the scene tree", access.text));
     }
     let receiver = access.receiver.as_deref();
-    let on_root = receiver.is_some_and(|r| tree_roots.contains(&(access.line, r)));
+    let on_root = receiver.is_some_and(|r| tree_roots.contains(&(access.span.line, r)));
     let path = access.path.as_deref();
     // A path that isn't a literal names no autoload, so the empty name flags it.
     let child = if on_root && !path.is_some_and(|path| path.starts_with('/')) {
@@ -185,7 +185,7 @@ fn under_root(path: &str) -> Option<&str> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Autoload, ResultUse};
+    use crate::model::{Autoload, ResultUse, Span};
 
     fn lookup(path: &str) -> NodeAccess {
         NodeAccess {
@@ -193,7 +193,7 @@ mod tests {
             receiver: None,
             path: Some(path.to_string()),
             text: format!("get_node(\"{path}\")"),
-            line: 1,
+            span: Span::on_line(1),
             used_as: ResultUse::Value,
         }
     }
@@ -204,7 +204,7 @@ mod tests {
                 name: "Events".to_string(),
                 path: "res://events.gd".to_string(),
                 singleton: true,
-                line: 1,
+                span: Span::on_line(1),
             }],
             scripts: [(
                 "a.gd".to_string(),

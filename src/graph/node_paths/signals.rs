@@ -9,7 +9,7 @@ use crate::engine;
 use crate::graph::resolver::Resolver;
 use crate::model::{
     Confidence, DeclarationKind, Dependency, Handler, Mechanism, Object, Origin, SceneFacts,
-    ScriptFacts, SignalFlow, SignalUse, SignalUseKind, Start, Unresolved,
+    ScriptFacts, SignalFlow, SignalUse, SignalUseKind, Span, Start, Unresolved,
 };
 
 /// What the signal connections of every script and scene give.
@@ -86,7 +86,7 @@ fn scene_lookups<'f>(tree: &ComposedTree, resolver: &Resolver<'f>, found: &mut F
     for (at, facts, access) in lookups {
         let target = access.path.as_deref().and_then(|path| tree.find(at, path));
         let Some(target) = target else { continue };
-        let key = (facts.path.as_str(), access.line, access.text.as_str());
+        let key = (facts.path.as_str(), access.span.line, access.text.as_str());
         found
             .entry(key)
             .or_default()
@@ -264,7 +264,7 @@ fn code_connection(
     let Some(targets) = lookups.targets(script, used.object.as_ref()) else {
         signals.unresolved.push(Unresolved {
             from: script.path.clone(),
-            line: used.line,
+            line: used.span.line,
             mechanism: Mechanism::SignalConnect,
             target: used.receiver.clone(),
         });
@@ -277,7 +277,7 @@ fn code_connection(
         let declarer = declarer.and_then(|s| lookups.resolver.signal_declarer(s, &used.signal));
         let connection = Connection {
             place: &script.path,
-            line: used.line,
+            span: used.span,
             signal: &used.signal,
             declarer,
             handlers: &handlers,
@@ -309,10 +309,10 @@ fn relay_signal(script: &ScriptFacts, function: &str) -> Option<String> {
         .map(|relay| relay.signal.clone())
 }
 
-/// One connection, made at `place` and `line`, to one signal's object.
+/// One connection, made at `place` and `span`, to one signal's object.
 struct Connection<'c> {
     place: &'c str,
-    line: usize,
+    span: Span,
     signal: &'c str,
     /// The project script that declares the signal, if any.
     declarer: Option<&'c str>,
@@ -334,7 +334,7 @@ impl Signals {
         for to in ends.filter(|to| *to != connection.place) {
             self.dependencies.push(Dependency {
                 from: connection.place.to_string(),
-                line: connection.line,
+                span: connection.span,
                 to: to.to_string(),
                 mechanism: Mechanism::SignalConnect,
                 confidence,
@@ -348,7 +348,7 @@ impl Signals {
             signal: connection.signal.to_string(),
             to: (*handler).to_string(),
             place: connection.place.to_string(),
-            line: connection.line,
+            span: connection.span,
             relay: connection.relay.clone(),
         });
         self.flows.extend(flows);
@@ -375,7 +375,7 @@ fn scene_connections(
         let relay = handler_facts.and_then(|facts| relay_signal(facts, &entry.method));
         let connection = Connection {
             place: &scene.path,
-            line: entry.line,
+            span: entry.span,
             signal: &entry.signal,
             declarer: declarer.and_then(|s| resolver.signal_declarer(s, &entry.signal)),
             handlers: &handler.into_iter().collect::<Vec<_>>(),
@@ -418,7 +418,7 @@ mod tests {
             .iter()
             .filter(|d| d.mechanism == Mechanism::SignalConnect);
         connects
-            .map(|d| (d.from.as_str(), d.line, d.to.as_str(), d.confidence))
+            .map(|d| (d.from.as_str(), d.span.line, d.to.as_str(), d.confidence))
             .collect()
     }
 
@@ -429,7 +429,7 @@ mod tests {
             .map(|f| {
                 format!(
                     "{} {} -> {} at {}:{} {:?}",
-                    f.from, f.signal, f.to, f.place, f.line, f.relay
+                    f.from, f.signal, f.to, f.place, f.span.line, f.relay
                 )
             })
             .collect()
