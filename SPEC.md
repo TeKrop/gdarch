@@ -966,7 +966,7 @@ A closed `Format` enum (`Concise`, `Regular`, `Full`, `Json`, `Github`), one `ma
 
 ### 12.6 Speed, determinism and cache readiness
 
-- **Target.** A cold run takes under 1 s on a laptop on material-maker (431 files) and Pixelorama (331 files). `just bench` runs hyperfine on the release binary against both, cloned at pinned commits into a gitignored folder. It reports times and never fails CI. The 1 s figure stays an estimate until the parser is benchmarked.
+- **Target.** A cold run takes under 1 s on a laptop on material-maker (431 files) and Pixelorama (331 files). `just bench` runs hyperfine on the release binary against both, cloned at pinned commits into a gitignored folder. It reports times and never fails CI. Measured on a laptop at the corpora ticket (#70): 135 ms on material-maker and 125 ms on Pixelorama, about 40 MiB each.
 - **No cache in v0.1.** rayon parallelizes extraction. The walk stays single-threaded. Each file is read once, and a `.gd` file's facts carry the three line views project rules match.
 - **Determinism.** Before any reporter runs, gdarch sorts violations on the total key path, line, column, end line, end column, rule ID, message. Iteration over hash maps is linted (`iter_over_hash_type`), but `.iter().map(...)` chains aren't, so the final sort stays. A snapshot test runs the same corpus several times and checks that the output is byte-identical.
 - **Cache-ready guarantees.** Extraction is pure (section 3). Facts keep references unresolved, owned and project-relative. Config that changes extraction is kept apart from rule config, and in v0.1 extraction reads no config at all. The graph and every rule rerun every time, and violations are never cached.
@@ -1187,7 +1187,9 @@ Every recipe has a full-sentence comment above it. `check` is what CI runs, and 
 | `site` | `uv run zensical build --strict --clean -f docs/zensical.toml` |
 | `site-links` | `just site`, then `cargo bin lychee --no-progress docs/site` |
 | `site-serve` | `uv run zensical serve -f docs/zensical.toml --open` |
-| `bench` | builds the release binary, then hyperfine on material-maker and Pixelorama at pinned commits |
+| `corpora` | clones material-maker and Pixelorama at their pinned commits into `.corpora/` (gitignored) |
+| `test-corpora` | `just corpora`, then the ignored tests of `tests/corpora.rs`. `GDARCH_TEKLONDIKE` adds the private corpus |
+| `bench` | `just corpora`, builds the release binary, then hyperfine on both and writes `bench.md` (gitignored). It ignores gdarch's exit code, since the corpora have violations |
 | `check` | `cargo fmt --all --check`, then `just lint`, `complexity`, `arch`, `doc`, `test --check` (writes no `.snap.new` files), `typos`, `deps`, `package`, `site` |
 
 No aliases, no `watch` and no `new-rule` scaffold.
@@ -1203,7 +1205,7 @@ No aliases, no `watch` and no `new-rule` scaffold.
 - **Determinism.** The same corpus run several times gives byte-identical output.
 - **Registry.** Every rule file is registered, and IDs are unique and kebab-case.
 - **Docs drift.** A test renders every generated page and both schemas and compares them with the committed files. `GDARCH_UPDATE_DOCS=1` rewrites them.
-- **Corpora.** teklondike at `5fd4750` (private, local only), material-maker at `7d6daae` and Pixelorama at `6e76284`. Expected results: material-maker has a 7-file `dependency-cycle` tangle, and `folder-cycle` gives 2, 2 and 3 tangles with no config. Under `strict`, teklondike's `play_page`, `patch_notes_popup`, `pause_popup` and `alert` scenes fail `editable-children`. `motes.gd:5` and `ward_break_fx.gd:50` fail `upward-node-access`. `alert.gd:45` and `:142`, `leaderboard_page.gd:130`, `:131` and `:202`, and `card_flight.gd:141` fail `foreign-node-access`. `pile.gd:129` and `card_dealer.gd:139` pass. The earlier counts in the tickets came from rough extractors, so gdarch's numbers will differ. A run over 8 Godot projects found 19 `dependency-cycle` tangles with the `class-ref` edges kept. 14 of them vanish without those edges, including all 7 on teklondike, and `class-ref-cycle` reports them.
+- **Corpora.** teklondike at `5fd4750` (private, local only), material-maker at `7d6daae` and Pixelorama at `6e76284`. Expected results: material-maker has four `dependency-cycle` tangles of 3, 3, 3 and 4 files, Pixelorama four of 2, 2, 4 and 26 files, and teklondike none. With no config, `folder-cycle` gives tangles of 2, 4 and 7 folder groups on material-maker, 3, 7 and 12 on Pixelorama, and 3 and 14 on teklondike. Under `strict`, teklondike's `play_page`, `patch_notes_popup`, `pause_popup` and `alert` scenes fail `editable-children`. `motes.gd:5` and `ward_break_fx.gd:50` fail `upward-node-access`. `alert.gd:45` and `:142`, `leaderboard_page.gd:130`, `:131` and `:202`, and `card_flight.gd:141` fail `foreign-node-access`. `pile.gd:129` and `card_dealer.gd:139` pass. The earlier counts in the tickets (a 7-file tangle on material-maker, 2, 2 and 3 `folder-cycle` tangles) came from rough extractors, so gdarch's numbers differ, and `tests/corpora.rs` pins gdarch's. Those tests are `#[ignore]`, so `just test` and CI skip them. A run over 8 Godot projects found 19 `dependency-cycle` tangles with the `class-ref` edges kept. 14 of them vanish without those edges, including all 7 on teklondike, and `class-ref-cycle` reports them.
 
 ## 15. Documentation site
 
@@ -1313,6 +1315,7 @@ github-custom-job-permissions = { "docs" = { contents = "read", pages = "write",
 ### 16.6 Other workflows
 
 - `links.yml` runs every Monday plus `workflow_dispatch`, with `just site-links`, after `astral-sh/setup-uv@v10`. On failure, `gh issue create` opens an issue labelled `broken-links`, or comments on the open one. It needs `issues: write`.
+- `bench.yml` runs `just bench` on `push` to `main` and on `workflow_dispatch`, never on a PR, and is no required check. The job has `continue-on-error`, and the `--export-markdown` table goes to `$GITHUB_STEP_SUMMARY`. hyperfine comes from `[package.metadata.bin]`.
 - Dependabot runs weekly for `cargo` (one grouped PR) and `github-actions`, with the commit prefix `chore(deps)`. Tools in `[package.metadata.bin]` and Zensical in `uv.lock` are bumped by hand.
 
 ### 16.7 Setup and the v0.1 checklist

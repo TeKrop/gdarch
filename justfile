@@ -130,10 +130,32 @@ site-links:
 site-serve:
     uv run zensical serve -f docs/zensical.toml --open
 
-# Build the release binary. Timing it on the corpora comes with the corpora ticket.
-bench:
+# Clone material-maker and Pixelorama at their pinned commits into .corpora/.
+corpora:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    clone() {
+        dir=.corpora/$1
+        [ "$(git -C "$dir" rev-parse HEAD 2>/dev/null)" = "$3" ] && return
+        rm -rf "$dir"
+        git init -q "$dir"
+        git -C "$dir" fetch -q --depth 1 "https://github.com/$2.git" "$3"
+        git -C "$dir" checkout -q FETCH_HEAD
+    }
+    clone material-maker RodZill4/material-maker 7d6daae3c74c09720afe4138ce09699ab3591ce1
+    clone pixelorama Orama-Interactive/Pixelorama 6e76284b50d3e2948a423dcb37a96e3897fef3f5
+
+# Check the corpora's expected results. Add teklondike with GDARCH_TEKLONDIKE=<path to 5fd4750>.
+test-corpora: corpora
+    cargo test --locked --test corpora -- --include-ignored {{ if env("GDARCH_TEKLONDIKE", "") == "" { "--skip teklondike" } else { "" } }}
+
+# Time the release binary on both corpora with hyperfine, and write the table to bench.md.
+# It reports times and never fails on one, since a laptop and a CI runner differ.
+bench: corpora
     just build release
-    @echo "The corpora at pinned commits arrive with the corpora ticket (#70)."
+    cargo bin hyperfine --warmup 2 --ignore-failure --export-markdown bench.md \
+        -n material-maker "target/release/gdarch check .corpora/material-maker" \
+        -n pixelorama "target/release/gdarch check .corpora/pixelorama"
 
 # Run everything CI runs. This recipe changes no files.
 check:
