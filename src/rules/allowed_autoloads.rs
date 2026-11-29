@@ -21,6 +21,7 @@ declare_rule! {
     meta: Meta {
         id: "allowed-autoloads",
         summary: "An autoload that isn't in `allow`",
+        help: "Add the autoload to `allow`, or make it a node the scene owns",
         family: Family::Coupling,
         scope: Scope::Line,
         presets: &[],

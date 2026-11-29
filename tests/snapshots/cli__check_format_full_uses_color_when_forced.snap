@@ -17,11 +17,13 @@ exit_code: 1
 [36m--> [0mtests/fixtures/dependency-cycle/a.gd
     tests/fixtures/dependency-cycle/a.gd[36m:[0m2 [2m->[0m tests/fixtures/dependency-cycle/b.gd [2m(class-ref)[0m
     tests/fixtures/dependency-cycle/b.gd[36m:[0m2 [2m->[0m tests/fixtures/dependency-cycle/a.gd [2m(extends)[0m
+[1m[96mhelp[0m: Cut a dependency on the cycle with a signal or a shared third script
 
 [1m[91merror[dependency-cycle][0m[1m: 2 files depend on each other through 2 dependencies: events.gd -> hud.gd -> events.gd[0m
 [36m--> [0mtests/fixtures/dependency-cycle/events.gd
     tests/fixtures/dependency-cycle/events.gd[36m:[0m2 [2m->[0m tests/fixtures/dependency-cycle/hud.gd [2m(preload)[0m
     tests/fixtures/dependency-cycle/hud.gd[36m:[0m4 [2m->[0m tests/fixtures/dependency-cycle/events.gd [2m(autoload)[0m
+[1m[96mhelp[0m: Cut a dependency on the cycle with a signal or a shared third script
 
 [1m[91merror[dependency-cycle][0m[1m: 3 files depend on each other through 5 dependencies: game/board.gd -> game/card.gd -> game/board.gd[0m
 [36m--> [0mtests/fixtures/dependency-cycle/game/board.gd
@@ -30,11 +32,13 @@ exit_code: 1
     tests/fixtures/dependency-cycle/game/board.gd[36m:[0m4 [2m->[0m tests/fixtures/dependency-cycle/game/pile.gd [2m(class-ref)[0m
     tests/fixtures/dependency-cycle/game/card.gd[36m:[0m2 [2m->[0m tests/fixtures/dependency-cycle/game/pile.gd [2m(preload)[0m
     tests/fixtures/dependency-cycle/game/pile.gd[36m:[0m2 [2m->[0m tests/fixtures/dependency-cycle/game/board.gd [2m(extends)[0m
+[1m[96mhelp[0m: Cut a dependency on the cycle with a signal or a shared third script
 
 [1m[91merror[dependency-cycle][0m[1m: 2 files depend on each other through 2 dependencies: quest.gd -> addons/dialog/dialog.gd -> quest.gd[0m
 [36m--> [0mtests/fixtures/dependency-cycle/quest.gd
     tests/fixtures/dependency-cycle/quest.gd[36m:[0m2 [2m->[0m tests/fixtures/dependency-cycle/addons/dialog/dialog.gd [2m(preload)[0m
     tests/fixtures/dependency-cycle/addons/dialog/dialog.gd[36m:[0m2 [2m->[0m tests/fixtures/dependency-cycle/quest.gd [2m(preload)[0m
+[1m[96mhelp[0m: Cut a dependency on the cycle with a signal or a shared third script
 
 [1m[91merror[dependency-cycle][0m[1m: 3 files depend on each other through 4 dependencies: same/a.gd -> same/b.gd -> same/c.gd -> same/a.gd[0m
 [36m--> [0mtests/fixtures/dependency-cycle/same/a.gd
@@ -42,12 +46,14 @@ exit_code: 1
     tests/fixtures/dependency-cycle/same/b.gd[36m:[0m2 [2m->[0m tests/fixtures/dependency-cycle/same/c.gd [2m(preload)[0m
     tests/fixtures/dependency-cycle/same/c.gd[36m:[0m2 [2m->[0m tests/fixtures/dependency-cycle/same/a.gd [2m(preload)[0m
     tests/fixtures/dependency-cycle/same/c.gd[36m:[0m3 [2m->[0m tests/fixtures/dependency-cycle/same/b.gd [2m(preload)[0m
+[1m[96mhelp[0m: Cut a dependency on the cycle with a signal or a shared third script
 
 [1m[91merror[dependency-cycle][0m[1m: 3 files depend on each other through 3 dependencies: scenes/enemy.gd -> scenes/level.tscn -> scenes/enemy.tscn -> scenes/enemy.gd[0m
 [36m--> [0mtests/fixtures/dependency-cycle/scenes/enemy.gd
     tests/fixtures/dependency-cycle/scenes/enemy.gd[36m:[0m2 [2m->[0m tests/fixtures/dependency-cycle/scenes/level.tscn [2m(preload)[0m
     tests/fixtures/dependency-cycle/scenes/level.tscn[36m:[0m8 [2m->[0m tests/fixtures/dependency-cycle/scenes/enemy.tscn [2m(instances)[0m
     tests/fixtures/dependency-cycle/scenes/enemy.tscn[36m:[0m7 [2m->[0m tests/fixtures/dependency-cycle/scenes/enemy.gd [2m(attaches)[0m
+[1m[96mhelp[0m: Cut a dependency on the cycle with a signal or a shared third script
 
 [1m[32mChecked[0m 21 files (18 gd, 3 tscn) in [TIME]
 Found [1m[91m6 errors[0m

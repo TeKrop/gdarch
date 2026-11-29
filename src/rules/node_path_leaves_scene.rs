@@ -54,6 +54,7 @@ declare_rule! {
     meta: Meta {
         id: "node-path-leaves-scene",
         summary: "An exported `NodePath` in a scene that points outside it",
+        help: "Leave the export empty and set it on the instance in the parent scene",
         family: Family::NodeAccess,
         scope: Scope::Line,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],

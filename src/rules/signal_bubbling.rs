@@ -49,6 +49,7 @@ declare_rule! {
     meta: Meta {
         id: "signal-bubbling",
         summary: "A signal re-emitted through two or more parents in a row",
+        help: "Connect to the emitter directly, or through an event bus autoload",
         family: Family::Signals,
         scope: Scope::Line,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],

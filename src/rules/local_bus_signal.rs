@@ -63,6 +63,7 @@ declare_rule! {
     meta: Meta {
         id: "local-bus-signal",
         summary: "An event bus signal that only one scene and its child use",
+        help: "Declare the signal on its emitter and connect it in the scene with both",
         family: Family::Signals,
         scope: Scope::Line,
         presets: &[(Preset::Strict, Level::Warn)],

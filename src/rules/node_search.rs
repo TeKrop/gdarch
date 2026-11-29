@@ -33,6 +33,7 @@ declare_rule! {
     meta: Meta {
         id: "node-search",
         summary: "A `find_child()` or `find_children()` call",
+        help: "Export a node property and assign the node in the scene that holds both",
         family: Family::NodeAccess,
         scope: Scope::Line,
         presets: &[(Preset::Strict, Level::Warn)],

@@ -210,6 +210,13 @@
             "null"
           ]
         },
+        "help": {
+          "description": "How to fix the violation, in one line. Left out for a project rule.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "keys": {
           "description": "The baseline entries the violation needs.",
           "type": "array",

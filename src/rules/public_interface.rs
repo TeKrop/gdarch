@@ -80,6 +80,7 @@ declare_rule! {
     meta: Meta {
         id: "public-interface",
         summary: "A class with too many public members",
+        help: "Split the class by what its callers use, or make members private",
         family: Family::Coupling,
         scope: Scope::File,
         presets: &[(Preset::Strict, Level::Warn)],

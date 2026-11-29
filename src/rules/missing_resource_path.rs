@@ -33,6 +33,7 @@ declare_rule! {
     meta: Meta {
         id: "missing-resource-path",
         summary: "A `res://` or `uid://` path that names nothing",
+        help: "Point the reference at the file's new path or at its `uid://`",
         family: Family::Boundaries,
         scope: Scope::Line,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],

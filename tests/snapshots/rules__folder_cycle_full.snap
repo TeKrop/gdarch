@@ -14,6 +14,7 @@ error[folder-cycle]: 3 folder groups depend on each other through 5 folder depen
         tests/fixtures/folder-cycle/ui/menu.gd:3 -> tests/fixtures/folder-cycle/main.gd (preload)
     tests/fixtures/folder-cycle/ui -> tests/fixtures/folder-cycle/game (1 file pair)
         tests/fixtures/folder-cycle/ui/menu.gd:4 -> tests/fixtures/folder-cycle/game/board.gd (preload)
+help: Move the file a wrong-way dependency points to into a folder both use
 
 error[folder-cycle]: 2 folder groups depend on each other through 2 folder dependencies (2 file pairs): app -> app/magik -> app
 --> tests/fixtures/folder-cycle/app
@@ -21,6 +22,7 @@ error[folder-cycle]: 2 folder groups depend on each other through 2 folder depen
         tests/fixtures/folder-cycle/app/menu.gd:3 -> tests/fixtures/folder-cycle/app/magik/magik.gd (preload)
     tests/fixtures/folder-cycle/app/magik -> tests/fixtures/folder-cycle/app (1 file pair)
         tests/fixtures/folder-cycle/app/magik/spells/fire.gd:4 -> tests/fixtures/folder-cycle/app/menu.gd (preload)
+help: Move the file a wrong-way dependency points to into a folder both use
 
 error[folder-cycle]: 2 folder groups depend on each other through 2 folder dependencies (3 file pairs): app/magik -> app/magik/spells -> app/magik
 --> tests/fixtures/folder-cycle/app/magik
@@ -29,6 +31,7 @@ error[folder-cycle]: 2 folder groups depend on each other through 2 folder depen
         tests/fixtures/folder-cycle/app/magik/magik.gd:4 -> tests/fixtures/folder-cycle/app/magik/spells/ice.gd (preload)
     tests/fixtures/folder-cycle/app/magik/spells -> tests/fixtures/folder-cycle/app/magik (1 file pair)
         tests/fixtures/folder-cycle/app/magik/spells/ice.gd:1 -> tests/fixtures/folder-cycle/app/magik/base.gd (extends)
+help: Move the file a wrong-way dependency points to into a folder both use
 
 Checked 12 files (12 gd) in [TIME]
 Found 3 errors

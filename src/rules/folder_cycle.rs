@@ -54,6 +54,7 @@ declare_rule! {
     meta: Meta {
         id: "folder-cycle",
         summary: "A dependency cycle between folder groups",
+        help: "Move the file a wrong-way dependency points to into a folder both use",
         family: Family::Coupling,
         scope: Scope::Tangle,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],

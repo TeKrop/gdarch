@@ -16,18 +16,24 @@ error[node-search]: `find_child("Player")` searches the tree for a node (baselin
   |
 5 |     find_child("Player")
   |     ^^^^^^^^^^^^^^^^^^^^
+  |
+help: Export a node property and assign the node in the scene that holds both
 
 error[node-search]: `find_child("Player")` searches the tree for a node (baseline allows 1, found 2)
  --> tests/fixtures/baseline/grown.gd:6:2
   |
 6 |     find_child("Player")
   |     ^^^^^^^^^^^^^^^^^^^^
+  |
+help: Export a node property and assign the node in the scene that holds both
 
 error[node-search]: `find_child("New")` searches the tree for a node
  --> tests/fixtures/baseline/swap.gd:5:2
   |
 5 |     find_child("New")
   |     ^^^^^^^^^^^^^^^^^
+  |
+help: Export a node property and assign the node in the scene that holds both
 
 error[stale-baseline-entry]: `fan-out`: baseline allows 3, measured 2
 --> tests/fixtures/baseline/hub.gd

@@ -55,6 +55,7 @@ declare_rule! {
     meta: Meta {
         id: "script-inheritance-depth",
         summary: "A class more than `max` classes deep in its `extends` chain",
+        help: "Move what the deepest class adds into a child node of its own",
         family: Family::Coupling,
         scope: Scope::File,
         presets: &[(Preset::Strict, Level::Warn)],

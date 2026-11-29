@@ -75,9 +75,11 @@ error[node-search]: `find_child("Player")` searches the tree for a node
   |
 5 |     find_child("Player")
   |     ^^^^^^^^^^^^^^^^^^^^
+  |
+help: Export a node property and assign the node in the scene that holds both
 ```
 
-The carets underline the code the rule flags. In a `.tscn`, `.tres` or `project.godot` file they underline the whole entry.
+The carets underline the code the rule flags. In a `.tscn`, `.tres` or `project.godot` file they underline the whole entry. The `help` line says in one line how to fix the violation, and the rule's page gives the whole fix. A project rule has no help line.
 
 A violation with no snippet, such as a cycle or a stale baseline entry, keeps the same header and a `-->` line with its path. A cycle then lists every dependency between its files: first the loop the message names, in order, then the rest in sort order.
 
@@ -108,6 +110,7 @@ One pretty-printed document. [`schema/output-v1.json`](https://github.com/TeKrop
       "path": "hub.gd",
       "message": "depends on 2 project files, more than the max of 1",
       "docs_url": "https://tekrop.github.io/gdarch/rules/fan-out.html",
+      "help": "Split the file so each part uses fewer files",
       "keys": [{ "path": "hub.gd", "key": "fan-out" }],
       "baselined": true,
       "related": [
@@ -131,7 +134,7 @@ What sets `json` apart from the text formats:
 - `stale` lists the stale baseline entries as `gdarch-baseline.json` writes them.
 - `warnings` holds the config warnings, and `parse_warnings` the files gdarch couldn't parse.
 - `unresolved` lists each reference gdarch couldn't follow. The text formats only count them.
-- A violation with no line or column has no `line` or `column` field, rather than `null`. A project rule has no page, so its violations have no `docs_url`.
+- A violation with no line or column has no `line` or `column` field, rather than `null`. A project rule has no page and no help, so its violations have no `docs_url` or `help`.
 - The summary holds no run time, so two runs on the same project print the same bytes.
 
 A new field keeps `schema_version`. Removing a field, renaming one or changing its meaning raises it.
