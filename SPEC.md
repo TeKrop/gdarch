@@ -798,7 +798,7 @@ The palette uses only the 16 basic ANSI colors, bold and dim. `src/output/style.
 
 ### 10.2 Paths
 
-`concise`, `regular`, `full` and `json` print paths relative to the project root, with `/` and no `res://`. `github` prints paths relative to the cwd, because annotations need repo-relative paths and in Actions the cwd is the checkout. A folder group uses its folder's path, and `.` for the root's own files.
+Every format prints paths with `/` and no `res://`. `concise`, `regular`, `full` and `github` print each path the header, a related line or a snippet shows relative to the cwd, so a terminal or editor can open it, as ruff does. `github` needs that too, because annotations need repo-relative paths and in Actions the cwd is the checkout. `json`, the baseline and every message keep paths relative to the project root, so they don't change with the cwd. A folder group uses its folder's path, and `.` for the root's own files.
 
 ### 10.3 JSON
 

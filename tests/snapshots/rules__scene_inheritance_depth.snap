@@ -2,8 +2,8 @@
 source: tests/rules.rs
 expression: "regular(\"scene-inheritance-depth\")"
 ---
-enemies/boss.tscn:5: warning[scene-inheritance-depth] the scene is 2 inherited scenes deep, more than the max of 1
-enemies/final_boss.tscn:5: warning[scene-inheritance-depth] the scene is 3 inherited scenes deep, more than the max of 1
+tests/fixtures/scene-inheritance-depth/enemies/boss.tscn:5: warning[scene-inheritance-depth] the scene is 2 inherited scenes deep, more than the max of 1
+tests/fixtures/scene-inheritance-depth/enemies/final_boss.tscn:5: warning[scene-inheritance-depth] the scene is 3 inherited scenes deep, more than the max of 1
 
 Checked 4 files (4 tscn) in [TIME]
 Found 2 warnings

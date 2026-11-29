@@ -5,8 +5,13 @@ use std::fmt;
 use super::regular::header;
 use crate::model::Violation;
 
-pub(super) fn write(out: &mut impl fmt::Write, violations: &[Violation]) -> fmt::Result {
+/// Each violation's header, with `root_from_cwd` before its path.
+pub(super) fn write(
+    out: &mut impl fmt::Write,
+    violations: &[Violation],
+    root_from_cwd: &str,
+) -> fmt::Result {
     violations
         .iter()
-        .try_for_each(|violation| header(out, violation))
+        .try_for_each(|violation| header(out, violation, root_from_cwd))
 }

@@ -258,6 +258,18 @@ fn check_format_github_climbs_out_of_a_subfolder_cwd() {
 }
 
 #[test]
+fn check_prints_paths_from_a_subfolder_cwd() {
+    assert_check_snapshot!(
+        gdarch()
+            .current_dir(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/fixtures/dependency-cycle/game"
+            ))
+            .args(["check"])
+    );
+}
+
+#[test]
 fn check_warns_on_a_broken_script_and_counts_what_it_could_not_see() {
     // broken.gd fails to parse, missing.gd preloads a missing file, and the
     // a.gd and b.gd cycle still fails the run. engine.gd names only engine classes.

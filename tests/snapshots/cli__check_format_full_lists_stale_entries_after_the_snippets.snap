@@ -12,34 +12,34 @@ success: false
 exit_code: 1
 ----- stdout -----
 error[node-search]: `find_child("Player")` searches the tree for a node (baseline allows 1, found 2)
- --> grown.gd:5:2
+ --> tests/fixtures/baseline/grown.gd:5:2
   |
 5 |     find_child("Player")
   |     ^^^^^^^^^^^^^^^^^^^^
 
 error[node-search]: `find_child("Player")` searches the tree for a node (baseline allows 1, found 2)
- --> grown.gd:6:2
+ --> tests/fixtures/baseline/grown.gd:6:2
   |
 6 |     find_child("Player")
   |     ^^^^^^^^^^^^^^^^^^^^
 
 error[node-search]: `find_child("New")` searches the tree for a node
- --> swap.gd:5:2
+ --> tests/fixtures/baseline/swap.gd:5:2
   |
 5 |     find_child("New")
   |     ^^^^^^^^^^^^^^^^^
 
 error[stale-baseline-entry]: `fan-out`: baseline allows 3, measured 2
---> hub.gd
+--> tests/fixtures/baseline/hub.gd
 
 error[stale-baseline-entry]: `gone-rule` `anything`: matches no violation
---> log.gd
+--> tests/fixtures/baseline/log.gd
 
 error[stale-baseline-entry]: `node-search` `find_child("Enemy")`: baseline allows 2, found 1
---> lowered.gd
+--> tests/fixtures/baseline/lowered.gd
 
 error[stale-baseline-entry]: `node-search` `find_child("Old")`: matches no violation
---> swap.gd
+--> tests/fixtures/baseline/swap.gd
 
 Checked 5 files (5 gd) in [TIME]
 Found 3 errors and 4 stale baseline entries, and the baseline accepted 3 violations

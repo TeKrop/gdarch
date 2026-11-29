@@ -3,10 +3,10 @@ source: tests/rules.rs
 expression: "full(\"fan-in\")"
 ---
 warning[fan-in]: 3 project files depend on it, more than the max of 2
---> score.gd
-    hud.gd:2 -> score.gd (preload)
-    level.gd:2 -> score.gd (preload)
-    menu.gd:2 -> score.gd (preload)
+--> tests/fixtures/fan-in/score.gd
+    tests/fixtures/fan-in/hud.gd:2 -> tests/fixtures/fan-in/score.gd (preload)
+    tests/fixtures/fan-in/level.gd:2 -> tests/fixtures/fan-in/score.gd (preload)
+    tests/fixtures/fan-in/menu.gd:2 -> tests/fixtures/fan-in/score.gd (preload)
 
 Checked 5 files (5 gd) in [TIME]
 Found 1 warning

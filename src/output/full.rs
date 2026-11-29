@@ -16,22 +16,26 @@ use super::regular::{
 use super::style::{self, COLON, PLAIN};
 use crate::model::{Level, MemberKind, Related, Violation};
 
+/// Each violation, its snippet read from `file_texts` by project path, and
+/// every path shown with `root_from_cwd` before it.
 pub(super) fn write(
     out: &mut impl fmt::Write,
     violations: &[Violation],
     file_texts: &BTreeMap<String, String>,
+    root_from_cwd: &str,
 ) -> fmt::Result {
     let renderer = Renderer::styled()
         .error(style::level(Level::Error))
         .warning(style::level(Level::Warn))
         .line_num(COLON);
     for violation in violations {
-        if let Some(group) = snippet(violation, file_texts) {
+        if let Some(group) = snippet(violation, file_texts, root_from_cwd) {
             writeln!(out, "{}\n", renderer.render(&[group]))?;
             continue;
         }
-        writeln!(out, "{}", renderer.render(&[origin(violation)]))?;
-        related_lines(out, violation)?;
+        let origin = origin(violation, root_from_cwd);
+        writeln!(out, "{}", renderer.render(&[origin]))?;
+        related_lines(out, violation, root_from_cwd)?;
         writeln!(out)?;
     }
     Ok(())
@@ -41,7 +45,11 @@ pub(super) fn write(
 /// shortest cycle first, so the cycle reads in order, then the rest in sort
 /// order. A `folder-cycle` violation shows each folder dependency, then its
 /// file dependencies indented below it.
-fn related_lines(out: &mut impl fmt::Write, violation: &Violation) -> fmt::Result {
+fn related_lines(
+    out: &mut impl fmt::Write,
+    violation: &Violation,
+    root_from_cwd: &str,
+) -> fmt::Result {
     if violation.member_kind == MemberKind::File {
         let walk = walk(violation);
         let rest = violation.related.iter().filter(|related| {
@@ -49,7 +57,7 @@ fn related_lines(out: &mut impl fmt::Write, violation: &Violation) -> fmt::Resul
             !walk.iter().any(|walked| ptr::eq(*walked, *related))
         });
         for related in walk.iter().copied().chain(rest) {
-            related_line(out, related)?;
+            related_line(out, related, root_from_cwd)?;
         }
         return Ok(());
     }
@@ -59,11 +67,11 @@ fn related_lines(out: &mut impl fmt::Write, violation: &Violation) -> fmt::Resul
         .iter()
         .filter_map(|hop| Some((*hop, folder_dependencies.remove(hop)?)))
         .collect();
-    for ((from, to), related) in walked.into_iter().chain(folder_dependencies) {
-        folder_dependency_line(out, from, to, &related)?;
+    for (hop, related) in walked.into_iter().chain(folder_dependencies) {
+        folder_dependency_line(out, hop, &related, root_from_cwd)?;
         for related in related {
             write!(out, "    ")?;
-            related_line(out, related)?;
+            related_line(out, related, root_from_cwd)?;
         }
     }
     Ok(())
@@ -75,18 +83,19 @@ fn related_lines(out: &mut impl fmt::Write, violation: &Violation) -> fmt::Resul
 fn snippet<'a>(
     violation: &'a Violation,
     file_texts: &'a BTreeMap<String, String>,
+    root_from_cwd: &str,
 ) -> Option<Group<'a>> {
     let text = file_texts.get(&violation.path)?;
     let line = line_span(text, violation.line?)?;
     let at = caret(&text[line.clone()], violation.column);
     let primary = Snippet::source(text.as_str())
-        .path(violation.path.as_str())
+        .path(format!("{root_from_cwd}{}", violation.path))
         .annotation(AnnotationKind::Primary.span(line.start + at.start..line.start + at.end));
     let group = title(violation).element(primary);
     let related = violation
         .related
         .iter()
-        .map(|related| related_element(related, file_texts));
+        .map(|related| related_element(related, file_texts, root_from_cwd));
     Some(group.elements(related))
 }
 
@@ -103,8 +112,8 @@ fn title(violation: &Violation) -> Title<'_> {
 
 /// The title and ` --> path:line` of a violation with no snippet, so its
 /// header has the shape of one with a snippet.
-fn origin(violation: &Violation) -> Group<'_> {
-    let origin = Origin::path(violation.path.as_str());
+fn origin<'a>(violation: &'a Violation, root_from_cwd: &str) -> Group<'a> {
+    let origin = Origin::path(format!("{root_from_cwd}{}", violation.path));
     let origin = match violation.line {
         Some(line) => origin.line(line),
         None => origin,
@@ -117,25 +126,26 @@ fn origin(violation: &Violation) -> Group<'_> {
 fn related_element<'a>(
     related: &'a Related,
     file_texts: &'a BTreeMap<String, String>,
+    root_from_cwd: &str,
 ) -> Element<'a> {
     let span = file_texts
         .get(&related.path)
         .and_then(|text| Some((text, line_span(text, related.line)?)));
     let Some((text, span)) = span else {
         let text = format!(
-            "{}:{} {}",
+            "{root_from_cwd}{}:{} {}",
             related.path,
             related.line,
-            note(related, "", PLAIN)
+            note(related, root_from_cwd, PLAIN)
         );
         return annotate_snippets::Level::NOTE.message(text).into();
     };
     Snippet::source(text.as_str())
-        .path(related.path.as_str())
+        .path(format!("{root_from_cwd}{}", related.path))
         .annotation(
             AnnotationKind::Context
                 .span(span)
-                .label(note(related, "", PLAIN)),
+                .label(note(related, root_from_cwd, PLAIN)),
         )
         .into()
 }
@@ -189,7 +199,7 @@ mod tests {
             ..Violation::default()
         };
         let mut out = String::new();
-        write(&mut out, &[violation], &BTreeMap::new()).unwrap();
+        write(&mut out, &[violation], &BTreeMap::new(), "").unwrap();
         let plain = anstream::adapter::strip_str(&out).to_string();
         assert_eq!(
             plain,
@@ -235,7 +245,7 @@ mod tests {
             ),
         ]);
         let mut out = String::new();
-        write(&mut out, &[violation], &file_texts).unwrap();
+        write(&mut out, &[violation], &file_texts, "").unwrap();
         assert!(
             out.starts_with("\x1b[1m\x1b[91merror[upward-node-access]\x1b[0m"),
             "{out:?}"

@@ -197,7 +197,7 @@ fn an_entry_turns_stale_when_its_violation_goes_away_by_config() {
     );
     fs::write(excluded.join("gdarch.toml"), config).unwrap();
     let lines = stale_lines(&excluded);
-    let lowered = lines.iter().find(|line| line.starts_with("lowered.gd"));
+    let lowered = lines.iter().find(|line| line.contains("lowered.gd:"));
     assert!(
         lowered.is_some_and(|line| line.contains("matches no violation")),
         "{lines:#?}"

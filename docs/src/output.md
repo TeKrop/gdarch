@@ -14,7 +14,7 @@ icon: lucide/file-output
 | [`json`](#json) | Tools and scripts |
 | [`github`](#github) | Annotations on a GitHub Actions run |
 
-Paths are relative to the project root, with `/` and no `res://`, except in `github`.
+Paths use `/` and no `res://`. The paths at the start of a line are relative to the folder you run gdarch from, so your terminal or editor can open them. `json` and the messages keep paths relative to the project root.
 
 ## `regular`
 

@@ -11,28 +11,28 @@ info:
 success: true
 exit_code: 0
 ----- stdout -----
-a.gd: warning[dependency-cycle] 2 files depend on each other through 2 dependencies: a.gd -> b.gd -> a.gd
-    a.gd:2 -> b.gd (class-ref)
-    b.gd:2 -> a.gd (extends)
-events.gd: warning[dependency-cycle] 2 files depend on each other through 2 dependencies: events.gd -> hud.gd -> events.gd
-    events.gd:2 -> hud.gd (preload)
-    hud.gd:4 -> events.gd (autoload)
-game/board.gd: warning[dependency-cycle] 3 files depend on each other through 5 dependencies: game/board.gd -> game/card.gd -> game/board.gd
-    game/board.gd:3 -> game/card.gd (preload)
-    game/card.gd:3 -> game/board.gd (load)
+tests/fixtures/dependency-cycle/a.gd: warning[dependency-cycle] 2 files depend on each other through 2 dependencies: a.gd -> b.gd -> a.gd
+    tests/fixtures/dependency-cycle/a.gd:2 -> tests/fixtures/dependency-cycle/b.gd (class-ref)
+    tests/fixtures/dependency-cycle/b.gd:2 -> tests/fixtures/dependency-cycle/a.gd (extends)
+tests/fixtures/dependency-cycle/events.gd: warning[dependency-cycle] 2 files depend on each other through 2 dependencies: events.gd -> hud.gd -> events.gd
+    tests/fixtures/dependency-cycle/events.gd:2 -> tests/fixtures/dependency-cycle/hud.gd (preload)
+    tests/fixtures/dependency-cycle/hud.gd:4 -> tests/fixtures/dependency-cycle/events.gd (autoload)
+tests/fixtures/dependency-cycle/game/board.gd: warning[dependency-cycle] 3 files depend on each other through 5 dependencies: game/board.gd -> game/card.gd -> game/board.gd
+    tests/fixtures/dependency-cycle/game/board.gd:3 -> tests/fixtures/dependency-cycle/game/card.gd (preload)
+    tests/fixtures/dependency-cycle/game/card.gd:3 -> tests/fixtures/dependency-cycle/game/board.gd (load)
     ... 3 more dependencies between 1 more file, see --format full
-quest.gd: warning[dependency-cycle] 2 files depend on each other through 2 dependencies: quest.gd -> addons/dialog/dialog.gd -> quest.gd
-    quest.gd:2 -> addons/dialog/dialog.gd (preload)
-    addons/dialog/dialog.gd:2 -> quest.gd (preload)
-same/a.gd: warning[dependency-cycle] 3 files depend on each other through 4 dependencies: same/a.gd -> same/b.gd -> same/c.gd -> same/a.gd
-    same/a.gd:3 -> same/b.gd (preload)
-    same/b.gd:2 -> same/c.gd (preload)
-    same/c.gd:2 -> same/a.gd (preload)
+tests/fixtures/dependency-cycle/quest.gd: warning[dependency-cycle] 2 files depend on each other through 2 dependencies: quest.gd -> addons/dialog/dialog.gd -> quest.gd
+    tests/fixtures/dependency-cycle/quest.gd:2 -> tests/fixtures/dependency-cycle/addons/dialog/dialog.gd (preload)
+    tests/fixtures/dependency-cycle/addons/dialog/dialog.gd:2 -> tests/fixtures/dependency-cycle/quest.gd (preload)
+tests/fixtures/dependency-cycle/same/a.gd: warning[dependency-cycle] 3 files depend on each other through 4 dependencies: same/a.gd -> same/b.gd -> same/c.gd -> same/a.gd
+    tests/fixtures/dependency-cycle/same/a.gd:3 -> tests/fixtures/dependency-cycle/same/b.gd (preload)
+    tests/fixtures/dependency-cycle/same/b.gd:2 -> tests/fixtures/dependency-cycle/same/c.gd (preload)
+    tests/fixtures/dependency-cycle/same/c.gd:2 -> tests/fixtures/dependency-cycle/same/a.gd (preload)
     ... 1 more dependency between the same files, see --format full
-scenes/enemy.gd: warning[dependency-cycle] 3 files depend on each other through 3 dependencies: scenes/enemy.gd -> scenes/level.tscn -> scenes/enemy.tscn -> scenes/enemy.gd
-    scenes/enemy.gd:2 -> scenes/level.tscn (preload)
-    scenes/level.tscn:8 -> scenes/enemy.tscn (instances)
-    scenes/enemy.tscn:7 -> scenes/enemy.gd (attaches)
+tests/fixtures/dependency-cycle/scenes/enemy.gd: warning[dependency-cycle] 3 files depend on each other through 3 dependencies: scenes/enemy.gd -> scenes/level.tscn -> scenes/enemy.tscn -> scenes/enemy.gd
+    tests/fixtures/dependency-cycle/scenes/enemy.gd:2 -> tests/fixtures/dependency-cycle/scenes/level.tscn (preload)
+    tests/fixtures/dependency-cycle/scenes/level.tscn:8 -> tests/fixtures/dependency-cycle/scenes/enemy.tscn (instances)
+    tests/fixtures/dependency-cycle/scenes/enemy.tscn:7 -> tests/fixtures/dependency-cycle/scenes/enemy.gd (attaches)
 
 Checked 21 files (18 gd, 3 tscn) in [TIME]
 Found 6 warnings

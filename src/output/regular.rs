@@ -10,22 +10,28 @@ use super::style::{self, DIM, PATH, paint};
 use crate::graph::shortest_cycle;
 use crate::model::{MemberKind, Related, Violation, is_inside};
 
-pub(super) fn write(out: &mut impl fmt::Write, violations: &[Violation]) -> fmt::Result {
+/// Each violation, with every path in front of `root_from_cwd`, the
+/// project root as seen from the cwd.
+pub(super) fn write(
+    out: &mut impl fmt::Write,
+    violations: &[Violation],
+    root_from_cwd: &str,
+) -> fmt::Result {
     for violation in violations {
-        header(out, violation)?;
+        header(out, violation, root_from_cwd)?;
         if !violation.members.is_empty() {
             match violation.member_kind {
-                MemberKind::File => tangle(out, violation)?,
-                MemberKind::FolderGroup => folder_tangle(out, violation)?,
+                MemberKind::File => tangle(out, violation, root_from_cwd)?,
+                MemberKind::FolderGroup => folder_tangle(out, violation, root_from_cwd)?,
             }
             continue;
         }
         if violation.value.is_some() {
-            threshold(out, violation)?;
+            threshold(out, violation, root_from_cwd)?;
             continue;
         }
         for related in &violation.related {
-            related_line(out, related)?;
+            related_line(out, related, root_from_cwd)?;
         }
     }
     Ok(())
@@ -33,10 +39,15 @@ pub(super) fn write(out: &mut impl fmt::Write, violations: &[Violation]) -> fmt:
 
 /// The violation's first line, `path:line:col: error[rule-id] message`, with
 /// no line or column it doesn't know: the path bold, the colons cyan, and
-/// `error[rule-id]` in the level's style.
-pub(super) fn header(out: &mut impl fmt::Write, violation: &Violation) -> fmt::Result {
+/// `error[rule-id]` in the level's style. `root_from_cwd` goes before the path.
+pub(super) fn header(
+    out: &mut impl fmt::Write,
+    violation: &Violation,
+    root_from_cwd: &str,
+) -> fmt::Result {
     let colon = style::colon();
-    write!(out, "{}", paint(PATH, &violation.path))?;
+    let path = format!("{root_from_cwd}{}", violation.path);
+    write!(out, "{}", paint(PATH, path))?;
     if let Some(line) = violation.line {
         write!(out, "{colon}{line}")?;
         if let Some(column) = violation.column {
@@ -51,19 +62,25 @@ pub(super) fn header(out: &mut impl fmt::Write, violation: &Violation) -> fmt::R
     writeln!(out, "{colon} {id} {}", violation.message)
 }
 
-/// `    path:line -> target (kind)`, with the arrow and the kind dimmed.
-pub(super) fn related_line(out: &mut impl fmt::Write, related: &Related) -> fmt::Result {
+/// `    path:line -> target (kind)`, with the arrow and the kind dimmed, and
+/// `root_from_cwd` before both paths.
+pub(super) fn related_line(
+    out: &mut impl fmt::Write,
+    related: &Related,
+    root_from_cwd: &str,
+) -> fmt::Result {
     let colon = style::colon();
-    let note = note(related, "", DIM);
-    writeln!(out, "    {}{colon}{} {note}", related.path, related.line)
+    let note = note(related, root_from_cwd, DIM);
+    let (path, line) = (&related.path, related.line);
+    writeln!(out, "    {root_from_cwd}{path}{colon}{line} {note}")
 }
 
 /// Each hop of one shortest cycle, at its first dependency in sort order,
 /// then a line counting the file pairs and files the cycle leaves out.
-fn tangle(out: &mut impl fmt::Write, violation: &Violation) -> fmt::Result {
+fn tangle(out: &mut impl fmt::Write, violation: &Violation, root_from_cwd: &str) -> fmt::Result {
     let walk = walk(violation);
     for related in &walk {
-        related_line(out, related)?;
+        related_line(out, related, root_from_cwd)?;
     }
     more_line(out, violation, file_pairs(violation).len(), walk.len())
 }
@@ -94,12 +111,16 @@ pub(super) fn walk(violation: &Violation) -> Vec<&Related> {
 
 /// Each hop of one shortest folder cycle with its count of file pairs, then
 /// a line counting the folder dependencies and groups the cycle leaves out.
-fn folder_tangle(out: &mut impl fmt::Write, violation: &Violation) -> fmt::Result {
+fn folder_tangle(
+    out: &mut impl fmt::Write,
+    violation: &Violation,
+    root_from_cwd: &str,
+) -> fmt::Result {
     let folder_dependencies = folder_dependencies(violation);
     let walk = folder_walk(&violation.path, &folder_dependencies);
-    for &(from, to) in &walk {
-        let related = folder_dependencies.get(&(from, to));
-        folder_dependency_line(out, from, to, related.map_or(&[], Vec::as_slice))?;
+    for &hop in &walk {
+        let related = folder_dependencies.get(&hop).map_or(&[][..], Vec::as_slice);
+        folder_dependency_line(out, hop, related, root_from_cwd)?;
     }
     more_line(out, violation, folder_dependencies.len(), walk.len())
 }
@@ -181,12 +202,13 @@ fn folder_group_of<'v>(members: &'v [String], file: &str) -> &'v str {
     deepest.map_or("", String::as_str)
 }
 
-/// `    from -> to (N file pairs)`, the arrow and the count dimmed.
+/// `    from -> to (N file pairs)`, the arrow and the count dimmed, and
+/// `root_from_cwd` before both folder groups.
 pub(super) fn folder_dependency_line(
     out: &mut impl fmt::Write,
-    from: &str,
-    to: &str,
+    (from, to): (&str, &str),
     related: &[&Related],
+    root_from_cwd: &str,
 ) -> fmt::Result {
     let pairs: BTreeSet<(&str, Option<&str>)> = related
         .iter()
@@ -199,7 +221,7 @@ pub(super) fn folder_dependency_line(
     );
     writeln!(
         out,
-        "    {from} {} {to} {}",
+        "    {root_from_cwd}{from} {} {root_from_cwd}{to} {}",
         paint(DIM, "->"),
         paint(DIM, count)
     )
@@ -211,9 +233,9 @@ const THRESHOLD_EXAMPLES: usize = 3;
 
 /// The first [`THRESHOLD_EXAMPLES`] related lines, then a line counting the
 /// files left out.
-fn threshold(out: &mut impl fmt::Write, violation: &Violation) -> fmt::Result {
+fn threshold(out: &mut impl fmt::Write, violation: &Violation, root_from_cwd: &str) -> fmt::Result {
     for related in violation.related.iter().take(THRESHOLD_EXAMPLES) {
-        related_line(out, related)?;
+        related_line(out, related, root_from_cwd)?;
     }
     let more = violation.related.len().saturating_sub(THRESHOLD_EXAMPLES);
     if more == 0 {
@@ -254,7 +276,7 @@ mod tests {
 
     fn regular(violation: &Violation) -> String {
         let mut out = String::new();
-        write(&mut out, std::slice::from_ref(violation)).unwrap();
+        write(&mut out, std::slice::from_ref(violation), "").unwrap();
         anstream::adapter::strip_str(&out).to_string()
     }
 

@@ -11,12 +11,12 @@ info:
 success: false
 exit_code: 1
 ----- stdout -----
-a.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies: a.gd -> b.gd -> a.gd
-events.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies: events.gd -> hud.gd -> events.gd
-game/board.gd: error[dependency-cycle] 3 files depend on each other through 5 dependencies: game/board.gd -> game/card.gd -> game/board.gd
-quest.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies: quest.gd -> addons/dialog/dialog.gd -> quest.gd
-same/a.gd: error[dependency-cycle] 3 files depend on each other through 4 dependencies: same/a.gd -> same/b.gd -> same/c.gd -> same/a.gd
-scenes/enemy.gd: error[dependency-cycle] 3 files depend on each other through 3 dependencies: scenes/enemy.gd -> scenes/level.tscn -> scenes/enemy.tscn -> scenes/enemy.gd
+tests/fixtures/dependency-cycle/a.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies: a.gd -> b.gd -> a.gd
+tests/fixtures/dependency-cycle/events.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies: events.gd -> hud.gd -> events.gd
+tests/fixtures/dependency-cycle/game/board.gd: error[dependency-cycle] 3 files depend on each other through 5 dependencies: game/board.gd -> game/card.gd -> game/board.gd
+tests/fixtures/dependency-cycle/quest.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies: quest.gd -> addons/dialog/dialog.gd -> quest.gd
+tests/fixtures/dependency-cycle/same/a.gd: error[dependency-cycle] 3 files depend on each other through 4 dependencies: same/a.gd -> same/b.gd -> same/c.gd -> same/a.gd
+tests/fixtures/dependency-cycle/scenes/enemy.gd: error[dependency-cycle] 3 files depend on each other through 3 dependencies: scenes/enemy.gd -> scenes/level.tscn -> scenes/enemy.tscn -> scenes/enemy.gd
 
 Checked 21 files (18 gd, 3 tscn) in [TIME]
 Found 6 errors

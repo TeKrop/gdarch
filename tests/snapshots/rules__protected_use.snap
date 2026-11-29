@@ -2,8 +2,8 @@
 source: tests/rules.rs
 expression: "regular(\"protected-use\")"
 ---
-app/game.gd:5: error[protected-use] depends on `addons/fmod/fmod.gd`, which only files in `addons/fmod` or `app/audio` may use
-app/magik/spell.gd:3: error[protected-use] depends on `app/magik/internal/rune.gd`, which only files in `app/magik/internal` may use
+tests/fixtures/protected-use/app/game.gd:5: error[protected-use] depends on `addons/fmod/fmod.gd`, which only files in `addons/fmod` or `app/audio` may use
+tests/fixtures/protected-use/app/magik/spell.gd:3: error[protected-use] depends on `app/magik/internal/rune.gd`, which only files in `app/magik/internal` may use
 
 Checked 7 files (7 gd) in [TIME]
 Found 2 errors

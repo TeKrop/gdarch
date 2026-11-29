@@ -53,7 +53,7 @@ pub(crate) struct Report {
     /// The text of each file a violation's line points into, by project path.
     pub(crate) file_texts: BTreeMap<String, String>,
     /// The project root as seen from the cwd, joined with `/` and ending with
-    /// one, or empty. `github` puts it before every path.
+    /// one, or empty. Every format but `json` puts it before every path.
     pub(crate) root_from_cwd: String,
 }
 
@@ -61,27 +61,12 @@ pub(crate) struct Report {
 /// with the time since `check` began, or for `json` one document. `concise`,
 /// `regular` and `full` end with the line that names each reported rule.
 pub(crate) fn write(outcome: &Outcome, format: Format, out: &mut impl fmt::Write) -> fmt::Result {
+    if format == Format::Json {
+        return json::write(outcome, out);
+    }
     let report = &outcome.report;
     let stale: Vec<Violation> = report.stale.iter().map(stale_violation).collect();
-    let mut violations = String::new();
-    match format {
-        Format::Json => return json::write(outcome, out),
-        // A stale entry has no line or related entry, so `regular` shows only
-        // its header, as `concise` does. `full` gives it its own header shape.
-        Format::Concise => concise::write(&mut violations, &report.violations)
-            .and_then(|()| concise::write(&mut violations, &stale)),
-        Format::Regular => regular::write(&mut violations, &report.violations)
-            .and_then(|()| concise::write(&mut violations, &stale)),
-        Format::Full => full::write(&mut violations, &report.violations, &report.file_texts)
-            .and_then(|()| full::write(&mut violations, &stale, &report.file_texts)),
-        Format::Github => github::write(
-            &mut violations,
-            &report.violations,
-            &stale,
-            &outcome.parse_warnings,
-            &report.root_from_cwd,
-        ),
-    }?;
+    let violations = violations(outcome, format, &stale)?;
     // `full` ends a snippet with a blank line, and the summary needs exactly one.
     let violations = violations.trim_end_matches('\n');
     if !violations.is_empty() {
@@ -103,6 +88,40 @@ pub(crate) fn write(outcome: &Outcome, format: Format, out: &mut impl fmt::Write
         rules_line(out, &report.violations)?;
         stale_line(out, stale.len())
     }
+}
+
+/// The violations and stale entries of `outcome` in `format`, which isn't
+/// `json`, with every path shown from the cwd.
+fn violations(
+    outcome: &Outcome,
+    format: Format,
+    stale: &[Violation],
+) -> Result<String, fmt::Error> {
+    let report = &outcome.report;
+    let from_cwd = report.root_from_cwd.as_str();
+    let mut out = String::new();
+    match format {
+        // A stale entry has no line or related entry, so `regular` shows only
+        // its header, as `concise` does. `full` gives it its own header shape.
+        Format::Concise => concise::write(&mut out, &report.violations, from_cwd)
+            .and_then(|()| concise::write(&mut out, stale, from_cwd)),
+        Format::Regular => regular::write(&mut out, &report.violations, from_cwd)
+            .and_then(|()| concise::write(&mut out, stale, from_cwd)),
+        Format::Full => {
+            let texts = &report.file_texts;
+            full::write(&mut out, &report.violations, texts, from_cwd)
+                .and_then(|()| full::write(&mut out, stale, texts, from_cwd))
+        }
+        Format::Github => github::write(
+            &mut out,
+            &report.violations,
+            stale,
+            &outcome.parse_warnings,
+            from_cwd,
+        ),
+        Format::Json => Ok(()),
+    }?;
+    Ok(out)
 }
 
 /// `stale` as an `error` with no line, at the entry's path, under the

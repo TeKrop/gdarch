@@ -9,7 +9,7 @@ info:
 success: false
 exit_code: 1
 ----- stdout -----
-lowered.gd: error[stale-baseline-entry] `node-search` `find_child("Enemy")`: baseline allows 2, found 1
+tests/fixtures/baseline/lowered.gd: error[stale-baseline-entry] `node-search` `find_child("Enemy")`: baseline allows 2, found 1
 
 Checked 5 files (5 gd) in [TIME]
 Found 1 stale baseline entry, and the baseline accepted 1 violation
