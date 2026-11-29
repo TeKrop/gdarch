@@ -123,8 +123,32 @@
             }
           ]
         },
+        "dropped-scene-child": {
+          "description": "Flags a scene that adds a node below a node inside a subscene X without `[editable path=\"X\"]`, once per subscene. Godot drops the node when it saves or exports the scene.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "editable-children": {
-          "description": "Flags each subscene that a scene reaches into, once per subscene.",
+          "description": "Flags each subscene that a scene reaches into with Editable Children on, once per subscene.",
           "anyOf": [
             {
               "$ref": "#/$defs/RuleLevel"

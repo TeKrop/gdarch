@@ -1,0 +1,9 @@
+[gd_scene format=3 uid="uid://enemy_scene"]
+
+[node name="Enemy" type="CharacterBody2D"]
+
+[node name="Body" type="Node2D" parent="."]
+
+[node name="Sprite" type="Sprite2D" parent="Body"]
+
+[node name="Hat" type="Sprite2D" parent="Body/Sprite"]

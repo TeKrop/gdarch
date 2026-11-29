@@ -208,9 +208,9 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 - Rules that do nothing without user data (`layer-dependency`, `port-only-use`, `protected-use`) sit in `recommended` and pass when nothing is declared.
 - Every rule has an `exclude` setting (see [8.2](#82-per-rule-exclude)) and a `level`.
 
-### 5.2 The 25 rules
+### 5.2 The 26 rules
 
-`recommended` has 11 rules at `error`. `strict` adds 14 at `warn`, `allowed-autoloads` among them.
+`recommended` has 12 rules at `error`. `strict` adds 14 at `warn`, `allowed-autoloads` among them.
 
 | ID | Family | Settings and defaults | Preset |
 |---|---|---|---|
@@ -220,6 +220,7 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 | `port-only-use` | boundaries | `ports = []` | recommended |
 | `protected-use` | boundaries | `protected = []` | recommended |
 | `missing-resource-path` | boundaries | none | recommended |
+| `dropped-scene-child` | boundaries | none | recommended |
 | `upward-node-access` | node access | `max = 0` | recommended |
 | `root-node-access` | node access | none | recommended |
 | `node-path-leaves-scene` | node access | none | recommended |
@@ -387,12 +388,19 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 - **Source:** GDQuest, dependency injection glossary (verified).
 - **Baseline:** key is the call as written.
 
+#### `dropped-scene-child`
+
+- **Flags** one violation per subscene X where a project scene adds a child below a node inside X without `[editable path="X"]`. Godot drops that child when it saves or exports the scene. The packer skips a node whose owner is a non-editable instance, and every node below it (`scene/resources/packed_scene.cpp`, 4.7-stable, lines 799-801). The editor runs it on every save, and an export runs it again on each scene (`editor/export/editor_export_platform.cpp`, 4.7-stable, lines 1086-1094). Scenes under `addons/` are never flagged, and neither is an X that instances an imported file such as a `.glb`, as in `editable-children`.
+- With the tag, the same child is `editable-children`'s.
+- **Source:** the engine source above, read at the `4.7-stable` tag (verified: the code is the behavior, with no false positive).
+- **Baseline:** key is the subscene path X.
+
 #### `editable-children`
 
 - **Flags** one violation per subscene X that a project scene reaches into. Scenes under `addons/` are never flagged, and neither is an X that instances an imported file such as a `.glb`, which has no root script to export anything. It fires when:
   - the scene adds a child below a node inside X and has `[editable path="X"]`;
-  - the scene adds a child below a node inside X without the tag, and the message also says Godot drops that child when it saves or exports the scene. The packer skips a node whose owner is a non-editable instance, and every node below it (`scene/resources/packed_scene.cpp`, 4.7-stable, lines 799-801). The editor runs it on every save, and an export runs it again on each scene (`editor/export/editor_export_platform.cpp`, 4.7-stable, lines 1086-1094).
   - the scene has `[editable path="X"]` and adds no children, which means it edits X's inner properties.
+- A child added below X without the tag is `dropped-scene-child`'s.
 - There is no exemption option. Exceptions such as collision shapes use the baseline or `exclude`, since `.tscn` files have no inline suppression.
 - **Source:** abmarnie, README line 93 (loose, checked 2026-11-15): "Keep subscene children non-editable for encapsulation. Exceptions can be made (e.g., for editing collision shapes)."
 - **Docs:** if Godot 4.7 can expose an inner node of a subscene without Editable Children, the rule page points to that as the fix.
@@ -1188,7 +1196,7 @@ No aliases, no `watch` and no `new-rule` scaffold.
 
 - **Runner.** `cargo insta test --unreferenced reject` runs unit tests, integration tests and doctests, and fails when a `.snap` file belongs to no test.
 - **Script rules** are tested by their doc-comment examples. A test pulls each `gdscript` block out of `DOCS` and expects at least one violation of that rule for a flagged block and none for a clean one.
-- **Fixture rules.** A rule whose check needs more than one file has `tests/fixtures/<rule-id>/` with a `project.godot`, a `gdarch.toml` that enables only that rule, and the files. An integration test runs `gdarch::check` on each fixture and snapshots the `regular` output. These rules are `dependency-cycle`, `class-ref-cycle`, `folder-cycle`, `layer-dependency`, `fan-in`, `fan-out`, `port-only-use`, `protected-use`, `local-bus-signal`, `node-path-leaves-scene`, `scene-inheritance-depth`, `editable-children`, `signal-bubbling`, `allowed-autoloads` and `missing-resource-path`.
+- **Fixture rules.** A rule whose check needs more than one file has `tests/fixtures/<rule-id>/` with a `project.godot`, a `gdarch.toml` that enables only that rule, and the files. An integration test runs `gdarch::check` on each fixture and snapshots the `regular` output. These rules are `dependency-cycle`, `class-ref-cycle`, `folder-cycle`, `layer-dependency`, `fan-in`, `fan-out`, `port-only-use`, `protected-use`, `local-bus-signal`, `node-path-leaves-scene`, `scene-inheritance-depth`, `editable-children`, `signal-bubbling`, `allowed-autoloads`, `missing-resource-path` and `dropped-scene-child`.
 - **Facts.** Extraction of `discover`, `script`, `scene` and `project` is snapshot-tested on a fixture.
 - **Formats.** Each output format has its own snapshot tests, and `json` is checked against `output-v1.json`.
 - **Baseline.** Snapshot tests on a fixture cover a grown count, a swap, a stale entry and a lowered threshold value.
@@ -1353,6 +1361,7 @@ Places where the tickets left a gap or disagreed, and the reading this spec take
 - **Fixture rules.** [Code layers and use cases](https://github.com/TeKrop/gdarch/issues/23) lists ten graph rules. `signal-bubbling`, `allowed-autoloads` and `missing-resource-path` also need more than one file, so they get fixtures too.
 - **`folder-cycle` history.** Its `folders` setting, its pair unit and its "smaller direction" output were all replaced. Only the final model is in 5.3.
 - **`editable-children` exceptions.** Its ticket says exceptions go through "a suppression with a reason", but `.tscn` files can't hold suppressions ([Suppressions and config-side ignores](https://github.com/TeKrop/gdarch/issues/35)). Exceptions use `exclude` or the baseline.
+- **`dropped-scene-child` split from `editable-children`.** [A rule for subscene children Godot drops on save](https://github.com/TeKrop/gdarch/issues/199) moved the no-tag case out of `editable-children` into its own rule in boundaries, next to `missing-resource-path`, in `recommended` at `error`. Its source is the engine code at the `4.7-stable` tag, a verified source. The baseline key stays the subscene path.
 - **Families of the abmarnie rules.** [Scene-structure rules from abmarnie's advice](https://github.com/TeKrop/gdarch/issues/15) gave no family. `scene-inheritance-depth` goes in coupling, next to `script-inheritance-depth`, and `editable-children` in node access.
 - **Config warnings in JSON** have `path` and `message`. The tickets name the `warnings` list but not its fields.
 - **Build order.** The code layers ticket's eight steps stop at the baseline. Steps 6, 11, 12 and 13 here add config, the other commands, docs and CI in pipeline order.

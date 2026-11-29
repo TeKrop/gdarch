@@ -1,0 +1,9 @@
+---
+source: tests/rules.rs
+expression: "regular(\"dropped-scene-child\")"
+---
+tests/fixtures/dropped-scene-child/level.tscn:7:1: error[dropped-scene-child] the scene adds nodes inside subscene `Guard` with Editable Children off, and Godot drops them when it saves or exports the scene
+
+Checked 2 files (2 tscn) in [TIME]
+Found 1 error
+Read the rule with gdarch rule dropped-scene-child

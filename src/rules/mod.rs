@@ -12,6 +12,7 @@ use crate::model::{
 mod allowed_autoloads;
 mod class_ref_cycle;
 mod dependency_cycle;
+mod dropped_scene_child;
 mod editable_children;
 mod fan_in;
 mod fan_out;
@@ -346,6 +347,7 @@ pub(crate) fn builtins() -> Vec<Registered> {
         registered::<allowed_autoloads::AllowedAutoloads>(),
         registered::<class_ref_cycle::ClassRefCycle>(),
         registered::<dependency_cycle::DependencyCycle>(),
+        registered::<dropped_scene_child::DroppedSceneChild>(),
         registered::<editable_children::EditableChildren>(),
         registered::<fan_in::FanIn>(),
         registered::<fan_out::FanOut>(),

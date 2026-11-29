@@ -45,6 +45,7 @@ nav = [
         ] },
         { "Boundaries" = [
             "rules/boundaries/index.md",
+            { "dropped-scene-child" = "rules/dropped-scene-child.md" },
             { "layer-dependency" = "rules/layer-dependency.md" },
             { "missing-resource-path" = "rules/missing-resource-path.md" },
             { "port-only-use" = "rules/port-only-use.md" },

@@ -12,6 +12,7 @@ rule                      family       presets              default  flags
 allowed-autoloads         coupling     strict               off      An autoload that isn't in allow
 class-ref-cycle           coupling     strict               off      A dependency cycle between files that needs a class-ref
 dependency-cycle          coupling     recommended, strict  error    A dependency cycle between files
+dropped-scene-child       boundaries   recommended, strict  error    A node added inside a subscene that Godot drops on save
 editable-children         node access  strict               off      A scene that reaches inside a subscene it instances
 fan-in                    coupling     strict               off      A file that more than max files depend on
 fan-out                   coupling     strict               off      A file that depends on more than max files
