@@ -16,7 +16,7 @@ exit_code: 1
   "version": "[VERSION]",
   "schema_version": 1,
   "summary": {
-    "errors": 2,
+    "errors": 1,
     "warnings": 0,
     "baselined": 0,
     "files": 6,
@@ -27,43 +27,6 @@ exit_code: 1
     "unresolved": 2
   },
   "violations": [
-    {
-      "rule": "dependency-cycle",
-      "level": "error",
-      "path": "a.gd",
-      "message": "2 files depend on each other through 2 dependencies: a.gd -> b.gd -> a.gd",
-      "docs_url": "https://tekrop.github.io/gdarch/rules/dependency-cycle.html",
-      "help": "Cut a dependency on the cycle with a signal or a shared third script",
-      "keys": [
-        {
-          "path": "a.gd",
-          "key": "b.gd"
-        },
-        {
-          "path": "b.gd",
-          "key": "a.gd"
-        }
-      ],
-      "baselined": false,
-      "members": [
-        "a.gd",
-        "b.gd"
-      ],
-      "related": [
-        {
-          "path": "a.gd",
-          "line": 2,
-          "target": "b.gd",
-          "mechanism": "class-ref"
-        },
-        {
-          "path": "b.gd",
-          "line": 2,
-          "target": "a.gd",
-          "mechanism": "extends"
-        }
-      ]
-    },
     {
       "rule": "missing-resource-path",
       "level": "error",

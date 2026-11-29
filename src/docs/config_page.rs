@@ -132,13 +132,13 @@ const EXAMPLES: &[(&str, &str)] = &[
     ("preset", "preset = \"strict\"\n"),
     (
         "presets",
-        "preset = \"mine\"\n\n[presets.mine]\nextends = \"strict\"\ndependency-cycle = \"error\"\n",
+        "preset = \"mine\"\n\n[presets.mine]\nextends = \"strict\"\ndependency-cycle = \"warn\"\n",
     ),
-    ("rules", "[rules]\ndependency-cycle = \"error\"\n"),
-    ("rules", "[rules.dependency-cycle]\nlevel = \"error\"\n"),
+    ("rules", "[rules]\ndependency-cycle = \"warn\"\n"),
+    ("rules", "[rules.dependency-cycle]\nlevel = \"warn\"\n"),
     (
         "rules",
-        "[rules]\nfolder-cycle = { exclude = [\"app/magik\"] }\n",
+        "[rules]\ndependency-cycle = { exclude = [\"app/magik\"] }\n",
     ),
 ];
 

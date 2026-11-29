@@ -1,14 +1,29 @@
 //! Finds tangles: sets of files that all reach each other.
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::model::Dependency;
+use crate::model::{Dependency, Mechanism, Tangles};
+
+/// The tangles of the files, over every dependency and over those that aren't
+/// a `class-ref`.
+pub(super) fn tangles(files: &[String], dependencies: &[Dependency]) -> Tangles {
+    let without_class_refs = dependencies
+        .iter()
+        .filter(|d| d.mechanism != Mechanism::ClassRef);
+    Tangles {
+        all: tangles_over(files, dependencies),
+        without_class_refs: tangles_over(files, without_class_refs),
+    }
+}
 
 /// Tarjan's algorithm over the files: each set of two or more files that all
-/// reach each other, sorted.
-pub(super) fn tangles(files: &[String], dependencies: &[Dependency]) -> Vec<Vec<String>> {
+/// reach each other through `dependencies`, sorted.
+fn tangles_over<'d>(
+    files: &[String],
+    dependencies: impl IntoIterator<Item = &'d Dependency>,
+) -> Vec<Vec<String>> {
     let known: BTreeSet<&str> = files.iter().map(String::as_str).collect();
     let edges = dependencies
-        .iter()
+        .into_iter()
         .map(|d| (d.from.as_str(), d.to.as_str()))
         .filter(|(from, to)| known.contains(from) && known.contains(to));
     let tangles = strongly_connected(edges).into_iter();

@@ -1,0 +1,159 @@
+# `class-ref-cycle`
+
+Flags each tangle that needs a `class-ref` dependency: two or more
+project files that all reach each other through dependencies, where
+the files don't reach each other without the `class-ref` ones. Cut one
+dependency on every cycle to fix it.
+
+The violation sits on the tangle's first file in path order and lists
+every dependency inside the tangle. A tangle made only of files under
+`addons/` isn't reported, because the project can't fix it. A tangle
+that stays whole without its `class-ref` dependencies is the business
+of `dependency-cycle`. When a `class-ref` joins more files to such a
+tangle, both rules report: `dependency-cycle` the core, and this rule
+the larger tangle.
+
+For example, `a.gd` and `b.gd` form a tangle when `A` types a variable
+as `B` and `B` extends `A`.
+
+## Diagram
+
+```mermaid
+flowchart LR
+    subgraph first["Only through a class-ref"]
+        a["a.gd"]:::script
+        b["b.gd"]:::script
+        a compile1@-->|class-ref| b
+        b inheritance1@-->|extends| a
+    end
+    subgraph second["Reached through a class-ref, in game/"]
+        board["game/board.gd"]:::script
+        card["game/card.gd"]:::script
+        pile["game/pile.gd"]:::script
+        board compile2@-->|preload| card
+        card compile3@-->|preload| board
+        pile compile4@-->|class-ref| board
+        board compile5@-->|class-ref| pile
+    end
+```
+
+## How to fix
+
+Find a dependency on the cycle that you can cut. When a child node calls its parent, give the child a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) to emit instead, and let the parent connect to it. The child then no longer refers to the parent's script. When two scripts share code, move that code into a third script that both use.
+
+Below, `Player` casts its parent to `Level` to add a point, and `Level` types its child as `Player`. After the fix, `Player` emits `coin_collected` and `Level` connects to it, so only `Level` depends on `Player`.
+
+### :lucide-circle-x:{ .fix-before } Before
+
+`player.gd`:
+
+```gdscript
+class_name Player
+extends CharacterBody2D
+
+
+func collect_coin() -> void:
+	var level := get_parent() as Level
+	level.add_score(1)
+```
+
+`level.gd`:
+
+```gdscript
+class_name Level
+extends Node2D
+
+var score := 0
+
+@onready var player: Player = $Player
+
+
+func add_score(points: int) -> void:
+	score += points
+```
+
+### :lucide-circle-check:{ .fix-after } After
+
+`player.gd`:
+
+```gdscript
+class_name Player
+extends CharacterBody2D
+
+signal coin_collected
+
+
+func collect_coin() -> void:
+	coin_collected.emit()
+```
+
+`level.gd`:
+
+```gdscript
+class_name Level
+extends Node2D
+
+var score := 0
+
+@onready var player: Player = $Player
+
+
+func _ready() -> void:
+	player.coin_collected.connect(_on_player_coin_collected)
+
+
+func _on_player_coin_collected() -> void:
+	score += 1
+```
+
+## Why
+
+Godot supports most script cycles, so a cycle of `class-ref` dependencies is no defect. It is still coupling. GDScript 2.0 loads two scripts that type each other through `class_name`, and a script that extends one that refers back to it. The cases, in source order (all in `modules/gdscript/`, tag 4.7-stable):
+
+- `gdscript_analyzer.cpp` 706 and 797: to resolve a type hint, the analyzer raises the other script only to `INHERITANCE_SOLVED`, its name and base class. The stages are in `gdscript_cache.h` 47-53.
+- `gdscript_analyzer.cpp` 359, 664, 985 and 1737: "Cyclic reference" is an error only when a class, type, member or function is still resolving when something needs it.
+- `gdscript_analyzer.cpp` 609-615: an `extends` chain that loops back fails with "Cyclic inheritance."
+- `gdscript_analyzer.cpp` 4755-4756: `preload` uses its own loader to permit cycles, since `ResourceLoader::load()` rejects them.
+
+The editor also refuses to instance a scene inside itself. A cycle couples its files, so you can't read, test, reuse or move one of them without the others. The Martin and import-linter sources state the rule for packages in other languages. gdarch applies it per file, since a Godot project has no package boundary.
+
+## Settings
+
+None besides `level`.
+
+```toml
+[rules]
+class-ref-cycle = "warn"
+```
+
+## Presets
+
+Family: coupling. Added in gdarch 0.1.0.
+
+| Preset | Level |
+|---|---|
+| [`strict`](../presets.md#strict) | :lucide-triangle-alert:{ .level-warn } warn |
+
+With no config, the rule's level is `off`.
+
+## Baseline
+
+One entry per distinct file pair inside the tangle. A tangle passes only when every file pair inside it is baselined.
+
+## Sources
+
+- Verified: [Robert C. Martin, Granularity, the Acyclic Dependencies Principle](https://web.archive.org/web/20151130032005/http://www.objectmentor.com/resources/articles/granularity.pdf). About C++ packages, not Godot.
+
+  > THE DEPENDENCY STRUCTURE BETWEEN PACKAGES MUST BE A DIRECTED ACYCLIC GRAPH (DAG). THAT IS, THERE MUST BE NO CYCLES IN THE DEPENDENCY STRUCTURE.
+
+- Verified: [import-linter, Acyclic siblings contract](https://import-linter.readthedocs.io/en/stable/contract_types/acyclic_siblings/). About Python packages, not Godot.
+
+  > An acyclic siblings contract forbids dependency cycles between siblings.
+
+- Verified: [Godot, Source of the GDScript analyzer](https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_analyzer.cpp#L613). The only cycle GDScript rejects is an `extends` chain that loops back.
+
+  > Cyclic inheritance.
+
+- Verified: [Godot, Source of the scene tree dock](https://github.com/godotengine/godot/blob/4.7-stable/editor/docks/scene_tree_dock.cpp#L345). The editor refuses to instance a scene inside itself.
+
+  > Cannot instantiate the scene '%s' because the current scene exists within one of its nodes.

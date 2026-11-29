@@ -523,7 +523,10 @@ mod tests {
                 ("level.tscn", "tool.gd", Attaches),
             ]
         );
-        assert_eq!(project.tangles, [["enemy.gd", "enemy.tscn", "level.tscn"]]);
+        assert_eq!(
+            project.tangles.all,
+            [["enemy.gd", "enemy.tscn", "level.tscn"]]
+        );
     }
 
     /// The scene `path`, whose root node instances `base`.
@@ -636,7 +639,10 @@ mod tests {
             ]
         );
         // Only the kept preload of `cleared.tscn` closes a loop.
-        assert_eq!(project.tangles, [["base.tscn", "cleared.tscn", "enemy.gd"]]);
+        assert_eq!(
+            project.tangles.all,
+            [["base.tscn", "cleared.tscn", "enemy.gd"]]
+        );
     }
 
     #[expect(clippy::too_many_lines, reason = "fixture data")]

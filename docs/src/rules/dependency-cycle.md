@@ -1,27 +1,30 @@
 # `dependency-cycle`
 
 Flags each tangle: two or more project files that all reach each
-other through dependencies. Cut one dependency on every cycle to fix it.
+other through dependencies other than a `class-ref`. Cut one
+dependency on every cycle to fix it.
 
 The violation sits on the tangle's first file in path order and lists
 every dependency inside the tangle. A tangle made only of files under
 `addons/` isn't reported, because the project can't fix it.
 
-For example, `a.gd` and `b.gd` form a tangle when `A` types a variable
-as `B` and `B` extends `A`. A file that others use but that uses none
-of them back, such as a logger, stays out of every tangle.
+For example, `a.gd` and `b.gd` form a tangle when `A` preloads `B` and
+`B` loads `A`. A file that others use but that uses none of them back,
+such as a logger, stays out of every tangle. So does a pair where `A`
+types a variable as `B` and `B` extends `A`, since that cycle needs the
+`class-ref`. `class-ref-cycle` reports it.
 
 ## Diagram
 
 ```mermaid
 flowchart LR
-    subgraph first["First tangle"]
+    subgraph first["Not reported: it needs a class-ref"]
         a["a.gd"]:::script
         b["b.gd"]:::script
         a compile1@-->|class-ref| b
         b inheritance1@-->|extends| a
     end
-    subgraph second["Second tangle, in game/"]
+    subgraph second["Tangle, in game/"]
         board["game/board.gd"]:::script
         card["game/card.gd"]:::script
         pile["game/pile.gd"]:::script
@@ -39,81 +42,79 @@ flowchart LR
 
 Find a dependency on the cycle that you can cut. When a child node calls its parent, give the child a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) to emit instead, and let the parent connect to it. The child then no longer refers to the parent's script. When two scripts share code, move that code into a third script that both use.
 
-Below, `Player` casts its parent to `Level` to add a point, and `Level` types its child as `Player`. After the fix, `Player` emits `coin_collected` and `Level` connects to it, so only `Level` depends on `Player`.
+Below, `item.gd` preloads `shop.gd` to call `earn`, and `shop.gd` preloads `item.gd` to create items. After the fix, `item.gd` emits `sold` and `shop.gd` connects to it, so only `shop.gd` depends on `item.gd`.
 
 ### :lucide-circle-x:{ .fix-before } Before
 
-`player.gd`:
+`shop.gd`:
 
 ```gdscript
-class_name Player
-extends CharacterBody2D
+extends Node
+
+const Item := preload("res://item.gd")
+
+var coins := 0
 
 
-func collect_coin() -> void:
-	var level := get_parent() as Level
-	level.add_score(1)
+func add_item() -> Node:
+	return Item.new()
+
+
+func earn(amount: int) -> void:
+	coins += amount
 ```
 
-`level.gd`:
+`item.gd`:
 
 ```gdscript
-class_name Level
-extends Node2D
+extends Node
 
-var score := 0
-
-@onready var player: Player = $Player
+const Shop := preload("res://shop.gd")
 
 
-func add_score(points: int) -> void:
-	score += points
+func sell(shop: Shop) -> void:
+	shop.earn(1)
 ```
 
 ### :lucide-circle-check:{ .fix-after } After
 
-`player.gd`:
+`shop.gd`:
 
 ```gdscript
-class_name Player
-extends CharacterBody2D
+extends Node
 
-signal coin_collected
+const Item := preload("res://item.gd")
+
+var coins := 0
 
 
-func collect_coin() -> void:
-	coin_collected.emit()
+func add_item() -> Node:
+	var item := Item.new()
+	item.sold.connect(_on_item_sold)
+	return item
+
+
+func _on_item_sold() -> void:
+	coins += 1
 ```
 
-`level.gd`:
+`item.gd`:
 
 ```gdscript
-class_name Level
-extends Node2D
+extends Node
 
-var score := 0
-
-@onready var player: Player = $Player
+signal sold
 
 
-func _ready() -> void:
-	player.coin_collected.connect(_on_player_coin_collected)
-
-
-func _on_player_coin_collected() -> void:
-	score += 1
+func sell() -> void:
+	sold.emit()
 ```
 
 ## Why
 
-Godot supports most script cycles, so a `class-ref` cycle is no defect. It is still coupling. GDScript 2.0 loads two scripts that type each other through `class_name`, two that `preload` each other, and a script that extends one that refers back to it. The cases, in source order (all in `modules/gdscript/`, tag 4.7-stable):
+Godot doesn't stop most script cycles. GDScript 2.0 loads two scripts that `preload` each other, and a script that extends one that refers back to it. It rejects only an `extends` chain that loops back, and its editor refuses to instance a scene inside itself. A cycle couples its files, so you can't read, test, reuse or move one of them without the others. The Martin and import-linter sources state the rule for packages in other languages. gdarch applies it per file, since a Godot project has no package boundary.
 
-- `gdscript_analyzer.cpp` 706 and 797: to resolve a type hint, the analyzer raises the other script only to `INHERITANCE_SOLVED`, its name and base class. The stages are in `gdscript_cache.h` 47-53.
-- `gdscript_analyzer.cpp` 359, 664, 985 and 1737: "Cyclic reference" is an error only when a class, type, member or function is still resolving when something needs it.
-- `gdscript_analyzer.cpp` 609-615: an `extends` chain that loops back fails with "Cyclic inheritance."
-- `gdscript_analyzer.cpp` 4755-4756: `preload` uses its own loader to permit cycles, since `ResourceLoader::load()` rejects them.
-
-The editor also refuses to instance a scene inside itself. A cycle couples its files, so you can't read, test, reuse or move one of them without the others. The Martin and import-linter sources state the rule for packages in other languages. gdarch applies it per file, since a Godot project has no package boundary.
+A `class-ref` dependency, a type hint or a call to a `class_name`, is left out here. A tangle that needs one is reported by `class-ref-cycle`, in `strict`.
 
 ## Settings
 
@@ -121,7 +122,7 @@ None besides `level`.
 
 ```toml
 [rules]
-dependency-cycle = "warn"
+dependency-cycle = "error"
 ```
 
 ## Presets
@@ -130,9 +131,10 @@ Family: coupling. Added in gdarch 0.1.0.
 
 | Preset | Level |
 |---|---|
-| [`strict`](../presets.md#strict) | :lucide-triangle-alert:{ .level-warn } warn |
+| [`recommended`](../presets.md#recommended) | :lucide-circle-x:{ .level-error } error |
+| [`strict`](../presets.md#strict) | :lucide-circle-x:{ .level-error } error |
 
-With no config, the rule's level is `off`.
+With no config, the rule's level is `error`.
 
 ## Baseline
 

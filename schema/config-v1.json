@@ -75,8 +75,32 @@
             }
           ]
         },
+        "class-ref-cycle": {
+          "description": "Flags each tangle that needs a `class-ref` dependency: two or more project files that all reach each other through dependencies, where the files don't reach each other without the `class-ref` ones. Cut one dependency on every cycle to fix it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "dependency-cycle": {
-          "description": "Flags each tangle: two or more project files that all reach each other through dependencies. Cut one dependency on every cycle to fix it.",
+          "description": "Flags each tangle: two or more project files that all reach each other through dependencies other than a `class-ref`. Cut one dependency on every cycle to fix it.",
           "anyOf": [
             {
               "$ref": "#/$defs/RuleLevel"

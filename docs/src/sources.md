@@ -164,7 +164,7 @@ Loose. Cited by [`root-node-access`](rules/root-node-access.md).
 
 > Cyclic inheritance.
 
-Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md).
+Verified. Cited by [`class-ref-cycle`](rules/class-ref-cycle.md), [`dependency-cycle`](rules/dependency-cycle.md).
 
 ### Source of the scene tree dock
 
@@ -172,7 +172,7 @@ Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md).
 
 > Cannot instantiate the scene '%s' because the current scene exists within one of its nodes.
 
-Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md).
+Verified. Cited by [`class-ref-cycle`](rules/class-ref-cycle.md), [`dependency-cycle`](rules/dependency-cycle.md).
 
 ### UID changes coming to Godot 4.4
 
@@ -242,7 +242,7 @@ Loose. Cited by [`script-inheritance-depth`](rules/script-inheritance-depth.md).
 
 > THE DEPENDENCY STRUCTURE BETWEEN PACKAGES MUST BE A DIRECTED ACYCLIC GRAPH (DAG). THAT IS, THERE MUST BE NO CYCLES IN THE DEPENDENCY STRUCTURE.
 
-Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md), [`folder-cycle`](rules/folder-cycle.md).
+Verified. Cited by [`class-ref-cycle`](rules/class-ref-cycle.md), [`dependency-cycle`](rules/dependency-cycle.md), [`folder-cycle`](rules/folder-cycle.md).
 
 ### OO Design Quality Metrics: An Analysis of Dependencies
 
@@ -322,7 +322,7 @@ Loose. Cited by [`public-interface`](rules/public-interface.md).
 
 > An acyclic siblings contract forbids dependency cycles between siblings.
 
-Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md), [`folder-cycle`](rules/folder-cycle.md).
+Verified. Cited by [`class-ref-cycle`](rules/class-ref-cycle.md), [`dependency-cycle`](rules/dependency-cycle.md), [`folder-cycle`](rules/folder-cycle.md).
 
 ### Independence contract
 

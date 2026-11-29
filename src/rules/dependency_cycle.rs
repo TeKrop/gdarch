@@ -3,19 +3,22 @@ use std::collections::BTreeSet;
 use super::{
     Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, declare_rule,
 };
-use crate::model::{Dependency, Level, Project, Related, Violation, is_external, shortest_cycle};
+use crate::model::{
+    Dependency, Level, Mechanism, Project, Related, Violation, is_external, shortest_cycle,
+};
 
-/// The fixture's two tangles, and `log.gd`, which `game/board.gd` uses but
-/// which uses nothing back. A link's id starts with its mechanism group,
-/// which `docs/src/gdarch.css` colors.
+/// The fixture's tangle in `game/`, and `log.gd`, which `game/board.gd` uses but
+/// which uses nothing back. `a.gd` and `b.gd` are no tangle without their
+/// `class-ref`. A link's id starts with its mechanism group, which
+/// `docs/src/gdarch.css` colors.
 const DIAGRAM: &str = r#"flowchart LR
-    subgraph first["First tangle"]
+    subgraph first["Not reported: it needs a class-ref"]
         a["a.gd"]:::script
         b["b.gd"]:::script
         a compile1@-->|class-ref| b
         b inheritance1@-->|extends| a
     end
-    subgraph second["Second tangle, in game/"]
+    subgraph second["Tangle, in game/"]
         board["game/board.gd"]:::script
         card["game/card.gd"]:::script
         pile["game/pile.gd"]:::script
@@ -31,15 +34,18 @@ const DIAGRAM: &str = r#"flowchart LR
 
 declare_rule! {
     /// Flags each tangle: two or more project files that all reach each
-    /// other through dependencies. Cut one dependency on every cycle to fix it.
+    /// other through dependencies other than a `class-ref`. Cut one
+    /// dependency on every cycle to fix it.
     ///
     /// The violation sits on the tangle's first file in path order and lists
     /// every dependency inside the tangle. A tangle made only of files under
     /// `addons/` isn't reported, because the project can't fix it.
     ///
-    /// For example, `a.gd` and `b.gd` form a tangle when `A` types a variable
-    /// as `B` and `B` extends `A`. A file that others use but that uses none
-    /// of them back, such as a logger, stays out of every tangle.
+    /// For example, `a.gd` and `b.gd` form a tangle when `A` preloads `B` and
+    /// `B` loads `A`. A file that others use but that uses none of them back,
+    /// such as a logger, stays out of every tangle. So does a pair where `A`
+    /// types a variable as `B` and `B` extends `A`, since that cycle needs the
+    /// `class-ref`. `class-ref-cycle` reports it.
     pub(crate) struct DependencyCycle {}
     meta: Meta {
         id: "dependency-cycle",
@@ -47,30 +53,21 @@ declare_rule! {
         help: "Cut a dependency on the cycle with a signal or a shared third script",
         family: Family::Coupling,
         scope: Scope::Tangle,
-        presets: &[(Preset::Strict, Level::Warn)],
+        presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],
         settings: &[],
         baseline: "One entry per distinct file pair inside the tangle. A tangle \
                    passes only when every file pair inside it is baselined.",
-        why: "Godot supports most script cycles, so a `class-ref` cycle is no defect. It \
-              is still coupling. GDScript 2.0 loads two scripts that type each other \
-              through `class_name`, two that `preload` each other, and a script that \
-              extends one that refers back to it. The cases, in source order (all in \
-              `modules/gdscript/`, tag 4.7-stable):\n\n\
-              - `gdscript_analyzer.cpp` 706 and 797: to resolve a type hint, the analyzer \
-              raises the other script only to `INHERITANCE_SOLVED`, its name and base \
-              class. The stages are in `gdscript_cache.h` 47-53.\n\
-              - `gdscript_analyzer.cpp` 359, 664, 985 and 1737: \"Cyclic reference\" is \
-              an error only when a class, type, member or function is still resolving \
-              when something needs it.\n\
-              - `gdscript_analyzer.cpp` 609-615: an `extends` chain that loops back fails \
-              with \"Cyclic inheritance.\"\n\
-              - `gdscript_analyzer.cpp` 4755-4756: `preload` uses its own loader to permit \
-              cycles, since `ResourceLoader::load()` rejects them.\n\n\
-              The editor also refuses to instance a scene inside itself. A cycle couples \
-              its files, so you can't read, test, reuse or move one of them without the \
-              others. The Martin and import-linter sources state the rule for packages in \
-              other languages. gdarch applies it per file, since a Godot project has no \
-              package boundary.",
+        why: "Godot doesn't stop most script cycles. GDScript 2.0 loads two scripts \
+              that `preload` each other, and a script that extends one that refers \
+              back to it. It rejects only an `extends` chain that loops back, and \
+              its editor refuses to instance a scene inside itself. A cycle couples \
+              its files, so you can't read, test, reuse or move one of them without \
+              the others. The Martin and import-linter sources state the rule for \
+              packages in other languages. gdarch applies it per file, since a \
+              Godot project has no package boundary.\n\n\
+              A `class-ref` dependency, a type hint or a call to a `class_name`, is \
+              left out here. A tangle that needs one is reported by `class-ref-cycle`, \
+              in `strict`.",
         diagram: Some(DIAGRAM),
         examples: &[],
         fix: Fix {
@@ -79,28 +76,28 @@ declare_rule! {
                      to emit instead, and let the parent connect to it. The child then no \
                      longer refers to the parent's script. When two scripts share code, \
                      move that code into a third script that both use.\n\n\
-                     Below, `Player` casts its parent to `Level` to add a point, and `Level` \
-                     types its child as `Player`. After the fix, `Player` emits \
-                     `coin_collected` and `Level` connects to it, so only `Level` depends \
-                     on `Player`.",
+                     Below, `item.gd` preloads `shop.gd` to call `earn`, and `shop.gd` \
+                     preloads `item.gd` to create items. After the fix, `item.gd` emits \
+                     `sold` and `shop.gd` connects to it, so only `shop.gd` depends on \
+                     `item.gd`.",
             before: &[
                 FixtureFile {
-                    path: "player.gd",
-                    text: include_str!("../../tests/fixtures/dependency-cycle-fix/before/player.gd"),
+                    path: "shop.gd",
+                    text: include_str!("../../tests/fixtures/dependency-cycle-fix/before/shop.gd"),
                 },
                 FixtureFile {
-                    path: "level.gd",
-                    text: include_str!("../../tests/fixtures/dependency-cycle-fix/before/level.gd"),
+                    path: "item.gd",
+                    text: include_str!("../../tests/fixtures/dependency-cycle-fix/before/item.gd"),
                 },
             ],
             after: &[
                 FixtureFile {
-                    path: "player.gd",
-                    text: include_str!("../../tests/fixtures/dependency-cycle-fix/after/player.gd"),
+                    path: "shop.gd",
+                    text: include_str!("../../tests/fixtures/dependency-cycle-fix/after/shop.gd"),
                 },
                 FixtureFile {
-                    path: "level.gd",
-                    text: include_str!("../../tests/fixtures/dependency-cycle-fix/after/level.gd"),
+                    path: "item.gd",
+                    text: include_str!("../../tests/fixtures/dependency-cycle-fix/after/item.gd"),
                 },
             ],
         },
@@ -149,19 +146,31 @@ impl Rule for DependencyCycle {
     }
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
+        let without_class_refs = |d: &&Dependency| d.mechanism != Mechanism::ClassRef;
+        let dependencies: Vec<&Dependency> = project
+            .dependencies
+            .iter()
+            .filter(without_class_refs)
+            .collect();
         let violations = project
             .tangles
+            .without_class_refs
             .iter()
-            .map(|members| violation(members, &project.dependencies));
+            .map(|members| violation(Self::META.id, members, &dependencies));
         out.extend(violations);
     }
 }
 
-/// The violation for the tangle `members`, keyed by the dependencies between them.
-fn violation(members: &[String], dependencies: &[Dependency]) -> Violation {
+/// The violation of `rule` for the tangle `members`, keyed by the `dependencies`
+/// between them.
+pub(super) fn violation(
+    rule: &'static str,
+    members: &[String],
+    dependencies: &[&Dependency],
+) -> Violation {
     let member_set: BTreeSet<&str> = members.iter().map(String::as_str).collect();
     let is_member = |path: &str| member_set.contains(path);
-    let inner: Vec<&Dependency> = dependencies
+    let inner: Vec<&&Dependency> = dependencies
         .iter()
         .filter(|d| is_member(&d.from) && is_member(&d.to))
         .collect();
@@ -176,7 +185,7 @@ fn violation(members: &[String], dependencies: &[Dependency]) -> Violation {
         .unwrap_or(&members[0]);
     let cycle = shortest_cycle(path, &pairs).join(" -> ");
     Violation {
-        rule: DependencyCycle::META.id.into(),
+        rule: rule.into(),
         path: path.clone(),
         message: format!(
             "{} files depend on each other through {} dependencies: {cycle}",

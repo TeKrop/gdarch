@@ -13,23 +13,16 @@ info:
 success: false
 exit_code: 1
 ----- stdout -----
-[1m[91merror[dependency-cycle][0m[1m: 2 files depend on each other through 2 dependencies: a.gd -> b.gd -> a.gd[0m
-[36m--> [0mtests/fixtures/dependency-cycle/a.gd
-    tests/fixtures/dependency-cycle/a.gd[36m:[0m2 [2m->[0m tests/fixtures/dependency-cycle/b.gd [2m(class-ref)[0m
-    tests/fixtures/dependency-cycle/b.gd[36m:[0m2 [2m->[0m tests/fixtures/dependency-cycle/a.gd [2m(extends)[0m
-[1m[96mhelp[0m: Cut a dependency on the cycle with a signal or a shared third script
-
 [1m[91merror[dependency-cycle][0m[1m: 2 files depend on each other through 2 dependencies: events.gd -> hud.gd -> events.gd[0m
 [36m--> [0mtests/fixtures/dependency-cycle/events.gd
     tests/fixtures/dependency-cycle/events.gd[36m:[0m2 [2m->[0m tests/fixtures/dependency-cycle/hud.gd [2m(preload)[0m
     tests/fixtures/dependency-cycle/hud.gd[36m:[0m4 [2m->[0m tests/fixtures/dependency-cycle/events.gd [2m(autoload)[0m
 [1m[96mhelp[0m: Cut a dependency on the cycle with a signal or a shared third script
 
-[1m[91merror[dependency-cycle][0m[1m: 3 files depend on each other through 5 dependencies: game/board.gd -> game/card.gd -> game/board.gd[0m
+[1m[91merror[dependency-cycle][0m[1m: 3 files depend on each other through 4 dependencies: game/board.gd -> game/card.gd -> game/board.gd[0m
 [36m--> [0mtests/fixtures/dependency-cycle/game/board.gd
     tests/fixtures/dependency-cycle/game/board.gd[36m:[0m3 [2m->[0m tests/fixtures/dependency-cycle/game/card.gd [2m(preload)[0m
     tests/fixtures/dependency-cycle/game/card.gd[36m:[0m3 [2m->[0m tests/fixtures/dependency-cycle/game/board.gd [2m(load)[0m
-    tests/fixtures/dependency-cycle/game/board.gd[36m:[0m4 [2m->[0m tests/fixtures/dependency-cycle/game/pile.gd [2m(class-ref)[0m
     tests/fixtures/dependency-cycle/game/card.gd[36m:[0m2 [2m->[0m tests/fixtures/dependency-cycle/game/pile.gd [2m(preload)[0m
     tests/fixtures/dependency-cycle/game/pile.gd[36m:[0m2 [2m->[0m tests/fixtures/dependency-cycle/game/board.gd [2m(extends)[0m
 [1m[96mhelp[0m: Cut a dependency on the cycle with a signal or a shared third script
@@ -56,7 +49,7 @@ exit_code: 1
 [1m[96mhelp[0m: Cut a dependency on the cycle with a signal or a shared third script
 
 [1m[32mChecked[0m 21 files (18 gd, 3 tscn) in [TIME]
-Found [1m[91m6 errors[0m
+Found [1m[91m5 errors[0m
 [2mRead the rule with gdarch rule dependency-cycle[0m
 
 ----- stderr -----

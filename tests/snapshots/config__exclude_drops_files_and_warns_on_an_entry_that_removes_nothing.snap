@@ -3,9 +3,6 @@ source: tests/config.rs
 expression: "redact(&report, &root)"
 ---
 warning: [CONFIG]/exclude.toml:2:34: exclude entry `nothing/` removes no file
-tests/fixtures/dependency-cycle/a.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies: a.gd -> b.gd -> a.gd
-    tests/fixtures/dependency-cycle/a.gd:2 -> tests/fixtures/dependency-cycle/b.gd (class-ref)
-    tests/fixtures/dependency-cycle/b.gd:2 -> tests/fixtures/dependency-cycle/a.gd (extends)
 tests/fixtures/dependency-cycle/events.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies: events.gd -> hud.gd -> events.gd
     tests/fixtures/dependency-cycle/events.gd:2 -> tests/fixtures/dependency-cycle/hud.gd (preload)
     tests/fixtures/dependency-cycle/hud.gd:4 -> tests/fixtures/dependency-cycle/events.gd (autoload)
@@ -21,5 +18,5 @@ tests/fixtures/dependency-cycle/scenes/enemy.gd: error[dependency-cycle] 3 files
     tests/fixtures/dependency-cycle/scenes/enemy.tscn:7 -> tests/fixtures/dependency-cycle/scenes/enemy.gd (attaches)
 
 Checked 17 files (14 gd, 3 tscn) in [TIME]
-Found 5 errors
+Found 4 errors
 Read the rule with gdarch rule dependency-cycle

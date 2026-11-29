@@ -69,6 +69,15 @@ pub(crate) struct MissingPath {
     pub(crate) path: String,
 }
 
+/// Each tangle's member files, sorted, and the tangles sorted by first member.
+#[derive(Debug, Default)]
+pub(crate) struct Tangles {
+    /// Over every dependency.
+    pub(crate) all: Vec<Vec<String>>,
+    /// Over the dependencies that aren't a `class-ref`.
+    pub(crate) without_class_refs: Vec<Vec<String>>,
+}
+
 /// The analyzed project that every rule reads.
 #[derive(Debug, Default)]
 pub(crate) struct Project {
@@ -76,8 +85,8 @@ pub(crate) struct Project {
     pub(crate) files: Vec<String>,
     /// Every resolved dependency, sorted, every occurrence kept.
     pub(crate) dependencies: Vec<Dependency>,
-    /// Each tangle's member files, sorted, and the tangles sorted by first member.
-    pub(crate) tangles: Vec<Vec<String>>,
+    /// Every tangle of files.
+    pub(crate) tangles: Tangles,
     /// Every reference that names a class, file or `ext_resource` gdarch
     /// can't find, or `load()`s a path that is no literal, sorted.
     pub(crate) unresolved: Vec<Unresolved>,

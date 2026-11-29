@@ -285,13 +285,8 @@ mod tests {
     fn rule_prints_the_list_a_page_or_an_unknown_rule_error() {
         let list = rule_docs(None).unwrap();
         assert!(list.starts_with("| rule |"), "{list}");
-        let row = list
-            .lines()
-            .find(|line| line.starts_with("| dependency-cycle |"));
-        assert!(
-            row.is_some_and(|row| row.contains("| strict | off |")),
-            "{list}"
-        );
+        let row = "| dependency-cycle | coupling | recommended, strict | error | A dependency cycle between files |";
+        assert!(list.lines().any(|line| line == row), "{list}");
         let page = rule_docs(Some("dependency-cycle")).unwrap();
         assert!(page.starts_with("# `dependency-cycle`\n"), "{page}");
         let error = rule_docs(Some("no-such-rule")).unwrap_err();
