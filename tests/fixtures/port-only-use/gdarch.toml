@@ -1,8 +1,8 @@
 preset = "only"
+wiring-scripts = ["main.gd"]
 
 [presets.only]
 
 [rules.port-only-use]
 level = "error"
 ports = ["storage/storage.gd"]
-wiring = ["main.gd"]

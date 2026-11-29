@@ -67,7 +67,7 @@ declare_rule! {
                      |---|---|\n\
                      | State for one level or screen | A variable on the scene's root, read through `owner` or set on an `@export` |\n\
                      | Data shared by several scenes | A `Resource` (`.tres`) on an `@export`. Loads of the same path share one instance |\n\
-                     | A service (audio, saves) | Created in a `wiring` script and passed in, as [`port-only-use`](port-only-use.md) describes |\n\
+                     | A service (audio, saves) | Created in a `wiring-scripts` script and passed in, as [`port-only-use`](port-only-use.md) describes |\n\
                      | Global on purpose | An autoload in `allow`, or a `static var` file in `exclude` |\n\
                      \n\
                      Loads of one path share an instance because Godot's `ResourceLoader` returns the cached instance for a path it has loaded (`core/io/resource_loader.cpp`, 4.7-stable, lines 800-808). The first row follows the [autoloads versus regular nodes](https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html) page: \"Store the data in an object to which each node has access, for example using the owner property to access the scene's root node.\"\n\n\

@@ -221,10 +221,11 @@ fn analyze(root: &Path, config: Option<&Path>, focus: &[String]) -> Result<Analy
         on_disk,
     } = discover::discover(root, config.exclude(), &settings)?;
     let Built {
-        project,
+        mut project,
         files,
         parse_warnings,
     } = build_project(files, &on_disk, &settings, config.extension_classes());
+    project.wiring_scripts = rules::wiring_files(&config, &project)?;
     let vars = rules::variables(&config, &project)?;
     let (rules, mut warnings) = rules::registry(&config, &vars, script::line_views)?;
     warnings.extend(rules::review(&rules, &project, &config)?);
@@ -260,10 +261,9 @@ struct Built {
     parse_warnings: Vec<Warning>,
 }
 
-/// The project graph built from every file in `files`, without the
-/// unresolved items of external files. `on_disk` holds
-/// every file on disk, and `extension_classes` the `GDExtension` class names
-/// the config lists.
+/// The project graph built from every file in `files`, without the unresolved
+/// items of external files. `on_disk` holds every file on disk, and
+/// `extension_classes` the `GDExtension` class names the config lists.
 fn build_project(
     files: Vec<model::SourceFile>,
     on_disk: &model::OnDisk,

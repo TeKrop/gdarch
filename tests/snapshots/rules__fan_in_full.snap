@@ -9,6 +9,6 @@ warning[fan-in]: 3 project files depend on it, more than the max of 2
     tests/fixtures/fan-in/menu.gd:2 -> tests/fixtures/fan-in/score.gd (preload)
 help: Split the file so each part serves fewer files, or raise `max`
 
-Checked 5 files (5 gd) in [TIME]
+Checked 6 files (6 gd) in [TIME]
 Found 1 warning
 Read the rule with gdarch rule fan-in

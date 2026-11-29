@@ -12,6 +12,7 @@ This file holds every default, so gdarch runs the same with it as with no file:
 exclude = []
 extension_classes = []
 preset = "recommended"
+wiring-scripts = []
 
 [presets]
 
@@ -111,6 +112,18 @@ Variables a `[[forbid]]` pattern names as `<<name>>`.
 [vars.spell_ids]
 glob = "app/magik/spells/*.tres"
 regex = '^id = &"(\w+)"'
+```
+
+## `wiring-scripts`
+
+Project-relative globs of the scripts that create the project's objects and
+pass them to the code that uses them: `port-only-use` lets them name
+adapters, and `fan-out` doesn't flag them.
+
+Default: `[]`.
+
+```toml
+wiring-scripts = ["main.gd", "boot/*.gd"]
 ```
 
 ## Types

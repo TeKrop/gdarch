@@ -122,6 +122,10 @@ const EXAMPLES: &[(&str, &str)] = &[
         "extension_classes = [\"Steam\", \"FMODStudio\"]\n",
     ),
     (
+        "wiring-scripts",
+        "wiring-scripts = [\"main.gd\", \"boot/*.gd\"]\n",
+    ),
+    (
         "forbid",
         "[[forbid]]\nid = \"print-through-log\"\nmessage = \"Every print() in app/ goes through Log.\"\npaths = [\"app/\"]\nexclude = [\"log.gd\"]\npattern = '\\bprint(_rich)?\\('\nmatch = ['print_rich(\"[b]hi[/b]\")']\nno_match = ['blueprint()', 'Log.info(\"hi\")  # print(x)']\n",
     ),

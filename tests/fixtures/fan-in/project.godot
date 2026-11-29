@@ -5,3 +5,7 @@ config_version=5
 [application]
 
 config/name="fan-in"
+
+[autoload]
+
+Events="*res://events.gd"

@@ -217,7 +217,7 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 | `dependency-cycle` | coupling | none | recommended |
 | `folder-cycle` | coupling | none | recommended |
 | `layer-dependency` | boundaries | `layers = []` | recommended |
-| `port-only-use` | boundaries | `ports = []`, `wiring = []` | recommended |
+| `port-only-use` | boundaries | `ports = []` | recommended |
 | `protected-use` | boundaries | `protected = []` | recommended |
 | `missing-resource-path` | boundaries | none | recommended |
 | `upward-node-access` | node access | `max = 0` | recommended |
@@ -283,14 +283,14 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 #### `fan-out`
 
-- **Flags** a project file that depends on more than `max` distinct project files. Targets matching `exempt` globs don't count. `path` is the file, with no line. `related` holds the first dependency on each counted target, by line.
+- **Flags** a project file that depends on more than `max` distinct project files. Targets matching `exempt` globs don't count, and a file that `wiring-scripts` (7.2) lists is never flagged. `path` is the file, with no line. `related` holds the first dependency on each counted target, by line.
 - **regular:** the summary line, the first 3 `related` entries, then `... N more files, see --format full` when there are more (`1 more file` in the singular). **full**, `json` and `github` list every `related` entry.
 - **Source:** Martin, package metrics (loose: no number).
 - **Baseline:** threshold rule, key `fan-out`, stores `value`.
 
 #### `fan-in`
 
-- **Flags** a project file that more than `max` distinct project files depend on. Use `exclude` for files used everywhere on purpose. `path` is the file, with no line. `related` holds each user's first dependency on it, by file and line.
+- **Flags** a project file that more than `max` distinct project files depend on. An event bus, an autoload whose script declares only signals, is never flagged. Use `exclude` for other files used everywhere on purpose. `path` is the file, with no line. `related` holds each user's first dependency on it, by file and line.
 - **regular:** the summary line, the first 3 `related` entries, then `... N more files, see --format full` when there are more (`1 more file` in the singular). **full**, `json` and `github` list every `related` entry.
 - **Source:** Martin, package metrics (loose: Martin calls high fan-in fine for stable code).
 - **Baseline:** threshold rule, key `fan-in`, stores `value`.
@@ -314,9 +314,9 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 #### `port-only-use`
 
-- **Flags** code that names an adapter of a declared port outside the adapter's own file and the `wiring` scripts, `.new()` included. Adapters are the subclasses of a port, found through `extends`. An `extends` of an adapter, a scene or resource that uses one, and a use through an autoload name pass. Ports and wiring scripts are listed in the rule's settings (see [7.7](#77-ports)).
+- **Flags** code that names an adapter of a declared port outside the adapter's own file and the `wiring-scripts` (7.2), `.new()` included. Adapters are the subclasses of a port, found through `extends`. An `extends` of an adapter, a scene or resource that uses one, and a use through an autoload name pass. Ports are listed in the rule's settings, and wiring scripts in the top-level `wiring-scripts` (see [7.7](#77-ports)).
 - **Message:** `names storage/file_storage.gd, an adapter of the port storage/storage.gd, outside its own file and the wiring scripts`.
-- **Sources:** Cockburn, Hexagonal architecture, 2005 (verified for the core; the `wiring` setting is gdarch's choice). Fowler, Inversion of Control Containers and the Dependency Injection pattern (verified): "The names I'm using for them are Constructor Injection, Setter Injection, and Interface Injection." Seemann, Composition Root (loose: one root per application, where `wiring` may list several scripts).
+- **Sources:** Cockburn, Hexagonal architecture, 2005 (verified for the core; the `wiring-scripts` setting is gdarch's choice). Fowler, Inversion of Control Containers and the Dependency Injection pattern (verified): "The names I'm using for them are Constructor Injection, Setter Injection, and Interface Injection." Seemann, Composition Root (loose: one root per application, where `wiring` may list several scripts).
 - **Docs examples:** a wiring script that creates the adapter and passes it to `_init`, a scene that sets it on an `@export` variable, and every port in one folder.
 - **Baseline:** key is the target file.
 
@@ -544,6 +544,7 @@ teklondike's 31 forbid rules in `scripts/archlint.toml` are a test corpus, not a
 | `preset` | one preset name: `recommended`, `strict` or a custom one. Not a list. |
 | `exclude` | gitignore patterns that remove files from the project. They aren't vertices, get no violations, and dependencies into them aren't counted. Applies on top of `.gdignore`. `addons/` stays external without it. |
 | `extension_classes` | the class names a GDExtension library registers, which gdarch can't read from the compiled library. A listed name resolves like an engine class with no known members (4.4). An entry that isn't a GDScript identifier is a config error. A dump made in the project fills the list: `jq -r '.classes[] \| select(.api_type == "extension") \| .name' extension_api.json`. |
+| `wiring-scripts` | project-relative globs of the scripts that create the project's objects and pass them to the code that uses them, such as `["main.gd"]`, anchored at the project root. `port-only-use` lets them name adapters, and `fan-out` doesn't flag them. A glob that matches no file, or a file that isn't `.gd`, is a config error. A wiring script still counts as a user of each file it depends on, in `fan-in`. |
 | `[presets.<name>]` | a custom preset, see 7.3 |
 | `[rules]` | rule entries keyed by rule ID, built-in or project |
 | `[[forbid]]` | a project rule, see 6 |
@@ -622,7 +623,7 @@ paths = ["app/shared"]
 
 ### 7.7 Ports
 
-`[rules.port-only-use] ports = [...]` lists the port scripts by project-relative glob, such as `"app/storage/storage.gd"` or `"ports/*.gd"`. `wiring = [...]` lists the scripts that choose adapters, such as `"main.gd"`: they create adapters and hand them to the code that uses them, so they may name adapters. With no `wiring`, only scenes, resources and autoloads choose adapters, since `instantiate()` calls `_init()` with no arguments and a scene sets an adapter on an `@export` variable instead. Both settings are anchored at the project root. A glob that matches no file, or matches a file that isn't `.gd`, is a config error. A port that no script extends is a config warning.
+`[rules.port-only-use] ports = [...]` lists the port scripts by project-relative glob, such as `"app/storage/storage.gd"` or `"ports/*.gd"`. The top-level `wiring-scripts` (7.2) lists the scripts that choose adapters, such as `"main.gd"`: they create adapters and hand them to the code that uses them, so they may name adapters. With no `wiring-scripts`, only scenes, resources and autoloads choose adapters, since `instantiate()` calls `_init()` with no arguments and a scene sets an adapter on an `@export` variable instead. Both are anchored at the project root. A glob that matches no file, or matches a file that isn't `.gd`, is a config error. A port that no script extends is a config warning.
 
 ### 7.8 Protected files
 

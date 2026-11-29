@@ -7,7 +7,9 @@ changes. Split it, or move what it coordinates behind fewer files.
 Each target counts once, however many times the file uses it, and a
 file using itself doesn't count. Targets matching an `exempt` glob
 don't count either, which suits a logger or a constants file that
-every file may use. The violation reports the measured count.
+every file may use. A script that the top-level `wiring-scripts`
+lists is never flagged, since a composition root uses every adapter it
+creates. The violation reports the measured count.
 
 For example, with `max = 2`, a file that uses `score.gd`, `clock.gd`
 and `lives.gd` is flagged. With `exempt = ["log.gd"]`, a file that uses

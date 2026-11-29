@@ -46,6 +46,12 @@ struct Raw {
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "Vec<String>"))]
     extension_classes: Vec<Spanned<String>>,
+    /// Project-relative globs of the scripts that create the project's objects and
+    /// pass them to the code that uses them: `port-only-use` lets them name
+    /// adapters, and `fan-out` doesn't flag them.
+    #[serde(default, rename = "wiring-scripts")]
+    #[cfg_attr(test, schemars(with = "Vec<String>"))]
+    wiring_scripts: Vec<Spanned<String>>,
     /// Custom presets: an optional `extends` and rule entries like `[rules]`.
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "BTreeMap<String, schema::CustomPreset>"))]
@@ -186,6 +192,7 @@ pub(crate) struct Config {
     exclude_entries: Vec<Spanned<String>>,
     exclude: Gitignore,
     extension_classes: BTreeSet<String>,
+    wiring_scripts: Vec<Spanned<String>>,
     forbid: Vec<Forbid>,
     vars: BTreeMap<Spanned<String>, Var>,
 }
@@ -209,6 +216,11 @@ impl Config {
     /// The `extension_classes` names.
     pub(crate) const fn extension_classes(&self) -> &BTreeSet<String> {
         &self.extension_classes
+    }
+
+    /// The `wiring-scripts` globs, in file order.
+    pub(crate) fn wiring_scripts(&self) -> &[Spanned<String>] {
+        &self.wiring_scripts
     }
 
     /// The built-in preset the rule levels start from, or `None` when the
@@ -291,6 +303,7 @@ fn parse(root: &Path, file: ConfigFile) -> Result<Config, Error> {
     let extension_classes = extension_classes(&file, raw.extension_classes)?;
     forbid::validate(&file, &raw.forbid, &raw.vars)?;
     Ok(Config {
+        wiring_scripts: wiring_scripts(&file, raw.wiring_scripts)?,
         file,
         built_in,
         entries,
@@ -455,6 +468,20 @@ fn exclude_matcher(
         .map_err(|error| file.error(&(0..0), error.to_string()))
 }
 
+/// The `wiring-scripts` entries, or an error at the first one written as a
+/// `res://` path.
+fn wiring_scripts(
+    file: &ConfigFile,
+    entries: Vec<Spanned<String>>,
+) -> Result<Vec<Spanned<String>>, Error> {
+    for entry in &entries {
+        if let Some(message) = res_path_error(entry.get_ref()) {
+            return Err(file.error(&entry.span(), message));
+        }
+    }
+    Ok(entries)
+}
+
 /// The `extension_classes` names, or an error at the first one that isn't
 /// an identifier.
 fn extension_classes(
@@ -558,5 +585,18 @@ mod tests {
             let text = format!("extension_classes = [{bad:?}]");
             assert!(from_text(&text).is_err(), "{bad:?} passed");
         }
+    }
+
+    #[test]
+    fn wiring_scripts_take_project_relative_globs() {
+        let config = from_text(r#"wiring-scripts = ["main.gd", "boot/*.gd"]"#).unwrap();
+        let globs: Vec<&str> = config
+            .wiring_scripts()
+            .iter()
+            .map(|entry| entry.get_ref().as_str())
+            .collect();
+        assert_eq!(globs, ["main.gd", "boot/*.gd"]);
+        let error = from_text(r#"wiring-scripts = ["res://main.gd"]"#).unwrap_err();
+        assert!(error.to_string().contains("is a res:// path"), "{error}");
     }
 }

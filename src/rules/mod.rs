@@ -39,7 +39,7 @@ mod upward_node_access;
 
 pub(crate) use folder_cycle::tangle_files;
 pub(crate) use forbid::{Mask, Vars, variables};
-pub(crate) use glob::Glob;
+pub(crate) use glob::{Glob, all_script_files, wiring_files};
 
 pub(crate) trait Rule {
     fn id(&self) -> &str;

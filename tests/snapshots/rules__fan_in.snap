@@ -7,6 +7,6 @@ tests/fixtures/fan-in/score.gd: warning[fan-in] 3 project files depend on it, mo
     tests/fixtures/fan-in/level.gd:2 -> tests/fixtures/fan-in/score.gd (preload)
     tests/fixtures/fan-in/menu.gd:2 -> tests/fixtures/fan-in/score.gd (preload)
 
-Checked 5 files (5 gd) in [TIME]
+Checked 6 files (6 gd) in [TIME]
 Found 1 warning
 Read the rule with gdarch rule fan-in
