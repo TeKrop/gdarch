@@ -41,10 +41,15 @@ macro_rules! assert_check_snapshot {
 
 /// A path for `name` in the integration tests' scratch folder, relative to
 /// the repository when it lies inside, so snapshots hold no machine path.
+/// Removes the file a previous run left there, so a test that reads it back
+/// fails if `check -o` stops writing it.
 fn scratch(name: &str) -> PathBuf {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR"));
     let dir = dir.strip_prefix(env!("CARGO_MANIFEST_DIR")).unwrap_or(dir);
-    dir.join(name)
+    let path = dir.join(name);
+    // The file is often absent, so a failed removal is fine.
+    let _ = fs::remove_file(Path::new(env!("CARGO_MANIFEST_DIR")).join(&path));
+    path
 }
 
 /// Reads the file `check -o` wrote at `path`, a path from [`scratch`].
