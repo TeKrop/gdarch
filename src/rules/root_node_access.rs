@@ -137,8 +137,8 @@ fn check_script(project: &Project, file: &str, accesses: &[NodeAccess], out: &mu
     }
 }
 
-/// An expression of a script by its line and its text as written, which
-/// tells which lookup is called on the root.
+/// A script expression by line and text as written, used to match a lookup's
+/// receiver against `get_tree().root`.
 type At<'p> = (usize, &'p str);
 
 /// Why `access` looks a node up from the root of the scene tree, or `None`
@@ -264,5 +264,17 @@ mod tests {
                 r#"get_node("/root")"#,
             ]
         );
+    }
+
+    #[test]
+    fn a_root_stored_in_a_variable_is_not_followed() {
+        let source = "func f():\n\tvar r = get_tree().root\n\tr.get_node(\"Main\")\n";
+        assert_eq!(keys_of(source), Vec::<String>::new());
+    }
+
+    #[test]
+    fn an_absolute_root_path_is_flagged_unless_it_names_an_autoload() {
+        let source = "func f():\n\tget_node(\"/root/MainWindow\")\n\tget_node(\"/root/Events\")\n";
+        assert_eq!(keys_of(source), [r#"get_node("/root/MainWindow")"#]);
     }
 }

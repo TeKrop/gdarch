@@ -356,7 +356,8 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 #### `root-node-access`
 
-- **Flags** `get_node()`, `get_node_or_null()` and `has_node()` called on `get_tree().root` or `get_tree().get_root()`, and `/root/` paths, except `/root/<AutoloadName>`. Other uses of the root `Window`, such as `get_tree().root.add_child(popup)` or `get_tree().root.content_scale_factor`, name no node and pass. `find_child()` on the root is `node-search`'s, and a root stored in a variable is not followed.
+- **Flags** `get_node()`, `get_node_or_null()` and `has_node()` called on `get_tree().root` or `get_tree().get_root()`, and `/root/` paths, except `/root/<AutoloadName>`. Other uses of the root `Window`, such as `get_tree().root.add_child(popup)` or `get_tree().root.content_scale_factor`, name no node and pass. `find_child()` on the root is `node-search`'s.
+  A root stored in a variable is not followed.
 - **Sources:** KidsCanCode, node communication 4.x (loose); abmarnie (loose). The autoloads page uses `/root/<Autoload>`, hence the exemption.
 - **Baseline:** key is the call as written.
 
