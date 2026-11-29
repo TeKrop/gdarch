@@ -16,7 +16,8 @@ targets = [
 ]
 installers = ["shell", "powershell"]
 install-path = "CARGO_HOME"
-github-attestations = true
+# Off while the repo is private, where actions/attest fails. SPEC.md 16.7 turns it on at v0.1.
+github-attestations = false
 github-release = "announce"
 publish-jobs = ["./publish-crates"]
 post-announce-jobs = ["./docs"]

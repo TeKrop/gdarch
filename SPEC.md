@@ -1264,7 +1264,7 @@ targets = [
   "x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc",
 ]
 installers = ["shell", "powershell"]
-github-attestations = true
+github-attestations = true   # false while the repo is private
 github-release = "announce"
 publish-jobs = ["./publish-crates"]
 post-announce-jobs = ["./docs"]
@@ -1297,7 +1297,7 @@ The day v0.1 ships:
 
 1. One PR fills in the `Cargo.toml` metadata (`description`, `repository`, `homepage`, `keywords`, `categories`, `readme`) and finishes the README.
 2. Check that the open release PR's version is `0.1.0`, edit it if not, then merge it.
-3. Make the repo public.
+3. Make the repo public. Then one PR sets `github-attestations = true` in `dist-workspace.toml` and runs `dist generate`, because `actions/attest` fails in a private repo and dist adds no condition for it.
 4. Create the `main` ruleset: restrict deletions, block force pushes, require linear history, require a PR with 0 approvals and squash only, and require the `check`, `test`, PR title and dist `plan` checks. The bypass list stays empty.
 5. Set Pages to the "GitHub Actions" source.
 6. Run `cargo publish --locked` locally with a crates.io token scoped to publishing new crates, then revoke the token.
