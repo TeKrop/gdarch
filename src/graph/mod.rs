@@ -724,7 +724,7 @@ mod tests {
             ],
         );
         let by_uid = script("by_uid.gd", None, vec![reference(Extends, class("Saved"))]);
-        // Godot rejects a singleton that is no GDScript.
+        // Godot rejects a singleton that isn't a GDScript file.
         let of_scene = script("of_scene.gd", None, vec![reference(Extends, class("Hud"))]);
         let autoload = |name: &str, path: &str| Autoload {
             name: name.to_string(),

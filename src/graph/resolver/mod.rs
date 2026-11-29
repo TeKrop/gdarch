@@ -220,14 +220,11 @@ impl<'f> Resolver<'f> {
             return Some(Resolution::File((*path).to_string(), mechanism));
         }
         let path = self.autoloads.get(name)?;
-        let mechanism = match mechanism {
-            Mechanism::Extends => Mechanism::Extends,
-            _ => Mechanism::Autoload,
-        };
+        if mechanism != Mechanism::Extends {
+            return Some(self.resolve_written_path("", path, Mechanism::Autoload));
+        }
         match self.resolve_written_path("", path, mechanism) {
-            Resolution::File(file, Mechanism::Extends)
-                if FileKind::of(&file) != Some(FileKind::Script) =>
-            {
+            Resolution::File(file, _) if FileKind::of(&file) != Some(FileKind::Script) => {
                 Some(Resolution::Unresolved)
             }
             found => Some(found),
