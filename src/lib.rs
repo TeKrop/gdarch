@@ -193,7 +193,7 @@ fn analyze(root: &Path, config: Option<&Path>, focus: &[String]) -> Result<Analy
     warnings.extend(rules::review(&rules, &project, &config)?);
     warnings.extend(config.unused_excludes(&used_excludes));
     let found = violations(&rules, &project);
-    let (violations, unused) = suppress::apply(found, &rules, &project, &config, focus)?;
+    let (violations, unused) = suppress::apply(found, &rules, &project, &config, focus);
     warnings.extend(unused);
     Ok(Analyzed {
         project,

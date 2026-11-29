@@ -43,11 +43,13 @@ An allow on a line of code never covers a file-level violation.
 
 ### Mistakes
 
-A comment whose text starts with `gdarch:allow` must follow the syntax. A missing or empty reason, an unknown rule ID or any other malformed allow stops the check with exit code 2:
+A comment whose text starts with `gdarch:allow` must follow the syntax. A missing or empty reason, an unknown rule ID or any other malformed allow gives a warning, and the check goes on:
 
 ```text
-error: bad.gd:3:36: unknown rule `no-such-rule` in `gdarch:allow`
+warning: bad.gd:3:36: unknown rule `no-such-rule` in `gdarch:allow`
 ```
+
+A malformed allow covers nothing. An unknown ID covers nothing either, and the other IDs of the same comment still apply. The violation a typo meant to hide still shows, so the typo can't go unseen.
 
 ### What has no inline allow
 

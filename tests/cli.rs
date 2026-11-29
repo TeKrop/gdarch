@@ -140,7 +140,7 @@ fn check_exits_2_on_a_config_error() {
 }
 
 #[test]
-fn check_exits_2_on_a_bad_inline_allow() {
+fn check_warns_on_a_bad_inline_allow_and_goes_on() {
     assert_check_snapshot!(gdarch().args(["check", "tests/fixtures/suppress-error"]));
 }
 

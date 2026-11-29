@@ -157,7 +157,7 @@ The summary lines follow, without color.
 |---|---|
 | 0 | No `error` violation outside the baseline, and no stale baseline entry. Warnings don't fail the run. |
 | 1 | At least one `error` violation outside the baseline, or a stale baseline entry. |
-| 2 | The check couldn't run, for example because of no `project.godot` above the path, an unknown key in `gdarch.toml`, a failing project-rule example, a malformed allow, or a malformed baseline. |
+| 2 | The check couldn't run, for example because of no `project.godot` above the path, an unknown key in `gdarch.toml`, a failing project-rule example, or a malformed baseline. |
 | 101 | gdarch crashed. [Open an issue](https://github.com/TeKrop/gdarch/issues/new) with the output. |
 
 - A file that fails to parse prints a warning and counts as `unparsed`. It never changes the exit code, so a check can pass while gdarch skipped part of a file.

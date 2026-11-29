@@ -39,8 +39,8 @@ pub enum Error {
 }
 
 /// A problem that doesn't stop the run or change the exit code: one in the
-/// config file, an inline allow that covers nothing, or a focus path that is
-/// no project file.
+/// config file, an inline allow that is malformed or covers nothing, a focus
+/// path that is no project file, or a project that holds no file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Warning {

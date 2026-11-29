@@ -644,7 +644,7 @@ var p := get_parent()  # gdarch:allow upward-node-access -- tool script, runs in
 - Syntax: `# gdarch:allow <id>[, <id>...] -- <reason>`. Several IDs share one reason. Only `#` comments count, and a `##` doc comment is never a suppression. A comment whose text, after the `#` and any spaces, starts with `gdarch:allow` is an allow, and one that doesn't follow the syntax is malformed.
 - On its own line, an allow covers the next line that holds code, past blank and comment lines. At the end of a line, it covers that line.
 - An allow in the file's header covers that file's file-level violations (`fan-in`, `fan-out`, `public-interface`, `script-inheritance-depth`). The header is the comment lines before the first code line. An allow on a code line never covers a file-level violation.
-- A missing or empty reason, an unknown rule ID or a malformed `gdarch:allow` is a config error (exit 2).
+- A missing or empty reason, an unknown rule ID or a malformed `gdarch:allow` gives a warning at the comment, or at the ID, and the check goes on, as ruff warns on a bad `# noqa` code (checked with ruff 0.14.0). A malformed allow covers nothing. An unknown ID covers nothing, and the comment's other IDs still apply. These warnings cover the whole project, whatever the focus.
 - `.tscn`, `.tres` and `project.godot` have no inline allows, because Godot 4.7.2 drops comments when it saves text resources (tested headless with `ResourceSaver.save`). A `;` comment in them that looks like an allow is ignored with no warning.
 - Tangles have no line, so they have no inline allow.
 
@@ -843,7 +843,7 @@ The palette uses only the 16 basic ANSI colors, bold and dim. `src/output/style.
 |---|---|
 | 0 | no `error`-level violation that isn't baselined, and no stale entry. Warnings are allowed. |
 | 1 | at least one `error`-level violation that isn't baselined, or a stale baseline entry |
-| 2 | a usage or config error found before any rule runs: unknown config keys, a failing project-rule example, a bad suppression, no `project.godot`, a malformed baseline |
+| 2 | a usage or config error found before any rule runs: unknown config keys, a failing project-rule example, no `project.godot`, a malformed baseline |
 | 101 | a panic (Rust's default) |
 
 - A file that fails to parse prints a warning on stderr and is counted as `unparsed`. It never changes the exit code.
