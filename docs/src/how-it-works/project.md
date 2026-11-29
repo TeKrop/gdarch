@@ -24,7 +24,10 @@ discovery keeps. Discovery skips:
 - nested Godot projects, meaning subfolders with their own `project.godot`;
 - the script templates folder: the one the `editor/script/templates_search_path`
   project setting names, or `script_templates/` when the setting is absent.
-  Templates hold placeholders such as `extends _BASE_` that never resolve.
+  Templates hold placeholders such as `extends _BASE_` that never resolve;
+- the project data folder `godot/` at the root, when the
+  `application/config/use_hidden_project_data_directory` project setting is
+  `false`. Its default, `.godot/`, already falls to the dot rule.
 
 Discovery ignores `.gitignore` files. Only Godot's own skip rules apply.
 
@@ -40,9 +43,10 @@ uid of `player.gd`. A `.uid` file is not a project file: it only feeds the uid
 table. An `.import` file isn't one either. `icon.png.import` holds the uid of
 `icon.png` in its `[remap]` section, and feeds the uid table too.
 
-`project.godot` is not a project file either. gdarch reads four things from
+`project.godot` is not a project file either. gdarch reads five things from
 it: the `[autoload]` entries, the `[global_group]` names,
-`application/run/main_scene` and `editor/script/templates_search_path`. An
+`application/run/main_scene`, `editor/script/templates_search_path` and
+`application/config/use_hidden_project_data_directory`. An
 autoload written `Name="*res://x.gd"` has the `*` singleton marker, so
 scripts reach it by `Name`.
 

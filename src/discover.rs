@@ -11,7 +11,7 @@ use std::path::{Component, Path, PathBuf};
 use ignore::Match;
 use ignore::gitignore::Gitignore;
 
-use crate::model::{Error, FileKind, PathProblem, SourceFile};
+use crate::model::{Error, FileKind, PathProblem, ProjectSettings, SourceFile};
 
 /// The folder holding `project.godot`, searched upward from `root` and each
 /// focus path. Every path must exist and belong to the same project.
@@ -105,20 +105,19 @@ pub(crate) struct Discovered {
 
 /// Every `.gd`, `.tscn` and `.tres` file below `root` that `exclude` keeps,
 /// and every `.uid` and `.import` file. Skips dot-named files and folders,
-/// folders holding a `.gdignore`, nested projects and the script templates
-/// folder. `templates` is the `editor/script/templates_search_path` setting
-/// of `project.godot`.
+/// folders holding a `.gdignore`, nested projects, the script templates
+/// folder and the project data folder that `settings` name.
 pub(crate) fn discover(
     root: &Path,
     exclude: &Gitignore,
-    templates: Option<&str>,
+    settings: &ProjectSettings,
 ) -> Result<Discovered, Error> {
-    let templates = templates_folder(root, templates);
+    let skipped = skipped_folders(root, settings);
     let walk = ignore::WalkBuilder::new(root)
         // Only Godot's own skips apply, never .gitignore files.
         .standard_filters(false)
         .sort_by_file_name(Ord::cmp)
-        .filter_entry(move |entry| is_walked(entry, templates.as_deref()))
+        .filter_entry(move |entry| is_walked(entry, &skipped))
         .build();
     let mut files = Vec::new();
     let mut used_excludes = BTreeSet::new();
@@ -160,13 +159,13 @@ pub(crate) fn discover(
 }
 
 /// Whether the walk keeps `entry`. Skips dot-named entries below the root,
-/// the `templates` folder, and folders holding a `.gdignore` or a nested
+/// the `skipped` folders, and folders holding a `.gdignore` or a nested
 /// `project.godot`.
-fn is_walked(entry: &ignore::DirEntry, templates: Option<&Path>) -> bool {
+fn is_walked(entry: &ignore::DirEntry, skipped: &[PathBuf]) -> bool {
     if entry.depth() == 0 {
         return true;
     }
-    if Some(entry.path()) == templates {
+    if skipped.iter().any(|folder| folder == entry.path()) {
         return false;
     }
     // By name, not ignore's hidden filter, which also skips Windows hidden-attribute files.
@@ -178,6 +177,16 @@ fn is_walked(entry: &ignore::DirEntry, templates: Option<&Path>) -> bool {
     }
     // The .gdignore file is never read: Godot ignores its contents.
     !(entry.path().join(".gdignore").exists() || entry.path().join("project.godot").exists())
+}
+
+/// The folders below `root` that `settings` make the walk skip: the script
+/// templates folder and a visible project data folder. Godot skips only
+/// the data folder at the root (`editor/file_system/editor_file_system.cpp`,
+/// 4.7-stable, lines 3477-3480), and the hidden `.godot` falls to the dot rule.
+fn skipped_folders(root: &Path, settings: &ProjectSettings) -> Vec<PathBuf> {
+    let templates = templates_folder(root, settings.templates_search_path.as_deref());
+    let data = settings.visible_data_folder.then(|| root.join("godot"));
+    templates.into_iter().chain(data).collect()
 }
 
 /// Godot's script templates folder when `project.godot` doesn't set one.
@@ -271,9 +280,13 @@ mod tests {
 
     #[test]
     fn discover_keeps_godot_files_outside_skipped_folders() {
-        let files = discover(&fixture("facts"), &Gitignore::empty(), None)
-            .unwrap()
-            .files;
+        let files = discover(
+            &fixture("facts"),
+            &Gitignore::empty(),
+            &ProjectSettings::default(),
+        )
+        .unwrap()
+        .files;
         let paths: Vec<_> = files.iter().map(|file| file.path.as_str()).collect();
         insta::assert_debug_snapshot!(paths);
     }
@@ -288,7 +301,7 @@ mod tests {
         std::fs::create_dir_all(&locked).unwrap();
         std::fs::write(root.join("project.godot"), "").unwrap();
         std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
-        let result = discover(&root, &Gitignore::empty(), None);
+        let result = discover(&root, &Gitignore::empty(), &ProjectSettings::default());
         std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).unwrap();
         std::fs::remove_dir_all(&root).unwrap();
         let error = result.unwrap_err();
@@ -314,7 +327,17 @@ mod tests {
     /// The project file paths `discover` finds below `root` with the templates
     /// setting `templates`, after which it deletes `root`.
     fn discover_and_delete(root: &Path, templates: Option<&str>) -> Vec<String> {
-        let result = discover(root, &Gitignore::empty(), templates);
+        let settings = ProjectSettings {
+            templates_search_path: templates.map(str::to_string),
+            ..ProjectSettings::default()
+        };
+        discover_with_settings_and_delete(root, &settings)
+    }
+
+    /// The project file paths `discover` finds below `root` with `settings`,
+    /// after which it deletes `root`.
+    fn discover_with_settings_and_delete(root: &Path, settings: &ProjectSettings) -> Vec<String> {
+        let result = discover(root, &Gitignore::empty(), settings);
         std::fs::remove_dir_all(root).unwrap();
         let files = result.unwrap().files;
         files.into_iter().map(|file| file.path).collect()
@@ -344,6 +367,28 @@ mod tests {
                 discover_and_delete(&root, Some(setting)),
                 ["scripts/a.gd", "tpl/my_node.gd"],
                 "setting {setting:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn discover_skips_the_visible_project_data_folder_only_when_the_setting_turns_it_on() {
+        let cases: [(bool, &[&str]); 2] = [
+            (false, &["godot/c.gd", "scripts/a.gd", "sub/godot/b.gd"]),
+            (true, &["scripts/a.gd", "sub/godot/b.gd"]),
+        ];
+        for (visible, expected) in cases {
+            let root = templates_project(&format!("data-{visible}"), "sub/godot/b.gd");
+            std::fs::create_dir_all(root.join("godot")).unwrap();
+            std::fs::write(root.join("godot/c.gd"), "extends Node\n").unwrap();
+            let settings = ProjectSettings {
+                visible_data_folder: visible,
+                ..ProjectSettings::default()
+            };
+            assert_eq!(
+                discover_with_settings_and_delete(&root, &settings),
+                expected,
+                "visible {visible}"
             );
         }
     }

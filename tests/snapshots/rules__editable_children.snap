@@ -3,7 +3,7 @@ source: tests/rules.rs
 expression: "regular(\"editable-children\")"
 ---
 level.tscn:8:1: warning[editable-children] the scene adds nodes inside subscene `Guard`, with Editable Children on
-level.tscn:12:1: warning[editable-children] the scene adds nodes inside subscene `Scout` with Editable Children off, and the export drops them
+level.tscn:12:1: warning[editable-children] the scene adds nodes inside subscene `Scout` with Editable Children off, and Godot drops them when it saves or exports the scene
 level.tscn:16:1: warning[editable-children] the scene turns on Editable Children for subscene `Tinted`, which opens its inner nodes to edits
 
 Checked 4 files (4 tscn) in [TIME]

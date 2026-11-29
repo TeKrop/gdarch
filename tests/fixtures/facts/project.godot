@@ -5,6 +5,7 @@ config_version=5
 [application]
 
 config/name="facts"
+config/use_hidden_project_data_directory=false
 run/main_scene="uid://level"
 
 [autoload]

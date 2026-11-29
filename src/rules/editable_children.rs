@@ -29,7 +29,7 @@ declare_rule! {
     ///
     /// - adds a node below a node inside X, with Editable Children on for X;
     /// - adds a node below a node inside X with Editable Children off, which
-    ///   Godot doesn't keep when it exports the scene;
+    ///   Godot doesn't keep when it saves or exports the scene;
     /// - turns Editable Children on for X and adds nothing inside it, which
     ///   opens X's inner nodes to edits.
     ///
@@ -199,7 +199,7 @@ fn message(subscene: &str, reach: &Reach) -> String {
         }
         (true, false) => format!(
             "the scene adds nodes inside subscene `{subscene}` with Editable Children off, \
-             and the export drops them"
+             and Godot drops them when it saves or exports the scene"
         ),
         (false, _) => format!(
             "the scene turns on Editable Children for subscene `{subscene}`, which opens its inner nodes to edits"

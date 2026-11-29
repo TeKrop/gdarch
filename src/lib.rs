@@ -181,11 +181,7 @@ fn analyze(root: &Path, config: Option<&Path>, focus: &[String]) -> Result<Analy
         files,
         used_excludes,
         existing,
-    } = discover::discover(
-        root,
-        config.exclude(),
-        settings.templates_search_path.as_deref(),
-    )?;
+    } = discover::discover(root, config.exclude(), &settings)?;
     let Built {
         project,
         files,
