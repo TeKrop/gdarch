@@ -2,7 +2,8 @@
 source: tests/rules.rs
 expression: "full(\"fan-in\")"
 ---
-score.gd: warning[fan-in] 3 project files depend on it, more than the max of 2
+warning[fan-in]: 3 project files depend on it, more than the max of 2
+--> score.gd
     hud.gd:2 -> score.gd (preload)
     level.gd:2 -> score.gd (preload)
     menu.gd:2 -> score.gd (preload)

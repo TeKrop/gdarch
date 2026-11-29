@@ -1,16 +1,17 @@
-//! `full`: rustc-style snippets with carets. A violation with no line prints
-//! its `regular` header, then every related entry, so a tangle lists every
-//! dependency inside it. A folder tangle groups them by folder dependency.
+//! `full`: rustc-style snippets with carets. A violation with no snippet
+//! keeps the same title and `-->` line, then prints every related entry, so
+//! a tangle lists every dependency inside it. A folder tangle groups them by
+//! folder dependency.
 use std::collections::BTreeMap;
 use std::fmt;
 use std::ops::Range;
 use std::ptr;
 
-use annotate_snippets::{AnnotationKind, Element, Group, Renderer, Snippet};
+use annotate_snippets::{AnnotationKind, Element, Group, Origin, Renderer, Snippet, Title};
 
 use super::note;
 use super::regular::{
-    folder_dependencies, folder_dependency_line, folder_walk, header, related_line, walk,
+    folder_dependencies, folder_dependency_line, folder_walk, related_line, walk,
 };
 use super::style::{self, COLON, PLAIN};
 use crate::model::{Level, MemberKind, Related, Violation};
@@ -29,7 +30,7 @@ pub(super) fn write(
             writeln!(out, "{}\n", renderer.render(&[group]))?;
             continue;
         }
-        header(out, violation)?;
+        writeln!(out, "{}", renderer.render(&[origin(violation)]))?;
         related_lines(out, violation)?;
         writeln!(out)?;
     }
@@ -78,22 +79,37 @@ fn snippet<'a>(
     let text = file_texts.get(&violation.path)?;
     let line = line_span(text, violation.line?)?;
     let at = caret(&text[line.clone()], violation.column);
-    let level = match violation.level {
-        Level::Error => annotate_snippets::Level::ERROR,
-        Level::Warn => annotate_snippets::Level::WARNING,
-    };
     let primary = Snippet::source(text.as_str())
         .path(violation.path.as_str())
         .annotation(AnnotationKind::Primary.span(line.start + at.start..line.start + at.end));
-    let group = level
-        .primary_title(violation.message.as_str())
-        .id(violation.rule.as_ref())
-        .element(primary);
+    let group = title(violation).element(primary);
     let related = violation
         .related
         .iter()
         .map(|related| related_element(related, file_texts));
     Some(group.elements(related))
+}
+
+/// The `error[rule-id]: message` title of a violation's group.
+fn title(violation: &Violation) -> Title<'_> {
+    let level = match violation.level {
+        Level::Error => annotate_snippets::Level::ERROR,
+        Level::Warn => annotate_snippets::Level::WARNING,
+    };
+    level
+        .primary_title(violation.message.as_str())
+        .id(violation.rule.as_ref())
+}
+
+/// The title and ` --> path:line` of a violation with no snippet, so its
+/// header has the shape of one with a snippet.
+fn origin(violation: &Violation) -> Group<'_> {
+    let origin = Origin::path(violation.path.as_str());
+    let origin = match violation.line {
+        Some(line) => origin.line(line),
+        None => origin,
+    };
+    title(violation).element(origin)
 }
 
 /// A related entry as its labeled line, or as a note when its line isn't in
@@ -156,6 +172,30 @@ fn caret(line: &str, column: Option<usize>) -> Range<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_violation_with_no_snippet_gets_the_same_header_shape() {
+        let violation = Violation {
+            rule: "dependency-cycle".into(),
+            level: Level::Error,
+            path: "a.gd".to_string(),
+            message: "2 files depend on each other through 2 dependencies".to_string(),
+            related: vec![Related {
+                path: "a.gd".to_string(),
+                line: 2,
+                to: Some("b.gd".to_string()),
+                note: "preload".to_string(),
+            }],
+            ..Violation::default()
+        };
+        let mut out = String::new();
+        write(&mut out, &[violation], &BTreeMap::new()).unwrap();
+        let plain = anstream::adapter::strip_str(&out).to_string();
+        assert_eq!(
+            plain,
+            "error[dependency-cycle]: 2 files depend on each other through 2 dependencies\n--> a.gd\n    a.gd:2 -> b.gd (preload)\n\n"
+        );
+    }
 
     #[test]
     fn with_no_column_the_caret_skips_the_blanks_around_the_code() {

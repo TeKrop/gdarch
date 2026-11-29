@@ -66,14 +66,14 @@ pub(crate) fn write(outcome: &Outcome, format: Format, out: &mut impl fmt::Write
     let mut violations = String::new();
     match format {
         Format::Json => return json::write(outcome, out),
-        // A stale entry has no line or related entry, so every text format
-        // shows only its header, as `concise` does.
+        // A stale entry has no line or related entry, so `regular` shows only
+        // its header, as `concise` does. `full` gives it its own header shape.
         Format::Concise => concise::write(&mut violations, &report.violations)
             .and_then(|()| concise::write(&mut violations, &stale)),
         Format::Regular => regular::write(&mut violations, &report.violations)
             .and_then(|()| concise::write(&mut violations, &stale)),
         Format::Full => full::write(&mut violations, &report.violations, &report.file_texts)
-            .and_then(|()| concise::write(&mut violations, &stale)),
+            .and_then(|()| full::write(&mut violations, &stale, &report.file_texts)),
         Format::Github => github::write(
             &mut violations,
             &report.violations,

@@ -79,7 +79,7 @@ error[node-search]: `find_child("Player")` searches the tree for a node
 
 Most rules don't record the column they flag yet. Then `full` underlines the whole line without its indentation, and the `-->` line points where the code starts.
 
-A violation with no line, such as a cycle, prints its `regular` header and then every dependency between its files: first the loop the message names, in order, then the rest in sort order.
+A violation with no snippet, such as a cycle or a stale baseline entry, keeps the same header and a `-->` line with its path. A cycle then lists every dependency between its files: first the loop the message names, in order, then the rest in sort order.
 
 ## `json`
 
