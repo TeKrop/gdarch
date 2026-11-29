@@ -1,14 +1,12 @@
 //! Finds tangles: sets of files that all reach each other.
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::model::{Dependency, Mechanism, Tangles};
+use crate::model::{Dependency, Tangles};
 
 /// The tangles of the files, over every dependency and over those that aren't
 /// a `class-ref`.
 pub(super) fn tangles(files: &[String], dependencies: &[Dependency]) -> Tangles {
-    let without_class_refs = dependencies
-        .iter()
-        .filter(|d| d.mechanism != Mechanism::ClassRef);
+    let without_class_refs = dependencies.iter().filter(|d| !d.is_class_ref());
     Tangles {
         all: tangles_over(files, dependencies),
         without_class_refs: tangles_over(files, without_class_refs),
@@ -161,6 +159,29 @@ impl Tarjan<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::{Confidence, Mechanism, Span};
+
+    fn dependency(from: &str, to: &str, mechanism: Mechanism) -> Dependency {
+        Dependency {
+            from: from.into(),
+            span: Span::default(),
+            to: to.into(),
+            mechanism,
+            confidence: Confidence::Certain,
+        }
+    }
+
+    #[test]
+    fn a_cycle_closed_by_a_class_ref_is_no_tangle_without_it() {
+        let files = ["a.gd".to_string(), "b.gd".to_string()];
+        let dependencies = [
+            dependency("a.gd", "b.gd", Mechanism::Preload),
+            dependency("b.gd", "a.gd", Mechanism::ClassRef),
+        ];
+        let tangles = tangles(&files, &dependencies);
+        assert_eq!(tangles.all.len(), 1);
+        assert_eq!(tangles.without_class_refs.len(), 0);
+    }
 
     #[test]
     fn components_finds_each_cycle_and_leaves_the_rest_alone() {

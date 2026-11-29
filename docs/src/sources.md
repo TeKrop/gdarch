@@ -166,13 +166,29 @@ Loose. Cited by [`root-node-access`](rules/root-node-access.md).
 
 Verified. Cited by [`class-ref-cycle`](rules/class-ref-cycle.md), [`dependency-cycle`](rules/dependency-cycle.md).
 
+### Source of the GDScript analyzer, preload
+
+<https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_analyzer.cpp#L4755-L4756>
+
+> Must load GDScript separately to permit cyclic references as ResourceLoader::load() detects and rejects those.
+
+Verified. Cited by [`class-ref-cycle`](rules/class-ref-cycle.md).
+
+### Source of the GDScript cache
+
+<https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_cache.h#L47-L53>
+
+> INHERITANCE_SOLVED,
+
+Verified. Cited by [`class-ref-cycle`](rules/class-ref-cycle.md).
+
 ### Source of the scene tree dock
 
 <https://github.com/godotengine/godot/blob/4.7-stable/editor/docks/scene_tree_dock.cpp#L345>
 
 > Cannot instantiate the scene '%s' because the current scene exists within one of its nodes.
 
-Verified. Cited by [`class-ref-cycle`](rules/class-ref-cycle.md), [`dependency-cycle`](rules/dependency-cycle.md).
+Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md).
 
 ### UID changes coming to Godot 4.4
 

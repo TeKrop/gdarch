@@ -1,8 +1,10 @@
+use std::collections::BTreeSet;
+
 use super::dependency_cycle::violation;
 use super::{
     Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, declare_rule,
 };
-use crate::model::{Dependency, Level, Project, Violation};
+use crate::model::{Level, Project, Violation};
 
 /// The fixture's tangle that needs a `class-ref`, and the one that `dependency-cycle`
 /// reports on its own. A link's id starts with its mechanism group, which
@@ -52,10 +54,10 @@ declare_rule! {
         settings: &[],
         baseline: "One entry per distinct file pair inside the tangle. A tangle \
                    passes only when every file pair inside it is baselined.",
-        why: "Godot supports most script cycles, so a cycle of `class-ref` dependencies is no defect. It \
-              is still coupling. GDScript 2.0 loads two scripts that type each other \
-              through `class_name`, and a script that extends one that refers back \
-              to it. The cases, in source order (all in \
+        why: "Godot compiles a cycle that needs a `class-ref` dependency, a type hint or a use of a \
+              `class_name`, so it is no defect. It is still coupling: each script \
+              knows the other's type, and a change to one means checking the other. \
+              What the engine does, in source order (all in \
               `modules/gdscript/`, tag 4.7-stable):\n\n\
               - `gdscript_analyzer.cpp` 706 and 797: to resolve a type hint, the analyzer \
               raises the other script only to `INHERITANCE_SOLVED`, its name and base \
@@ -67,9 +69,8 @@ declare_rule! {
               with \"Cyclic inheritance.\"\n\
               - `gdscript_analyzer.cpp` 4755-4756: `preload` uses its own loader to permit \
               cycles, since `ResourceLoader::load()` rejects them.\n\n\
-              The editor also refuses to instance a scene inside itself. A cycle couples \
-              its files, so you can't read, test, reuse or move one of them without the \
-              others. The Martin and import-linter sources state the rule for packages in \
+              A cycle couples its files, so you can't read, test, reuse or move one \
+              of them without the others. The Martin and import-linter sources state the rule for packages in \
               other languages. gdarch applies it per file, since a Godot project has no \
               package boundary.",
         diagram: Some(DIAGRAM),
@@ -134,11 +135,19 @@ declare_rule! {
             },
             Source {
                 publisher: "Godot",
-                title: "Source of the scene tree dock",
-                url: "https://github.com/godotengine/godot/blob/4.7-stable/editor/docks/scene_tree_dock.cpp#L345",
-                quote: "Cannot instantiate the scene '%s' because the current scene exists within one of its nodes.",
+                title: "Source of the GDScript analyzer, preload",
+                url: "https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_analyzer.cpp#L4755-L4756",
+                quote: "Must load GDScript separately to permit cyclic references as ResourceLoader::load() detects and rejects those.",
                 strength: Strength::Verified,
-                note: Some("The editor refuses to instance a scene inside itself."),
+                note: Some("A `preload` cycle works only through this special loader."),
+            },
+            Source {
+                publisher: "Godot",
+                title: "Source of the GDScript cache",
+                url: "https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_cache.h#L47-L53",
+                quote: "INHERITANCE_SOLVED,",
+                strength: Strength::Verified,
+                note: Some("The stages a script goes through. A type hint raises the other script only to `INHERITANCE_SOLVED`."),
             },
         ],
     }
@@ -150,13 +159,14 @@ impl Rule for ClassRefCycle {
     }
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
-        let dependencies: Vec<&Dependency> = project.dependencies.iter().collect();
+        let plain: BTreeSet<&Vec<String>> = project.tangles.without_class_refs.iter().collect();
+        // Every dependency counts here, the `class-ref` ones too, unlike in `DependencyCycle`.
         let violations = project
             .tangles
             .all
             .iter()
-            .filter(|members| !project.tangles.without_class_refs.contains(members))
-            .map(|members| violation(Self::META.id, members, &dependencies));
+            .filter(|members| !plain.contains(members))
+            .map(|members| violation(Self::META.id, members, &project.dependencies));
         out.extend(violations);
     }
 }

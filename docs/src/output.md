@@ -20,7 +20,7 @@ Paths use `/` and no `res://`. The paths at the start of a line are relative to 
 
 ## `regular`
 
-Each violation starts with a header line: the path, the line and column, the level, the rule ID in brackets and a message, as in `grown.gd:5:2:`. The column counts characters and points at the code the rule flags. In a `.tscn`, `.tres` or `project.godot` file it points at the start of the whole entry, a `[node]` header or a `key = value` line. A violation about a whole file or a cycle has no line, so its header starts with just the path. The indented lines below the header are the places the violation points to, such as the dependencies in a cycle. The samples set `dependency-cycle` to `error`, since the `strict` preset has it at `warn`:
+Each violation starts with a header line: the path, the line and column, the level, the rule ID in brackets and a message, as in `grown.gd:5:2:`. The column counts characters and points at the code the rule flags. In a `.tscn`, `.tres` or `project.godot` file it points at the start of the whole entry, a `[node]` header or a `key = value` line. A violation about a whole file or a cycle has no line, so its header starts with just the path. The indented lines below the header are the places the violation points to, such as the dependencies in a cycle.:
 
 ```text
 a.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies: a.gd -> b.gd -> a.gd

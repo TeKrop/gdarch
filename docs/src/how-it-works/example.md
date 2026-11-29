@@ -48,7 +48,7 @@ extends "res://game/board.gd"
 4. **The rule** `dependency-cycle` reports one violation on `game/board.gd`,
    the first member in path order.
 5. **Output** prints the shortest cycle through `game/board.gd` and counts
-   the rest. The sample sets `dependency-cycle` to `error`. The `strict` preset sets it to `warn`:
+   the rest:
 
    ```text
    game/board.gd: error[dependency-cycle] 3 files depend on each other through 5 dependencies: game/board.gd -> game/card.gd -> game/board.gd

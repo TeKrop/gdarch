@@ -3,9 +3,7 @@ use std::collections::BTreeSet;
 use super::{
     Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, declare_rule,
 };
-use crate::model::{
-    Dependency, Level, Mechanism, Project, Related, Violation, is_external, shortest_cycle,
-};
+use crate::model::{Dependency, Level, Project, Related, Violation, is_external, shortest_cycle};
 
 /// The fixture's tangle in `game/`, and `log.gd`, which `game/board.gd` uses but
 /// which uses nothing back. `a.gd` and `b.gd` are no tangle without their
@@ -146,32 +144,27 @@ impl Rule for DependencyCycle {
     }
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
-        let without_class_refs = |d: &&Dependency| d.mechanism != Mechanism::ClassRef;
-        let dependencies: Vec<&Dependency> = project
-            .dependencies
-            .iter()
-            .filter(without_class_refs)
-            .collect();
+        let dependencies = project.dependencies.iter().filter(|d| !d.is_class_ref());
         let violations = project
             .tangles
             .without_class_refs
             .iter()
-            .map(|members| violation(Self::META.id, members, &dependencies));
+            .map(|members| violation(Self::META.id, members, dependencies.clone()));
         out.extend(violations);
     }
 }
 
 /// The violation of `rule` for the tangle `members`, keyed by the `dependencies`
 /// between them.
-pub(super) fn violation(
+pub(super) fn violation<'d>(
     rule: &'static str,
     members: &[String],
-    dependencies: &[&Dependency],
+    dependencies: impl IntoIterator<Item = &'d Dependency>,
 ) -> Violation {
     let member_set: BTreeSet<&str> = members.iter().map(String::as_str).collect();
     let is_member = |path: &str| member_set.contains(path);
-    let inner: Vec<&&Dependency> = dependencies
-        .iter()
+    let inner: Vec<&Dependency> = dependencies
+        .into_iter()
         .filter(|d| is_member(&d.from) && is_member(&d.to))
         .collect();
     let pairs: BTreeSet<(&str, &str)> = inner
@@ -197,7 +190,7 @@ pub(super) fn violation(
             .map(|&(from, to)| (from.to_string(), to.to_string()))
             .collect(),
         members: members.to_vec(),
-        related: inner.iter().map(|d| Related::dependency(d)).collect(),
+        related: inner.iter().map(|&d| Related::dependency(d)).collect(),
         ..Violation::default()
     }
 }

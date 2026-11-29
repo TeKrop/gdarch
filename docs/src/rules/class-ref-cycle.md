@@ -108,14 +108,14 @@ func _on_player_coin_collected() -> void:
 
 ## Why
 
-Godot supports most script cycles, so a cycle of `class-ref` dependencies is no defect. It is still coupling. GDScript 2.0 loads two scripts that type each other through `class_name`, and a script that extends one that refers back to it. The cases, in source order (all in `modules/gdscript/`, tag 4.7-stable):
+Godot compiles a cycle that needs a `class-ref` dependency, a type hint or a use of a `class_name`, so it is no defect. It is still coupling: each script knows the other's type, and a change to one means checking the other. What the engine does, in source order (all in `modules/gdscript/`, tag 4.7-stable):
 
 - `gdscript_analyzer.cpp` 706 and 797: to resolve a type hint, the analyzer raises the other script only to `INHERITANCE_SOLVED`, its name and base class. The stages are in `gdscript_cache.h` 47-53.
 - `gdscript_analyzer.cpp` 359, 664, 985 and 1737: "Cyclic reference" is an error only when a class, type, member or function is still resolving when something needs it.
 - `gdscript_analyzer.cpp` 609-615: an `extends` chain that loops back fails with "Cyclic inheritance."
 - `gdscript_analyzer.cpp` 4755-4756: `preload` uses its own loader to permit cycles, since `ResourceLoader::load()` rejects them.
 
-The editor also refuses to instance a scene inside itself. A cycle couples its files, so you can't read, test, reuse or move one of them without the others. The Martin and import-linter sources state the rule for packages in other languages. gdarch applies it per file, since a Godot project has no package boundary.
+A cycle couples its files, so you can't read, test, reuse or move one of them without the others. The Martin and import-linter sources state the rule for packages in other languages. gdarch applies it per file, since a Godot project has no package boundary.
 
 ## Settings
 
@@ -154,6 +154,10 @@ One entry per distinct file pair inside the tangle. A tangle passes only when ev
 
   > Cyclic inheritance.
 
-- Verified: [Godot, Source of the scene tree dock](https://github.com/godotengine/godot/blob/4.7-stable/editor/docks/scene_tree_dock.cpp#L345). The editor refuses to instance a scene inside itself.
+- Verified: [Godot, Source of the GDScript analyzer, preload](https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_analyzer.cpp#L4755-L4756). A `preload` cycle works only through this special loader.
 
-  > Cannot instantiate the scene '%s' because the current scene exists within one of its nodes.
+  > Must load GDScript separately to permit cyclic references as ResourceLoader::load() detects and rejects those.
+
+- Verified: [Godot, Source of the GDScript cache](https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_cache.h#L47-L53). The stages a script goes through. A type hint raises the other script only to `INHERITANCE_SOLVED`.
+
+  > INHERITANCE_SOLVED,

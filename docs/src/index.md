@@ -28,8 +28,6 @@ Read the rule with gdarch rule dependency-cycle
 
 </div>
 
-The sample project sets `dependency-cycle` to `error` with `dependency-cycle = "error"` under `[rules]` in `gdarch.toml`. The rule is in the `strict` preset, at `warn`.
-
 Naming `hud.gd` makes gdarch report only the violations that touch it, so this one sits on `events.gd`, the first file of the tangle. The check still reads the whole project.
 
 ## What gdarch means by architecture

@@ -31,6 +31,14 @@ pub(crate) struct Dependency {
     pub(crate) confidence: Confidence,
 }
 
+impl Dependency {
+    /// Whether this is a type hint or a call to a `class_name`, which
+    /// `dependency-cycle` leaves out.
+    pub(crate) fn is_class_ref(&self) -> bool {
+        self.mechanism == Mechanism::ClassRef
+    }
+}
+
 /// A signal going from the file that declares it to the file of a handler
 /// connected to it (SPEC.md §4.2). The cycle and fan rules never read it.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -74,7 +82,8 @@ pub(crate) struct MissingPath {
 pub(crate) struct Tangles {
     /// Over every dependency.
     pub(crate) all: Vec<Vec<String>>,
-    /// Over the dependencies that aren't a `class-ref`.
+    /// Over the dependencies that aren't a `class-ref`. Each member is a
+    /// subset of a tangle in `all`, since removing edges only splits a tangle.
     pub(crate) without_class_refs: Vec<Vec<String>>,
 }
 
