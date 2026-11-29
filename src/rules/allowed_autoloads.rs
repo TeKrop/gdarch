@@ -1,16 +1,19 @@
 use super::{
-    Builtin, Family, Fix, FixtureFile, Meta, Rule, Scope, Setting, Source, Strength, declare_rule,
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Setting, Source, Strength,
+    declare_rule,
 };
-use crate::model::{PROJECT_GODOT, Project, Violation};
+use crate::model::{Level, PROJECT_GODOT, Project, Violation};
 
 declare_rule! {
     /// Flags an autoload in `project.godot` whose name isn't in `allow`.
     /// Every autoload is global state that any file can reach, so this rule
     /// keeps the set to the ones the team agreed on.
     ///
-    /// The rule is in no preset, because its empty default `allow` would
-    /// flag every autoload. Turn it on in `[rules]` with the list. The
-    /// violation sits on the autoload's line in `project.godot`.
+    /// The rule is in `strict` at `warn`. Its empty default `allow` flags
+    /// every autoload, so on the first run list the autoloads you already
+    /// have in `allow`. Each one then becomes a decision the team wrote down.
+    /// `recommended` leaves the rule off. The violation sits on the
+    /// autoload's line in `project.godot`.
     ///
     /// For example, with `allow = ["Events"]`, an `Events` autoload passes
     /// and a `Sound` autoload is flagged.
@@ -24,7 +27,7 @@ declare_rule! {
         help: "Add the autoload to `allow`, or make it a node the scene owns",
         family: Family::Coupling,
         scope: Scope::Line,
-        presets: &[],
+        presets: &[(Preset::Strict, Level::Warn)],
         settings: &[Setting {
             name: "allow",
             default: "[]",
@@ -46,6 +49,16 @@ declare_rule! {
                      [exported node reference](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_exports.html#nodes). \
                      The [autoloads versus regular nodes](https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html) \
                      page explains when a node is the better choice.\n\n\
+                     Instead of a global:\n\
+                     \n\
+                     | Need | Instead of a global |\n\
+                     |---|---|\n\
+                     | State for one level or screen | A variable on the scene's root, read through `owner` or set on an `@export` |\n\
+                     | Data shared by several scenes | A `Resource` (`.tres`) on an `@export`. Loads of the same path share one instance |\n\
+                     | A service (audio, saves) | Created in a `wiring` script and passed in, as [`port-only-use`](port-only-use.md) describes |\n\
+                     | Global on purpose | An autoload in `allow`, or a `static var` file in `exclude` |\n\
+                     \n\
+                     Loads of one path share an instance because Godot's `ResourceLoader` returns the cached instance for a path it has loaded (`core/io/resource_loader.cpp`, 4.7-stable, lines 800-808).\n\n\
                      Below, `player.gd` plays its jump sound through the `Sound` autoload. \
                      After the fix, `project.godot` declares no autoload, `level.tscn` holds \
                      a `Sound` node, and the `Player` node gets it through its exported \

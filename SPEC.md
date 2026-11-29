@@ -210,7 +210,7 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 
 ### 5.2 The 25 rules
 
-`recommended` has 11 rules at `error`. `strict` adds 13 at `warn`. `allowed-autoloads` is in no preset.
+`recommended` has 11 rules at `error`. `strict` adds 14 at `warn`, `allowed-autoloads` among them.
 
 | ID | Family | Settings and defaults | Preset |
 |---|---|---|---|
@@ -238,9 +238,9 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 | `node-search` | node access | none | strict |
 | `editable-children` | node access | none | strict |
 | `local-bus-signal` | signals | none | strict |
-| `allowed-autoloads` | coupling | `allow = []` | none |
+| `allowed-autoloads` | coupling | `allow = []` | strict |
 
-`allowed-autoloads` stays out of the presets, because an empty list would flag every autoload.
+`allowed-autoloads` is in `strict` at `warn`. Its empty default list flags every autoload, which is the point: each autoload warns until the team lists it in `allow`. `static var` is the other global, and `strict` warns on both.
 
 ### 5.3 What each rule flags
 

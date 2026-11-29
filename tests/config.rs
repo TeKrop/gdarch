@@ -49,9 +49,9 @@ fn an_off_rule_reports_nothing() {
 }
 
 #[test]
-fn strict_keeps_recommended_rules_at_error_and_adds_class_ref_cycle_at_warn() {
+fn strict_keeps_recommended_rules_at_error_and_adds_class_ref_cycle_and_an_autoload_at_warn() {
     let summary = check_with("strict").unwrap().summary;
-    assert_eq!((summary.errors, summary.warnings), (5, 1));
+    assert_eq!((summary.errors, summary.warnings), (5, 2));
 }
 
 #[test]
@@ -66,7 +66,7 @@ fn recommended_leaves_class_ref_cycle_off() {
 #[test]
 fn a_custom_preset_extends_its_parent_chain() {
     let summary = check_with("custom-preset").unwrap().summary;
-    assert_eq!((summary.errors, summary.warnings), (0, 6));
+    assert_eq!((summary.errors, summary.warnings), (0, 7));
 }
 
 #[test]

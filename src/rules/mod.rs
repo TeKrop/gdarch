@@ -1046,14 +1046,14 @@ mod tests {
     }
 
     #[test]
-    fn presets_hold_the_fan_rules_in_strict_only_and_allowed_autoloads_in_neither() {
+    fn presets_hold_the_fan_rules_and_allowed_autoloads_in_strict_only() {
         let strict = "preset = \"strict\"\n";
         for id in ["fan-out", "fan-in"] {
             assert_eq!(level_of(id, ""), None, "recommended leaves {id} off");
             assert_eq!(level_of(id, strict), Some(Level::Warn), "{id}");
         }
         assert_eq!(level_of("allowed-autoloads", ""), None);
-        assert_eq!(level_of("allowed-autoloads", strict), None);
+        assert_eq!(level_of("allowed-autoloads", strict), Some(Level::Warn));
         let on = "[rules]\nallowed-autoloads = \"error\"\n";
         assert_eq!(level_of("allowed-autoloads", on), Some(Level::Error));
         let strict_on = format!("{strict}{on}");

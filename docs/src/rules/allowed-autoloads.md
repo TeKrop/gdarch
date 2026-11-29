@@ -4,9 +4,11 @@ Flags an autoload in `project.godot` whose name isn't in `allow`.
 Every autoload is global state that any file can reach, so this rule
 keeps the set to the ones the team agreed on.
 
-The rule is in no preset, because its empty default `allow` would
-flag every autoload. Turn it on in `[rules]` with the list. The
-violation sits on the autoload's line in `project.godot`.
+The rule is in `strict` at `warn`. Its empty default `allow` flags
+every autoload, so on the first run list the autoloads you already
+have in `allow`. Each one then becomes a decision the team wrote down.
+`recommended` leaves the rule off. The violation sits on the
+autoload's line in `project.godot`.
 
 For example, with `allow = ["Events"]`, an `Events` autoload passes
 and a `Sound` autoload is flagged.
@@ -14,6 +16,17 @@ and a `Sound` autoload is flagged.
 ## How to fix
 
 If the team agrees that the autoload stays, add its name to `allow`. Otherwise make it a node that the scene owns, and pass it to the nodes that use it through an [exported node reference](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_exports.html#nodes). The [autoloads versus regular nodes](https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html) page explains when a node is the better choice.
+
+Instead of a global:
+
+| Need | Instead of a global |
+|---|---|
+| State for one level or screen | A variable on the scene's root, read through `owner` or set on an `@export` |
+| Data shared by several scenes | A `Resource` (`.tres`) on an `@export`. Loads of the same path share one instance |
+| A service (audio, saves) | Created in a `wiring` script and passed in, as [`port-only-use`](port-only-use.md) describes |
+| Global on purpose | An autoload in `allow`, or a `static var` file in `exclude` |
+
+Loads of one path share an instance because Godot's `ResourceLoader` returns the cached instance for a path it has loaded (`core/io/resource_loader.cpp`, 4.7-stable, lines 800-808).
 
 Below, `player.gd` plays its jump sound through the `Sound` autoload. After the fix, `project.godot` declares no autoload, `level.tscn` holds a `Sound` node, and the `Player` node gets it through its exported `sound` property.
 
@@ -118,7 +131,7 @@ In `gdarch.toml`, with each setting at its default:
 
 ```toml
 [rules.allowed-autoloads]
-level = "error"
+level = "warn"
 allow = []
 ```
 
@@ -126,7 +139,9 @@ allow = []
 
 Family: coupling. Added in gdarch 0.1.0.
 
-The rule is in no preset.
+| Preset | Level |
+|---|---|
+| [`strict`](../presets.md#strict) | :lucide-triangle-alert:{ .level-warn } warn |
 
 With no config, the rule's level is `off`.
 
