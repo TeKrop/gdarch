@@ -20,6 +20,12 @@ $Body.get_parent()              # passes, another node's parent
 $Arrow.target_path = ".."       # passes, no lookup
 ```
 
+The [Godot notifications](https://docs.godotengine.org/en/4.7/tutorials/best_practices/godot_notifications.html)
+page shows a child that caches `get_parent()` on
+`NOTIFICATION_PARENTED` and connects to the parent's signal. The rule
+flags it. Let the node that adds the child connect the signal
+instead, so the child never looks above itself.
+
 ## Diagram
 
 ```mermaid
@@ -135,6 +141,14 @@ One entry per lookup, keyed by the call as written with whitespace collapsed.
 - Verified: [Godot, Instancing with signals](https://docs.godotengine.org/en/4.7/tutorials/scripting/instancing_with_signals.html)
 
   > Referring directly to a node's parent means that you can't easily move that node to another location in the scene tree.
+
+- Verified: [Godot, Scene organization](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html). Backs counting a sibling path such as `$"../Hud"`.
+
+  > Nodes which are siblings should only be aware of their own hierarchies while an ancestor mediates their communications and references.
+
+- Verified: [Godot, Autoloads versus regular nodes](https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html). Backs letting `owner` pass.
+
+  > Store the data in an object to which each node has access, for example using the owner property to access the scene's root node.
 
 - Loose: [abmarnie, Game Project Architecture and Organization Advice for Godot 4.0+](https://github.com/abmarnie/godot-architecture-organization-advice)
 

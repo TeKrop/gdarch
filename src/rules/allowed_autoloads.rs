@@ -84,9 +84,9 @@ declare_rule! {
             publisher: "Godot",
             title: "Autoloads versus regular nodes",
             url: "https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html",
-            quote: "Godot offers many ways to avoid global state thanks to the node tree and signals.",
+            quote: "Global access: now that any object can call Sound.play(sound_path) from anywhere, there's no longer an easy way to find the source of a bug.",
             strength: Strength::Loose,
-            note: Some("Verified on avoiding global state. The page proposes no allow list."),
+            note: Some("Verified on avoiding global state: the page lists global state, global access and global resource allocation as the costs of an autoload. It approves an autoload that manages its own data and proposes no allow list."),
         }],
     }
 }

@@ -66,9 +66,9 @@ Loose. Cited by [`local-bus-signal`](rules/local-bus-signal.md).
 
 <https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html>
 
-> Godot offers many ways to avoid global state thanks to the node tree and signals.
+> Global access: now that any object can call Sound.play(sound_path) from anywhere, there's no longer an easy way to find the source of a bug.
 
-Loose. Cited by [`allowed-autoloads`](rules/allowed-autoloads.md).
+Cited by [`allowed-autoloads`](rules/allowed-autoloads.md) (loose), [`upward-node-access`](rules/upward-node-access.md) (verified).
 
 ### File system
 
@@ -93,6 +93,14 @@ Verified. Cited by [`static-var`](rules/static-var.md).
 > Prepend a single underscore (_) to virtual methods functions the user must override, private functions, and private variables:
 
 Loose. Cited by [`private-member-access`](rules/private-member-access.md).
+
+### Godot interfaces
+
+<https://docs.godotengine.org/en/4.7/tutorials/best_practices/godot_interfaces.html>
+
+> Fastest. Doesn't break if node is moved in the Scene tree dock.
+
+Loose. Cited by [`long-node-path`](rules/long-node-path.md).
 
 ### Import configuration
 
@@ -124,7 +132,7 @@ Verified. Cited by [`signal-by-name`](rules/signal-by-name.md).
 
 > If at all possible, you should design scenes to have no dependencies.
 
-Loose. Cited by [`fan-out`](rules/fan-out.md), [`foreign-node-access`](rules/foreign-node-access.md), [`node-path-leaves-scene`](rules/node-path-leaves-scene.md).
+Cited by [`fan-out`](rules/fan-out.md) (loose), [`foreign-node-access`](rules/foreign-node-access.md) (loose), [`node-path-leaves-scene`](rules/node-path-leaves-scene.md) (verified), [`upward-node-access`](rules/upward-node-access.md) (verified).
 
 ### Scene unique nodes
 

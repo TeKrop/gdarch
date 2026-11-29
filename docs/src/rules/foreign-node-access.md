@@ -129,7 +129,7 @@ One entry per lookup, keyed by the call as written with whitespace collapsed.
 
   > Using `get_node()` to reference nodes from a script can sometimes be fragile.
 
-- Loose: [Godot, Scene organization](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html)
+- Loose: [Godot, Scene organization](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html). Backs an ancestor that mediates between siblings, but the page's own example, `$Left.target = $Right.get_node("Receiver")`, reaches into a sibling's child. `Right` could expose `receiver` as a property instead.
 
   > If at all possible, you should design scenes to have no dependencies.
 

@@ -8,6 +8,11 @@ such as `_cache` are flagged too. `static func` and `const` pass.
 
 Files that may keep static state go in `allow`.
 
+The [autoloads versus regular nodes](https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html)
+page offers `static var` as a way to share variables without an
+autoload. gdarch counts both as global state, so the fix below uses a
+custom resource, which that page also suggests for shared data.
+
 ```gdscript
 # flagged
 static var best := 0

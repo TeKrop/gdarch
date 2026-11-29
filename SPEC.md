@@ -203,6 +203,7 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 - IDs are flat. Each rule's family (coupling, boundaries, node access, signals) is metadata.
 - Every built-in cites at least one **source**: a published reference with a title, a URL (Godot docs pinned to `/en/4.7/`), a quoted sentence, a **strength** (`verified` or `loose`) and an optional note such as "no number". teklondike, broquel, agent skills and blog posts like dredyson.com are not sources.
 - `recommended` holds rules with a verified source and few false positives, all at `error`. `strict` is `recommended` plus the rules with loose sources or thresholds nobody published, which it adds at `warn`. There is no "all" preset.
+- One exception: `root-node-access` sits in `recommended` with loose sources only. A lookup from the root names nodes of every scene above it, and it rarely misfires, but no published source found so far says so outright. Godot's best practices pages (checked 2026-11-29) cover `/root` only for autoloads.
 - Rules that do nothing without user data (`layer-dependency`, `port-only-use`, `protected-use`) sit in `recommended` and pass when nothing is declared.
 - Every rule has an `exclude` setting (see [8.2](#82-per-rule-exclude)) and a `level`.
 
@@ -289,7 +290,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 #### `allowed-autoloads`
 
 - **Flags** an autoload in `project.godot` whose name isn't in `allow`.
-- **Source:** Godot docs, autoloads versus regular nodes (verified on avoiding global state, loose on a list).
+- **Source:** Godot docs, autoloads versus regular nodes (verified on avoiding global state, loose on a list): "Global access: now that any object can call Sound.play(sound_path) from anywhere, there's no longer an easy way to find the source of a bug." The page approves an autoload that manages its own data.
 - **Baseline:** key is the autoload name.
 
 #### `layer-dependency`
@@ -326,6 +327,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
   - an `ext_resource` in a `.tscn` or `.tres`;
   - a complete `res://` or `uid://` string value in a `.tscn` or `.tres` property, such as an `@export_file` value;
   - a path in `project.godot` (main scene, autoloads).
+- **Message:** `` `res://x` names no file or folder ``. When a project file matches the `res://` path with ASCII case ignored, the message adds `` ; `res://<file>` differs only in case ``, because an exported game reads a case-sensitive pack (Godot docs, project organization, case sensitivity).
 - A directory counts as existing. In a scene, a valid `uid` with a stale `path` passes, because Godot loads by uid with no warning. An invalid `uid` with a valid `path` fails, because Godot prints `ext_resource, invalid UID: ... - using text path instead` on every load.
 - **Sources:** Godot docs, file system ("Never move assets from outside Godot, or dependencies will have to be fixed manually"); UID changes coming to Godot 4.4 (verified).
 - **Baseline:** key is the path as written, or an `ext_resource`'s `uid` when it has one.
@@ -333,14 +335,15 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 #### `upward-node-access`
 
 - **Flags** `get_parent()` when the receiver is `self` (written or implied) or a `get_viewport()` call, and a node lookup that climbs more than `max` levels with `..`, so siblings are covered too. `owner` is allowed. A parent assigning `$Child.target_path = ".."` isn't a lookup.
-- **Sources:** KidsCanCode, node communication 4.x; Godot docs, instancing with signals (verified); abmarnie (loose): "The controller script attached to the root node should only directly reference their children (or descendants); otherwise dependencies need to be externally injected".
+- **Sources:** KidsCanCode, node communication 4.x; Godot docs, instancing with signals (verified); Godot docs, scene organization (verified, for siblings): "Nodes which are siblings should only be aware of their own hierarchies while an ancestor mediates their communications and references."; Godot docs, autoloads versus regular nodes (verified, for the `owner` exemption): "Store the data in an object to which each node has access, for example using the owner property to access the scene's root node."; abmarnie (loose): "The controller script attached to the root node should only directly reference their children (or descendants); otherwise dependencies need to be externally injected".
+- **Known counterexample.** Godot notifications caches `get_parent()` on `NOTIFICATION_PARENTED` and connects to the parent's signal, calling it "Useful on data-centric nodes potentially created at runtime." The rule flags it with no exemption, and its page names the example and the fix: the node that adds the child connects it.
 - **Baseline:** key is the call as written, whitespace collapsed.
 
 #### `foreign-node-access`
 
 - **Flags** `get_node()`, `get_node_or_null()`, `has_node()` and `get_parent()` on any receiver other than `self`, your own children included, so `$Hud.get_node("Label")` fails. These pass: a `get_parent()` whose result is only tested for null (`if`, `not`, `and`, `or`) or compared with `==` or `!=`, `get_child()`, `get_children()`, and `get_parent()` on a `get_viewport()` call, which belongs to `upward-node-access`.
 - **Message** names the rewrite: a `%` field for your own container, `free()` without the `remove_child()`, or a transform from the node itself instead of its parent.
-- **Sources:** Lieberherr, Law of Demeter, general formulation (verified as a general principle); Godot docs, scene organization and scene unique nodes; KidsCanCode, node communication; abmarnie (loose).
+- **Sources:** Lieberherr, Law of Demeter, general formulation (verified as a general principle); Godot docs, scene unique nodes; Godot docs, scene organization (loose: backs mediation by an ancestor, but its own example, `$Left.target = $Right.get_node("Receiver")`, reaches into a sibling's child); KidsCanCode, node communication; abmarnie (loose).
 - **Baseline:** key is the call as written, whitespace collapsed.
 
 #### `root-node-access`
@@ -352,13 +355,13 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 #### `node-path-leaves-scene`
 
 - **Flags** an exported `NodePath` value in a `.tscn` that climbs above that scene's root, measured from the node that holds it, or that is absolute. Exported means the script on that node, or a project script it extends, declares the property with `@export`, so engine properties such as `MeshInstance3D.skeleton` pass. A value set by the parent scene that instances it is legal.
-- **Sources:** Godot docs, scene organization and instancing with signals (loose); abmarnie (loose).
+- **Sources:** Godot docs, scene organization (verified): "If at all possible, you should design scenes to have no dependencies." and "you must expose data and then rely on a parent context to initialize it", with "Initialize a NodePath" among the ways; Godot docs, instancing with signals (loose); abmarnie (loose).
 - **Baseline:** key is the property path and value as written.
 
 #### `long-node-path`
 
 - **Flags** a node path with more than `max` segments, counting every segment, so `$A/B` passes and `$A/B/C` and `%A/B/C` fail.
-- **Sources:** Godot docs, scene unique nodes (loose: calls paths fragile, gives no length); abmarnie (loose): "Use the new scene unique nodes feature to get nodes in a non-fragile way. Using `@export` is fine too."
+- **Sources:** Godot docs, scene unique nodes (loose: calls paths fragile, gives no length); Godot docs, Godot interfaces (loose: a code comment on `@export var child: Node`, "Fastest. Doesn't break if node is moved in the Scene tree dock."); abmarnie (loose): "Use the new scene unique nodes feature to get nodes in a non-fragile way. Using `@export` is fine too."
 - **Baseline:** key is the path as written.
 
 #### `node-search`
@@ -393,7 +396,8 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 #### `static-var`
 
 - **Flags** every `static var` in any project script, with or without `class_name`, inner classes and private caches like `_cache` included. `static func` and `const` are never flagged. Files opt back in with `allow` globs, and single lines with a suppression.
-- **Sources:** Nystrom, Game Programming Patterns, Singleton (verified); Godot docs, GDScript basics, static variables (verified for the fact that they are shared). Hevery, Root cause of singletons, is left out: its site no longer resolves.
+- **Sources:** Nystrom, Game Programming Patterns, Singleton (verified); Godot docs, GDScript basics, static variables (verified for the fact that they are shared).
+- **Framing.** Godot's autoloads versus regular nodes page offers `static var` as a way to share variables "without having to create a separate autoload". gdarch counts both as global state, and the rule page says so. Hevery, Root cause of singletons, is left out: its site no longer resolves.
 - **Baseline:** key is the variable name.
 
 #### `public-interface`

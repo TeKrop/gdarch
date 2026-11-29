@@ -141,7 +141,7 @@ One entry per value, keyed by the node, the property and the value, as in `.:tar
 
   > Referring directly to a node's parent means that you can't easily move that node to another location in the scene tree.
 
-- Loose: [Godot, Scene organization](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html). Lists "Initialize a NodePath" among the ways a parent hands a child its dependencies. Says nothing of paths saved in a scene.
+- Verified: [Godot, Scene organization](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html). Then says "you must expose data and then rely on a parent context to initialize it", with "Initialize a NodePath" among the ways, which is the rule's fix.
 
   > If at all possible, you should design scenes to have no dependencies. That is, you should create scenes that keep everything they need within themselves.
 

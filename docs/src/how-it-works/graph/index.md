@@ -33,6 +33,12 @@ lines has three dependencies on `pile.gd`. Two uses on one line, as in
 | `node-path` | A script to the file at the node a lookup finds | [Node paths](node-paths.md) |
 | `signal-connect` | The connecting place to the file that declares the signal, and to the file of the handler | [Signal flows](signals.md#signal-flow) |
 
+A type check counts as a use: `if body is Coin` makes a `class-ref`
+dependency on `coin.gd`. Godot's
+[interfaces page](https://docs.godotengine.org/en/4.7/tutorials/best_practices/godot_interfaces.html)
+says the same of a cast check: "Tricky if one executes a cast check for a
+user-defined type as it forces more dependencies."
+
 ## Building the graph
 
 Graph building takes every file's facts at once. It builds the lookup

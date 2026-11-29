@@ -111,7 +111,7 @@ declare_rule! {
                 url: "https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html",
                 quote: "If at all possible, you should design scenes to have no dependencies.",
                 strength: Strength::Loose,
-                note: None,
+                note: Some("Backs an ancestor that mediates between siblings, but the page's own example, `$Left.target = $Right.get_node(\"Receiver\")`, reaches into a sibling's child. `Right` could expose `receiver` as a property instead."),
             },
             Source {
                 publisher: "KidsCanCode",

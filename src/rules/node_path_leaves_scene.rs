@@ -116,8 +116,8 @@ declare_rule! {
                 quote: "If at all possible, you should design scenes to have no dependencies. \
                         That is, you should create scenes that keep everything they need \
                         within themselves.",
-                strength: Strength::Loose,
-                note: Some("Lists \"Initialize a NodePath\" among the ways a parent hands a child its dependencies. Says nothing of paths saved in a scene."),
+                strength: Strength::Verified,
+                note: Some("Then says \"you must expose data and then rely on a parent context to initialize it\", with \"Initialize a NodePath\" among the ways, which is the rule's fix."),
             },
             Source {
                 publisher: "abmarnie",

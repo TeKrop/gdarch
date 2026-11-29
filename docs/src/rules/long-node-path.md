@@ -131,6 +131,10 @@ One entry per lookup, keyed by the node path.
 
   > Using `get_node()` to reference nodes from a script can sometimes be fragile.
 
+- Loose: [Godot, Godot interfaces](https://docs.godotengine.org/en/4.7/tutorials/best_practices/godot_interfaces.html). A code comment on `@export var child: Node`. Prefers an export to a path, gives no length.
+
+  > Fastest. Doesn't break if node is moved in the Scene tree dock.
+
 - Loose: [abmarnie, Game Project Architecture and Organization Advice for Godot 4.0+](https://github.com/abmarnie/godot-architecture-organization-advice)
 
   > Use the new scene unique nodes feature to get nodes in a non-fragile way. Using `@export` is fine too.

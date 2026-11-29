@@ -42,6 +42,12 @@ declare_rule! {
     /// $Body.get_parent()              # passes, another node's parent
     /// $Arrow.target_path = ".."       # passes, no lookup
     /// ```
+    ///
+    /// The [Godot notifications](https://docs.godotengine.org/en/4.7/tutorials/best_practices/godot_notifications.html)
+    /// page shows a child that caches `get_parent()` on
+    /// `NOTIFICATION_PARENTED` and connects to the parent's signal. The rule
+    /// flags it. Let the node that adds the child connect the signal
+    /// instead, so the child never looks above itself.
     pub(crate) struct UpwardNodeAccess {
         #[serde(default = "default_max")]
         max: usize,
@@ -111,6 +117,22 @@ declare_rule! {
                 quote: "Referring directly to a node's parent means that you can't easily move that node to another location in the scene tree.",
                 strength: Strength::Verified,
                 note: None,
+            },
+            Source {
+                publisher: "Godot",
+                title: "Scene organization",
+                url: "https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html",
+                quote: "Nodes which are siblings should only be aware of their own hierarchies while an ancestor mediates their communications and references.",
+                strength: Strength::Verified,
+                note: Some("Backs counting a sibling path such as `$\"../Hud\"`."),
+            },
+            Source {
+                publisher: "Godot",
+                title: "Autoloads versus regular nodes",
+                url: "https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html",
+                quote: "Store the data in an object to which each node has access, for example using the owner property to access the scene's root node.",
+                strength: Strength::Verified,
+                note: Some("Backs letting `owner` pass."),
             },
             Source {
                 publisher: "abmarnie",

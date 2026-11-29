@@ -102,6 +102,14 @@ declare_rule! {
                 note: Some("Calls paths fragile, gives no length."),
             },
             Source {
+                publisher: "Godot",
+                title: "Godot interfaces",
+                url: "https://docs.godotengine.org/en/4.7/tutorials/best_practices/godot_interfaces.html",
+                quote: "Fastest. Doesn't break if node is moved in the Scene tree dock.",
+                strength: Strength::Loose,
+                note: Some("A code comment on `@export var child: Node`. Prefers an export to a path, gives no length."),
+            },
+            Source {
                 publisher: "abmarnie",
                 title: "Game Project Architecture and Organization Advice for Godot 4.0+",
                 url: "https://github.com/abmarnie/godot-architecture-organization-advice",
