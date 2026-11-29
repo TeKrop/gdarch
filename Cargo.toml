@@ -107,6 +107,11 @@ self_named_module_files = "warn"
 iter_over_hash_type = "warn"
 cognitive_complexity = "warn"
 
+# The profile dist builds release artifacts with (SPEC.md 16.4).
+[profile.dist]
+inherits = "release"
+lto = "thin"
+
 [package.metadata.bin]
 cargo-binstall = { version = "1.27.0" }
 lychee = { version = "0.24.2", locked = true }

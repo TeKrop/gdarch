@@ -1271,6 +1271,7 @@ post-announce-jobs = ["./docs"]
 github-custom-job-permissions = { "docs" = { contents = "read", pages = "write", id-token = "write" }, "publish-crates" = { contents = "read", id-token = "write" } }
 ```
 
+- `Cargo.toml` has a `[profile.dist]` that inherits `release` with thin LTO, which dist builds with and fails without.
 - `checksum` keeps its `sha256` default. Every target builds on dist's default native runner. arm64 standard runners work in private repos on Free, so releases from the private repo build all six.
 - To release, run `Release` from the Actions tab with `tag = vX.Y.Z`. `tag = dry-run` builds without releasing. dist checks the tag against `Cargo.toml`, then creates the tag and the GitHub Release with that version's `CHANGELOG.md` section.
 - `github-release = "announce"` creates the Release only after the publish job succeeds.
