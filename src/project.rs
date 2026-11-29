@@ -23,7 +23,7 @@ pub(crate) fn extract(bytes: &[u8]) -> ProjectSettings {
             ("application", "run/main_scene") => {
                 settings.main_scene = property.value.text().map(|path| ResourcePath {
                     path: path.to_string(),
-                    line: property.line,
+                    span: property.span,
                 });
             }
             // Godot names the folder `godot` only for `false`
@@ -48,7 +48,7 @@ fn autoload(property: &text::Property<'_>) -> Option<Autoload> {
         name: property.key.clone(),
         path: path.unwrap_or(value).to_string(),
         singleton: path.is_some(),
-        line: property.line,
+        span: property.span,
     })
 }
 

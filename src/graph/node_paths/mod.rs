@@ -205,7 +205,7 @@ fn scene_dependencies(
             let to = target.and_then(|target| tree.file_seen_from(at, target));
             found.extend(to.filter(|to| *to != script).map(|to| Dependency {
                 from: script.clone(),
-                line: access.line,
+                span: access.span,
                 to: to.to_string(),
                 mechanism: Mechanism::NodePath,
                 confidence: Confidence::Inferred,
@@ -298,7 +298,7 @@ script = ExtResource("3")
             .iter()
             .filter(|d| d.mechanism == Mechanism::NodePath);
         node_paths
-            .map(|d| (d.from.clone(), d.line, d.to.clone()))
+            .map(|d| (d.from.clone(), d.span.line, d.to.clone()))
             .collect()
     }
 
@@ -460,7 +460,7 @@ target = NodePath("..")
             .iter()
             .filter(|d| d.mechanism == Mechanism::NodePath);
         node_paths
-            .map(|d| (d.from.as_str(), d.line, d.to.as_str()))
+            .map(|d| (d.from.as_str(), d.span.line, d.to.as_str()))
             .collect()
     }
 

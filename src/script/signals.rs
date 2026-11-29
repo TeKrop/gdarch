@@ -3,9 +3,9 @@ use gdsyntax::ast::{self, AstNode};
 use gdsyntax::kind::SyntaxKind;
 use gdsyntax::{SyntaxNode, SyntaxToken, SyntaxTree};
 
-use super::line;
 use super::node_access::collapsed;
 use super::objects::object;
+use super::{node_span, token_span};
 use crate::model::{Handler, Object, Relay, SignalUse, SignalUseKind};
 
 /// The connection or emit `node` makes, when it is a `connect()`, `emit()`
@@ -22,7 +22,7 @@ pub(super) fn signal_use(tree: &SyntaxTree, node: &SyntaxNode) -> Option<SignalU
         receiver,
         object,
         signal: parsed.signal,
-        line: line(tree, &method),
+        span: token_span(tree, &method),
     })
 }
 
@@ -37,7 +37,7 @@ fn awaited_signal(tree: &SyntaxTree, awaited: &ast::AwaitExpr) -> Option<SignalU
         receiver,
         object,
         signal,
-        line: line(tree, &awaited.syntax().first_token()?),
+        span: node_span(tree, awaited.syntax())?,
     })
 }
 

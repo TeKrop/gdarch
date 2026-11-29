@@ -130,7 +130,7 @@ impl SceneInheritanceDepth {
         Violation {
             rule: Self::META.id.into(),
             path: scene.path.clone(),
-            line: Some(scene.line),
+            span: Some(scene.span),
             message: format!(
                 "the scene is {} inherited scenes deep, more than the max of {}",
                 scene.depth, self.max

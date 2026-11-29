@@ -207,8 +207,8 @@ fn check_format_full_prints_every_dependency_in_a_tangle() {
 }
 
 #[test]
-fn check_prints_no_column_it_does_not_know() {
-    // No rule records the column of `get_node("..")`, so no format invents one.
+fn check_points_at_the_token_in_every_format() {
+    // `get_node("..")` sits after a tab, so column 1 would be wrong.
     for format in ["regular", "full", "github"] {
         insta::with_settings!({ snapshot_suffix => format, filters => vec![common::TIME] }, {
             assert_cmd_snapshot!(gdarch().args([

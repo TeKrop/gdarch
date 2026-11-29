@@ -103,7 +103,7 @@ impl Rule for AllowedAutoloads {
         out.extend(unlisted.map(|autoload| Violation {
             rule: Self::META.id.into(),
             path: PROJECT_GODOT.to_string(),
-            line: Some(autoload.line),
+            span: Some(autoload.span),
             message: format!("autoload `{}` isn't in `allow`", autoload.name),
             key: vec![(PROJECT_GODOT.to_string(), autoload.name.clone())],
             ..Violation::default()

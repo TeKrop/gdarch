@@ -133,8 +133,8 @@ impl Rule for StaticVar {
                 "`static var {}` keeps state that every user of the class shares",
                 declaration.name
             );
-            let (line, name) = (declaration.line, &declaration.name);
-            out.push(script_violation(Self::META.id, file, line, message, name));
+            let (span, name) = (declaration.span, &declaration.name);
+            out.push(script_violation(Self::META.id, file, span, message, name));
         }
     }
 }
@@ -142,7 +142,7 @@ impl Rule for StaticVar {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Declaration, Script};
+    use crate::model::{Declaration, Script, Span};
 
     /// A script that declares only `declaration`.
     fn script(declaration: Declaration) -> Script {
@@ -158,7 +158,7 @@ mod tests {
         let declaration = Declaration {
             kind: DeclarationKind::StaticVar,
             name: "icons".to_string(),
-            line: 1,
+            span: Span::on_line(1),
             public: true,
             class: None,
         };

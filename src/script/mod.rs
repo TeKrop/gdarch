@@ -4,12 +4,12 @@ use std::collections::HashSet;
 
 use gdsyntax::ast::{self, AstNode, Member};
 use gdsyntax::kind::SyntaxKind;
-use gdsyntax::rowan::WalkEvent;
+use gdsyntax::rowan::{NodeOrToken, WalkEvent};
 use gdsyntax::{SyntaxNode, SyntaxToken, SyntaxTree};
 
 use crate::model::{
     Declaration, DeclarationKind, Mechanism, ParseError, Reference, ResourcePath, ScriptFacts,
-    Target, class_path, is_resource_path,
+    Span, Target, class_path, is_resource_path,
 };
 
 mod lines;
@@ -74,12 +74,37 @@ fn resource_path(tree: &SyntaxTree, node: &SyntaxNode) -> Option<ResourcePath> {
         .is_some_and(|op| matches!(op, ast::BinaryOp::Add | ast::BinaryOp::Modulo));
     (is_resource_path(&path) && !built).then(|| ResourcePath {
         path,
-        line: line(tree, &token),
+        span: token_span(tree, &token),
     })
 }
 
-fn line(tree: &SyntaxTree, token: &SyntaxToken) -> usize {
-    tree.position(token.text_range().start().into()).line
+/// Where `token` sits.
+fn token_span(tree: &SyntaxTree, token: &SyntaxToken) -> Span {
+    between(tree, token, token)
+}
+
+/// Where `node` sits, from its first to its last token that isn't trivia.
+/// `None` for a node with no such token.
+fn node_span(tree: &SyntaxTree, node: &SyntaxNode) -> Option<Span> {
+    let mut tokens = node
+        .descendants_with_tokens()
+        .filter_map(NodeOrToken::into_token)
+        .filter(|token| !token.kind().is_trivia());
+    let first = tokens.next()?;
+    let last = tokens.last().unwrap_or_else(|| first.clone());
+    Some(between(tree, &first, &last))
+}
+
+/// From the start of `first` to the end of `last`.
+fn between(tree: &SyntaxTree, first: &SyntaxToken, last: &SyntaxToken) -> Span {
+    let start = tree.position(first.text_range().start().into());
+    let end = tree.position(last.text_range().end().into());
+    Span {
+        line: start.line,
+        column: start.column,
+        end_line: end.line,
+        end_column: end.column,
+    }
 }
 
 fn declaration(
@@ -91,7 +116,7 @@ fn declaration(
     Declaration {
         kind,
         name: name.text().to_string(),
-        line: line(tree, name),
+        span: token_span(tree, name),
         public: !name.text().starts_with('_'),
         class: class.map(str::to_string),
     }
@@ -189,7 +214,7 @@ fn references(tree: &SyntaxTree, out: &mut Vec<Reference>) {
             out.push(Reference {
                 mechanism,
                 target,
-                line: line(tree, &token),
+                span: token_span(tree, &token),
                 class: (!classes.is_empty()).then(|| classes.join(".")),
             });
         }
@@ -510,7 +535,7 @@ mod tests {
             .references
             .iter()
             .filter(|r| r.mechanism == Mechanism::Load)
-            .map(|r| format!("{:?} {}", r.target, r.line))
+            .map(|r| format!("{:?} {}", r.target, r.span.line))
             .collect()
     }
 
@@ -545,7 +570,7 @@ mod tests {
         let paths: Vec<String> = extract("a.gd", source)
             .resource_paths
             .iter()
-            .map(|path| format!("{} {}", path.path, path.line))
+            .map(|path| format!("{} {}", path.path, path.span.line))
             .collect();
         assert_eq!(paths, ["res://a.tscn 1", "uid://b 2"]);
     }
@@ -571,7 +596,7 @@ mod tests {
             .map(|a| {
                 format!(
                     "{} {:?} {:?} {:?} {}",
-                    a.line, a.kind, a.receiver, a.path, a.text
+                    a.span.line, a.kind, a.receiver, a.path, a.text
                 )
             })
             .collect()
@@ -649,7 +674,7 @@ mod tests {
         let found: Vec<_> = facts
             .private_accesses
             .iter()
-            .map(|access| format!("{} {} {}", access.line, access.name, access.text))
+            .map(|access| format!("{} {} {}", access.span.line, access.name, access.text))
             .collect();
         assert_eq!(
             found,
@@ -668,7 +693,7 @@ mod tests {
         let found: Vec<_> = facts
             .signals_by_name
             .iter()
-            .map(|call| format!("{} {} {}", call.line, call.method, call.signal))
+            .map(|call| format!("{} {} {}", call.span.line, call.method, call.signal))
             .collect();
         assert_eq!(
             found,
@@ -686,7 +711,7 @@ mod tests {
             .map(|used| {
                 format!(
                     "{} {:?} {} {:?}",
-                    used.line, used.receiver, used.signal, used.kind
+                    used.span.line, used.receiver, used.signal, used.kind
                 )
             })
             .collect();
@@ -711,7 +736,7 @@ mod tests {
         let uses = facts.signal_uses.iter();
         uses.map(|used| {
             let receiver = used.receiver.as_deref().unwrap_or("self");
-            format!("{} {receiver} -> {:?}", used.line, used.object)
+            format!("{} {receiver} -> {:?}", used.span.line, used.object)
         })
         .collect()
     }
@@ -858,7 +883,7 @@ func f():
             .map(|used| {
                 format!(
                     "{} {:?} {} {:?}",
-                    used.line, used.receiver, used.signal, used.kind
+                    used.span.line, used.receiver, used.signal, used.kind
                 )
             })
             .collect();

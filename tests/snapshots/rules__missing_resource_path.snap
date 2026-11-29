@@ -1,13 +1,14 @@
 ---
 source: tests/rules.rs
+assertion_line: 86
 expression: "regular(\"missing-resource-path\")"
 ---
-tests/fixtures/missing-resource-path/levels/level.tscn:5: error[missing-resource-path] `uid://stale` names no file or folder
-tests/fixtures/missing-resource-path/levels/level.tscn:9: error[missing-resource-path] `res://levels/level_2.tscn` names no file or folder
-tests/fixtures/missing-resource-path/player.gd:6: error[missing-resource-path] `uid://gone_icon` names no file or folder
-tests/fixtures/missing-resource-path/player.gd:7: error[missing-resource-path] `res://sprites/icon.png` names no file or folder
-tests/fixtures/missing-resource-path/project.godot:8: error[missing-resource-path] `uid://gone_main` names no file or folder
-tests/fixtures/missing-resource-path/project.godot:13: error[missing-resource-path] `res://sound.gd` names no file or folder
+tests/fixtures/missing-resource-path/levels/level.tscn:5:1: error[missing-resource-path] `uid://stale` names no file or folder
+tests/fixtures/missing-resource-path/levels/level.tscn:9:1: error[missing-resource-path] `res://levels/level_2.tscn` names no file or folder
+tests/fixtures/missing-resource-path/player.gd:6:22: error[missing-resource-path] `uid://gone_icon` names no file or folder
+tests/fixtures/missing-resource-path/player.gd:7:15: error[missing-resource-path] `res://sprites/icon.png` names no file or folder
+tests/fixtures/missing-resource-path/project.godot:8:1: error[missing-resource-path] `uid://gone_main` names no file or folder
+tests/fixtures/missing-resource-path/project.godot:13:1: error[missing-resource-path] `res://sound.gd` names no file or folder
 
 Checked 3 files (2 gd, 1 tscn) in [TIME], 1 reference not resolved, listed in --format json
 Found 6 errors

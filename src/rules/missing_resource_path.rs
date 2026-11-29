@@ -96,7 +96,7 @@ impl Rule for MissingResourcePath {
         out.extend(project.missing_paths.iter().map(|missing| Violation {
             rule: Self::META.id.into(),
             path: missing.from.clone(),
-            line: Some(missing.line),
+            span: Some(missing.span),
             message: format!("`{}` names no file or folder", missing.path),
             key: vec![(missing.from.clone(), missing.path.clone())],
             ..Violation::default()

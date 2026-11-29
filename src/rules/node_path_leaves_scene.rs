@@ -167,13 +167,13 @@ fn holder(node: &str) -> String {
     }
 }
 
-/// The violation at the line of `value` in the scene `file`.
+/// The violation at `value` in the scene `file`.
 fn violation(file: &str, value: &NodePathValue) -> Violation {
     let NodePathValue {
         node,
         property,
         path,
-        line,
+        span,
     } = value;
     let place = if path.starts_with('/') {
         "starts at the tree's root"
@@ -183,7 +183,7 @@ fn violation(file: &str, value: &NodePathValue) -> Violation {
     Violation {
         rule: NodePathLeavesScene::META.id.into(),
         path: file.to_string(),
-        line: Some(*line),
+        span: Some(*span),
         message: format!(
             "`{property}` on {} is `{path}`, which {place}",
             holder(node)
@@ -224,8 +224,10 @@ blink = NodePath("../../Sprite/./Eye")
         };
         let mut out = Vec::new();
         NodePathLeavesScene {}.check(&project, &mut out);
-        let found: Vec<(Option<usize>, &str)> =
-            out.iter().map(|v| (v.line, v.key[0].1.as_str())).collect();
+        let found: Vec<(Option<usize>, &str)> = out
+            .iter()
+            .map(|v| (v.line(), v.key[0].1.as_str()))
+            .collect();
         assert_eq!(
             found,
             [

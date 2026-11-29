@@ -9,7 +9,7 @@ use toml::Spanned;
 
 use super::{Glob, Rule};
 use crate::config::{Config, Forbid, Var};
-use crate::model::{Error, LineViews, Project, RuleOrigin, Scan, Violation, is_external};
+use crate::model::{Error, LineViews, Project, RuleOrigin, Scan, Span, Violation, is_external};
 
 /// Masks a `GDScript` source the way extraction does, for the examples.
 pub(crate) type Mask = fn(&str) -> LineViews;
@@ -342,15 +342,21 @@ impl ProjectRule {
                 .is_ignore()
     }
 
-    /// The violation at `flagged` in `file`: at the first match's character
-    /// column, keyed by the matched text.
+    /// The violation at `flagged` in `file`: over the first match, by
+    /// characters, keyed by the matched text.
     fn violation(&self, file: &str, flagged: &Flagged<'_>) -> Violation {
         let before = &flagged.line[..flagged.found.start()];
+        let column = before.chars().count() + 1;
+        let span = Span {
+            line: flagged.index + 1,
+            column,
+            end_line: flagged.index + 1,
+            end_column: column + flagged.found.as_str().chars().count(),
+        };
         Violation {
             rule: self.id.clone().into(),
             path: file.to_string(),
-            line: Some(flagged.index + 1),
-            column: Some(before.chars().count() + 1),
+            span: Some(span),
             message: self.message.clone(),
             key: vec![(file.to_string(), flagged.found.as_str().to_string())],
             origin: RuleOrigin::Project,

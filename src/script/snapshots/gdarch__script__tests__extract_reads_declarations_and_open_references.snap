@@ -1,5 +1,6 @@
 ---
 source: src/script/mod.rs
+assertion_line: 419
 expression: facts
 ---
 {
@@ -8,98 +9,168 @@ expression: facts
     {
       "kind": "class_name",
       "name": "Player",
-      "line": 1,
+      "span": {
+        "line": 1,
+        "column": 12,
+        "end_line": 1,
+        "end_column": 18
+      },
       "public": true,
       "class": null
     },
     {
       "kind": "signal",
       "name": "died",
-      "line": 4,
+      "span": {
+        "line": 4,
+        "column": 8,
+        "end_line": 4,
+        "end_column": 12
+      },
       "public": true,
       "class": null
     },
     {
       "kind": "const",
       "name": "Bullet",
-      "line": 5,
+      "span": {
+        "line": 5,
+        "column": 7,
+        "end_line": 5,
+        "end_column": 13
+      },
       "public": true,
       "class": null
     },
     {
       "kind": "enum",
       "name": "State",
-      "line": 6,
+      "span": {
+        "line": 6,
+        "column": 6,
+        "end_line": 6,
+        "end_column": 11
+      },
       "public": true,
       "class": null
     },
     {
       "kind": "export_var",
       "name": "speed",
-      "line": 7,
+      "span": {
+        "line": 7,
+        "column": 13,
+        "end_line": 7,
+        "end_column": 18
+      },
       "public": true,
       "class": null
     },
     {
       "kind": "static_var",
       "name": "count",
-      "line": 8,
+      "span": {
+        "line": 8,
+        "column": 12,
+        "end_line": 8,
+        "end_column": 17
+      },
       "public": true,
       "class": null
     },
     {
       "kind": "var",
       "name": "_health",
-      "line": 9,
+      "span": {
+        "line": 9,
+        "column": 5,
+        "end_line": 9,
+        "end_column": 12
+      },
       "public": false,
       "class": null
     },
     {
       "kind": "var",
       "name": "gun",
-      "line": 10,
+      "span": {
+        "line": 10,
+        "column": 5,
+        "end_line": 10,
+        "end_column": 8
+      },
       "public": true,
       "class": null
     },
     {
       "kind": "func",
       "name": "shoot",
-      "line": 13,
+      "span": {
+        "line": 13,
+        "column": 6,
+        "end_line": 13,
+        "end_column": 11
+      },
       "public": true,
       "class": null
     },
     {
       "kind": "static_func",
       "name": "make",
-      "line": 19,
+      "span": {
+        "line": 19,
+        "column": 13,
+        "end_line": 19,
+        "end_column": 17
+      },
       "public": true,
       "class": null
     },
     {
       "kind": "func",
       "name": "_ready",
-      "line": 23,
+      "span": {
+        "line": 23,
+        "column": 6,
+        "end_line": 23,
+        "end_column": 12
+      },
       "public": false,
       "class": null
     },
     {
       "kind": "class",
       "name": "Inner",
-      "line": 32,
+      "span": {
+        "line": 32,
+        "column": 7,
+        "end_line": 32,
+        "end_column": 12
+      },
       "public": true,
       "class": null
     },
     {
       "kind": "var",
       "name": "item",
-      "line": 33,
+      "span": {
+        "line": 33,
+        "column": 6,
+        "end_line": 33,
+        "end_column": 10
+      },
       "public": true,
       "class": "Inner"
     },
     {
       "kind": "func",
       "name": "_use",
-      "line": 35,
+      "span": {
+        "line": 35,
+        "column": 7,
+        "end_line": 35,
+        "end_column": 11
+      },
       "public": false,
       "class": "Inner"
     }
@@ -110,96 +181,166 @@ expression: facts
       "target": {
         "class": "Actor"
       },
-      "line": 2
+      "span": {
+        "line": 2,
+        "column": 9,
+        "end_line": 2,
+        "end_column": 14
+      }
     },
     {
       "mechanism": "preload",
       "target": {
         "path": "res://weapons/bullet.gd"
       },
-      "line": 5
+      "span": {
+        "line": 5,
+        "column": 24,
+        "end_line": 5,
+        "end_column": 49
+      }
     },
     {
       "mechanism": "class-ref",
       "target": {
         "class": "Health"
       },
-      "line": 9
+      "span": {
+        "line": 9,
+        "column": 14,
+        "end_line": 9,
+        "end_column": 20
+      }
     },
     {
       "mechanism": "load",
       "target": {
         "path": "weapons/gun.gd"
       },
-      "line": 10
+      "span": {
+        "line": 10,
+        "column": 16,
+        "end_line": 10,
+        "end_column": 32
+      }
     },
     {
       "mechanism": "class-ref",
       "target": {
         "class": "Enemy"
       },
-      "line": 13
+      "span": {
+        "line": 13,
+        "column": 20,
+        "end_line": 13,
+        "end_column": 25
+      }
     },
     {
       "mechanism": "class-ref",
       "target": {
         "class": "Projectile"
       },
-      "line": 13
+      "span": {
+        "line": 13,
+        "column": 30,
+        "end_line": 13,
+        "end_column": 40
+      }
     },
     {
       "mechanism": "class-ref",
       "target": {
         "class": "Boss"
       },
-      "line": 14
+      "span": {
+        "line": 14,
+        "column": 15,
+        "end_line": 14,
+        "end_column": 19
+      }
     },
     {
       "mechanism": "class-ref",
       "target": {
         "value": "Rocket"
       },
-      "line": 16
+      "span": {
+        "line": 16,
+        "column": 9,
+        "end_line": 16,
+        "end_column": 15
+      }
     },
     {
       "mechanism": "class-ref",
       "target": {
         "class": "Projectile"
       },
-      "line": 16
+      "span": {
+        "line": 16,
+        "column": 25,
+        "end_line": 16,
+        "end_column": 35
+      }
     },
     {
       "mechanism": "class-ref",
       "target": {
         "class": "Player"
       },
-      "line": 19
+      "span": {
+        "line": 19,
+        "column": 23,
+        "end_line": 19,
+        "end_column": 29
+      }
     },
     {
       "mechanism": "class-ref",
       "target": {
         "value": "Player"
       },
-      "line": 20
+      "span": {
+        "line": 20,
+        "column": 9,
+        "end_line": 20,
+        "end_column": 15
+      }
     },
     {
       "mechanism": "load",
       "target": "expression",
-      "line": 27
+      "span": {
+        "line": 27,
+        "column": 2,
+        "end_line": 27,
+        "end_column": 6
+      }
     },
     {
       "mechanism": "class-ref",
       "target": {
         "value": "owner"
       },
-      "line": 29
+      "span": {
+        "line": 29,
+        "column": 2,
+        "end_line": 29,
+        "end_column": 7
+      }
     },
     {
       "mechanism": "extends",
       "target": {
         "path": "res://weapons/bullet.gd"
       },
-      "line": 32,
+      "span": {
+        "line": 32,
+        "column": 21,
+        "end_line": 32,
+        "end_column": 46
+      },
       "class": "Inner"
     },
     {
@@ -207,7 +348,12 @@ expression: facts
       "target": {
         "class": "Item"
       },
-      "line": 33,
+      "span": {
+        "line": 33,
+        "column": 12,
+        "end_line": 33,
+        "end_column": 16
+      },
       "class": "Inner"
     }
   ],
@@ -216,7 +362,12 @@ expression: facts
       "kind": "dollar",
       "path": "Gun/Muzzle",
       "text": "$Gun/Muzzle",
-      "line": 28,
+      "span": {
+        "line": 28,
+        "column": 2,
+        "end_line": 28,
+        "end_column": 13
+      },
       "used_as": {
         "member": "show"
       }
@@ -226,7 +377,12 @@ expression: facts
       "receiver": "owner",
       "path": "Hud",
       "text": "owner.get_node(\"Hud\")",
-      "line": 29,
+      "span": {
+        "line": 29,
+        "column": 2,
+        "end_line": 29,
+        "end_column": 23
+      },
       "used_as": {
         "member": "show"
       }
@@ -250,11 +406,21 @@ expression: facts
   "resource_paths": [
     {
       "path": "res://weapons/bullet.gd",
-      "line": 5
+      "span": {
+        "line": 5,
+        "column": 24,
+        "end_line": 5,
+        "end_column": 49
+      }
     },
     {
       "path": "res://weapons/bullet.gd",
-      "line": 26
+      "span": {
+        "line": 26,
+        "column": 14,
+        "end_line": 26,
+        "end_column": 39
+      }
     }
   ],
   "parse_error": null

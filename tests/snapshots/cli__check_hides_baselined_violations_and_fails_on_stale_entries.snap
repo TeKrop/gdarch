@@ -9,9 +9,9 @@ info:
 success: false
 exit_code: 1
 ----- stdout -----
-tests/fixtures/baseline/grown.gd:5: error[node-search] `find_child("Player")` searches the tree for a node (baseline allows 1, found 2)
-tests/fixtures/baseline/grown.gd:6: error[node-search] `find_child("Player")` searches the tree for a node (baseline allows 1, found 2)
-tests/fixtures/baseline/swap.gd:5: error[node-search] `find_child("New")` searches the tree for a node
+tests/fixtures/baseline/grown.gd:5:2: error[node-search] `find_child("Player")` searches the tree for a node (baseline allows 1, found 2)
+tests/fixtures/baseline/grown.gd:6:2: error[node-search] `find_child("Player")` searches the tree for a node (baseline allows 1, found 2)
+tests/fixtures/baseline/swap.gd:5:2: error[node-search] `find_child("New")` searches the tree for a node
 tests/fixtures/baseline/hub.gd: error[stale-baseline-entry] `fan-out`: baseline allows 3, measured 2
 tests/fixtures/baseline/log.gd: error[stale-baseline-entry] `gone-rule` `anything`: matches no violation
 tests/fixtures/baseline/lowered.gd: error[stale-baseline-entry] `node-search` `find_child("Enemy")`: baseline allows 2, found 1

@@ -279,7 +279,7 @@ fn violation(path: &str, bus: &str, signal: &Declaration, scenes: &[&str]) -> Vi
     script_violation(
         LocalBusSignal::META.id,
         path,
-        signal.line,
+        signal.span,
         message,
         &signal.name,
     )

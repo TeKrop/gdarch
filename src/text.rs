@@ -2,7 +2,7 @@
 //! share, Godot's `ResourceLoaderText`, `ConfigFile` and `VariantParser`.
 use std::borrow::Cow;
 
-use crate::model::ParseError;
+use crate::model::{ParseError, Span};
 
 /// The text of a file's `bytes`, without a UTF-8 byte order mark.
 pub(crate) fn decode(bytes: &[u8]) -> Cow<'_, str> {
@@ -13,7 +13,8 @@ pub(crate) fn decode(bytes: &[u8]) -> Cow<'_, str> {
 /// One `[tag key=value ...]` header and the `key = value` lines below it.
 pub(crate) struct Section<'s> {
     pub(crate) tag: &'s str,
-    pub(crate) line: usize,
+    /// The header, `[` to `]`.
+    pub(crate) span: Span,
     attributes: Vec<(&'s str, Value<'s>)>,
     pub(crate) properties: Vec<Property<'s>>,
 }
@@ -36,7 +37,8 @@ impl Section<'_> {
 pub(crate) struct Property<'s> {
     pub(crate) key: String,
     pub(crate) value: Value<'s>,
-    pub(crate) line: usize,
+    /// The key to the end of the value.
+    pub(crate) span: Span,
 }
 
 /// A value as written. Dictionaries become lists of keys and values, since
@@ -87,6 +89,7 @@ pub(crate) fn parse(text: &str) -> Parsed<'_> {
         text,
         pos: 0,
         line: 1,
+        line_start: 0,
         depth: 0,
     };
     let mut sections: Vec<Section<'_>> = Vec::new();
@@ -116,6 +119,8 @@ struct Cursor<'s> {
     text: &'s str,
     pos: usize,
     line: usize,
+    /// The byte offset where `line` starts.
+    line_start: usize,
     /// How many sequences are open.
     depth: usize,
 }
@@ -130,8 +135,28 @@ impl<'s> Cursor<'s> {
         self.pos += 1;
         if byte == b'\n' {
             self.line += 1;
+            self.line_start = self.pos;
         }
         Some(byte)
+    }
+
+    /// The 1-based line and character column of the next byte.
+    fn position(&self) -> (usize, usize) {
+        // shortcut: counts the line's characters each time, fine for the
+        // short lines Godot writes; keep a running count if a profile shows it.
+        let column = self.text[self.line_start..self.pos].chars().count() + 1;
+        (self.line, column)
+    }
+
+    /// From `start`, a [`Cursor::position`], to the next byte.
+    fn span_from(&self, (line, column): (usize, usize)) -> Span {
+        let (end_line, end_column) = self.position();
+        Span {
+            line,
+            column,
+            end_line,
+            end_column,
+        }
     }
 
     fn eat(&mut self, byte: u8) -> Option<()> {
@@ -191,7 +216,7 @@ impl<'s> Cursor<'s> {
     }
 
     fn section(&mut self) -> Option<Section<'s>> {
-        let line = self.line;
+        let start = self.position();
         self.eat(b'[')?;
         let tag = self.word()?;
         let mut attributes = Vec::new();
@@ -205,14 +230,14 @@ impl<'s> Cursor<'s> {
         }
         Some(Section {
             tag,
-            line,
+            span: self.span_from(start),
             attributes,
             properties: Vec::new(),
         })
     }
 
     fn property(&mut self) -> Option<Property<'s>> {
-        let line = self.line;
+        let start = self.position();
         let key = if self.peek() == Some(b'"') {
             self.string()?
         } else {
@@ -222,7 +247,8 @@ impl<'s> Cursor<'s> {
         self.skip_blank();
         self.eat(b'=')?;
         let value = self.value()?;
-        Some(Property { key, value, line })
+        let span = self.span_from(start);
+        Some(Property { key, value, span })
     }
 
     fn value(&mut self) -> Option<Value<'s>> {
@@ -367,6 +393,25 @@ mod tests {
             sections[0].properties.is_empty(),
             "the broken property is dropped"
         );
+    }
+
+    #[test]
+    fn a_section_spans_its_header_and_a_property_its_key_to_its_value() {
+        let sections = parse("[node name=\"é\"]\n\tx = NodePath(\"..\") ; note\n").sections;
+        let header = Span {
+            line: 1,
+            column: 1,
+            end_line: 1,
+            end_column: 16,
+        };
+        let property = Span {
+            line: 2,
+            column: 2,
+            end_line: 2,
+            end_column: 20,
+        };
+        assert_eq!(sections[0].span, header);
+        assert_eq!(sections[0].properties[0].span, property);
     }
 
     #[test]

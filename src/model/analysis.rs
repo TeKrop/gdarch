@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use super::{
     Autoload, Declaration, Editable, LineViews, Mechanism, NodeAccess, NodePathValue,
-    PrivateAccess, SceneFacts, SceneNode, ScriptFacts, SignalByName, SignalUse, Warning,
+    PrivateAccess, SceneFacts, SceneNode, ScriptFacts, SignalByName, SignalUse, Span, Warning,
 };
 
 /// A file under `addons/`: rules count dependencies into it but never flag it.
@@ -25,7 +25,7 @@ pub(crate) enum Confidence {
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Dependency {
     pub(crate) from: String,
-    pub(crate) line: usize,
+    pub(crate) span: Span,
     pub(crate) to: String,
     pub(crate) mechanism: Mechanism,
     pub(crate) confidence: Confidence,
@@ -42,7 +42,7 @@ pub(crate) struct SignalFlow {
     pub(crate) to: String,
     /// The connecting place: the script or scene that makes the connection.
     pub(crate) place: String,
-    pub(crate) line: usize,
+    pub(crate) span: Span,
     /// The signal of `to` that the handler re-emits, when the handler is
     /// `my_signal.emit` or a function whose whole body is one emit.
     pub(crate) relay: Option<String>,
@@ -64,7 +64,7 @@ pub(crate) struct Unresolved {
 pub(crate) struct MissingPath {
     /// The file that writes it, `project.godot` included.
     pub(crate) from: String,
-    pub(crate) line: usize,
+    pub(crate) span: Span,
     /// As the file writes it: an `ext_resource`'s `uid` when it has one.
     pub(crate) path: String,
 }
@@ -181,8 +181,8 @@ pub(crate) struct ClassDepth {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct InheritedScene {
     pub(crate) path: String,
-    /// The root node's line.
-    pub(crate) line: usize,
+    /// The root node's `[node]` header.
+    pub(crate) span: Span,
     /// How many `instance=` steps its root takes down to a base that
     /// instances nothing, an imported file or a file gdarch can't follow.
     pub(crate) depth: usize,

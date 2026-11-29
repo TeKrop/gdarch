@@ -294,7 +294,7 @@ fn covering(
 /// a line rule, and never for a tangle (SPEC.md §8.1).
 fn sits_over(suppression: &Suppression, violation: &Violation, scope: Scope) -> bool {
     let placed = match scope {
-        Scope::Line => violation.line.is_some() && suppression.covered_line == violation.line,
+        Scope::Line => violation.span.is_some() && suppression.covered_line == violation.line(),
         Scope::File => suppression.header,
         Scope::Tangle => false,
     };

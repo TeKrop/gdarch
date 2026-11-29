@@ -1,8 +1,9 @@
 ---
 source: tests/rules.rs
+assertion_line: 50
 expression: "regular(\"allowed-autoloads\")"
 ---
-tests/fixtures/allowed-autoloads/project.godot:12: error[allowed-autoloads] autoload `Sound` isn't in `allow`
+tests/fixtures/allowed-autoloads/project.godot:12:1: error[allowed-autoloads] autoload `Sound` isn't in `allow`
 
 Checked 2 files (2 gd) in [TIME]
 Found 1 error

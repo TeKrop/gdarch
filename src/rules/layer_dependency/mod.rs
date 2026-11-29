@@ -411,7 +411,7 @@ impl Rule for LayerDependency {
         out.extend(crossings.map(|(d, crossing)| Violation {
             rule: Self::META.id.into(),
             path: d.from.clone(),
-            line: Some(d.line),
+            span: Some(d.span),
             message: self.message(d, crossing),
             key: vec![(d.from.clone(), d.to.clone())],
             ..Violation::default()

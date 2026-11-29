@@ -4,7 +4,7 @@ use std::cmp::Ordering;
 
 use serde::Serialize;
 
-use super::Dependency;
+use super::{Dependency, Span};
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -54,8 +54,8 @@ pub(crate) struct Violation {
     /// The engine sets it from the level config resolved for the rule.
     pub(crate) level: Level,
     pub(crate) path: String,
-    pub(crate) line: Option<usize>,
-    pub(crate) column: Option<usize>,
+    /// The flagged token. `None` for a violation of a whole file or tangle.
+    pub(crate) span: Option<Span>,
     pub(crate) message: String,
     /// The baseline entries this violation needs, each a `(path, key)` pair
     /// (SPEC.md §9.2). Most rules set one at `path`. A tangle sets one per
@@ -91,22 +91,19 @@ pub(crate) enum RuleOrigin {
 }
 
 impl Violation {
-    /// The report order: path, line, column, rule, then message.
+    /// The report order: path, span, rule, then message.
     pub(crate) fn cmp_report_order(&self, other: &Self) -> Ordering {
-        (
-            &self.path,
-            self.line,
-            self.column,
-            &self.rule,
-            &self.message,
-        )
-            .cmp(&(
-                &other.path,
-                other.line,
-                other.column,
-                &other.rule,
-                &other.message,
-            ))
+        (&self.path, self.span, &self.rule, &self.message).cmp(&(
+            &other.path,
+            other.span,
+            &other.rule,
+            &other.message,
+        ))
+    }
+
+    /// The line of the flagged token. `None` for a whole file or tangle.
+    pub(crate) fn line(&self) -> Option<usize> {
+        self.span.map(|span| span.line)
     }
 
     /// Whether the violation's path or a related path lies inside `focus`,
@@ -149,7 +146,7 @@ impl Related {
     pub(crate) fn dependency(d: &Dependency) -> Self {
         Self {
             path: d.from.clone(),
-            line: d.line,
+            line: d.span.line,
             to: Some(d.to.clone()),
             note: d.mechanism.as_str().to_string(),
         }

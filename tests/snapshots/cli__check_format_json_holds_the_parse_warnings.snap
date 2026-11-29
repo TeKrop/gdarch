@@ -68,6 +68,7 @@ exit_code: 1
       "level": "error",
       "path": "missing.gd",
       "line": 3,
+      "column": 22,
       "message": "`res://gone.gd` names no file or folder",
       "docs_url": "https://tekrop.github.io/gdarch/rules/missing-resource-path.html",
       "keys": [

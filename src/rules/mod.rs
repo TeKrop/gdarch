@@ -6,7 +6,7 @@ use serde::de::DeserializeOwned;
 
 use crate::config::{Config, Preset};
 use crate::model::{
-    Dependency, Error, Level, NodeAccess, Project, Related, Script, Violation, Warning,
+    Dependency, Error, Level, NodeAccess, Project, Related, Script, Span, Violation, Warning,
 };
 
 mod allowed_autoloads;
@@ -683,18 +683,18 @@ fn per_script<'p, T: 'p>(
     })
 }
 
-/// The violation of `rule` at `line` of the script `file`, with its baseline `key`.
+/// The violation of `rule` at `span` of the script `file`, with its baseline `key`.
 fn script_violation(
     rule: &'static str,
     file: &str,
-    line: usize,
+    span: Span,
     message: String,
     key: &str,
 ) -> Violation {
     Violation {
         rule: rule.into(),
         path: file.to_string(),
-        line: Some(line),
+        span: Some(span),
         message,
         key: vec![(file.to_string(), key.to_string())],
         ..Violation::default()
@@ -731,7 +731,7 @@ fn node_violation(
     message: String,
     key: &str,
 ) -> Violation {
-    script_violation(rule, file, access.line, message, key)
+    script_violation(rule, file, access.span, message, key)
 }
 /// Whether `id` is kebab-case: `-`-separated parts of lowercase letters and digits.
 pub(crate) fn is_kebab_case(id: &str) -> bool {
@@ -999,7 +999,7 @@ mod tests {
     fn distinct_others_keeps_each_other_file_once_at_its_first_use_and_skips_self_use() {
         let dependency = |from: &str, line, to: &str| Dependency {
             from: from.to_string(),
-            line,
+            span: Span::on_line(line),
             to: to.to_string(),
             mechanism: crate::model::Mechanism::Preload,
             confidence: crate::model::Confidence::Certain,
@@ -1013,7 +1013,7 @@ mod tests {
         let others = distinct_others(dependencies.iter(), |d| (&d.from, &d.to));
         let lines: Vec<(&str, usize)> = others["a"]
             .iter()
-            .map(|(other, d)| (*other, d.line))
+            .map(|(other, d)| (*other, d.span.line))
             .collect();
         assert_eq!(lines, [("b", 1), ("c", 3)]);
         assert_eq!(others.len(), 1, "a self-use alone makes no entry");
@@ -1178,7 +1178,7 @@ mod tests {
             name: "Events".to_string(),
             path: "res://events.gd".to_string(),
             singleton: true,
-            line: 1,
+            span: Span::on_line(1),
         };
         crate::model::ProjectSettings {
             autoloads: vec![events],

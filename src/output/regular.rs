@@ -36,9 +36,9 @@ pub(super) fn write(
     Ok(())
 }
 
-/// The violation's first line, `path:line:col: error[rule-id] message`, with
-/// no line or column it doesn't know: the path bold, the colons cyan, and
-/// `error[rule-id]` in the level's style. `root_from_cwd` goes before the path.
+/// The violation's first line, `path:line:col: error[rule-id] message`, or
+/// `path: error[rule-id] message` with no span: the path bold, the colons
+/// cyan, and `error[rule-id]` in the level's style. `root_from_cwd` goes before the path.
 pub(super) fn header(
     out: &mut impl fmt::Write,
     violation: &Violation,
@@ -47,11 +47,8 @@ pub(super) fn header(
     let colon = style::colon();
     let path = format!("{root_from_cwd}{}", violation.path);
     write!(out, "{}", paint(PATH, path))?;
-    if let Some(line) = violation.line {
-        write!(out, "{colon}{line}")?;
-        if let Some(column) = violation.column {
-            write!(out, "{colon}{column}")?;
-        }
+    if let Some(span) = violation.span {
+        write!(out, "{colon}{}{colon}{}", span.line, span.column)?;
     }
     let level = violation.level.label();
     let id = paint(

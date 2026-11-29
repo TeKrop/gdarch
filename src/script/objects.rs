@@ -145,7 +145,7 @@ fn method_origin(
 fn lookup(tree: &SyntaxTree, node: &SyntaxNode) -> Option<Origin> {
     let access = node_access(tree, node)?;
     Some(Origin::Lookup {
-        line: access.line,
+        line: access.span.line,
         text: access.text,
     })
 }

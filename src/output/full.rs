@@ -14,7 +14,7 @@ use super::regular::{
     cycle_hops, folder_cycle_hops, folder_dependencies, folder_dependency_line, related_line,
 };
 use super::style::{self, COLON, PLAIN};
-use crate::model::{Level, MemberKind, Related, Violation};
+use crate::model::{Level, MemberKind, Related, Span, Violation};
 
 /// Each violation, its snippet read from `file_texts` by project path, and
 /// every path shown with `root_from_cwd` before it.
@@ -77,20 +77,19 @@ fn related_lines(
     Ok(())
 }
 
-/// The violation as a snippet with a caret at its line and column, or under
-/// its code with no column, and each related entry as a labeled line. `None`
-/// when the violation has no line or its line isn't in `file_texts`.
+/// The violation as a snippet with a caret under its token, and each related
+/// entry as a labeled line. `None` when the violation has no span or its
+/// line isn't in `file_texts`.
 fn snippet<'a>(
     violation: &'a Violation,
     file_texts: &'a BTreeMap<String, String>,
     root_from_cwd: &str,
 ) -> Option<Group<'a>> {
     let text = file_texts.get(&violation.path)?;
-    let line = line_span(text, violation.line?)?;
-    let at = caret(&text[line.clone()], violation.column);
+    let at = caret(text, violation.span?)?;
     let primary = Snippet::source(text.as_str())
         .path(format!("{root_from_cwd}{}", violation.path))
-        .annotation(AnnotationKind::Primary.span(line.start + at.start..line.start + at.end));
+        .annotation(AnnotationKind::Primary.span(at));
     let group = title(violation).element(primary);
     let related = violation
         .related
@@ -114,7 +113,7 @@ fn title(violation: &Violation) -> Title<'_> {
 /// header has the shape of one with a snippet.
 fn origin<'a>(violation: &'a Violation, root_from_cwd: &str) -> Group<'a> {
     let origin = Origin::path(format!("{root_from_cwd}{}", violation.path));
-    let origin = match violation.line {
+    let origin = match violation.line() {
         Some(line) => origin.line(line),
         None => origin,
     };
@@ -164,19 +163,21 @@ fn line_span(text: &str, line: usize) -> Option<Range<usize>> {
     None
 }
 
-/// The byte range of the character at 1-based `column` in `line`, empty at
-/// the end of the line. With no column, the line without its leading and
-/// trailing blanks, so the underline doesn't sit under the indentation.
-fn caret(line: &str, column: Option<usize>) -> Range<usize> {
-    let Some(column) = column else {
-        let start = line.len() - line.trim_start().len();
-        return start..line.trim_end().len().max(start);
-    };
-    line.char_indices()
-        .nth(column.saturating_sub(1))
-        .map_or(line.len()..line.len(), |(at, char)| {
-            at..at + char.len_utf8()
-        })
+/// The byte range of `span` in `text`. `None` when its start line isn't
+/// in `text`. An end past its line, or past the text, stops there.
+fn caret(text: &str, span: Span) -> Option<Range<usize>> {
+    let start = offset(text, span.line, span.column)?;
+    let end = offset(text, span.end_line, span.end_column).unwrap_or(text.len());
+    Some(start..end.max(start))
+}
+
+/// The byte offset of 1-based `column` on 1-based `line` of `text`, the
+/// line's end when the column is past it. `None` past the last line.
+fn offset(text: &str, line: usize, column: usize) -> Option<usize> {
+    let line = line_span(text, line)?;
+    let chars = text[line.clone()].char_indices();
+    let at = chars.map(|(at, _)| at).nth(column.saturating_sub(1));
+    Some(line.start + at.unwrap_or(line.len()))
 }
 
 #[cfg(test)]
@@ -208,9 +209,27 @@ mod tests {
     }
 
     #[test]
-    fn with_no_column_the_caret_skips_the_blanks_around_the_code() {
-        assert_eq!(caret("\tfind_child(\"A\")  ", None), 1..16);
-        assert_eq!(caret(" \t ", None), 3..3);
+    fn the_caret_underlines_the_token_by_characters() {
+        let text = "extends Node\n\t# é get_parent()\n";
+        let span = Span {
+            line: 2,
+            column: 6,
+            end_line: 2,
+            end_column: 18,
+        };
+        assert_eq!(&text[caret(text, span).unwrap()], "get_parent()");
+    }
+
+    #[test]
+    fn a_caret_over_several_lines_ends_on_the_last_one() {
+        let text = "a(\n  b)\nc\n";
+        let span = Span {
+            line: 1,
+            column: 1,
+            end_line: 2,
+            end_column: 5,
+        };
+        assert_eq!(&text[caret(text, span).unwrap()], "a(\n  b)");
     }
 
     #[test]
@@ -219,8 +238,11 @@ mod tests {
             rule: "upward-node-access".into(),
             level: Level::Error,
             path: "hud.gd".to_string(),
-            line: Some(2),
-            column: Some(5),
+            span: Some(Span {
+                column: 5,
+                end_column: 17,
+                ..Span::on_line(2)
+            }),
             message: "hud.gd reaches its parent".to_string(),
             key: Vec::new(),
             value: None,

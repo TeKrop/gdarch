@@ -1,6 +1,8 @@
 //! The signal facts of a script: connections, emits and relays, unresolved.
 use serde::Serialize;
 
+use super::Span;
+
 /// A `connect()` or `emit_signal()` call whose first argument is a string
 /// or `StringName` literal, on any receiver.
 #[derive(Debug, Clone, Serialize)]
@@ -8,7 +10,7 @@ pub(crate) struct SignalByName {
     /// The signal name the literal holds.
     pub(crate) signal: String,
     pub(crate) method: SignalMethod,
-    pub(crate) line: usize,
+    pub(crate) span: Span,
 }
 
 /// The method a [`SignalByName`] call names its signal to.
@@ -54,7 +56,7 @@ pub(crate) struct SignalUse {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) object: Option<Object>,
     pub(crate) signal: String,
-    pub(crate) line: usize,
+    pub(crate) span: Span,
 }
 
 /// An object as a script names it: where it starts, then each member read

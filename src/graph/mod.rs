@@ -125,7 +125,7 @@ fn resolve_references(
             Resolution::Unresolved => {
                 unresolved.push(Unresolved {
                     from: from.clone(),
-                    line: reference.line,
+                    line: reference.span.line,
                     mechanism: reference.mechanism,
                     target: reference.target.to_written(),
                 });
@@ -141,7 +141,7 @@ fn resolve_references(
         }
         dependencies.push(Dependency {
             from: from.clone(),
-            line: reference.line,
+            span: reference.span,
             to,
             mechanism,
             confidence: Confidence::Certain,
@@ -294,7 +294,7 @@ fn inherited_scenes(scenes: &[SceneFacts], resolver: &Resolver<'_>) -> Vec<Inher
     let mut found: Vec<InheritedScene> = inherited
         .map(|(scene, root)| InheritedScene {
             path: scene.path.clone(),
-            line: root.line,
+            span: root.span,
             depth: scene_depth(scene, &by_path, resolver),
         })
         .collect();
@@ -382,7 +382,8 @@ fn root_script(
 mod tests {
     use super::*;
     use crate::model::{
-        Autoload, Declaration, ExtResource, ParseError, Reference, ResourcePath, SceneNode, Target,
+        Autoload, Declaration, ExtResource, ParseError, Reference, ResourcePath, SceneNode, Span,
+        Target,
     };
 
     /// A scene with one `ext_resource` and one reference per entry. An
@@ -397,7 +398,7 @@ mod tests {
             groups: Vec::new(),
             unique_name: false,
             script: None,
-            line: 1,
+            span: Span::on_line(1),
         };
         let mut ext_resources = Vec::new();
         let mut references = Vec::new();
@@ -413,7 +414,7 @@ mod tests {
                 uid: uid.clone(),
                 path: path.to_string(),
                 kind: None,
-                line,
+                span: Span::on_line(line),
             });
             let target = Target::Resource {
                 uid,
@@ -422,7 +423,7 @@ mod tests {
             references.push(Reference {
                 mechanism,
                 target,
-                line,
+                span: Span::on_line(line),
                 class: None,
             });
         }
@@ -480,7 +481,7 @@ mod tests {
             .map(|(mechanism, path)| Reference {
                 mechanism,
                 target: Target::Path(path.to_string()),
-                line: 1,
+                span: Span::on_line(1),
                 class: None,
             })
             .collect(),
@@ -558,7 +559,7 @@ mod tests {
         let depths: Vec<(&str, usize, usize)> = project
             .inherited_scenes
             .iter()
-            .map(|scene| (scene.path.as_str(), scene.line, scene.depth))
+            .map(|scene| (scene.path.as_str(), scene.span.line, scene.depth))
             .collect();
         assert_eq!(
             depths,
@@ -603,7 +604,7 @@ mod tests {
                 .map(|path| Reference {
                     mechanism: Preload,
                     target: Target::Path(path.to_string()),
-                    line: 1,
+                    span: Span::on_line(1),
                     class: None,
                 })
                 .collect(),
@@ -654,7 +655,7 @@ mod tests {
             .map(|(mechanism, name)| Reference {
                 mechanism,
                 target: Target::Class(name.to_string()),
-                line: 1,
+                span: Span::on_line(1),
                 class: None,
             })
             .collect(),
@@ -664,7 +665,7 @@ mod tests {
             name: name.to_string(),
             path: path.to_string(),
             singleton,
-            line: 1,
+            span: Span::on_line(1),
         };
         let settings = ProjectSettings {
             autoloads: vec![
@@ -730,7 +731,7 @@ mod tests {
             name: name.to_string(),
             path: path.to_string(),
             singleton: true,
-            line: 1,
+            span: Span::on_line(1),
         };
         let settings = ProjectSettings {
             autoloads: vec![
@@ -778,7 +779,7 @@ mod tests {
         let declarations = class_name.map(|name| Declaration {
             kind: DeclarationKind::ClassName,
             name: name.to_string(),
-            line: 1,
+            span: Span::on_line(1),
             public: true,
             class: None,
         });
@@ -795,7 +796,7 @@ mod tests {
         Reference {
             mechanism,
             target,
-            line: 1,
+            span: Span::on_line(1),
             class: None,
         }
     }
@@ -884,7 +885,7 @@ mod tests {
     fn resource_path(path: &str, line: usize) -> ResourcePath {
         ResourcePath {
             path: path.to_string(),
-            line,
+            span: Span::on_line(line),
         }
     }
 
@@ -935,7 +936,7 @@ mod tests {
                 name: "Gone".to_string(),
                 path: "res://gone.gd".to_string(),
                 singleton: true,
-                line: 9,
+                span: Span::on_line(9),
             }],
             ..ProjectSettings::default()
         };
@@ -969,7 +970,13 @@ mod tests {
         let missing: Vec<_> = project
             .missing_paths
             .iter()
-            .map(|missing| (missing.from.as_str(), missing.line, missing.path.as_str()))
+            .map(|missing| {
+                (
+                    missing.from.as_str(),
+                    missing.span.line,
+                    missing.path.as_str(),
+                )
+            })
             .collect();
         assert_eq!(
             missing,
@@ -997,7 +1004,7 @@ mod tests {
         Declaration {
             kind,
             name: name.to_string(),
-            line: 1,
+            span: Span::on_line(1),
             public: true,
             class: None,
         }

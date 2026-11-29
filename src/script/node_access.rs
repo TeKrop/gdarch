@@ -5,23 +5,19 @@ use gdsyntax::kind::SyntaxKind;
 use gdsyntax::rowan::NodeOrToken;
 use gdsyntax::{SyntaxNode, SyntaxTree};
 
-use super::line;
+use super::node_span;
 use crate::model::{NodeAccess, NodeAccessKind, ResultUse};
 
 /// The node lookup `node` is: a `$` or `%` path, a lookup call such as
 /// `get_node()`, or `get_tree().root`.
 pub(super) fn node_access(tree: &SyntaxTree, node: &SyntaxNode) -> Option<NodeAccess> {
     let lookup = lookup(node)?;
-    let mut first = node
-        .descendants_with_tokens()
-        .filter_map(NodeOrToken::into_token);
-    let first = first.find(|token| !token.kind().is_trivia())?;
     Some(NodeAccess {
         kind: lookup.kind,
         receiver: lookup.receiver,
         path: lookup.path,
         text: collapsed(node),
-        line: line(tree, &first),
+        span: node_span(tree, node)?,
         used_as: used_as(node),
     })
 }
