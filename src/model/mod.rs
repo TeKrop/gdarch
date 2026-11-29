@@ -13,7 +13,7 @@ pub(crate) use analysis::{
     ClassDepth, Confidence, Dependency, InheritedScene, MissingPath, Project, Scene, Script,
     SignalFlow, Unresolved, is_external, is_imported,
 };
-pub(crate) use baseline::{Amount, BaselineEntry, StaleEntry};
+pub(crate) use baseline::{Amount, BaselineEntry, StaleEntry, allows_found};
 pub use error::{Error, PathProblem, Position, Warning};
 pub(crate) use facts::{
     Autoload, Connection, Declaration, DeclarationKind, Editable, ExtResource, FileKind, Mechanism,

@@ -100,7 +100,8 @@ pub(crate) fn write(outcome: &Outcome, format: Format, out: &mut impl fmt::Write
         write!(out, "{}", anstream::adapter::strip_str(&lines))
     } else {
         write!(out, "{lines}")?;
-        rules_line(out, &report.violations)
+        rules_line(out, &report.violations)?;
+        stale_line(out, stale.len())
     }
 }
 
@@ -172,10 +173,20 @@ fn rules_line(out: &mut impl fmt::Write, violations: &[Violation]) -> fmt::Resul
     writeln!(out, "{}", paint(DIM, line))
 }
 
-/// `Found 3 errors and 1 warning`, then `and 1 stale baseline entry` when
-/// there is one, or `All checks passed` when none is above 0, then `(N
-/// baselined)` when N is. Each count is in its level's style, a stale
-/// entry's in the error style.
+/// How to fix the `stale` entries, dimmed. Nothing when there is none.
+fn stale_line(out: &mut impl fmt::Write, stale: usize) -> fmt::Result {
+    let line = match stale {
+        0 => return Ok(()),
+        1 => "Run gdarch baseline to drop or lower the stale entry",
+        _ => "Run gdarch baseline to drop or lower the stale entries",
+    };
+    writeln!(out, "{}", paint(DIM, line))
+}
+
+/// `Found 3 errors, 1 warning and 1 stale baseline entry`, with only the
+/// counts above 0, or `All checks passed` when none is, then `, and the
+/// baseline accepted N violations` when N is above 0. Each count is in its
+/// level's style, a stale entry's in the error style.
 fn found_line(out: &mut impl fmt::Write, summary: &Summary, stale: usize) -> fmt::Result {
     let found = [
         (summary.errors, Level::Error),
@@ -185,18 +196,20 @@ fn found_line(out: &mut impl fmt::Write, summary: &Summary, stale: usize) -> fmt
         .map(|(count, level)| paint(style::level(level), counted(count, level.label())))
         .collect();
     if stale > 0 {
-        let entries = if stale == 1 { "entry" } else { "entries" };
-        let stale = format!("{stale} stale baseline {entries}");
+        let stale = counted(stale, "stale baseline entry");
         found.push(paint(style::level(Level::Error), stale));
     }
-    if found.is_empty() {
-        write!(out, "{}", paint(VERB, "All checks passed"))?;
-    } else {
-        write!(out, "Found {}", found.join(" and "))?;
+    match found.split_last() {
+        None => write!(out, "{}", paint(VERB, "All checks passed"))?,
+        Some((last, [])) => write!(out, "Found {last}")?,
+        Some((last, rest)) => write!(out, "Found {} and {last}", rest.join(", "))?,
     }
     if summary.baselined > 0 {
-        let baselined = format!("({} baselined)", summary.baselined);
-        write!(out, " {}", paint(DIM, baselined))?;
+        let baselined = format!(
+            ", and the baseline accepted {}",
+            counted(summary.baselined, "violation")
+        );
+        write!(out, "{}", paint(DIM, baselined))?;
     }
     writeln!(out)
 }
@@ -206,10 +219,14 @@ fn nonzero<T, const N: usize>(counts: [(usize, T); N]) -> impl Iterator<Item = (
     counts.into_iter().filter(|(count, _)| *count > 0)
 }
 
-/// `count` and `noun`, plural unless `count` is 1.
+/// `count` and `noun`, plural unless `count` is 1. A noun ending in `y`
+/// takes `ies`, as `entry` does.
 fn counted(count: usize, noun: &str) -> String {
-    let plural = if count == 1 { "" } else { "s" };
-    format!("{count} {noun}{plural}")
+    match (count, noun.strip_suffix('y')) {
+        (1, _) => format!("{count} {noun}"),
+        (_, Some(stem)) => format!("{count} {stem}ies"),
+        (_, None) => format!("{count} {noun}s"),
+    }
 }
 
 /// `elapsed` with two decimals under 1 second (`0.12s`), one above (`3.4s`).
@@ -276,7 +293,7 @@ mod tests {
         assert_eq!(
             styled_lines(summary, Duration::ZERO),
             "\x1b[1m\x1b[32mChecked\x1b[0m 2 files (2 gd) in 0.00s, \x1b[33m1 unparsed\x1b[0m\n\
-             Found \x1b[1m\x1b[91m1 error\x1b[0m and \x1b[1m\x1b[93m2 warnings\x1b[0m \x1b[2m(3 baselined)\x1b[0m\n"
+             Found \x1b[1m\x1b[91m1 error\x1b[0m and \x1b[1m\x1b[93m2 warnings\x1b[0m\x1b[2m, and the baseline accepted 3 violations\x1b[0m\n"
         );
         assert_eq!(
             styled_lines(Summary::default(), Duration::ZERO)
@@ -302,7 +319,7 @@ mod tests {
         assert_eq!(
             lines(summary, Duration::from_millis(120)),
             "Checked 41 files (30 gd, 8 tscn, 3 tres) in 0.12s, 1 unparsed, 7 unresolved\n\
-             Found 3 errors and 1 warning (40 baselined)\n"
+             Found 3 errors and 1 warning, and the baseline accepted 40 violations\n"
         );
     }
 
@@ -324,7 +341,7 @@ mod tests {
         };
         assert_eq!(
             lines(summary, Duration::from_millis(3400)),
-            "Checked 1 file (1 gd) in 3.4s\nAll checks passed (40 baselined)\n"
+            "Checked 1 file (1 gd) in 3.4s\nAll checks passed, and the baseline accepted 40 violations\n"
         );
     }
 
@@ -355,7 +372,7 @@ mod tests {
         found_line(&mut stale, &all, 1).unwrap();
         assert_eq!(
             anstream::adapter::strip_str(&stale).to_string(),
-            "Found 1 error and 2 warnings and 1 stale baseline entry\n"
+            "Found 1 error, 2 warnings and 1 stale baseline entry\n"
         );
         assert_eq!(found(warnings), "Found 2 warnings");
     }

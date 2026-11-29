@@ -712,7 +712,7 @@ An entry is `rule` + `path` + `key` + `count`, or `value` for threshold rules. T
 - `[[forbid]]`: the matched text;
 - `dependency-cycle` and `folder-cycle`: one entry per inner file pair, `path` the from-file and `key` the to-file.
 
-A run groups its violations by rule, path and key. If it finds more than the count allows, every occurrence of that key fails, and its message ends with `(3 found, baseline allows 2)`, or `(53 measured, baseline allows 50)` for a threshold rule. A violation with several keys, like a tangle, is baselined only when every key is.
+A run groups its violations by rule, path and key. If it finds more than the count allows, every occurrence of that key fails, and its message ends with `(baseline allows 2, found 3)`, or `(baseline allows 50, measured 53)` for a threshold rule. A stale entry uses the same wording. A violation with several keys, like a tangle, is baselined only when every key is.
 
 ### 9.3 Threshold rules
 
@@ -745,21 +745,21 @@ Accepted cost: moving or renaming a file churns its entries.
 `--format concise|regular|full|json|github`, default `regular`. The output goes to stdout. Parse warnings, config warnings and config errors go to stderr.
 
 - **`concise`:** one line per violation, the header line `regular` prints, with nothing below it.
-- **`regular`:** a header line per violation, `path:line:col: error[rule-id] message`, with `related` entries on indented lines below. A tangle prints one shortest cycle and a count of the rest instead (see 5.3). A threshold violation prints its first 3 related entries and a count of the rest (see 5.3). A violation with no column prints `path:line: error[rule-id] message`, and one with no line `path: error[rule-id] message`. gdarch never prints a column it doesn't know. Text formats print `error` and `warning`. After the violations, each stale entry prints `path: error[stale-baseline-entry] message`, the message naming the entry's rule and key, what it allows, what the run found, and `gdarch baseline` as the fix.
+- **`regular`:** a header line per violation, `path:line:col: error[rule-id] message`, with `related` entries on indented lines below. A tangle prints one shortest cycle and a count of the rest instead (see 5.3). A threshold violation prints its first 3 related entries and a count of the rest (see 5.3). A violation with no column prints `path:line: error[rule-id] message`, and one with no line `path: error[rule-id] message`. gdarch never prints a column it doesn't know. Text formats print `error` and `warning`. After the violations, each stale entry prints `path: error[stale-baseline-entry] message`. The message names the entry's rule and key, the key left out when it is the rule ID, then `matches no violation` or what it allows and what the run found: `` `node-search` `find_child("Enemy")`: baseline allows 2, found 1 ``.
 - **`full`:** rustc-style snippets with carets, rendered with `annotate-snippets`. With no column, the caret underlines the line without its leading and trailing blanks. Every violation and stale entry starts with `error[rule-id]: message` and a `-->` line. One with no snippet, because it has no line or its file isn't read, has no gutter: a tangle then prints every inner dependency (see 5.3), the ones on the cycle the message names first and in its order.
 - **`json`:** one pretty-printed document (10.3).
-- **`github`:** `error` becomes `::error` and `warn` becomes `::warning`. `col=` is left out when the violation has no column. `title=` holds `gdarch (rule-id)`, and the message ends with `docs_url`, except for a project rule, which has none. `related` entries are extra lines (`%0A`) in the same annotation, so they don't use up GitHub's 10 error and 10 warning annotations per step. Parse warnings become `::warning`. A stale entry becomes `::error file=<path>,title=gdarch (stale-baseline-entry)::...` with no line, telling the reader to run `gdarch baseline`. The same two summary lines follow, without color.
+- **`github`:** `error` becomes `::error` and `warn` becomes `::warning`. `col=` is left out when the violation has no column. `title=` holds `gdarch (rule-id)`, and the message ends with `docs_url`, except for a project rule, which has none. `related` entries are extra lines (`%0A`) in the same annotation, so they don't use up GitHub's 10 error and 10 warning annotations per step. Parse warnings become `::warning`. A stale entry becomes `::error file=<path>,title=gdarch (stale-baseline-entry)::...` with no line, its message ending with `Run gdarch baseline to drop or lower the entry`. The same two summary lines follow, without color.
 
 The text formats end with one blank line, then two summary lines, and `concise`, `regular` and `full` add a third line when they show a violation (below):
 
 ```
 Checked 41 files (30 gd, 8 tscn, 3 tres) in 0.12s, 1 unparsed, 7 unresolved
-Found 3 errors and 1 warning (40 baselined)
+Found 3 errors and 1 warning, and the baseline accepted 40 violations
 ```
 
 - The `Checked` line leaves out a file kind, `unparsed` or `unresolved` when its count is 0. With 0 files it reads `Checked 0 files in 0.01s`.
 - The time is wall-clock, from the start of `check` to the end of reporting. Under 1 second it has two decimals (`0.12s`), above it one (`3.4s`). A time that would round to `1.00s` prints `1.0s`.
-- The `Found` line lists only the nonzero counts, in the singular at 1: `Found 1 warning`. Stale entries come last, in the error style: `Found 2 errors and 1 stale baseline entry`. With no errors, warnings or stale entries shown it reads `All checks passed`. `(N baselined)` follows either one when N is above 0.
+- The `Found` line lists only the nonzero counts, in the singular at 1: `Found 1 warning`. Stale entries come last, in the error style: `Found 2 errors, 1 warning and 1 stale baseline entry`. With no errors, warnings or stale entries shown it reads `All checks passed`. `, and the baseline accepted N violations` follows either one when N is above 0.
 
 The third line tells the reader how to open the page of each built-in rule shown. With one rule it gives the full command, and with several it names them, sorted and once each. Project rules have no page, so the line leaves them out. `json` and `github` give `docs_url` instead.
 
@@ -767,6 +767,8 @@ The third line tells the reader how to open the page of each built-in rule shown
 Read the rule with gdarch rule dependency-cycle
 Read a rule with gdarch rule <id>: dependency-cycle, fan-in
 ```
+
+When they show a stale entry, a last line follows: `Run gdarch baseline to drop or lower the stale entries`, or `the stale entry` for one.
 
 Text formats hide baselined violations. Color follows anstream's defaults: on for a terminal that supports it, off when piped, when `NO_COLOR` is set or when `TERM=dumb`. Without color the text keeps the same spacing. `json` and `github` never use color.
 
@@ -786,7 +788,8 @@ The palette uses only the 16 basic ANSI colors, bold and dim. `src/output/style.
 | `N unparsed` and `N unresolved` | yellow |
 | The error count and word on the `Found` line | bold bright red |
 | The warning count and word on the `Found` line | bold bright yellow |
-| `(N baselined)` | dim |
+| `, and the baseline accepted N violations` | dim |
+| The `Run gdarch baseline` line | dim |
 | The `Read a rule` line | dim |
 
 `full` keeps annotate-snippets' layout and its other styles. Its level words and rule IDs take the styles above, and its gutter and `-->` arrow are cyan. On stderr, warnings start with `warning:` in bold bright yellow and errors with `error:` in bold bright red. A command that writes a file prints a status line that starts with its verb in bold green: `Wrote gdarch.toml`.

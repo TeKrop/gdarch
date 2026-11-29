@@ -49,21 +49,19 @@ impl Amount {
         }
     }
 
-    /// The number alone, or `a value of N` for a threshold.
-    pub(crate) fn amount(self) -> String {
-        match self {
-            Self::Count(count) => count.to_string(),
-            Self::Value(value) => format!("a value of {value}"),
-        }
-    }
-
-    /// What a run found, as `2 found` or `53 measured` for a threshold.
+    /// What a run found, as `found 2` or `measured 53` for a threshold.
     pub(crate) fn found(self) -> String {
         match self {
-            Self::Count(count) => format!("{count} found"),
-            Self::Value(value) => format!("{value} measured"),
+            Self::Count(count) => format!("found {count}"),
+            Self::Value(value) => format!("measured {value}"),
         }
     }
+}
+
+/// `baseline allows 2, found 1`, the one wording for a stale entry and a
+/// violation that grew past its entry.
+pub(crate) fn allows_found(allows: Amount, found: Amount) -> String {
+    format!("baseline allows {}, {}", allows.number(), found.found())
 }
 
 /// An entry that matches nothing, or allows more than the run found.
@@ -75,15 +73,17 @@ pub(crate) struct StaleEntry {
 }
 
 impl StaleEntry {
-    /// Why the entry is stale, ending with how to fix it.
+    /// The entry's rule and key, the key left out when it is the rule ID,
+    /// then why the entry is stale. The summary says how to fix it.
     pub(crate) fn message(&self) -> String {
         let BaselineEntry {
             rule, key, allows, ..
         } = &self.entry;
         let found = mismatch(*allows, self.found);
-        format!(
-            "baseline entry `{rule}` `{key}` {found}, run `gdarch baseline` to update the baseline"
-        )
+        if key == rule.as_str() {
+            return format!("`{rule}`: {found}");
+        }
+        format!("`{rule}` `{key}`: {found}")
     }
 }
 
@@ -91,9 +91,7 @@ impl StaleEntry {
 fn mismatch(allows: Amount, found: Option<Amount>) -> String {
     match found {
         None => "matches no violation".to_string(),
-        Some(found) if allows.accepts(found) => {
-            format!("allows {}, {}", allows.amount(), found.found())
-        }
+        Some(found) if allows.accepts(found) => allows_found(allows, found),
         Some(_) => "doesn't fit the rule's violation".to_string(),
     }
 }

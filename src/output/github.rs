@@ -4,7 +4,7 @@ use std::{fmt, iter};
 
 use super::style::PLAIN;
 use super::{docs_url, note};
-use crate::model::{Violation, Warning};
+use crate::model::{RuleOrigin, Violation, Warning};
 
 /// One annotation per violation, then one `::error` per stale baseline
 /// entry, given as a violation, then one `::warning` per parse warning.
@@ -69,9 +69,13 @@ fn message(violation: &Violation, root_from_cwd: &str) -> String {
         let text = note(related, root_from_cwd, PLAIN);
         format!("{root_from_cwd}{}:{} {text}", related.path, related.line)
     });
+    // A stale entry has no page, so the annotation says how to fix it.
+    let fix = (violation.origin == RuleOrigin::Baseline)
+        .then(|| "Run gdarch baseline to drop or lower the entry".to_string());
     iter::once(violation.message.clone())
         .chain(related)
         .chain(docs_url(violation))
+        .chain(fix)
         .collect::<Vec<_>>()
         .join("\n")
 }
