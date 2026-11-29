@@ -911,7 +911,7 @@ pub(crate) trait Rule {
 }
 ```
 
-- The trait holds only what built-ins and project rules share. Docs metadata (one-line summary, one-line help, family, presets with level, thresholds with defaults, `why`, sources, version added) is a `META` constant on each built-in, read only by the registry and the docs generator. The registry hands `help` to the engine, which sets it on each violation for `full` and `json`.
+- The trait holds only what built-ins and project rules share. Docs metadata (one-line summary, family, presets with level, thresholds with defaults, `why`, sources, version added) is a `META` constant on each built-in, read only by the registry and the docs generator. The constant also holds a one-line `help`, which the registry hands to the engine, and the engine sets it on each violation for `full` and `json`.
 - Rules are held as `Vec<Box<dyn Rule>>`. The registry is a hand-written function in `src/rules/mod.rs`. Each rule struct owns its settings struct, built from config when the registry builds the list.
 - Every rule receives the whole analyzed `&Project` and reads what it needs. Rules filter nothing. The engine applies the order in [8.4](#84-order) afterwards.
 - `declare_rule!` is a `macro_rules!` macro of about 35 lines. It wraps a built-in's struct and implements the `Builtin` trait with its `META`, keeps the `///` doc comment on the struct, copies it into `const DOCS: &str` (Rust drops doc comments at compile time), and adds `const` asserts so a built-in with no source, an empty `why` or no fix fails to compile. `impl Rule` sits outside the macro.

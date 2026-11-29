@@ -1106,8 +1106,8 @@ mod tests {
             let length = help.chars().count();
             let capital = help.starts_with(|first: char| first.is_ascii_uppercase());
             assert!(
-                (1..80).contains(&length) && capital && !help.ends_with('.'),
-                "{id}: help {help:?} must be 1 to 79 characters, start with a capital and have no full stop"
+                length < 80 && capital && !help.ends_with('.'),
+                "{id}: help {help:?} must be under 80 characters, start with a capital and have no full stop"
             );
         }
     }
