@@ -1,0 +1,543 @@
+analyzer/errors/abstract_methods.gd	GDTEST_ANALYZER_ERROR	ok	ok	err:2:Expected ":".
+analyzer/errors/annotation_non_constant_parameter.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/assign_constant.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/assign_to_read_only_property.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/asymmetric_assignment_bad.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/await_signal_no_infer.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/bitwise_float.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/call_not_existing_static_method.gd	GDTEST_ANALYZER_ERROR	ok	ok	err:4:Unexpected "pass" in class body.
+analyzer/errors/compat_get_property_list.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/constant_collections.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/constant_subscript_type.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/construct_abstract_class.gd	GDTEST_ANALYZER_ERROR	ok	ok	err:6:Unexpected "pass" in class body.
+analyzer/errors/construct_abstract_script.notest.gd	NO_OUT	ok	ok	ok
+analyzer/errors/constructor_call_type.gd	GDTEST_ANALYZER_ERROR	ok	ok	err:5:Unexpected "pass" in class body.
+analyzer/errors/cyclic_reference.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/cyclic_reference.notest.gd	NO_OUT	ok	ok	ok
+analyzer/errors/dictionary_duplicate_key.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/dictionary_string_stringname_equivalent.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/enum_declaration_and_usage.gd	GDTEST_ANALYZER_ERROR	err:2:ERROR	ok	ok
+analyzer/errors/enum_type_checking.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/export_node_in_non_node_derived_class.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/for_loop_inferred_type.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/for_loop_wrong_specified_type.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/function_signature_compatibility.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/get_node_shorthand.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/incompatible_assignment.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/inferring_with_weak_type.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/invalid_array_index.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/invalid_cast.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/invalid_concatenation.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/invalid_constant.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/invalid_identifier.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/invalid_inheritance.gd	GDTEST_ANALYZER_ERROR	ok	ok	err:11:Unexpected "pass" in class body.
+analyzer/errors/invalid_instantiation.gd	GDTEST_ANALYZER_ERROR	ok	ok	err:6:Unexpected "pass" in class body.
+analyzer/errors/invalid_member_usage.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/invalid_return.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/leading_number_separator.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/local_const_as_type.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/match.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/missing_argument.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/not_found_member.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/not_found_type.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/object_invalid_constructor.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/onready_within_non_node.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/onready_within_non_node_inner_class.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/outer_class_lookup.gd	GDTEST_ANALYZER_ERROR	ok	ok	err:8:Unexpected "pass" in class body.
+analyzer/errors/overload_script_variable.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/params_default_forward_reference.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/prints_base_type_not_found.gd	GDTEST_ANALYZER_ERROR	ok	ok	err:2:Unexpected "pass" in class body.
+analyzer/errors/properties.gd	GDTEST_ANALYZER_ERROR	ok	ok	err:14:Expected "get" or "set" in a property accessor.
+analyzer/errors/redefine_constant.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/shadowing.gd	GDTEST_ANALYZER_ERROR	ok	ok	err:7:Unexpected "pass" in class body.
+analyzer/errors/static_access_non_static.gd	GDTEST_ANALYZER_ERROR	ok	ok	err:9:Unexpected identifier in class body.
+analyzer/errors/static_var_export_annotation.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/super_nonexistent_base_method.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/ternary_weak_infer.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/typed_array.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/typed_dictionary.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/untyped_override_return_incompatible_type.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/untyped_override_untyped_return.gd	GDTEST_ANALYZER_ERROR	ok	ok	err:2:Expected ":".
+analyzer/errors/use_value_of_void_function.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/utility_functions.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/variable_overloads_superclass_function.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/errors/variadic_functions.gd	GDTEST_ANALYZER_ERROR	ok	ok	err:2:Expected closing ")" after function parameters.
+analyzer/errors/virtual_super_not_implemented.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+analyzer/features/allow_get_node_with_onready.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/allow_void_function_to_return_void.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/annotation_constant_expression_parameters.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/array_string_stringname_equivalent.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/as.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/assert_literal_false.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/assign_to_native_enum_property.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/assignments_with_untyped.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/assymetric_assignment_good.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/auto_inferred_type_dont_error.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/await_type_inference.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/await_with_signals_no_warning.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/base_outer_resolution.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/base_outer_resolution_a.notest.gd	NO_OUT	ok	ok	err:2:Unexpected "pass" in class body.
+analyzer/features/base_outer_resolution_b.notest.gd	NO_OUT	ok	ok	ok
+analyzer/features/base_outer_resolution_base.notest.gd	NO_OUT	ok	ok	ok
+analyzer/features/base_outer_resolution_c.notest.gd	NO_OUT	ok	ok	ok
+analyzer/features/base_outer_resolution_extend.notest.gd	NO_OUT	ok	ok	ok
+analyzer/features/boolean_operators_for_all_types.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/call_self_get_name.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/call_static_builtin_function.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/cast_enum_to_int.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/cast_non_null.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/class_from_parent.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/class_inference_is_weak.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/const_array_and_dictionary_constructors.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/const_conversions.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/constant_expressions.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/constants_from_parent.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/default_arg_convertable.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/enum_access_types.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/enum_as_const.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/enum_assign_enum_to_int_typed_var.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/enum_assign_int_cast_to_same_enum.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/enum_assign_other_enum_cast_to_same_enum.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/enum_assign_same_enum.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/enum_duplicate_into_dict.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/enum_from_base.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/enum_from_outer.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/enum_function_typecheck.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/enum_is_treated_as_int.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/enum_named_no_shadow.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/enum_native_access_types.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/enum_type_is_treated_as_dictionary.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/enum_typecheck_inner_class.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/enum_unnamed_depend.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/enum_value_from_parent.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/enums_in_range_call.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/export_enum_as_dictionary.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/extend_abstract_class.gd	GDTEST_OK	ok	ok	err:6:Unexpected "pass" in class body.
+analyzer/features/external_enum_as_constant.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/external_enum_as_constant_external.notest.gd	NO_OUT	ok	ok	ok
+analyzer/features/external_inner_base.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/external_inner_class_as_constant.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/external_inner_class_as_constant_external.notest.gd	NO_OUT	ok	ok	ok
+analyzer/features/external_parser.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/external_parser_base1.notest.gd	NO_OUT	ok	ok	ok
+analyzer/features/external_parser_base2.notest.gd	NO_OUT	ok	ok	err:2:Unexpected "pass" in class body.
+analyzer/features/external_parser_script1.notest.gd	NO_OUT	ok	ok	ok
+analyzer/features/external_parser_script1_base.notest.gd	NO_OUT	ok	ok	ok
+analyzer/features/external_parser_script1c.notest.gd	NO_OUT	ok	ok	ok
+analyzer/features/external_parser_script1d.notest.gd	NO_OUT	ok	ok	ok
+analyzer/features/external_parser_script1e.notest.gd	NO_OUT	ok	ok	ok
+analyzer/features/external_parser_script1f.notest.gd	NO_OUT	ok	ok	ok
+analyzer/features/external_parser_script2.notest.gd	NO_OUT	ok	ok	ok
+analyzer/features/external_parser_script3.notest.gd	NO_OUT	ok	ok	ok
+analyzer/features/for_loop_on_variant.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/for_range_usage.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/function_match_parent_signature_with_default_dict_void.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/function_match_parent_signature_with_extra_parameters.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/function_param_type_contravariance.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/function_return_type_covariance.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/gdscript_to_preload.notest.gd	NO_OUT	ok	ok	ok
+analyzer/features/getter_return_type.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/global_builtin_and_native_enums.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/global_enums.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/hard_variants.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/infer_type_on_string_format.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/inferred_return_type.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/inheritance_signature_check_no_meta.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/inner_base.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/inner_class_access_from_inside.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/inner_class_as_return_type.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/lambda_cyclic_ref_body.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/lambda_typed.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/local_const_as_type.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/local_const_as_type.notest.gd	NO_OUT	ok	ok	ok
+analyzer/features/local_inference_is_weak.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/lookup_class.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/lookup_class_external.notest.gd	NO_OUT	ok	ok	err:9:Unexpected "pass" in class body.
+analyzer/features/lookup_signal.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/native_typed_assign_null.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/null_initializer.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/onready_on_inner_class_with_non_node_outer.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/out_of_order.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/out_of_order_external.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/out_of_order_external_a.notest.gd	NO_OUT	ok	ok	ok
+analyzer/features/preload_constant_types_are_inferred.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/preload_cyclic_reference.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/preload_cyclic_reference_a.notest.gd	NO_OUT	ok	ok	ok
+analyzer/features/preload_cyclic_reference_b.notest.gd	NO_OUT	ok	ok	ok
+analyzer/features/preload_script_native_type.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/preload_script_native_type.notest.gd	NO_OUT	ok	ok	ok
+analyzer/features/property_functions.gd	GDTEST_OK	ok	ok	err:3:Unexpected identifier in class body.
+analyzer/features/property_inline.gd	GDTEST_OK	ok	ok	err:3:Unexpected identifier in class body.
+analyzer/features/return_conversions.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/return_variant_typed.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/script_typed_assign_null.gd	GDTEST_OK	ok	ok	err:4:Unexpected "pass" in class body.
+analyzer/features/static_method_builtin_type.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/static_non_static_access.gd	GDTEST_OK	ok	ok	err:34:Unexpected identifier in class body.
+analyzer/features/subscript_self.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/ternary_hard_infer.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/type_test_usage.gd	GDTEST_OK	ok	ok	err:2:Unexpected "pass" in class body.
+analyzer/features/typed_array_as_default_parameter.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/typed_array_dont_make_literal_typed_with_weak_type.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/typed_array_inferred_access_isnt_constant.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/typed_array_usage.gd	GDTEST_OK	ok	ok	err:1:Unexpected "pass" in class body.
+analyzer/features/typed_array_with_custom_class.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/typed_dictionary_as_default_parameter.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/typed_dictionary_inferred_access_isnt_constant.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/typed_dictionary_usage.gd	GDTEST_OK	ok	ok	err:1:Unexpected "pass" in class body.
+analyzer/features/typed_dictionary_with_custom_class.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/unassigned_builtin_typed.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/untyped_override_return_compatible_type.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/use_preload_script_as_type.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/vararg_call.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/variant_arg_in_virtual_method.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/virtual_method_implemented.gd	GDTEST_OK	ok	ok	ok
+analyzer/features/warning_ignore_targets.gd	GDTEST_OK	ok	ok	err:25:Expected expression.
+analyzer/features/warning_ignore_warnings.gd	GDTEST_OK	ok	ok	err:139:Expected expression.
+analyzer/features/weak_initializer.gd	GDTEST_OK	ok	ok	ok
+analyzer/warnings/cast_enum_bad_enum.gd	GDTEST_OK	ok	ok	ok
+analyzer/warnings/cast_enum_bad_int.gd	GDTEST_OK	ok	ok	ok
+analyzer/warnings/confusable_capture_reassignment.gd	GDTEST_OK	ok	ok	ok
+analyzer/warnings/confusable_local_declaration.gd	GDTEST_OK	ok	ok	ok
+analyzer/warnings/confusable_local_usage.gd	GDTEST_OK	ok	ok	ok
+analyzer/warnings/confusable_local_usage_initializer.gd	GDTEST_OK	ok	ok	ok
+analyzer/warnings/confusable_local_usage_loop.gd	GDTEST_OK	ok	ok	ok
+analyzer/warnings/confusable_temporary_modification.gd	GDTEST_OK	ok	ok	ok
+analyzer/warnings/enum_without_default_value.gd	GDTEST_OK	ok	ok	ok
+analyzer/warnings/get_node_without_onready.gd	GDTEST_OK	ok	ok	ok
+analyzer/warnings/inference_with_variant.gd	GDTEST_OK	ok	ok	ok
+analyzer/warnings/lambda_shadowing_arg.gd	GDTEST_OK	ok	ok	ok
+analyzer/warnings/lambda_unused_arg.gd	GDTEST_OK	ok	ok	ok
+analyzer/warnings/missing_await.gd	GDTEST_OK	ok	ok	ok
+analyzer/warnings/non_tool_extends_tool.gd	GDTEST_OK	ok	ok	err:4:Unexpected "pass" in class body.
+analyzer/warnings/non_tool_extends_tool.notest.gd	NO_OUT	ok	ok	ok
+analyzer/warnings/non_tool_extends_tool_ignored.gd	GDTEST_OK	ok	ok	err:6:Unexpected "pass" in class body.
+analyzer/warnings/onready_with_export.gd	GDTEST_OK	ok	ok	ok
+analyzer/warnings/overriding_native_method.gd	GDTEST_OK	ok	ok	ok
+analyzer/warnings/redundant_await.gd	GDTEST_OK	ok	ok	ok
+analyzer/warnings/shadowing.gd	GDTEST_OK	ok	ok	ok
+analyzer/warnings/shadowing_base.notest.gd	NO_OUT	ok	ok	ok
+analyzer/warnings/unsafe_call_argument.gd	GDTEST_OK	ok	ok	ok
+analyzer/warnings/unsafe_cast.gd	GDTEST_OK	ok	ok	ok
+analyzer/warnings/unused_private_class_variable.gd	GDTEST_OK	ok	ok	ok
+analyzer/warnings/unused_signal.gd	GDTEST_OK	ok	ok	ok
+lsp/class.gd	NO_OUT	ok	ok	ok
+lsp/doc_comments.gd	NO_OUT	ok	ok	ok
+lsp/enums.gd	NO_OUT	ok	ok	ok
+lsp/first_line_class_name.gd	NO_OUT	ok	ok	ok
+lsp/first_line_comment.gd	NO_OUT	ok	ok	ok
+lsp/indentation.gd	NO_OUT	ok	ok	ok
+lsp/lambdas.gd	NO_OUT	ok	ok	ok
+lsp/local_variables.gd	NO_OUT	ok	ok	ok
+lsp/properties.gd	NO_OUT	ok	ok	err:31:Unexpected identifier in class body.
+lsp/scopes.gd	NO_OUT	ok	ok	ok
+lsp/shadowing_initializer.gd	NO_OUT	ok	ok	ok
+lsp/super.gd	NO_OUT	err:?:has_error	err:14:Used space character for indentation instead of tab as used before in the file.	err:14:Used space character for indentation instead of tab as used before in the file.
+parser/errors/annotation_deprecated.gd	GDTEST_PARSER_ERROR	ok	err:4:"@deprecated" annotation does not exist. Use "## @deprecated: Reason here." instead.	ok
+parser/errors/annotation_experimental.gd	GDTEST_PARSER_ERROR	ok	err:4:"@experimental" annotation does not exist. Use "## @experimental: Reason here." instead.	ok
+parser/errors/annotation_extra_comma.gd	GDTEST_PARSER_ERROR	err:1:ERROR	err:1:Expected expression as the annotation argument.	err:1:Expected expression.
+parser/errors/annotation_inapplicable.gd	GDTEST_PARSER_ERROR	ok	err:2:Annotation "@export" cannot be applied to a function.	ok
+parser/errors/annotation_tutorial.gd	GDTEST_PARSER_ERROR	ok	err:4:"@tutorial" annotation does not exist. Use "## @tutorial(Title): https://example.com" instead.	ok
+parser/errors/annotation_unrecognized.gd	GDTEST_PARSER_ERROR	ok	err:1:Unrecognized annotation: "@hello_world".	ok
+parser/errors/array_consecutive_commas.gd	GDTEST_PARSER_ERROR	err:3:ERROR	err:3:Expected expression as array element.	err:3:Expected expression.
+parser/errors/assignment_2_equal_signs.gd	GDTEST_PARSER_ERROR	err:2:ERROR	err:2:Expected end of statement after variable declaration, found "==" instead.	err:2:Expected expression.
+parser/errors/assignment_3_equal_signs.gd	GDTEST_PARSER_ERROR	err:2:ERROR	err:2:Expected end of statement after variable declaration, found "==" instead.	err:2:Expected expression.
+parser/errors/assignment_empty_assignee.gd	GDTEST_PARSER_ERROR	err:3:ERROR	err:3:Expected an expression after "=".	err:3:Expected expression.
+parser/errors/assignment_in_if.gd	GDTEST_PARSER_ERROR	err:3:ERROR	err:3:Assignment is not allowed inside an expression.	ok
+parser/errors/assignment_in_var.gd	GDTEST_PARSER_ERROR	err:2:ERROR	err:2:Assignment is not allowed inside an expression.	ok
+parser/errors/assignment_in_var_if.gd	GDTEST_PARSER_ERROR	err:3:ERROR	err:3:Expected conditional expression after "if".	err:3:Expected expression.
+parser/errors/assignment_without_identifier.gd	GDTEST_PARSER_ERROR	err:?:has_error	err:2:Expected variable name after "var".	ok
+parser/errors/bad_continue_in_lambda.gd	GDTEST_PARSER_ERROR	ok	err:4:Cannot use "continue" outside of a loop.	ok
+parser/errors/bad_r_string_1.gd	GDTEST_PARSER_ERROR	err:2:MISSING "	err:2:Unterminated string.	err:3:Expected closing ")" after call arguments.
+parser/errors/bad_r_string_2.gd	GDTEST_PARSER_ERROR	err:2:ERROR	err:2:Unterminated string.	err:2:Expected closing ")" after call arguments.
+parser/errors/bad_r_string_3.gd	GDTEST_PARSER_ERROR	err:3:ERROR	err:3:Closing "]" doesn't have an opening counterpart.	err:3:Expected closing ")" after call arguments.
+parser/errors/binary_complement_without_argument.gd	GDTEST_PARSER_ERROR	err:2:ERROR	err:2:Expected expression after "~" operator.	err:2:Expected expression.
+parser/errors/boolean_negation_without_argument.gd	GDTEST_PARSER_ERROR	err:2:ERROR	err:2:Expected expression after "not" operator.	err:2:Expected expression.
+parser/errors/boolean_negation_without_argument_using_bang.gd	GDTEST_PARSER_ERROR	err:2:ERROR	err:2:Expected expression after "!" operator.	err:2:Expected expression.
+parser/errors/brace_syntax.gd	GDTEST_PARSER_ERROR	err:1:MISSING ;	err:1:Expected end of statement after bodyless function declaration, found "{" instead.	err:1:Expected ":".
+parser/errors/class_name_after_annotation.gd	GDTEST_PARSER_ERROR	ok	err:3:Annotation "@icon" must be at the top of the script, before "extends" and "class_name".	ok
+parser/errors/constant_conflicts_variable.gd	GDTEST_PARSER_ERROR	ok	ok	ok
+parser/errors/default_value_in_function_call.gd	GDTEST_PARSER_ERROR	err:7:ERROR	err:7:Assignment is not allowed inside an expression.	ok
+parser/errors/dollar_assignment_bug_53696.gd	GDTEST_PARSER_ERROR	err:1:ERROR	err:2:Expected node path as string or identifier after "$".	ok
+parser/errors/double_dictionary_comma.gd	GDTEST_PARSER_ERROR	err:2:ERROR	err:2:Expected expression as dictionary key.	err:2:Expected expression.
+parser/errors/duplicate_icon.gd	GDTEST_PARSER_ERROR	ok	ok	ok
+parser/errors/duplicate_tool.gd	GDTEST_PARSER_ERROR	ok	ok	ok
+parser/errors/export_enum_wrong_array_type.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+parser/errors/export_enum_wrong_type.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+parser/errors/export_godot3_syntax.gd	GDTEST_PARSER_ERROR	err:1:ERROR	err:1:The "export" keyword was removed in Godot 4. Use an export annotation ("@export", "@export_range", etc.) instead.	err:1:Unexpected identifier in class body.
+parser/errors/export_godot3_syntax_with_args.gd	GDTEST_PARSER_ERROR	err:1:ERROR	err:1:The "export" keyword was removed in Godot 4. Use an export annotation ("@export", "@export_range", etc.) instead.	err:1:Unexpected identifier in class body.
+parser/errors/export_tool_button_requires_tool_mode.gd	GDTEST_ANALYZER_ERROR	ok	ok	ok
+parser/errors/function_conflicts_constant.gd	GDTEST_PARSER_ERROR	ok	ok	ok
+parser/errors/function_conflicts_variable.gd	GDTEST_PARSER_ERROR	ok	ok	ok
+parser/errors/identifier_similar_to_keyword.gd	GDTEST_PARSER_ERROR	ok	ok	ok
+parser/errors/invalid_escape_sequence.gd	GDTEST_PARSER_ERROR	ok	err:2:Invalid escape in string.	ok
+parser/errors/invalid_identifier_number.gd	GDTEST_PARSER_ERROR	err:3:ERROR	err:3:Expected variable name after "var".	ok
+parser/errors/invalid_identifier_string.gd	GDTEST_PARSER_ERROR	err:3:ERROR	err:3:Expected variable name after "var".	ok
+parser/errors/invalid_ternary_operator.gd	GDTEST_PARSER_ERROR	err:5:ERROR	err:5:Unexpected "?" in source. If you want a ternary operator, use "truthy_value if true_condition else falsy_value".	err:5:Expected expression.
+parser/errors/lambda_no_continue_on_new_line.gd	GDTEST_PARSER_ERROR	err:6:ERROR	err:6:Expected statement, found "in" instead.	err:6:Expected expression.
+parser/errors/lambda_standalone.gd	GDTEST_PARSER_ERROR	ok	err:2:Standalone lambdas cannot be accessed. Consider assigning it to a variable.	ok
+parser/errors/lambda_without_colon.gd	GDTEST_PARSER_ERROR	err:2:ERROR	err:2:Expected ":" after lambda declaration.	err:2:Expected ":".
+parser/errors/match_guard_with_assignment.gd	GDTEST_PARSER_ERROR	err:4:ERROR	err:4:Assignment is not allowed inside an expression.	ok
+parser/errors/match_multiple_variable_binds_in_branch.gd	GDTEST_PARSER_ERROR	ok	err:3:Cannot use a variable bind with multiple patterns.	ok
+parser/errors/missing_closing_expr_paren.gd	GDTEST_PARSER_ERROR	err:1:ERROR	err:2:Expected closing ")" after grouping expression.	err:3:Expected closing ")" after grouping expression.
+parser/errors/missing_colon.gd	GDTEST_PARSER_ERROR	err:2:ERROR	err:2:Expected ":" after "if" condition.	err:2:Expected ":" after "if" condition.
+parser/errors/missing_expression_after_ternary_else.gd	GDTEST_PARSER_ERROR	ok	err:2:Expected expression after "else".	err:2:Expected expression.
+parser/errors/missing_paren_after_args.gd	GDTEST_PARSER_ERROR	err:5:ERROR	err:6:Expected closing ")" after call arguments.	err:7:Expected closing ")" after call arguments.
+parser/errors/mistaken_decrement_operator.gd	GDTEST_PARSER_ERROR	err:3:MISSING identifier	err:3:Expected expression after "-" operator.	err:3:Expected expression.
+parser/errors/mistaken_increment_operator.gd	GDTEST_PARSER_ERROR	err:3:MISSING identifier	err:3:Expected expression after "+" operator.	err:3:Expected expression.
+parser/errors/mixing_tabs_spaces.textonly.gd	GDTEST_PARSER_ERROR	ok	err:3:Used tab character for indentation instead of space as used before in the file.	err:3:Used tab character for indentation instead of space as used before in the file.
+parser/errors/multiple_number_separators.gd	GDTEST_PARSER_ERROR	err:3:ERROR	err:3:Multiple underscores cannot be adjacent in a numeric literal.	ok
+parser/errors/multiple_number_separators_after_decimal.gd	GDTEST_PARSER_ERROR	err:3:ERROR	err:3:Multiple underscores cannot be adjacent in a numeric literal.	ok
+parser/errors/nothing_after_dollar.gd	GDTEST_PARSER_ERROR	err:4:ERROR	err:5:Expected node path as string or identifier after "$".	ok
+parser/errors/redefine_keyword.gd	GDTEST_PARSER_ERROR	ok	err:2:Expected variable name after "var".	err:2:Expected expression.
+parser/errors/redefine_local_constant_with_keyword.gd	GDTEST_PARSER_ERROR	ok	ok	ok
+parser/errors/static_constructor_not_static.gd	GDTEST_PARSER_ERROR	ok	err:1:Static constructor must be declared static.	ok
+parser/errors/static_constructor_returning_something.gd	GDTEST_PARSER_ERROR	ok	err:3:Constructor cannot return a value.	ok
+parser/errors/subscript_without_index.gd	GDTEST_PARSER_ERROR	err:3:MISSING identifier	err:3:Expected expression after "[".	err:3:Expected expression.
+parser/errors/unexpected_token_in_class_body.gd	GDTEST_PARSER_ERROR	ok	err:4:Unexpected identifier "error" in class body.	err:4:Unexpected identifier in class body.
+parser/errors/variable_conflicts_constant.gd	GDTEST_PARSER_ERROR	ok	ok	ok
+parser/errors/variable_conflicts_for_variable.gd	GDTEST_PARSER_ERROR	ok	ok	ok
+parser/errors/variable_conflicts_function.gd	GDTEST_PARSER_ERROR	ok	ok	ok
+parser/errors/variable_conflicts_variable.gd	GDTEST_PARSER_ERROR	ok	ok	ok
+parser/errors/variadic_func_params_after_rest.gd	GDTEST_PARSER_ERROR	ok	err:1:Cannot have parameters after the rest parameter.	ok
+parser/errors/variadic_func_rest_after_rest.gd	GDTEST_PARSER_ERROR	ok	err:1:Cannot have parameters after the rest parameter.	ok
+parser/errors/variadic_func_rest_with_default.gd	GDTEST_PARSER_ERROR	ok	err:1:The rest parameter cannot have a default value.	err:1:Expected closing ")" after function parameters.
+parser/errors/variadic_func_static_init.gd	GDTEST_PARSER_ERROR	ok	err:1:Static constructor cannot have parameters.	ok
+parser/errors/vcs_conflict_marker.gd	GDTEST_PARSER_ERROR	err:6:ERROR	err:6:Unexpected "VCS conflict marker" in class body.	err:6:Unexpected "<<" in class body.
+parser/errors/warning_ignore_extra_start.gd	GDTEST_PARSER_ERROR	ok	ok	ok
+parser/errors/warning_ignore_restore_without_start.gd	GDTEST_PARSER_ERROR	ok	ok	ok
+parser/errors/wrong_value_after_dollar.gd	GDTEST_PARSER_ERROR	err:5:ERROR	err:5:Expected node path as string or identifier after "$".	ok
+parser/errors/wrong_value_after_dollar_slash.gd	GDTEST_PARSER_ERROR	err:5:ERROR	err:5:Expected node path as string or identifier after "/".	ok
+parser/errors/yield_instead_of_await.gd	GDTEST_PARSER_ERROR	ok	err:6:"yield" was removed in Godot 4. Use "await" instead.	err:6:Expected expression.
+parser/features/advanced_expression_matching.gd	GDTEST_OK	ok	ok	ok
+parser/features/allow_id_similar_to_keyword_in_ascii.gd	GDTEST_OK	ok	ok	ok
+parser/features/allow_strings_as_comments.gd	GDTEST_OK	ok	ok	err:1:Unexpected "Literal" in class body.
+parser/features/allowed_keywords_as_identifiers.gd	GDTEST_OK	ok	ok	ok
+parser/features/annotations.gd	GDTEST_OK	ok	ok	ok
+parser/features/array.gd	GDTEST_OK	ok	ok	ok
+parser/features/arrays_dictionaries_nested_const.gd	GDTEST_OK	ok	ok	ok
+parser/features/basic_expression_matching.gd	GDTEST_OK	ok	ok	ok
+parser/features/bitwise_operators.gd	GDTEST_OK	ok	ok	ok
+parser/features/class.gd	GDTEST_OK	ok	ok	ok
+parser/features/class_inheritance.gd	GDTEST_OK	ok	ok	ok
+parser/features/class_inheritance_access.gd	GDTEST_OK	ok	ok	ok
+parser/features/class_name.gd	GDTEST_OK	ok	ok	ok
+parser/features/concatenation.gd	GDTEST_OK	ok	ok	ok
+parser/features/constants.gd	GDTEST_OK	ok	ok	ok
+parser/features/continuation_lines_comments.bin.gd	GDTEST_OK	ok	ok	err:6:Expected ":" after "if" condition.
+parser/features/dictionary.gd	GDTEST_OK	ok	ok	ok
+parser/features/dictionary_lua_style.gd	GDTEST_OK	ok	ok	ok
+parser/features/dictionary_mixed_syntax.gd	GDTEST_OK	ok	ok	ok
+parser/features/dollar_and_percent_get_node.gd	GDTEST_OK	ok	ok	ok
+parser/features/dollar_node_paths.gd	GDTEST_OK	ok	ok	ok
+parser/features/enum.gd	GDTEST_OK	ok	ok	ok
+parser/features/export_arrays.gd	GDTEST_OK	ok	ok	ok
+parser/features/export_enum.gd	GDTEST_OK	ok	ok	ok
+parser/features/export_variable.gd	GDTEST_OK	ok	ok	ok
+parser/features/export_variable_global.notest.gd	NO_OUT	ok	ok	ok
+parser/features/export_variable_unnamed.notest.gd	NO_OUT	ok	ok	ok
+parser/features/float_notation.gd	GDTEST_OK	ok	ok	ok
+parser/features/for_range.gd	GDTEST_OK	ok	ok	ok
+parser/features/function_default_parameter_type_inference.gd	GDTEST_OK	ok	ok	ok
+parser/features/function_many_parameters.gd	GDTEST_OK	ok	ok	ok
+parser/features/good_continue_in_lambda.gd	GDTEST_OK	ok	ok	ok
+parser/features/if_after_lambda.gd	GDTEST_OK	ok	ok	err:6:Expected "else".
+parser/features/in.gd	GDTEST_OK	ok	ok	ok
+parser/features/is_not_operator.gd	GDTEST_OK	ok	ok	ok
+parser/features/lambda_callable.gd	GDTEST_OK	ok	ok	ok
+parser/features/lambda_capture_callable.gd	GDTEST_OK	ok	ok	ok
+parser/features/lambda_default_parameter_capture.gd	GDTEST_OK	ok	ok	ok
+parser/features/lambda_ends_with_new_line.gd	GDTEST_OK	ok	ok	ok
+parser/features/lambda_named_callable.gd	GDTEST_OK	ok	ok	ok
+parser/features/match.gd	GDTEST_OK	ok	ok	err:19:Expected expression.
+parser/features/match_array.gd	GDTEST_OK	ok	ok	ok
+parser/features/match_bind_unused.gd	GDTEST_OK	ok	ok	ok
+parser/features/match_dictionary.gd	GDTEST_OK	ok	ok	ok
+parser/features/match_multiple_patterns_with_array.gd	GDTEST_OK	ok	ok	ok
+parser/features/match_multiple_variable_binds_in_pattern.gd	GDTEST_OK	ok	ok	ok
+parser/features/match_with_variables.gd	GDTEST_OK	ok	ok	ok
+parser/features/mixed_indentation_on_blank_lines.gd	GDTEST_OK	ok	ok	ok
+parser/features/multiline_arrays.gd	GDTEST_OK	ok	ok	ok
+parser/features/multiline_assert.gd	GDTEST_OK	ok	ok	ok
+parser/features/multiline_dictionaries.gd	GDTEST_OK	ok	ok	ok
+parser/features/multiline_if.gd	GDTEST_OK	ok	ok	ok
+parser/features/multiline_preload.gd	GDTEST_OK	ok	ok	ok
+parser/features/multiline_strings.gd	GDTEST_OK	ok	ok	ok
+parser/features/multiline_vector.gd	GDTEST_OK	ok	ok	ok
+parser/features/nested_arithmetic.gd	GDTEST_OK	ok	ok	ok
+parser/features/nested_array.gd	GDTEST_OK	ok	ok	ok
+parser/features/nested_dictionary.gd	GDTEST_OK	ok	ok	ok
+parser/features/nested_function_calls.gd	GDTEST_OK	ok	ok	ok
+parser/features/nested_if.gd	GDTEST_OK	ok	ok	ok
+parser/features/nested_match.gd	GDTEST_OK	ok	ok	ok
+parser/features/nested_parentheses.gd	GDTEST_OK	ok	ok	ok
+parser/features/number_literals_with_sign.gd	GDTEST_OK	ok	ok	ok
+parser/features/number_separators.gd	GDTEST_OK	ok	ok	ok
+parser/features/operator_assign.gd	GDTEST_OK	ok	ok	ok
+parser/features/property_setter_getter.gd	GDTEST_OK	ok	ok	err:4:Unexpected identifier in class body.
+parser/features/r_strings.gd	GDTEST_OK	ok	ok	err:16:Expected closing ")" after call arguments.
+parser/features/reserved_keywords_as_attribute.gd	GDTEST_OK	ok	ok	ok
+parser/features/semicolon_as_end_statement.gd	GDTEST_OK	ok	ok	ok
+parser/features/semicolon_as_terminator.gd	GDTEST_OK	ok	ok	ok
+parser/features/signal_declaration.gd	GDTEST_OK	ok	ok	ok
+parser/features/single_line_declaration.gd	GDTEST_OK	ok	ok	err:7:Unexpected "pass" in class body.
+parser/features/space_indentation.gd	GDTEST_OK	ok	ok	ok
+parser/features/static_typing.gd	GDTEST_OK	ok	ok	ok
+parser/features/str_preserves_case.gd	GDTEST_OK	ok	ok	ok
+parser/features/string_formatting.gd	GDTEST_OK	ok	ok	ok
+parser/features/super.gd	GDTEST_OK	ok	ok	ok
+parser/features/trailing_comma_in_function_args.gd	GDTEST_OK	ok	ok	ok
+parser/features/truthiness.gd	GDTEST_OK	ok	ok	ok
+parser/features/typed_arrays.gd	GDTEST_OK	ok	ok	ok
+parser/features/typed_dictionaries.gd	GDTEST_OK	ok	ok	ok
+parser/features/unicode_identifiers.gd	GDTEST_OK	ok	ok	ok
+parser/features/unnamed_enums_outer_conflicts.gd	GDTEST_OK	ok	ok	ok
+parser/features/variable_declaration.gd	GDTEST_OK	ok	ok	ok
+parser/features/vector_inf.gd	GDTEST_OK	ok	ok	ok
+parser/features/warning_ignore_regions.gd	GDTEST_OK	ok	ok	ok
+parser/features/while.gd	GDTEST_OK	ok	ok	ok
+parser/warnings/assert_always_true.gd	GDTEST_OK	ok	ok	ok
+parser/warnings/confusable_identifier.gd	GDTEST_OK	ok	ok	ok
+parser/warnings/deprecated_operators.gd	GDTEST_OK	ok	ok	ok
+parser/warnings/empty_file.norun.gd	GDTEST_OK	ok	ok	ok
+parser/warnings/empty_file_comment.norun.gd	GDTEST_OK	ok	ok	ok
+parser/warnings/empty_file_newline.norun.gd	GDTEST_OK	ok	ok	ok
+parser/warnings/empty_file_newline_comment.norun.gd	GDTEST_OK	ok	ok	ok
+parser/warnings/enum_assign_int_without_casting.gd	GDTEST_OK	ok	ok	ok
+parser/warnings/incompatible_ternary.gd	GDTEST_OK	ok	ok	ok
+parser/warnings/integer_division.gd	GDTEST_OK	ok	ok	ok
+parser/warnings/match_default_not_at_end.gd	GDTEST_OK	ok	ok	ok
+parser/warnings/narrowing_conversion.gd	GDTEST_OK	ok	ok	ok
+parser/warnings/return_value_discarded.gd	GDTEST_OK	ok	ok	ok
+parser/warnings/shadowed_constant.gd	GDTEST_OK	ok	ok	ok
+parser/warnings/shadowed_global_identifier.gd	GDTEST_OK	ok	ok	ok
+parser/warnings/shadowed_variable_class.gd	GDTEST_OK	ok	ok	ok
+parser/warnings/shadowed_variable_function.gd	GDTEST_OK	ok	ok	ok
+parser/warnings/standalone_expression.gd	GDTEST_OK	ok	ok	ok
+parser/warnings/standalone_ternary.gd	GDTEST_OK	ok	ok	ok
+parser/warnings/static_called_on_instance.gd	GDTEST_OK	ok	ok	ok
+parser/warnings/unassigned_variable.gd	GDTEST_OK	ok	ok	ok
+parser/warnings/unassigned_variable_op_assign.gd	GDTEST_OK	ok	ok	ok
+parser/warnings/unreachable_code_after_return.gd	GDTEST_OK	ok	ok	ok
+parser/warnings/unreachable_code_after_return_bug_55154.gd	GDTEST_OK	ok	ok	ok
+parser/warnings/unused_argument.gd	GDTEST_OK	ok	ok	ok
+parser/warnings/unused_constant.gd	GDTEST_OK	ok	ok	ok
+parser/warnings/unused_variable.gd	GDTEST_OK	ok	ok	ok
+runtime/errors/array_bad_index.gd	GDTEST_RUNTIME_ERROR	ok	ok	ok
+runtime/errors/assign_freed_instance.gd	GDTEST_RUNTIME_ERROR	ok	ok	err:2:Unexpected "pass" in class body.
+runtime/errors/assign_to_read_only_property.gd	GDTEST_RUNTIME_ERROR	ok	ok	ok
+runtime/errors/bad_conversion_for_default_parameter.gd	GDTEST_RUNTIME_ERROR	ok	ok	ok
+runtime/errors/callable_call_after_free_object.gd	GDTEST_RUNTIME_ERROR	ok	ok	ok
+runtime/errors/callable_call_invalid_arg_type.gd	GDTEST_RUNTIME_ERROR	ok	ok	ok
+runtime/errors/compat_get_property_list.gd	GDTEST_RUNTIME_ERROR	ok	ok	ok
+runtime/errors/constant_collections.gd	GDTEST_RUNTIME_ERROR	ok	ok	ok
+runtime/errors/division_by_zero.gd	GDTEST_RUNTIME_ERROR	ok	ok	ok
+runtime/errors/for_loop_iterator_type_not_match_specified.gd	GDTEST_RUNTIME_ERROR	ok	ok	ok
+runtime/errors/invalid_cast.gd	GDTEST_RUNTIME_ERROR	ok	ok	ok
+runtime/errors/invalid_property_assignment.gd	GDTEST_RUNTIME_ERROR	ok	ok	ok
+runtime/errors/modulo_by_zero.gd	GDTEST_RUNTIME_ERROR	ok	ok	ok
+runtime/errors/non_static_method_call_on_native_class.gd	GDTEST_RUNTIME_ERROR	ok	ok	ok
+runtime/errors/outer_class_constants.gd	GDTEST_RUNTIME_ERROR	ok	ok	err:4:Unexpected "pass" in class body.
+runtime/errors/reload_suspended_function.notest.gd	NO_OUT	ok	ok	ok
+runtime/errors/reload_suspended_function_helper.notest.gd	NO_OUT	ok	ok	ok
+runtime/errors/typed_array.gd	GDTEST_RUNTIME_ERROR	ok	ok	err:1:Unexpected "pass" in class body.
+runtime/errors/typed_dictionary.gd	GDTEST_RUNTIME_ERROR	ok	ok	err:1:Unexpected "pass" in class body.
+runtime/errors/untyped_override_return_incompatible_value.gd	GDTEST_RUNTIME_ERROR	ok	ok	ok
+runtime/errors/use_value_of_void_function.gd	GDTEST_RUNTIME_ERROR	ok	ok	ok
+runtime/errors/utility_functions.gd	GDTEST_RUNTIME_ERROR	ok	ok	ok
+runtime/features/abstract_methods.gd	GDTEST_OK	ok	ok	err:2:Expected ":".
+runtime/features/argument_count.gd	GDTEST_OK	ok	ok	ok
+runtime/features/array_implicit_conversions.gd	GDTEST_OK	ok	ok	ok
+runtime/features/array_string_stringname_equivalent.gd	GDTEST_OK	ok	ok	ok
+runtime/features/arrays_arent_shared.gd	GDTEST_OK	ok	ok	ok
+runtime/features/assign_member_with_operation.gd	GDTEST_OK	ok	ok	ok
+runtime/features/assign_operator.gd	GDTEST_OK	ok	ok	ok
+runtime/features/await_on_void.gd	GDTEST_OK	ok	ok	ok
+runtime/features/await_signal_with_parameters.gd	GDTEST_OK	ok	ok	ok
+runtime/features/await_without_coroutine.gd	GDTEST_OK	ok	ok	ok
+runtime/features/builtin_method_as_callable.gd	GDTEST_OK	ok	ok	ok
+runtime/features/call_native_static_base_method_runtime.gd	GDTEST_OK	ok	ok	ok
+runtime/features/call_native_static_method_validated.gd	GDTEST_OK	ok	ok	ok
+runtime/features/callv_readonly_array.gd	GDTEST_OK	ok	ok	ok
+runtime/features/chain_assignment_works.gd	GDTEST_OK	ok	ok	ok
+runtime/features/compare_builtin_equals_null.gd	GDTEST_OK	ok	ok	ok
+runtime/features/compare_builtin_not_equals_null.gd	GDTEST_OK	ok	ok	ok
+runtime/features/compare_null_equals_builtin.gd	GDTEST_OK	ok	ok	ok
+runtime/features/compare_null_not_equals_builtin.gd	GDTEST_OK	ok	ok	ok
+runtime/features/const_class_reference.gd	GDTEST_OK	ok	ok	err:7:Unexpected "pass" in class body.
+runtime/features/const_class_reference_external.notest.gd	NO_OUT	ok	ok	err:2:Unexpected "pass" in class body.
+runtime/features/constants_are_read_only.gd	GDTEST_OK	ok	ok	ok
+runtime/features/conversion_for_default_parameter.gd	GDTEST_OK	ok	ok	ok
+runtime/features/conversions_from_native_members.gd	GDTEST_OK	ok	ok	ok
+runtime/features/coroutine_clearing.gd	GDTEST_OK	ok	ok	ok
+runtime/features/ctor_as_callable.gd	GDTEST_OK	ok	ok	err:4:Unexpected "pass" in class body.
+runtime/features/default_set_beforehand.gd	GDTEST_OK	ok	ok	ok
+runtime/features/dictionaries_arent_shared.gd	GDTEST_OK	ok	ok	ok
+runtime/features/dictionary_string_stringname_equivalent.gd	GDTEST_OK	ok	ok	ok
+runtime/features/does_not_override_temp_values.gd	GDTEST_OK	ok	ok	ok
+runtime/features/duplicate_resource.gd	GDTEST_OK	ok	ok	ok
+runtime/features/emit_after_await.gd	GDTEST_OK	ok	ok	ok
+runtime/features/emit_one_shot_is_non_recursive.gd	GDTEST_OK	ok	ok	ok
+runtime/features/export_group_no_name_conflict_with_properties.gd	GDTEST_OK	ok	ok	ok
+runtime/features/first_class_callable_and_signal.gd	GDTEST_OK	ok	ok	ok
+runtime/features/for_loop_iterator_specified_types.gd	GDTEST_OK	ok	ok	ok
+runtime/features/for_loop_iterator_types.gd	GDTEST_OK	ok	ok	ok
+runtime/features/for_range.gd	GDTEST_OK	ok	ok	ok
+runtime/features/free_is_callable.gd	GDTEST_OK	ok	ok	ok
+runtime/features/gdscript.gd	GDTEST_OK	ok	ok	ok
+runtime/features/gdscript_utility_implicit_conversion.gd	GDTEST_OK	ok	ok	ok
+runtime/features/getter_with_freed_object.gd	GDTEST_OK	ok	ok	ok
+runtime/features/lambda_bind_argument_count.gd	GDTEST_OK	ok	ok	ok
+runtime/features/lambda_captures.gd	GDTEST_OK	ok	ok	ok
+runtime/features/lambda_get_method.gd	GDTEST_OK	ok	ok	ok
+runtime/features/lambda_use_self.gd	GDTEST_OK	ok	ok	ok
+runtime/features/lua_assign.gd	GDTEST_OK	ok	ok	ok
+runtime/features/match_test_null.gd	GDTEST_OK	ok	ok	ok
+runtime/features/match_with_pattern_guards.gd	GDTEST_OK	ok	ok	ok
+runtime/features/member_info.gd	GDTEST_OK	ok	ok	err:4:Unexpected "pass" in class body.
+runtime/features/member_info_abstract_methods.gd	GDTEST_OK	ok	ok	err:2:Expected ":".
+runtime/features/member_info_inheritance.gd	GDTEST_OK	ok	ok	err:6:Expected ":".
+runtime/features/metatypes.gd	GDTEST_OK	ok	ok	ok
+runtime/features/metatypes.notest.gd	NO_OUT	ok	ok	ok
+runtime/features/native_static_method_as_callable.gd	GDTEST_OK	ok	ok	ok
+runtime/features/object_constructor.gd	GDTEST_OK	ok	ok	ok
+runtime/features/object_iterators.gd	GDTEST_OK	ok	ok	ok
+runtime/features/onready_base_before_subclass.gd	GDTEST_OK	ok	ok	ok
+runtime/features/parameter_shadowing.gd	GDTEST_OK	ok	ok	ok
+runtime/features/params_default_values.gd	GDTEST_OK	ok	ok	ok
+runtime/features/property_with_operator_assignment.gd	GDTEST_OK	ok	ok	ok
+runtime/features/range_large_ints.gd	GDTEST_OK	ok	ok	ok
+runtime/features/range_optimized_in_for_has_int_iterator.gd	GDTEST_OK	ok	ok	ok
+runtime/features/range_returns_ints.gd	GDTEST_OK	ok	ok	ok
+runtime/features/recursion.gd	GDTEST_OK	ok	ok	ok
+runtime/features/reset_local_var_on_exit_block.gd	GDTEST_OK	ok	ok	ok
+runtime/features/reset_unassigned_variables_in_loops.gd	GDTEST_OK	ok	ok	ok
+runtime/features/reset_uninit_local_vars.gd	GDTEST_OK	ok	ok	ok
+runtime/features/self_destruction.gd	GDTEST_OK	ok	ok	err:10:Unexpected identifier in class body.
+runtime/features/set_does_not_leak.gd	GDTEST_OK	ok	ok	ok
+runtime/features/setter_chain_shared_types.gd	GDTEST_OK	ok	ok	err:16:Unexpected identifier in class body.
+runtime/features/setter_chain_shared_types_2.gd	GDTEST_OK	ok	ok	ok
+runtime/features/simple_setter_chain_call_setter.gd	GDTEST_OK	ok	ok	ok
+runtime/features/single_underscore_node_name.gd	GDTEST_OK	ok	ok	ok
+runtime/features/standalone_calls_do_not_write_to_nil.gd	GDTEST_OK	ok	ok	ok
+runtime/features/static_access_via_instance.gd	GDTEST_OK	ok	ok	err:7:Unexpected "pass" in class body.
+runtime/features/static_constructor.gd	GDTEST_OK	ok	ok	ok
+runtime/features/static_func_as_callable.gd	GDTEST_OK	ok	ok	ok
+runtime/features/static_method_as_callable.gd	GDTEST_OK	ok	ok	ok
+runtime/features/static_variables.gd	GDTEST_OK	ok	ok	ok
+runtime/features/static_variables_2.gd	GDTEST_OK	ok	ok	ok
+runtime/features/static_variables_load.gd	GDTEST_OK	ok	ok	ok
+runtime/features/static_variables_other.gd	GDTEST_OK	ok	ok	ok
+runtime/features/string_stringname_equivalent.gd	GDTEST_OK	ok	ok	ok
+runtime/features/stringify.gd	GDTEST_OK	ok	ok	ok
+runtime/features/type_casting.gd	GDTEST_OK	ok	ok	ok
+runtime/features/typed_argument_is_null.gd	GDTEST_OK	ok	ok	ok
+runtime/features/typed_array_concatenation.gd	GDTEST_OK	ok	ok	ok
+runtime/features/typed_array_implicit_cast_param.gd	GDTEST_OK	ok	ok	ok
+runtime/features/typed_array_init_with_untyped_in_literal.gd	GDTEST_OK	ok	ok	ok
+runtime/features/typed_assignment.gd	GDTEST_OK	ok	ok	ok
+runtime/features/typed_dictionary_implicit_cast_param.gd	GDTEST_OK	ok	ok	ok
+runtime/features/typed_dictionary_init_with_untyped_in_literal.gd	GDTEST_OK	ok	ok	ok
+runtime/features/use_conversion_assign_with_variant_value.gd	GDTEST_OK	ok	ok	ok
+runtime/features/utility_func_as_callable.gd	GDTEST_OK	ok	ok	ok
+runtime/features/variadic_functions.gd	GDTEST_OK	ok	ok	err:6:Expected closing ")" after function parameters.
+utils.notest.gd	NO_OUT	ok	ok	ok
