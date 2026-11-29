@@ -118,8 +118,8 @@ const EXAMPLES: &[(&str, &str)] = &[
         "exclude = [\"addons/**\", \"tests/**/*_test.gd\"]\n",
     ),
     (
-        "extension_classes",
-        "extension_classes = [\"Steam\", \"FMODStudio\"]\n",
+        "extension-classes",
+        "extension-classes = [\"Steam\", \"FMODStudio\"]\n",
     ),
     (
         "wiring-scripts",

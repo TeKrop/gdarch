@@ -43,7 +43,7 @@ struct Raw {
     exclude: Vec<Spanned<String>>,
     /// Class names a `GDExtension` library registers, which gdarch resolves as
     /// engine classes it knows no members of.
-    #[serde(default)]
+    #[serde(default, rename = "extension-classes")]
     #[cfg_attr(test, schemars(with = "Vec<String>"))]
     extension_classes: Vec<Spanned<String>>,
     /// Project-relative globs of the scripts that create the project's objects and
@@ -213,7 +213,7 @@ impl Config {
         &self.exclude
     }
 
-    /// The `extension_classes` names.
+    /// The `extension-classes` names.
     pub(crate) const fn extension_classes(&self) -> &BTreeSet<String> {
         &self.extension_classes
     }
@@ -468,7 +468,7 @@ fn exclude_matcher(
         .map_err(|error| file.error(&(0..0), error.to_string()))
 }
 
-/// The `extension_classes` names, or an error at the first one that isn't
+/// The `extension-classes` names, or an error at the first one that isn't
 /// an identifier.
 fn extension_classes(
     file: &ConfigFile,
@@ -560,7 +560,7 @@ mod tests {
 
     #[test]
     fn extension_classes_take_gdscript_identifiers() {
-        let config = from_text(r#"extension_classes = ["Video", "_Ä2", "FFmpeg"]"#).unwrap();
+        let config = from_text(r#"extension-classes = ["Video", "_Ä2", "FFmpeg"]"#).unwrap();
         let names: Vec<&str> = config
             .extension_classes()
             .iter()
@@ -568,7 +568,7 @@ mod tests {
             .collect();
         assert_eq!(names, ["FFmpeg", "Video", "_Ä2"]);
         for bad in ["", "9Video", "Audio Stream", "Outer.Inner"] {
-            let text = format!("extension_classes = [{bad:?}]");
+            let text = format!("extension-classes = [{bad:?}]");
             assert!(from_text(&text).is_err(), "{bad:?} passed");
         }
     }

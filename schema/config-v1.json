@@ -12,7 +12,7 @@
         "type": "string"
       }
     },
-    "extension_classes": {
+    "extension-classes": {
       "description": "Class names a `GDExtension` library registers, which gdarch resolves as\nengine classes it knows no members of.",
       "type": "array",
       "default": [],

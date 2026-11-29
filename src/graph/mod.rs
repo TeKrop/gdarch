@@ -1050,7 +1050,7 @@ mod tests {
         unresolved_with(scripts, &BTreeSet::new())
     }
 
-    /// The targets `scripts` leave unresolved with `extension_classes` listed.
+    /// The targets `scripts` leave unresolved with `extension-classes` listed.
     fn unresolved_with(
         scripts: &[ScriptFacts],
         extension_classes: &BTreeSet<String>,

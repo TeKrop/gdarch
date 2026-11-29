@@ -49,7 +49,7 @@ flowchart TD
     isScript -->|yes| file
     isScript -->|no| unresolved
     autoload -->|"yes, elsewhere"| autoloadPath[["Its path, under Paths"]]
-    autoload -->|no| engine{"An engine or global name,<br>or in extension_classes?"}
+    autoload -->|no| engine{"An engine or global name,<br>or in extension-classes?"}
     engine -->|yes| nothing(["Nothing"])
     engine -->|no| walk{"Up each extends chain,<br>innermost class first"}
     walk -->|"an ancestor declares it"| nothing
@@ -96,7 +96,7 @@ enum, singleton and virtual method names. It also embeds each class's parent
 and members, and the global constants, global enum values and utility
 functions. `just engine-names` regenerates them from a Godot binary.
 
-A name that `extension_classes` in `gdarch.toml` lists resolves to nothing,
+A name that `extension-classes` in `gdarch.toml` lists resolves to nothing,
 like an engine class. A GDExtension library registers these classes, and gdarch
 can't read the compiled library.
 

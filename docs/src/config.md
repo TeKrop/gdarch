@@ -10,7 +10,7 @@ This file holds every default, so gdarch runs the same with it as with no file:
 
 ```toml
 exclude = []
-extension_classes = []
+extension-classes = []
 preset = "recommended"
 wiring-scripts = []
 
@@ -29,7 +29,7 @@ Default: `[]`.
 exclude = ["addons/**", "tests/**/*_test.gd"]
 ```
 
-## `extension_classes`
+## `extension-classes`
 
 Class names a `GDExtension` library registers, which gdarch resolves as
 engine classes it knows no members of.
@@ -37,7 +37,7 @@ engine classes it knows no members of.
 Default: `[]`.
 
 ```toml
-extension_classes = ["Steam", "FMODStudio"]
+extension-classes = ["Steam", "FMODStudio"]
 ```
 
 ## `forbid`

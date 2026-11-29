@@ -1,1 +1,1 @@
-extension_classes = ["Video", "Audio Stream"]
+extension-classes = ["Video", "Audio Stream"]
