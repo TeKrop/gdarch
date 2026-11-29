@@ -60,10 +60,10 @@ declare_rule! {
         sources: &[Source {
             publisher: "Godot",
             title: "scene/resources/packed_scene.cpp, 4.7-stable, SceneState::_parse_node",
-            url: "https://github.com/godotengine/godot/blob/4.7-stable/scene/resources/packed_scene.cpp#L799-L801",
-            quote: "if (p_node != p_owner && p_node->get_owner() != p_owner && !p_owner->is_editable_instance(p_node->get_owner()))",
+            url: "https://github.com/godotengine/godot/blob/4.7-stable/scene/resources/packed_scene.cpp#L798-L801",
+            quote: "discard nodes that do not belong to be processed",
             strength: Strength::Verified,
-            note: Some("The engine source, read at the 4.7-stable tag. The editor packs a scene with it on every save, and an export packs each scene again (`editor/export/editor_export_platform.cpp`, lines 1086-1094)."),
+            note: Some("The engine source, read at the 4.7-stable tag. The comment sits on line 798, above the check that returns for a node whose owner is neither the packed scene nor an editable instance of it (lines 799-801). The editor packs a scene with it on every save, and an export packs each scene again (`editor/export/editor_export_platform.cpp`, lines 1086-1094)."),
         }],
     }
 }

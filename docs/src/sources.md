@@ -200,9 +200,9 @@ Verified. Cited by [`missing-resource-path`](rules/missing-resource-path.md).
 
 ### scene/resources/packed_scene.cpp, 4.7-stable, SceneState::_parse_node
 
-<https://github.com/godotengine/godot/blob/4.7-stable/scene/resources/packed_scene.cpp#L799-L801>
+<https://github.com/godotengine/godot/blob/4.7-stable/scene/resources/packed_scene.cpp#L798-L801>
 
-> if (p_node != p_owner && p_node->get_owner() != p_owner && !p_owner->is_editable_instance(p_node->get_owner()))
+> discard nodes that do not belong to be processed
 
 Verified. Cited by [`dropped-scene-child`](rules/dropped-scene-child.md).
 
