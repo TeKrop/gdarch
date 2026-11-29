@@ -8,3 +8,67 @@
 <a href="https://tekrop.github.io/gdarch/"><img src="https://shields.tekrop.fr/badge/documentation-yes-brightgreen" alt="Documentation"></a>
 <a href="https://github.com/TeKrop/gdarch/blob/main/LICENSE"><img src="https://shields.tekrop.fr/crates/l/gdarch" alt="License: MIT"></a>
 </p>
+
+gdarch checks the architecture of a Godot 4.7+ project. It reads the project's `.gd`, `.tscn` and `.tres` files and `project.godot`, builds the graph of which files depend on which, and flags the structure that published Godot advice warns against, such as files that depend on each other in a cycle. It never runs the game, and the same project always gives the same report.
+
+> [!NOTE]
+> gdarch is pre-0.1. Rules, config keys and the JSON output change freely until the first public release.
+
+```console
+$ gdarch check hud.gd
+events.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies: events.gd -> hud.gd -> events.gd
+    events.gd:2 -> hud.gd (preload)
+    hud.gd:4 -> events.gd (autoload)
+
+Checked 21 files (18 gd, 3 tscn) in 0.00s
+Found 1 error
+Read the rule with gdarch rule dependency-cycle
+```
+
+Here the autoload `events.gd` preloads the HUD script, and the HUD script uses the autoload by its name, `Events`.
+
+## Install
+
+gdarch isn't on crates.io yet. Install it from the repository with Cargo:
+
+```sh
+cargo install --git https://github.com/TeKrop/gdarch
+```
+
+## Use
+
+Run `gdarch check` in the folder that holds `project.godot`, or in any folder below it. With no `gdarch.toml`, it runs the `recommended` preset.
+
+- `gdarch rule <id>` prints a rule's page: why it exists and how to fix a violation.
+- `gdarch init` writes a starter `gdarch.toml`.
+- `gdarch baseline` records today's violations in `gdarch-baseline.json`, so CI fails only on new ones.
+
+The exit code is 0 when no `error` is left, 1 when one is, and 2 when the check couldn't run.
+
+## About this project
+
+I'm a software engineer learning Godot, and gdarch is how I try to architect my own projects properly. It is opinionated, and I'm not a Godot expert.
+
+- `recommended` holds the rules that rest on a recognized source: the Godot docs, GDQuest, Alistair Cockburn and similar. Each rule page quotes its source, and [Sources](https://tekrop.github.io/gdarch/sources/) lists them all.
+- `strict` is my personal setup. It adds the rules I use to keep dependencies tight, at `warn`.
+
+If a rule is wrong, a source is misread, or Godot has a better idiom, please [open an issue](https://github.com/TeKrop/gdarch/issues). Feedback from people who know Godot better than I do is what will shape the rules.
+
+## What it checks
+
+The rules come in four families:
+
+- [Coupling](https://tekrop.github.io/gdarch/rules/coupling/): cycles, files that many others use or that use many others, global state and deep inheritance.
+- [Boundaries](https://tekrop.github.io/gdarch/rules/boundaries/): layers, ports and protected files you declare, private members, and `res://` paths that name nothing.
+- [Node access](https://tekrop.github.io/gdarch/rules/node-access/): scripts that reach up or across the scene tree.
+- [Signals](https://tekrop.github.io/gdarch/rules/signals/): signals connected by name, bubbled through parents, or put on an event bus for one scene.
+
+The [documentation](https://tekrop.github.io/gdarch/) has the full rule list, the [presets](https://tekrop.github.io/gdarch/presets/), the [configuration](https://tekrop.github.io/gdarch/config/) and how gdarch works.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). For a security problem, follow [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE)
