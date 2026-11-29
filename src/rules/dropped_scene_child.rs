@@ -1,4 +1,4 @@
-use super::editable_children::reached;
+use super::editable_children::{Reach, reached};
 use super::{
     Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, declare_rule,
 };
@@ -78,18 +78,23 @@ impl Rule for DroppedSceneChild {
             let dropped = reached(scene)
                 .into_iter()
                 .filter(|(_, reach)| reach.is_dropped());
-            out.extend(dropped.map(|(subscene, reach)| Violation {
-                rule: Self::META.id.into(),
-                path: file.clone(),
-                span: reach.span,
-                message: format!(
-                    "the scene adds nodes inside subscene `{subscene}` with Editable Children off, \
-                     and Godot drops them when it saves or exports the scene"
-                ),
-                key: vec![(file.clone(), subscene)],
-                ..Violation::default()
-            }));
+            out.extend(dropped.map(|(subscene, reach)| violation(file, &subscene, &reach)));
         }
+    }
+}
+
+/// The violation for the subscene at `subscene` in the scene `file`.
+fn violation(file: &str, subscene: &str, reach: &Reach) -> Violation {
+    Violation {
+        rule: DroppedSceneChild::META.id.into(),
+        path: file.to_string(),
+        span: reach.span,
+        message: format!(
+            "the scene adds nodes inside subscene `{subscene}` with Editable Children off, \
+             and Godot drops them when it saves or exports the scene"
+        ),
+        key: vec![(file.to_string(), subscene.to_string())],
+        ..Violation::default()
     }
 }
 

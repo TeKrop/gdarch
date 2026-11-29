@@ -118,7 +118,7 @@ impl Rule for EditableChildren {
         for (file, scene) in &project.scenes {
             let reached = reached(scene).into_iter();
             // Without the tag, Godot drops what the scene adds: `dropped-scene-child`.
-            let kept = reached.filter(|(_, reach)| reach.editable);
+            let kept = reached.filter(|(_, reach)| reach.is_kept());
             out.extend(kept.map(|(subscene, reach)| violation(file, &subscene, &reach)));
         }
     }
@@ -140,6 +140,11 @@ impl Reach {
     /// so Godot drops it on save.
     pub(super) const fn is_dropped(&self) -> bool {
         self.adds && !self.editable
+    }
+
+    /// Editable Children is on, so Godot keeps what the scene adds.
+    const fn is_kept(&self) -> bool {
+        self.editable
     }
 }
 
