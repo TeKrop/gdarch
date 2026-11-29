@@ -22,6 +22,23 @@ cargo install --git https://github.com/TeKrop/gdarch
 
 To pick another preset or change a rule's level, write a starter config with `gdarch init` and edit it. [Configuration](config.md) lists every key.
 
+## Leave out your tests
+
+A test reaches into the scene it checks, for example `popup.get_node("%X")`, and that's fine in a test. Rules such as [`foreign-node-access`](rules/foreign-node-access.md) would flag it, so most projects leave their test folder out of the analysis. Put this in `gdarch.toml`:
+
+```toml
+exclude = ["tests"]
+```
+
+The top-level [`exclude`](config.md#exclude) removes the files from the whole analysis, so no rule reads them. A test no longer counts as a user of the code it calls, which matters for rules such as `fan-in`. To keep the tests in the analysis and silence one rule, use that rule's `exclude` instead:
+
+```toml
+[rules.foreign-node-access]
+exclude = ["tests"]
+```
+
+[Suppressions and baseline](suppressions.md#per-rule-exclude) explains the difference.
+
 ## Exit codes
 
 CI can gate on the exit code of `gdarch check`. It is 0 when no `error` violation is left, 1 when one is or a baseline entry is stale, and 2 when the check couldn't run. [Output formats and exit codes](output.md#exit-codes) has the details and the other formats, such as annotations for GitHub Actions.
