@@ -24,3 +24,4 @@ pr-run-mode = "plan"
 
 [dist.github-custom-job-permissions]
 docs = { contents = "read", pages = "write", id-token = "write" }
+publish-crates = { contents = "read", id-token = "write" }

@@ -1268,17 +1268,17 @@ github-attestations = true
 github-release = "announce"
 publish-jobs = ["./publish-crates"]
 post-announce-jobs = ["./docs"]
-github-custom-job-permissions = { "docs" = { contents = "read", pages = "write", id-token = "write" } }
+github-custom-job-permissions = { "docs" = { contents = "read", pages = "write", id-token = "write" }, "publish-crates" = { contents = "read", id-token = "write" } }
 ```
 
 - `checksum` keeps its `sha256` default. Every target builds on dist's default native runner. arm64 standard runners work in private repos on Free, so releases from the private repo build all six.
 - To release, run `Release` from the Actions tab with `tag = vX.Y.Z`. `tag = dry-run` builds without releasing. dist checks the tag against `Cargo.toml`, then creates the tag and the GitHub Release with that version's `CHANGELOG.md` section.
 - `github-release = "announce"` creates the Release only after the publish job succeeds.
-- `contents = "read"` is listed for `docs` because a job-level `permissions` block drops every scope it doesn't list.
+- `contents = "read"` is listed for `docs` and `publish-crates` because a job-level `permissions` block drops every scope it doesn't list, and a called workflow can't ask for more than its caller grants.
 
 ### 16.5 crates.io (`publish-crates.yml`)
 
-- A `workflow_call` with a `plan` string input. It gets a token from `rust-lang/crates-io-auth-action` (trusted publishing) and runs `cargo publish --locked`. dist gives publish jobs `id-token: write` by default.
+- A `workflow_call` with a `plan` string input. It gets a token from `rust-lang/crates-io-auth-action` (trusted publishing) and runs `cargo publish --locked`. dist gives publish jobs `id-token: write` and `packages: write` by default, so `github-custom-job-permissions` sets `contents: read` and `id-token: write` for it (16.4).
 - It skips when the repo is private, so nothing publishes before v0.1.
 - It asks the crates.io API whether the version exists and skips if it does, which makes reruns safe and covers the hand-published 0.1.0.
 - The crates.io trusted publisher names `release.yml`, because crates.io checks the caller's workflow filename.
