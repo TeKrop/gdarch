@@ -98,28 +98,32 @@ Godot doesn't stop most script cycles. GDScript 2.0 loads two scripts
 that type each other through [1m[36mclass_name[0m, two that [1m[36mpreload[0m each other,
 and a script that extends one that refers back to it. It rejects only an
 [1m[36mextends[0m chain that loops back, and its editor refuses to instance a
-scene inside itself. A cycle couples its files, so you can't read, test,
-reuse or move one of them without the others. The Martin and
-import-linter sources state the rule for packages in other languages.
-gdarch applies it per file, since a Godot project has no package
-boundary.
+scene inside itself. Type hints are the common case: to resolve one, the
+analyzer raises the other script only to [1m[36mINHERITANCE_SOLVED[0m, its name
+and base class, and reports "Cyclic reference" only when a member or
+function is needed while it is still resolving
+([1m[36mmodules/gdscript/gdscript_analyzer.cpp[0m, 4.7-stable, lines 706, 797,
+359, 664, 985 and 1737; stages in [1m[36mgdscript_cache.h[0m, lines 47-53). A
+cycle couples its files, so you can't read, test, reuse or move one of
+them without the others. The Martin and import-linter sources state the
+rule for packages in other languages. gdarch applies it per file, since
+a Godot project has no package boundary.
 
 [1m[32mSettings[0m
 
 None besides [1m[36mlevel[0m.
 
     [rules]
-    dependency-cycle = "error"
+    dependency-cycle = "warn"
 
 [1m[32mPresets[0m
 
 Family: coupling. Added in gdarch 0.1.0.
 
-Preset       Level
-[1m[36mrecommended[0m  error
-[1m[36mstrict[0m       error
+Preset  Level
+[1m[36mstrict[0m  warn
 
-With no config, the rule's level is [1m[36merror[0m.
+With no config, the rule's level is [1m[36moff[0m.
 
 [1m[32mBaseline[0m
 

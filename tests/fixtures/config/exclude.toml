@@ -1,2 +1,5 @@
 # Drops two tangles. The last entry matches no file.
 exclude = ["game/", "same/a.gd", "nothing/"]
+
+[rules]
+dependency-cycle = "error"

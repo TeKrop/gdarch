@@ -47,7 +47,7 @@ declare_rule! {
         help: "Cut a dependency on the cycle with a signal or a shared third script",
         family: Family::Coupling,
         scope: Scope::Tangle,
-        presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],
+        presets: &[(Preset::Strict, Level::Warn)],
         settings: &[],
         baseline: "One entry per distinct file pair inside the tangle. A tangle \
                    passes only when every file pair inside it is baselined.",
@@ -55,7 +55,13 @@ declare_rule! {
               that type each other through `class_name`, two that `preload` each \
               other, and a script that extends one that refers back to it. It \
               rejects only an `extends` chain that loops back, and its editor \
-              refuses to instance a scene inside itself. A cycle couples its \
+              refuses to instance a scene inside itself. Type hints are the common \
+              case: to resolve one, the analyzer raises the other script only to \
+              `INHERITANCE_SOLVED`, its name and base class, and reports \"Cyclic \
+              reference\" only when a member or function is needed while it is still \
+              resolving (`modules/gdscript/gdscript_analyzer.cpp`, 4.7-stable, \
+              lines 706, 797, 359, 664, 985 and 1737; stages in \
+              `gdscript_cache.h`, lines 47-53). A cycle couples its \
               files, so you can't read, test, reuse or move one of them without \
               the others. The Martin and import-linter sources state the rule for \
               packages in other languages. gdarch applies it per file, since a \

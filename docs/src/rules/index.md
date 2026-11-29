@@ -13,7 +13,7 @@ How files depend on each other: cycles, files that many others use or that use m
 | Rule | What it flags | Presets | Default level |
 |---|---|---|---|
 | [`allowed-autoloads`](allowed-autoloads.md) | An autoload that isn't in `allow` | none | :lucide-circle-minus:{ .level-off } off |
-| [`dependency-cycle`](dependency-cycle.md) | A dependency cycle between files | `recommended` :lucide-circle-x:{ .level-error } error, `strict` :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |
+| [`dependency-cycle`](dependency-cycle.md) | A dependency cycle between files | `strict` :lucide-triangle-alert:{ .level-warn } warn | :lucide-circle-minus:{ .level-off } off |
 | [`fan-in`](fan-in.md) | A file that more than `max` files depend on | `strict` :lucide-triangle-alert:{ .level-warn } warn | :lucide-circle-minus:{ .level-off } off |
 | [`fan-out`](fan-out.md) | A file that depends on more than `max` files | `strict` :lucide-triangle-alert:{ .level-warn } warn | :lucide-circle-minus:{ .level-off } off |
 | [`folder-cycle`](folder-cycle.md) | A dependency cycle between folder groups | `recommended` :lucide-circle-x:{ .level-error } error, `strict` :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |

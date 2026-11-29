@@ -6,3 +6,7 @@ ports = ["log.gd"]
 [[rules.protected-use.protected]]
 paths = ["addons/dialog"]
 allow = ["quest.gd", "log.gd"]
+
+# The cycle rule is not in the default preset.
+[rules.dependency-cycle]
+level = "error"

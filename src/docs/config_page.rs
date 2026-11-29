@@ -138,7 +138,7 @@ const EXAMPLES: &[(&str, &str)] = &[
     ("rules", "[rules.dependency-cycle]\nlevel = \"warn\"\n"),
     (
         "rules",
-        "[rules]\ndependency-cycle = { exclude = [\"app/magik\"] }\n",
+        "[rules]\nfolder-cycle = { exclude = [\"app/magik\"] }\n",
     ),
 ];
 

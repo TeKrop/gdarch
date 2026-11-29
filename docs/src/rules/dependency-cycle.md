@@ -106,7 +106,7 @@ func _on_player_coin_collected() -> void:
 
 ## Why
 
-Godot doesn't stop most script cycles. GDScript 2.0 loads two scripts that type each other through `class_name`, two that `preload` each other, and a script that extends one that refers back to it. It rejects only an `extends` chain that loops back, and its editor refuses to instance a scene inside itself. A cycle couples its files, so you can't read, test, reuse or move one of them without the others. The Martin and import-linter sources state the rule for packages in other languages. gdarch applies it per file, since a Godot project has no package boundary.
+Godot doesn't stop most script cycles. GDScript 2.0 loads two scripts that type each other through `class_name`, two that `preload` each other, and a script that extends one that refers back to it. It rejects only an `extends` chain that loops back, and its editor refuses to instance a scene inside itself. Type hints are the common case: to resolve one, the analyzer raises the other script only to `INHERITANCE_SOLVED`, its name and base class, and reports "Cyclic reference" only when a member or function is needed while it is still resolving (`modules/gdscript/gdscript_analyzer.cpp`, 4.7-stable, lines 706, 797, 359, 664, 985 and 1737; stages in `gdscript_cache.h`, lines 47-53). A cycle couples its files, so you can't read, test, reuse or move one of them without the others. The Martin and import-linter sources state the rule for packages in other languages. gdarch applies it per file, since a Godot project has no package boundary.
 
 ## Settings
 
@@ -114,7 +114,7 @@ None besides `level`.
 
 ```toml
 [rules]
-dependency-cycle = "error"
+dependency-cycle = "warn"
 ```
 
 ## Presets
@@ -123,10 +123,9 @@ Family: coupling. Added in gdarch 0.1.0.
 
 | Preset | Level |
 |---|---|
-| [`recommended`](../presets.md#recommended) | :lucide-circle-x:{ .level-error } error |
-| [`strict`](../presets.md#strict) | :lucide-circle-x:{ .level-error } error |
+| [`strict`](../presets.md#strict) | :lucide-triangle-alert:{ .level-warn } warn |
 
-With no config, the rule's level is `error`.
+With no config, the rule's level is `off`.
 
 ## Baseline
 

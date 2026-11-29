@@ -204,16 +204,16 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 - Every built-in cites at least one **source**: a published reference with a title, a URL (Godot docs pinned to `/en/4.7/`), a quoted sentence, a **strength** (`verified` or `loose`) and an optional note such as "no number". teklondike, broquel, agent skills and blog posts like dredyson.com are not sources.
 - `recommended` holds rules with a verified source and few false positives, all at `error`. `strict` is `recommended` plus the rules with loose sources or thresholds nobody published, which it adds at `warn`. There is no "all" preset.
 - One exception: `root-node-access` sits in `recommended` with loose sources only. A lookup from the root names nodes of every scene above it, and it rarely misfires, but no published source found so far says so outright. Godot's best practices pages (checked 2026-11-29) cover `/root` only for autoloads.
+- Another exception: `dependency-cycle` sits in `strict` at `warn` with verified sources. Godot 4.7 compiles `class-ref` cycles (see the rule's page), so a cycle is coupling, not a defect.
 - Rules that do nothing without user data (`layer-dependency`, `port-only-use`, `protected-use`) sit in `recommended` and pass when nothing is declared.
 - Every rule has an `exclude` setting (see [8.2](#82-per-rule-exclude)) and a `level`.
 
 ### 5.2 The 24 rules
 
-`recommended` has 11 rules at `error`. `strict` adds 12 at `warn`. `allowed-autoloads` is in no preset.
+`recommended` has 10 rules at `error`. `strict` adds 13 at `warn`. `allowed-autoloads` is in no preset.
 
 | ID | Family | Settings and defaults | Preset |
 |---|---|---|---|
-| `dependency-cycle` | coupling | none | recommended |
 | `folder-cycle` | coupling | none | recommended |
 | `layer-dependency` | boundaries | `layers = []` | recommended |
 | `port-only-use` | boundaries | `ports = []`, `wiring = []` | recommended |
@@ -224,6 +224,7 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 | `node-path-leaves-scene` | node access | none | recommended |
 | `signal-bubbling` | signals | none | recommended |
 | `signal-by-name` | signals | none | recommended |
+| `dependency-cycle` | coupling | none | strict |
 | `fan-out` | coupling | `max = 10`, `exempt = []` | strict |
 | `fan-in` | coupling | `max = 8` | strict |
 | `script-inheritance-depth` | coupling | `max = 3` | strict |
@@ -1177,7 +1178,7 @@ No aliases, no `watch` and no `new-rule` scaffold.
 - **Determinism.** The same corpus run several times gives byte-identical output.
 - **Registry.** Every rule file is registered, and IDs are unique and kebab-case.
 - **Docs drift.** A test renders every generated page and both schemas and compares them with the committed files. `GDARCH_UPDATE_DOCS=1` rewrites them.
-- **Corpora.** teklondike at `5fd4750` (private, local only), material-maker at `7d6daae` and Pixelorama at `6e76284`. Expected results: material-maker has a 7-file `dependency-cycle` tangle, and `folder-cycle` gives 2, 2 and 3 tangles with no config. Under `strict`, teklondike's `play_page`, `patch_notes_popup`, `pause_popup` and `alert` scenes fail `editable-children`. `motes.gd:5` and `ward_break_fx.gd:50` fail `upward-node-access`. `alert.gd:45` and `:142`, `leaderboard_page.gd:130`, `:131` and `:202`, and `card_flight.gd:141` fail `foreign-node-access`. `pile.gd:129` and `card_dealer.gd:139` pass. The earlier counts in the tickets came from rough extractors, so gdarch's numbers will differ.
+- **Corpora.** teklondike at `5fd4750` (private, local only), material-maker at `7d6daae` and Pixelorama at `6e76284`. Expected results: material-maker has a 7-file `dependency-cycle` tangle under `strict`, and `folder-cycle` gives 2, 2 and 3 tangles with no config. Under `strict`, teklondike's `play_page`, `patch_notes_popup`, `pause_popup` and `alert` scenes fail `editable-children`. `motes.gd:5` and `ward_break_fx.gd:50` fail `upward-node-access`. `alert.gd:45` and `:142`, `leaderboard_page.gd:130`, `:131` and `:202`, and `card_flight.gd:141` fail `foreign-node-access`. `pile.gd:129` and `card_dealer.gd:139` pass. The earlier counts in the tickets came from rough extractors, so gdarch's numbers will differ.
 
 ## 15. Documentation site
 

@@ -49,8 +49,9 @@ fn an_off_rule_reports_nothing() {
 }
 
 #[test]
-fn strict_keeps_recommended_rules_at_error() {
-    assert_eq!(check_with("strict").unwrap().summary.errors, 6);
+fn strict_reports_dependency_cycle_at_warn() {
+    let summary = check_with("strict").unwrap().summary;
+    assert_eq!((summary.errors, summary.warnings), (0, 6));
 }
 
 #[test]

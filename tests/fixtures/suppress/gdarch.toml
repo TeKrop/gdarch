@@ -4,7 +4,7 @@
 fan-out = { level = "error", max = 1 }
 # Accepts the cycle inside magik, not the one that reaches other.gd. The
 # second entry matches no tangle member.
-dependency-cycle = { exclude = ["magik", "nothing"] }
+dependency-cycle = { level = "error", exclude = ["magik", "nothing"] }
 # Accepts the tangle between magik's own files and magik/spells. The root's
 # own folder group holds more files than these entries match, so the tangle
 # between it and magik still fails.
