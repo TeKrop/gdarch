@@ -35,6 +35,11 @@ path = "rules"
 depends_on = ["model", "config", "engine", "graph"]
 
 [[crate.module]]
+path = "build"
+# Extracts every file's facts and hands them to the graph.
+depends_on = ["model", "graph", "scene", "script"]
+
+[[crate.module]]
 path = "suppress"
 # Allows and per-rule exclude filter what the enabled rules found, and an
 # allow's error and an exclude entry's warning point into the config.

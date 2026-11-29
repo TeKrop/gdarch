@@ -5,8 +5,10 @@ depend on. Every change to such a file can break all of them, so it
 is hard to change.
 
 Each user counts once, however many times it uses the file, and a
-file using itself doesn't count. A file under `addons/` is never
-flagged. The violation reports the measured count.
+file using itself doesn't count. The rule never flags a file under
+`addons/`. It never flags an event bus, an autoload whose script
+declares only signals, since every node that talks through it uses it by
+design. The violation reports the measured count.
 
 For example, with `max = 2`, a file that three files use is flagged,
 and a file that two files use passes.

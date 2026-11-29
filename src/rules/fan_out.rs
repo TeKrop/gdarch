@@ -43,7 +43,9 @@ declare_rule! {
     /// Each target counts once, however many times the file uses it, and a
     /// file using itself doesn't count. Targets matching an `exempt` glob
     /// don't count either, which suits a logger or a constants file that
-    /// every file may use. The violation reports the measured count.
+    /// every file may use. The rule never flags a script that the top-level
+    /// `wiring-scripts` lists, since a composition root uses every adapter it
+    /// creates. The violation reports the measured count.
     ///
     /// For example, with `max = 2`, a file that uses `score.gd`, `clock.gd`
     /// and `lives.gd` is flagged. With `exempt = ["log.gd"]`, a file that uses
@@ -177,7 +179,8 @@ impl Rule for FanOut {
         let counted = project
             .dependencies
             .iter()
-            .filter(|d| !self.is_exempt(&d.to));
+            .filter(|d| !self.is_exempt(&d.to))
+            .filter(|d| !project.wiring_scripts.contains(&d.from));
         let targets = distinct_others(counted, |d| (&d.from, &d.to));
         let over = targets
             .iter()

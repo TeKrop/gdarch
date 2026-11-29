@@ -1,7 +1,7 @@
 # `port-only-use`
 
 Flags code that names an adapter of a declared port, outside the
-adapter's own file and the `wiring` scripts. A port is a script that
+adapter's own file and the `wiring-scripts`. A port is a script that
 says what the game needs, such as saving and loading a score. An
 adapter is a script that `extends` the port, directly or through
 another adapter, and does the work with one technology. Code that names
@@ -15,14 +15,14 @@ itself, so `extends` is allowed. Scenes and resources are no code, so a
 scene may attach an adapter or set it on an `@export` variable. Using
 an adapter through its autoload name isn't flagged either.
 
-The scripts in `wiring` choose the adapters: they create them and hand
-them to the code that uses them, so they may name adapters. With no
-`wiring`, only scenes, resources and autoloads choose adapters.
+The top-level `wiring-scripts` choose the adapters: they create them and
+hand them to the code that uses them, so they may name adapters. With no
+`wiring-scripts`, only scenes, resources and autoloads choose adapters.
 
 For example, with `ports = ["storage/storage.gd"]`, `game.gd` writing
 `var storage: FileStorage = FileStorage.new()` is flagged twice, for the
 type hint and for the `.new()` call. `var storage: Storage` passes
-when a scene or a `wiring` script sets it.
+when a scene or a wiring script sets it.
 
 The rule passes when `ports` is empty.
 
@@ -31,7 +31,7 @@ The rule passes when `ports` is empty.
 ```mermaid
 flowchart TB
     game["game.gd"]:::script
-    main["main.gd, in wiring"]:::script
+    main["main.gd, in wiring-scripts"]:::script
     scene["main.tscn"]:::scene
     port["storage/storage.gd, the port"]:::script
     file["storage/file_storage.gd"]:::script
@@ -52,14 +52,15 @@ flowchart TB
 `main.gd` creates a `FileStorage` and passes it to `Game.new(storage)`, and `game.gd` takes it in `_init(storage: Storage)`. Only `main.gd` names the adapter, so switching to another storage changes `main.gd` alone.
 
 ```toml
+wiring-scripts = ["main.gd"]
+
 [rules.port-only-use]
 ports = ["storage/storage.gd"]
-wiring = ["main.gd"]
 ```
 
 ```mermaid
 flowchart TB
-    main["main.gd, in wiring"]:::script
+    main["main.gd, in wiring-scripts"]:::script
     game["game.gd"]:::script
     port["storage/storage.gd, the port"]:::script
     file["storage/file_storage.gd"]:::script
@@ -71,7 +72,7 @@ flowchart TB
 
 ### The scene chooses the adapter
 
-`Storage` extends `Resource`, and `game.gd` declares `@export var storage: Storage`. `game.tscn` sets that variable to a resource whose script is `file_storage.gd`, so no script names the adapter and `wiring` stays empty. Use this for a node that a scene creates, since `instantiate()` calls `_init()` with no arguments.
+`Storage` extends `Resource`, and `game.gd` declares `@export var storage: Storage`. `game.tscn` sets that variable to a resource whose script is `file_storage.gd`, so no script names the adapter and `wiring-scripts` stays empty. Use this for a node that a scene creates, since `instantiate()` calls `_init()` with no arguments.
 
 ```toml
 [rules.port-only-use]
@@ -95,9 +96,10 @@ flowchart TB
 `ports/*.gd` makes each script in `ports` a port, so a new port needs no config change. `game.gd` naming the adapter `MixerAudio` is flagged.
 
 ```toml
+wiring-scripts = ["main.gd"]
+
 [rules.port-only-use]
 ports = ["ports/*.gd"]
-wiring = ["main.gd"]
 ```
 
 ```mermaid
@@ -116,11 +118,11 @@ flowchart TB
 
 ## How to fix
 
-Type the variable, parameter or return value with the port's `class_name`, and create the adapter in a `wiring` script or set it in a scene. The [GDScript reference](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_basics.html#inheritance) shows how a script extends another, and how a value of the child class fits a variable typed with the parent.
+Type the variable, parameter or return value with the port's `class_name`, and create the adapter in a script listed in `wiring-scripts` or set it in a scene. The [GDScript reference](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_basics.html#inheritance) shows how a script extends another, and how a value of the child class fits a variable typed with the parent.
 
 This is dependency injection, since `game.gd` gets its storage from outside instead of creating it. Constructor injection passes the adapter to `_init()`, and setter injection sets a variable after `new()`.
 
-Below, `game.gd` creates a `FileStorage` and types its `storage` variable with it. After the fix, `game.gd` types it with the port `Storage`, and `main.gd`, listed in `wiring`, creates the adapter and sets it.
+Below, `game.gd` creates a `FileStorage` and types its `storage` variable with it. After the fix, `game.gd` types it with the port `Storage`, and `main.gd`, listed in `wiring-scripts`, creates the adapter and sets it.
 
 ### :lucide-circle-x:{ .fix-before } Before
 
@@ -142,13 +144,13 @@ func end(score: int) -> void:
 
 ```ini
 preset = "only"
+wiring-scripts = ["main.gd"]
 
 [presets.only]
 
 [rules.port-only-use]
 level = "error"
 ports = ["storage/storage.gd"]
-wiring = ["main.gd"]
 ```
 
 `game.gd`:
@@ -177,14 +179,13 @@ func _ready() -> void:
 
 ## Why
 
-Godot lets any script name any `class_name`, so nothing stops game code from reaching past a port to the adapter behind it. Cockburn's hexagonal architecture keeps the application ignorant of what sits behind each port, so an adapter can change without the application changing. In GDScript a port is a base script and an adapter extends it, so gdarch finds adapters through `extends`. Handing a script the adapter it uses, instead of letting it create one, is Fowler's dependency injection. Some place has to choose the adapter, and Seemann calls it the composition root. In Godot it is a scene, an autoload or a script that creates the adapter, and gdarch's `wiring` setting names those scripts.
+Godot lets any script name any `class_name`, so nothing stops game code from reaching past a port to the adapter behind it. Cockburn's hexagonal architecture keeps the application ignorant of what sits behind each port, so an adapter can change without the application changing. In GDScript a port is a base script and an adapter extends it, so gdarch finds adapters through `extends`. Handing a script the adapter it uses, instead of letting it create one, is Fowler's dependency injection. Some place has to choose the adapter, and Seemann calls it the composition root. In Godot it is a scene, an autoload or a script that creates the adapter, and gdarch's top-level `wiring-scripts` setting names those scripts.
 
 ## Settings
 
 | Setting | Default | Meaning |
 |---|---|---|
 | `ports` | `[]` | Project-relative globs of the port scripts, such as `"storage/storage.gd"` or `"ports/*.gd"`, anchored at the project root. A glob that matches no project file, or matches a file that isn't a `.gd` script, is a config error. A port that no script extends gives a config warning. |
-| `wiring` | `[]` | Project-relative globs of the scripts that may name adapters, such as `"main.gd"`, anchored at the project root. A glob that matches no project file, or matches a file that isn't a `.gd` script, is a config error. |
 
 In `gdarch.toml`, with each setting at its default:
 
@@ -192,7 +193,6 @@ In `gdarch.toml`, with each setting at its default:
 [rules.port-only-use]
 level = "error"
 ports = []
-wiring = []
 ```
 
 ## Presets
@@ -212,7 +212,7 @@ One entry keyed by the adapter's path, at the file that names it.
 
 ## Sources
 
-- Verified: [Alistair Cockburn, Hexagonal architecture](https://alistair.cockburn.us/hexagonal-architecture/). Verified for ports and adapters. The `wiring` setting is gdarch's choice.
+- Verified: [Alistair Cockburn, Hexagonal architecture](https://alistair.cockburn.us/hexagonal-architecture/). Verified for ports and adapters. The `wiring-scripts` setting is gdarch's choice.
 
   > The application is blissfully ignorant of the nature of the input device.
 
@@ -220,6 +220,6 @@ One entry keyed by the adapter's path, at the file that names it.
 
   > The names I'm using for them are Constructor Injection, Setter Injection, and Interface Injection.
 
-- Loose: [Mark Seemann, Composition Root](https://blog.ploeh.dk/2011/07/28/CompositionRoot/). About .NET applications, which have one root. `wiring` may list several scripts, and scenes also choose adapters.
+- Loose: [Mark Seemann, Composition Root](https://blog.ploeh.dk/2011/07/28/CompositionRoot/). About .NET applications, which have one root. `wiring-scripts` may list several scripts, and scenes also choose adapters.
 
   > A Composition Root is a (preferably) unique location in an application where modules are composed together.

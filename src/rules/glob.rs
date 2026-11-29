@@ -1,9 +1,11 @@
 //! The glob type of rule settings that list project folders and files.
+use std::collections::BTreeSet;
+
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use serde::{Deserialize, Deserializer};
 
 use crate::config::res_path_error;
-use crate::model::Project;
+use crate::model::{FileKind, Project};
 
 /// One glob of a rule setting, in the gitignore syntax of the top-level
 /// `exclude` but always anchored at the project root, as written and as a
@@ -64,15 +66,52 @@ impl Glob {
         self.matched_prefix(file).is_some()
     }
 
-    /// The files of `project` the glob matches, in project order.
-    pub(crate) fn files<'p>(&self, project: &'p Project) -> impl Iterator<Item = &'p str> {
-        let files = project.files.iter().map(String::as_str);
+    /// The project files in `files` the glob matches, in order.
+    pub(crate) fn files<'p>(&self, files: &'p [String]) -> impl Iterator<Item = &'p str> {
+        let files = files.iter().map(String::as_str);
         files.filter(|file| self.matches(file))
     }
 
     /// Whether the glob matches no file of `project`, a config error in
     /// every rule setting that lists globs.
     pub(crate) fn matches_no_file(&self, project: &Project) -> bool {
-        self.files(project).next().is_none()
+        self.files(&project.files).next().is_none()
     }
+}
+
+/// The project `files` that `glob`, an entry of the setting `setting`, matches,
+/// or the config error when it matches none or a file that is no script.
+fn script_files<'p>(
+    setting: &str,
+    glob: &Glob,
+    files: &'p [String],
+) -> Result<Vec<&'p str>, String> {
+    let files: Vec<&str> = glob.files(files).collect();
+    if let Some(file) = files
+        .iter()
+        .find(|file| FileKind::of(file) != Some(FileKind::Script))
+    {
+        return Err(format!(
+            "{setting} `{}` matches `{file}`, which is no script",
+            glob.text
+        ));
+    }
+    if files.is_empty() {
+        return Err(format!("{setting} `{}` matches no project file", glob.text));
+    }
+    Ok(files)
+}
+
+/// Every file of `files` that the entries `globs` of `setting` match, or the
+/// index of the first wrong entry and its config error.
+pub(crate) fn all_script_files<'p>(
+    setting: &str,
+    globs: &[Glob],
+    files: &'p [String],
+) -> Result<BTreeSet<&'p str>, (usize, String)> {
+    let mut matched = BTreeSet::new();
+    for (index, glob) in globs.iter().enumerate() {
+        matched.extend(script_files(setting, glob, files).map_err(|message| (index, message))?);
+    }
+    Ok(matched)
 }

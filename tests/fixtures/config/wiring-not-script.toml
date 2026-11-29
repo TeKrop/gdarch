@@ -1,2 +1,4 @@
+wiring-scripts = ["scenes"]
+
 [rules]
-port-only-use = { ports = ["log.gd"], wiring = ["scenes"] }
+port-only-use = { ports = ["log.gd"] }

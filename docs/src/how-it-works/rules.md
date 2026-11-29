@@ -86,10 +86,10 @@ its level in each one. A rule outside the chosen preset is `off`.
 With no file, gdarch runs the `recommended` preset. The file sets the
 `preset`, gives rules a level or settings under `[rules]`, and lists
 gitignore patterns under `exclude` and GDExtension class names under
-`extension_classes`.
+`extension-classes`.
 
 > [!TIP]
-> A dump fills `extension_classes`. Run it in the project folder once the
+> A dump fills `extension-classes`. Run it in the project folder once the
 > library is built and the project is imported:
 >
 > ```sh

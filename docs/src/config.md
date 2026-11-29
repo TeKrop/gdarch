@@ -10,8 +10,9 @@ This file holds every default, so gdarch runs the same with it as with no file:
 
 ```toml
 exclude = []
-extension_classes = []
+extension-classes = []
 preset = "recommended"
+wiring-scripts = []
 
 [presets]
 
@@ -28,7 +29,7 @@ Default: `[]`.
 exclude = ["addons/**", "tests/**/*_test.gd"]
 ```
 
-## `extension_classes`
+## `extension-classes`
 
 Class names a `GDExtension` library registers, which gdarch resolves as
 engine classes it knows no members of.
@@ -36,7 +37,7 @@ engine classes it knows no members of.
 Default: `[]`.
 
 ```toml
-extension_classes = ["Steam", "FMODStudio"]
+extension-classes = ["Steam", "FMODStudio"]
 ```
 
 ## `forbid`
@@ -111,6 +112,18 @@ Variables a `[[forbid]]` pattern names as `<<name>>`.
 [vars.spell_ids]
 glob = "app/magik/spells/*.tres"
 regex = '^id = &"(\w+)"'
+```
+
+## `wiring-scripts`
+
+Project-relative globs of the scripts that create the project's objects and
+pass them to the code that uses them. `port-only-use` lets them name
+adapters, and `fan-out` doesn't flag them.
+
+Default: `[]`.
+
+```toml
+wiring-scripts = ["main.gd", "boot/*.gd"]
 ```
 
 ## Types

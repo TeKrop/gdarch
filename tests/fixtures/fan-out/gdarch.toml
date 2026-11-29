@@ -1,3 +1,5 @@
+wiring-scripts = ["main.gd"]
+
 preset = "only"
 
 [presets.only]

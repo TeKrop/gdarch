@@ -43,9 +43,15 @@ struct Raw {
     exclude: Vec<Spanned<String>>,
     /// Class names a `GDExtension` library registers, which gdarch resolves as
     /// engine classes it knows no members of.
-    #[serde(default)]
+    #[serde(default, rename = "extension-classes")]
     #[cfg_attr(test, schemars(with = "Vec<String>"))]
     extension_classes: Vec<Spanned<String>>,
+    /// Project-relative globs of the scripts that create the project's objects and
+    /// pass them to the code that uses them. `port-only-use` lets them name
+    /// adapters, and `fan-out` doesn't flag them.
+    #[serde(default, rename = "wiring-scripts")]
+    #[cfg_attr(test, schemars(with = "Vec<String>"))]
+    wiring_scripts: Vec<Spanned<String>>,
     /// Custom presets: an optional `extends` and rule entries like `[rules]`.
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "BTreeMap<String, schema::CustomPreset>"))]
@@ -186,6 +192,7 @@ pub(crate) struct Config {
     exclude_entries: Vec<Spanned<String>>,
     exclude: Gitignore,
     extension_classes: BTreeSet<String>,
+    wiring_scripts: Vec<Spanned<String>>,
     forbid: Vec<Forbid>,
     vars: BTreeMap<Spanned<String>, Var>,
 }
@@ -206,9 +213,14 @@ impl Config {
         &self.exclude
     }
 
-    /// The `extension_classes` names.
+    /// The `extension-classes` names.
     pub(crate) const fn extension_classes(&self) -> &BTreeSet<String> {
         &self.extension_classes
+    }
+
+    /// The `wiring-scripts` globs, in file order.
+    pub(crate) fn wiring_scripts(&self) -> &[Spanned<String>] {
+        &self.wiring_scripts
     }
 
     /// The built-in preset the rule levels start from, or `None` when the
@@ -291,6 +303,7 @@ fn parse(root: &Path, file: ConfigFile) -> Result<Config, Error> {
     let extension_classes = extension_classes(&file, raw.extension_classes)?;
     forbid::validate(&file, &raw.forbid, &raw.vars)?;
     Ok(Config {
+        wiring_scripts: raw.wiring_scripts,
         file,
         built_in,
         entries,
@@ -455,7 +468,7 @@ fn exclude_matcher(
         .map_err(|error| file.error(&(0..0), error.to_string()))
 }
 
-/// The `extension_classes` names, or an error at the first one that isn't
+/// The `extension-classes` names, or an error at the first one that isn't
 /// an identifier.
 fn extension_classes(
     file: &ConfigFile,
@@ -547,7 +560,7 @@ mod tests {
 
     #[test]
     fn extension_classes_take_gdscript_identifiers() {
-        let config = from_text(r#"extension_classes = ["Video", "_Ä2", "FFmpeg"]"#).unwrap();
+        let config = from_text(r#"extension-classes = ["Video", "_Ä2", "FFmpeg"]"#).unwrap();
         let names: Vec<&str> = config
             .extension_classes()
             .iter()
@@ -555,8 +568,19 @@ mod tests {
             .collect();
         assert_eq!(names, ["FFmpeg", "Video", "_Ä2"]);
         for bad in ["", "9Video", "Audio Stream", "Outer.Inner"] {
-            let text = format!("extension_classes = [{bad:?}]");
+            let text = format!("extension-classes = [{bad:?}]");
             assert!(from_text(&text).is_err(), "{bad:?} passed");
         }
+    }
+
+    #[test]
+    fn wiring_scripts_take_project_relative_globs() {
+        let config = from_text(r#"wiring-scripts = ["main.gd", "boot/*.gd"]"#).unwrap();
+        let globs: Vec<&str> = config
+            .wiring_scripts()
+            .iter()
+            .map(|entry| entry.get_ref().as_str())
+            .collect();
+        assert_eq!(globs, ["main.gd", "boot/*.gd"]);
     }
 }

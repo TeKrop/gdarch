@@ -3,7 +3,7 @@ source: tests/config.rs
 expression: config_errors(&names)
 ---
 [CONFIG]/bad-toml.toml:1:17: invalid basic string, expected `"`
-[CONFIG]/unknown-key.toml:1:1: unknown field `presett`, expected one of `preset`, `exclude`, `extension_classes`, `presets`, `rules`, `forbid`, `vars`
+[CONFIG]/unknown-key.toml:1:1: unknown field `presett`, expected one of `preset`, `exclude`, `extension-classes`, `wiring-scripts`, `presets`, `rules`, `forbid`, `vars`
 [CONFIG]/unknown-preset.toml:1:10: unknown preset `loose`, expected one of `recommended`, `strict`
 [CONFIG]/preset-list.toml:1:10: invalid type: sequence, expected a string
 [CONFIG]/res-path.toml:1:21: `res://same` is a res:// path, write it relative to the project root
@@ -21,8 +21,9 @@ expression: config_errors(&names)
 [CONFIG]/layer-one-item.toml:1:9: layer-dependency: independent layer `game` has fewer than two items
 [CONFIG]/port-no-file.toml:2:17: port-only-use: port `storage.gd` matches no project file
 [CONFIG]/port-not-script.toml:2:17: port-only-use: port `scenes` matches `scenes/bullet.tscn`, which is no script
-[CONFIG]/wiring-no-file.toml:2:17: port-only-use: wiring `main.gd` matches no project file
-[CONFIG]/wiring-not-script.toml:2:17: port-only-use: wiring `scenes` matches `scenes/bullet.tscn`, which is no script
+[CONFIG]/wiring-res.toml:1:19: `res://main.gd` is a res:// path, write it relative to the project root
+[CONFIG]/wiring-no-file.toml:1:19: wiring-scripts `main.gd` matches no project file
+[CONFIG]/wiring-not-script.toml:1:19: wiring-scripts `scenes` matches `scenes/bullet.tscn`, which is no script
 [CONFIG]/protected-no-paths.toml:1:9: protected-use: protected entry 1 has no paths
 [CONFIG]/protected-no-file.toml:1:9: protected-use: path `nothing` matches no project file
 [CONFIG]/protected-allow-no-file.toml:1:9: protected-use: allow `nothing` matches no project file

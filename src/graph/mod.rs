@@ -30,6 +30,7 @@ fn scripts_by_path(scripts: &[ScriptFacts]) -> BTreeMap<&str, &ScriptFacts> {
 /// The analyzed project from every project file, the facts of its scripts,
 /// scenes and resources, its `.uid` and `.import` files and `project.godot`.
 /// `on_disk` holds every file and folder on disk, project file or not.
+#[expect(clippy::too_many_arguments, reason = "one input per source of facts")]
 pub(crate) fn build(
     files: Vec<String>,
     OnDisk { existing, hidden }: &OnDisk,
@@ -38,6 +39,7 @@ pub(crate) fn build(
     uid_files: &[UidFile],
     settings: &ProjectSettings,
     extension_classes: &BTreeSet<String>,
+    wiring_scripts: BTreeSet<String>,
 ) -> Project {
     let project_files: BTreeSet<&str> = files.iter().map(String::as_str).collect();
     let mut warnings = Vec::new();
@@ -69,6 +71,7 @@ pub(crate) fn build(
         unresolved,
         signal_flows,
         event_buses: node_paths::event_buses(&resolver),
+        wiring_scripts,
         missing_paths: missing::missing_paths(scripts, scenes, settings, &resolver),
         autoloads: settings.autoloads.clone(),
         scripts: analyzed,
@@ -512,6 +515,7 @@ mod tests {
             &uid_files,
             &ProjectSettings::default(),
             &BTreeSet::new(),
+            BTreeSet::new(),
         );
         let found: Vec<_> = project
             .dependencies
@@ -564,6 +568,7 @@ mod tests {
             &[],
             &settings,
             &BTreeSet::new(),
+            BTreeSet::new(),
         );
         let depths: Vec<(&str, usize, usize)> = project
             .inherited_scenes
@@ -627,6 +632,7 @@ mod tests {
             &[],
             &ProjectSettings::default(),
             &BTreeSet::new(),
+            BTreeSet::new(),
         );
         let found: Vec<_> = project
             .dependencies
@@ -696,6 +702,7 @@ mod tests {
             &[],
             &settings,
             &BTreeSet::new(),
+            BTreeSet::new(),
         );
         let found: Vec<_> = project
             .dependencies
@@ -761,6 +768,7 @@ mod tests {
             &[uid_file("uid://game", "game.gd")],
             &settings,
             &BTreeSet::new(),
+            BTreeSet::new(),
         );
         let found: Vec<_> = project
             .dependencies
@@ -857,6 +865,7 @@ mod tests {
             &[uid_file("uid://imported", "icon.png")],
             &ProjectSettings::default(),
             &BTreeSet::new(),
+            BTreeSet::new(),
         );
         let found: Vec<_> = project
             .dependencies
@@ -983,6 +992,7 @@ mod tests {
             ],
             &settings,
             &BTreeSet::new(),
+            BTreeSet::new(),
         );
         let missing: Vec<_> = project
             .missing_paths
@@ -1048,7 +1058,7 @@ mod tests {
         unresolved_with(scripts, &BTreeSet::new())
     }
 
-    /// The targets `scripts` leave unresolved with `extension_classes` listed.
+    /// The targets `scripts` leave unresolved with `extension-classes` listed.
     fn unresolved_with(
         scripts: &[ScriptFacts],
         extension_classes: &BTreeSet<String>,
@@ -1063,6 +1073,7 @@ mod tests {
             &[],
             &ProjectSettings::default(),
             extension_classes,
+            BTreeSet::new(),
         );
         project
             .unresolved
@@ -1269,6 +1280,7 @@ mod tests {
             &[],
             &ProjectSettings::default(),
             &BTreeSet::new(),
+            BTreeSet::new(),
         );
         assert_eq!(project.dependencies[0].to, "a.gd");
         let warnings: Vec<_> = project.warnings.iter().map(ToString::to_string).collect();

@@ -106,6 +106,7 @@ fn config_mistakes_are_errors_with_a_position() {
         "layer-one-item",
         "port-no-file",
         "port-not-script",
+        "wiring-res",
         "wiring-no-file",
         "wiring-not-script",
         "protected-no-paths",

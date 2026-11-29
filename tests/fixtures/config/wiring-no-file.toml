@@ -1,2 +1,4 @@
+wiring-scripts = ["main.gd"]
+
 [rules]
-port-only-use = { ports = ["log.gd"], wiring = ["main.gd"] }
+port-only-use = { ports = ["log.gd"] }

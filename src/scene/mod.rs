@@ -1,9 +1,9 @@
 //! Turns one `.tscn` or `.tres` file into owned, unresolved facts, and reads
 //! `.uid` files.
 use crate::model::{
-    Connection, Editable, ExtResource, Mechanism, NodePathValue, ParseError, Reference,
-    ResourcePath, SceneFacts, SceneNode, ScriptValue, Span, SubResource, Target, UidFile,
-    is_resource_path, node_path,
+    Connection, Editable, ExtResource, FileKind, Mechanism, NodePathValue, ParseError, Reference,
+    ResourcePath, SceneFacts, SceneNode, ScriptValue, SourceFile, Span, SubResource, Target,
+    UidFile, is_resource_path, node_path,
 };
 use crate::text::{self, Property, Section, Value};
 
@@ -28,6 +28,15 @@ pub(crate) fn extract(path: &str, bytes: &[u8]) -> SceneFacts {
     let errors = [parsed.error, extractor.error.take()].into_iter().flatten();
     extractor.facts.parse_error = errors.min_by_key(|error| error.line);
     extractor.finish()
+}
+
+/// The uid that the `.uid` or `.import` file `file` gives, if it holds one.
+pub(crate) fn uid_of(file: &SourceFile) -> Option<UidFile> {
+    if file.kind == FileKind::Import {
+        import_uid(&file.path, &file.bytes)
+    } else {
+        uid_file(&file.path, &file.bytes)
+    }
 }
 
 /// The uid a `.uid` file gives. `None` when it holds no `uid://`.
