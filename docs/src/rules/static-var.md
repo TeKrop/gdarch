@@ -6,7 +6,7 @@ instance and every script that names the class reads and writes the
 same value: it is global state. Inner classes and private caches
 such as `_cache` are flagged too. `static func` and `const` pass.
 
-Files that may keep static state go in `allow`.
+Files that may keep static state go in the rule's `exclude`.
 
 The [autoloads versus regular nodes](https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html)
 page offers `static var` as a way to share variables without an
@@ -88,16 +88,11 @@ GDScript 4.1 added `static var`. Its value lives on the class, so any script tha
 
 ## Settings
 
-| Setting | Default | Meaning |
-|---|---|---|
-| `allow` | `[]` | Project-relative globs of files whose static variables pass, in the gitignore syntax of the top-level `exclude`, anchored at the project root. A glob that matches no project file is a config error. |
-
-In `gdarch.toml`, with each setting at its default:
+None besides `level`.
 
 ```toml
-[rules.static-var]
-level = "warn"
-allow = []
+[rules]
+static-var = "warn"
 ```
 
 ## Presets
