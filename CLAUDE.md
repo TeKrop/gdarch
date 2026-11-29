@@ -10,6 +10,12 @@ When you write Rust code through `/implement`:
 4. Fix every finding from that review and put the fixes in a new commit.
 5. Open a PR.
 
+Keep the main context small:
+
+- `/code-review` already runs its two reviews in fresh sub-agents, so call it as is.
+- `/beautiful-rust:rust-review` does not. Run it in a subagent with a fresh context. Pass it the branch name and the base to diff against, and have it return only the findings.
+- Fix review findings (steps 2 and 4) in a subagent too. Give it the findings and the branch, and have it return a short summary of what it changed.
+
 ## Rust style
 
 - Keep a closure to one step: an expression, or a `let` or two that build the value it returns. When a closure needs an early `return` or several conditions, move it to a named `fn` with a doc comment and pass it by name (`.filter_entry(is_walked)`). A comment saying why is fine in a closure. No clippy lint catches a long closure: `excessive_nesting` counts the closure body as one level only.
