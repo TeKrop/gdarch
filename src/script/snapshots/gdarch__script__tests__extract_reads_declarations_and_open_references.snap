@@ -1,6 +1,5 @@
 ---
 source: src/script/mod.rs
-assertion_line: 419
 expression: facts
 ---
 {

@@ -1,6 +1,5 @@
 ---
 source: src/project.rs
-assertion_line: 67
 expression: "extract(&std::fs::read(path).unwrap())"
 ---
 {

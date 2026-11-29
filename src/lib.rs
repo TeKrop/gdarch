@@ -357,7 +357,7 @@ fn report(
     let file_texts = files
         .into_iter()
         .filter(|file| named.contains(file.path.as_str()))
-        .map(|file| (file.path, String::from_utf8_lossy(&file.bytes).into_owned()))
+        .map(|file| (file.path, text::decode(&file.bytes).into_owned()))
         .collect();
     output::Report {
         violations,

@@ -20,6 +20,7 @@ pub(crate) use facts::{
     NodeAccess, NodeAccessKind, NodePathValue, PROJECT_GODOT, ParseError, PrivateAccess,
     ProjectSettings, Reference, ResourcePath, ResultUse, SceneFacts, SceneNode, ScriptFacts,
     ScriptValue, SourceFile, Span, SubResource, Target, UidFile, class_path, is_resource_path,
+    without_bom,
 };
 pub(crate) use lines::{LineViews, Scan};
 pub(crate) use node_path::{node_path, walk, without_property};

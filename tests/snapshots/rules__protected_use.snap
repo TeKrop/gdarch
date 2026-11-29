@@ -1,6 +1,5 @@
 ---
 source: tests/rules.rs
-assertion_line: 71
 expression: "regular(\"protected-use\")"
 ---
 tests/fixtures/protected-use/app/game.gd:5:2: error[protected-use] depends on `addons/fmod/fmod.gd`, which only files in `addons/fmod` or `app/audio` may use

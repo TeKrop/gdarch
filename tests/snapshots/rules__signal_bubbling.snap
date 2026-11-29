@@ -1,6 +1,5 @@
 ---
 source: tests/rules.rs
-assertion_line: 123
 expression: "regular(\"signal-bubbling\")"
 ---
 tests/fixtures/signal-bubbling/level.gd:9:21: error[signal-bubbling] re-emits `player_died` of `world.gd` as `defeated`, and `world.gd` already re-emits a child's signal as `player_died`

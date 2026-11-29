@@ -1,6 +1,5 @@
 ---
 source: tests/rules.rs
-assertion_line: 107
 expression: "regular(\"editable-children\")"
 ---
 tests/fixtures/editable-children/level.tscn:8:1: warning[editable-children] the scene adds nodes inside subscene `Guard`, with Editable Children on

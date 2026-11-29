@@ -1,6 +1,5 @@
 ---
 source: tests/rules.rs
-assertion_line: 86
 expression: "regular(\"missing-resource-path\")"
 ---
 tests/fixtures/missing-resource-path/levels/level.tscn:5:1: error[missing-resource-path] `uid://stale` names no file or folder

@@ -4,7 +4,7 @@ use gdsyntax::{SyntaxNode, SyntaxTree};
 
 use super::node_access::collapsed;
 use super::signals::name_literal;
-use super::{node_span, token_span};
+use super::token_span;
 use crate::model::{PrivateAccess, SignalByName, SignalMethod};
 
 /// The private member `node` reads, when it is `x._name` and `x` isn't `self`.
@@ -20,7 +20,7 @@ pub(super) fn private_access(tree: &SyntaxTree, node: &SyntaxNode) -> Option<Pri
     Some(PrivateAccess {
         name: name.text().to_string(),
         text: collapsed(node),
-        span: node_span(tree, node)?,
+        span: token_span(tree, &name),
     })
 }
 

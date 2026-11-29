@@ -2,12 +2,11 @@
 //! share, Godot's `ResourceLoaderText`, `ConfigFile` and `VariantParser`.
 use std::borrow::Cow;
 
-use crate::model::{ParseError, Span};
+use crate::model::{ParseError, Position, Span, without_bom};
 
 /// The text of a file's `bytes`, without a UTF-8 byte order mark.
 pub(crate) fn decode(bytes: &[u8]) -> Cow<'_, str> {
-    let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
-    String::from_utf8_lossy(bytes)
+    String::from_utf8_lossy(without_bom(bytes))
 }
 
 /// One `[tag key=value ...]` header and the `key = value` lines below it.
@@ -141,21 +140,24 @@ impl<'s> Cursor<'s> {
     }
 
     /// The 1-based line and character column of the next byte.
-    fn position(&self) -> (usize, usize) {
+    fn position(&self) -> Position {
         // shortcut: counts the line's characters each time, fine for the
         // short lines Godot writes; keep a running count if a profile shows it.
         let column = self.text[self.line_start..self.pos].chars().count() + 1;
-        (self.line, column)
+        Position {
+            line: self.line,
+            column,
+        }
     }
 
     /// From `start`, a [`Cursor::position`], to the next byte.
-    fn span_from(&self, (line, column): (usize, usize)) -> Span {
-        let (end_line, end_column) = self.position();
+    fn span_from(&self, start: Position) -> Span {
+        let end = self.position();
         Span {
-            line,
-            column,
-            end_line,
-            end_column,
+            line: start.line,
+            column: start.column,
+            end_line: end.line,
+            end_column: end.column,
         }
     }
 

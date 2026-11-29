@@ -9,7 +9,7 @@ use gdsyntax::{SyntaxNode, SyntaxToken, SyntaxTree};
 
 use crate::model::{
     Declaration, DeclarationKind, Mechanism, ParseError, Reference, ResourcePath, ScriptFacts,
-    Span, Target, class_path, is_resource_path,
+    Span, Target, class_path, is_resource_path, without_bom,
 };
 
 mod lines;
@@ -22,7 +22,7 @@ pub(crate) use lines::line_views;
 
 /// Facts about the script at project-relative `path`.
 pub(crate) fn extract(path: &str, bytes: &[u8]) -> ScriptFacts {
-    let tree = gdsyntax::parse_bytes(bytes);
+    let tree = gdsyntax::parse_bytes(without_bom(bytes));
     let mut facts = ScriptFacts {
         path: path.to_string(),
         parse_error: tree.errors().into_iter().next().map(|error| ParseError {
@@ -410,6 +410,12 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_byte_order_mark_takes_no_column() {
+        let facts = extract("a.gd", b"\xEF\xBB\xBFclass_name A\n");
+        assert_eq!(facts.declarations[0].span.column, 12);
+    }
+
+    #[test]
     fn extract_reads_declarations_and_open_references() {
         let path = concat!(
             env!("CARGO_MANIFEST_DIR"),
@@ -674,14 +680,17 @@ mod tests {
         let found: Vec<_> = facts
             .private_accesses
             .iter()
-            .map(|access| format!("{} {} {}", access.span.line, access.name, access.text))
+            .map(|access| {
+                let at = format!("{}:{}", access.span.line, access.span.column);
+                format!("{at} {} {}", access.name, access.text)
+            })
             .collect();
         assert_eq!(
             found,
             [
-                "2 _label hud._label",
-                "3 _refresh hud . _refresh",
-                "8 _x get_parent()._x"
+                "2:6 _label hud._label",
+                "3:8 _refresh hud . _refresh",
+                "8:15 _x get_parent()._x"
             ]
         );
     }

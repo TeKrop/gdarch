@@ -38,7 +38,8 @@ pub(super) fn write(
 
 /// The violation's first line, `path:line:col: error[rule-id] message`, or
 /// `path: error[rule-id] message` with no span: the path bold, the colons
-/// cyan, and `error[rule-id]` in the level's style. `root_from_cwd` goes before the path.
+/// cyan, and `error[rule-id]` in the level's style. `root_from_cwd` goes
+/// before the path.
 pub(super) fn header(
     out: &mut impl fmt::Write,
     violation: &Violation,

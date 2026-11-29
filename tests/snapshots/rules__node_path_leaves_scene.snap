@@ -1,6 +1,5 @@
 ---
 source: tests/rules.rs
-assertion_line: 100
 expression: "regular(\"node-path-leaves-scene\")"
 ---
 tests/fixtures/node-path-leaves-scene/enemy.tscn:8:1: warning[node-path-leaves-scene] `target` on the root node is `../Player`, which climbs above the scene's root

@@ -18,7 +18,7 @@ pub(super) fn write(
     for violation in violations.iter().chain(stale) {
         let file = format!("{root_from_cwd}{}", violation.path);
         let command = violation.level.label();
-        annotation_start(out, command, &file, violation.span.map(Into::into))?;
+        annotation_start(out, command, &file, violation.span.map(At::Span))?;
         // Named after the tool, as ruff's `Ruff (F401)`, so a reader of the
         // checks tab can tell which linter wrote it.
         let title = escape_property(&format!("gdarch ({})", violation.rule));
@@ -41,12 +41,6 @@ pub(super) fn write(
 enum At {
     Start(Position),
     Span(Span),
-}
-
-impl From<Span> for At {
-    fn from(span: Span) -> Self {
-        Self::Span(span)
-    }
 }
 
 /// `::command file=...`, then `,line=...,col=...` and for a span

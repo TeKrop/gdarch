@@ -90,6 +90,13 @@ pub(crate) struct ResourcePath {
     pub(crate) span: Span,
 }
 
+/// `bytes` without a leading UTF-8 byte order mark, which Godot skips
+/// (`core/string/ustring.cpp`, 4.7-stable, lines 1756-1765), so it takes no
+/// column.
+pub(crate) fn without_bom(bytes: &[u8]) -> &[u8] {
+    bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes)
+}
+
 /// Whether `text` is a whole `res://` or `uid://` path.
 pub(crate) fn is_resource_path(text: &str) -> bool {
     text.starts_with("res://") || text.starts_with("uid://")

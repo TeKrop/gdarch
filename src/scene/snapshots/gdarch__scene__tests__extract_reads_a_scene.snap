@@ -1,6 +1,5 @@
 ---
 source: src/scene/mod.rs
-assertion_line: 361
 expression: "fixture(\"level.tscn\")"
 ---
 {
