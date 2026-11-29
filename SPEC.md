@@ -298,7 +298,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
   - from a file in one layer to a layer listed before it;
   - from one layer item of an independent layer to another item of the same layer.
 - A file in no layer is unrestricted. Paths through unlayered files aren't followed. The config is in [7.6](#76-layers).
-- **Message** for an independent layer: `app/ui/hud.gd depends on app/gameplay/score.gd, but the items of layer "features" must not depend on each other`.
+- **Message** for an independent layer: `` depends on `app/gameplay/score.gd`, but the items of layer "features" must not depend on each other ``.
 - **Sources:** import-linter layers and independence contracts (verified): "Layers contracts enforce a 'layered architecture', where higher layers may depend on lower layers, but not the other way around." and "Independence contracts check that a set of modules do not depend on each other." An ordinary layer is import-linter's `:` siblings, and an independent layer its `|` siblings. Note: import-linter also checks indirect imports, and gdarch checks direct dependencies only. Martin, Dependency Rule (loose).
 - **Docs examples:** one per use of the settings, each a config and a diagram: a stack of three layers, `app/features/*/` in an independent layer above a shared layer, and a folder in a lower layer than its parent. The page also has a table of a layer's fields.
 - **Baseline:** key is the target file.
@@ -743,6 +743,8 @@ Accepted cost: moving or renaming a file churns its entries.
 ### 10.1 Formats
 
 `--format concise|regular|full|json|github`, default `regular`. The output goes to stdout. Parse warnings, config warnings and config errors go to stderr.
+
+A message describes the problem at its location and never restates the path the header opens with, since every format prints that path next to it. A cycle's chain is the exception, since it starts and ends at that path.
 
 - **`concise`:** one line per violation, the header line `regular` prints, with nothing below it.
 - **`regular`:** a header line per violation, `path:line:col: error[rule-id] message`, with `related` entries on indented lines below. A tangle prints one shortest cycle and a count of the rest instead (see 5.3). A threshold violation prints its first 3 related entries and a count of the rest (see 5.3). A violation with no column prints `path:line: error[rule-id] message`, and one with no line `path: error[rule-id] message`. gdarch never prints a column it doesn't know. Text formats print `error` and `warning`. After the violations, each stale entry prints `path: error[stale-baseline-entry] message`. The message names the entry's rule and key, the key left out when it is the rule ID, then `matches no violation` or what it allows and what the run found: `` `node-search` `find_child("Enemy")`: baseline allows 2, found 1 ``.

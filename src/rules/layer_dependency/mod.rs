@@ -380,17 +380,17 @@ impl LayerDependency {
 
     /// The violation message for `d`.
     fn message(&self, d: &Dependency, crossing: Crossing) -> String {
-        let (from, to) = (&d.from, &d.to);
+        let to = &d.to;
         match crossing {
             Crossing::Up {
                 from: low,
                 to: high,
             } => format!(
-                "{from} depends on {to}, but layer \"{}\" must not depend on layer \"{}\" above it",
+                "depends on `{to}`, but layer \"{}\" must not depend on layer \"{}\" above it",
                 self.layers[low].name, self.layers[high].name
             ),
             Crossing::Items { layer } => format!(
-                "{from} depends on {to}, but the items of layer \"{}\" must not depend on each other",
+                "depends on `{to}`, but the items of layer \"{}\" must not depend on each other",
                 self.layers[layer].name
             ),
         }
