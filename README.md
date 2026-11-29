@@ -50,7 +50,7 @@ The exit code is 0 when no `error` is left, 1 when one is, and 2 when the check 
 I'm a software engineer learning Godot, and gdarch is how I try to architect my own projects properly. It is opinionated, and I'm not a Godot expert.
 
 - `recommended` holds the rules that rest on a recognized source: the Godot docs, GDQuest, Alistair Cockburn and similar. Each rule page quotes its source, and [Sources](https://tekrop.github.io/gdarch/sources/) lists them all.
-- `strict` is my personal setup. It adds the rules I use to keep dependencies tight, at `warn`.
+- `strict` is my personal setup. It adds the rules I use to keep dependencies tight, at `warn`. Some have a solid source but misfire too often on real projects to be an `error`.
 
 If a rule is wrong, a source is misread, or Godot has a better idiom, please [open an issue](https://github.com/TeKrop/gdarch/issues). Feedback from people who know Godot better than I do is what will shape the rules.
 

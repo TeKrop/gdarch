@@ -12,7 +12,7 @@ The rules with a verified source and few false positives.
 
 ## `strict`
 
-The rules of `recommended`, plus the rules with loose sources or thresholds nobody published, at `warn`.
+The rules of `recommended`, plus the rules with loose sources, thresholds nobody published, or too many false positives on real projects for an `error`, at `warn`.
 
 ## Rules by preset
 

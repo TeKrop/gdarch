@@ -109,7 +109,7 @@ fn family_table(builtins: &[Registered], family: Family, to_rules: &str) -> Stri
 /// table of every rule a preset holds, with its level in each preset.
 fn presets_page(builtins: &[Registered]) -> String {
     let mut page = page_title("package", "Presets");
-    page.push_str("\n`preset` in `gdarch.toml` picks one, and gdarch runs `recommended` when it's unset. A rule no preset holds is off until `[rules]` turns it on.\n\n## `recommended`\n\nThe rules with a verified source and few false positives.\n\n## `strict`\n\nThe rules of `recommended`, plus the rules with loose sources or thresholds nobody published, at `warn`.\n\n## Rules by preset\n\n| Rule | What it flags |");
+    page.push_str("\n`preset` in `gdarch.toml` picks one, and gdarch runs `recommended` when it's unset. A rule no preset holds is off until `[rules]` turns it on.\n\n## `recommended`\n\nThe rules with a verified source and few false positives.\n\n## `strict`\n\nThe rules of `recommended`, plus the rules with loose sources, thresholds nobody published, or too many false positives on real projects for an `error`, at `warn`.\n\n## Rules by preset\n\n| Rule | What it flags |");
     for preset in Preset::ALL {
         let _ = write!(page, " `{}` |", preset.name());
     }
