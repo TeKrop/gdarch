@@ -138,7 +138,7 @@ fn parse_ids(
     };
     let warning = |offset: usize, message: String| Warning {
         path: PathBuf::from(path),
-        project_path: true,
+        is_project_path: true,
         position: Some(Position {
             line,
             column: column(offset),
@@ -346,7 +346,7 @@ fn unused_suppressions(
     ids.filter(|&(_, at, named)| by_id.contains_key(named.id.as_str()) && !used.contains(&at))
         .map(|(suppression, _, named)| Warning {
             path: PathBuf::from(&suppression.path),
-            project_path: true,
+            is_project_path: true,
             position: Some(Position {
                 line: suppression.line,
                 column: named.column,

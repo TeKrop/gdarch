@@ -328,7 +328,7 @@ fn parse_warning((path, error): (&str, Option<&model::ParseError>)) -> Option<Wa
     let error = error?;
     Some(Warning {
         path: PathBuf::from(path),
-        project_path: true,
+        is_project_path: true,
         position: Some(Position {
             line: error.line,
             column: error.column,
@@ -350,7 +350,7 @@ fn not_project_files(
         .filter(|(_, focus_path)| !holds_a_file(project, focus_path))
         .map(|(path, _)| Warning {
             path: path.clone(),
-            project_path: false,
+            is_project_path: false,
             position: None,
             message: "is not a project file".to_string(),
         })
@@ -362,7 +362,7 @@ fn not_project_files(
 fn no_files(project: &model::Project, root: &Path) -> Option<Warning> {
     project.files.is_empty().then(|| Warning {
         path: discover::shown(root),
-        project_path: false,
+        is_project_path: false,
         position: None,
         message: "holds no .gd, .tscn or .tres file".to_string(),
     })

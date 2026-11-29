@@ -50,7 +50,7 @@ pub struct Warning {
     /// Whether `path` is a project path, such as a script's, rather than a
     /// path as given or found. Only a project path needs the root from the
     /// cwd before it to open the file.
-    pub project_path: bool,
+    pub is_project_path: bool,
     /// Where in the file. `None` for a focus path.
     pub position: Option<Position>,
     /// What is wrong, naming the key or value.
@@ -74,11 +74,11 @@ impl Warning {
     pub fn display_from(&self, root_from_cwd: &str) -> String {
         let Self {
             path,
-            project_path,
+            is_project_path,
             position,
             message,
         } = self;
-        let prefix = if *project_path { root_from_cwd } else { "" };
+        let prefix = if *is_project_path { root_from_cwd } else { "" };
         let path = format!("{prefix}{}", path.display());
         match position {
             Some(Position { line, column }) => format!("{path}:{line}:{column}: {message}"),
