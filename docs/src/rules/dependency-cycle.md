@@ -106,7 +106,14 @@ func _on_player_coin_collected() -> void:
 
 ## Why
 
-Godot doesn't stop most script cycles. GDScript 2.0 loads two scripts that type each other through `class_name`, two that `preload` each other, and a script that extends one that refers back to it. It rejects only an `extends` chain that loops back, and its editor refuses to instance a scene inside itself. Type hints are the common case: to resolve one, the analyzer raises the other script only to `INHERITANCE_SOLVED`, its name and base class, and reports "Cyclic reference" only when a member or function is needed while it is still resolving (`modules/gdscript/gdscript_analyzer.cpp`, 4.7-stable, lines 706, 797, 359, 664, 985 and 1737; stages in `gdscript_cache.h`, lines 47-53). A cycle couples its files, so you can't read, test, reuse or move one of them without the others. The Martin and import-linter sources state the rule for packages in other languages. gdarch applies it per file, since a Godot project has no package boundary.
+Godot supports most script cycles, so a `class-ref` cycle is no defect. It is still coupling. GDScript 2.0 loads two scripts that type each other through `class_name`, two that `preload` each other, and a script that extends one that refers back to it. The cases, in source order (all in `modules/gdscript/`, tag 4.7-stable):
+
+- `gdscript_analyzer.cpp` 706 and 797: to resolve a type hint, the analyzer raises the other script only to `INHERITANCE_SOLVED`, its name and base class. The stages are in `gdscript_cache.h` 47-53.
+- `gdscript_analyzer.cpp` 359, 664, 985 and 1737: "Cyclic reference" is an error only when a class, type, member or function is still resolving when something needs it.
+- `gdscript_analyzer.cpp` 609-615: an `extends` chain that loops back fails with "Cyclic inheritance."
+- `gdscript_analyzer.cpp` 4755-4756: `preload` uses its own loader to permit cycles, since `ResourceLoader::load()` rejects them.
+
+The editor also refuses to instance a scene inside itself. A cycle couples its files, so you can't read, test, reuse or move one of them without the others. The Martin and import-linter sources state the rule for packages in other languages. gdarch applies it per file, since a Godot project has no package boundary.
 
 ## Settings
 

@@ -51,7 +51,17 @@ fn an_off_rule_reports_nothing() {
 #[test]
 fn strict_reports_dependency_cycle_at_warn() {
     let summary = check_with("strict").unwrap().summary;
-    assert_eq!((summary.errors, summary.warnings), (0, 6));
+    assert_eq!(summary.errors, 0, "strict reports no error");
+    assert_eq!(summary.warnings, 6, "strict reports the cycles as warnings");
+}
+
+#[test]
+fn recommended_does_not_report_dependency_cycle() {
+    let outcome = check_with("recommended").unwrap();
+    assert!(
+        !outcome.to_string().contains("dependency-cycle"),
+        "{outcome}"
+    );
 }
 
 #[test]

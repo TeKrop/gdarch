@@ -202,7 +202,7 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 - Every rule has a stable kebab-case ID and a level: `off`, `warn` or `error`. Only `error` fails a check.
 - IDs are flat. Each rule's family (coupling, boundaries, node access, signals) is metadata.
 - Every built-in cites at least one **source**: a published reference with a title, a URL (Godot docs pinned to `/en/4.7/`), a quoted sentence, a **strength** (`verified` or `loose`) and an optional note such as "no number". teklondike, broquel, agent skills and blog posts like dredyson.com are not sources.
-- `recommended` holds rules with a verified source and few false positives, all at `error`. `strict` is `recommended` plus the rules with loose sources or thresholds nobody published, which it adds at `warn`. There is no "all" preset.
+- `recommended` holds rules with a verified source and few false positives, all at `error`. `strict` is `recommended` plus the rules with loose sources or thresholds nobody published, which it adds at `warn`, plus `dependency-cycle`, whose sources are verified (see the exceptions below). There is no "all" preset.
 - One exception: `root-node-access` sits in `recommended` with loose sources only. A lookup from the root names nodes of every scene above it, and it rarely misfires, but no published source found so far says so outright. Godot's best practices pages (checked 2026-11-29) cover `/root` only for autoloads.
 - Another exception: `dependency-cycle` sits in `strict` at `warn` with verified sources. Godot 4.7 compiles `class-ref` cycles (see the rule's page), so a cycle is coupling, not a defect.
 - Rules that do nothing without user data (`layer-dependency`, `port-only-use`, `protected-use`) sit in `recommended` and pass when nothing is declared.
@@ -659,12 +659,12 @@ var p := get_parent()  # gdarch:allow upward-node-access -- tool script, runs in
 [rules]
 fan-in = { exclude = ["app/log"] }
 folder-cycle = { exclude = ["app/magik"] }
-dependency-cycle = { exclude = ["app/magik"] }
+dependency-cycle = { level = "error", exclude = ["app/magik"] }
 ```
 
 - Every rule, built-in or project, has an `exclude` list of project-relative globs, where a directory stands for every file below it. It follows the merge order, and lists replace.
 - The rule still sees excluded files, so their dependencies still count for other files. It just reports no violation on them.
-- A violation is excluded only when every path it names matches. Related locations aren't named paths. A `dependency-cycle` violation names all member files, and a `folder-cycle` violation names all member folder groups, where a group matches when every project file in it matches. So `exclude` accepts a whole tangle or nothing, and `dependency-cycle = { exclude = ["app/magik"] }` accepts cycles that stay inside `magik` while one reaching outside still fails.
+- A violation is excluded only when every path it names matches. Related locations aren't named paths. A `dependency-cycle` violation names all member files, and a `folder-cycle` violation names all member folder groups, where a group matches when every project file in it matches. So `exclude` accepts a whole tangle or nothing, and `dependency-cycle = { level = "error", exclude = ["app/magik"] }` accepts cycles that stay inside `magik` while one reaching outside still fails.
 - There is no reason field. A TOML comment does that job.
 - `exclude` is permanent acceptance. The baseline is for existing debt that should shrink.
 - `fan-out`'s `exempt` is different: it means matching targets aren't counted.
@@ -1324,7 +1324,7 @@ The day v0.1 ships:
 
 Places where the tickets left a gap or disagreed, and the reading this spec takes.
 
-- **24 rules, not 22.** [Rules for the gaps in the teklondike audit](https://github.com/TeKrop/gdarch/issues/17) counted "18 to 22, strict adds 12" without `folder-cycle`, which [Folder-level dependency cycles](https://github.com/TeKrop/gdarch/issues/16) had added. [Which import-linter contracts gdarch offers](https://github.com/TeKrop/gdarch/issues/109) added `protected-use`. Every amendment together gives 11 in `recommended`, 12 more in `strict`, and `allowed-autoloads`. `folder-cycle` moved from `strict` to `recommended` because its sources are verified, as `dependency-cycle`'s are.
+- **24 rules, not 22.** [Rules for the gaps in the teklondike audit](https://github.com/TeKrop/gdarch/issues/17) counted "18 to 22, strict adds 12" without `folder-cycle`, which [Folder-level dependency cycles](https://github.com/TeKrop/gdarch/issues/16) had added. [Which import-linter contracts gdarch offers](https://github.com/TeKrop/gdarch/issues/109) added `protected-use`. Every amendment together gives 10 in `recommended`, 13 more in `strict`, and `allowed-autoloads`. `folder-cycle` moved from `strict` to `recommended` because its sources are verified, as `dependency-cycle`'s are.
 - **The `std::fs` ban** was handed to [Speed targets and a cache-ready pipeline](https://github.com/TeKrop/gdarch/issues/27) after it closed, and nobody decided it. The user decided it while this spec was written: ban, with `discover`, `config` and `baseline` exempt (12.7, 13.4).
 - **Threshold key names.** Config uses `max` for every single-threshold rule, following the `fan-out = { max = 12 }` example and the "named after the threshold" rule in [Config format and preset selection](https://github.com/TeKrop/gdarch/issues/7).
 - **Cycle baseline entries.** "Keyed by rule ID, from-file and to-file" maps to the entry shape as `path` = from-file and `key` = to-file.

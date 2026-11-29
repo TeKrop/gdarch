@@ -66,12 +66,12 @@ Every rule, built-in or project, takes an `exclude` list in `gdarch.toml`. Each 
 fan-in = { exclude = ["app/log"] }
 # magik is a third-party folder we don't refactor.
 folder-cycle = { exclude = ["app/magik"] }
-dependency-cycle = { exclude = ["app/magik"] }
+dependency-cycle = { level = "error", exclude = ["app/magik"] }
 ```
 
 The rule still reads excluded files, so their dependencies still count for other files. It reports no violation on them.
 
-`exclude` drops a violation only when every path it names matches. A `dependency-cycle` violation names each file in the cycle, so `dependency-cycle = { exclude = ["app/magik"] }` accepts a cycle that stays inside `magik`, and a cycle that reaches outside it still fails.
+`exclude` drops a violation only when every path it names matches. A `dependency-cycle` violation names each file in the cycle, so `dependency-cycle = { level = "error", exclude = ["app/magik"] }` accepts a cycle that stays inside `magik`, and a cycle that reaches outside it still fails.
 
 `exclude` has no reason field. Write the reason in a TOML comment above the entry.
 

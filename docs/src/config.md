@@ -77,7 +77,7 @@ preset = "mine"
 
 [presets.mine]
 extends = "strict"
-dependency-cycle = "warn"
+dependency-cycle = "error"
 ```
 
 ## `rules`
@@ -88,12 +88,12 @@ Default: `{}`.
 
 ```toml
 [rules]
-dependency-cycle = "warn"
+dependency-cycle = "error"
 ```
 
 ```toml
 [rules.dependency-cycle]
-level = "warn"
+level = "error"
 ```
 
 ```toml
