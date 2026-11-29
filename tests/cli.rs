@@ -1,7 +1,13 @@
 //! Runs the `gdarch` binary on fixture projects and snapshots its output and
 //! exit code.
+#![expect(
+    clippy::disallowed_methods,
+    reason = "the tests read the files check -o writes"
+)]
 mod common;
 
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use insta_cmd::{assert_cmd_snapshot, get_cargo_bin};
@@ -31,6 +37,25 @@ macro_rules! assert_check_snapshot {
             assert_cmd_snapshot!($cmd);
         })
     };
+}
+
+/// A path for `name` in the integration tests' scratch folder, relative to
+/// the repository when it lies inside, so snapshots hold no machine path.
+/// Removes the file a previous run left there, so a test that reads it back
+/// fails if `check -o` stops writing it.
+fn scratch(name: &str) -> PathBuf {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"));
+    let dir = dir.strip_prefix(env!("CARGO_MANIFEST_DIR")).unwrap_or(dir);
+    let path = dir.join(name);
+    // The file is often absent, so a failed removal is fine.
+    let _ = fs::remove_file(Path::new(env!("CARGO_MANIFEST_DIR")).join(&path));
+    path
+}
+
+/// Reads the file `check -o` wrote at `path`, a path from [`scratch`].
+fn read_scratch(path: &Path) -> String {
+    fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(path))
+        .expect("check writes the output file")
 }
 
 fn gdarch() -> Command {
@@ -490,4 +515,54 @@ fn check_reports_only_the_stale_entries_inside_the_focus() {
 #[test]
 fn check_format_full_lists_stale_entries_after_the_snippets() {
     assert_check_snapshot!(gdarch().args(["check", "tests/fixtures/baseline", "--format", "full"]));
+}
+
+#[test]
+fn check_output_file_writes_the_violations_and_prints_the_summary() {
+    let output = scratch("report.json");
+    assert_check_snapshot!(
+        gdarch()
+            .args([
+                "check",
+                "tests/fixtures/dependency-cycle",
+                "--format",
+                "json",
+                "-o"
+            ])
+            .arg(&output)
+    );
+    let written = read_scratch(&output);
+    insta::with_settings!({ filters => vec![VERSION] }, {
+        insta::assert_snapshot!(written);
+    });
+}
+
+#[test]
+fn check_output_file_holds_no_color_when_forced() {
+    let output = scratch("report.txt");
+    let status = gdarch()
+        .args(["check", "tests/fixtures/dependency-cycle", "--output-file"])
+        .arg(&output)
+        .env("CLICOLOR_FORCE", "1")
+        .status()
+        .expect("gdarch runs");
+    assert_eq!(status.code(), Some(1), "the fixture has a cycle");
+    let written = read_scratch(&output);
+    assert!(written.contains("error[dependency-cycle]"), "{written}");
+    assert!(!written.contains('\x1b'), "{written:?}");
+}
+
+#[test]
+fn check_exits_2_when_the_output_file_cant_be_written() {
+    // The OS words the cause its own way.
+    let os_error = (r"report\.json: .+", "report.json: [OS ERROR]");
+    let filters = vec![common::TIME, ABSOLUTE[1], os_error];
+    insta::with_settings!({ filters => filters }, {
+        assert_cmd_snapshot!(gdarch().args([
+            "check",
+            "tests/fixtures/minimal",
+            "-o",
+            "tests/fixtures/missing/report.json"
+        ]));
+    });
 }

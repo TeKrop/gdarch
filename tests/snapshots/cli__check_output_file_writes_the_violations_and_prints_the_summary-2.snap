@@ -1,0 +1,311 @@
+---
+source: tests/cli.rs
+expression: written
+---
+{
+  "tool": "gdarch",
+  "version": "[VERSION]",
+  "schema_version": 1,
+  "summary": {
+    "errors": 6,
+    "warnings": 0,
+    "baselined": 0,
+    "files": 21,
+    "gd": 18,
+    "tscn": 3,
+    "tres": 0,
+    "unparsed": 0,
+    "unresolved": 0
+  },
+  "violations": [
+    {
+      "rule": "dependency-cycle",
+      "level": "error",
+      "path": "a.gd",
+      "message": "2 files depend on each other through 2 dependencies: a.gd -> b.gd -> a.gd",
+      "docs_url": "https://tekrop.github.io/gdarch/rules/dependency-cycle.html",
+      "help": "Cut a dependency on the cycle with a signal or a shared third script",
+      "keys": [
+        {
+          "path": "a.gd",
+          "key": "b.gd"
+        },
+        {
+          "path": "b.gd",
+          "key": "a.gd"
+        }
+      ],
+      "baselined": false,
+      "members": [
+        "a.gd",
+        "b.gd"
+      ],
+      "related": [
+        {
+          "path": "a.gd",
+          "line": 2,
+          "target": "b.gd",
+          "mechanism": "class-ref"
+        },
+        {
+          "path": "b.gd",
+          "line": 2,
+          "target": "a.gd",
+          "mechanism": "extends"
+        }
+      ]
+    },
+    {
+      "rule": "dependency-cycle",
+      "level": "error",
+      "path": "events.gd",
+      "message": "2 files depend on each other through 2 dependencies: events.gd -> hud.gd -> events.gd",
+      "docs_url": "https://tekrop.github.io/gdarch/rules/dependency-cycle.html",
+      "help": "Cut a dependency on the cycle with a signal or a shared third script",
+      "keys": [
+        {
+          "path": "events.gd",
+          "key": "hud.gd"
+        },
+        {
+          "path": "hud.gd",
+          "key": "events.gd"
+        }
+      ],
+      "baselined": false,
+      "members": [
+        "events.gd",
+        "hud.gd"
+      ],
+      "related": [
+        {
+          "path": "events.gd",
+          "line": 2,
+          "target": "hud.gd",
+          "mechanism": "preload"
+        },
+        {
+          "path": "hud.gd",
+          "line": 4,
+          "target": "events.gd",
+          "mechanism": "autoload"
+        }
+      ]
+    },
+    {
+      "rule": "dependency-cycle",
+      "level": "error",
+      "path": "game/board.gd",
+      "message": "3 files depend on each other through 5 dependencies: game/board.gd -> game/card.gd -> game/board.gd",
+      "docs_url": "https://tekrop.github.io/gdarch/rules/dependency-cycle.html",
+      "help": "Cut a dependency on the cycle with a signal or a shared third script",
+      "keys": [
+        {
+          "path": "game/board.gd",
+          "key": "game/card.gd"
+        },
+        {
+          "path": "game/board.gd",
+          "key": "game/pile.gd"
+        },
+        {
+          "path": "game/card.gd",
+          "key": "game/board.gd"
+        },
+        {
+          "path": "game/card.gd",
+          "key": "game/pile.gd"
+        },
+        {
+          "path": "game/pile.gd",
+          "key": "game/board.gd"
+        }
+      ],
+      "baselined": false,
+      "members": [
+        "game/board.gd",
+        "game/card.gd",
+        "game/pile.gd"
+      ],
+      "related": [
+        {
+          "path": "game/board.gd",
+          "line": 3,
+          "target": "game/card.gd",
+          "mechanism": "preload"
+        },
+        {
+          "path": "game/board.gd",
+          "line": 4,
+          "target": "game/pile.gd",
+          "mechanism": "class-ref"
+        },
+        {
+          "path": "game/card.gd",
+          "line": 2,
+          "target": "game/pile.gd",
+          "mechanism": "preload"
+        },
+        {
+          "path": "game/card.gd",
+          "line": 3,
+          "target": "game/board.gd",
+          "mechanism": "load"
+        },
+        {
+          "path": "game/pile.gd",
+          "line": 2,
+          "target": "game/board.gd",
+          "mechanism": "extends"
+        }
+      ]
+    },
+    {
+      "rule": "dependency-cycle",
+      "level": "error",
+      "path": "quest.gd",
+      "message": "2 files depend on each other through 2 dependencies: quest.gd -> addons/dialog/dialog.gd -> quest.gd",
+      "docs_url": "https://tekrop.github.io/gdarch/rules/dependency-cycle.html",
+      "help": "Cut a dependency on the cycle with a signal or a shared third script",
+      "keys": [
+        {
+          "path": "addons/dialog/dialog.gd",
+          "key": "quest.gd"
+        },
+        {
+          "path": "quest.gd",
+          "key": "addons/dialog/dialog.gd"
+        }
+      ],
+      "baselined": false,
+      "members": [
+        "addons/dialog/dialog.gd",
+        "quest.gd"
+      ],
+      "related": [
+        {
+          "path": "addons/dialog/dialog.gd",
+          "line": 2,
+          "target": "quest.gd",
+          "mechanism": "preload"
+        },
+        {
+          "path": "quest.gd",
+          "line": 2,
+          "target": "addons/dialog/dialog.gd",
+          "mechanism": "preload"
+        }
+      ]
+    },
+    {
+      "rule": "dependency-cycle",
+      "level": "error",
+      "path": "same/a.gd",
+      "message": "3 files depend on each other through 4 dependencies: same/a.gd -> same/b.gd -> same/c.gd -> same/a.gd",
+      "docs_url": "https://tekrop.github.io/gdarch/rules/dependency-cycle.html",
+      "help": "Cut a dependency on the cycle with a signal or a shared third script",
+      "keys": [
+        {
+          "path": "same/a.gd",
+          "key": "same/b.gd"
+        },
+        {
+          "path": "same/b.gd",
+          "key": "same/c.gd"
+        },
+        {
+          "path": "same/c.gd",
+          "key": "same/a.gd"
+        },
+        {
+          "path": "same/c.gd",
+          "key": "same/b.gd"
+        }
+      ],
+      "baselined": false,
+      "members": [
+        "same/a.gd",
+        "same/b.gd",
+        "same/c.gd"
+      ],
+      "related": [
+        {
+          "path": "same/a.gd",
+          "line": 3,
+          "target": "same/b.gd",
+          "mechanism": "preload"
+        },
+        {
+          "path": "same/b.gd",
+          "line": 2,
+          "target": "same/c.gd",
+          "mechanism": "preload"
+        },
+        {
+          "path": "same/c.gd",
+          "line": 2,
+          "target": "same/a.gd",
+          "mechanism": "preload"
+        },
+        {
+          "path": "same/c.gd",
+          "line": 3,
+          "target": "same/b.gd",
+          "mechanism": "preload"
+        }
+      ]
+    },
+    {
+      "rule": "dependency-cycle",
+      "level": "error",
+      "path": "scenes/enemy.gd",
+      "message": "3 files depend on each other through 3 dependencies: scenes/enemy.gd -> scenes/level.tscn -> scenes/enemy.tscn -> scenes/enemy.gd",
+      "docs_url": "https://tekrop.github.io/gdarch/rules/dependency-cycle.html",
+      "help": "Cut a dependency on the cycle with a signal or a shared third script",
+      "keys": [
+        {
+          "path": "scenes/enemy.gd",
+          "key": "scenes/level.tscn"
+        },
+        {
+          "path": "scenes/enemy.tscn",
+          "key": "scenes/enemy.gd"
+        },
+        {
+          "path": "scenes/level.tscn",
+          "key": "scenes/enemy.tscn"
+        }
+      ],
+      "baselined": false,
+      "members": [
+        "scenes/enemy.gd",
+        "scenes/enemy.tscn",
+        "scenes/level.tscn"
+      ],
+      "related": [
+        {
+          "path": "scenes/enemy.gd",
+          "line": 2,
+          "target": "scenes/level.tscn",
+          "mechanism": "preload"
+        },
+        {
+          "path": "scenes/enemy.tscn",
+          "line": 7,
+          "target": "scenes/enemy.gd",
+          "mechanism": "attaches"
+        },
+        {
+          "path": "scenes/level.tscn",
+          "line": 8,
+          "target": "scenes/enemy.tscn",
+          "mechanism": "instances"
+        }
+      ]
+    }
+  ],
+  "stale": [],
+  "warnings": [],
+  "parse_warnings": [],
+  "unresolved": []
+}

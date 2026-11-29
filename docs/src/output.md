@@ -6,6 +6,8 @@ icon: lucide/file-output
 
 `gdarch check --format <format>` picks how violations print. The default is `regular`. The report goes to stdout. Parse warnings, config warnings and config errors go to stderr, so a pipe or a redirect gets only the report.
 
+`-o <file>` writes the output to a file instead, without color. The terminal then gets only the summary lines and, when they apply, the line naming the rules to read and the line on stale entries. In CI, `gdarch check --format json -o report.json` keeps the document for a later step and a readable summary in the log.
+
 | Format | Use it for |
 |---|---|
 | [`concise`](#concise) | One line per violation, for `grep` and `wc -l` |
@@ -160,7 +162,7 @@ The summary lines follow, without color.
 |---|---|
 | 0 | No `error` violation outside the baseline, and no stale baseline entry. Warnings don't fail the run. |
 | 1 | At least one `error` violation outside the baseline, or a stale baseline entry. |
-| 2 | The check couldn't run, for example because of no `project.godot` above the path, an unknown key in `gdarch.toml`, a failing project-rule example, or a malformed baseline. |
+| 2 | The check couldn't run, for example because of no `project.godot` above the path, an unknown key in `gdarch.toml`, a failing project-rule example, or a malformed baseline. It also exits 2 when it can't write the `-o` file, after the rules ran. |
 | 101 | gdarch crashed. [Open an issue](https://github.com/TeKrop/gdarch/issues/new) with the output. |
 
 - A file that fails to parse prints a warning and counts as `unparsed`. It never changes the exit code, so a check can pass while gdarch skipped part of a file.

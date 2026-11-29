@@ -34,6 +34,9 @@ Options:
 
           [default: regular]
 
+  -o, --output-file <FILE>
+          Write the violations to this file, and only the summary to stdout
+
   -h, --help
           Print help (see a summary with '-h')
 
@@ -45,6 +48,7 @@ Examples:
   gdarch check                   Check the project in the current folder
   gdarch check scenes/player.gd  Report only what touches one file
   gdarch check --format github   Write GitHub Actions annotations
+  gdarch check -o report.txt     Write the violations to a file
 ```
 
 </div>
@@ -65,6 +69,10 @@ Reads this config file instead of `gdarch.toml`. See [Configuration](../config.m
 
 How to write the violations. The default is `regular`. [Output formats and exit codes](../output.md) shows each format and the JSON schema.
 
+### `-o`, `--output-file <FILE>`
+
+Writes the violations to this file in the `--format` format, without color, and replaces a file already there. The terminal then shows only the summary lines and, when they apply, the line naming the rules to read and the line on stale entries. In CI, `--format json -o report.json` keeps the document for a later step and a readable summary in the log. gdarch exits 2 if it can't write the file.
+
 ## Examples
 
 Check the project in the current folder:
@@ -83,6 +91,12 @@ Write GitHub Actions annotations:
 
 ```console
 $ gdarch check --format github
+```
+
+Write the violations to a file, and only the summary to the terminal:
+
+```console
+$ gdarch check -o report.txt
 ```
 
 ## Exit codes

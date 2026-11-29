@@ -745,6 +745,8 @@ Accepted cost: moving or renaming a file churns its entries.
 
 `--format concise|regular|full|json|github`, default `regular`. The output goes to stdout. Parse warnings, config warnings and config errors go to stderr.
 
+`-o <file>` (`--output-file`) writes the output to the file in the `--format` format, without color, and replaces a file already there. In the text formats the file holds the same text stdout would get, so it also ends with the summary lines. stdout then gets only the summary lines below, with the rule line and the stale entry line when they apply, so a CI step can keep `json` on disk and a readable summary in its log. `-o` takes no second format for stdout, as in ruff and eslint. A file that can't be written exits 2 after the warnings, with nothing on stdout.
+
 A message describes the problem at its location and never restates the path the header opens with, since every format prints that path next to it. A cycle's chain is the exception, since it starts and ends at that path.
 
 - **`concise`:** one line per violation, the header line `regular` prints, with nothing below it.
@@ -845,7 +847,7 @@ Every format prints paths with `/` and no `res://`. `concise`, `regular`, `full`
 |---|---|
 | 0 | no `error`-level violation that isn't baselined, and no stale entry. Warnings are allowed. |
 | 1 | at least one `error`-level violation that isn't baselined, or a stale baseline entry |
-| 2 | a usage or config error found before any rule runs: unknown config keys, a failing project-rule example, no `project.godot`, a malformed baseline |
+| 2 | a usage or config error found before any rule runs: unknown config keys, a failing project-rule example, no `project.godot`, a malformed baseline. Also a `check -o` file that can't be written, found after the rules ran. |
 | 101 | a panic (Rust's default) |
 
 - A file that fails to parse prints a warning on stderr and is counted as `unparsed`. It never changes the exit code.
@@ -859,7 +861,7 @@ Built with clap. A bare `gdarch` prints help and exits 2. `--version` and `--sch
 
 | Command | Arguments | Flags | Library function |
 |---|---|---|---|
-| `check` | `[PATH]...`, the focus | `--config`, `--format` | `check(root, config, focus)` |
+| `check` | `[PATH]...`, the focus | `--config`, `--format`, `-o`/`--output-file` | `check(root, config, focus)` |
 | `baseline` | `[PATH]`, only locates the project. More than one exits 2. | `--config`, `--add` | `update_baseline(root, config, update)`, where `--add` gives `BaselineUpdate::Add` |
 | `init` | `[PATH]`, only locates the project | none | `init_config` |
 | `rule` | `[ID]` | none | `rule_docs` |
@@ -897,7 +899,7 @@ One Cargo package with two crates: a library (`src/lib.rs`) that does all the wo
 | `output` | the `Format` enum, one module per format, the report palette, and the renderer that turns a rule's Markdown page into terminal text |
 
 - Every module imports only `model`, except `rules`, which also imports `config` for rule settings, `docs`, which also imports `config` and `rules` to render their metadata, `graph` and `rules`, which also import `engine`, and `scene` and `project`, which also import `text`, the parser for the text format that `.tscn`, `.tres` and `project.godot` share. Stages never import each other. `lib.rs` passes each stage's output to the next.
-- The library's `pub` interface is four functions: `check`, `update_baseline`, `init_config` and `rule_docs`, plus the types they take and return. `main.rs` and the integration tests in `tests/` call the same four. Besides them, `main.rs` styles its own lines and help screens with `error_line`, `warning_line`, `status_line`, `paint` and the palette constants `HEADING`, `LITERAL` and `PLACEHOLDER`.
+- The library's `pub` interface is four functions: `check`, `update_baseline`, `init_config` and `rule_docs`, plus the types they take and return. `main.rs` and the integration tests in `tests/` call the same four. `main.rs` prints a check's outcome with `Outcome::display`, or with `-o` writes it with `Outcome::write_to` and prints `Outcome::display_summary`. Besides them, `main.rs` styles its own lines and help screens with `error_line`, `warning_line`, `status_line`, `paint` and the palette constants `HEADING`, `LITERAL` and `PLACEHOLDER`.
 - `update_baseline(root, config, update: BaselineUpdate) -> Result<BaselineChange, Error>`. `BaselineUpdate` is `Rewrite` or `Add`, and is `#[non_exhaustive]`, because `max-fn-params-bools = 0` bans `bool` parameters.
 - The library returns one hand-written `Error` enum: a config error with file and position, an I/O error, and a path error for a command-line path that locates no single project (missing, outside any project, or in a second project). It lives in `model`, so a stage that fails imports only `model`. `main.rs` maps it to exit 2, and an outcome with an `error`-level violation or a stale entry to exit 1. No `anyhow`, no `thiserror`.
 - No repositories, per-layer DTOs, interactors or DI container.
@@ -942,7 +944,7 @@ A closed `Format` enum (`Concise`, `Regular`, `Full`, `Json`, `Github`), one `ma
 
 ### 12.7 File I/O
 
-Only three modules touch the filesystem: `discover` (the walk and reading each file once), `config` (reading `gdarch.toml`, writing `init`'s file) and `baseline` (reading and writing the baseline). `clippy.toml` bans `std::fs` through `disallowed-methods`, and each of those three modules opens with a module-level `#![expect(clippy::disallowed_methods, reason = "...")]`. `main.rs` touches no files. Test files that read fixtures or committed docs carry the same `#![expect]` with a reason.
+Three modules touch the filesystem: `discover` (the walk and reading each file once), `config` (reading `gdarch.toml`, writing `init`'s file) and `baseline` (reading and writing the baseline). `clippy.toml` bans `std::fs` through `disallowed-methods`, and each of those three modules opens with a module-level `#![expect(clippy::disallowed_methods, reason = "...")]`. One function outside them also writes a file: `Outcome::write_to` in `lib.rs`, which writes `check -o`'s output, with its own `#[expect]`. `main.rs` touches no files. Test files that read fixtures or committed docs carry the same `#![expect]` with a reason.
 
 ## 13. Toolchain, lints and dev tools
 
@@ -1052,10 +1054,10 @@ disallowed-methods = [
   { path = "std::fs::read", reason = "only discover, config and baseline do I/O" },
   { path = "std::fs::read_to_string", reason = "only discover, config and baseline do I/O" },
   { path = "std::fs::read_dir", reason = "only discover, config and baseline do I/O" },
-  { path = "std::fs::write", reason = "only discover, config and baseline do I/O" },
+  { path = "std::fs::write", reason = "only discover, config, baseline and Outcome::write_to do I/O" },
   { path = "std::fs::metadata", reason = "only discover, config and baseline do I/O" },
   { path = "std::fs::File::open", reason = "only discover, config and baseline do I/O" },
-  { path = "std::fs::File::create", reason = "only discover, config and baseline do I/O" },
+  { path = "std::fs::File::create", reason = "only discover, config, baseline and Outcome::write_to do I/O" },
 ]
 ```
 
