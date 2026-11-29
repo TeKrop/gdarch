@@ -104,7 +104,8 @@ pub(crate) struct Project {
     /// The script of each singleton autoload that declares only signals, an
     /// event bus, by autoload name.
     pub(crate) event_buses: BTreeMap<String, String>,
-    /// The scripts that the config's `wiring-scripts` lists.
+    /// The scripts that the config's `wiring-scripts` lists. Empty until
+    /// `analyze` fills it from the config, after the graph is built.
     pub(crate) wiring_scripts: BTreeSet<String>,
     /// Every resource path that names nothing on disk, sorted.
     pub(crate) missing_paths: Vec<MissingPath>,
