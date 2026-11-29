@@ -429,7 +429,7 @@ fn rule_with_an_id_keeps_its_layout_without_color() {
 }
 
 #[test]
-fn rule_help_lists_the_built_in_rules_in_color_when_forced() {
+fn rule_help_uses_color_when_forced() {
     assert_cmd_snapshot!(gdarch().args(["rule", "--help"]).env("CLICOLOR_FORCE", "1"));
 }
 

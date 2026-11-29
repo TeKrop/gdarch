@@ -8,30 +8,30 @@ info:
 success: true
 exit_code: 0
 ----- stdout -----
-rule                      family       presets              default
-allowed-autoloads         coupling     none                 off
-dependency-cycle          coupling     recommended, strict  error
-editable-children         node access  strict               off
-fan-in                    coupling     strict               off
-fan-out                   coupling     strict               off
-folder-cycle              coupling     recommended, strict  error
-foreign-node-access       node access  strict               off
-layer-dependency          boundaries   recommended, strict  error
-local-bus-signal          signals      strict               off
-long-node-path            node access  strict               off
-missing-resource-path     boundaries   recommended, strict  error
-node-path-leaves-scene    node access  recommended, strict  error
-node-search               node access  strict               off
-port-only-use             boundaries   recommended, strict  error
-private-member-access     boundaries   strict               off
-protected-use             boundaries   recommended, strict  error
-public-interface          coupling     strict               off
-root-node-access          node access  recommended, strict  error
-scene-inheritance-depth   coupling     strict               off
-script-inheritance-depth  coupling     strict               off
-signal-bubbling           signals      recommended, strict  error
-signal-by-name            signals      recommended, strict  error
-static-var                coupling     strict               off
-upward-node-access        node access  recommended, strict  error
+rule                      family       presets              default  flags
+allowed-autoloads         coupling     none                 off      An autoload that isn't in allow
+dependency-cycle          coupling     recommended, strict  error    A dependency cycle between files
+editable-children         node access  strict               off      A scene that reaches inside a subscene it instances
+fan-in                    coupling     strict               off      A file that more than max files depend on
+fan-out                   coupling     strict               off      A file that depends on more than max files
+folder-cycle              coupling     recommended, strict  error    A dependency cycle between folder groups
+foreign-node-access       node access  strict               off      get_node() or get_parent() called on another node
+layer-dependency          boundaries   recommended, strict  error    A dependency that goes against the order of layers
+local-bus-signal          signals      strict               off      An event bus signal that only one scene and its child use
+long-node-path            node access  strict               off      A node path with more than max segments
+missing-resource-path     boundaries   recommended, strict  error    A res:// or uid:// path that names nothing
+node-path-leaves-scene    node access  recommended, strict  error    An exported NodePath in a scene that points outside it
+node-search               node access  strict               off      A find_child() or find_children() call
+port-only-use             boundaries   recommended, strict  error    Code that names a port's adapter outside the wiring
+private-member-access     boundaries   strict               off      A _member used on anything but self
+protected-use             boundaries   recommended, strict  error    A use of protected files from a file outside allow
+public-interface          coupling     strict               off      A class with too many public members
+root-node-access          node access  recommended, strict  error    A node lookup from the scene tree's root
+scene-inheritance-depth   coupling     strict               off      An inherited scene more than max steps deep
+script-inheritance-depth  coupling     strict               off      A class more than max classes deep in its extends chain
+signal-bubbling           signals      recommended, strict  error    A signal re-emitted through two or more parents in a row
+signal-by-name            signals      recommended, strict  error    A signal connected or emitted by its name as a string
+static-var                coupling     strict               off      A static var, which is global state
+upward-node-access        node access  recommended, strict  error    A script that reaches up the scene tree
 
 ----- stderr -----

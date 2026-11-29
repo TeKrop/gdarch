@@ -442,8 +442,8 @@ pub fn init_config(root: &Path) -> Result<(), Error> {
     config::init(&discover::find_root(root, &[])?)
 }
 
-/// With no `id`, one line per built-in rule with its family, presets and
-/// level with no config. With an `id`, that rule's page for a terminal: the
+/// With no `id`, one aligned line per built-in rule with its family, presets,
+/// level with no config and what it flags. With an `id`, that rule's page for a terminal: the
 /// docs site's page without its diagram or Markdown syntax, styled with ANSI
 /// escapes that `anstream` drops off a terminal. Reads no project and no config.
 ///
@@ -451,7 +451,6 @@ pub fn init_config(root: &Path) -> Result<(), Error> {
 ///
 /// [`Error::UnknownRule`] when `id` names no built-in rule.
 pub fn rule_docs(id: Option<&str>) -> Result<String, Error> {
-    // The list holds no Markdown, so only a page changes.
     docs::rule_docs(id).map(|docs| output::to_terminal(&docs))
 }
 
