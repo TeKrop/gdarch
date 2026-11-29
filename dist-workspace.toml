@@ -1,0 +1,32 @@
+[workspace]
+members = ["cargo:."]
+
+# Config for 'dist', which generates .github/workflows/release.yml. See SPEC.md section 16.4.
+[dist]
+cargo-dist-version = "0.33.1"
+ci = "github"
+dispatch-releases = true
+targets = [
+  "x86_64-unknown-linux-gnu",
+  "aarch64-unknown-linux-gnu",
+  "x86_64-apple-darwin",
+  "aarch64-apple-darwin",
+  "x86_64-pc-windows-msvc",
+  "aarch64-pc-windows-msvc",
+]
+installers = ["shell", "powershell"]
+install-path = "CARGO_HOME"
+# Off while the repo is private, where actions/attest fails. SPEC.md 16.7 turns it on at v0.1.
+github-attestations = false
+github-release = "announce"
+publish-jobs = ["./publish-crates"]
+post-announce-jobs = ["./docs"]
+pr-run-mode = "plan"
+
+[dist.github-custom-job-permissions]
+docs = { contents = "read", pages = "write", id-token = "write" }
+publish-crates = { contents = "read", id-token = "write" }
+
+# dist 0.33.1 defaults this target to macos-14, which GitHub retired on 2026-11-02.
+[dist.github-custom-runners]
+aarch64-apple-darwin = "macos-15"

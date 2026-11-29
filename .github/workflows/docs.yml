@@ -1,0 +1,44 @@
+name: Docs
+
+# Called by release.yml through dist's `post-announce-jobs`, because GitHub starts no workflow from
+# the tag and Release that dist creates with GITHUB_TOKEN. A manual run redeploys between releases.
+on:
+  workflow_call:
+    inputs:
+      plan:
+        description: dist's release plan, passed by the caller
+        required: false
+        type: string
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Pages on a private repo needs a paid plan.
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: extractions/setup-just@v4
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: true
+      - run: just site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs/site
+      - id: deployment
+        uses: actions/deploy-pages@v5

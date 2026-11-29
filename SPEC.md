@@ -1290,21 +1290,22 @@ targets = [
   "x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc",
 ]
 installers = ["shell", "powershell"]
-github-attestations = true
+github-attestations = true   # false while the repo is private
 github-release = "announce"
 publish-jobs = ["./publish-crates"]
 post-announce-jobs = ["./docs"]
-github-custom-job-permissions = { "docs" = { contents = "read", pages = "write", id-token = "write" } }
+github-custom-job-permissions = { "docs" = { contents = "read", pages = "write", id-token = "write" }, "publish-crates" = { contents = "read", id-token = "write" } }
 ```
 
-- `checksum` keeps its `sha256` default. Every target builds on dist's default native runner. arm64 standard runners work in private repos on Free, so releases from the private repo build all six.
+- `Cargo.toml` has a `[profile.dist]` that inherits `release` with thin LTO, which dist builds with and fails without.
+- `checksum` keeps its `sha256` default. Every target builds on dist's default native runner, except `aarch64-apple-darwin`: dist 0.33.1 picks `macos-14`, which GitHub retired on 2026-11-02, so `github-custom-runners` sets `macos-15`. arm64 standard runners work in private repos on Free, so releases from the private repo build all six.
 - To release, run `Release` from the Actions tab with `tag = vX.Y.Z`. `tag = dry-run` builds without releasing. dist checks the tag against `Cargo.toml`, then creates the tag and the GitHub Release with that version's `CHANGELOG.md` section.
 - `github-release = "announce"` creates the Release only after the publish job succeeds.
-- `contents = "read"` is listed for `docs` because a job-level `permissions` block drops every scope it doesn't list.
+- `contents = "read"` is listed for `docs` and `publish-crates` because a job-level `permissions` block drops every scope it doesn't list, and a called workflow can't ask for more than its caller grants.
 
 ### 16.5 crates.io (`publish-crates.yml`)
 
-- A `workflow_call` with a `plan` string input. It gets a token from `rust-lang/crates-io-auth-action` (trusted publishing) and runs `cargo publish --locked`. dist gives publish jobs `id-token: write` by default.
+- A `workflow_call` with a `plan` string input. It gets a token from `rust-lang/crates-io-auth-action` (trusted publishing) and runs `cargo publish --locked`. dist gives publish jobs `id-token: write` and `packages: write` by default, so `github-custom-job-permissions` sets `contents: read` and `id-token: write` for it (16.4).
 - It skips when the repo is private, so nothing publishes before v0.1.
 - It asks the crates.io API whether the version exists and skips if it does, which makes reruns safe and covers the hand-published 0.1.0.
 - The crates.io trusted publisher names `release.yml`, because crates.io checks the caller's workflow filename.
@@ -1322,7 +1323,7 @@ The day v0.1 ships:
 
 1. One PR fills in the `Cargo.toml` metadata (`description`, `repository`, `homepage`, `keywords`, `categories`, `readme`) and finishes the README.
 2. Check that the open release PR's version is `0.1.0`, edit it if not, then merge it.
-3. Make the repo public.
+3. Make the repo public. Then one PR sets `github-attestations = true` in `dist-workspace.toml` and runs `dist generate`, because `actions/attest` fails in a private repo and dist adds no condition for it.
 4. Create the `main` ruleset: restrict deletions, block force pushes, require linear history, require a PR with 0 approvals and squash only, and require the `check`, `test`, PR title and dist `plan` checks. The bypass list stays empty.
 5. Set Pages to the "GitHub Actions" source.
 6. Run `cargo publish --locked` locally with a crates.io token scoped to publishing new crates, then revoke the token.

@@ -26,6 +26,8 @@ exclude = [
     "/docs/",
     "/.cargo/",
     "/clippy.toml",
+    "/dist-workspace.toml",
+    "/release-plz.toml",
     "/deny.toml",
     "/rust-toolchain.toml",
     "/CONTRIBUTING.md",
@@ -104,6 +106,11 @@ panic = "warn"
 self_named_module_files = "warn"
 iter_over_hash_type = "warn"
 cognitive_complexity = "warn"
+
+# The profile dist builds release artifacts with (SPEC.md 16.4).
+[profile.dist]
+inherits = "release"
+lto = "thin"
 
 [package.metadata.bin]
 cargo-binstall = { version = "1.27.0" }
