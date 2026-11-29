@@ -1,16 +1,18 @@
 # `root-node-access`
 
-Flags `get_tree().root` and `get_tree().get_root()`, and a node path
-that starts at `/root`. A lookup called on the root, as in
-`get_tree().root.get_node("Main")`, is one violation. A path to an
-autoload, `/root/<Name>` or `get_tree().root.get_node("<Name>")` with
-nothing after the name, passes, because Godot adds each autoload as a
-child of the root.
+Flags a node lookup that starts at the root of the scene tree:
+`get_node()`, `get_node_or_null()` or `has_node()` called on
+`get_tree().root` or `get_tree().get_root()`, and a node path that
+starts at `/root`. Using the root `Window` without looking a node up,
+as in `get_tree().root.add_child(popup)`, names no node and passes. A
+path to an autoload, `/root/<Name>` or `get_tree().root.get_node("<Name>")`
+with nothing after the name, passes too, because Godot adds each
+autoload as a child of the root.
 
 ```gdscript
 get_tree().root.get_node("Main/Hud")  # flagged
-get_tree().get_root()                 # flagged
 get_node("/root/Main/Hud")            # flagged
+get_tree().root.add_child(popup)      # passes, names no node
 get_node("/root/Events")              # passes, an autoload
 get_tree().root.get_node("Events")    # passes, an autoload
 ```
