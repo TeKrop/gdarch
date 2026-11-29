@@ -53,7 +53,7 @@ pub(crate) struct Report {
     /// The text of each file a violation's line points into, by project path.
     pub(crate) file_texts: BTreeMap<String, String>,
     /// The project root as seen from the cwd, joined with `/` and ending with
-    /// one, or empty. `github` puts it before every path.
+    /// one, or empty. Every format but `json` puts it before every path.
     pub(crate) root_from_cwd: String,
 }
 
@@ -61,27 +61,12 @@ pub(crate) struct Report {
 /// with the time since `check` began, or for `json` one document. `concise`,
 /// `regular` and `full` end with the line that names each reported rule.
 pub(crate) fn write(outcome: &Outcome, format: Format, out: &mut impl fmt::Write) -> fmt::Result {
+    if format == Format::Json {
+        return json::write(outcome, out);
+    }
     let report = &outcome.report;
     let stale: Vec<Violation> = report.stale.iter().map(stale_violation).collect();
-    let mut violations = String::new();
-    match format {
-        Format::Json => return json::write(outcome, out),
-        // A stale entry has no line or related entry, so every text format
-        // shows only its header, as `concise` does.
-        Format::Concise => concise::write(&mut violations, &report.violations)
-            .and_then(|()| concise::write(&mut violations, &stale)),
-        Format::Regular => regular::write(&mut violations, &report.violations)
-            .and_then(|()| concise::write(&mut violations, &stale)),
-        Format::Full => full::write(&mut violations, &report.violations, &report.file_texts)
-            .and_then(|()| concise::write(&mut violations, &stale)),
-        Format::Github => github::write(
-            &mut violations,
-            &report.violations,
-            &stale,
-            &outcome.parse_warnings,
-            &report.root_from_cwd,
-        ),
-    }?;
+    let violations = violations(outcome, format, &stale)?;
     // `full` ends a snippet with a blank line, and the summary needs exactly one.
     let violations = violations.trim_end_matches('\n');
     if !violations.is_empty() {
@@ -100,8 +85,43 @@ pub(crate) fn write(outcome: &Outcome, format: Format, out: &mut impl fmt::Write
         write!(out, "{}", anstream::adapter::strip_str(&lines))
     } else {
         write!(out, "{lines}")?;
-        rules_line(out, &report.violations)
+        rules_line(out, &report.violations)?;
+        stale_line(out, stale.len())
     }
+}
+
+/// The violations and stale entries of `outcome` in `format`, which isn't
+/// `json`, with every path shown from the cwd.
+fn violations(
+    outcome: &Outcome,
+    format: Format,
+    stale: &[Violation],
+) -> Result<String, fmt::Error> {
+    let report = &outcome.report;
+    let from_cwd = report.root_from_cwd.as_str();
+    let mut out = String::new();
+    match format {
+        // A stale entry has no line or related entry, so `regular` shows only
+        // its header, as `concise` does. `full` gives it its own header shape.
+        Format::Concise => concise::write(&mut out, &report.violations, from_cwd)
+            .and_then(|()| concise::write(&mut out, stale, from_cwd)),
+        Format::Regular => regular::write(&mut out, &report.violations, from_cwd)
+            .and_then(|()| concise::write(&mut out, stale, from_cwd)),
+        Format::Full => {
+            let texts = &report.file_texts;
+            full::write(&mut out, &report.violations, texts, from_cwd)
+                .and_then(|()| full::write(&mut out, stale, texts, from_cwd))
+        }
+        Format::Github => github::write(
+            &mut out,
+            &report.violations,
+            stale,
+            &outcome.parse_warnings,
+            from_cwd,
+        ),
+        Format::Json => unreachable!("write hands json its whole document first"),
+    }?;
+    Ok(out)
 }
 
 /// `stale` as an `error` with no line, at the entry's path, under the
@@ -143,12 +163,20 @@ fn summary_lines(
         write!(out, " ({})", kinds.join(", "))?;
     }
     write!(out, " in {}", seconds(elapsed))?;
-    let partial = [
-        (summary.unparsed, "unparsed"),
-        (summary.unresolved, "unresolved"),
-    ];
-    for (count, word) in nonzero(partial) {
-        write!(out, ", {}", paint(CAUTION, format!("{count} {word}")))?;
+    if summary.unparsed > 0 {
+        write!(
+            out,
+            ", {}",
+            paint(CAUTION, format!("{} unparsed", summary.unparsed))
+        )?;
+    }
+    if summary.unresolved > 0 {
+        // Only `json` lists them, so the line says where to look.
+        let unresolved = format!(
+            "{} not resolved, listed in --format json",
+            counted(summary.unresolved, "reference")
+        );
+        write!(out, ", {}", paint(CAUTION, unresolved))?;
     }
     writeln!(out)?;
     found_line(out, summary, stale)
@@ -172,10 +200,24 @@ fn rules_line(out: &mut impl fmt::Write, violations: &[Violation]) -> fmt::Resul
     writeln!(out, "{}", paint(DIM, line))
 }
 
-/// `Found 3 errors and 1 warning`, then `and 1 stale baseline entry` when
-/// there is one, or `All checks passed` when none is above 0, then `(N
-/// baselined)` when N is. Each count is in its level's style, a stale
-/// entry's in the error style.
+/// How to fix a stale entry, which has no rule page. `github` ends each
+/// stale annotation with it, and the text formats name the entries after it.
+pub(super) const STALE_FIX: &str = "Run gdarch baseline to drop or lower";
+
+/// How to fix the `stale` entries, dimmed. Nothing when there is none.
+fn stale_line(out: &mut impl fmt::Write, stale: usize) -> fmt::Result {
+    if stale == 0 {
+        return Ok(());
+    }
+    let entries = if stale == 1 { "entry" } else { "entries" };
+    let line = format!("{STALE_FIX} the stale {entries}");
+    writeln!(out, "{}", paint(DIM, line))
+}
+
+/// `Found 3 errors, 1 warning and 1 stale baseline entry`, with only the
+/// counts above 0, or `All checks passed` when none is, then `, and the
+/// baseline accepted N violations` when N is above 0. Each count is in its
+/// level's style, a stale entry's in the error style.
 fn found_line(out: &mut impl fmt::Write, summary: &Summary, stale: usize) -> fmt::Result {
     let found = [
         (summary.errors, Level::Error),
@@ -189,14 +231,17 @@ fn found_line(out: &mut impl fmt::Write, summary: &Summary, stale: usize) -> fmt
         let stale = format!("{stale} stale baseline {entries}");
         found.push(paint(style::level(Level::Error), stale));
     }
-    if found.is_empty() {
-        write!(out, "{}", paint(VERB, "All checks passed"))?;
-    } else {
-        write!(out, "Found {}", found.join(" and "))?;
+    match found.split_last() {
+        None => write!(out, "{}", paint(VERB, "All checks passed"))?,
+        Some((last, [])) => write!(out, "Found {last}")?,
+        Some((last, rest)) => write!(out, "Found {} and {last}", rest.join(", "))?,
     }
     if summary.baselined > 0 {
-        let baselined = format!("({} baselined)", summary.baselined);
-        write!(out, " {}", paint(DIM, baselined))?;
+        let baselined = format!(
+            ", and the baseline accepted {}",
+            counted(summary.baselined, "violation")
+        );
+        write!(out, "{}", paint(DIM, baselined))?;
     }
     writeln!(out)
 }
@@ -276,7 +321,7 @@ mod tests {
         assert_eq!(
             styled_lines(summary, Duration::ZERO),
             "\x1b[1m\x1b[32mChecked\x1b[0m 2 files (2 gd) in 0.00s, \x1b[33m1 unparsed\x1b[0m\n\
-             Found \x1b[1m\x1b[91m1 error\x1b[0m and \x1b[1m\x1b[93m2 warnings\x1b[0m \x1b[2m(3 baselined)\x1b[0m\n"
+             Found \x1b[1m\x1b[91m1 error\x1b[0m and \x1b[1m\x1b[93m2 warnings\x1b[0m\x1b[2m, and the baseline accepted 3 violations\x1b[0m\n"
         );
         assert_eq!(
             styled_lines(Summary::default(), Duration::ZERO)
@@ -301,8 +346,8 @@ mod tests {
         };
         assert_eq!(
             lines(summary, Duration::from_millis(120)),
-            "Checked 41 files (30 gd, 8 tscn, 3 tres) in 0.12s, 1 unparsed, 7 unresolved\n\
-             Found 3 errors and 1 warning (40 baselined)\n"
+            "Checked 41 files (30 gd, 8 tscn, 3 tres) in 0.12s, 1 unparsed, 7 references not resolved, listed in --format json\n\
+             Found 3 errors and 1 warning, and the baseline accepted 40 violations\n"
         );
     }
 
@@ -324,7 +369,7 @@ mod tests {
         };
         assert_eq!(
             lines(summary, Duration::from_millis(3400)),
-            "Checked 1 file (1 gd) in 3.4s\nAll checks passed (40 baselined)\n"
+            "Checked 1 file (1 gd) in 3.4s\nAll checks passed, and the baseline accepted 40 violations\n"
         );
     }
 
@@ -355,7 +400,7 @@ mod tests {
         found_line(&mut stale, &all, 1).unwrap();
         assert_eq!(
             anstream::adapter::strip_str(&stale).to_string(),
-            "Found 1 error and 2 warnings and 1 stale baseline entry\n"
+            "Found 1 error, 2 warnings and 1 stale baseline entry\n"
         );
         assert_eq!(found(warnings), "Found 2 warnings");
     }

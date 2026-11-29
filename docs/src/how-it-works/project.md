@@ -10,8 +10,11 @@ The project root is the folder that holds `project.godot`. gdarch searches
 upward from each path given on the command line, and from the current folder
 when no path is given. Every path must exist and lead to the same root.
 
-Every path gdarch prints is relative to the project root, uses `/` separators
-on every OS, and has no `res://` prefix.
+Inside gdarch, and in `--format json`, the baseline and the messages, every
+path is relative to the project root, uses `/` separators on every OS, and
+has no `res://` prefix. The text formats and `github` put the root as seen
+from the current folder before the paths they print, so a terminal can open
+them.
 
 ## Project file
 

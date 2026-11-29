@@ -2,30 +2,33 @@
 source: tests/rules.rs
 expression: "full(\"folder-cycle\")"
 ---
-.: error[folder-cycle] 3 folder groups depend on each other through 5 folder dependencies (5 file pairs)
-    . -> game (1 file pair)
-        main.gd:3 -> game/rules.gd (preload)
-    game -> . (1 file pair)
-        game/rules.gd:4 -> log.gd (preload)
-    game -> ui (1 file pair)
-        game/rules.gd:3 -> ui/hud.gd (preload)
-    ui -> . (1 file pair)
-        ui/menu.gd:3 -> main.gd (preload)
-    ui -> game (1 file pair)
-        ui/menu.gd:4 -> game/board.gd (preload)
+error[folder-cycle]: 3 folder groups depend on each other through 5 folder dependencies (5 file pairs): . -> game -> .
+--> tests/fixtures/folder-cycle/.
+    tests/fixtures/folder-cycle/. -> tests/fixtures/folder-cycle/game (1 file pair)
+        tests/fixtures/folder-cycle/main.gd:3 -> tests/fixtures/folder-cycle/game/rules.gd (preload)
+    tests/fixtures/folder-cycle/game -> tests/fixtures/folder-cycle/. (1 file pair)
+        tests/fixtures/folder-cycle/game/rules.gd:4 -> tests/fixtures/folder-cycle/log.gd (preload)
+    tests/fixtures/folder-cycle/game -> tests/fixtures/folder-cycle/ui (1 file pair)
+        tests/fixtures/folder-cycle/game/rules.gd:3 -> tests/fixtures/folder-cycle/ui/hud.gd (preload)
+    tests/fixtures/folder-cycle/ui -> tests/fixtures/folder-cycle/. (1 file pair)
+        tests/fixtures/folder-cycle/ui/menu.gd:3 -> tests/fixtures/folder-cycle/main.gd (preload)
+    tests/fixtures/folder-cycle/ui -> tests/fixtures/folder-cycle/game (1 file pair)
+        tests/fixtures/folder-cycle/ui/menu.gd:4 -> tests/fixtures/folder-cycle/game/board.gd (preload)
 
-app: error[folder-cycle] 2 folder groups depend on each other through 2 folder dependencies (2 file pairs)
-    app -> app/magik (1 file pair)
-        app/menu.gd:3 -> app/magik/magik.gd (preload)
-    app/magik -> app (1 file pair)
-        app/magik/spells/fire.gd:4 -> app/menu.gd (preload)
+error[folder-cycle]: 2 folder groups depend on each other through 2 folder dependencies (2 file pairs): app -> app/magik -> app
+--> tests/fixtures/folder-cycle/app
+    tests/fixtures/folder-cycle/app -> tests/fixtures/folder-cycle/app/magik (1 file pair)
+        tests/fixtures/folder-cycle/app/menu.gd:3 -> tests/fixtures/folder-cycle/app/magik/magik.gd (preload)
+    tests/fixtures/folder-cycle/app/magik -> tests/fixtures/folder-cycle/app (1 file pair)
+        tests/fixtures/folder-cycle/app/magik/spells/fire.gd:4 -> tests/fixtures/folder-cycle/app/menu.gd (preload)
 
-app/magik: error[folder-cycle] 2 folder groups depend on each other through 2 folder dependencies (3 file pairs)
-    app/magik -> app/magik/spells (2 file pairs)
-        app/magik/magik.gd:3 -> app/magik/spells/fire.gd (preload)
-        app/magik/magik.gd:4 -> app/magik/spells/ice.gd (preload)
-    app/magik/spells -> app/magik (1 file pair)
-        app/magik/spells/ice.gd:1 -> app/magik/base.gd (extends)
+error[folder-cycle]: 2 folder groups depend on each other through 2 folder dependencies (3 file pairs): app/magik -> app/magik/spells -> app/magik
+--> tests/fixtures/folder-cycle/app/magik
+    tests/fixtures/folder-cycle/app/magik -> tests/fixtures/folder-cycle/app/magik/spells (2 file pairs)
+        tests/fixtures/folder-cycle/app/magik/magik.gd:3 -> tests/fixtures/folder-cycle/app/magik/spells/fire.gd (preload)
+        tests/fixtures/folder-cycle/app/magik/magik.gd:4 -> tests/fixtures/folder-cycle/app/magik/spells/ice.gd (preload)
+    tests/fixtures/folder-cycle/app/magik/spells -> tests/fixtures/folder-cycle/app/magik (1 file pair)
+        tests/fixtures/folder-cycle/app/magik/spells/ice.gd:1 -> tests/fixtures/folder-cycle/app/magik/base.gd (extends)
 
 Checked 12 files (12 gd) in [TIME]
 Found 3 errors

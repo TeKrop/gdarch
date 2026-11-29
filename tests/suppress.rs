@@ -52,12 +52,12 @@ fn unused_suppression_warnings_follow_the_focus() {
 }
 
 #[test]
-fn an_allow_naming_an_unknown_rule_is_a_config_error_at_the_id() {
-    let error = gdarch::check(&fixture("suppress-error"), None, &[]).unwrap_err();
-    assert!(matches!(error, gdarch::Error::Config { .. }), "{error}");
+fn an_allow_naming_an_unknown_rule_warns_at_the_id_and_the_check_goes_on() {
+    let outcome = gdarch::check(&fixture("suppress-error"), None, &[]).unwrap();
+    let warnings: Vec<String> = outcome.warnings.iter().map(ToString::to_string).collect();
     assert_eq!(
-        error.to_string(),
-        "bad.gd:3:36: unknown rule `no-such-rule` in `gdarch:allow`"
+        warnings,
+        ["bad.gd:3:36: unknown rule `no-such-rule` in `gdarch:allow`"]
     );
 }
 

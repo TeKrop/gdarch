@@ -56,11 +56,8 @@ pub(crate) trait Rule {
 pub(crate) struct Meta {
     pub(crate) id: &'static str,
     /// What the rule flags, as a phrase under 60 characters with no full stop,
-    /// for the tables of the rules index, the family pages and the presets page.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "only the docs generator, a test, reads it")
-    )]
+    /// for `gdarch rule`'s list and the tables of the rules index, the family
+    /// pages and the presets page.
     pub(crate) summary: &'static str,
     pub(crate) family: Family,
     pub(crate) scope: Scope,

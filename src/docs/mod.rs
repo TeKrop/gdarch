@@ -21,39 +21,26 @@ pub(crate) fn rule_docs(id: Option<&str>) -> Result<String, Error> {
         .ok_or_else(|| Error::UnknownRule { id: id.to_string() })
 }
 
-/// One aligned line per rule: its ID, family, presets and level with no config.
+/// A Markdown table with one row per rule: its ID, family, presets, level
+/// with no config, and what it flags. `gdarch rule` aligns it.
 fn rule_list(builtins: &[Registered]) -> String {
-    let rows: Vec<[String; 4]> = builtins
-        .iter()
-        .map(|builtin| {
-            let meta = &builtin.meta;
-            let presets: Vec<&str> = meta
-                .presets
-                .iter()
-                .map(|(preset, _)| preset.name())
-                .collect();
-            [
-                meta.id.to_string(),
-                meta.family.name().to_string(),
-                or_none(presets.join(", ")),
-                default_level(meta).to_string(),
-            ]
-        })
-        .collect();
-    let header = ["rule", "family", "presets", "default"].map(String::from);
-    let widths: [usize; 3] = std::array::from_fn(|column| {
-        rows.iter()
-            .chain([&header])
-            .map(|row| row[column].len())
-            .max()
-            .unwrap_or(0)
-    });
-    let mut list = String::new();
-    for [id, family, presets, level] in [header].iter().chain(&rows) {
-        let [id_width, family_width, presets_width] = widths;
+    let mut list =
+        String::from("| rule | family | presets | default | flags |\n|---|---|---|---|---|\n");
+    for builtin in builtins {
+        let meta = &builtin.meta;
+        let presets: Vec<&str> = meta
+            .presets
+            .iter()
+            .map(|(preset, _)| preset.name())
+            .collect();
         let _ = writeln!(
             list,
-            "{id:id_width$}  {family:family_width$}  {presets:presets_width$}  {level}"
+            "| {} | {} | {} | {} | {} |",
+            meta.id,
+            meta.family.name(),
+            or_none(presets.join(", ")),
+            default_level(meta),
+            meta.summary
         );
     }
     list
@@ -297,14 +284,9 @@ mod tests {
     #[test]
     fn rule_prints_the_list_a_page_or_an_unknown_rule_error() {
         let list = rule_docs(None).unwrap();
-        assert!(list.starts_with("rule "), "{list}");
-        // The columns widen with the longest rule ID, so compare words.
-        let row = "dependency-cycle coupling recommended, strict error";
-        assert!(
-            list.lines()
-                .any(|line| line.split_whitespace().collect::<Vec<_>>().join(" ") == row),
-            "{list}"
-        );
+        assert!(list.starts_with("| rule |"), "{list}");
+        let row = "| dependency-cycle | coupling | recommended, strict | error | A dependency cycle between files |";
+        assert!(list.lines().any(|line| line == row), "{list}");
         let page = rule_docs(Some("dependency-cycle")).unwrap();
         assert!(page.starts_with("# `dependency-cycle`\n"), "{page}");
         let error = rule_docs(Some("no-such-rule")).unwrap_err();

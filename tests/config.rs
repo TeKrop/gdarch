@@ -176,7 +176,7 @@ fn a_dependency_that_breaks_layers_and_protected_files_fails_both_rules() {
     let report = report(&check_with("protected-and-layers").unwrap());
     for rule in ["layer-dependency", "protected-use"] {
         assert!(
-            report.contains(&format!("a.gd:2:1: error[{rule}]")),
+            report.contains(&format!("a.gd:2: error[{rule}]")),
             "{rule} misses a.gd:2: {report}"
         );
     }

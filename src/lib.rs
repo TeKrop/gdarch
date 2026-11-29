@@ -123,6 +123,7 @@ pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Ou
     stale.retain(|stale| model::in_focus(&stale.entry.path, &focus_paths));
     let (shown, baselined) = split_in_focus(violations, &verdicts, &focus_paths);
     warnings.extend(not_project_files(&project, focus, &focus_paths));
+    warnings.extend(no_files(&project, &root));
     warnings.append(&mut project.warnings);
     let mut summary = summary(&project, &shown, parse_warnings.len());
     summary.baselined = baselined.len();
@@ -192,7 +193,7 @@ fn analyze(root: &Path, config: Option<&Path>, focus: &[String]) -> Result<Analy
     warnings.extend(rules::review(&rules, &project, &config)?);
     warnings.extend(config.unused_excludes(&used_excludes));
     let found = violations(&rules, &project);
-    let (violations, unused) = suppress::apply(found, &rules, &project, &config, focus)?;
+    let (violations, unused) = suppress::apply(found, &rules, &project, &config, focus);
     warnings.extend(unused);
     Ok(Analyzed {
         project,
@@ -316,6 +317,16 @@ fn not_project_files(
         .collect()
 }
 
+/// A warning naming `root` when `project` holds no file, as when gdarch
+/// runs in the wrong folder, since the run would pass with nothing checked.
+fn no_files(project: &model::Project, root: &Path) -> Option<Warning> {
+    project.files.is_empty().then(|| Warning {
+        path: discover::shown(root),
+        position: None,
+        message: "holds no .gd, .tscn or .tres file".to_string(),
+    })
+}
+
 /// Whether the project path `focus_path` is a file of `project` or a folder
 /// holding one. The root always is, even in a project with no files.
 fn holds_a_file(project: &model::Project, focus_path: &str) -> bool {
@@ -416,8 +427,9 @@ pub fn update_baseline(
     let path = baseline::path(&root, config);
     let entries = baseline::read(&path)?;
     let analyzed = analyze(&root, config, &[])?;
-    let (entries, change) = baseline::update(&analyzed.violations, entries, update);
+    let (entries, mut change) = baseline::update(&analyzed.violations, entries, update);
     baseline::write(&path, entries)?;
+    change.warnings = analyzed.warnings;
     Ok(change)
 }
 
@@ -431,16 +443,16 @@ pub fn init_config(root: &Path) -> Result<(), Error> {
     config::init(&discover::find_root(root, &[])?)
 }
 
-/// With no `id`, one line per built-in rule with its family, presets and
-/// level with no config. With an `id`, that rule's page for a terminal: the
-/// docs site's page without its diagram or Markdown syntax, styled with ANSI
-/// escapes that `anstream` drops off a terminal. Reads no project and no config.
+/// With no `id`, a table of the built-in rules with their family, presets,
+/// level with no config and what each flags. With an `id`, that rule's page
+/// for a terminal: the docs site's page without its diagram or Markdown
+/// syntax, wrapped at one width. Both come styled with ANSI escapes that
+/// `anstream` drops off a terminal. Reads no project and no config.
 ///
 /// # Errors
 ///
 /// [`Error::UnknownRule`] when `id` names no built-in rule.
 pub fn rule_docs(id: Option<&str>) -> Result<String, Error> {
-    // The list holds no Markdown, so only a page changes.
     docs::rule_docs(id).map(|docs| output::to_terminal(&docs))
 }
 

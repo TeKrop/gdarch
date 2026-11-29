@@ -10,11 +10,24 @@ use insta_cmd::{assert_cmd_snapshot, get_cargo_bin};
 /// release doesn't rewrite every snapshot.
 const VERSION: (&str, &str) = (r#""version": "[^"]+""#, r#""version": "[VERSION]""#);
 
-/// `assert_cmd_snapshot!` with the run time in the summary and the version
-/// in the `json` document masked.
+/// The insta filters that mask the absolute paths of the no-project error
+/// and the no-file warning, with either separator, and `\\` in `json`.
+const ABSOLUTE: [(&str, &str); 2] = [
+    (
+        r#"[^\s"]*[/\\]+src or any folder"#,
+        "[REPO]/src or any folder",
+    ),
+    (
+        r#"[^\s"]*[/\\]+tests[/\\]+fixtures[/\\]+minimal"#,
+        "[REPO]/tests/fixtures/minimal",
+    ),
+];
+
+/// `assert_cmd_snapshot!` with the run time in the summary, the absolute
+/// paths and the version in the `json` document masked.
 macro_rules! assert_check_snapshot {
     ($cmd:expr) => {
-        insta::with_settings!({ filters => vec![common::TIME, VERSION] }, {
+        insta::with_settings!({ filters => vec![common::TIME, ABSOLUTE[0], ABSOLUTE[1], VERSION] }, {
             assert_cmd_snapshot!($cmd);
         })
     };
@@ -136,7 +149,7 @@ fn check_exits_2_on_a_config_error() {
 }
 
 #[test]
-fn check_exits_2_on_a_bad_inline_allow() {
+fn check_warns_on_a_bad_inline_allow_and_goes_on() {
     assert_check_snapshot!(gdarch().args(["check", "tests/fixtures/suppress-error"]));
 }
 
@@ -194,6 +207,21 @@ fn check_format_full_prints_every_dependency_in_a_tangle() {
 }
 
 #[test]
+fn check_prints_no_column_it_does_not_know() {
+    // No rule records the column of `get_node("..")`, so no format invents one.
+    for format in ["regular", "full", "github"] {
+        insta::with_settings!({ snapshot_suffix => format, filters => vec![common::TIME] }, {
+            assert_cmd_snapshot!(gdarch().args([
+                "check",
+                "tests/fixtures/node-path/hud.gd",
+                "--format",
+                format
+            ]));
+        });
+    }
+}
+
+#[test]
 fn check_format_full_uses_color_when_forced() {
     assert_check_snapshot!(
         gdarch()
@@ -235,6 +263,18 @@ fn check_format_github_climbs_out_of_a_subfolder_cwd() {
                 "/tests/fixtures/dependency-cycle/game"
             ))
             .args(["check", "--format", "github"])
+    );
+}
+
+#[test]
+fn check_prints_paths_from_a_subfolder_cwd() {
+    assert_check_snapshot!(
+        gdarch()
+            .current_dir(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/fixtures/dependency-cycle/game"
+            ))
+            .args(["check"])
     );
 }
 
@@ -398,7 +438,7 @@ fn rule_with_an_id_keeps_its_layout_without_color() {
 }
 
 #[test]
-fn rule_help_lists_the_built_in_rules_in_color_when_forced() {
+fn rule_help_uses_color_when_forced() {
     assert_cmd_snapshot!(gdarch().args(["rule", "--help"]).env("CLICOLOR_FORCE", "1"));
 }
 

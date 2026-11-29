@@ -2,9 +2,9 @@
 source: tests/rules.rs
 expression: "regular(\"port-only-use\")"
 ---
-game.gd:3:1: error[port-only-use] names `storage/cached_storage.gd`, an adapter of the port `storage/storage.gd`, outside its own file and the `wiring` scripts
-game.gd:5:1: error[port-only-use] names `storage/file_storage.gd`, an adapter of the port `storage/storage.gd`, outside its own file and the `wiring` scripts
-game.gd:6:1: error[port-only-use] names `storage/file_storage.gd`, an adapter of the port `storage/storage.gd`, outside its own file and the `wiring` scripts
+tests/fixtures/port-only-use/game.gd:3: error[port-only-use] names `storage/cached_storage.gd`, an adapter of the port `storage/storage.gd`, outside its own file and the `wiring` scripts
+tests/fixtures/port-only-use/game.gd:5: error[port-only-use] names `storage/file_storage.gd`, an adapter of the port `storage/storage.gd`, outside its own file and the `wiring` scripts
+tests/fixtures/port-only-use/game.gd:6: error[port-only-use] names `storage/file_storage.gd`, an adapter of the port `storage/storage.gd`, outside its own file and the `wiring` scripts
 
 Checked 6 files (5 gd, 1 tscn) in [TIME]
 Found 3 errors

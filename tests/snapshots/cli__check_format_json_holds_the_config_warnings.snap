@@ -48,6 +48,10 @@ exit_code: 0
       "line": 2,
       "column": 34,
       "message": "exclude entry `nothing/` removes no file"
+    },
+    {
+      "path": "[REPO]/tests/fixtures/minimal",
+      "message": "holds no .gd, .tscn or .tres file"
     }
   ],
   "parse_warnings": [],
@@ -58,3 +62,4 @@ exit_code: 0
 warning: tests/fixtures/config/exclude.toml:2:12: exclude entry `game/` removes no file
 warning: tests/fixtures/config/exclude.toml:2:21: exclude entry `same/a.gd` removes no file
 warning: tests/fixtures/config/exclude.toml:2:34: exclude entry `nothing/` removes no file
+warning: [REPO]/tests/fixtures/minimal holds no .gd, .tscn or .tres file

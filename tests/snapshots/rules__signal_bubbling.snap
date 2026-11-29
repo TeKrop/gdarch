@@ -2,9 +2,9 @@
 source: tests/rules.rs
 expression: "regular(\"signal-bubbling\")"
 ---
-level.gd:9:1: error[signal-bubbling] re-emits `player_died` of `world.gd` as `defeated`, and `world.gd` already re-emits a child's signal as `player_died`
-level.gd:10:1: error[signal-bubbling] re-emits `player_hit` of `world.gd` as `hurt`, and `world.gd` already re-emits a child's signal as `player_hit`
-level.tscn:11:1: error[signal-bubbling] re-emits `player_died` of `world.gd` as `lost`, and `world.gd` already re-emits a child's signal as `player_died`
+tests/fixtures/signal-bubbling/level.gd:9: error[signal-bubbling] re-emits `player_died` of `world.gd` as `defeated`, and `world.gd` already re-emits a child's signal as `player_died`
+tests/fixtures/signal-bubbling/level.gd:10: error[signal-bubbling] re-emits `player_hit` of `world.gd` as `hurt`, and `world.gd` already re-emits a child's signal as `player_hit`
+tests/fixtures/signal-bubbling/level.tscn:11: error[signal-bubbling] re-emits `player_died` of `world.gd` as `lost`, and `world.gd` already re-emits a child's signal as `player_died`
 
 Checked 8 files (4 gd, 4 tscn) in [TIME]
 Found 3 errors

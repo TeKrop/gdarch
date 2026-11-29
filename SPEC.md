@@ -246,7 +246,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 #### `dependency-cycle`
 
 - **Flags** one tangle of project files per violation. `path` is the first member in sort order that isn't an external file, with no line or column. The named paths are all member files. `related` holds the dependencies inside the tangle. A tangle made only of external files isn't reported.
-- **Message:** `N files depend on each other through M dependencies`, where M counts distinct file pairs.
+- **Message:** `N files depend on each other through M dependencies: a.gd -> b.gd -> a.gd`, where M counts distinct file pairs and the chain is one shortest cycle from `path` back to it, ties going to the first path in sort order.
 - **regular:** the summary line, one shortest cycle through `path` (breadth-first search over sorted successors, ties broken by sort order), then `... X more dependencies between Y more files, see --format full`. X counts the distinct file pairs off the shown cycle, and Y the member files off it. When every member is on the cycle, the line ends `between the same files`. A count of 1 takes the singular (`1 more dependency`, `1 more file`). With nothing left out, the line is omitted.
 - **No `exempt`.** Accepted debt goes in the baseline. Per-rule `exclude` doesn't break a tangle, but top-level `exclude` does.
 - **Sources:** Martin, acyclic dependencies principle; import-linter acyclic siblings (verified for packages).
@@ -257,17 +257,17 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 - **Folder groups.** Every folder, the project root included, splits into folder groups: each subfolder with every project file below it, and the files directly in the folder as one more group. A loose-file group takes its folder's path (`app/magik` next to `app/magik/spells`), and the root's own files are `.`. `addons/` is never a folder group and nothing below it is checked. There is no `folders` setting.
 - **Comparison.** gdarch uses `dependency-cycle`'s dependencies and drops those to or from external files. A file pair is compared only at the deepest folder holding both files, where they fall in different groups. Pairs that map to the same group are dropped. Per folder, Tarjan's algorithm over its groups finds tangles of two or more groups. Each file pair sits in at most one tangle.
 - **Violation:** one per tangle of folder groups, at any depth. `path` is the first member in sort order, with no line. The named paths are all members. A member matches `exclude` when every project file in it matches. `related` holds the file dependencies between different members.
-- **Message:** `N folder groups depend on each other through M folder dependencies (K file pairs)`.
+- **Message:** `N folder groups depend on each other through M folder dependencies (K file pairs): a -> b -> a`, the chain one shortest cycle from `path` back to it, as for `dependency-cycle`.
 - **regular:** the summary line, one shortest folder cycle through `path` with a file-pair count per hop, then a line counting the rest.
 
   ```
-  app/magik: warning[folder-cycle] 3 folder groups depend on each other through 5 folder dependencies (128 file pairs)
+  app/magik: warning[folder-cycle] 3 folder groups depend on each other through 5 folder dependencies (128 file pairs): app/magik -> app/magik/spells -> app/magik
       app/magik -> app/magik/spells (19 file pairs)
       app/magik/spells -> app/magik (71 file pairs)
       ... 3 more folder dependencies between 1 more folder group, see --format full
   ```
 
-- **full:** every folder dependency with its file dependencies (file, line, mechanism).
+- **full:** every folder dependency with its file dependencies (file, line, mechanism), the ones on the cycle the message names first and in its order.
 - **Sources:** Martin, acyclic dependencies principle; import-linter acyclic siblings contract (verified for packages): "An *acyclic siblings* contract forbids dependency cycles between siblings." gdarch checks siblings at every depth and has none of the contract's `ancestors`, `depth` or `skip_descendants` settings: `exclude` and the baseline do their job.
 - **Baseline:** one entry per inner file pair, the same key as `dependency-cycle`.
 - **Corpus:** with no config, 2 tangles on teklondike `5fd4750`, 2 on material-maker `7d6daae`, 3 on Pixelorama `6e76284`.
@@ -298,7 +298,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
   - from a file in one layer to a layer listed before it;
   - from one layer item of an independent layer to another item of the same layer.
 - A file in no layer is unrestricted. Paths through unlayered files aren't followed. The config is in [7.6](#76-layers).
-- **Message** for an independent layer: `app/ui/hud.gd depends on app/gameplay/score.gd, but the items of layer "features" must not depend on each other`.
+- **Message** for an independent layer: `` depends on `app/gameplay/score.gd`, but the items of layer "features" must not depend on each other ``.
 - **Sources:** import-linter layers and independence contracts (verified): "Layers contracts enforce a 'layered architecture', where higher layers may depend on lower layers, but not the other way around." and "Independence contracts check that a set of modules do not depend on each other." An ordinary layer is import-linter's `:` siblings, and an independent layer its `|` siblings. Note: import-linter also checks indirect imports, and gdarch checks direct dependencies only. Martin, Dependency Rule (loose).
 - **Docs examples:** one per use of the settings, each a config and a diagram: a stack of three layers, `app/features/*/` in an independent layer above a shared layer, and a folder in a lower layer than its parent. The page also has a table of a layer's fields.
 - **Baseline:** key is the target file.
@@ -644,7 +644,7 @@ var p := get_parent()  # gdarch:allow upward-node-access -- tool script, runs in
 - Syntax: `# gdarch:allow <id>[, <id>...] -- <reason>`. Several IDs share one reason. Only `#` comments count, and a `##` doc comment is never a suppression. A comment whose text, after the `#` and any spaces, starts with `gdarch:allow` is an allow, and one that doesn't follow the syntax is malformed.
 - On its own line, an allow covers the next line that holds code, past blank and comment lines. At the end of a line, it covers that line.
 - An allow in the file's header covers that file's file-level violations (`fan-in`, `fan-out`, `public-interface`, `script-inheritance-depth`). The header is the comment lines before the first code line. An allow on a code line never covers a file-level violation.
-- A missing or empty reason, an unknown rule ID or a malformed `gdarch:allow` is a config error (exit 2).
+- A missing or empty reason, an unknown rule ID or a malformed `gdarch:allow` gives a warning at the comment, or at the ID, and the check goes on, as ruff warns on a bad `# noqa` code (checked with ruff 0.14.0). A malformed allow covers nothing. An unknown ID covers nothing, and the comment's other IDs still apply. These warnings cover the whole project, whatever the focus.
 - `.tscn`, `.tres` and `project.godot` have no inline allows, because Godot 4.7.2 drops comments when it saves text resources (tested headless with `ResourceSaver.save`). A `;` comment in them that looks like an allow is ignored with no warning.
 - Tangles have no line, so they have no inline allow.
 
@@ -712,7 +712,7 @@ An entry is `rule` + `path` + `key` + `count`, or `value` for threshold rules. T
 - `[[forbid]]`: the matched text;
 - `dependency-cycle` and `folder-cycle`: one entry per inner file pair, `path` the from-file and `key` the to-file.
 
-A run groups its violations by rule, path and key. If it finds more than the count allows, every occurrence of that key fails, and its message ends with `(3 found, baseline allows 2)`, or `(53 measured, baseline allows 50)` for a threshold rule. A violation with several keys, like a tangle, is baselined only when every key is.
+A run groups its violations by rule, path and key. If it finds more than the count allows, every occurrence of that key fails, and its message ends with `(baseline allows 2, found 3)`, or `(baseline allows 50, measured 53)` for a threshold rule. A stale entry uses the same wording. A violation with several keys, like a tangle, is baselined only when every key is.
 
 ### 9.3 Threshold rules
 
@@ -734,6 +734,7 @@ The baseline records warn-level violations too, and matching ignores the level. 
 - With a file, it only removes stale entries and lowers counts and values. `--add` also adds new entries.
 - `--add` also raises a count or value that grew. Without `--add`, the excess stays out of the file and keeps failing.
 - Without `--add` and with new violations, it prints one summary line to stderr: `2 entries removed, 1 lowered, 3 new violations not added. Run `gdarch baseline --add` to add them.`
+- It first prints the run's warnings on stderr, as `check` does, so a bad `gdarch:allow` that hides nothing can't get its violation recorded unseen.
 - It prints `Wrote gdarch-baseline.json: +N added, -M removed` to stderr, where `added` counts new and raised entries, exits 0 when it writes the file, and exits 2 on a config error. A malformed file stays as it is.
 
 Accepted cost: moving or renaming a file churns its entries.
@@ -744,22 +745,24 @@ Accepted cost: moving or renaming a file churns its entries.
 
 `--format concise|regular|full|json|github`, default `regular`. The output goes to stdout. Parse warnings, config warnings and config errors go to stderr.
 
+A message describes the problem at its location and never restates the path the header opens with, since every format prints that path next to it. A cycle's chain is the exception, since it starts and ends at that path.
+
 - **`concise`:** one line per violation, the header line `regular` prints, with nothing below it.
-- **`regular`:** a header line per violation, `path:line:col: error[rule-id] message`, with `related` entries on indented lines below. A tangle prints one shortest cycle and a count of the rest instead (see 5.3). A threshold violation prints its first 3 related entries and a count of the rest (see 5.3). A violation with no line prints `path: error[rule-id] message`. Text formats print `error` and `warning`. After the violations, each stale entry prints `path: error[stale-baseline-entry] message`, the message naming the entry's rule and key, what it allows, what the run found, and `gdarch baseline` as the fix.
-- **`full`:** rustc-style snippets with carets, rendered with `annotate-snippets`. A violation with no line prints its `regular` header, then every inner dependency (see 5.3).
+- **`regular`:** a header line per violation, `path:line:col: error[rule-id] message`, with `related` entries on indented lines below. A tangle prints one shortest cycle and a count of the rest instead (see 5.3). A threshold violation prints its first 3 related entries and a count of the rest (see 5.3). A violation with no column prints `path:line: error[rule-id] message`, and one with no line `path: error[rule-id] message`. gdarch never prints a column it doesn't know, except that `full`'s `-->` line names where the underlined code starts. Text formats print `error` and `warning`. After the violations, each stale entry prints `path: error[stale-baseline-entry] message`. The message names the entry's rule and key, the key left out when it is the rule ID, then `matches no violation` or what it allows and what the run found: `` `node-search` `find_child("Enemy")`: baseline allows 2, found 1 ``.
+- **`full`:** rustc-style snippets with carets, rendered with `annotate-snippets`. With no column, the caret underlines the line without its leading and trailing blanks, and the `-->` line, which annotate-snippets computes from the span, gives the column where that code starts. Every violation and stale entry starts with `error[rule-id]: message` and a `-->` line. One with no snippet, because it has no line or its file isn't read, has no gutter. A tangle then prints every inner dependency (see 5.3), the ones on the cycle the message names first and in its order.
 - **`json`:** one pretty-printed document (10.3).
-- **`github`:** `error` becomes `::error` and `warn` becomes `::warning`. `title=` holds the rule ID, and the message ends with `docs_url`, except for a project rule, which has none. `related` entries are extra lines (`%0A`) in the same annotation, so they don't use up GitHub's 10 error and 10 warning annotations per step. Parse warnings become `::warning`. A stale entry becomes `::error file=<path>,title=stale-baseline-entry::...` with no line, telling the reader to run `gdarch baseline`. The same two summary lines follow, without color.
+- **`github`:** `error` becomes `::error` and `warn` becomes `::warning`. `col=` is left out when the violation has no column. `title=` holds `gdarch (rule-id)`, and the message ends with `docs_url`, except for a project rule, which has none. `related` entries are extra lines (`%0A`) in the same annotation, so they don't use up GitHub's 10 error and 10 warning annotations per step. Parse warnings become `::warning`. A stale entry becomes `::error file=<path>,title=gdarch (stale-baseline-entry)::...` with no line, its message ending with `Run gdarch baseline to drop or lower the entry`. The same two summary lines follow, without color.
 
 The text formats end with one blank line, then two summary lines, and `concise`, `regular` and `full` add a third line when they show a violation (below):
 
 ```
-Checked 41 files (30 gd, 8 tscn, 3 tres) in 0.12s, 1 unparsed, 7 unresolved
-Found 3 errors and 1 warning (40 baselined)
+Checked 41 files (30 gd, 8 tscn, 3 tres) in 0.12s, 1 unparsed, 7 references not resolved, listed in --format json
+Found 3 errors and 1 warning, and the baseline accepted 40 violations
 ```
 
-- The `Checked` line leaves out a file kind, `unparsed` or `unresolved` when its count is 0. With 0 files it reads `Checked 0 files in 0.01s`.
+- The `Checked` line leaves out a file kind, `unparsed` or the unresolved count when its count is 0. The unresolved count reads `N references not resolved, listed in --format json`, since only `json` lists them. With 0 files it reads `Checked 0 files in 0.01s`, and stderr warns `warning: <absolute root> holds no .gd, .tscn or .tres file`, which `json` lists in `warnings` too. The exit code doesn't change.
 - The time is wall-clock, from the start of `check` to the end of reporting. Under 1 second it has two decimals (`0.12s`), above it one (`3.4s`). A time that would round to `1.00s` prints `1.0s`.
-- The `Found` line lists only the nonzero counts, in the singular at 1: `Found 1 warning`. Stale entries come last, in the error style: `Found 2 errors and 1 stale baseline entry`. With no errors, warnings or stale entries shown it reads `All checks passed`. `(N baselined)` follows either one when N is above 0.
+- The `Found` line lists only the nonzero counts, in the singular at 1: `Found 1 warning`. Stale entries come last, in the error style: `Found 2 errors, 1 warning and 1 stale baseline entry`. With no errors, warnings or stale entries shown it reads `All checks passed`. `, and the baseline accepted N violations` follows either one when N is above 0.
 
 The third line tells the reader how to open the page of each built-in rule shown. With one rule it gives the full command, and with several it names them, sorted and once each. Project rules have no page, so the line leaves them out. `json` and `github` give `docs_url` instead.
 
@@ -767,6 +770,8 @@ The third line tells the reader how to open the page of each built-in rule shown
 Read the rule with gdarch rule dependency-cycle
 Read a rule with gdarch rule <id>: dependency-cycle, fan-in
 ```
+
+When they show a stale entry, a last line follows: `Run gdarch baseline to drop or lower the stale entries`, or `the stale entry` for one.
 
 Text formats hide baselined violations. Color follows anstream's defaults: on for a terminal that supports it, off when piped, when `NO_COLOR` is set or when `TERM=dumb`. Without color the text keeps the same spacing. `json` and `github` never use color.
 
@@ -783,17 +788,18 @@ The palette uses only the 16 basic ANSI colors, bold and dim. `src/output/style.
 | `warning[rule-id]` | bold bright yellow |
 | The `->` arrow and the `(kind)` on related lines, and the `... N more` line | dim |
 | `Checked` and `All checks passed` | bold green |
-| `N unparsed` and `N unresolved` | yellow |
+| `N unparsed` and `N references not resolved, ...` | yellow |
 | The error count and word on the `Found` line | bold bright red |
 | The warning count and word on the `Found` line | bold bright yellow |
-| `(N baselined)` | dim |
+| `, and the baseline accepted N violations` | dim |
+| The `Run gdarch baseline` line | dim |
 | The `Read a rule` line | dim |
 
 `full` keeps annotate-snippets' layout and its other styles. Its level words and rule IDs take the styles above, and its gutter and `-->` arrow are cyan. On stderr, warnings start with `warning:` in bold bright yellow and errors with `error:` in bold bright red. A command that writes a file prints a status line that starts with its verb in bold green: `Wrote gdarch.toml`.
 
 ### 10.2 Paths
 
-`concise`, `regular`, `full` and `json` print paths relative to the project root, with `/` and no `res://`. `github` prints paths relative to the cwd, because annotations need repo-relative paths and in Actions the cwd is the checkout. A folder group uses its folder's path, and `.` for the root's own files.
+Every format prints paths with `/` and no `res://`. `concise`, `regular`, `full` and `github` print each path the header, a related line or a snippet shows relative to the cwd, so a terminal or editor can open it, as ruff does. `github` needs that too, because annotations need repo-relative paths and in Actions the cwd is the checkout. `json`, the baseline and every message keep paths relative to the project root, so they don't change with the cwd. A folder group uses its folder's path, and `.` for the root's own files.
 
 ### 10.3 JSON
 
@@ -827,7 +833,7 @@ The palette uses only the 16 basic ANSI colors, bold and dim. `src/output/style.
 - A `related` entry for a dependency has `target` and `mechanism`, any other entry a `note`.
 - The fingerprint is rule, path and key, all readable. There is no hash.
 - Violations are sorted by path, line, column, rule ID, then message. Enum strings are snake_case. Mechanisms are names, like rule IDs, so they keep the kebab-case of section 4 (`class-ref`).
-- `warnings` holds the config warnings, then the focus warnings (11), then the duplicate `class_name` and uid warnings (4), which stderr prints too. `path` is the config file as given or found, or the focus path as given. A focus warning has no `line` or `column`.
+- `warnings` holds the config warnings, then the focus warnings (11), then the warning that the project holds no file (10.1), then the duplicate `class_name` and uid warnings (4), which stderr prints too. `path` is the config file as given or found, the focus path as given, or the absolute project root. A focus warning and the no-file warning have no `line` or `column`.
 - `unresolved` lists every unresolved reference (4.4) outside external files (2.3), sorted by path, line, mechanism, then target, with no focus applied. `target` is as the file writes it, and is left out for a `load` whose argument isn't a literal. The text formats only count them.
 - Adding a field keeps `schema_version`. Removing a field, renaming one or changing its meaning bumps it.
 - A committed `schemars` JSON Schema (`output-v1.json`) describes the document, and a test checks it.
@@ -838,7 +844,7 @@ The palette uses only the 16 basic ANSI colors, bold and dim. `src/output/style.
 |---|---|
 | 0 | no `error`-level violation that isn't baselined, and no stale entry. Warnings are allowed. |
 | 1 | at least one `error`-level violation that isn't baselined, or a stale baseline entry |
-| 2 | a usage or config error found before any rule runs: unknown config keys, a failing project-rule example, a bad suppression, no `project.godot`, a malformed baseline |
+| 2 | a usage or config error found before any rule runs: unknown config keys, a failing project-rule example, no `project.godot`, a malformed baseline |
 | 101 | a panic (Rust's default) |
 
 - A file that fails to parse prints a warning on stderr and is counted as `unparsed`. It never changes the exit code.
@@ -863,7 +869,7 @@ Built with clap. A bare `gdarch` prints help and exits 2. `--version` and `--sch
 
 **`init`.** Writes `gdarch.toml` next to `project.godot` with `preset = "recommended"` and a comment linking the config reference. It refuses to overwrite an existing file (exit 2), prints a hint to run `gdarch baseline`, and doesn't write the baseline. There is no `--preset` flag.
 
-**`rule`.** With no ID, it lists every built-in rule with its family, presets and default level. With an ID, it prints that rule's page rendered for a terminal: the docs site's page without its diagram, with styled headings, code blocks indented without fences, quotes indented without `>`, inline code without backticks, links as their text (an absolute URL follows in parentheses) and aligned tables. It prints no Markdown syntax. It uses color in a terminal and the same layout as plain text when piped. It reads no project and no config, so project rules aren't listed. An unknown ID exits 2. `gdarch rule --help` ends with the same rule list.
+**`rule`.** With no ID, it lists every built-in rule with its family, presets, default level and what it flags (its `summary`). With an ID, it prints that rule's page rendered for a terminal: the docs site's page without its diagram, with each paragraph and list item rewrapped at 72 columns, breaking only at spaces so a URL stays whole, styled headings, code blocks indented without fences, quotes indented without `>`, inline code without backticks, links as their text (an absolute URL follows in parentheses) and aligned tables. It prints no Markdown syntax. It uses color in a terminal and the same layout as plain text when piped. It reads no project and no config, so project rules aren't listed. An unknown ID exits 2. `gdarch rule --help` doesn't copy the list, since its rows run past the 80 columns of the help.
 
 ## 12. Code architecture
 

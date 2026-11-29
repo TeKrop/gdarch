@@ -1,6 +1,6 @@
 //! The analyzed project: its files, dependencies, tangles and unresolved
 //! references.
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use super::{
     Autoload, Declaration, Editable, LineViews, Mechanism, NodeAccess, NodePathValue,
@@ -204,9 +204,60 @@ impl From<&ScriptFacts> for Script {
     }
 }
 
+/// One shortest cycle from `start` back to it, as the files on it with
+/// `start` at both ends. Breadth-first over sorted successors, so ties go to
+/// the first path in sort order.
+pub(crate) fn shortest_cycle<'a>(
+    start: &'a str,
+    pairs: &BTreeSet<(&'a str, &'a str)>,
+) -> Vec<&'a str> {
+    let mut parent: BTreeMap<&str, &str> = BTreeMap::new();
+    let mut queue = VecDeque::from([start]);
+    while let Some(file) = queue.pop_front() {
+        let successors = pairs
+            .range((file, "")..)
+            .take_while(|(from, _)| *from == file)
+            .map(|&(_, to)| to);
+        if successors.clone().any(|to| to == start) {
+            return trace_back(start, file, &parent);
+        }
+        let unseen: Vec<&str> = successors.filter(|to| !parent.contains_key(to)).collect();
+        for &to in &unseen {
+            parent.insert(to, file);
+        }
+        queue.extend(unseen);
+    }
+    Vec::new()
+}
+
+/// The cycle that closes at `last`, read back through `parent` to `start`.
+fn trace_back<'a>(start: &'a str, last: &'a str, parent: &BTreeMap<&str, &'a str>) -> Vec<&'a str> {
+    let mut cycle = vec![start, last];
+    while let Some(&previous) = parent.get(cycle[cycle.len() - 1]) {
+        cycle.push(previous);
+    }
+    cycle.reverse();
+    cycle
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shortest_cycle_takes_the_shortest_then_the_first_in_sort_order() {
+        let pairs = BTreeSet::from([
+            ("a", "b"),
+            ("a", "c"),
+            ("b", "d"),
+            ("c", "d"),
+            ("d", "a"),
+            ("b", "a"),
+        ]);
+        assert_eq!(shortest_cycle("a", &pairs), ["a", "b", "a"]);
+        let pairs = BTreeSet::from([("a", "c"), ("a", "b"), ("b", "d"), ("c", "d"), ("d", "a")]);
+        assert_eq!(shortest_cycle("a", &pairs), ["a", "b", "d", "a"]);
+    }
 
     #[test]
     fn is_external_matches_only_the_root_addons_folder() {

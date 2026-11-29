@@ -2,8 +2,8 @@
 source: tests/rules.rs
 expression: "regular(\"layer-dependency\")"
 ---
-base/card.gd:6:1: error[layer-dependency] base/card.gd depends on board/hud.gd, but layer "base" must not depend on layer "board" above it
-features/map/map.gd:3:1: error[layer-dependency] features/map/map.gd depends on features/shop/shop.gd, but the items of layer "features" must not depend on each other
+tests/fixtures/layer-dependency/base/card.gd:6: error[layer-dependency] depends on `board/hud.gd`, but layer "base" must not depend on layer "board" above it
+tests/fixtures/layer-dependency/features/map/map.gd:3: error[layer-dependency] depends on `features/shop/shop.gd`, but the items of layer "features" must not depend on each other
 
 Checked 6 files (6 gd) in [TIME]
 Found 2 errors

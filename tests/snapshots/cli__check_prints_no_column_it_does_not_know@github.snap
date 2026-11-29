@@ -1,0 +1,20 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/node-path/hud.gd
+    - "--format"
+    - github
+---
+success: false
+exit_code: 1
+----- stdout -----
+::error file=tests/fixtures/node-path/hud.gd,title=gdarch (dependency-cycle)::2 files depend on each other through 2 dependencies: hud.gd -> level.gd -> hud.gd%0Atests/fixtures/node-path/hud.gd:9 -> tests/fixtures/node-path/level.gd (node-path)%0Atests/fixtures/node-path/level.gd:5 -> tests/fixtures/node-path/hud.gd (node-path)%0Ahttps://tekrop.github.io/gdarch/rules/dependency-cycle.html
+::error file=tests/fixtures/node-path/hud.gd,line=9,title=gdarch (upward-node-access)::`get_node("..")` climbs 1 level with `..`, and `max` is 0%0Ahttps://tekrop.github.io/gdarch/rules/upward-node-access.html
+
+Checked 4 files (2 gd, 2 tscn) in [TIME]
+Found 2 errors
+
+----- stderr -----

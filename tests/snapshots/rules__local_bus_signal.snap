@@ -2,7 +2,7 @@
 source: tests/rules.rs
 expression: "regular(\"local-bus-signal\")"
 ---
-events.gd:3:1: warning[local-bus-signal] `Events.door_opened` is only emitted and connected in `level.tscn` and `door.tscn`
+tests/fixtures/local-bus-signal/events.gd:3: warning[local-bus-signal] `Events.door_opened` is only emitted and connected in `level.tscn` and `door.tscn`
 
 Checked 15 files (8 gd, 7 tscn) in [TIME]
 Found 1 warning

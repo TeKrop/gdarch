@@ -13,3 +13,4 @@ Checked 0 files in [TIME]
 All checks passed
 
 ----- stderr -----
+warning: [REPO]/tests/fixtures/minimal holds no .gd, .tscn or .tres file

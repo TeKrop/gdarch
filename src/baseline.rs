@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use serde::de::{self, Deserializer};
 use serde::{Deserialize, Serialize};
 
-use crate::model::{Amount, BaselineEntry, Error, StaleEntry, Violation};
+use crate::model::{Amount, BaselineEntry, Error, StaleEntry, Violation, Warning, allows_found};
 
 /// The baseline file's name, which no config key changes.
 const FILE_NAME: &str = "gdarch-baseline.json";
@@ -20,7 +20,7 @@ const FILE_NAME: &str = "gdarch-baseline.json";
 const VERSION: u32 = 1;
 
 /// How `update_baseline` changed the baseline file.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct BaselineChange {
     /// Entries written that the file didn't hold before, and with
@@ -33,6 +33,9 @@ pub struct BaselineChange {
     /// Violations the new file still doesn't accept, because
     /// [`BaselineUpdate::Rewrite`] never adds one.
     pub not_added: usize,
+    /// The warnings of the run, the ones `check` prints too, such as a bad
+    /// `gdarch:allow` that hides nothing and so leaves its violation to record.
+    pub warnings: Vec<Warning>,
 }
 
 /// What `update_baseline` does with violations the baseline doesn't hold yet.
@@ -301,7 +304,7 @@ fn tally(amount: Option<Amount>, value: Option<usize>) -> Amount {
 /// How the run `found` more than an entry `allows`, if it did.
 fn excess(allows: Amount, found: Amount) -> Option<String> {
     let grown = found.accepts(allows) && found != allows;
-    grown.then(|| format!("{}, baseline allows {}", found.found(), allows.number()))
+    grown.then(|| allows_found(allows, found))
 }
 
 /// The occurrences an entry that `allows` a count still covers where the
@@ -474,7 +477,7 @@ mod tests {
             .iter()
             .map(|violation| violation.message.as_str())
             .collect();
-        let note = " (3 found, baseline allows 2)";
+        let note = " (baseline allows 2, found 3)";
         assert_eq!(messages, [note, note, note, ""], "a new key gets no note");
     }
 
@@ -499,7 +502,7 @@ mod tests {
         assert_eq!(stale[0].found, Some(Amount::Count(1)));
         assert_eq!(
             stale[0].message(),
-            "baseline entry `node-search` `x` allows 2, 1 found, run `gdarch baseline` to update the baseline"
+            "`node-search` `x`: baseline allows 2, found 1"
         );
     }
 
@@ -516,11 +519,15 @@ mod tests {
         assert_eq!((accepted, stale), (vec![false], vec![]));
         let verdicts = classify(&grown, &entries).verdicts;
         explain(&mut grown, &verdicts);
-        assert_eq!(grown[0].message, " (11 measured, baseline allows 10)");
+        assert_eq!(grown[0].message, " (baseline allows 10, measured 11)");
         let Classified { verdicts, stale } = classify(&at(9), &entries);
         let accepted = are_accepted(&verdicts);
         assert_eq!(accepted, [true]);
         assert_eq!(stale[0].found, Some(Amount::Value(9)));
+        assert_eq!(
+            stale[0].message(),
+            "`fan-in`: baseline allows 10, measured 9"
+        );
     }
 
     #[test]
@@ -582,6 +589,7 @@ mod tests {
             removed: 1,
             lowered: 1,
             not_added: 3,
+            ..BaselineChange::default()
         };
         assert_eq!(change, expected);
     }

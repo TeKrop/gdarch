@@ -9,7 +9,7 @@ info:
 success: true
 exit_code: 0
 ----- stdout -----
-Checked 6 files (6 gd) in [TIME], 1 unparsed, 2 unresolved
+Checked 6 files (6 gd) in [TIME], 1 unparsed, 2 references not resolved, listed in --format json
 All checks passed
 
 ----- stderr -----

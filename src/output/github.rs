@@ -3,8 +3,8 @@
 use std::{fmt, iter};
 
 use super::style::PLAIN;
-use super::{docs_url, note};
-use crate::model::{Violation, Warning};
+use super::{STALE_FIX, docs_url, note};
+use crate::model::{RuleOrigin, Violation, Warning};
 
 /// One annotation per violation, then one `::error` per stale baseline
 /// entry, given as a violation, then one `::warning` per parse warning.
@@ -17,11 +17,16 @@ pub(super) fn write(
 ) -> fmt::Result {
     for violation in violations.iter().chain(stale) {
         let file = format!("{root_from_cwd}{}", violation.path);
-        let at = violation
-            .line
-            .map(|line| (line, violation.column.unwrap_or(1)));
-        annotation_start(out, violation.level.label(), &file, at)?;
-        let title = escape_property(&violation.rule);
+        annotation_start(
+            out,
+            violation.level.label(),
+            &file,
+            violation.line,
+            violation.column,
+        )?;
+        // Named after the tool, as ruff's `Ruff (F401)`, so a reader of the
+        // checks tab can tell which linter wrote it.
+        let title = escape_property(&format!("gdarch ({})", violation.rule));
         writeln!(
             out,
             ",title={title}::{}",
@@ -30,24 +35,30 @@ pub(super) fn write(
     }
     for warning in parse_warnings {
         let file = format!("{root_from_cwd}{}", warning.path.display());
-        let at = warning.position.map(|at| (at.line, at.column));
-        annotation_start(out, "warning", &file, at)?;
+        let (line, column) = warning
+            .position
+            .map_or((None, None), |at| (Some(at.line), Some(at.column)));
+        annotation_start(out, "warning", &file, line, column)?;
         writeln!(out, "::{}", escape_data(&warning.message))?;
     }
     Ok(())
 }
 
-/// `::command file=...`, then `,line=...,col=...` when there is a `(line,
-/// column)`.
+/// `::command file=...`, then `,line=...` and `,col=...` for the ones it
+/// knows.
 fn annotation_start(
     out: &mut impl fmt::Write,
     command: &str,
     file: &str,
-    at: Option<(usize, usize)>,
+    line: Option<usize>,
+    column: Option<usize>,
 ) -> fmt::Result {
     write!(out, "::{command} file={}", escape_property(file))?;
-    match at {
-        Some((line, column)) => write!(out, ",line={line},col={column}"),
+    if let Some(line) = line {
+        write!(out, ",line={line}")?;
+    }
+    match column {
+        Some(column) => write!(out, ",col={column}"),
         None => Ok(()),
     }
 }
@@ -58,9 +69,12 @@ fn message(violation: &Violation, root_from_cwd: &str) -> String {
         let text = note(related, root_from_cwd, PLAIN);
         format!("{root_from_cwd}{}:{} {text}", related.path, related.line)
     });
+    // A stale entry has no page, so the annotation says how to fix it.
+    let fix = (violation.origin == RuleOrigin::Baseline).then(|| format!("{STALE_FIX} the entry"));
     iter::once(violation.message.clone())
         .chain(related)
         .chain(docs_url(violation))
+        .chain(fix)
         .collect::<Vec<_>>()
         .join("\n")
 }

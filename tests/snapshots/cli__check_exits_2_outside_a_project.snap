@@ -11,4 +11,4 @@ exit_code: 2
 ----- stdout -----
 
 ----- stderr -----
-error: src is in no folder with a project.godot
+error: no project.godot in [REPO]/src or any folder above it

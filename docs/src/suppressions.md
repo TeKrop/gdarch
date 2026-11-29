@@ -43,11 +43,13 @@ An allow on a line of code never covers a file-level violation.
 
 ### Mistakes
 
-A comment whose text starts with `gdarch:allow` must follow the syntax. A missing or empty reason, an unknown rule ID or any other malformed allow stops the check with exit code 2:
+A comment whose text starts with `gdarch:allow` must follow the syntax. A missing or empty reason, an unknown rule ID or any other malformed allow gives a warning, and the check goes on:
 
 ```text
-error: bad.gd:3:36: unknown rule `no-such-rule` in `gdarch:allow`
+warning: bad.gd:3:36: unknown rule `no-such-rule` in `gdarch:allow`
 ```
+
+A malformed allow covers nothing. An unknown ID covers nothing either, and the other IDs of the same comment still apply. The violation a typo meant to hide still shows, so the typo can't go unseen.
 
 ### What has no inline allow
 
@@ -125,8 +127,8 @@ The key is readable text, never a line number, so an entry survives edits above 
 `count` says how many violations of that key the file may have. If the check finds more, every one of them fails, and the message says by how much:
 
 ```text
-grown.gd:5:1: error[node-search] `find_child("Player")` searches the tree for a node (2 found, baseline allows 1)
-grown.gd:6:1: error[node-search] `find_child("Player")` searches the tree for a node (2 found, baseline allows 1)
+grown.gd:5: error[node-search] `find_child("Player")` searches the tree for a node (baseline allows 1, found 2)
+grown.gd:6: error[node-search] `find_child("Player")` searches the tree for a node (baseline allows 1, found 2)
 ```
 
 The rules with a threshold, `fan-in`, `fan-out`, `public-interface`, `script-inheritance-depth` and `scene-inheritance-depth`, store the measured `value` instead. The check fails when the file measures above it. A file at or below its value passes, even when it is still over the rule's threshold. `gdarch baseline` lowers the value when the file improves and never raises it without `--add`.
@@ -138,9 +140,11 @@ The baseline records `warn` violations too, and matching ignores the level. Rais
 An entry is stale when it matches nothing or allows more than the check finds. An entry whose rule is now `off` or no longer exists, or whose violation is now excluded or allowed, is stale too. A stale entry fails the check with exit code 1:
 
 ```text
-lowered.gd: error[stale-baseline-entry] baseline entry `node-search` `find_child("Enemy")` allows 2, 1 found, run `gdarch baseline` to update the baseline
-swap.gd: error[stale-baseline-entry] baseline entry `node-search` `find_child("Old")` matches no violation, run `gdarch baseline` to update the baseline
+lowered.gd: error[stale-baseline-entry] `node-search` `find_child("Enemy")`: baseline allows 2, found 1
+swap.gd: error[stale-baseline-entry] `node-search` `find_child("Old")`: matches no violation
 ```
+
+Each line names the entry's rule and key, and leaves the key out when it is the rule ID, as for `fan-out`. The summary ends with `Run gdarch baseline to drop or lower the stale entries`.
 
 This is how the baseline shrinks. A fix leaves a stale entry, and `gdarch baseline` lowers or removes it. Turning a rule off for a while drops its entries.
 
@@ -170,4 +174,4 @@ After the rules run, gdarch:
 3. Applies inline allows. An allow in a file that `exclude` already covers is unused, and warns.
 4. Applies the baseline.
 
-Excluded and allowed violations appear in no output, and `gdarch baseline` never records them. The text formats hide baselined violations and count them on the summary line, as in `Found 3 errors (40 baselined)`. The [JSON format](output.md#json) keeps them, marked `"baselined": true`.
+Excluded and allowed violations appear in no output, and `gdarch baseline` never records them. The text formats hide baselined violations and count them on the summary line, as in `Found 3 errors, and the baseline accepted 40 violations`. The [JSON format](output.md#json) keeps them, marked `"baselined": true`.

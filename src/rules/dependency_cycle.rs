@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use super::{
     Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, declare_rule,
 };
-use crate::model::{Dependency, Level, Project, Related, Violation, is_external};
+use crate::model::{Dependency, Level, Project, Related, Violation, is_external, shortest_cycle};
 
 /// The fixture's two tangles, and `log.gd`, which `game/board.gd` uses but
 /// which uses nothing back. A link's id starts with its mechanism group,
@@ -157,16 +157,17 @@ fn violation(members: &[String], dependencies: &[Dependency]) -> Violation {
         .iter()
         .map(|d| (d.from.as_str(), d.to.as_str()))
         .collect();
+    // An all-external tangle keeps an external path, so the engine drops it.
+    let path = members
+        .iter()
+        .find(|member| !is_external(member))
+        .unwrap_or(&members[0]);
+    let cycle = shortest_cycle(path, &pairs).join(" -> ");
     Violation {
         rule: DependencyCycle::META.id.into(),
-        // An all-external tangle keeps an external path, so the engine drops it.
-        path: members
-            .iter()
-            .find(|member| !is_external(member))
-            .unwrap_or(&members[0])
-            .clone(),
+        path: path.clone(),
         message: format!(
-            "{} files depend on each other through {} dependencies",
+            "{} files depend on each other through {} dependencies: {cycle}",
             members.len(),
             pairs.len()
         ),

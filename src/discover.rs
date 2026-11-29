@@ -29,7 +29,11 @@ pub(crate) fn find_root(root: &Path, focus: &[PathBuf]) -> Result<PathBuf, Error
         let found = absolute
             .ancestors()
             .find(|folder| folder.join("project.godot").is_file())
-            .ok_or_else(|| path_error(PathProblem::NoProject))?;
+            // The absolute path, so the error names the folders it searched.
+            .ok_or_else(|| Error::Path {
+                path: shown(&absolute),
+                problem: PathProblem::NoProject,
+            })?;
         match &found_root {
             Some(first) if first != found => {
                 return Err(path_error(PathProblem::OtherProject {
@@ -59,6 +63,14 @@ fn canonical(path: &Path) -> Result<PathBuf, Error> {
         path: path.to_path_buf(),
         source,
     })
+}
+
+/// `path` without the `\\?\` prefix `canonicalize` adds on Windows, for a
+/// message the user reads.
+// shortcut: leaves a `\\?\UNC\` network path as it is; strip it to `\\` if users hit one.
+pub(crate) fn shown(path: &Path) -> PathBuf {
+    let stripped = path.to_str().and_then(|text| text.strip_prefix(r"\\?\"));
+    stripped.map_or_else(|| path.to_path_buf(), PathBuf::from)
 }
 
 /// The bytes of `root`'s `project.godot`.
@@ -391,6 +403,12 @@ mod tests {
                 "visible {visible}"
             );
         }
+    }
+
+    #[test]
+    fn shown_drops_the_verbatim_prefix_of_a_windows_path() {
+        assert_eq!(shown(Path::new(r"\\?\C:\game")), PathBuf::from(r"C:\game"));
+        assert_eq!(shown(Path::new("/game")), PathBuf::from("/game"));
     }
 
     #[test]

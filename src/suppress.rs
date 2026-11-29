@@ -7,11 +7,11 @@ use std::path::PathBuf;
 
 use crate::config::Config;
 use crate::model::{
-    Error, LineViews, MemberKind, Position, Project, Violation, Warning, in_focus, is_external,
+    LineViews, MemberKind, Position, Project, Violation, Warning, in_focus, is_external,
 };
 use crate::rules::{Enabled, Scope, known_ids, tangle_files};
 
-/// What an allow comment must look like, for the malformed-allow error.
+/// What an allow comment must look like, for the malformed-allow warning.
 const SYNTAX: &str = "expected `# gdarch:allow <id>[, <id>...] -- <reason>`";
 
 /// One suppression: a `# gdarch:allow` comment of a script.
@@ -36,27 +36,32 @@ struct AllowedId {
     column: usize,
 }
 
-/// The suppressions of every project script. An addon's can only be unused,
-/// since the engine drops its violations first, and the user can't fix its
-/// code, so gdarch never reads them.
-fn project_suppressions(project: &Project, config: &Config) -> Result<Vec<Suppression>, Error> {
+/// The suppressions of every project script, and a warning on each bad one.
+/// An addon's can only be unused, since the engine drops its violations
+/// first, and the user can't fix its code, so gdarch never reads them.
+fn project_suppressions(project: &Project, config: &Config) -> (Vec<Suppression>, Vec<Warning>) {
     let known = known_ids(config);
     let scripts = project.scripts.iter();
     let scripts = scripts.filter(|(path, _)| !is_external(path));
-    let found =
-        scripts.map(|(path, script)| suppressions(path, &script.lines, |id| known.contains(id)));
-    let found: Vec<Vec<Suppression>> = found.collect::<Result<_, _>>()?;
-    Ok(found.into_iter().flatten().collect())
+    let mut found = Vec::new();
+    let mut warnings = Vec::new();
+    for (path, script) in scripts {
+        let (suppressions, bad) = suppressions(path, &script.lines, |id| known.contains(id));
+        found.extend(suppressions);
+        warnings.extend(bad);
+    }
+    (found, warnings)
 }
 
-/// The suppressions of the script at `path`, read from `lines`. A comment
-/// that starts with `gdarch:allow` and doesn't parse, or that names an ID
-/// `is_known` rejects, is a config error at the script.
+/// The suppressions of the script at `path`, read from `lines`, and a
+/// warning at each comment that starts with `gdarch:allow` and doesn't parse,
+/// which allows nothing, or at each ID `is_known` rejects, which the comment
+/// then leaves out. A typo hides no other result, as ruff does with `# noqa`.
 fn suppressions(
     path: &str,
     lines: &LineViews,
     is_known: impl Fn(&str) -> bool,
-) -> Result<Vec<Suppression>, Error> {
+) -> (Vec<Suppression>, Vec<Warning>) {
     // A comment runs to the end of its line, so the code view of a line is a
     // prefix of the raw line, and what follows it is the comment.
     let code: Vec<bool> = lines
@@ -71,39 +76,59 @@ fn suppressions(
     // A last line that holds only a comment has no code line at all.
     let code_lines = lines.code.lines().chain(iter::repeat(""));
     let mut found = Vec::new();
+    let mut warnings = Vec::new();
     for (index, (raw_line, code_line)) in lines.raw.lines().zip(code_lines).enumerate() {
         let comment = raw_line
             .get(code_line.len()..)
             .unwrap_or_default()
             .trim_start();
-        let Some(ids) = parse_ids(path, index + 1, raw_line, comment, &is_known)? else {
+        let Some(parsed) = parse_ids(path, index + 1, raw_line, comment, &is_known) else {
             continue;
         };
+        warnings.extend(parsed.warnings);
+        if parsed.ids.is_empty() {
+            continue;
+        }
         found.push(Suppression {
             path: path.to_string(),
             line: index + 1,
-            ids,
+            ids: parsed.ids,
             covered_line: covered_line(&code, index),
             header: index < first_code,
         });
     }
-    Ok(found)
+    (found, warnings)
+}
+
+/// The IDs an allow comment allows, and a warning per problem that took an
+/// ID or the whole comment out.
+struct ParsedIds {
+    ids: Vec<AllowedId>,
+    warnings: Vec<Warning>,
+}
+
+impl ParsedIds {
+    /// A malformed allow, which allows nothing and gives one `warning`.
+    fn malformed(warning: Warning) -> Self {
+        Self {
+            ids: Vec::new(),
+            warnings: vec![warning],
+        }
+    }
 }
 
 /// The rule IDs of the suppression `comment` ends `raw_line` with, the 1-based
 /// `line` of the script at `path`, each with its 1-based column. `None` when
-/// the comment is no allow, and a config error when it is a malformed one or
-/// names an ID `is_known` rejects.
+/// the comment is no allow. A malformed one has no ID and one warning, and an
+/// ID `is_known` rejects is left out with a warning.
 fn parse_ids(
     path: &str,
     line: usize,
     raw_line: &str,
     comment: &str,
     is_known: &impl Fn(&str) -> bool,
-) -> Result<Option<Vec<AllowedId>>, Error> {
-    let Some(parsed) = parse(comment) else {
-        return Ok(None);
-    };
+) -> Option<ParsedIds> {
+    let parsed = parse(comment)?;
     // The 1-based column of the byte `offset` of `comment`.
     let column = |offset: usize| {
         raw_line[..raw_line.len() - comment.len() + offset]
@@ -111,24 +136,30 @@ fn parse_ids(
             .count()
             + 1
     };
-    let error = |offset: usize, message: String| Error::Config {
-        file: PathBuf::from(path),
-        line,
-        column: column(offset),
+    let warning = |offset: usize, message: String| Warning {
+        path: PathBuf::from(path),
+        position: Some(Position {
+            line,
+            column: column(offset),
+        }),
         message,
     };
-    let ids = parsed.map_err(|message| error(0, message))?;
-    if let Some(&(id, offset)) = ids.iter().find(|(id, _)| !is_known(id)) {
-        return Err(error(
-            offset,
-            format!("unknown rule `{id}` in `gdarch:allow`"),
-        ));
-    }
-    let ids = ids.iter().map(|&(id, offset)| AllowedId {
+    let ids = match parsed {
+        Ok(ids) => ids,
+        Err(message) => return Some(ParsedIds::malformed(warning(0, message))),
+    };
+    let (known, unknown): (Vec<_>, Vec<_>) = ids.into_iter().partition(|(id, _)| is_known(id));
+    let warnings = unknown
+        .into_iter()
+        .map(|(id, offset)| warning(offset, format!("unknown rule `{id}` in `gdarch:allow`")));
+    let ids = known.into_iter().map(|(id, offset)| AllowedId {
         id: id.to_string(),
         column: column(offset),
     });
-    Ok(Some(ids.collect()))
+    Some(ParsedIds {
+        ids: ids.collect(),
+        warnings: warnings.collect(),
+    })
 }
 
 /// The 1-based code line a suppression on the 0-based line `index` covers: that
@@ -176,19 +207,15 @@ fn parse(comment: &str) -> Option<Result<Vec<(&str, usize)>, String>> {
 /// script's suppression hides, applied in that order (SPEC.md §8.4), and a warning
 /// per `exclude` entry or allow ID that hides nothing. Only the warnings
 /// follow `focus` (SPEC.md §11), and a rule that is off, so not in `rules`, gets
-/// none.
-///
-/// # Errors
-///
-/// A config error at a malformed suppression or one that names an unknown rule.
+/// none. The warnings on bad allows come first and cover the whole project.
 pub(crate) fn apply(
     violations: Vec<Violation>,
     rules: &[Enabled],
     project: &Project,
     config: &Config,
     focus: &[String],
-) -> Result<(Vec<Violation>, Vec<Warning>), Error> {
-    let suppressions = project_suppressions(project, config)?;
+) -> (Vec<Violation>, Vec<Warning>) {
+    let (suppressions, mut warnings) = project_suppressions(project, config);
     let by_id: BTreeMap<&str, &Enabled> = rules.iter().map(|rule| (rule.rule.id(), rule)).collect();
     let mut used_excludes = BTreeSet::new();
     let mut used_suppressions = BTreeSet::new();
@@ -205,14 +232,20 @@ pub(crate) fn apply(
             kept.push(violation);
         }
     }
-    let mut warnings = unused_excludes(rules, &used_excludes, project, config, focus);
+    warnings.extend(unused_excludes(
+        rules,
+        &used_excludes,
+        project,
+        config,
+        focus,
+    ));
     warnings.extend(unused_suppressions(
         &suppressions,
         &by_id,
         &used_suppressions,
         focus,
     ));
-    Ok((kept, warnings))
+    (kept, warnings)
 }
 
 /// The indices of `enabled`'s `exclude` entries that match a path `violation`
@@ -325,15 +358,16 @@ fn unused_suppressions(
 mod tests {
     use super::*;
 
-    /// The suppressions of `source`, where every rule ID but `unknown-rule` is known.
-    fn allows_in(source: &str) -> Result<Vec<Suppression>, Error> {
+    /// The suppressions of `source`, where every rule ID but `unknown-rule`
+    /// is known, and the warnings on its bad ones.
+    fn allows_in(source: &str) -> (Vec<Suppression>, Vec<Warning>) {
         let lines = crate::script::line_views(source);
         suppressions("a.gd", &lines, |id| id != "unknown-rule")
     }
 
     /// Each allow of `source` as `(line, covered line, header)`.
     fn placed(source: &str) -> Vec<(usize, Option<usize>, bool)> {
-        let allows = allows_in(source).unwrap();
+        let (allows, _) = allows_in(source);
         allows
             .iter()
             .map(|a| (a.line, a.covered_line, a.header))
@@ -371,7 +405,7 @@ func f():
     fn allows_read_crlf_files_and_columns_of_each_id() {
         let source =
             "var a = 1  # gdarch:allow a, b -- two\r\nvar é = 2 #gdarch:allow c -- tight\r\n";
-        let allows = allows_in(source).unwrap();
+        let (allows, _) = allows_in(source);
         let ids: Vec<Vec<(&str, usize)>> = allows
             .iter()
             .map(|a| {
@@ -386,7 +420,7 @@ func f():
     }
 
     #[test]
-    fn a_bad_allow_is_a_config_error_at_the_comment() {
+    fn a_bad_allow_warns_at_the_comment_and_allows_nothing() {
         let cases = [
             ("# gdarch:allow a", "a.gd:1:1: `gdarch:allow` has no reason"),
             (
@@ -410,19 +444,39 @@ func f():
                 "a.gd:1:1: malformed `gdarch:allow`",
             ),
             (
-                "x = 1 # gdarch:allow a, unknown-rule -- why",
-                "a.gd:1:25: unknown rule `unknown-rule` in `gdarch:allow`",
+                "x = 1 # gdarch:allow unknown-rule -- why",
+                "a.gd:1:22: unknown rule `unknown-rule` in `gdarch:allow`",
             ),
         ];
         for (source, expected) in cases {
-            let error = allows_in(source).unwrap_err().to_string();
-            assert!(error.starts_with(expected), "{source:?} gave {error:?}");
+            let (allows, warnings) = allows_in(source);
+            assert_eq!(allows, [], "{source:?} still allows");
+            let warning = warnings.first().map(ToString::to_string);
+            assert!(
+                warning.as_ref().is_some_and(|w| w.starts_with(expected)),
+                "{source:?} gave {warning:?}"
+            );
         }
     }
 
     #[test]
+    fn an_unknown_id_allows_nothing_and_the_known_ones_still_allow() {
+        let (allows, warnings) = allows_in("x = 1 # gdarch:allow a, unknown-rule -- why");
+        let ids: Vec<&str> = allows[0]
+            .ids
+            .iter()
+            .map(|named| named.id.as_str())
+            .collect();
+        assert_eq!(ids, ["a"]);
+        assert_eq!(
+            warnings.iter().map(ToString::to_string).collect::<Vec<_>>(),
+            ["a.gd:1:25: unknown rule `unknown-rule` in `gdarch:allow`"]
+        );
+    }
+
+    #[test]
     fn a_comment_that_only_mentions_gdarch_allow_is_no_allow() {
-        let allows = allows_in("# see gdarch:allow in the docs\n## gdarch:allow\n").unwrap();
-        assert_eq!(allows, []);
+        let (allows, warnings) = allows_in("# see gdarch:allow in the docs\n## gdarch:allow\n");
+        assert_eq!((allows, warnings), (vec![], vec![]));
     }
 }

@@ -32,6 +32,6 @@ A project that has run without gdarch often has many violations on its first run
 
 1. Run `gdarch baseline`. It writes every current violation to `gdarch-baseline.json`, next to the config file the run uses, or next to `project.godot` when there's no config file.
 2. Commit `gdarch-baseline.json`.
-3. Run `gdarch check` in CI. It hides the recorded violations and counts them on the summary line, as in `All checks passed (40 baselined)`.
+3. Run `gdarch check` in CI. It hides the recorded violations and counts them on the summary line, as in `All checks passed, and the baseline accepted 40 violations`.
 
 The baseline only shrinks. When you fix a recorded violation, its entry becomes stale and fails the run until you run `gdarch baseline` again. [Suppressions and baseline](suppressions.md) explains stale entries and `--add`, and the inline allows and per-rule `exclude` for violations you accept for good.

@@ -11,15 +11,15 @@ info:
 success: false
 exit_code: 1
 ----- stdout -----
-::error file=tests/fixtures/baseline/grown.gd,line=5,col=1,title=node-search::`find_child("Player")` searches the tree for a node (2 found, baseline allows 1)%0Ahttps://tekrop.github.io/gdarch/rules/node-search.html
-::error file=tests/fixtures/baseline/grown.gd,line=6,col=1,title=node-search::`find_child("Player")` searches the tree for a node (2 found, baseline allows 1)%0Ahttps://tekrop.github.io/gdarch/rules/node-search.html
-::error file=tests/fixtures/baseline/swap.gd,line=5,col=1,title=node-search::`find_child("New")` searches the tree for a node%0Ahttps://tekrop.github.io/gdarch/rules/node-search.html
-::error file=tests/fixtures/baseline/hub.gd,title=stale-baseline-entry::baseline entry `fan-out` `fan-out` allows a value of 3, 2 measured, run `gdarch baseline` to update the baseline
-::error file=tests/fixtures/baseline/log.gd,title=stale-baseline-entry::baseline entry `gone-rule` `anything` matches no violation, run `gdarch baseline` to update the baseline
-::error file=tests/fixtures/baseline/lowered.gd,title=stale-baseline-entry::baseline entry `node-search` `find_child("Enemy")` allows 2, 1 found, run `gdarch baseline` to update the baseline
-::error file=tests/fixtures/baseline/swap.gd,title=stale-baseline-entry::baseline entry `node-search` `find_child("Old")` matches no violation, run `gdarch baseline` to update the baseline
+::error file=tests/fixtures/baseline/grown.gd,line=5,title=gdarch (node-search)::`find_child("Player")` searches the tree for a node (baseline allows 1, found 2)%0Ahttps://tekrop.github.io/gdarch/rules/node-search.html
+::error file=tests/fixtures/baseline/grown.gd,line=6,title=gdarch (node-search)::`find_child("Player")` searches the tree for a node (baseline allows 1, found 2)%0Ahttps://tekrop.github.io/gdarch/rules/node-search.html
+::error file=tests/fixtures/baseline/swap.gd,line=5,title=gdarch (node-search)::`find_child("New")` searches the tree for a node%0Ahttps://tekrop.github.io/gdarch/rules/node-search.html
+::error file=tests/fixtures/baseline/hub.gd,title=gdarch (stale-baseline-entry)::`fan-out`: baseline allows 3, measured 2%0ARun gdarch baseline to drop or lower the entry
+::error file=tests/fixtures/baseline/log.gd,title=gdarch (stale-baseline-entry)::`gone-rule` `anything`: matches no violation%0ARun gdarch baseline to drop or lower the entry
+::error file=tests/fixtures/baseline/lowered.gd,title=gdarch (stale-baseline-entry)::`node-search` `find_child("Enemy")`: baseline allows 2, found 1%0ARun gdarch baseline to drop or lower the entry
+::error file=tests/fixtures/baseline/swap.gd,title=gdarch (stale-baseline-entry)::`node-search` `find_child("Old")`: matches no violation%0ARun gdarch baseline to drop or lower the entry
 
 Checked 5 files (5 gd) in [TIME]
-Found 3 errors and 4 stale baseline entries (3 baselined)
+Found 3 errors and 4 stale baseline entries, and the baseline accepted 3 violations
 
 ----- stderr -----

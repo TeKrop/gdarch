@@ -1,19 +1,19 @@
 ---
 source: tests/config.rs
-expression: report(&outcome)
+expression: "redact(&report(&outcome), &root)"
 ---
 warning: [CONFIG]/forbid.toml:36:6: print-through-log: `exclude` entry `nothing.gd` removes no file
-app/game.gd:3:3: warning[raw-game] Game is named, even in a comment.
-app/game.gd:6:2: error[game-outside-rules] Reach Game only through Game.Rules.
-app/game.gd:6:2: warning[identifier-game] Game is named outside a string.
-app/game.gd:6:2: warning[raw-game] Game is named, even in a comment.
-app/game.gd:7:12: error[game-outside-rules] Reach Game only through Game.Rules.
-app/game.gd:7:12: warning[raw-game] Game is named, even in a comment.
-app/game.gd:8:2: error[print-through-log] Every print() goes through Log.
-app/hud.tscn:4:9: error[game-outside-rules] Reach Game only through Game.Rules.
-app/hud.tscn:4:9: warning[raw-game] Game is named, even in a comment.
-app/rules.tres:4:9: error[game-outside-rules] Reach Game only through Game.Rules.
-app/rules.tres:4:9: warning[raw-game] Game is named, even in a comment.
+tests/fixtures/forbid/app/game.gd:3:3: warning[raw-game] Game is named, even in a comment.
+tests/fixtures/forbid/app/game.gd:6:2: error[game-outside-rules] Reach Game only through Game.Rules.
+tests/fixtures/forbid/app/game.gd:6:2: warning[identifier-game] Game is named outside a string.
+tests/fixtures/forbid/app/game.gd:6:2: warning[raw-game] Game is named, even in a comment.
+tests/fixtures/forbid/app/game.gd:7:12: error[game-outside-rules] Reach Game only through Game.Rules.
+tests/fixtures/forbid/app/game.gd:7:12: warning[raw-game] Game is named, even in a comment.
+tests/fixtures/forbid/app/game.gd:8:2: error[print-through-log] Every print() goes through Log.
+tests/fixtures/forbid/app/hud.tscn:4:9: error[game-outside-rules] Reach Game only through Game.Rules.
+tests/fixtures/forbid/app/hud.tscn:4:9: warning[raw-game] Game is named, even in a comment.
+tests/fixtures/forbid/app/rules.tres:4:9: error[game-outside-rules] Reach Game only through Game.Rules.
+tests/fixtures/forbid/app/rules.tres:4:9: warning[raw-game] Game is named, even in a comment.
 
-Checked 5 files (3 gd, 1 tscn, 1 tres) in [TIME], 2 unresolved
+Checked 5 files (3 gd, 1 tscn, 1 tres) in [TIME], 2 references not resolved, listed in --format json
 Found 5 errors and 6 warnings

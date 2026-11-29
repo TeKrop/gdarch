@@ -197,7 +197,7 @@ fn an_entry_turns_stale_when_its_violation_goes_away_by_config() {
     );
     fs::write(excluded.join("gdarch.toml"), config).unwrap();
     let lines = stale_lines(&excluded);
-    let lowered = lines.iter().find(|line| line.starts_with("lowered.gd"));
+    let lowered = lines.iter().find(|line| line.contains("lowered.gd:"));
     assert!(
         lowered.is_some_and(|line| line.contains("matches no violation")),
         "{lines:#?}"
@@ -211,5 +211,26 @@ fn an_entry_turns_stale_when_its_violation_goes_away_by_config() {
     assert!(
         log.is_some_and(|line| line.contains("matches no violation")),
         "{lines:#?}"
+    );
+}
+
+/// A bad allow no longer stops the run, so `gdarch baseline` must warn on
+/// it, or it would record the violation the typo meant to hide.
+#[test]
+fn an_update_returns_the_warnings_of_the_run() {
+    let dir = copy("warnings");
+    let script = fs::read_to_string(dir.join("hub.gd")).unwrap();
+    fs::write(
+        dir.join("hub.gd"),
+        format!("{script}# gdarch:allow no-such-rule -- a typo\n"),
+    )
+    .unwrap();
+    let change = update_baseline(&dir, None, BaselineUpdate::Rewrite).unwrap();
+    let warnings: Vec<String> = change.warnings.iter().map(ToString::to_string).collect();
+    assert!(
+        warnings
+            .iter()
+            .any(|warning| warning.contains("unknown rule `no-such-rule`")),
+        "{warnings:?}"
     );
 }

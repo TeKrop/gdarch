@@ -6,9 +6,11 @@ info:
     - check
     - tests/fixtures/suppress-error
 ---
-success: false
-exit_code: 2
+success: true
+exit_code: 0
 ----- stdout -----
+Checked 1 file (1 gd) in [TIME]
+All checks passed
 
 ----- stderr -----
-error: bad.gd:3:36: unknown rule `no-such-rule` in `gdarch:allow`
+warning: bad.gd:3:36: unknown rule `no-such-rule` in `gdarch:allow`

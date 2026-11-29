@@ -16,7 +16,7 @@ exceptions:
   Tarjan's algorithm for `folder-cycle`. It masks the examples of project
   rules with `script`'s line views through a function `lib.rs` passes in.
 - `suppress` reads `config` for the per-rule `exclude` lists, and `rules` to
-  reject an inline allow that names an unknown rule.
+  warn on an inline allow that names an unknown rule.
 - `docs` reads `config` and `rules` to render the rule pages and the config
   schema.
 

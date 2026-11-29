@@ -2,16 +2,16 @@
 source: tests/rules.rs
 expression: "regular(\"folder-cycle\")"
 ---
-.: error[folder-cycle] 3 folder groups depend on each other through 5 folder dependencies (5 file pairs)
-    . -> game (1 file pair)
-    game -> . (1 file pair)
+tests/fixtures/folder-cycle/.: error[folder-cycle] 3 folder groups depend on each other through 5 folder dependencies (5 file pairs): . -> game -> .
+    tests/fixtures/folder-cycle/. -> tests/fixtures/folder-cycle/game (1 file pair)
+    tests/fixtures/folder-cycle/game -> tests/fixtures/folder-cycle/. (1 file pair)
     ... 3 more folder dependencies between 1 more folder group, see --format full
-app: error[folder-cycle] 2 folder groups depend on each other through 2 folder dependencies (2 file pairs)
-    app -> app/magik (1 file pair)
-    app/magik -> app (1 file pair)
-app/magik: error[folder-cycle] 2 folder groups depend on each other through 2 folder dependencies (3 file pairs)
-    app/magik -> app/magik/spells (2 file pairs)
-    app/magik/spells -> app/magik (1 file pair)
+tests/fixtures/folder-cycle/app: error[folder-cycle] 2 folder groups depend on each other through 2 folder dependencies (2 file pairs): app -> app/magik -> app
+    tests/fixtures/folder-cycle/app -> tests/fixtures/folder-cycle/app/magik (1 file pair)
+    tests/fixtures/folder-cycle/app/magik -> tests/fixtures/folder-cycle/app (1 file pair)
+tests/fixtures/folder-cycle/app/magik: error[folder-cycle] 2 folder groups depend on each other through 2 folder dependencies (3 file pairs): app/magik -> app/magik/spells -> app/magik
+    tests/fixtures/folder-cycle/app/magik -> tests/fixtures/folder-cycle/app/magik/spells (2 file pairs)
+    tests/fixtures/folder-cycle/app/magik/spells -> tests/fixtures/folder-cycle/app/magik (1 file pair)
 
 Checked 12 files (12 gd) in [TIME]
 Found 3 errors

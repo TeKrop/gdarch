@@ -13,22 +13,29 @@ exit_code: 0
 ----- stdout -----
 [1m[32mdependency-cycle[0m
 
-Flags each tangle: two or more project files that all reach each
-other through dependencies. Cut one dependency on every cycle to fix it.
+Flags each tangle: two or more project files that all reach each other
+through dependencies. Cut one dependency on every cycle to fix it.
 
 The violation sits on the tangle's first file in path order and lists
 every dependency inside the tangle. A tangle made only of files under
 [1m[36maddons/[0m isn't reported, because the project can't fix it.
 
-For example, [1m[36ma.gd[0m and [1m[36mb.gd[0m form a tangle when [1m[36mA[0m types a variable
-as [1m[36mB[0m and [1m[36mB[0m extends [1m[36mA[0m. A file that others use but that uses none
-of them back, such as a logger, stays out of every tangle.
+For example, [1m[36ma.gd[0m and [1m[36mb.gd[0m form a tangle when [1m[36mA[0m types a variable as [1m[36mB[0m
+and [1m[36mB[0m extends [1m[36mA[0m. A file that others use but that uses none of them back,
+such as a logger, stays out of every tangle.
 
 [1m[32mHow to fix[0m
 
-Find a dependency on the cycle that you can cut. When a child node calls its parent, give the child a signal (https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) to emit instead, and let the parent connect to it. The child then no longer refers to the parent's script. When two scripts share code, move that code into a third script that both use.
+Find a dependency on the cycle that you can cut. When a child node calls
+its parent, give the child a signal
+(https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html)
+to emit instead, and let the parent connect to it. The child then no
+longer refers to the parent's script. When two scripts share code, move
+that code into a third script that both use.
 
-Below, [1m[36mPlayer[0m casts its parent to [1m[36mLevel[0m to add a point, and [1m[36mLevel[0m types its child as [1m[36mPlayer[0m. After the fix, [1m[36mPlayer[0m emits [1m[36mcoin_collected[0m and [1m[36mLevel[0m connects to it, so only [1m[36mLevel[0m depends on [1m[36mPlayer[0m.
+Below, [1m[36mPlayer[0m casts its parent to [1m[36mLevel[0m to add a point, and [1m[36mLevel[0m types
+its child as [1m[36mPlayer[0m. After the fix, [1m[36mPlayer[0m emits [1m[36mcoin_collected[0m and
+[1m[36mLevel[0m connects to it, so only [1m[36mLevel[0m depends on [1m[36mPlayer[0m.
 
 [1m[32mBefore[0m
 
@@ -87,7 +94,15 @@ Below, [1m[36mPlayer[0m casts its parent to [1m[36mLevel[0m to add a point
 
 [1m[32mWhy[0m
 
-Godot doesn't stop most script cycles. GDScript 2.0 loads two scripts that type each other through [1m[36mclass_name[0m, two that [1m[36mpreload[0m each other, and a script that extends one that refers back to it. It rejects only an [1m[36mextends[0m chain that loops back, and its editor refuses to instance a scene inside itself. A cycle couples its files, so you can't read, test, reuse or move one of them without the others. The Martin and import-linter sources state the rule for packages in other languages. gdarch applies it per file, since a Godot project has no package boundary.
+Godot doesn't stop most script cycles. GDScript 2.0 loads two scripts
+that type each other through [1m[36mclass_name[0m, two that [1m[36mpreload[0m each other,
+and a script that extends one that refers back to it. It rejects only an
+[1m[36mextends[0m chain that loops back, and its editor refuses to instance a
+scene inside itself. A cycle couples its files, so you can't read, test,
+reuse or move one of them without the others. The Martin and
+import-linter sources state the rule for packages in other languages.
+gdarch applies it per file, since a Godot project has no package
+boundary.
 
 [1m[32mSettings[0m
 
@@ -108,24 +123,38 @@ With no config, the rule's level is [1m[36merror[0m.
 
 [1m[32mBaseline[0m
 
-One entry per distinct file pair inside the tangle. A tangle passes only when every file pair inside it is baselined.
+One entry per distinct file pair inside the tangle. A tangle passes only
+when every file pair inside it is baselined.
 
 [1m[32mSources[0m
 
-- Verified: Robert C. Martin, Granularity, the Acyclic Dependencies Principle (https://web.archive.org/web/20151130032005/http://www.objectmentor.com/resources/articles/granularity.pdf). About C++ packages, not Godot.
+- Verified: Robert C. Martin, Granularity, the Acyclic Dependencies
+  Principle
+  (https://web.archive.org/web/20151130032005/http://www.objectmentor.com/resources/articles/granularity.pdf).
+  About C++ packages, not Godot.
 
-    THE DEPENDENCY STRUCTURE BETWEEN PACKAGES MUST BE A DIRECTED ACYCLIC GRAPH (DAG). THAT IS, THERE MUST BE NO CYCLES IN THE DEPENDENCY STRUCTURE.
+    THE DEPENDENCY STRUCTURE BETWEEN PACKAGES MUST BE A DIRECTED ACYCLIC
+    GRAPH (DAG). THAT IS, THERE MUST BE NO CYCLES IN THE DEPENDENCY
+    STRUCTURE.
 
-- Verified: import-linter, Acyclic siblings contract (https://import-linter.readthedocs.io/en/stable/contract_types/acyclic_siblings/). About Python packages, not Godot.
+- Verified: import-linter, Acyclic siblings contract
+  (https://import-linter.readthedocs.io/en/stable/contract_types/acyclic_siblings/).
+  About Python packages, not Godot.
 
-    An acyclic siblings contract forbids dependency cycles between siblings.
+    An acyclic siblings contract forbids dependency cycles between
+    siblings.
 
-- Verified: Godot, Source of the GDScript analyzer (https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_analyzer.cpp#L613). The only cycle GDScript rejects is an [1m[36mextends[0m chain that loops back.
+- Verified: Godot, Source of the GDScript analyzer
+  (https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_analyzer.cpp#L613).
+  The only cycle GDScript rejects is an [1m[36mextends[0m chain that loops back.
 
     Cyclic inheritance.
 
-- Verified: Godot, Source of the scene tree dock (https://github.com/godotengine/godot/blob/4.7-stable/editor/docks/scene_tree_dock.cpp#L345). The editor refuses to instance a scene inside itself.
+- Verified: Godot, Source of the scene tree dock
+  (https://github.com/godotengine/godot/blob/4.7-stable/editor/docks/scene_tree_dock.cpp#L345).
+  The editor refuses to instance a scene inside itself.
 
-    Cannot instantiate the scene '%s' because the current scene exists within one of its nodes.
+    Cannot instantiate the scene '%s' because the current scene exists
+    within one of its nodes.
 
 ----- stderr -----

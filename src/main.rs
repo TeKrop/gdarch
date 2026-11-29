@@ -85,7 +85,13 @@ enum Command {
         path: PathBuf,
     },
     /// List the built-in rules, or print one rule's page.
-    #[command(after_long_help = rule_help())]
+    #[command(after_long_help = long_help(
+        "Reads no project and no config, so the list holds only the built-in rules.",
+        &[
+            ("gdarch rule", "List the built-in rules and what each flags"),
+            ("gdarch rule dependency-cycle", "Print the page of one rule"),
+        ],
+    ))]
     Rule {
         /// The rule to print, such as `dependency-cycle`.
         id: Option<String>,
@@ -140,27 +146,6 @@ fn long_help(description: &str, examples: &[(&str, &str)]) -> String {
             gdarch::paint(gdarch::LITERAL, command),
             ""
         );
-    }
-    help
-}
-
-/// `rule`'s long help, which ends with the list `gdarch rule` prints.
-fn rule_help() -> String {
-    let examples = long_help(
-        "Reads no project and no config, so the list holds only the built-in rules.",
-        &[
-            ("gdarch rule", "List the built-in rules"),
-            ("gdarch rule dependency-cycle", "Print the page of one rule"),
-        ],
-    );
-    // The list can't fail: only an unknown ID does.
-    let list = gdarch::rule_docs(None).unwrap_or_default();
-    let mut help = format!(
-        "{examples}\n\n{}",
-        gdarch::paint(gdarch::HEADING, "Built-in rules:")
-    );
-    for line in list.lines() {
-        let _ = write!(help, "\n  {line}");
     }
     help
 }
@@ -236,15 +221,19 @@ fn check(paths: &[PathBuf], config: Option<&Path>, format: gdarch::Format) -> Ex
 /// Runs `gdarch baseline` on the project that holds `path`.
 fn baseline(path: &Path, config: Option<&Path>, update: gdarch::BaselineUpdate) -> ExitCode {
     match gdarch::update_baseline(path, config, update) {
-        Ok(change) => baseline_written(change),
+        Ok(change) => baseline_written(&change),
         Err(error) => fail(&error),
     }
 }
 
-/// Prints on stderr what `gdarch baseline` changed, with a hint to use
-/// `--add` when it left new violations out, and returns exit code 0.
-fn baseline_written(change: gdarch::BaselineChange) -> ExitCode {
+/// Prints on stderr the run's warnings and what `gdarch baseline` changed,
+/// with a hint to use `--add` when it left new violations out, and returns
+/// exit code 0.
+fn baseline_written(change: &gdarch::BaselineChange) -> ExitCode {
     let mut stderr = anstream::stderr();
+    for warning in &change.warnings {
+        let _ = writeln!(stderr, "{}", gdarch::warning_line(warning));
+    }
     if change.not_added > 0 {
         let summary = format!(
             "{} removed, {} lowered, {} not added. Run `gdarch baseline --add` to add them.",
