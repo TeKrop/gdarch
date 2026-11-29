@@ -36,9 +36,9 @@ declare_rule! {
     /// is hard to change.
     ///
     /// Each user counts once, however many times it uses the file, and a
-    /// file using itself doesn't count. A file under `addons/` is never
-    /// flagged. An event bus, an autoload whose script declares only signals,
-    /// is never flagged, since every node that talks through it uses it by
+    /// file using itself doesn't count. The rule never flags a file under
+    /// `addons/`. It never flags an event bus, an autoload whose script
+    /// declares only signals, since every node that talks through it uses it by
     /// design. The violation reports the measured count.
     ///
     /// For example, with `max = 2`, a file that three files use is flagged,
@@ -143,9 +143,8 @@ impl Rule for FanIn {
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
         let users = distinct_others(project.dependencies.iter(), |d| (&d.to, &d.from));
         let buses: BTreeSet<&str> = project.event_buses.values().map(String::as_str).collect();
-        let over = users
-            .iter()
-            .filter(|(path, users)| users.len() > self.max && !buses.contains(*path));
+        let counted = users.iter().filter(|(path, _)| !buses.contains(*path));
+        let over = counted.filter(|(_, users)| users.len() > self.max);
         out.extend(over.map(|(path, users)| {
             let message = format!(
                 "{} project files depend on it, more than the max of {}",

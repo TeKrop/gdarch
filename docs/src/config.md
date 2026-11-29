@@ -117,7 +117,7 @@ regex = '^id = &"(\w+)"'
 ## `wiring-scripts`
 
 Project-relative globs of the scripts that create the project's objects and
-pass them to the code that uses them: `port-only-use` lets them name
+pass them to the code that uses them. `port-only-use` lets them name
 adapters, and `fan-out` doesn't flag them.
 
 Default: `[]`.

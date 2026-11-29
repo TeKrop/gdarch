@@ -39,7 +39,7 @@ mod upward_node_access;
 
 pub(crate) use folder_cycle::tangle_files;
 pub(crate) use forbid::{Mask, Vars, variables};
-pub(crate) use glob::{Glob, all_script_files, wiring_files};
+pub(crate) use glob::{Glob, all_script_files, script_files};
 
 pub(crate) trait Rule {
     fn id(&self) -> &str;
@@ -415,6 +415,20 @@ pub(crate) fn review(
             .extend(found.map(|message| config.warning(&enabled.span, format!("{id}: {message}"))));
     }
     Ok(warnings)
+}
+
+/// The project files that the config's `wiring-scripts` match, or the config
+/// error at the first entry that matches no file or a file that is no script.
+pub(crate) fn wiring_files(config: &Config, project: &Project) -> Result<BTreeSet<String>, Error> {
+    let mut files = BTreeSet::new();
+    for entry in config.wiring_scripts() {
+        let span = entry.span();
+        let glob = Glob::new(entry.get_ref()).map_err(|message| config.error(&span, message))?;
+        let matched = script_files("wiring-scripts", &glob, project)
+            .map_err(|message| config.error(&span, message))?;
+        files.extend(matched.into_iter().map(str::to_owned));
+    }
+    Ok(files)
 }
 
 /// The rules that run under `config`, each at its resolved level and

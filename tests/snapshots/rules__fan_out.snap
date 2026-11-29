@@ -6,7 +6,11 @@ tests/fixtures/fan-out/hud.gd: warning[fan-out] depends on 3 project files, more
     tests/fixtures/fan-out/hud.gd:2 -> tests/fixtures/fan-out/score.gd (preload)
     tests/fixtures/fan-out/hud.gd:3 -> tests/fixtures/fan-out/clock.gd (preload)
     tests/fixtures/fan-out/hud.gd:4 -> tests/fixtures/fan-out/lives.gd (preload)
+tests/fixtures/fan-out/menu.gd: warning[fan-out] depends on 3 project files, more than the max of 2
+    tests/fixtures/fan-out/menu.gd:2 -> tests/fixtures/fan-out/score.gd (preload)
+    tests/fixtures/fan-out/menu.gd:3 -> tests/fixtures/fan-out/clock.gd (preload)
+    tests/fixtures/fan-out/menu.gd:5 -> tests/fixtures/fan-out/events.gd (preload)
 
-Checked 7 files (7 gd) in [TIME]
-Found 1 warning
+Checked 8 files (8 gd) in [TIME]
+Found 2 warnings
 Read the rule with gdarch rule fan-out

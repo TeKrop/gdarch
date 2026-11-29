@@ -4,8 +4,8 @@ use std::collections::BTreeSet;
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use serde::{Deserialize, Deserializer};
 
-use crate::config::{Config, res_path_error};
-use crate::model::{Error, FileKind, Project};
+use crate::config::res_path_error;
+use crate::model::{FileKind, Project};
 
 /// One glob of a rule setting, in the gitignore syntax of the top-level
 /// `exclude` but always anchored at the project root, as written and as a
@@ -112,20 +112,6 @@ pub(crate) fn all_script_files<'p>(
     let mut files = BTreeSet::new();
     for glob in globs {
         files.extend(script_files(setting, glob, project)?);
-    }
-    Ok(files)
-}
-
-/// The project files that the config's `wiring-scripts` match, or the config
-/// error at the first entry that matches no file or a file that is no script.
-pub(crate) fn wiring_files(config: &Config, project: &Project) -> Result<BTreeSet<String>, Error> {
-    let mut files = BTreeSet::new();
-    for entry in config.wiring_scripts() {
-        let span = entry.span();
-        let glob = Glob::new(entry.get_ref()).map_err(|message| config.error(&span, message))?;
-        let matched = script_files("wiring-scripts", &glob, project)
-            .map_err(|message| config.error(&span, message))?;
-        files.extend(matched.into_iter().map(str::to_owned));
     }
     Ok(files)
 }

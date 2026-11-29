@@ -747,7 +747,7 @@
       }
     },
     "wiring-scripts": {
-      "description": "Project-relative globs of the scripts that create the project's objects and\npass them to the code that uses them: `port-only-use` lets them name\nadapters, and `fan-out` doesn't flag them.",
+      "description": "Project-relative globs of the scripts that create the project's objects and\npass them to the code that uses them. `port-only-use` lets them name\nadapters, and `fan-out` doesn't flag them.",
       "type": "array",
       "default": [],
       "items": {

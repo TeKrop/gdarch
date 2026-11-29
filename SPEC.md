@@ -283,14 +283,14 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 #### `fan-out`
 
-- **Flags** a project file that depends on more than `max` distinct project files. Targets matching `exempt` globs don't count, and a file that `wiring-scripts` (7.2) lists is never flagged. `path` is the file, with no line. `related` holds the first dependency on each counted target, by line.
+- **Flags** a project file that depends on more than `max` distinct project files. Targets matching `exempt` globs don't count, and the rule never flags a file that `wiring-scripts` (7.2) lists. `path` is the file, with no line. `related` holds the first dependency on each counted target, by line.
 - **regular:** the summary line, the first 3 `related` entries, then `... N more files, see --format full` when there are more (`1 more file` in the singular). **full**, `json` and `github` list every `related` entry.
 - **Source:** Martin, package metrics (loose: no number).
 - **Baseline:** threshold rule, key `fan-out`, stores `value`.
 
 #### `fan-in`
 
-- **Flags** a project file that more than `max` distinct project files depend on. An event bus, an autoload whose script declares only signals, is never flagged. Use `exclude` for other files used everywhere on purpose. `path` is the file, with no line. `related` holds each user's first dependency on it, by file and line.
+- **Flags** a project file that more than `max` distinct project files depend on. The rule never flags an event bus, an autoload whose script declares only signals. Use `exclude` for other files used everywhere on purpose. `path` is the file, with no line. `related` holds each user's first dependency on it, by file and line.
 - **regular:** the summary line, the first 3 `related` entries, then `... N more files, see --format full` when there are more (`1 more file` in the singular). **full**, `json` and `github` list every `related` entry.
 - **Source:** Martin, package metrics (loose: Martin calls high fan-in fine for stable code).
 - **Baseline:** threshold rule, key `fan-in`, stores `value`.
@@ -316,7 +316,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 - **Flags** code that names an adapter of a declared port outside the adapter's own file and the `wiring-scripts` (7.2), `.new()` included. Adapters are the subclasses of a port, found through `extends`. An `extends` of an adapter, a scene or resource that uses one, and a use through an autoload name pass. Ports are listed in the rule's settings, and wiring scripts in the top-level `wiring-scripts` (see [7.7](#77-ports)).
 - **Message:** `names storage/file_storage.gd, an adapter of the port storage/storage.gd, outside its own file and the wiring scripts`.
-- **Sources:** Cockburn, Hexagonal architecture, 2005 (verified for the core; the `wiring-scripts` setting is gdarch's choice). Fowler, Inversion of Control Containers and the Dependency Injection pattern (verified): "The names I'm using for them are Constructor Injection, Setter Injection, and Interface Injection." Seemann, Composition Root (loose: one root per application, where `wiring` may list several scripts).
+- **Sources:** Cockburn, Hexagonal architecture, 2005 (verified for the core; the `wiring-scripts` setting is gdarch's choice). Fowler, Inversion of Control Containers and the Dependency Injection pattern (verified): "The names I'm using for them are Constructor Injection, Setter Injection, and Interface Injection." Seemann, Composition Root (loose: one root per application, where `wiring-scripts` may list several scripts).
 - **Docs examples:** a wiring script that creates the adapter and passes it to `_init`, a scene that sets it on an `@export` variable, and every port in one folder.
 - **Baseline:** key is the target file.
 
