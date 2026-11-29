@@ -1,0 +1,21 @@
+[gd_scene format=3 uid="uid://level_scene"]
+
+[ext_resource type="PackedScene" path="res://enemy.tscn" id="1_enemy"]
+
+[node name="Level" type="Node2D"]
+
+[node name="Guard" parent="." instance=ExtResource("1_enemy")]
+
+[node name="Hat" type="Sprite2D" parent="Guard/Body/Sprite"]
+
+[node name="Mask" type="Sprite2D" parent="Guard/Body"]
+
+[node name="Tagged" parent="." instance=ExtResource("1_enemy")]
+
+[node name="Shape" type="CollisionShape2D" parent="Tagged/Body"]
+
+[node name="Plain" parent="." instance=ExtResource("1_enemy")]
+
+[node name="Label" type="Label" parent="Plain"]
+
+[editable path="Tagged"]

@@ -1,12 +1,11 @@
 # `editable-children`
 
-Flags each subscene that a scene reaches into, once per subscene.
+Flags each subscene that a scene reaches into with Editable Children
+on, once per subscene.
 
 The scene instances the subscene X, and then:
 
 - adds a node below a node inside X, with Editable Children on for X;
-- adds a node below a node inside X with Editable Children off, which
-  Godot doesn't keep when it saves or exports the scene;
 - turns Editable Children on for X and adds nothing inside it, which
   opens X's inner nodes to edits.
 
@@ -16,9 +15,12 @@ scene adding nodes to the scene it inherits, and a scene reaching
 into an imported model such as a `.glb`, which has no root script to
 export anything. Scenes under `addons/` are never flagged.
 
+A node added below X with Editable Children off is not this rule's:
+Godot drops it on save, which `dropped-scene-child` flags.
+
 ```ini
 [node name="Guard" parent="." instance=ExtResource("1")]
-[node name="Shape" type="CollisionShape2D" parent="Guard/Body"]   # flagged
+[node name="Shape" type="CollisionShape2D" parent="Guard/Body"]   # flagged, with [editable path="Guard"]
 [node name="Label" type="Label" parent="Guard"]                   # passes
 ```
 

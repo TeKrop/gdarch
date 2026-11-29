@@ -109,6 +109,13 @@ fn node_path_leaves_scene() {
 }
 
 #[test]
+fn dropped_scene_child() {
+    insta::with_settings!({ filters => vec![common::TIME] }, {
+        insta::assert_snapshot!(regular("dropped-scene-child"));
+    });
+}
+
+#[test]
 fn editable_children() {
     insta::with_settings!({ filters => vec![common::TIME] }, {
         insta::assert_snapshot!(regular("editable-children"));

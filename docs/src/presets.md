@@ -21,6 +21,7 @@ The rules of `recommended`, plus the rules with loose sources, thresholds nobody
 | [`allowed-autoloads`](rules/allowed-autoloads.md) | An autoload that isn't in `allow` | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |
 | [`class-ref-cycle`](rules/class-ref-cycle.md) | A dependency cycle between files that needs a class-ref | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |
 | [`dependency-cycle`](rules/dependency-cycle.md) | A dependency cycle between files | :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |
+| [`dropped-scene-child`](rules/dropped-scene-child.md) | A node added inside a subscene that Godot drops on save | :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |
 | [`editable-children`](rules/editable-children.md) | A scene that reaches inside a subscene it instances | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |
 | [`fan-in`](rules/fan-in.md) | A file that more than `max` files depend on | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |
 | [`fan-out`](rules/fan-out.md) | A file that depends on more than `max` files | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |

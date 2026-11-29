@@ -23,13 +23,12 @@ const DIAGRAM: &str = r#"flowchart TB
 "#;
 
 declare_rule! {
-    /// Flags each subscene that a scene reaches into, once per subscene.
+    /// Flags each subscene that a scene reaches into with Editable Children
+    /// on, once per subscene.
     ///
     /// The scene instances the subscene X, and then:
     ///
     /// - adds a node below a node inside X, with Editable Children on for X;
-    /// - adds a node below a node inside X with Editable Children off, which
-    ///   Godot doesn't keep when it saves or exports the scene;
     /// - turns Editable Children on for X and adds nothing inside it, which
     ///   opens X's inner nodes to edits.
     ///
@@ -39,9 +38,12 @@ declare_rule! {
     /// into an imported model such as a `.glb`, which has no root script to
     /// export anything. Scenes under `addons/` are never flagged.
     ///
+    /// A node added below X with Editable Children off is not this rule's:
+    /// Godot drops it on save, which `dropped-scene-child` flags.
+    ///
     /// ```ini
     /// [node name="Guard" parent="." instance=ExtResource("1")]
-    /// [node name="Shape" type="CollisionShape2D" parent="Guard/Body"]   # flagged
+    /// [node name="Shape" type="CollisionShape2D" parent="Guard/Body"]   # flagged, with [editable path="Guard"]
     /// [node name="Label" type="Label" parent="Guard"]                   # passes
     /// ```
     pub(crate) struct EditableChildren {}
@@ -115,26 +117,41 @@ impl Rule for EditableChildren {
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
         for (file, scene) in &project.scenes {
             let reached = reached(scene).into_iter();
-            out.extend(reached.map(|(subscene, reach)| violation(file, &subscene, &reach)));
+            // Without the tag, Godot drops what the scene adds: `dropped-scene-child`.
+            let kept = reached.filter(|(_, reach)| reach.is_kept());
+            out.extend(kept.map(|(subscene, reach)| violation(file, &subscene, &reach)));
         }
     }
 }
 
 /// How a scene reaches into one subscene it instances.
 #[derive(Debug, Default)]
-struct Reach {
+pub(super) struct Reach {
     /// The header of the node that instances it, else of its `[editable]` entry.
-    span: Option<Span>,
+    pub(super) span: Option<Span>,
     /// `[editable path=]` names it.
     editable: bool,
     /// The scene adds a node below one of its inner nodes.
     adds: bool,
 }
 
+impl Reach {
+    /// The scene adds a node inside the subscene with Editable Children off,
+    /// so Godot drops it on save.
+    pub(super) const fn is_dropped(&self) -> bool {
+        self.adds && !self.editable
+    }
+
+    /// Editable Children is on, so Godot keeps what the scene adds.
+    const fn is_kept(&self) -> bool {
+        self.editable
+    }
+}
+
 /// Each subscene that `scene` reaches into, by the node path of its
 /// instance. The root is never a subscene: an inherited scene owns what
 /// it inherits.
-fn reached(scene: &Scene) -> BTreeMap<String, Reach> {
+pub(super) fn reached(scene: &Scene) -> BTreeMap<String, Reach> {
     // A node with a type or an instance is one the scene adds. Any other
     // `[node]` below the root only changes properties of an inherited or
     // instanced node.
@@ -194,17 +211,12 @@ fn inside<'s>(subscenes: &'s mut BTreeMap<String, Reach>, parent: &str) -> Optio
 
 /// How `reach` reaches into the subscene at `subscene`, in words.
 fn message(subscene: &str, reach: &Reach) -> String {
-    match (reach.adds, reach.editable) {
-        (true, true) => {
-            format!("the scene adds nodes inside subscene `{subscene}`, with Editable Children on")
-        }
-        (true, false) => format!(
-            "the scene adds nodes inside subscene `{subscene}` with Editable Children off, \
-             and Godot drops them when it saves or exports the scene"
-        ),
-        (false, _) => format!(
+    if reach.adds {
+        format!("the scene adds nodes inside subscene `{subscene}`, with Editable Children on")
+    } else {
+        format!(
             "the scene turns on Editable Children for subscene `{subscene}`, which opens its inner nodes to edits"
-        ),
+        )
     }
 }
 
@@ -273,15 +285,12 @@ modulate = Color(1, 0, 0, 1)
         );
         let found: Vec<(Option<usize>, &str, bool)> = found
             .iter()
-            .map(|(line, key, message)| (*line, key.as_str(), message.contains("drops")))
+            .map(|(line, key, message)| (*line, key.as_str(), message.contains("adds nodes")))
             .collect();
+        // `Scout` has no tag, so `dropped-scene-child` flags it instead.
         assert_eq!(
             found,
-            [
-                (Some(7), "Guard", false),
-                (Some(13), "Scout", true),
-                (Some(17), "Tinted", false),
-            ]
+            [(Some(7), "Guard", true), (Some(17), "Tinted", false)]
         );
     }
 
