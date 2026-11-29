@@ -110,6 +110,7 @@ declare_rule! {
     meta: Meta {
         id: "port-only-use",
         summary: "Code that names a port's adapter outside the wiring",
+        help: "Type it with the port's `class_name` and create the adapter in `wiring`",
         family: Family::Boundaries,
         scope: Scope::Line,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],

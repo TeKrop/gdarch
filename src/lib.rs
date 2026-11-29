@@ -368,8 +368,8 @@ fn report(
     }
 }
 
-/// The violations `rules` find in `project`, each at its rule's level, in
-/// report order. Drops violations on files outside the project.
+/// The violations `rules` find in `project`, each at its rule's level and
+/// with its help, in report order. Drops violations on files outside the project.
 fn violations(rules: &[rules::Enabled], project: &model::Project) -> Vec<model::Violation> {
     let mut violations = Vec::new();
     for enabled in rules {
@@ -377,6 +377,7 @@ fn violations(rules: &[rules::Enabled], project: &model::Project) -> Vec<model::
         enabled.rule.check(project, &mut violations);
         for violation in &mut violations[start..] {
             violation.level = enabled.level;
+            violation.help = enabled.help;
         }
     }
     violations.retain(|violation| !model::is_external(&violation.path));

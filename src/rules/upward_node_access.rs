@@ -49,6 +49,7 @@ declare_rule! {
     meta: Meta {
         id: "upward-node-access",
         summary: "A script that reaches up the scene tree",
+        help: "Emit a signal and let the parent connect it",
         family: Family::NodeAccess,
         scope: Scope::Line,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],

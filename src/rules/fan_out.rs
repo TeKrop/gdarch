@@ -58,6 +58,7 @@ declare_rule! {
     meta: Meta {
         id: "fan-out",
         summary: "A file that depends on more than `max` files",
+        help: "Split the file so each part uses fewer files",
         family: Family::Coupling,
         scope: Scope::File,
         presets: &[(Preset::Strict, Level::Warn)],

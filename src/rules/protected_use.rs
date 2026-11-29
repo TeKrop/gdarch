@@ -81,6 +81,7 @@ declare_rule! {
     meta: Meta {
         id: "protected-use",
         summary: "A use of protected files from a file outside `allow`",
+        help: "Go through a file that `allow` lists instead",
         family: Family::Boundaries,
         scope: Scope::Line,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],

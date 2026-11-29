@@ -27,6 +27,7 @@ declare_rule! {
     meta: Meta {
         id: "private-member-access",
         summary: "A `_member` used on anything but `self`",
+        help: "Give the owner a public method, signal or property for it",
         family: Family::Boundaries,
         scope: Scope::Line,
         presets: &[(Preset::Strict, Level::Warn)],

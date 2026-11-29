@@ -7,6 +7,7 @@ warning[fan-out]: depends on 3 project files, more than the max of 2
     tests/fixtures/fan-out/hud.gd:2 -> tests/fixtures/fan-out/score.gd (preload)
     tests/fixtures/fan-out/hud.gd:3 -> tests/fixtures/fan-out/clock.gd (preload)
     tests/fixtures/fan-out/hud.gd:4 -> tests/fixtures/fan-out/lives.gd (preload)
+help: Split the file so each part uses fewer files
 
 Checked 6 files (6 gd) in [TIME]
 Found 1 warning

@@ -48,6 +48,7 @@ declare_rule! {
     meta: Meta {
         id: "editable-children",
         summary: "A scene that reaches inside a subscene it instances",
+        help: "Export the setting from the subscene's script and set it on the instance",
         family: Family::NodeAccess,
         scope: Scope::Line,
         presets: &[(Preset::Strict, Level::Warn)],

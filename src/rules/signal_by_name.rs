@@ -22,6 +22,7 @@ declare_rule! {
     meta: Meta {
         id: "signal-by-name",
         summary: "A signal connected or emitted by its name as a string",
+        help: "Use the signal's property, as in `pressed.connect(handler)`",
         family: Family::Signals,
         scope: Scope::Line,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],

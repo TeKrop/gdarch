@@ -46,6 +46,7 @@ declare_rule! {
     meta: Meta {
         id: "long-node-path",
         summary: "A node path with more than `max` segments",
+        help: "Mark the node as unique in the editor and reach it with `%Name`",
         family: Family::NodeAccess,
         scope: Scope::Line,
         presets: &[(Preset::Strict, Level::Warn)],

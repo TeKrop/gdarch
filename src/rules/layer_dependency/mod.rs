@@ -57,6 +57,7 @@ declare_rule! {
     meta: Meta {
         id: "layer-dependency",
         summary: "A dependency that goes against the order of `layers`",
+        help: "Swap the layers, move the code down, or emit a signal from below",
         family: Family::Boundaries,
         scope: Scope::Line,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],

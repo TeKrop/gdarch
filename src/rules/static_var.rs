@@ -39,6 +39,7 @@ declare_rule! {
     meta: Meta {
         id: "static-var",
         summary: "A `static var`, which is global state",
+        help: "Keep the state on an object a scene owns and pass it to its users",
         family: Family::Coupling,
         scope: Scope::Line,
         presets: &[(Preset::Strict, Level::Warn)],

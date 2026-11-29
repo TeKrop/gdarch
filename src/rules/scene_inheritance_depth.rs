@@ -42,6 +42,7 @@ declare_rule! {
     meta: Meta {
         id: "scene-inheritance-depth",
         summary: "An inherited scene more than `max` steps deep",
+        help: "Instance the base scene as a child instead of inheriting it",
         family: Family::Coupling,
         scope: Scope::Line,
         presets: &[(Preset::Strict, Level::Warn)],

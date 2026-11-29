@@ -44,6 +44,7 @@ declare_rule! {
     meta: Meta {
         id: "dependency-cycle",
         summary: "A dependency cycle between files",
+        help: "Cut a dependency on the cycle with a signal or a shared third script",
         family: Family::Coupling,
         scope: Scope::Tangle,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],

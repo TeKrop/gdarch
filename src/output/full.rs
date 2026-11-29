@@ -4,6 +4,7 @@
 //! folder dependency.
 use std::collections::BTreeMap;
 use std::fmt;
+use std::iter;
 use std::ops::Range;
 use std::ptr;
 
@@ -30,12 +31,17 @@ pub(super) fn write(
         .line_num(COLON);
     for violation in violations {
         if let Some(group) = snippet(violation, file_texts, root_from_cwd) {
-            writeln!(out, "{}\n", renderer.render(&[group]))?;
+            let groups: Vec<_> = iter::once(group).chain(help(violation)).collect();
+            writeln!(out, "{}\n", renderer.render(&groups))?;
             continue;
         }
         let origin = origin(violation, root_from_cwd);
         writeln!(out, "{}", renderer.render(&[origin]))?;
         related_lines(out, violation, root_from_cwd)?;
+        // After the related lines, which annotate-snippets doesn't render here.
+        if let Some(help) = help(violation) {
+            writeln!(out, "{}", renderer.render(&[help]))?;
+        }
         writeln!(out)?;
     }
     Ok(())
@@ -107,6 +113,12 @@ fn title(violation: &Violation) -> Title<'_> {
     level
         .primary_title(violation.message.as_str())
         .id(violation.rule.as_ref())
+}
+
+/// The `help: text` line of a violation whose rule has a help, as ruff prints it.
+fn help(violation: &Violation) -> Option<Group<'static>> {
+    let title = annotate_snippets::Level::HELP.secondary_title(violation.help?);
+    Some(Group::with_title(title))
 }
 
 /// The title and ` --> path:line` of a violation with no snippet, so its
@@ -205,6 +217,57 @@ mod tests {
         assert_eq!(
             plain,
             "error[dependency-cycle]: 2 files depend on each other through 2 dependencies\n--> a.gd\n    a.gd:2 -> b.gd (preload)\n\n"
+        );
+    }
+
+    #[test]
+    fn a_violation_with_a_snippet_ends_with_its_help_line() {
+        let violation = Violation {
+            rule: "upward-node-access".into(),
+            level: Level::Error,
+            path: "hud.gd".to_string(),
+            span: Some(Span::on_line(2)),
+            message: "hud.gd reaches its parent".to_string(),
+            help: Some("Emit a signal the parent connects to"),
+            ..Violation::default()
+        };
+        let file_texts = BTreeMap::from([(
+            "hud.gd".to_string(),
+            "extends Node\nget_parent()\n".to_string(),
+        )]);
+        let mut out = String::new();
+        write(&mut out, &[violation], &file_texts, "").unwrap();
+        let plain = anstream::adapter::strip_str(&out).to_string();
+        assert!(
+            plain.ends_with("  |\nhelp: Emit a signal the parent connects to\n\n"),
+            "{plain:?}"
+        );
+    }
+
+    #[test]
+    fn a_violation_with_no_snippet_ends_with_its_help_line() {
+        let violation = Violation {
+            rule: "dependency-cycle".into(),
+            level: Level::Error,
+            path: "a.gd".to_string(),
+            message: "2 files depend on each other through 2 dependencies".to_string(),
+            related: vec![Related {
+                path: "a.gd".to_string(),
+                line: 2,
+                to: Some("b.gd".to_string()),
+                note: "preload".to_string(),
+            }],
+            help: Some("Move what both files share into a third file"),
+            ..Violation::default()
+        };
+        let mut out = String::new();
+        write(&mut out, &[violation], &BTreeMap::new(), "").unwrap();
+        let plain = anstream::adapter::strip_str(&out).to_string();
+        assert!(
+            plain.ends_with(
+                "    a.gd:2 -> b.gd (preload)\nhelp: Move what both files share into a third file\n\n"
+            ),
+            "{plain:?}"
         );
     }
 

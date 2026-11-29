@@ -59,6 +59,9 @@ pub(crate) struct Meta {
     /// for `gdarch rule`'s list and the tables of the rules index, the family
     /// pages and the presets page.
     pub(crate) summary: &'static str,
+    /// How to fix a violation, as an imperative phrase under 80 characters
+    /// with no full stop, which `full` and `json` print with each violation.
+    pub(crate) help: &'static str,
     pub(crate) family: Family,
     pub(crate) scope: Scope,
     /// Each preset the rule is in, with its level there.
@@ -290,6 +293,10 @@ macro_rules! declare_rule {
             "a built-in rule cites at least one source"
         );
         const _: () = assert!(
+            !<$name as $crate::rules::Builtin>::META.help.is_empty(),
+            "a built-in rule says how to fix a violation in one line"
+        );
+        const _: () = assert!(
             !<$name as $crate::rules::Builtin>::META.why.is_empty(),
             "a built-in rule says why it exists"
         );
@@ -371,6 +378,8 @@ pub(crate) struct Enabled {
     pub(crate) exclude: Exclude,
     /// Where the rule's violations sit. A project rule's are on lines.
     pub(crate) scope: Scope,
+    /// The built-in's `Meta::help`. `None` for a project rule.
+    pub(crate) help: Option<&'static str>,
 }
 
 /// A rule's `exclude` (SPEC.md §8.2).
@@ -453,6 +462,7 @@ fn enable(
                 span,
                 exclude,
                 scope: meta.scope,
+                help: Some(meta.help),
             }),
             None => warnings.extend(off_warnings(meta.id, &resolved.setting_spans, config)),
         }
@@ -499,6 +509,7 @@ fn enable_project_rule(
         span,
         exclude,
         scope: Scope::Line,
+        help: None,
     };
     Ok((Some(enabled), Vec::new()))
 }
@@ -766,6 +777,7 @@ mod tests {
     const FAN_OUT: Meta = Meta {
         id: "fan-out",
         summary: "",
+        help: "",
         family: Family::Coupling,
         scope: Scope::File,
         presets: &[(Preset::Strict, Level::Warn)],
@@ -1083,6 +1095,19 @@ mod tests {
             assert!(
                 (1..60).contains(&length) && !summary.ends_with('.'),
                 "{id}: summary {summary:?} must be 1 to 59 characters with no full stop"
+            );
+        }
+    }
+
+    #[test]
+    fn every_help_is_a_short_phrase() {
+        for builtin in builtins() {
+            let Meta { id, help, .. } = builtin.meta;
+            let length = help.chars().count();
+            let capital = help.starts_with(|first: char| first.is_ascii_uppercase());
+            assert!(
+                (1..80).contains(&length) && capital && !help.ends_with('.'),
+                "{id}: help {help:?} must be 1 to 79 characters, start with a capital and have no full stop"
             );
         }
     }

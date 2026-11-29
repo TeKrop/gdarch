@@ -75,6 +75,9 @@ pub(crate) struct Violation {
     pub(crate) related: Vec<Related>,
     /// Whether a built-in or a `[[forbid]]` rule found it.
     pub(crate) origin: RuleOrigin,
+    /// How to fix it in one line, the built-in's `Meta::help`. The engine sets
+    /// it. `None` for a project rule and a stale baseline entry.
+    pub(crate) help: Option<&'static str>,
 }
 
 /// Where the rule of a violation comes from, which decides whether it has a docs page.

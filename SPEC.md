@@ -749,7 +749,7 @@ A message describes the problem at its location and never restates the path the 
 
 - **`concise`:** one line per violation, the header line `regular` prints, with nothing below it.
 - **`regular`:** a header line per violation, `path:line:col: error[rule-id] message`, with `related` entries on indented lines below. A tangle prints one shortest cycle and a count of the rest instead (see 5.3). A threshold violation prints its first 3 related entries and a count of the rest (see 5.3). A violation with a line has a span, which holds its 1-based start line and character column and its end. The end sits one character past the token, as ruff's `end_location` does. In a script it is the token or expression the rule flags, such as the whole `get_node("..")` or the name a `static var` declares. In a `.tscn`, `.tres` or `project.godot` file it is the whole entry: a section header from `[` to `]`, or a property from its key to the end of its value. A tangle or a whole-file violation has no line and prints `path: error[rule-id] message`. Text formats print `error` and `warning`. After the violations, each stale entry prints `path: error[stale-baseline-entry] message`. The message names the entry's rule and key, the key left out when it is the rule ID, then `matches no violation` or what it allows and what the run found: `` `node-search` `find_child("Enemy")`: baseline allows 2, found 1 ``.
-- **`full`:** rustc-style snippets with carets, rendered with `annotate-snippets`. The caret underlines the span, over several lines when the span has several. Every violation and stale entry starts with `error[rule-id]: message` and a `-->` line. One with no snippet, because it has no line or its file isn't read, has no gutter. A tangle then prints every inner dependency (see 5.3), the ones on the cycle the message names first and in its order.
+- **`full`:** rustc-style snippets with carets, rendered with `annotate-snippets`. The caret underlines the span, over several lines when the span has several. Every violation and stale entry starts with `error[rule-id]: message` and a `-->` line. One with no snippet, because it has no line or its file isn't read, has no gutter. A tangle then prints every inner dependency (see 5.3), the ones on the cycle the message names first and in its order. A built-in's violation ends with `help:` and its rule's `help`, a one-line fix, as ruff does. A project rule and a stale entry have no help line.
 - **`json`:** one pretty-printed document (10.3).
 - **`github`:** `error` becomes `::error` and `warn` becomes `::warning`. A violation with a span sends `line=`, `col=`, `endLine=` and `endColumn=`, as ruff does, and one with no line sends only `file=`. `title=` holds `gdarch (rule-id)`, and the message ends with `docs_url`, except for a project rule, which has none. `related` entries are extra lines (`%0A`) in the same annotation, so they don't use up GitHub's 10 error and 10 warning annotations per step. Parse warnings become `::warning`. A stale entry becomes `::error file=<path>,title=gdarch (stale-baseline-entry)::...` with no line, its message ending with `Run gdarch baseline to drop or lower the entry`. The same two summary lines follow, without color.
 
@@ -810,7 +810,7 @@ Every format prints paths with `/` and no `res://`. `concise`, `regular`, `full`
                "unparsed": 1, "unresolved": 7 },
   "violations": [
     { "rule": "…", "level": "error", "path": "…", "line": 12, "column": 5,
-      "message": "…", "docs_url": "…", "keys": [ { "path": "…", "key": "…" } ], "baselined": false,
+      "message": "…", "docs_url": "…", "help": "…", "keys": [ { "path": "…", "key": "…" } ], "baselined": false,
       "related": [ { "path": "…", "line": 3, "target": "…", "mechanism": "preload" },
                    { "path": "…", "line": 3, "note": "…" } ] }
   ],
@@ -826,6 +826,7 @@ Every format prints paths with `/` and no `res://`. `concise`, `regular`, `full`
 - `line` and `column` are 1-based and left out, not `null`, when the violation has none.
 - `message` is written per violation and names the real files, layers and members involved.
 - `docs_url` is the rule's page, which lists its sources. Sources aren't copied into the record. A project rule has no page, so its records leave `docs_url` out.
+- `help` is the rule's one-line fix, the line `full` prints. A project rule has none, so its records leave `help` out.
 - `json` keeps baselined violations, marked `baselined: true`. `summary.errors` and `summary.warnings` count only the others.
 - `stale` lists the stale entries inside the focus as the baseline file writes them, sorted by rule, path and key.
 - Tangle violations also carry `members`, the sorted member paths, and every inner dependency in `related` with file, line, target and mechanism.
@@ -910,7 +911,7 @@ pub(crate) trait Rule {
 }
 ```
 
-- The trait holds only what built-ins and project rules share. Docs metadata (one-line summary, family, presets with level, thresholds with defaults, `why`, sources, version added) is a `META` constant on each built-in, read only by the registry and the docs generator.
+- The trait holds only what built-ins and project rules share. Docs metadata (one-line summary, one-line help, family, presets with level, thresholds with defaults, `why`, sources, version added) is a `META` constant on each built-in, read only by the registry and the docs generator. The registry hands `help` to the engine, which sets it on each violation for `full` and `json`.
 - Rules are held as `Vec<Box<dyn Rule>>`. The registry is a hand-written function in `src/rules/mod.rs`. Each rule struct owns its settings struct, built from config when the registry builds the list.
 - Every rule receives the whole analyzed `&Project` and reads what it needs. Rules filter nothing. The engine applies the order in [8.4](#84-order) afterwards.
 - `declare_rule!` is a `macro_rules!` macro of about 35 lines. It wraps a built-in's struct and implements the `Builtin` trait with its `META`, keeps the `///` doc comment on the struct, copies it into `const DOCS: &str` (Rust drops doc comments at compile time), and adds `const` asserts so a built-in with no source, an empty `why` or no fix fails to compile. `impl Rule` sits outside the macro.

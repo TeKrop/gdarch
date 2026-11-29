@@ -43,6 +43,7 @@ declare_rule! {
     meta: Meta {
         id: "root-node-access",
         summary: "A node lookup from the scene tree's root",
+        help: "Emit a signal and let the scene that holds both nodes connect it",
         family: Family::NodeAccess,
         scope: Scope::Line,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],

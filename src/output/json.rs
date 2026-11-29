@@ -62,6 +62,9 @@ struct JsonViolation<'a> {
     /// which has no page.
     #[serde(skip_serializing_if = "Option::is_none")]
     docs_url: Option<String>,
+    /// How to fix the violation, in one line. Left out for a project rule.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    help: Option<&'a str>,
     /// The baseline entries the violation needs.
     keys: Vec<Key<'a>>,
     baselined: bool,
@@ -162,6 +165,7 @@ fn violation(violation: &Violation) -> JsonViolation<'_> {
         column: violation.span.map(|span| span.column),
         message: &violation.message,
         docs_url: docs_url(violation),
+        help: violation.help,
         keys: violation.key.iter().map(key).collect(),
         baselined: false,
         members: &violation.members,
@@ -218,6 +222,23 @@ mod tests {
         reason = "the test reads and writes its schema file"
     )]
     use super::*;
+
+    #[test]
+    fn a_record_carries_its_rule_help_and_leaves_out_a_missing_one() {
+        let built_in = Violation {
+            rule: "static-var".into(),
+            help: Some("Move the state into an autoload"),
+            ..Violation::default()
+        };
+        let record = serde_json::to_value(violation(&built_in)).unwrap();
+        assert_eq!(record["help"], "Move the state into an autoload");
+        let project = Violation {
+            rule: "no-print".into(),
+            ..Violation::default()
+        };
+        let record = serde_json::to_value(violation(&project)).unwrap();
+        assert!(record.get("help").is_none(), "{record}");
+    }
 
     #[test]
     fn the_committed_schema_matches_the_document_types() {
