@@ -69,9 +69,8 @@ fn canonical(path: &Path) -> Result<PathBuf, Error> {
 /// message the user reads.
 // shortcut: leaves a `\\?\UNC\` network path as it is; strip it to `\\` if users hit one.
 pub(crate) fn shown(path: &Path) -> PathBuf {
-    let text = path.to_string_lossy();
-    text.strip_prefix(r"\\?\")
-        .map_or_else(|| path.to_path_buf(), PathBuf::from)
+    let stripped = path.to_str().and_then(|text| text.strip_prefix(r"\\?\"));
+    stripped.map_or_else(|| path.to_path_buf(), PathBuf::from)
 }
 
 /// The bytes of `root`'s `project.godot`.

@@ -85,7 +85,9 @@ impl fmt::Display for Warning {
 pub enum PathProblem {
     /// The path doesn't exist.
     Missing,
-    /// No folder at or above the path holds a `project.godot`.
+    /// No folder at or above the path holds a `project.godot`. [`Error`]
+    /// words this case itself, naming the path first, so this text shows
+    /// only when the problem is printed alone.
     NoProject,
     /// The path lies in another project than the first path given.
     OtherProject {

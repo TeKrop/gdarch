@@ -119,8 +119,7 @@ fn violations(
             &outcome.parse_warnings,
             from_cwd,
         ),
-        // `write` hands `json` its whole document before it gets here.
-        Format::Json => Ok(()),
+        Format::Json => unreachable!("write hands json its whole document first"),
     }?;
     Ok(out)
 }
