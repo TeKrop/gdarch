@@ -117,8 +117,9 @@ fn title(violation: &Violation) -> Title<'_> {
 
 /// The `help: text` line of a violation whose rule has a help, as ruff prints it.
 fn help(violation: &Violation) -> Option<Group<'static>> {
-    let title = annotate_snippets::Level::HELP.secondary_title(violation.help?);
-    Some(Group::with_title(title))
+    violation
+        .help
+        .map(|help| Group::with_title(annotate_snippets::Level::HELP.secondary_title(help)))
 }
 
 /// The title and ` --> path:line` of a violation with no snippet, so its
