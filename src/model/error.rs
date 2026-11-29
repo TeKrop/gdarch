@@ -98,7 +98,7 @@ impl fmt::Display for PathProblem {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Missing => f.write_str("does not exist"),
-            Self::NoProject => f.write_str("is in no folder with a project.godot"),
+            Self::NoProject => f.write_str("holds no project.godot, and no folder above it does"),
             Self::OtherProject { first } => {
                 write!(f, "belongs to a different project than {}", first.display())
             }
@@ -118,6 +118,14 @@ impl fmt::Display for Error {
                 write!(f, "{}:{line}:{column}: {message}", file.display())
             }
             Self::Io { path, source } => write!(f, "{}: {source}", path.display()),
+            Self::Path {
+                path,
+                problem: PathProblem::NoProject,
+            } => write!(
+                f,
+                "no project.godot in {} or any folder above it",
+                path.display()
+            ),
             Self::Path { path, problem } => write!(f, "{} {problem}", path.display()),
             Self::UnknownRule { id } => {
                 write!(

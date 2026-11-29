@@ -29,7 +29,11 @@ pub(crate) fn find_root(root: &Path, focus: &[PathBuf]) -> Result<PathBuf, Error
         let found = absolute
             .ancestors()
             .find(|folder| folder.join("project.godot").is_file())
-            .ok_or_else(|| path_error(PathProblem::NoProject))?;
+            // The absolute path, so the error names the folders it searched.
+            .ok_or_else(|| Error::Path {
+                path: absolute.clone(),
+                problem: PathProblem::NoProject,
+            })?;
         match &found_root {
             Some(first) if first != found => {
                 return Err(path_error(PathProblem::OtherProject {
