@@ -34,11 +34,58 @@ pub(crate) fn to_terminal(markdown: &str) -> String {
             // A quote keeps its indent and moves two columns further in.
             let indent = &line[..line.len() - line.trim_start().len()];
             let _ = writeln!(out, "{indent}  {}", inline(quote));
+        } else if line.trim().is_empty() {
+            out.push('\n');
         } else {
-            let _ = writeln!(out, "{}", inline(line));
+            paragraph(&mut out, line, &mut lines);
         }
     }
     out
+}
+
+/// The widest a paragraph line of a rule page runs, about the width the rule
+/// docs take in the source, so a page reads at one width.
+const WIDTH: usize = 72;
+
+/// Writes the paragraph or list item `first` starts, with the lines of
+/// `lines` that continue it, joined and wrapped at [`WIDTH`]. It breaks only
+/// at spaces, so a long URL keeps a line of its own, and a list item's later
+/// lines hang under its text.
+fn paragraph(out: &mut String, first: &str, lines: &mut Peekable<Lines<'_>>) {
+    let mut text = first.to_string();
+    while let Some(next) = lines.next_if(|line| continues(line)) {
+        text.push(' ');
+        text.push_str(next.trim());
+    }
+    let indent = if first.starts_with("- ") { "  " } else { "" };
+    let text = inline(&text);
+    let mut words = text.split(' ');
+    let mut line = words.next().unwrap_or_default().to_string();
+    let mut used = width(&line);
+    for word in words {
+        let word_width = width(word);
+        if used + 1 + word_width > WIDTH {
+            let _ = writeln!(out, "{line}");
+            line = indent.to_string();
+            used = indent.len();
+        } else {
+            line.push(' ');
+            used += 1;
+        }
+        line.push_str(word);
+        used += word_width;
+    }
+    let _ = writeln!(out, "{line}");
+}
+
+/// Whether `line` goes on the paragraph above it: it isn't blank and starts
+/// no block, list item or heading.
+fn continues(line: &str) -> bool {
+    let trimmed = line.trim_start();
+    let starts_block = ["```", "|", "#", "> ", "- "]
+        .iter()
+        .any(|start| trimmed.starts_with(start));
+    !trimmed.is_empty() && !starts_block
 }
 
 /// Whether `lines`, which follow a heading, start with a blank line and a
@@ -164,4 +211,35 @@ fn link(text: &str) -> Option<(String, &str)> {
         label
     };
     Some((rendered, after))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_paragraph_wraps_at_one_width_and_keeps_each_url_whole() {
+        let url =
+            "https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html";
+        let long = format!(
+            "Split the file so each part uses fewer files. In a scene, give each part its own node, as the [guide]({url}) suggests.\n"
+        );
+        let short = "A paragraph wrapped\nshort in the source.\n";
+        let item = "- An item that runs on well past the width of the page, so its second line hangs under it.\n";
+        let out = to_terminal(&format!("{long}\n{short}\n{item}"));
+        assert_eq!(
+            out,
+            format!(
+                "Split the file so each part uses fewer files. In a scene, give each part\n\
+                 its own node, as the guide\n\
+                 ({url})\n\
+                 suggests.\n\
+                 \n\
+                 A paragraph wrapped short in the source.\n\
+                 \n\
+                 - An item that runs on well past the width of the page, so its second\n  \
+                 line hangs under it.\n"
+            )
+        );
+    }
 }
