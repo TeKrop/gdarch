@@ -48,7 +48,7 @@ Examples:
   gdarch check                   Check the project in the current folder
   gdarch check scenes/player.gd  Report only what touches one file
   gdarch check --format github   Write GitHub Actions annotations
-  gdarch check -o report.txt     Write the report to a file
+  gdarch check -o report.txt     Write the violations to a file
 ```
 
 </div>
@@ -71,7 +71,7 @@ How to write the violations. The default is `regular`. [Output formats and exit 
 
 ### `-o`, `--output-file <FILE>`
 
-Writes the violations to this file in the `--format` format, without color, and replaces a file already there. The terminal then shows only the summary lines. In CI, `--format json -o report.json` keeps the document for a later step and a readable summary in the log. gdarch exits 2 if it can't write the file.
+Writes the violations to this file in the `--format` format, without color, and replaces a file already there. The terminal then shows only the summary lines and, when they apply, the line naming the rules to read and the line on stale entries. In CI, `--format json -o report.json` keeps the document for a later step and a readable summary in the log. gdarch exits 2 if it can't write the file.
 
 ## Examples
 
@@ -93,7 +93,7 @@ Write GitHub Actions annotations:
 $ gdarch check --format github
 ```
 
-Write the report to a file, and only the summary to the terminal:
+Write the violations to a file, and only the summary to the terminal:
 
 ```console
 $ gdarch check -o report.txt

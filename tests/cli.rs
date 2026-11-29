@@ -2,7 +2,7 @@
 //! exit code.
 #![expect(
     clippy::disallowed_methods,
-    reason = "the tests read the report files check writes"
+    reason = "the tests read the files check -o writes"
 )]
 mod common;
 
@@ -45,6 +45,12 @@ fn scratch(name: &str) -> PathBuf {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR"));
     let dir = dir.strip_prefix(env!("CARGO_MANIFEST_DIR")).unwrap_or(dir);
     dir.join(name)
+}
+
+/// Reads the file `check -o` wrote at `path`, a path from [`scratch`].
+fn read_scratch(path: &Path) -> String {
+    fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(path))
+        .expect("check writes the output file")
 }
 
 fn gdarch() -> Command {
@@ -507,8 +513,8 @@ fn check_format_full_lists_stale_entries_after_the_snippets() {
 }
 
 #[test]
-fn check_output_file_writes_the_report_and_prints_the_summary() {
-    let report = scratch("report.json");
+fn check_output_file_writes_the_violations_and_prints_the_summary() {
+    let output = scratch("report.json");
     assert_check_snapshot!(
         gdarch()
             .args([
@@ -518,10 +524,9 @@ fn check_output_file_writes_the_report_and_prints_the_summary() {
                 "json",
                 "-o"
             ])
-            .arg(&report)
+            .arg(&output)
     );
-    let written = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(&report))
-        .expect("check writes the report file");
+    let written = read_scratch(&output);
     insta::with_settings!({ filters => vec![VERSION] }, {
         insta::assert_snapshot!(written);
     });
@@ -529,16 +534,15 @@ fn check_output_file_writes_the_report_and_prints_the_summary() {
 
 #[test]
 fn check_output_file_holds_no_color_when_forced() {
-    let report = scratch("report.txt");
+    let output = scratch("report.txt");
     let status = gdarch()
         .args(["check", "tests/fixtures/dependency-cycle", "--output-file"])
-        .arg(&report)
+        .arg(&output)
         .env("CLICOLOR_FORCE", "1")
         .status()
         .expect("gdarch runs");
     assert_eq!(status.code(), Some(1), "the fixture has a cycle");
-    let written = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(&report))
-        .expect("check writes the report file");
+    let written = read_scratch(&output);
     assert!(written.contains("error[dependency-cycle]"), "{written}");
     assert!(!written.contains('\x1b'), "{written:?}");
 }

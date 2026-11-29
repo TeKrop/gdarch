@@ -40,7 +40,7 @@ enum Command {
             ("gdarch check", "Check the project in the current folder"),
             ("gdarch check scenes/player.gd", "Report only what touches one file"),
             ("gdarch check --format github", "Write GitHub Actions annotations"),
-            ("gdarch check -o report.txt", "Write the report to a file"),
+            ("gdarch check -o report.txt", "Write the violations to a file"),
         ],
     ))]
     Check {
@@ -166,13 +166,14 @@ fn report(
         let _ = writeln!(anstream::stderr(), "{}", gdarch::warning_line(warning));
     }
     // A closed stdout leaves nothing to write to. anstream drops color off a terminal.
-    let _ = match output_file {
-        Some(path) => match outcome.write_to(path, format) {
-            Ok(()) => write!(anstream::stdout(), "{}", outcome.display_summary()),
-            Err(error) => return fail(&error),
-        },
-        None => write!(anstream::stdout(), "{}", outcome.display(format)),
-    };
+    if let Some(path) = output_file {
+        if let Err(error) = outcome.write_to(path, format) {
+            return fail(&error);
+        }
+        let _ = write!(anstream::stdout(), "{}", outcome.display_summary());
+    } else {
+        let _ = write!(anstream::stdout(), "{}", outcome.display(format));
+    }
     if outcome.failed() {
         ExitCode::FAILURE
     } else {
