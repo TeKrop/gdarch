@@ -77,11 +77,11 @@ pub(super) fn related_line(
 /// Each hop of one shortest cycle, at its first dependency in sort order,
 /// then a line counting the file pairs and files the cycle leaves out.
 fn tangle(out: &mut impl fmt::Write, violation: &Violation, root_from_cwd: &str) -> fmt::Result {
-    let walk = walk(violation);
-    for related in &walk {
+    let hops = cycle_hops(violation);
+    for related in &hops {
         related_line(out, related, root_from_cwd)?;
     }
-    more_line(out, violation, file_pairs(violation).len(), walk.len())
+    more_line(out, violation, file_pairs(violation).len(), hops.len())
 }
 
 /// The `(from, to)` file pairs of a tangle's related entries.
@@ -94,9 +94,9 @@ fn file_pairs(violation: &Violation) -> BTreeSet<(&str, &str)> {
 }
 
 /// The hops of one shortest cycle through the tangle's path, each at its
-/// first related entry in sort order, the walk that `regular` prints and
-/// `full` puts first.
-pub(super) fn walk(violation: &Violation) -> Vec<&Related> {
+/// first related entry in sort order. `regular` prints them, and `full`
+/// prints them first.
+pub(super) fn cycle_hops(violation: &Violation) -> Vec<&Related> {
     let cycle = shortest_cycle(&violation.path, &file_pairs(violation));
     let first = |from: &str, to: &str| {
         let mut related = violation.related.iter();
@@ -116,16 +116,16 @@ fn folder_tangle(
     root_from_cwd: &str,
 ) -> fmt::Result {
     let folder_dependencies = folder_dependencies(violation);
-    let walk = folder_walk(&violation.path, &folder_dependencies);
-    for &hop in &walk {
+    let hops = folder_cycle_hops(&violation.path, &folder_dependencies);
+    for &hop in &hops {
         let related = folder_dependencies.get(&hop).map_or(&[][..], Vec::as_slice);
         folder_dependency_line(out, hop, related, root_from_cwd)?;
     }
-    more_line(out, violation, folder_dependencies.len(), walk.len())
+    more_line(out, violation, folder_dependencies.len(), hops.len())
 }
 
 /// The folder dependencies along one shortest folder cycle from `start`.
-pub(super) fn folder_walk<'v>(
+pub(super) fn folder_cycle_hops<'v>(
     start: &'v str,
     folder_dependencies: &BTreeMap<(&'v str, &'v str), Vec<&'v Related>>,
 ) -> Vec<(&'v str, &'v str)> {

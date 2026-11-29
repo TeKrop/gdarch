@@ -11,7 +11,7 @@ use annotate_snippets::{AnnotationKind, Element, Group, Origin, Renderer, Snippe
 
 use super::note;
 use super::regular::{
-    folder_dependencies, folder_dependency_line, folder_walk, related_line, walk,
+    cycle_hops, folder_cycle_hops, folder_dependencies, folder_dependency_line, related_line,
 };
 use super::style::{self, COLON, PLAIN};
 use crate::model::{Level, MemberKind, Related, Violation};
@@ -41,7 +41,7 @@ pub(super) fn write(
     Ok(())
 }
 
-/// Every related entry of a violation with no snippet, the walk of one
+/// Every related entry of a violation with no snippet, the hops of one
 /// shortest cycle first, so the cycle reads in order, then the rest in sort
 /// order. A `folder-cycle` violation shows each folder dependency, then its
 /// file dependencies indented below it.
@@ -51,23 +51,23 @@ fn related_lines(
     root_from_cwd: &str,
 ) -> fmt::Result {
     if violation.member_kind == MemberKind::File {
-        let walk = walk(violation);
+        let hops = cycle_hops(violation);
         let rest = violation.related.iter().filter(|related| {
             // Two dependencies can share a path, a line and a target, so compare addresses.
-            !walk.iter().any(|walked| ptr::eq(*walked, *related))
+            !hops.iter().any(|hop| ptr::eq(*hop, *related))
         });
-        for related in walk.iter().copied().chain(rest) {
+        for related in hops.iter().copied().chain(rest) {
             related_line(out, related, root_from_cwd)?;
         }
         return Ok(());
     }
     let mut folder_dependencies = folder_dependencies(violation);
-    let walk = folder_walk(&violation.path, &folder_dependencies);
-    let walked: Vec<_> = walk
+    let hops = folder_cycle_hops(&violation.path, &folder_dependencies);
+    let on_cycle: Vec<_> = hops
         .iter()
         .filter_map(|hop| Some((*hop, folder_dependencies.remove(hop)?)))
         .collect();
-    for (hop, related) in walked.into_iter().chain(folder_dependencies) {
+    for (hop, related) in on_cycle.into_iter().chain(folder_dependencies) {
         folder_dependency_line(out, hop, &related, root_from_cwd)?;
         for related in related {
             write!(out, "    ")?;

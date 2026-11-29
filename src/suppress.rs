@@ -100,11 +100,21 @@ fn suppressions(
     (found, warnings)
 }
 
-/// What an allow comment names: the IDs it allows, and a warning per
-/// problem that took an ID or the whole comment out.
+/// The IDs an allow comment allows, and a warning per problem that took an
+/// ID or the whole comment out.
 struct ParsedIds {
     ids: Vec<AllowedId>,
     warnings: Vec<Warning>,
+}
+
+impl ParsedIds {
+    /// A malformed allow, which allows nothing and gives one `warning`.
+    fn malformed(warning: Warning) -> Self {
+        Self {
+            ids: Vec::new(),
+            warnings: vec![warning],
+        }
+    }
 }
 
 /// The rule IDs of the suppression `comment` ends `raw_line` with, the 1-based
@@ -136,13 +146,7 @@ fn parse_ids(
     };
     let ids = match parsed {
         Ok(ids) => ids,
-        Err(message) => {
-            let warnings = vec![warning(0, message)];
-            return Some(ParsedIds {
-                ids: Vec::new(),
-                warnings,
-            });
-        }
+        Err(message) => return Some(ParsedIds::malformed(warning(0, message))),
     };
     let (known, unknown): (Vec<_>, Vec<_>) = ids.into_iter().partition(|(id, _)| is_known(id));
     let warnings = unknown

@@ -119,6 +119,7 @@ fn violations(
             &outcome.parse_warnings,
             from_cwd,
         ),
+        // `write` hands `json` its whole document before it gets here.
         Format::Json => Ok(()),
     }?;
     Ok(out)
@@ -200,13 +201,17 @@ fn rules_line(out: &mut impl fmt::Write, violations: &[Violation]) -> fmt::Resul
     writeln!(out, "{}", paint(DIM, line))
 }
 
+/// How to fix a stale entry, which has no rule page. `github` ends each
+/// stale annotation with it, and the text formats name the entries after it.
+pub(super) const STALE_FIX: &str = "Run gdarch baseline to drop or lower";
+
 /// How to fix the `stale` entries, dimmed. Nothing when there is none.
 fn stale_line(out: &mut impl fmt::Write, stale: usize) -> fmt::Result {
-    let line = match stale {
-        0 => return Ok(()),
-        1 => "Run gdarch baseline to drop or lower the stale entry",
-        _ => "Run gdarch baseline to drop or lower the stale entries",
-    };
+    if stale == 0 {
+        return Ok(());
+    }
+    let entries = if stale == 1 { "entry" } else { "entries" };
+    let line = format!("{STALE_FIX} the stale {entries}");
     writeln!(out, "{}", paint(DIM, line))
 }
 
@@ -223,7 +228,8 @@ fn found_line(out: &mut impl fmt::Write, summary: &Summary, stale: usize) -> fmt
         .map(|(count, level)| paint(style::level(level), counted(count, level.label())))
         .collect();
     if stale > 0 {
-        let stale = counted(stale, "stale baseline entry");
+        let entries = if stale == 1 { "entry" } else { "entries" };
+        let stale = format!("{stale} stale baseline {entries}");
         found.push(paint(style::level(Level::Error), stale));
     }
     match found.split_last() {
@@ -246,14 +252,10 @@ fn nonzero<T, const N: usize>(counts: [(usize, T); N]) -> impl Iterator<Item = (
     counts.into_iter().filter(|(count, _)| *count > 0)
 }
 
-/// `count` and `noun`, plural unless `count` is 1. A noun ending in `y`
-/// takes `ies`, as `entry` does.
+/// `count` and `noun`, plural unless `count` is 1.
 fn counted(count: usize, noun: &str) -> String {
-    match (count, noun.strip_suffix('y')) {
-        (1, _) => format!("{count} {noun}"),
-        (_, Some(stem)) => format!("{count} {stem}ies"),
-        (_, None) => format!("{count} {noun}s"),
-    }
+    let plural = if count == 1 { "" } else { "s" };
+    format!("{count} {noun}{plural}")
 }
 
 /// `elapsed` with two decimals under 1 second (`0.12s`), one above (`3.4s`).
