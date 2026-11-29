@@ -8,10 +8,10 @@ This page installs gdarch and walks through a first run on a project that alread
 
 ## Install
 
-gdarch isn't on crates.io yet. Install it from the repository with Cargo:
+Install gdarch from [crates.io](https://crates.io/crates/gdarch) with Cargo:
 
 ```sh
-cargo install --git https://github.com/TeKrop/gdarch
+cargo install gdarch
 ```
 
 ## First run

@@ -1,4 +1,4 @@
-# ![gdarch, the Godot architecture linter](docs/src/assets/gdarch-banner.svg)
+# [![gdarch, the Godot architecture linter](docs/src/assets/gdarch-banner.svg)](https://tekrop.github.io/gdarch/)
 
 <p align="center">
 <a href="https://godotengine.org/"><img src="https://shields.tekrop.fr/badge/Godot-4.7%2B-478cbf?logo=godotengine&logoColor=white" alt="Godot 4.7+"></a>
@@ -10,9 +10,6 @@
 </p>
 
 gdarch checks the architecture of a Godot 4.7+ project. It reads the project's `.gd`, `.tscn` and `.tres` files and `project.godot`, builds the graph of which files depend on which, and flags the structure that published Godot advice warns against, such as files that depend on each other in a cycle. It never runs the game, and the same project always gives the same report.
-
-> [!NOTE]
-> gdarch is pre-0.1. Rules, config keys and the JSON output change freely until the first public release.
 
 ```console
 $ gdarch check hud.gd
@@ -29,10 +26,10 @@ Here the autoload `events.gd` preloads the HUD script, and the HUD script uses t
 
 ## Install
 
-gdarch isn't on crates.io yet. Install it from the repository with Cargo:
+Install gdarch from [crates.io](https://crates.io/crates/gdarch) with Cargo:
 
 ```sh
-cargo install --git https://github.com/TeKrop/gdarch
+cargo install gdarch
 ```
 
 ## Use
