@@ -35,7 +35,7 @@ toml = "1.2.1"
 [dev-dependencies]
 insta = { version = "1.49.0", features = ["filters", "json", "redactions"] }
 insta-cmd = "0.7.0"
-jsonschema = { version = "0.61.2", default-features = false }
+jsonschema = { version = "0.62.0", default-features = false }
 schemars = "1.2.3"
 
 [lints.rust]
