@@ -331,12 +331,12 @@ mod tests {
             templates_search_path: templates.map(str::to_string),
             ..ProjectSettings::default()
         };
-        discover_with_and_delete(root, &settings)
+        discover_with_settings_and_delete(root, &settings)
     }
 
     /// The project file paths `discover` finds below `root` with `settings`,
     /// after which it deletes `root`.
-    fn discover_with_and_delete(root: &Path, settings: &ProjectSettings) -> Vec<String> {
+    fn discover_with_settings_and_delete(root: &Path, settings: &ProjectSettings) -> Vec<String> {
         let result = discover(root, &Gitignore::empty(), settings);
         std::fs::remove_dir_all(root).unwrap();
         let files = result.unwrap().files;
@@ -386,7 +386,7 @@ mod tests {
                 ..ProjectSettings::default()
             };
             assert_eq!(
-                discover_with_and_delete(&root, &settings),
+                discover_with_settings_and_delete(&root, &settings),
                 expected,
                 "visible {visible}"
             );
