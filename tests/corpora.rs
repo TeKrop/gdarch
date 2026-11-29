@@ -1,0 +1,87 @@
+//! Checks gdarch on real projects (SPEC.md §14). The tests are `#[ignore]`, so
+//! `just test` and CI skip them. `just test-corpora` clones material-maker and
+//! Pixelorama into `.corpora/` and runs them. teklondike is private, so its test
+//! runs only when `GDARCH_TEKLONDIKE` names a checkout of `5fd4750` that holds
+//! its `gdarch.toml`.
+use std::env;
+use std::path::Path;
+use std::process::Command;
+
+use insta_cmd::get_cargo_bin;
+
+/// The `concise` output of `gdarch check` run inside `dir`.
+fn check(dir: &Path) -> String {
+    let out = Command::new(get_cargo_bin("gdarch"))
+        .args(["check", "--format", "concise"])
+        .current_dir(dir)
+        .output()
+        .unwrap();
+    String::from_utf8(out.stdout).unwrap()
+}
+
+/// The checkout of a public corpus made by `just corpora`.
+fn corpus(name: &str) -> String {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join(".corpora")
+        .join(name);
+    assert!(dir.is_dir(), "run `just corpora` to clone {name}");
+    check(&dir)
+}
+
+/// The sorted sizes of the `rule` tangles, read from `N <unit> depend on each other`.
+fn tangles(output: &str, rule: &str, unit: &str) -> Vec<usize> {
+    let head = format!("error[{rule}] ");
+    let tail = format!(" {unit} depend");
+    let mut sizes: Vec<usize> = output
+        .lines()
+        .filter_map(|line| line.split_once(&head)?.1.split_once(&tail))
+        .map(|(count, _)| count.parse().unwrap())
+        .collect();
+    sizes.sort_unstable();
+    sizes
+}
+
+#[test]
+#[ignore = "needs `just corpora`"]
+fn material_maker() {
+    let out = corpus("material-maker");
+    assert_eq!(tangles(&out, "dependency-cycle", "files"), [3, 3, 3, 4]);
+    assert_eq!(tangles(&out, "folder-cycle", "folder groups"), [2, 4, 7]);
+}
+
+#[test]
+#[ignore = "needs `just corpora`"]
+fn pixelorama() {
+    let out = corpus("pixelorama");
+    assert_eq!(tangles(&out, "dependency-cycle", "files"), [2, 2, 4, 26]);
+    assert_eq!(tangles(&out, "folder-cycle", "folder groups"), [3, 7, 12]);
+}
+
+#[test]
+#[ignore = "private corpus: set GDARCH_TEKLONDIKE"]
+fn teklondike() {
+    let path =
+        env::var("GDARCH_TEKLONDIKE").expect("GDARCH_TEKLONDIKE names a checkout of 5fd4750");
+    let out = check(Path::new(&path));
+    assert_eq!(tangles(&out, "folder-cycle", "folder groups"), [3, 14]);
+    for site in [
+        "warning[editable-children]",
+        "app/menu/play_page.tscn:",
+        "app/menu/patch_notes_popup.tscn:",
+        "app/pause_popup/pause_popup.tscn:",
+        "app/menu/alert.tscn:",
+        "app/ui/motes.gd:5:",
+        "app/magik/fx/ward_break_fx.gd:50:",
+        "app/menu/alert.gd:45:",
+        "app/menu/alert.gd:142:",
+        "app/menu/leaderboard_page.gd:130:",
+        "app/menu/leaderboard_page.gd:131:",
+        "app/menu/leaderboard_page.gd:202:",
+        "app/card/card_flight.gd:141:",
+    ] {
+        assert!(out.contains(site), "missing {site}");
+    }
+    for site in ["pile.gd:129:", "card_dealer.gd:139:"] {
+        assert!(!out.contains(site), "{site} should pass");
+    }
+}

@@ -1,0 +1,46 @@
+name: Bench
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    runs-on: ubuntu-24.04
+    # The timings are a report. A failing step never fails the run.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: extractions/setup-just@v4
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-binstall@1.27.0,cargo-run-bin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+      - id: bin
+        uses: actions/cache/restore@v6
+        with:
+          path: .bin
+          key: bin-${{ runner.os }}-${{ hashFiles('Cargo.toml') }}
+          restore-keys: bin-${{ runner.os }}-
+      # cargo-run-bin always builds cargo-binstall from source (8 min). Seed its slot in `.bin`
+      # with the prebuilt binary install-action already put on PATH.
+      - run: |
+          dir=.bin/rust-1.100.0/cargo-binstall/1.27.0/bin
+          mkdir -p "$dir" && cp "$(command -v cargo-binstall)" "$dir/"
+      - run: cargo bin --install
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - uses: actions/cache/save@v6
+        if: always() && steps.bin.outputs.cache-hit != 'true'
+        with:
+          path: .bin
+          key: bin-${{ runner.os }}-${{ hashFiles('Cargo.toml') }}
+      - run: just bench
+      - if: always()
+        run: cat bench.md >> "$GITHUB_STEP_SUMMARY"
