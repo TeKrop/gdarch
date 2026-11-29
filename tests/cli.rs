@@ -334,7 +334,7 @@ fn baseline_prints_a_warning_path_from_the_cwd() {
         .expect("gdarch runs");
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        stderr.contains(&format!("{}/bad.gd:", dir.display())),
+        stderr.contains(&format!("warning: {}/bad.gd:", dir.display())),
         "{stderr}"
     );
 }

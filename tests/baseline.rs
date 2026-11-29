@@ -62,9 +62,14 @@ fn a_rerun_with_no_change_writes_the_same_bytes() {
     update_baseline(&dir, None, BaselineUpdate::Add).unwrap();
     let first = baseline(&dir);
     let change = update_baseline(&dir, None, BaselineUpdate::Add).unwrap();
-    let mut unchanged = BaselineChange::default();
-    unchanged.root_from_cwd.clone_from(&change.root_from_cwd);
-    assert_eq!(change, unchanged);
+    let counts = (
+        change.added,
+        change.removed,
+        change.lowered,
+        change.not_added,
+    );
+    assert_eq!(counts, (0, 0, 0, 0));
+    assert!(change.warnings.is_empty());
     assert_eq!(baseline(&dir), first);
 }
 

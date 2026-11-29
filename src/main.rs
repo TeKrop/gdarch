@@ -266,11 +266,8 @@ fn baseline(path: &Path, config: Option<&Path>, update: gdarch::BaselineUpdate) 
 fn baseline_written(change: &gdarch::BaselineChange) -> ExitCode {
     let mut stderr = anstream::stderr();
     for warning in &change.warnings {
-        let _ = writeln!(
-            stderr,
-            "{}",
-            gdarch::warning_line(warning, &change.root_from_cwd)
-        );
+        let line = gdarch::warning_line(warning, &change.root_from_cwd);
+        let _ = writeln!(stderr, "{line}");
     }
     if change.not_added > 0 {
         let summary = format!(
