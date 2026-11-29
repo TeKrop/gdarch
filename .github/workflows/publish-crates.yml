@@ -1,0 +1,38 @@
+name: Publish crates
+
+# Called by release.yml through dist's `publish-jobs`. crates.io checks the caller's workflow
+# filename, so the trusted publisher names `release.yml`.
+on:
+  workflow_call:
+    inputs:
+      plan:
+        description: dist's release plan, passed by the caller
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    # Nothing publishes before the repo goes public at v0.1.
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check whether crates.io has this version
+        id: exists
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
+          code=$(curl -s -o /dev/null -w '%{http_code}' -A "gdarch release workflow" "https://crates.io/api/v1/crates/gdarch/$version")
+          if [ "$code" = 200 ]; then echo "found=true" >> "$GITHUB_OUTPUT"; else echo "found=false" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.exists.outputs.found == 'false'
+        id: auth
+        uses: rust-lang/crates-io-auth-action@v1
+      - if: steps.exists.outputs.found == 'false'
+        run: cargo publish --locked
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}

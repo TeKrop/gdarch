@@ -1,0 +1,5 @@
+# See SPEC.md section 16.2 and 16.3.
+[workspace]
+git_only = true
+semver_check = false
+features_always_increment_minor = false

@@ -26,6 +26,8 @@ exclude = [
     "/docs/",
     "/.cargo/",
     "/clippy.toml",
+    "/dist-workspace.toml",
+    "/release-plz.toml",
     "/deny.toml",
     "/rust-toolchain.toml",
     "/CONTRIBUTING.md",
