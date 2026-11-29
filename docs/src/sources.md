@@ -32,6 +32,8 @@ Loose. Cited by [`script-inheritance-depth`](rules/script-inheritance-depth.md).
 
 <https://www.gdquest.com/library/signals_good_practices/>
 
+> We avoid bubbling signals too many times. That is to say, re-emitting a child's signal from its parent or owner.
+
 > we tend to encapsulate signals inside of scenes, limiting the need to map and track them around the project
 
 Cited by [`local-bus-signal`](rules/local-bus-signal.md) (loose), [`signal-bubbling`](rules/signal-bubbling.md) (verified).
@@ -67,6 +69,8 @@ Loose. Cited by [`local-bus-signal`](rules/local-bus-signal.md).
 <https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html>
 
 > Global access: now that any object can call Sound.play(sound_path) from anywhere, there's no longer an easy way to find the source of a bug.
+
+> Store the data in an object to which each node has access, for example using the owner property to access the scene's root node.
 
 Cited by [`allowed-autoloads`](rules/allowed-autoloads.md) (loose), [`upward-node-access`](rules/upward-node-access.md) (verified).
 
@@ -132,6 +136,10 @@ Verified. Cited by [`signal-by-name`](rules/signal-by-name.md).
 
 > If at all possible, you should design scenes to have no dependencies.
 
+> If at all possible, you should design scenes to have no dependencies. That is, you should create scenes that keep everything they need within themselves.
+
+> Nodes which are siblings should only be aware of their own hierarchies while an ancestor mediates their communications and references.
+
 Cited by [`fan-out`](rules/fan-out.md) (loose), [`foreign-node-access`](rules/foreign-node-access.md) (loose), [`node-path-leaves-scene`](rules/node-path-leaves-scene.md) (verified), [`upward-node-access`](rules/upward-node-access.md) (verified).
 
 ### Scene unique nodes
@@ -190,6 +198,8 @@ Verified. Cited by [`foreign-node-access`](rules/foreign-node-access.md).
 
 <https://kidscancode.org/godot_recipes/4.x/basics/node_communication/index.html>
 
+> If you do this, you'll soon find that node references like this break easily.
+
 > If you're using `get_parent()` or `get_node("..")`, then you're probably headed for trouble.
 
 Cited by [`foreign-node-access`](rules/foreign-node-access.md) (loose), [`root-node-access`](rules/root-node-access.md) (loose), [`upward-node-access`](rules/upward-node-access.md) (verified).
@@ -240,6 +250,10 @@ Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md), [`folder-cyc
 
 > Ca : Afferent Couplings : The number of classes outside this category that depend upon classes within this category.
 
+> Ce : Efferent Couplings : The number of classes inside this category that depend upon classes outside this categories.
+
+> Responsible classes tend to be stable because any change has a large impact.
+
 Loose. Cited by [`fan-in`](rules/fan-in.md), [`fan-out`](rules/fan-out.md).
 
 ### The Clean Architecture
@@ -277,6 +291,16 @@ Verified. Cited by [`script-inheritance-depth`](rules/script-inheritance-depth.m
 <https://github.com/abmarnie/godot-architecture-organization-advice>
 
 > Keep subscene children non-editable for encapsulation. Exceptions can be made (e.g., for editing collision shapes), but a design requiring editable children generally indicates that the scene's root node controller script is insufficiently exposing data or functionality.
+
+> Limit inheritance to one layer if it's too convenient to pass up. It is most useful and necessary when inherting from an imported scene (from a `.blend` or a `.gltf` file).
+
+> Scene controller has a public (non-underscore-prefixed) method for externals to directly call.
+
+> The controller script attached to the root node should only directly reference their children (or descendants); otherwise dependencies need to be externally injected
+
+> The controller script attached to the root node should only directly reference their children (or descendants); otherwise dependencies need to be externally injected (see next tip).
+
+> Use the new scene unique nodes feature to get nodes in a non-fragile way. Using `@export` is fine too.
 
 Loose. Cited by [`editable-children`](rules/editable-children.md), [`foreign-node-access`](rules/foreign-node-access.md), [`long-node-path`](rules/long-node-path.md), [`node-path-leaves-scene`](rules/node-path-leaves-scene.md), [`private-member-access`](rules/private-member-access.md), [`root-node-access`](rules/root-node-access.md), [`scene-inheritance-depth`](rules/scene-inheritance-depth.md), [`upward-node-access`](rules/upward-node-access.md).
 

@@ -137,34 +137,45 @@ fn presets_page(builtins: &[Registered]) -> String {
 /// A rule that cites a source, and how strongly the source backs it.
 type Citer<'r> = (&'r str, Strength);
 
+/// One source's URL, each distinct quote the rules take from it and the rules that cite it.
+#[derive(Default)]
+struct Cited<'r> {
+    url: &'r str,
+    quotes: Vec<&'r str>,
+    citers: Vec<Citer<'r>>,
+}
+
 /// Every source, as one section per publisher with one subsection per
 /// title, each with the rules that cite it.
 fn sources_page(builtins: &[Registered]) -> String {
-    let mut cited: BTreeMap<(&str, &str), (&Source, Vec<Citer<'_>>)> = BTreeMap::new();
+    let mut cited: BTreeMap<(&str, &str), Cited<'_>> = BTreeMap::new();
     for builtin in builtins {
         for source in builtin.meta.sources {
             let key = (source.publisher, source.title);
-            let entry = cited.entry(key).or_insert((source, Vec::new()));
-            entry.1.push((builtin.meta.id, source.strength));
+            let entry = cited.entry(key).or_default();
+            entry.url = source.url;
+            entry.quotes.push(source.quote);
+            entry.citers.push((builtin.meta.id, source.strength));
         }
     }
     let mut page = page_title("library", "Sources");
     page.push_str("\nEvery published reference a built-in rule rests on, by publisher, with the rules that cite it.\n");
     let mut last_publisher = "";
-    for ((publisher, title), (source, mut citers)) in cited {
+    for ((publisher, title), mut source) in cited {
         if publisher != last_publisher {
             let _ = write!(page, "\n## {publisher}\n");
             last_publisher = publisher;
         }
         // A rule quoting one source twice pushed its id twice in a row.
-        citers.dedup();
-        let _ = write!(
-            page,
-            "\n### {title}\n\n<{}>\n\n> {}\n\n{}\n",
-            source.url,
-            source.quote,
-            citations(&citers)
-        );
+        source.citers.dedup();
+        // Rules sharing a quote show it once; the quotes list in sorted order.
+        source.quotes.sort_unstable();
+        source.quotes.dedup();
+        let _ = write!(page, "\n### {title}\n\n<{}>\n", source.url);
+        for quote in source.quotes {
+            let _ = write!(page, "\n> {quote}\n");
+        }
+        let _ = write!(page, "\n{}\n", citations(&source.citers));
     }
     page
 }
