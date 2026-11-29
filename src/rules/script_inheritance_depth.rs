@@ -194,7 +194,16 @@ mod tests {
         let existing = crate::model::OnDisk::with_existing(files.iter().cloned());
         let settings = crate::model::ProjectSettings::default();
         let none = std::collections::BTreeSet::new();
-        let project = crate::graph::build(files, &existing, &facts, &[], &[], &settings, &none);
+        let project = crate::graph::build(
+            files,
+            &existing,
+            &facts,
+            &[],
+            &[],
+            &settings,
+            &none,
+            std::collections::BTreeSet::default(),
+        );
         let depths: Vec<_> = project.scripts["boss.gd"]
             .depths
             .iter()
@@ -221,7 +230,16 @@ mod tests {
         let existing = crate::model::OnDisk::with_existing(files.iter().cloned());
         let settings = crate::model::ProjectSettings::default();
         let none = std::collections::BTreeSet::new();
-        let project = crate::graph::build(files, &existing, &facts, &[], &[], &settings, &none);
+        let project = crate::graph::build(
+            files,
+            &existing,
+            &facts,
+            &[],
+            &[],
+            &settings,
+            &none,
+            std::collections::BTreeSet::default(),
+        );
         assert_eq!(project.scripts["a.gd"].depths[0].depth, 2);
     }
 }

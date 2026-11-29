@@ -292,6 +292,7 @@ script = ExtResource("3")
             &[],
             &ProjectSettings::default(),
             &BTreeSet::new(),
+            BTreeSet::new(),
         );
         let node_paths = project
             .dependencies
@@ -372,6 +373,7 @@ script = ExtResource("3")
             &[],
             &ProjectSettings::default(),
             &BTreeSet::new(),
+            BTreeSet::new(),
         );
         let found: Vec<(&str, &str)> = project
             .dependencies
@@ -418,6 +420,7 @@ target = NodePath("..")
             &[],
             &ProjectSettings::default(),
             &BTreeSet::new(),
+            BTreeSet::new(),
         );
         let kept: Vec<(&str, &str)> = project.scenes["level.tscn"]
             .node_paths
@@ -450,6 +453,7 @@ target = NodePath("..")
             &[],
             &ProjectSettings::default(),
             &BTreeSet::new(),
+            BTreeSet::new(),
         )
     }
 

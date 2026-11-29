@@ -9,9 +9,10 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use rayon::prelude::*;
+use build::{Built, build_project, project_paths};
 
 mod baseline;
+mod build;
 mod config;
 mod discover;
 mod docs;
@@ -220,12 +221,18 @@ fn analyze(root: &Path, config: Option<&Path>, focus: &[String]) -> Result<Analy
         used_excludes,
         on_disk,
     } = discover::discover(root, config.exclude(), &settings)?;
+    let wiring_scripts = rules::wiring_files(&config, &project_paths(&files))?;
     let Built {
-        mut project,
+        project,
         files,
         parse_warnings,
-    } = build_project(files, &on_disk, &settings, config.extension_classes());
-    project.wiring_scripts = rules::wiring_files(&config, &project)?;
+    } = build_project(
+        files,
+        &on_disk,
+        &settings,
+        config.extension_classes(),
+        wiring_scripts,
+    );
     let vars = rules::variables(&config, &project)?;
     let (rules, mut warnings) = rules::registry(&config, &vars, script::line_views)?;
     warnings.extend(rules::review(&rules, &project, &config)?);
@@ -250,90 +257,6 @@ fn root_if_project_godot(focus_path: String) -> String {
     } else {
         focus_path
     }
-}
-
-/// What [`build_project`] makes of the project files.
-struct Built {
-    project: model::Project,
-    /// The files that are vertices: all but the `.uid` and `.import` files.
-    files: Vec<model::SourceFile>,
-    /// One per file that failed to parse, by path.
-    parse_warnings: Vec<Warning>,
-}
-
-/// The project graph built from every file in `files`, without the unresolved
-/// items of external files. `on_disk` holds every file on disk, and
-/// `extension_classes` the `GDExtension` class names the config lists.
-fn build_project(
-    files: Vec<model::SourceFile>,
-    on_disk: &model::OnDisk,
-    settings: &model::ProjectSettings,
-    extension_classes: &BTreeSet<String>,
-) -> Built {
-    let scripts: Vec<model::ScriptFacts> = files
-        .par_iter()
-        .filter(|file| file.kind == model::FileKind::Script)
-        .map(|file| script::extract(&file.path, &file.bytes))
-        .collect();
-    let scenes: Vec<model::SceneFacts> = files
-        .par_iter()
-        .filter(|file| file.kind == model::FileKind::Scene)
-        .map(|file| scene::extract(&file.path, &file.bytes))
-        .collect();
-    // A `.uid` or `.import` file is no vertex: it only feeds the uid tables.
-    let (uid_files, files): (Vec<_>, Vec<_>) =
-        files.into_iter().partition(|file| file.kind.gives_uid());
-    let uid_files: Vec<model::UidFile> = uid_files.iter().filter_map(read_uid).collect();
-    let mut project = graph::build(
-        files.iter().map(|file| file.path.clone()).collect(),
-        on_disk,
-        &scripts,
-        &scenes,
-        &uid_files,
-        settings,
-        extension_classes,
-    );
-    // The user can't fix an addon's code, so its unresolved items don't count (§2.3).
-    project
-        .unresolved
-        .retain(|unresolved| !model::is_external(&unresolved.from));
-    let script_errors = scripts
-        .iter()
-        .map(|s| (s.path.as_str(), s.parse_error.as_ref()));
-    let scene_errors = scenes
-        .iter()
-        .map(|s| (s.path.as_str(), s.parse_error.as_ref()));
-    let mut errors: Vec<_> = script_errors.chain(scene_errors).collect();
-    errors.sort_by_key(|&(path, _)| path);
-    let parse_warnings = errors.into_iter().filter_map(parse_warning).collect();
-    Built {
-        project,
-        files,
-        parse_warnings,
-    }
-}
-
-/// The uid that the `.uid` or `.import` file `file` gives, if it holds one.
-fn read_uid(file: &model::SourceFile) -> Option<model::UidFile> {
-    if file.kind == model::FileKind::Import {
-        scene::import_uid(&file.path, &file.bytes)
-    } else {
-        scene::uid_file(&file.path, &file.bytes)
-    }
-}
-
-/// The warning for the file at `path`, at its first parse error, if it has one.
-fn parse_warning((path, error): (&str, Option<&model::ParseError>)) -> Option<Warning> {
-    let error = error?;
-    Some(Warning {
-        path: PathBuf::from(path),
-        is_project_path: true,
-        position: Some(Position {
-            line: error.line,
-            column: error.column,
-        }),
-        message: error.message.clone(),
-    })
 }
 
 /// One warning per focus path, as given in `focus`, that holds no file of

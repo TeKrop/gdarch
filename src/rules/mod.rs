@@ -39,7 +39,7 @@ mod upward_node_access;
 
 pub(crate) use folder_cycle::tangle_files;
 pub(crate) use forbid::{Mask, Vars, variables};
-pub(crate) use glob::{Glob, all_script_files, script_files};
+pub(crate) use glob::{Glob, all_script_files};
 
 pub(crate) trait Rule {
     fn id(&self) -> &str;
@@ -417,18 +417,18 @@ pub(crate) fn review(
     Ok(warnings)
 }
 
-/// The project files that the config's `wiring-scripts` match, or the config
-/// error at the first entry that matches no file or a file that is no script.
-pub(crate) fn wiring_files(config: &Config, project: &Project) -> Result<BTreeSet<String>, Error> {
-    let mut files = BTreeSet::new();
-    for entry in config.wiring_scripts() {
-        let span = entry.span();
-        let glob = Glob::new(entry.get_ref()).map_err(|message| config.error(&span, message))?;
-        let matched = script_files("wiring-scripts", &glob, project)
-            .map_err(|message| config.error(&span, message))?;
-        files.extend(matched.into_iter().map(str::to_owned));
-    }
-    Ok(files)
+/// The project `files` that the config's `wiring-scripts` match, or the config
+/// error at the first entry that is no glob, matches no file or a file that is
+/// no script.
+pub(crate) fn wiring_files(config: &Config, files: &[String]) -> Result<BTreeSet<String>, Error> {
+    let entries = config.wiring_scripts();
+    let error = |index: usize, message| config.error(&entries[index].span(), message);
+    let globs = (entries.iter().enumerate())
+        .map(|(index, entry)| Glob::new(entry.get_ref()).map_err(|message| error(index, message)))
+        .collect::<Result<Vec<_>, _>>()?;
+    let matched = all_script_files("wiring-scripts", &globs, files)
+        .map_err(|(index, message)| error(index, message))?;
+    Ok(matched.into_iter().map(str::to_owned).collect())
 }
 
 /// The rules that run under `config`, each at its resolved level and
@@ -1011,10 +1011,50 @@ mod tests {
             files: vec!["app/ui/hud.gd".into(), "app/log.gd".into()],
             ..Project::default()
         };
-        let files: Vec<&str> = glob("app/ui").files(&project).collect();
+        let files: Vec<&str> = glob("app/ui").files(&project.files).collect();
         assert_eq!(files, ["app/ui/hud.gd"]);
         assert!(!glob("app/ui").matches_no_file(&project));
         assert!(glob("ui").matches_no_file(&project));
+    }
+
+    /// The message and position of the config error that `wiring-scripts = [{entries}]`
+    /// gives over a project of `main.gd` and `icon.png`.
+    fn wiring_error(entries: &str) -> (String, usize, usize) {
+        let config = crate::config::from_text(&format!("wiring-scripts = [{entries}]")).unwrap();
+        let files = ["icon.png".to_string(), "main.gd".to_string()];
+        match wiring_files(&config, &files).unwrap_err() {
+            Error::Config {
+                line,
+                column,
+                message,
+                ..
+            } => (message, line, column),
+            other => panic!("not a config error: {other}"),
+        }
+    }
+
+    #[test]
+    fn a_wiring_script_that_is_a_res_path_is_an_error_at_its_entry() {
+        let (message, line, column) = wiring_error(r#""main.gd", "res://main.gd""#);
+        assert!(message.contains("res:// path"), "{message}");
+        assert_eq!((line, column), (1, 30));
+    }
+
+    #[test]
+    fn a_wiring_script_that_matches_no_file_is_an_error_at_its_entry() {
+        let (message, line, column) = wiring_error(r#""main.gd", "boot.gd""#);
+        assert_eq!(message, "wiring-scripts `boot.gd` matches no project file");
+        assert_eq!((line, column), (1, 30));
+    }
+
+    #[test]
+    fn a_wiring_script_that_matches_a_non_script_is_an_error_at_its_entry() {
+        let (message, line, column) = wiring_error(r#""main.gd", "*.png""#);
+        assert_eq!(
+            message,
+            "wiring-scripts `*.png` matches `icon.png`, which is no script"
+        );
+        assert_eq!((line, column), (1, 30));
     }
 
     #[test]
@@ -1247,6 +1287,7 @@ mod tests {
             &[],
             &example_settings(),
             &std::collections::BTreeSet::new(),
+            BTreeSet::new(),
         );
         let rule = (builtin.build)(toml::Table::new()).expect("the defaults build the rule");
         let mut violations = Vec::new();

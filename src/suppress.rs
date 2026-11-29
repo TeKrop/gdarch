@@ -318,7 +318,7 @@ fn unused_excludes(
         let unused = entries.filter(|&(index, _)| !used.contains(&(id, index)));
         // With no focus, an entry that matches no file warns too.
         let shown = unused.filter(|(_, glob)| {
-            focus.is_empty() || glob.files(project).any(|file| in_focus(file, focus))
+            focus.is_empty() || glob.files(&project.files).any(|file| in_focus(file, focus))
         });
         warnings.extend(shown.map(|(_, glob)| {
             let message = format!("{id}: exclude entry `{}` excludes no violation", glob.text);

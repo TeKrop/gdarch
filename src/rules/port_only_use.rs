@@ -244,7 +244,7 @@ impl Rule for PortOnlyUse {
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
         // `review` already reported a misconfigured port entry.
-        let ports = all_script_files("port", &self.ports, project).unwrap_or_default();
+        let ports = all_script_files("port", &self.ports, &project.files).unwrap_or_default();
         let adapters = adapters(project, &ports);
         let named = project.dependencies.iter().filter(|d| names_in_code(d));
         let unwired = named.filter(|d| !project.wiring_scripts.contains(&d.from));
@@ -253,7 +253,8 @@ impl Rule for PortOnlyUse {
     }
 
     fn review(&self, project: &Project) -> Result<Vec<String>, String> {
-        let ports = all_script_files("port", &self.ports, project)?;
+        let ports = all_script_files("port", &self.ports, &project.files)
+            .map_err(|(_, message)| message)?;
         let adapters = adapters(project, &ports);
         let extended: BTreeSet<&str> = adapters.into_values().collect();
         let unextended = ports.into_iter().filter(|port| !extended.contains(port));
