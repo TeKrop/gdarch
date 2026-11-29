@@ -1,8 +1,8 @@
 //! Checks gdarch on real projects (SPEC.md §14). The tests are `#[ignore]`, so
-//! `just test` and CI skip them. `just test-corpora` clones material-maker and
-//! Pixelorama into `.corpora/` and runs them. teklondike is private, so its test
-//! runs only when `GDARCH_TEKLONDIKE` names a checkout of `5fd4750` that holds
-//! its `gdarch.toml`.
+//! `just test` and CI skip them. `just test-corpora` clones the public projects
+//! into `.corpora/` at pinned commits and runs them. teklondike is private, so
+//! its test runs only when `GDARCH_TEKLONDIKE` names a checkout whose HEAD is
+//! `111519f`. `just corpora` clones it into `.corpora/teklondike`.
 use std::env;
 use std::path::Path;
 use std::process::Command;
@@ -45,7 +45,6 @@ fn tangles(output: &str, rule: &str, unit: &str) -> Vec<usize> {
         .filter_map(|line| line.split_once(&head)?.1.split_once(&tail))
         .map(|(count, _)| count.parse().expect("tangle size is a number"))
         .collect();
-    assert!(!sizes.is_empty(), "no {rule} lines in output");
     sizes.sort_unstable();
     sizes
 }
@@ -67,31 +66,64 @@ fn pixelorama() {
 }
 
 #[test]
+#[ignore = "needs `just corpora`"]
+fn godot_game_template() {
+    let out = check_corpus("godot-game-template");
+    assert_eq!(tangles(&out, "dependency-cycle", "files"), [0; 0]);
+    assert_eq!(tangles(&out, "folder-cycle", "folder groups"), [2]);
+}
+
+#[test]
+#[ignore = "needs `just corpora`"]
+fn godot_open_rpg() {
+    let out = check_corpus("godot-open-rpg");
+    assert_eq!(tangles(&out, "dependency-cycle", "files"), [3]);
+    assert_eq!(tangles(&out, "folder-cycle", "folder groups"), [3, 3, 4, 5]);
+}
+
+#[test]
+#[ignore = "needs `just corpora`"]
+fn godsvg() {
+    let out = check_corpus("godsvg");
+    assert_eq!(tangles(&out, "dependency-cycle", "files"), [2, 84]);
+    assert_eq!(tangles(&out, "folder-cycle", "folder groups"), [6]);
+}
+
+#[test]
+#[ignore = "needs `just corpora`"]
+fn gozen() {
+    let out = check_corpus("gozen/src");
+    assert_eq!(tangles(&out, "dependency-cycle", "files"), [19]);
+    assert_eq!(tangles(&out, "folder-cycle", "folder groups"), [2, 3, 4]);
+}
+
+#[test]
+#[ignore = "needs `just corpora`"]
+fn tps_demo() {
+    let out = check_corpus("tps-demo");
+    assert_eq!(tangles(&out, "dependency-cycle", "files"), [0; 0]);
+    assert_eq!(tangles(&out, "folder-cycle", "folder groups"), [0; 0]);
+}
+
+/// The clean clone has no `gdarch.toml`, so only the default preset's rules run.
+#[test]
 #[ignore = "private corpus: set GDARCH_TEKLONDIKE"]
 fn teklondike() {
     let path =
-        env::var("GDARCH_TEKLONDIKE").expect("GDARCH_TEKLONDIKE names a checkout of 5fd4750");
+        env::var("GDARCH_TEKLONDIKE").expect("GDARCH_TEKLONDIKE names a checkout of 111519f");
     let out = check(Path::new(&path));
+    assert_eq!(tangles(&out, "dependency-cycle", "files"), [0; 0]);
     assert_eq!(tangles(&out, "folder-cycle", "folder groups"), [3, 14]);
-    for (rule, site) in [
-        ("editable-children", "app/menu/play_page.tscn:"),
-        ("editable-children", "app/menu/patch_notes_popup.tscn:"),
-        ("editable-children", "app/pause_popup/pause_popup.tscn:"),
-        ("editable-children", "app/menu/alert.tscn:"),
-        ("upward-node-access", "app/ui/motes.gd:5:"),
-        ("upward-node-access", "app/magik/fx/ward_break_fx.gd:50:"),
-        ("foreign-node-access", "app/menu/alert.gd:45:"),
-        ("foreign-node-access", "app/menu/alert.gd:142:"),
-        ("foreign-node-access", "app/menu/leaderboard_page.gd:130:"),
-        ("foreign-node-access", "app/menu/leaderboard_page.gd:131:"),
-        ("foreign-node-access", "app/menu/leaderboard_page.gd:202:"),
-        ("foreign-node-access", "app/card/card_flight.gd:141:"),
+    for site in [
+        "app/magik/curse_stamp.gd:30:",
+        "app/magik/fx/ward_break_fx.gd:50:",
+        "app/magik/fx/ward_break_fx.gd:63:",
+        "app/menu/title_aura.gd:12:",
+        "app/ui/motes.gd:5:",
     ] {
-        let tag = format!("[{rule}]");
-        let flagged = out.lines().any(|l| l.contains(site) && l.contains(&tag));
-        assert!(flagged, "{rule} should flag {site}");
-    }
-    for site in ["app/pile/pile.gd:129:", "app/game/card_dealer.gd:139:"] {
-        assert!(!out.contains(site), "{site} should pass");
+        let flagged = out
+            .lines()
+            .any(|l| l.contains(site) && l.contains("[upward-node-access]"));
+        assert!(flagged, "upward-node-access should flag {site}");
     }
 }

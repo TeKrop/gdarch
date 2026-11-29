@@ -280,7 +280,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 - **full:** every folder dependency with its file dependencies (file, line, mechanism), the ones on the cycle the message names first and in its order.
 - **Sources:** Martin, acyclic dependencies principle; import-linter acyclic siblings contract (verified for packages): "An *acyclic siblings* contract forbids dependency cycles between siblings." gdarch checks siblings at every depth and has none of the contract's `ancestors`, `depth` or `skip_descendants` settings: `exclude` and the baseline do their job.
 - **Baseline:** one entry per inner file pair, the same key as `dependency-cycle`.
-- **Corpus:** with no config, 2 tangles on teklondike `5fd4750`, 2 on material-maker `7d6daae`, 3 on Pixelorama `6e76284`.
+- **Corpus:** with no config, 2 tangles on teklondike `111519f`, 3 on material-maker `842d7e1`, 3 on Pixelorama `dbeabd7`.
 
 #### `fan-out`
 
@@ -966,7 +966,7 @@ A closed `Format` enum (`Concise`, `Regular`, `Full`, `Json`, `Github`), one `ma
 
 ### 12.6 Speed, determinism and cache readiness
 
-- **Target.** A cold run takes under 1 s on a laptop on material-maker (431 files) and Pixelorama (331 files). `just bench` runs hyperfine on the release binary against both, cloned at pinned commits into a gitignored folder. It reports times and never fails CI. Measured on a laptop at the corpora ticket (#70): 135 ms on material-maker and 125 ms on Pixelorama, about 40 MiB each.
+- **Target.** A cold run takes under 1 s on a laptop on every corpus, the largest being material-maker (431 files) and Pixelorama (331 files). `just bench` runs hyperfine on the release binary against each corpus, cloned at pinned commits into a gitignored folder. It reports times and never fails CI. Measured on a laptop with the corpora at their v0.1 pins: 129 ms on material-maker, 125 ms on Pixelorama and 372 ms on gozen, the slowest.
 - **No cache in v0.1.** rayon parallelizes extraction. The walk stays single-threaded. Each file is read once, and a `.gd` file's facts carry the three line views project rules match.
 - **Determinism.** Before any reporter runs, gdarch sorts violations on the total key path, line, column, end line, end column, rule ID, message. Iteration over hash maps is linted (`iter_over_hash_type`), but `.iter().map(...)` chains aren't, so the final sort stays. A snapshot test runs the same corpus several times and checks that the output is byte-identical.
 - **Cache-ready guarantees.** Extraction is pure (section 3). Facts keep references unresolved, owned and project-relative. Config that changes extraction is kept apart from rule config, and in v0.1 extraction reads no config at all. The graph and every rule rerun every time, and violations are never cached.
@@ -1187,9 +1187,9 @@ Every recipe has a full-sentence comment above it. `check` is what CI runs, and 
 | `site` | `uv run zensical build --strict --clean -f docs/zensical.toml` |
 | `site-links` | `just site`, then `cargo bin lychee --no-progress docs/site` |
 | `site-serve` | `uv run zensical serve -f docs/zensical.toml --open` |
-| `corpora` | clones material-maker and Pixelorama at their pinned commits into `.corpora/` (gitignored) |
-| `test-corpora` | `just corpora`, then the ignored tests of `tests/corpora.rs`. `GDARCH_TEKLONDIKE` adds the private corpus |
-| `bench` | `just corpora`, builds the release binary, then hyperfine on both and writes `bench.md` (gitignored). It ignores gdarch's exit code, since the corpora have violations |
+| `corpora` | clones the 7 public corpora at their pinned commits into `.corpora/` (gitignored), each only when missing. With `GDARCH_TEKLONDIKE` set to the private repo's path, it also clones that repo's HEAD as `teklondike` |
+| `test-corpora` | `just corpora`, then the ignored tests of `tests/corpora.rs`. The teklondike test runs only when `GDARCH_TEKLONDIKE` is set |
+| `bench` | `just corpora`, builds the release binary, then hyperfine on every directory of `.corpora/` and writes `bench.md` (gitignored). It ignores gdarch's exit code, since the corpora have violations |
 | `check` | `cargo fmt --all --check`, then `just lint`, `complexity`, `arch`, `doc`, `test --check` (writes no `.snap.new` files), `typos`, `deps`, `package`, `site` |
 
 No aliases, no `watch` and no `new-rule` scaffold.
@@ -1205,7 +1205,7 @@ No aliases, no `watch` and no `new-rule` scaffold.
 - **Determinism.** The same corpus run several times gives byte-identical output.
 - **Registry.** Every rule file is registered, and IDs are unique and kebab-case.
 - **Docs drift.** A test renders every generated page and both schemas and compares them with the committed files. `GDARCH_UPDATE_DOCS=1` rewrites them.
-- **Corpora.** teklondike at `5fd4750` (private, local only), material-maker at `7d6daae` and Pixelorama at `6e76284`. Expected results: material-maker has four `dependency-cycle` tangles of 3, 3, 3 and 4 files, Pixelorama four of 2, 2, 4 and 26 files, and teklondike none. With no config, `folder-cycle` gives tangles of 2, 4 and 7 folder groups on material-maker, 3, 7 and 12 on Pixelorama, and 3 and 14 on teklondike. Under `strict`, teklondike's `play_page`, `patch_notes_popup`, `pause_popup` and `alert` scenes fail `editable-children`. `motes.gd:5` and `ward_break_fx.gd:50` fail `upward-node-access`. `alert.gd:45` and `:142`, `leaderboard_page.gd:130`, `:131` and `:202`, and `card_flight.gd:141` fail `foreign-node-access`. `pile.gd:129` and `card_dealer.gd:139` pass. The earlier counts in the tickets (a 7-file tangle on material-maker, 2, 2 and 3 `folder-cycle` tangles) came from rough extractors, so gdarch's numbers differ, and `tests/corpora.rs` pins gdarch's. Those tests are `#[ignore]`, so `just test` and CI skip them. A run over 8 Godot projects found 19 `dependency-cycle` tangles with the `class-ref` edges kept. 14 of them vanish without those edges, including all 7 on teklondike, and `class-ref-cycle` reports them.
+- **Corpora.** Seven public projects at pinned commits, taken at the tip of their default branch just before v0.1, and teklondike (private, local only) at `111519f`. The pins do not move after v0.1 without a reason. Expected `dependency-cycle` tangles, in files: material-maker (`842d7e1`) 3, 3, 3 and 4; Pixelorama (`dbeabd7`) 2, 2, 4 and 26; godot-open-rpg (`d59f2f7`) 3; GodSVG (`adb33da`) 2 and 84; gozen (`c8bf81a`, project in `src/`) 19; Godot-Game-Template (`d6ea887`), tps-demo (`a82f154`) and teklondike none. With no config, `folder-cycle` gives tangles, in folder groups, of 2, 4 and 7 on material-maker, 3, 7 and 12 on Pixelorama, 3, 3, 4 and 5 on godot-open-rpg, 6 on GodSVG, 2, 3 and 4 on gozen, 2 on Godot-Game-Template, none on tps-demo, and 3 and 14 on teklondike. The teklondike clone has no `gdarch.toml`, so only the default preset runs: `curse_stamp.gd:30`, `ward_break_fx.gd:50` and `:63`, `title_aura.gd:12` and `motes.gd:5` fail `upward-node-access`. `tests/corpora.rs` pins these numbers. Those tests are `#[ignore]`, so `just test` and CI skip them. A run over 8 Godot projects found 19 `dependency-cycle` tangles with the `class-ref` edges kept. 14 of them vanish without those edges, including all 7 on teklondike, and `class-ref-cycle` reports them.
 
 ## 15. Documentation site
 

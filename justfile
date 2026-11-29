@@ -130,32 +130,46 @@ site-links:
 site-serve:
     uv run zensical serve -f docs/zensical.toml --open
 
-# Clone material-maker and Pixelorama at their pinned commits into .corpora/.
+# Clone the corpora at their pinned commits into .corpora/, each only when missing. Set
+# GDARCH_TEKLONDIKE=<path to the private repo> to add teklondike, cloned from its HEAD.
 corpora:
     #!/usr/bin/env bash
     set -euo pipefail
     clone() {
         dir=.corpora/$1
-        [ "$(git -C "$dir" rev-parse HEAD 2>/dev/null)" = "$3" ] && return
-        rm -rf "$dir"
+        [ -d "$dir" ] && return
         git init -q "$dir"
-        git -C "$dir" fetch -q --depth 1 "https://github.com/$2.git" "$3"
+        git -C "$dir" fetch -q --depth 1 "$2" "$3"
         git -C "$dir" checkout -q FETCH_HEAD
     }
-    clone material-maker RodZill4/material-maker 7d6daae3c74c09720afe4138ce09699ab3591ce1
-    clone pixelorama Orama-Interactive/Pixelorama 6e76284b50d3e2948a423dcb37a96e3897fef3f5
+    clone material-maker https://github.com/RodZill4/material-maker.git 842d7e17cdf1060793b4ae57d70d98f1b7b972a6
+    clone pixelorama https://github.com/Orama-Interactive/Pixelorama.git dbeabd784aabd960313c0b0cad45ea9eef868497
+    clone godot-game-template https://github.com/Maaack/Godot-Game-Template.git d6ea8878f9ed8c40ace003b12ce0d00af68415ea
+    clone godot-open-rpg https://github.com/gdquest-demos/godot-open-rpg.git d59f2f71bc046ac53239a4e590861269e7100a36
+    clone godsvg https://github.com/MewPurPur/GodSVG.git adb33da236ab5bcd19996ea4a381a3d47aa3f59f
+    clone gozen https://codeberg.org/gozen/gozen.git c8bf81a57f902915815500c43bfb9b61599bbb20
+    clone tps-demo https://github.com/godotengine/tps-demo.git a82f15448e9b015440d3bbdf5e10801b260c4e9f
+    if [ -n "${GDARCH_TEKLONDIKE:-}" ] && [ ! -d .corpora/teklondike ]; then
+        git clone -q "$GDARCH_TEKLONDIKE" .corpora/teklondike
+    fi
 
-# Check the corpora's expected results. Add teklondike with GDARCH_TEKLONDIKE=<path to 5fd4750>.
+# Check the corpora's expected results. Teklondike runs when GDARCH_TEKLONDIKE is set.
 test-corpora: corpora
     cargo test --locked --test corpora -- --include-ignored {{ if env("GDARCH_TEKLONDIKE", "") == "" { "--skip teklondike" } else { "" } }}
 
-# Time the release binary on both corpora with hyperfine, and write the table to bench.md.
+# Time the release binary on every corpus with hyperfine, and write the table to bench.md.
 # It reports times and never fails on one, since a laptop and a CI runner differ.
 bench: corpora
+    #!/usr/bin/env bash
+    set -euo pipefail
     just build release
-    cargo bin hyperfine --warmup 2 --ignore-failure --export-markdown bench.md \
-        -n material-maker "target/release/gdarch check .corpora/material-maker" \
-        -n pixelorama "target/release/gdarch check .corpora/pixelorama"
+    args=()
+    for dir in .corpora/*/; do
+        # gozen keeps its project.godot in src/.
+        root=$(dirname "$(find "$dir" -maxdepth 2 -name project.godot | head -1)")
+        args+=(-n "$(basename "$dir")" "target/release/gdarch check $root")
+    done
+    cargo bin hyperfine --warmup 2 --ignore-failure --export-markdown bench.md "${args[@]}"
 
 # Run everything CI runs. This recipe changes no files.
 check:
