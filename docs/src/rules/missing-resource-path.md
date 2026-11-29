@@ -24,6 +24,7 @@ preload("res://events.gd")           # passes, the file exists
 preload("res://sprites/player.png")  # flagged, no file there
 load("uid://cvd2m6m1bw3on")          # flagged, no file has that uid
 load("res://levels/%s.tscn" % name)  # passes, built with %
+load("res://Office.tscn")            # flagged, the file is office.tscn
 ```
 
 ## How to fix

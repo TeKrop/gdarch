@@ -5,6 +5,7 @@ const SAME_ICON = preload("uid://icon")
 const LEVELS = "res://levels"
 const GONE = preload("uid://gone_icon")
 const MOVED = "res://sprites/icon.png"
+const WRONG_CASE = "res://Events.gd"
 const DEBUG_ICON = "uid://debug_icon"
 const DEBUG_FOLDER = "res://levels/"
 

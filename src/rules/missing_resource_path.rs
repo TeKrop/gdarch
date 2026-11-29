@@ -1,7 +1,7 @@
 use super::{
     Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, declare_rule,
 };
-use crate::model::{Level, Project, Violation};
+use crate::model::{Level, MissingPath, Project, Violation};
 
 declare_rule! {
     /// Flags a `res://` or `uid://` path that names no file or folder on
@@ -28,6 +28,7 @@ declare_rule! {
     /// preload("res://sprites/player.png")  # flagged, no file there
     /// load("uid://cvd2m6m1bw3on")          # flagged, no file has that uid
     /// load("res://levels/%s.tscn" % name)  # passes, built with %
+    /// load("res://Office.tscn")            # flagged, the file is office.tscn
     /// ```
     pub(crate) struct MissingResourcePath {}
     meta: Meta {
@@ -98,9 +99,30 @@ impl Rule for MissingResourcePath {
             rule: Self::META.id.into(),
             path: missing.from.clone(),
             span: Some(missing.span),
-            message: format!("`{}` names no file or folder", missing.path),
+            message: message(project, missing),
             key: vec![(missing.from.clone(), missing.path.clone())],
             ..Violation::default()
         }));
     }
+}
+
+/// The violation message for `missing`. It names the project file that the
+/// path matches when case is ignored, because an exported game reads its
+/// files from a case-sensitive pack even where the editor ignores case.
+fn message(project: &Project, missing: &MissingPath) -> String {
+    let path = &missing.path;
+    match case_twin(project, path) {
+        Some(file) => {
+            format!("`{path}` names no file or folder; `res://{file}` differs only in case")
+        }
+        None => format!("`{path}` names no file or folder"),
+    }
+}
+
+/// The project file that the `res://` path `path` names when ASCII case is
+/// ignored.
+fn case_twin<'p>(project: &'p Project, path: &str) -> Option<&'p str> {
+    let written = path.strip_prefix("res://")?;
+    let mut files = project.files.iter().map(String::as_str);
+    files.find(|file| file.eq_ignore_ascii_case(written))
 }
