@@ -17,6 +17,24 @@ instead.
 [node name="Label" type="Label" parent="Guard"]         # passes
 ```
 
+## Diagram
+
+```mermaid
+flowchart TB
+    level["Level"]:::treeNode
+    subgraph instance["enemy.tscn"]
+        enemy["Enemy"]:::treeNode
+        body["Body"]:::treeNode
+        sprite["Sprite"]:::treeNode
+    end
+    hat["Hat (dropped on save)"]:::treeNode
+    level --- enemy
+    enemy --- body
+    body --- sprite
+    level flagged1@-->|"adds Hat, Editable Children off"| hat
+    hat -.- sprite
+```
+
 ## How to fix
 
 Add the node in the subscene's own scene, so every instance has it, or below the instance's root, which Godot keeps. Turning on Editable Children for the subscene keeps the node too, but `editable-children` then flags the scene.

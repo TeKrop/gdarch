@@ -4,6 +4,25 @@ use super::{
 };
 use crate::model::{Level, Project, Violation};
 
+/// The scene tree of `tests/fixtures/dropped-scene-child-fix/before`: `level.tscn`
+/// adds a `Hat` below the enemy's `Sprite`, which Godot drops on save. A tree
+/// line has no arrow, and the link id `flagged` picks its color in
+/// `docs/src/gdarch.css`.
+const DIAGRAM: &str = r#"flowchart TB
+    level["Level"]:::treeNode
+    subgraph instance["enemy.tscn"]
+        enemy["Enemy"]:::treeNode
+        body["Body"]:::treeNode
+        sprite["Sprite"]:::treeNode
+    end
+    hat["Hat (dropped on save)"]:::treeNode
+    level --- enemy
+    enemy --- body
+    body --- sprite
+    level flagged1@-->|"adds Hat, Editable Children off"| hat
+    hat -.- sprite
+"#;
+
 declare_rule! {
     /// Flags a scene that adds a node below a node inside a subscene X
     /// without `[editable path="X"]`, once per subscene. Godot drops the
@@ -37,7 +56,7 @@ declare_rule! {
               the editor saves the scene, or when the game is exported, with no \
               warning. The rule has no false positives, since the scene loses \
               the node whatever the project does.",
-        diagram: None,
+        diagram: Some(DIAGRAM),
         examples: &[],
         fix: Fix {
             prose: "Add the node in the subscene's own scene, so every instance has it, \
