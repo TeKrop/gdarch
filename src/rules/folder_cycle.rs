@@ -3,9 +3,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::{
     Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, declare_rule,
 };
-use crate::graph::{shortest_cycle, strongly_connected};
+use crate::graph::strongly_connected;
 use crate::model::{
     Dependency, Level, MemberKind, Project, Related, Violation, is_external, is_inside,
+    shortest_cycle,
 };
 
 /// A tangle between `app/magik` and its subfolder `spells` that no file pair

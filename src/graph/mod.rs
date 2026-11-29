@@ -10,8 +10,8 @@ use std::iter;
 use std::path::PathBuf;
 
 use resolver::{Resolution, Resolver, declared};
+pub(crate) use tangles::strongly_connected;
 use tangles::tangles;
-pub(crate) use tangles::{shortest_cycle, strongly_connected};
 
 use crate::model::{
     ClassDepth, Confidence, DeclarationKind, Dependency, ExtResource, FileKind, InheritedScene,

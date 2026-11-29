@@ -7,8 +7,7 @@ use std::fmt;
 
 use super::note;
 use super::style::{self, DIM, PATH, paint};
-use crate::graph::shortest_cycle;
-use crate::model::{MemberKind, Related, Violation, is_inside};
+use crate::model::{MemberKind, Related, Violation, is_inside, shortest_cycle};
 
 /// Each violation, with every path in front of `root_from_cwd`, the
 /// project root as seen from the cwd.
@@ -338,20 +337,5 @@ mod tests {
                 "    ... 1 more folder dependency between the same folder groups, see --format full",
             ]
         );
-    }
-
-    #[test]
-    fn shortest_cycle_takes_the_shortest_then_the_first_in_sort_order() {
-        let pairs = BTreeSet::from([
-            ("a", "b"),
-            ("a", "c"),
-            ("b", "d"),
-            ("c", "d"),
-            ("d", "a"),
-            ("b", "a"),
-        ]);
-        assert_eq!(shortest_cycle("a", &pairs), ["a", "b", "a"]);
-        let pairs = BTreeSet::from([("a", "c"), ("a", "b"), ("b", "d"), ("c", "d"), ("d", "a")]);
-        assert_eq!(shortest_cycle("a", &pairs), ["a", "b", "d", "a"]);
     }
 }

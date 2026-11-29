@@ -1,5 +1,5 @@
 //! Finds tangles: sets of files that all reach each other.
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::model::Dependency;
 
@@ -141,42 +141,6 @@ impl Tarjan<'_> {
         }
         self.found.push(component);
     }
-}
-
-/// One shortest cycle from `start` back to it, as the files on it with
-/// `start` at both ends. Breadth-first over sorted successors, so ties go to
-/// the first path in sort order.
-pub(crate) fn shortest_cycle<'a>(
-    start: &'a str,
-    pairs: &BTreeSet<(&'a str, &'a str)>,
-) -> Vec<&'a str> {
-    let mut parent: BTreeMap<&str, &str> = BTreeMap::new();
-    let mut queue = VecDeque::from([start]);
-    while let Some(file) = queue.pop_front() {
-        let successors = pairs
-            .range((file, "")..)
-            .take_while(|(from, _)| *from == file)
-            .map(|&(_, to)| to);
-        if successors.clone().any(|to| to == start) {
-            return trace_back(start, file, &parent);
-        }
-        let unseen: Vec<&str> = successors.filter(|to| !parent.contains_key(to)).collect();
-        for &to in &unseen {
-            parent.insert(to, file);
-        }
-        queue.extend(unseen);
-    }
-    Vec::new()
-}
-
-/// The cycle that closes at `last`, read back through `parent` to `start`.
-fn trace_back<'a>(start: &'a str, last: &'a str, parent: &BTreeMap<&str, &'a str>) -> Vec<&'a str> {
-    let mut cycle = vec![start, last];
-    while let Some(&previous) = parent.get(cycle[cycle.len() - 1]) {
-        cycle.push(previous);
-    }
-    cycle.reverse();
-    cycle
 }
 
 #[cfg(test)]

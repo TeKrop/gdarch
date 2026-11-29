@@ -3,8 +3,7 @@ use std::collections::BTreeSet;
 use super::{
     Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, declare_rule,
 };
-use crate::graph::shortest_cycle;
-use crate::model::{Dependency, Level, Project, Related, Violation, is_external};
+use crate::model::{Dependency, Level, Project, Related, Violation, is_external, shortest_cycle};
 
 /// The fixture's two tangles, and `log.gd`, which `game/board.gd` uses but
 /// which uses nothing back. A link's id starts with its mechanism group,
