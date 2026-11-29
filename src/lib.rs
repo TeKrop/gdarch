@@ -321,7 +321,7 @@ fn not_project_files(
 /// runs in the wrong folder, since the run would pass with nothing checked.
 fn no_files(project: &model::Project, root: &Path) -> Option<Warning> {
     project.files.is_empty().then(|| Warning {
-        path: root.to_path_buf(),
+        path: discover::shown(root),
         position: None,
         message: "holds no .gd, .tscn or .tres file".to_string(),
     })
