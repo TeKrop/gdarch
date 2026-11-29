@@ -1224,7 +1224,7 @@ mod tests {
         let path = "example.gd".to_string();
         let facts = crate::script::extract(&path, source.as_bytes());
         // The autoload of `example_settings` is on disk too.
-        let existing = crate::model::OnDisk::existing([path.clone(), "events.gd".to_string()]);
+        let existing = crate::model::OnDisk::with_existing([path.clone(), "events.gd".to_string()]);
         let project = crate::graph::build(
             vec![path],
             &existing,

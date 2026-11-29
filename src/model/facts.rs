@@ -101,7 +101,7 @@ pub(crate) fn without_bom(bytes: &[u8]) -> &[u8] {
 
 /// Whether `text` is a whole `res://` or `uid://` path. A bare `uid://` is
 /// a prefix to test for, and a `%` makes the text a format template, so
-/// neither names a file.
+/// neither names a file. A literal `%` in a real path is not checked.
 pub(crate) fn is_resource_path(text: &str) -> bool {
     let named = text
         .strip_prefix("res://")
@@ -532,7 +532,7 @@ pub(crate) struct OnDisk {
 #[cfg(test)]
 impl OnDisk {
     /// A disk with no hidden folder and these `existing` paths, for tests.
-    pub(crate) fn existing(paths: impl IntoIterator<Item = String>) -> Self {
+    pub(crate) fn with_existing(paths: impl IntoIterator<Item = String>) -> Self {
         Self {
             existing: paths.into_iter().collect(),
             hidden: BTreeSet::new(),

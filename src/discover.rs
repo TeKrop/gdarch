@@ -134,12 +134,12 @@ pub(crate) fn discover(
     let mut used_excludes = BTreeSet::new();
     let mut existing = BTreeSet::new();
     let mut hidden = BTreeSet::new();
-    let mut hidden_folders: Vec<PathBuf> = Vec::new();
+    let mut hidden_root: Option<PathBuf> = None;
     for entry in walk {
         let entry = entry.map_err(|error| walk_error(root, error))?;
         let path = entry.path();
         let relative_path = relative(root, path);
-        if enters_hidden(&mut hidden_folders, &entry) {
+        if enters_hidden(&mut hidden_root, &entry) {
             hidden.insert(relative_path);
             continue;
         }
@@ -193,18 +193,20 @@ fn is_walked(entry: &ignore::DirEntry, skipped: &[PathBuf]) -> bool {
     !entry.file_name().as_encoded_bytes().starts_with(b".")
 }
 
-/// Whether `entry` is a hidden folder or below one, adding a hidden folder to
-/// `hidden_folders`. The walk is sorted, so a folder comes before what it holds.
-fn enters_hidden(hidden_folders: &mut Vec<PathBuf>, entry: &ignore::DirEntry) -> bool {
+/// Whether `entry` is a hidden folder or below one, recording a hidden folder
+/// as `hidden_root`. The walk is sorted, so a folder comes before what it
+/// holds, and nothing after a hidden root is outside it until the walk leaves.
+fn enters_hidden(hidden_root: &mut Option<PathBuf>, entry: &ignore::DirEntry) -> bool {
     let path = entry.path();
-    if hidden_folders.iter().any(|folder| path.starts_with(folder)) {
+    if hidden_root
+        .as_ref()
+        .is_some_and(|root| path.starts_with(root))
+    {
         return true;
     }
     let is_dir = entry.file_type().is_some_and(|kind| kind.is_dir());
     let hides = entry.depth() > 0 && is_dir && is_hidden_folder(path);
-    if hides {
-        hidden_folders.push(path.to_path_buf());
-    }
+    *hidden_root = hides.then(|| path.to_path_buf());
     hides
 }
 
@@ -345,6 +347,42 @@ mod tests {
             error.to_string(),
             format!("{}: Permission denied (os error 13)", locked.display())
         );
+    }
+
+    #[test]
+    fn discover_hides_a_nested_gdignore_folder_and_a_nested_project() {
+        let root = std::env::temp_dir().join(format!("gdarch-hidden-{}", std::process::id()));
+        for folder in ["a/ignored/deep", "b/nested", "c"] {
+            std::fs::create_dir_all(root.join(folder)).unwrap();
+        }
+        for file in [
+            "project.godot",
+            "a/ignored/.gdignore",
+            "a/ignored/deep/x.res",
+            "a/keep.res",
+            "b/nested/project.godot",
+            "b/nested/y.res",
+            "c/z.res",
+        ] {
+            std::fs::write(root.join(file), "").unwrap();
+        }
+        let result = discover(&root, &Gitignore::empty(), &ProjectSettings::default());
+        std::fs::remove_dir_all(&root).unwrap();
+        let on_disk = result.unwrap().on_disk;
+        let hidden: Vec<_> = on_disk.hidden.iter().map(String::as_str).collect();
+        assert_eq!(
+            hidden,
+            [
+                "a/ignored",
+                "a/ignored/deep",
+                "a/ignored/deep/x.res",
+                "b/nested",
+                "b/nested/project.godot",
+                "b/nested/y.res"
+            ]
+        );
+        assert!(on_disk.existing.contains("a/keep.res"));
+        assert!(on_disk.existing.contains("c/z.res"));
     }
 
     /// A temp project named `name` holding `scripts/a.gd` and a template at

@@ -558,7 +558,7 @@ mod tests {
         let settings = ProjectSettings::default();
         let project = build(
             files,
-            &OnDisk::existing(existing),
+            &OnDisk::with_existing(existing),
             &[],
             &scenes,
             &[],
@@ -755,7 +755,7 @@ mod tests {
         };
         let project = build(
             files.map(str::to_string).to_vec(),
-            &OnDisk::existing(files.map(str::to_string)),
+            &OnDisk::with_existing(files.map(str::to_string)),
             &[by_path, by_uid, game, of_scene],
             &[scene("game.tscn", "uid://scene", &[])],
             &[uid_file("uid://game", "game.gd")],
@@ -851,7 +851,7 @@ mod tests {
         let existing = ["a.gd", "b.gd", "c.tscn", "icon.png"].map(str::to_string);
         let project = build(
             ["a.gd", "b.gd", "c.tscn"].map(str::to_string).to_vec(),
-            &OnDisk::existing(existing),
+            &OnDisk::with_existing(existing),
             &[a, b],
             &[c],
             &[uid_file("uid://imported", "icon.png")],
@@ -971,7 +971,7 @@ mod tests {
             ["a.gd", "b.gd", "levels/c.tscn"]
                 .map(str::to_string)
                 .to_vec(),
-            &OnDisk::existing(existing),
+            &OnDisk::with_existing(existing),
             &[a, script("b.gd", None, Vec::new())],
             &[c],
             &[
@@ -1054,7 +1054,7 @@ mod tests {
         extension_classes: &BTreeSet<String>,
     ) -> Vec<String> {
         let files: Vec<String> = scripts.iter().map(|s| s.path.clone()).collect();
-        let existing = OnDisk::existing(files.clone());
+        let existing = OnDisk::with_existing(files.clone());
         let project = build(
             files,
             &existing,
@@ -1263,7 +1263,7 @@ mod tests {
         let files = ["a.gd", "b.gd", "c.gd", "x.tscn", "y.tscn"].map(str::to_string);
         let project = build(
             files.to_vec(),
-            &OnDisk::existing(files),
+            &OnDisk::with_existing(files),
             &scripts,
             &scenes,
             &[],
