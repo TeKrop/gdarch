@@ -1,0 +1,21 @@
+---
+source: tests/rules.rs
+expression: "regular(\"class-ref-cycle\")"
+---
+tests/fixtures/class-ref-cycle/a.gd: error[class-ref-cycle] 2 files depend on each other through 2 dependencies: a.gd -> b.gd -> a.gd
+    tests/fixtures/class-ref-cycle/a.gd:2 -> tests/fixtures/class-ref-cycle/b.gd (class-ref)
+    tests/fixtures/class-ref-cycle/b.gd:2 -> tests/fixtures/class-ref-cycle/a.gd (extends)
+tests/fixtures/class-ref-cycle/game/board.gd: error[class-ref-cycle] 3 files depend on each other through 4 dependencies: game/board.gd -> game/card.gd -> game/board.gd
+    tests/fixtures/class-ref-cycle/game/board.gd:3 -> tests/fixtures/class-ref-cycle/game/card.gd (preload)
+    tests/fixtures/class-ref-cycle/game/card.gd:2 -> tests/fixtures/class-ref-cycle/game/board.gd (preload)
+    ... 2 more dependencies between 1 more file, see --format full
+tests/fixtures/class-ref-cycle/game/board.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies: game/board.gd -> game/card.gd -> game/board.gd
+    tests/fixtures/class-ref-cycle/game/board.gd:3 -> tests/fixtures/class-ref-cycle/game/card.gd (preload)
+    tests/fixtures/class-ref-cycle/game/card.gd:2 -> tests/fixtures/class-ref-cycle/game/board.gd (preload)
+tests/fixtures/class-ref-cycle/same/a.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies: same/a.gd -> same/b.gd -> same/a.gd
+    tests/fixtures/class-ref-cycle/same/a.gd:2 -> tests/fixtures/class-ref-cycle/same/b.gd (preload)
+    tests/fixtures/class-ref-cycle/same/b.gd:2 -> tests/fixtures/class-ref-cycle/same/a.gd (preload)
+
+Checked 7 files (7 gd) in [TIME]
+Found 4 errors
+Read a rule with gdarch rule <id>: class-ref-cycle, dependency-cycle

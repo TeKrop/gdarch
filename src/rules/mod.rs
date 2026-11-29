@@ -10,6 +10,7 @@ use crate::model::{
 };
 
 mod allowed_autoloads;
+mod class_ref_cycle;
 mod dependency_cycle;
 mod editable_children;
 mod fan_in;
@@ -343,6 +344,7 @@ fn registered<R: Builtin>() -> Registered {
 pub(crate) fn builtins() -> Vec<Registered> {
     vec![
         registered::<allowed_autoloads::AllowedAutoloads>(),
+        registered::<class_ref_cycle::ClassRefCycle>(),
         registered::<dependency_cycle::DependencyCycle>(),
         registered::<editable_children::EditableChildren>(),
         registered::<fan_in::FanIn>(),

@@ -33,6 +33,7 @@ nav = [
         { "Coupling" = [
             "rules/coupling/index.md",
             { "allowed-autoloads" = "rules/allowed-autoloads.md" },
+            { "class-ref-cycle" = "rules/class-ref-cycle.md" },
             { "dependency-cycle" = "rules/dependency-cycle.md" },
             { "fan-in" = "rules/fan-in.md" },
             { "fan-out" = "rules/fan-out.md" },

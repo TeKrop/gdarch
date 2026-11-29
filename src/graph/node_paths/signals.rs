@@ -459,7 +459,7 @@ mod tests {
                 "player.gd died -> level.gd at level.gd:5 None",
             ]
         );
-        assert!(project.tangles.is_empty(), "{:?}", project.tangles);
+        assert!(project.tangles.all.is_empty(), "{:?}", project.tangles);
         assert!(project.unresolved.is_empty(), "{:?}", project.unresolved);
     }
 

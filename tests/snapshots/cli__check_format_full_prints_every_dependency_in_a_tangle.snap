@@ -11,23 +11,16 @@ info:
 success: false
 exit_code: 1
 ----- stdout -----
-error[dependency-cycle]: 2 files depend on each other through 2 dependencies: a.gd -> b.gd -> a.gd
---> tests/fixtures/dependency-cycle/a.gd
-    tests/fixtures/dependency-cycle/a.gd:2 -> tests/fixtures/dependency-cycle/b.gd (class-ref)
-    tests/fixtures/dependency-cycle/b.gd:2 -> tests/fixtures/dependency-cycle/a.gd (extends)
-help: Cut a dependency on the cycle with a signal or a shared third script
-
 error[dependency-cycle]: 2 files depend on each other through 2 dependencies: events.gd -> hud.gd -> events.gd
 --> tests/fixtures/dependency-cycle/events.gd
     tests/fixtures/dependency-cycle/events.gd:2 -> tests/fixtures/dependency-cycle/hud.gd (preload)
     tests/fixtures/dependency-cycle/hud.gd:4 -> tests/fixtures/dependency-cycle/events.gd (autoload)
 help: Cut a dependency on the cycle with a signal or a shared third script
 
-error[dependency-cycle]: 3 files depend on each other through 5 dependencies: game/board.gd -> game/card.gd -> game/board.gd
+error[dependency-cycle]: 3 files depend on each other through 4 dependencies: game/board.gd -> game/card.gd -> game/board.gd
 --> tests/fixtures/dependency-cycle/game/board.gd
     tests/fixtures/dependency-cycle/game/board.gd:3 -> tests/fixtures/dependency-cycle/game/card.gd (preload)
     tests/fixtures/dependency-cycle/game/card.gd:3 -> tests/fixtures/dependency-cycle/game/board.gd (load)
-    tests/fixtures/dependency-cycle/game/board.gd:4 -> tests/fixtures/dependency-cycle/game/pile.gd (class-ref)
     tests/fixtures/dependency-cycle/game/card.gd:2 -> tests/fixtures/dependency-cycle/game/pile.gd (preload)
     tests/fixtures/dependency-cycle/game/pile.gd:2 -> tests/fixtures/dependency-cycle/game/board.gd (extends)
 help: Cut a dependency on the cycle with a signal or a shared third script
@@ -54,7 +47,7 @@ error[dependency-cycle]: 3 files depend on each other through 3 dependencies: sc
 help: Cut a dependency on the cycle with a signal or a shared third script
 
 Checked 21 files (18 gd, 3 tscn) in [TIME]
-Found 6 errors
+Found 5 errors
 Read the rule with gdarch rule dependency-cycle
 
 ----- stderr -----

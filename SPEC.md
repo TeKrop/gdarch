@@ -193,7 +193,7 @@ A name resolves the way GDScript resolves it at compile time: to a local, a valu
 
 ### 4.5 Tangles
 
-A **tangle** is a set of two or more project files, or of two or more folder groups, in which every member reaches every other through dependencies. gdarch finds tangles with Tarjan's algorithm. The cycle rules use exactly the dependencies of 4.1: all nine mechanisms, `signal-connect` at the connecting place, the scene factory drop, no self-dependencies, no signal flows.
+A **tangle** is a set of two or more project files, or of two or more folder groups, in which every member reaches every other through dependencies. gdarch finds tangles with Tarjan's algorithm. The cycle rules use exactly the dependencies of 4.1: all nine mechanisms, `signal-connect` at the connecting place, the scene factory drop, no self-dependencies, no signal flows. `dependency-cycle` leaves out the `class-ref` ones.
 
 ## 5. Built-in rules
 
@@ -204,12 +204,13 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 - Every built-in cites at least one **source**: a published reference with a title, a URL (Godot docs pinned to `/en/4.7/`), a quoted sentence, a **strength** (`verified` or `loose`) and an optional note such as "no number". teklondike, broquel, agent skills and blog posts like dredyson.com are not sources.
 - `recommended` holds rules with a verified source and few false positives, all at `error`. `strict` is `recommended` plus the rules with loose sources or thresholds nobody published, which it adds at `warn`. There is no "all" preset.
 - One exception: `root-node-access` sits in `recommended` with loose sources only. A lookup from the root names nodes of every scene above it, and it rarely misfires, but no published source found so far says so outright. Godot's best practices pages (checked 2026-11-29) cover `/root` only for autoloads.
+- Another exception: `class-ref-cycle` sits in `strict` at `warn` with verified sources. Godot 4.7 compiles a cycle of `class-ref` dependencies (see the rule's page), so it is coupling, not a defect. `dependency-cycle` ignores `class-ref` dependencies and stays in `recommended`.
 - Rules that do nothing without user data (`layer-dependency`, `port-only-use`, `protected-use`) sit in `recommended` and pass when nothing is declared.
 - Every rule has an `exclude` setting (see [8.2](#82-per-rule-exclude)) and a `level`.
 
-### 5.2 The 24 rules
+### 5.2 The 25 rules
 
-`recommended` has 11 rules at `error`. `strict` adds 12 at `warn`. `allowed-autoloads` is in no preset.
+`recommended` has 11 rules at `error`. `strict` adds 13 at `warn`. `allowed-autoloads` is in no preset.
 
 | ID | Family | Settings and defaults | Preset |
 |---|---|---|---|
@@ -224,6 +225,7 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 | `node-path-leaves-scene` | node access | none | recommended |
 | `signal-bubbling` | signals | none | recommended |
 | `signal-by-name` | signals | none | recommended |
+| `class-ref-cycle` | coupling | none | strict |
 | `fan-out` | coupling | `max = 10`, `exempt = []` | strict |
 | `fan-in` | coupling | `max = 8` | strict |
 | `script-inheritance-depth` | coupling | `max = 3` | strict |
@@ -246,17 +248,23 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 #### `dependency-cycle`
 
-- **Flags** one tangle of project files per violation. `path` is the first member in sort order that isn't an external file, with no line or column. The named paths are all member files. `related` holds the dependencies inside the tangle. A tangle made only of external files isn't reported.
+- **Flags** one tangle of project files per violation, over the dependencies that aren't a `class-ref`. `path` is the first member in sort order that isn't an external file, with no line or column. The named paths are all member files. `related` holds the dependencies inside the tangle. A tangle made only of external files isn't reported.
 - **Message:** `N files depend on each other through M dependencies: a.gd -> b.gd -> a.gd`, where M counts distinct file pairs and the chain is one shortest cycle from `path` back to it, ties going to the first path in sort order.
 - **regular:** the summary line, one shortest cycle through `path` (breadth-first search over sorted successors, ties broken by sort order), then `... X more dependencies between Y more files, see --format full`. X counts the distinct file pairs off the shown cycle, and Y the member files off it. When every member is on the cycle, the line ends `between the same files`. A count of 1 takes the singular (`1 more dependency`, `1 more file`). With nothing left out, the line is omitted.
 - **No `exempt`.** Accepted debt goes in the baseline. Per-rule `exclude` doesn't break a tangle, but top-level `exclude` does.
 - **Sources:** Martin, acyclic dependencies principle; import-linter acyclic siblings (verified for packages).
 - **Baseline:** one entry per distinct file pair inside the tangle. A tangle passes only when every inner file pair is baselined. New pairs come first in `related`.
 
+#### `class-ref-cycle`
+
+- **Flags** one tangle of project files per violation, where the files reach each other through all dependencies but not without the `class-ref` ones. A tangle of all dependencies whose members are also a tangle without the `class-ref` ones belongs to `dependency-cycle` alone. When a `class-ref` joins more files to such a tangle, `dependency-cycle` reports the core and this rule the larger tangle. `path`, the named paths, `related`, the message, the `regular` output, `exclude` and the baseline are those of `dependency-cycle`, over every dependency inside the tangle.
+- **Why `strict`:** Godot 4.7 compiles a cycle of `class-ref` dependencies. The rule's page cites the analyzer source (tag, file and lines).
+- **Sources:** the same as `dependency-cycle`, plus the Godot analyzer lines on its page (verified).
+
 #### `folder-cycle`
 
 - **Folder groups.** Every folder, the project root included, splits into folder groups: each subfolder with every project file below it, and the files directly in the folder as one more group. A loose-file group takes its folder's path (`app/magik` next to `app/magik/spells`), and the root's own files are `.`. `addons/` is never a folder group and nothing below it is checked. There is no `folders` setting.
-- **Comparison.** gdarch uses `dependency-cycle`'s dependencies and drops those to or from external files. A file pair is compared only at the deepest folder holding both files, where they fall in different groups. Pairs that map to the same group are dropped. Per folder, Tarjan's algorithm over its groups finds tangles of two or more groups. Each file pair sits in at most one tangle.
+- **Comparison.** gdarch uses every dependency of 4.1, `class-ref` included, and drops those to or from external files. A file pair is compared only at the deepest folder holding both files, where they fall in different groups. Pairs that map to the same group are dropped. Per folder, Tarjan's algorithm over its groups finds tangles of two or more groups. Each file pair sits in at most one tangle.
 - **Violation:** one per tangle of folder groups, at any depth. `path` is the first member in sort order, with no line. The named paths are all members. A member matches `exclude` when every project file in it matches. `related` holds the file dependencies between different members.
 - **Message:** `N folder groups depend on each other through M folder dependencies (K file pairs): a -> b -> a`, the chain one shortest cycle from `path` back to it, as for `dependency-cycle`.
 - **regular:** the summary line, one shortest folder cycle through `path` with a file-pair count per hop, then a line counting the rest.
@@ -663,7 +671,7 @@ dependency-cycle = { exclude = ["app/magik"] }
 
 - Every rule, built-in or project, has an `exclude` list of project-relative globs, where a directory stands for every file below it. It follows the merge order, and lists replace.
 - The rule still sees excluded files, so their dependencies still count for other files. It just reports no violation on them.
-- A violation is excluded only when every path it names matches. Related locations aren't named paths. A `dependency-cycle` violation names all member files, and a `folder-cycle` violation names all member folder groups, where a group matches when every project file in it matches. So `exclude` accepts a whole tangle or nothing, and `dependency-cycle = { exclude = ["app/magik"] }` accepts cycles that stay inside `magik` while one reaching outside still fails.
+- A violation is excluded only when every path it names matches. Related locations aren't named paths. A `dependency-cycle` or `class-ref-cycle` violation names all member files, and a `folder-cycle` violation names all member folder groups, where a group matches when every project file in it matches. So `exclude` accepts a whole tangle or nothing, and `dependency-cycle = { exclude = ["app/magik"] }` accepts cycles that stay inside `magik` while one reaching outside still fails.
 - There is no reason field. A TOML comment does that job.
 - `exclude` is permanent acceptance. The baseline is for existing debt that should shrink.
 - `fan-out`'s `exempt` is different: it means matching targets aren't counted.
@@ -714,7 +722,7 @@ An entry is `rule` + `path` + `key` + `count`, or `value` for threshold rules. T
 - node-access rules: the call as written, whitespace collapsed;
 - signal rules: the signal name;
 - `[[forbid]]`: the matched text;
-- `dependency-cycle` and `folder-cycle`: one entry per inner file pair, `path` the from-file and `key` the to-file.
+- `dependency-cycle`, `class-ref-cycle` and `folder-cycle`: one entry per inner file pair, `path` the from-file and `key` the to-file.
 
 A run groups its violations by rule, path and key. If it finds more than the count allows, every occurrence of that key fails, and its message ends with `(baseline allows 2, found 3)`, or `(baseline allows 50, measured 53)` for a threshold rule. A stale entry uses the same wording. A violation with several keys, like a tangle, is baselined only when every key is.
 
@@ -1170,14 +1178,14 @@ No aliases, no `watch` and no `new-rule` scaffold.
 
 - **Runner.** `cargo insta test --unreferenced reject` runs unit tests, integration tests and doctests, and fails when a `.snap` file belongs to no test.
 - **Script rules** are tested by their doc-comment examples. A test pulls each `gdscript` block out of `DOCS` and expects at least one violation of that rule for a flagged block and none for a clean one.
-- **Fixture rules.** A rule whose check needs more than one file has `tests/fixtures/<rule-id>/` with a `project.godot`, a `gdarch.toml` that enables only that rule, and the files. An integration test runs `gdarch::check` on each fixture and snapshots the `regular` output. These rules are `dependency-cycle`, `folder-cycle`, `layer-dependency`, `fan-in`, `fan-out`, `port-only-use`, `protected-use`, `local-bus-signal`, `node-path-leaves-scene`, `scene-inheritance-depth`, `editable-children`, `signal-bubbling`, `allowed-autoloads` and `missing-resource-path`.
+- **Fixture rules.** A rule whose check needs more than one file has `tests/fixtures/<rule-id>/` with a `project.godot`, a `gdarch.toml` that enables only that rule, and the files. An integration test runs `gdarch::check` on each fixture and snapshots the `regular` output. These rules are `dependency-cycle`, `class-ref-cycle`, `folder-cycle`, `layer-dependency`, `fan-in`, `fan-out`, `port-only-use`, `protected-use`, `local-bus-signal`, `node-path-leaves-scene`, `scene-inheritance-depth`, `editable-children`, `signal-bubbling`, `allowed-autoloads` and `missing-resource-path`.
 - **Facts.** Extraction of `discover`, `script`, `scene` and `project` is snapshot-tested on a fixture.
 - **Formats.** Each output format has its own snapshot tests, and `json` is checked against `output-v1.json`.
 - **Baseline.** Snapshot tests on a fixture cover a grown count, a swap, a stale entry and a lowered threshold value.
 - **Determinism.** The same corpus run several times gives byte-identical output.
 - **Registry.** Every rule file is registered, and IDs are unique and kebab-case.
 - **Docs drift.** A test renders every generated page and both schemas and compares them with the committed files. `GDARCH_UPDATE_DOCS=1` rewrites them.
-- **Corpora.** teklondike at `5fd4750` (private, local only), material-maker at `7d6daae` and Pixelorama at `6e76284`. Expected results: material-maker has a 7-file `dependency-cycle` tangle, and `folder-cycle` gives 2, 2 and 3 tangles with no config. Under `strict`, teklondike's `play_page`, `patch_notes_popup`, `pause_popup` and `alert` scenes fail `editable-children`. `motes.gd:5` and `ward_break_fx.gd:50` fail `upward-node-access`. `alert.gd:45` and `:142`, `leaderboard_page.gd:130`, `:131` and `:202`, and `card_flight.gd:141` fail `foreign-node-access`. `pile.gd:129` and `card_dealer.gd:139` pass. The earlier counts in the tickets came from rough extractors, so gdarch's numbers will differ.
+- **Corpora.** teklondike at `5fd4750` (private, local only), material-maker at `7d6daae` and Pixelorama at `6e76284`. Expected results: material-maker has a 7-file `dependency-cycle` tangle, and `folder-cycle` gives 2, 2 and 3 tangles with no config. Under `strict`, teklondike's `play_page`, `patch_notes_popup`, `pause_popup` and `alert` scenes fail `editable-children`. `motes.gd:5` and `ward_break_fx.gd:50` fail `upward-node-access`. `alert.gd:45` and `:142`, `leaderboard_page.gd:130`, `:131` and `:202`, and `card_flight.gd:141` fail `foreign-node-access`. `pile.gd:129` and `card_dealer.gd:139` pass. The earlier counts in the tickets came from rough extractors, so gdarch's numbers will differ. A run over 8 Godot projects found 19 `dependency-cycle` tangles with the `class-ref` edges kept. 14 of them vanish without those edges, including all 7 on teklondike, and `class-ref-cycle` reports them.
 
 ## 15. Documentation site
 
@@ -1323,7 +1331,7 @@ The day v0.1 ships:
 
 Places where the tickets left a gap or disagreed, and the reading this spec takes.
 
-- **24 rules, not 22.** [Rules for the gaps in the teklondike audit](https://github.com/TeKrop/gdarch/issues/17) counted "18 to 22, strict adds 12" without `folder-cycle`, which [Folder-level dependency cycles](https://github.com/TeKrop/gdarch/issues/16) had added. [Which import-linter contracts gdarch offers](https://github.com/TeKrop/gdarch/issues/109) added `protected-use`. Every amendment together gives 11 in `recommended`, 12 more in `strict`, and `allowed-autoloads`. `folder-cycle` moved from `strict` to `recommended` because its sources are verified, as `dependency-cycle`'s are.
+- **25 rules, not 22.** [Rules for the gaps in the teklondike audit](https://github.com/TeKrop/gdarch/issues/17) counted "18 to 22, strict adds 12" without `folder-cycle`, which [Folder-level dependency cycles](https://github.com/TeKrop/gdarch/issues/16) had added. [Which import-linter contracts gdarch offers](https://github.com/TeKrop/gdarch/issues/109) added `protected-use`. Every amendment together gives 11 in `recommended`, 13 more in `strict`, and `allowed-autoloads`. [Split class-ref cycles out of dependency-cycle into a strict rule](https://github.com/TeKrop/gdarch/issues/190) added `class-ref-cycle`. `folder-cycle` moved from `strict` to `recommended` because its sources are verified, as `dependency-cycle`'s are.
 - **The `std::fs` ban** was handed to [Speed targets and a cache-ready pipeline](https://github.com/TeKrop/gdarch/issues/27) after it closed, and nobody decided it. The user decided it while this spec was written: ban, with `discover`, `config` and `baseline` exempt (12.7, 13.4).
 - **Threshold key names.** Config uses `max` for every single-threshold rule, following the `fan-out = { max = 12 }` example and the "named after the threshold" rule in [Config format and preset selection](https://github.com/TeKrop/gdarch/issues/7).
 - **Cycle baseline entries.** "Keyed by rule ID, from-file and to-file" maps to the entry shape as `path` = from-file and `key` = to-file.

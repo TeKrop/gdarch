@@ -9,10 +9,10 @@ info:
 success: false
 exit_code: 1
 ----- stdout -----
-tests/fixtures/dependency-cycle/game/board.gd: error[dependency-cycle] 3 files depend on each other through 5 dependencies: game/board.gd -> game/card.gd -> game/board.gd
+tests/fixtures/dependency-cycle/game/board.gd: error[dependency-cycle] 3 files depend on each other through 4 dependencies: game/board.gd -> game/card.gd -> game/board.gd
     tests/fixtures/dependency-cycle/game/board.gd:3 -> tests/fixtures/dependency-cycle/game/card.gd (preload)
     tests/fixtures/dependency-cycle/game/card.gd:3 -> tests/fixtures/dependency-cycle/game/board.gd (load)
-    ... 3 more dependencies between 1 more file, see --format full
+    ... 2 more dependencies between 1 more file, see --format full
 
 Checked 21 files (18 gd, 3 tscn) in [TIME]
 Found 1 error

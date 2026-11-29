@@ -164,7 +164,23 @@ Loose. Cited by [`root-node-access`](rules/root-node-access.md).
 
 > Cyclic inheritance.
 
-Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md).
+Verified. Cited by [`class-ref-cycle`](rules/class-ref-cycle.md), [`dependency-cycle`](rules/dependency-cycle.md).
+
+### Source of the GDScript analyzer, preload
+
+<https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_analyzer.cpp#L4755-L4756>
+
+> A comment says the loader for a preload is separate on purpose: the regular resource loader detects and rejects cyclic references.
+
+Verified. Cited by [`class-ref-cycle`](rules/class-ref-cycle.md).
+
+### Source of the GDScript cache
+
+<https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_cache.h#L47-L53>
+
+> A parsed script goes through three solved stages in turn: inheritance, interface, then fully solved.
+
+Verified. Cited by [`class-ref-cycle`](rules/class-ref-cycle.md).
 
 ### Source of the scene tree dock
 
@@ -242,7 +258,7 @@ Loose. Cited by [`script-inheritance-depth`](rules/script-inheritance-depth.md).
 
 > THE DEPENDENCY STRUCTURE BETWEEN PACKAGES MUST BE A DIRECTED ACYCLIC GRAPH (DAG). THAT IS, THERE MUST BE NO CYCLES IN THE DEPENDENCY STRUCTURE.
 
-Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md), [`folder-cycle`](rules/folder-cycle.md).
+Verified. Cited by [`class-ref-cycle`](rules/class-ref-cycle.md), [`dependency-cycle`](rules/dependency-cycle.md), [`folder-cycle`](rules/folder-cycle.md).
 
 ### OO Design Quality Metrics: An Analysis of Dependencies
 
@@ -322,7 +338,7 @@ Loose. Cited by [`public-interface`](rules/public-interface.md).
 
 > An acyclic siblings contract forbids dependency cycles between siblings.
 
-Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md), [`folder-cycle`](rules/folder-cycle.md).
+Verified. Cited by [`class-ref-cycle`](rules/class-ref-cycle.md), [`dependency-cycle`](rules/dependency-cycle.md), [`folder-cycle`](rules/folder-cycle.md).
 
 ### Independence contract
 

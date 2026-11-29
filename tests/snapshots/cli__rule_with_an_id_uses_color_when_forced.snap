@@ -14,15 +14,18 @@ exit_code: 0
 [1m[32mdependency-cycle[0m
 
 Flags each tangle: two or more project files that all reach each other
-through dependencies. Cut one dependency on every cycle to fix it.
+through dependencies other than a [1m[36mclass-ref[0m. Cut one dependency on every
+cycle to fix it.
 
 The violation sits on the tangle's first file in path order and lists
 every dependency inside the tangle. A tangle made only of files under
 [1m[36maddons/[0m isn't reported, because the project can't fix it.
 
-For example, [1m[36ma.gd[0m and [1m[36mb.gd[0m form a tangle when [1m[36mA[0m types a variable as [1m[36mB[0m
-and [1m[36mB[0m extends [1m[36mA[0m. A file that others use but that uses none of them back,
-such as a logger, stays out of every tangle.
+For example, [1m[36ma.gd[0m and [1m[36mb.gd[0m form a tangle when [1m[36mA[0m preloads [1m[36mB[0m and [1m[36mB[0m loads
+[1m[36mA[0m. A file that others use but that uses none of them back, such as a
+logger, stays out of every tangle. So does a pair where [1m[36mA[0m types a
+variable as [1m[36mB[0m and [1m[36mB[0m extends [1m[36mA[0m, since that cycle needs the [1m[36mclass-ref[0m.
+[1m[36mclass-ref-cycle[0m reports it.
 
 [1m[32mHow to fix[0m
 
@@ -33,76 +36,82 @@ to emit instead, and let the parent connect to it. The child then no
 longer refers to the parent's script. When two scripts share code, move
 that code into a third script that both use.
 
-Below, [1m[36mPlayer[0m casts its parent to [1m[36mLevel[0m to add a point, and [1m[36mLevel[0m types
-its child as [1m[36mPlayer[0m. After the fix, [1m[36mPlayer[0m emits [1m[36mcoin_collected[0m and
-[1m[36mLevel[0m connects to it, so only [1m[36mLevel[0m depends on [1m[36mPlayer[0m.
+Below, [1m[36mitem.gd[0m preloads [1m[36mshop.gd[0m to call [1m[36mearn[0m, and [1m[36mshop.gd[0m preloads
+[1m[36mitem.gd[0m to create items. After the fix, [1m[36mitem.gd[0m emits [1m[36msold[0m and [1m[36mshop.gd[0m
+connects to it, so only [1m[36mshop.gd[0m depends on [1m[36mitem.gd[0m.
 
 [1m[32mBefore[0m
 
-[1m[36mplayer.gd[0m:
+[1m[36mshop.gd[0m:
 
-    class_name Player
-    extends CharacterBody2D
+    extends Node
 
+    const Item := preload("res://item.gd")
 
-    func collect_coin() -> void:
-    	var level := get_parent() as Level
-    	level.add_score(1)
-
-[1m[36mlevel.gd[0m:
-
-    class_name Level
-    extends Node2D
-
-    var score := 0
-
-    @onready var player: Player = $Player
+    var coins := 0
 
 
-    func add_score(points: int) -> void:
-    	score += points
+    func add_item() -> Node:
+    	return Item.new()
+
+
+    func earn(amount: int) -> void:
+    	coins += amount
+
+[1m[36mitem.gd[0m:
+
+    extends Node
+
+    const Shop := preload("res://shop.gd")
+
+
+    func sell(shop: Shop) -> void:
+    	shop.earn(1)
 
 [1m[32mAfter[0m
 
-[1m[36mplayer.gd[0m:
+[1m[36mshop.gd[0m:
 
-    class_name Player
-    extends CharacterBody2D
+    extends Node
 
-    signal coin_collected
+    const Item := preload("res://item.gd")
 
-
-    func collect_coin() -> void:
-    	coin_collected.emit()
-
-[1m[36mlevel.gd[0m:
-
-    class_name Level
-    extends Node2D
-
-    var score := 0
-
-    @onready var player: Player = $Player
+    var coins := 0
 
 
-    func _ready() -> void:
-    	player.coin_collected.connect(_on_player_coin_collected)
+    func add_item() -> Node:
+    	var item := Item.new()
+    	item.sold.connect(_on_item_sold)
+    	return item
 
 
-    func _on_player_coin_collected() -> void:
-    	score += 1
+    func _on_item_sold() -> void:
+    	coins += 1
+
+[1m[36mitem.gd[0m:
+
+    extends Node
+
+    signal sold
+
+
+    func sell() -> void:
+    	sold.emit()
 
 [1m[32mWhy[0m
 
 Godot doesn't stop most script cycles. GDScript 2.0 loads two scripts
-that type each other through [1m[36mclass_name[0m, two that [1m[36mpreload[0m each other,
-and a script that extends one that refers back to it. It rejects only an
-[1m[36mextends[0m chain that loops back, and its editor refuses to instance a
-scene inside itself. A cycle couples its files, so you can't read, test,
-reuse or move one of them without the others. The Martin and
-import-linter sources state the rule for packages in other languages.
-gdarch applies it per file, since a Godot project has no package
-boundary.
+that [1m[36mpreload[0m each other, and a script that extends one that refers back
+to it. It rejects only an [1m[36mextends[0m chain that loops back, and its editor
+refuses to instance a scene inside itself. A cycle couples its files, so
+you can't read, test, reuse or move one of them without the others. The
+Martin and import-linter sources state the rule for packages in other
+languages. gdarch applies it per file, since a Godot project has no
+package boundary.
+
+A [1m[36mclass-ref[0m dependency, a type hint or a call to a [1m[36mclass_name[0m, is left
+out here. A tangle that needs one is reported by [1m[36mclass-ref-cycle[0m, in
+[1m[36mstrict[0m.
 
 [1m[32mSettings[0m
 

@@ -16,7 +16,7 @@ exit_code: 1
   "version": "[VERSION]",
   "schema_version": 1,
   "summary": {
-    "errors": 6,
+    "errors": 5,
     "warnings": 0,
     "baselined": 0,
     "files": 21,
@@ -27,43 +27,6 @@ exit_code: 1
     "unresolved": 0
   },
   "violations": [
-    {
-      "rule": "dependency-cycle",
-      "level": "error",
-      "path": "a.gd",
-      "message": "2 files depend on each other through 2 dependencies: a.gd -> b.gd -> a.gd",
-      "docs_url": "https://tekrop.github.io/gdarch/rules/dependency-cycle.html",
-      "help": "Cut a dependency on the cycle with a signal or a shared third script",
-      "keys": [
-        {
-          "path": "a.gd",
-          "key": "b.gd"
-        },
-        {
-          "path": "b.gd",
-          "key": "a.gd"
-        }
-      ],
-      "baselined": false,
-      "members": [
-        "a.gd",
-        "b.gd"
-      ],
-      "related": [
-        {
-          "path": "a.gd",
-          "line": 2,
-          "target": "b.gd",
-          "mechanism": "class-ref"
-        },
-        {
-          "path": "b.gd",
-          "line": 2,
-          "target": "a.gd",
-          "mechanism": "extends"
-        }
-      ]
-    },
     {
       "rule": "dependency-cycle",
       "level": "error",
@@ -105,17 +68,13 @@ exit_code: 1
       "rule": "dependency-cycle",
       "level": "error",
       "path": "game/board.gd",
-      "message": "3 files depend on each other through 5 dependencies: game/board.gd -> game/card.gd -> game/board.gd",
+      "message": "3 files depend on each other through 4 dependencies: game/board.gd -> game/card.gd -> game/board.gd",
       "docs_url": "https://tekrop.github.io/gdarch/rules/dependency-cycle.html",
       "help": "Cut a dependency on the cycle with a signal or a shared third script",
       "keys": [
         {
           "path": "game/board.gd",
           "key": "game/card.gd"
-        },
-        {
-          "path": "game/board.gd",
-          "key": "game/pile.gd"
         },
         {
           "path": "game/card.gd",
@@ -142,12 +101,6 @@ exit_code: 1
           "line": 3,
           "target": "game/card.gd",
           "mechanism": "preload"
-        },
-        {
-          "path": "game/board.gd",
-          "line": 4,
-          "target": "game/pile.gd",
-          "mechanism": "class-ref"
         },
         {
           "path": "game/card.gd",

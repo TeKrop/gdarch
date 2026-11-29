@@ -49,8 +49,18 @@ fn an_off_rule_reports_nothing() {
 }
 
 #[test]
-fn strict_keeps_recommended_rules_at_error() {
-    assert_eq!(check_with("strict").unwrap().summary.errors, 6);
+fn strict_keeps_recommended_rules_at_error_and_adds_class_ref_cycle_at_warn() {
+    let summary = check_with("strict").unwrap().summary;
+    assert_eq!((summary.errors, summary.warnings), (5, 1));
+}
+
+#[test]
+fn recommended_leaves_class_ref_cycle_off() {
+    let outcome = check_with("recommended").unwrap();
+    assert!(
+        !outcome.to_string().contains("class-ref-cycle"),
+        "{outcome}"
+    );
 }
 
 #[test]

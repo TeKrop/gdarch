@@ -8,16 +8,13 @@ info:
 success: false
 exit_code: 1
 ----- stdout -----
-../a.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies: a.gd -> b.gd -> a.gd
-    ../a.gd:2 -> ../b.gd (class-ref)
-    ../b.gd:2 -> ../a.gd (extends)
 ../events.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies: events.gd -> hud.gd -> events.gd
     ../events.gd:2 -> ../hud.gd (preload)
     ../hud.gd:4 -> ../events.gd (autoload)
-../game/board.gd: error[dependency-cycle] 3 files depend on each other through 5 dependencies: game/board.gd -> game/card.gd -> game/board.gd
+../game/board.gd: error[dependency-cycle] 3 files depend on each other through 4 dependencies: game/board.gd -> game/card.gd -> game/board.gd
     ../game/board.gd:3 -> ../game/card.gd (preload)
     ../game/card.gd:3 -> ../game/board.gd (load)
-    ... 3 more dependencies between 1 more file, see --format full
+    ... 2 more dependencies between 1 more file, see --format full
 ../quest.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies: quest.gd -> addons/dialog/dialog.gd -> quest.gd
     ../quest.gd:2 -> ../addons/dialog/dialog.gd (preload)
     ../addons/dialog/dialog.gd:2 -> ../quest.gd (preload)
@@ -32,7 +29,7 @@ exit_code: 1
     ../scenes/enemy.tscn:7 -> ../scenes/enemy.gd (attaches)
 
 Checked 21 files (18 gd, 3 tscn) in [TIME]
-Found 6 errors
+Found 5 errors
 Read the rule with gdarch rule dependency-cycle
 
 ----- stderr -----
