@@ -13,4 +13,4 @@ Checked 1 file (1 gd) in [TIME]
 All checks passed
 
 ----- stderr -----
-warning: bad.gd:3:36: unknown rule `no-such-rule` in `gdarch:allow`
+warning: tests/fixtures/suppress-error/bad.gd:3:36: unknown rule `no-such-rule` in `gdarch:allow`

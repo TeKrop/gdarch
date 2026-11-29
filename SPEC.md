@@ -747,7 +747,7 @@ Accepted cost: moving or renaming a file churns its entries.
 
 ### 10.1 Formats
 
-`--format concise|regular|full|json|github`, default `regular`. The output goes to stdout. Parse warnings, config warnings and config errors go to stderr.
+`--format concise|regular|full|json|github`, default `regular`. The output goes to stdout. Parse warnings, config warnings and config errors go to stderr. A warning that carries a project path, such as a parse, `gdarch:allow` or duplicate warning, prints it with the project root as seen from the cwd before it, as the text formats do. `json` keeps project paths.
 
 `-o <file>` (`--output-file`) writes the output to the file in the `--format` format, without color, and replaces a file already there. In the text formats the file holds the same text stdout would get, so it also ends with the summary lines. stdout then gets only the summary lines below, with the rule line and the stale entry line when they apply, so a CI step can keep `json` on disk and a readable summary in its log. `-o` takes no second format for stdout, as in ruff and eslint. A file that can't be written exits 2 after the warnings, with nothing on stdout.
 
