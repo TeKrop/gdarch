@@ -25,7 +25,7 @@ Found 1 error
 Read the rule with gdarch rule dependency-cycle
 ```
 
-Here the autoload `events.gd` preloads the HUD script, and the HUD script uses the autoload by its name, `Events`.
+Here the autoload `events.gd` preloads the HUD script, and the HUD script uses the autoload by its name, `Events`. `dependency-cycle` is in the `strict` preset, at `warn`. The sample sets it to `error` with `dependency-cycle = "error"` under `[rules]` in `gdarch.toml`, so the run fails.
 
 ## Install
 
