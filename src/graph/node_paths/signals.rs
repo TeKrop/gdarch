@@ -3,8 +3,10 @@
 //! (SPEC.md §4.1, §4.2).
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::composed::ComposedTree;
-use super::is_own_lookup;
+use rayon::prelude::*;
+
+use super::composed::{ComposedTree, compose};
+use super::{is_own_lookup, scenes_by_path};
 use crate::engine;
 use crate::graph::resolver::Resolver;
 use crate::model::{
@@ -40,20 +42,28 @@ struct FoundNode {
 type Found<'f> = BTreeMap<LookupKey<'f>, BTreeSet<FoundNode>>;
 
 /// The `signal-connect` dependencies, signal flows and unresolved
-/// connections of `scripts` and `scenes`. `trees` holds the composed tree
-/// of each scene, in the order of `scenes`.
+/// connections of `scripts` and `scenes`.
 pub(in crate::graph) fn signals(
     scripts: &[ScriptFacts],
     scenes: &[SceneFacts],
-    trees: &[ComposedTree],
     resolver: &Resolver<'_>,
 ) -> Signals {
     let mut signals = Signals::default();
     let mut found = Found::new();
-    debug_assert_eq!(scenes.len(), trees.len(), "one composed tree per scene");
-    for (scene, tree) in scenes.iter().zip(trees) {
-        scene_lookups(tree, resolver, &mut found);
-        scene_connections(scene, tree, resolver, &mut signals);
+    let by_path = scenes_by_path(scenes);
+    // Each tree is dropped once read: all of them at once can take far more
+    // memory than the project, since a tree copies every scene below it.
+    let per_scene: Vec<_> = scenes
+        .par_iter()
+        .map(|scene| scene_signals(scene, &by_path, resolver))
+        .collect();
+    for (scene_found, scene) in per_scene {
+        for (key, nodes) in scene_found {
+            found.entry(key).or_default().extend(nodes);
+        }
+        signals.dependencies.extend(scene.dependencies);
+        signals.flows.extend(scene.flows);
+        signals.unresolved.extend(scene.unresolved);
     }
     let uses = scripts.iter().flat_map(|script| {
         let uses = script.signal_uses.iter();
@@ -71,6 +81,21 @@ pub(in crate::graph) fn signals(
     signals.flows.sort();
     signals.flows.dedup();
     signals
+}
+
+/// What the lookups of the scripts running in `scene`'s composed tree find,
+/// and what its `[connection]` entries give.
+fn scene_signals<'f>(
+    scene: &SceneFacts,
+    scenes: &BTreeMap<&str, &SceneFacts>,
+    resolver: &Resolver<'f>,
+) -> (Found<'f>, Signals) {
+    let tree = compose(scene, scenes, resolver, &mut Vec::new());
+    let mut found = Found::new();
+    let mut signals = Signals::default();
+    scene_lookups(&tree, resolver, &mut found);
+    scene_connections(scene, &tree, resolver, &mut signals);
+    (found, signals)
 }
 
 /// Adds to `found` what each own lookup of the scripts running in `tree` finds.

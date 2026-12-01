@@ -5,7 +5,6 @@ use std::collections::BTreeMap;
 mod composed;
 mod signals;
 
-pub(super) use composed::ComposedTree;
 use composed::compose;
 use rayon::prelude::*;
 pub(super) use signals::{event_buses, signals};
@@ -175,27 +174,27 @@ fn instanced_root(
 
 /// One `node-path` dependency per lookup of a script whose target node, in
 /// the composed tree of a scene the script runs in, is a project file.
-/// `trees` holds the composed tree of each scene.
 pub(super) fn node_path_dependencies(
-    trees: &[ComposedTree],
+    scenes: &[SceneFacts],
     resolver: &Resolver<'_>,
 ) -> Vec<Dependency> {
-    let found = trees.iter().map(|tree| scene_dependencies(tree, resolver));
-    found.flatten().collect()
-}
-
-/// The composed tree of each scene, in the order of `scenes`.
-pub(super) fn composed_trees(scenes: &[SceneFacts], resolver: &Resolver<'_>) -> Vec<ComposedTree> {
     let by_path = scenes_by_path(scenes);
-    scenes
+    // Each tree is dropped once read, as in `signals`.
+    let found: Vec<_> = scenes
         .par_iter()
-        .map(|scene| compose(scene, &by_path, resolver, &mut Vec::new()))
-        .collect()
+        .map(|scene| scene_dependencies(scene, &by_path, resolver))
+        .collect();
+    found.concat()
 }
 
 /// The `node-path` dependencies of each project script that runs on a node
-/// of a scene's composed `tree`, resolved from the node it runs on.
-fn scene_dependencies(tree: &ComposedTree, resolver: &Resolver<'_>) -> Vec<Dependency> {
+/// of `scene`'s composed tree, resolved from the node it runs on.
+fn scene_dependencies(
+    scene: &SceneFacts,
+    scenes: &BTreeMap<&str, &SceneFacts>,
+    resolver: &Resolver<'_>,
+) -> Vec<Dependency> {
+    let tree = compose(scene, scenes, resolver, &mut Vec::new());
     let mut found = Vec::new();
     for (at, node) in tree.nodes.iter().enumerate().filter(|(_, node)| node.runs) {
         let Some(script) = &node.script else {
