@@ -114,6 +114,12 @@ pub(crate) fn parse(text: &str) -> Parsed<'_> {
 /// only keeps a hostile file from overflowing the stack.
 const MAX_DEPTH: usize = 256;
 
+/// Whether `byte` is plain in a packed array: not a newline, a `;` comment or
+/// a structure byte.
+fn is_array_byte(byte: u8) -> bool {
+    byte != b'\n' && !b";()[]{}".contains(&byte)
+}
+
 /// Whether `name` is a packed array of numbers or base64 text, which holds no
 /// reference; a packed type missing here is just parsed the slow way.
 fn is_packed_numbers(name: &str) -> bool {
@@ -320,12 +326,29 @@ impl<'s> Cursor<'s> {
         Some(Value::Call { name, args })
     }
 
-    // shortcut: stops at the first ')', so a ')' inside a string ends the call early; Godot writes numbers and base64, which hold none, so read quotes if that changes.
-    /// Skips to and past the `)` that ends a packed number array's arguments.
-    /// `None` at the end of the text.
+    // shortcut: a ')' inside a string still ends the call early; Godot writes numbers and base64, which hold none, so read quotes if that changes.
+    /// Skips to and past the `)` that ends a packed number array's arguments,
+    /// ignoring `;` comments. `None` at the end of the text or at a `(`, `[`,
+    /// `]`, `{` or `}`, which a packed array never holds, so a truncated one
+    /// can't swallow what follows.
     fn skip_to_close_paren(&mut self) -> Option<()> {
-        self.take_while(|byte| byte != b')');
-        self.eat(b')')
+        loop {
+            self.skip_array_run();
+            match self.bump()? {
+                b')' => return Some(()),
+                b';' => self.skip_line(),
+                // `bump` already counted the line.
+                b'\n' => (),
+                _ => return None,
+            }
+        }
+    }
+
+    /// Skips the bytes that need no care: no newline, `;` or structure byte.
+    /// `pos` moves without `bump`, which keeps a 13 MB array fast.
+    fn skip_array_run(&mut self) {
+        let rest = &self.text.as_bytes()[self.pos..];
+        self.pos += rest.iter().take_while(|&&byte| is_array_byte(byte)).count();
     }
 
     /// Values up to `close`, separated by `,`, or by `:` between a key and
@@ -546,5 +569,23 @@ mod tests {
     fn parse_rejects_an_unclosed_packed_number_array() {
         let Parsed { error, .. } = parse("[resource]\nx = PackedFloat32Array(1, 2\n");
         assert_eq!(error.map(|error| error.line), Some(2));
+    }
+
+    #[test]
+    fn parse_stops_a_truncated_packed_number_array_at_the_next_section() {
+        let text = "[resource]\nx = PackedByteArray(1, 2\n[node name=\"B\"]\ny = Vector2(1, 2)\n";
+        let Parsed { sections, error } = parse(text);
+        assert_eq!(error.map(|error| error.line), Some(2));
+        // Recovery skips the line it stopped on, as for a sequence.
+        assert_eq!(sections.len(), 1);
+    }
+
+    #[test]
+    fn parse_skips_a_comment_inside_a_packed_number_array() {
+        let Parsed { sections, error } = parse("[resource]\nx = PackedByteArray(1, ; a)\n2)\n");
+        assert!(error.is_none());
+        assert!(
+            matches!(&sections[0].properties[0].value, Value::Call { args, .. } if args.is_empty())
+        );
     }
 }
