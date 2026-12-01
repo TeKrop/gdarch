@@ -1284,8 +1284,8 @@ mod tests {
         let project = crate::graph::build(
             vec![path],
             &existing,
-            &[facts],
-            &[],
+            vec![facts],
+            Vec::new(),
             &[],
             &example_settings(),
             &std::collections::BTreeSet::new(),

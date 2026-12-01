@@ -156,14 +156,14 @@ pub(crate) struct Scene {
     pub(crate) text: String,
 }
 
+/// Copies everything but `text`, which `graph::build` moves in from the facts.
 impl From<&SceneFacts> for Scene {
     fn from(facts: &SceneFacts) -> Self {
         Self {
             nodes: facts.nodes.clone(),
             editable: facts.editable.clone(),
             node_paths: facts.node_paths.clone(),
-            // shortcut: copied like a script's line views.
-            text: facts.text.clone(),
+            text: String::new(),
             imported: facts
                 .nodes
                 .iter()
@@ -208,6 +208,8 @@ pub(crate) struct InheritedScene {
     pub(crate) depth: usize,
 }
 
+/// Copies everything but `lines`, which `graph::build` moves in from the
+/// facts, and `depths`, which it computes.
 impl From<&ScriptFacts> for Script {
     fn from(facts: &ScriptFacts) -> Self {
         Self {
@@ -217,9 +219,7 @@ impl From<&ScriptFacts> for Script {
             signals_by_name: facts.signals_by_name.clone(),
             signal_uses: facts.signal_uses.clone(),
             depths: Vec::new(),
-            // shortcut: the text is copied, so it sits in memory twice until the facts drop.
-            // Move it out once `graph::build` takes the facts by value.
-            lines: facts.lines.clone(),
+            lines: LineViews::default(),
         }
     }
 }

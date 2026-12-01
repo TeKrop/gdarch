@@ -13,9 +13,12 @@ pub(crate) fn line_views(source: &str) -> LineViews {
 
 /// The line views of `tree`'s source.
 pub(super) fn views(tree: &SyntaxTree) -> LineViews {
+    let raw = tree.source();
+    // Each view is at most as long as the source, so neither grows.
     let mut views = LineViews {
-        raw: tree.source().to_string(),
-        ..LineViews::default()
+        raw: raw.to_string(),
+        code: String::with_capacity(raw.len()),
+        identifiers: String::with_capacity(raw.len()),
     };
     let tokens = tree.root().descendants_with_tokens();
     for token in tokens.filter_map(NodeOrToken::into_token) {
@@ -24,7 +27,7 @@ pub(super) fn views(tree: &SyntaxTree) -> LineViews {
         }
         views.code.push_str(token.text());
         if is_blanked(&token) {
-            views.identifiers.push_str(&blanked(token.text()));
+            push_blanked(&mut views.identifiers, token.text());
         } else {
             views.identifiers.push_str(token.text());
         }
@@ -45,9 +48,10 @@ fn is_blanked(token: &SyntaxToken) -> bool {
             .is_none_or(|parent| parent.kind() != SyntaxKind::GET_NODE)
 }
 
-/// The string literal `text` with a space for each character between its
-/// quotes. Line breaks stay, so the lines after a multi-line string keep their numbers.
-fn blanked(text: &str) -> String {
+/// Pushes to `out` the string literal `text` with a space for each character
+/// between its quotes. Line breaks stay, so the lines after a multi-line
+/// string keep their numbers.
+fn push_blanked(out: &mut String, text: &str) {
     let prefix = text.find(['"', '\'']).unwrap_or(text.len());
     let (prefix, literal) = text.split_at(prefix);
     let quote = ["\"\"\"", "'''", "\"", "'"]
@@ -58,11 +62,14 @@ fn blanked(text: &str) -> String {
     // The lexer only gives a closed literal this kind, but a missing closing quote blanks to the end.
     let inside = inside.strip_suffix(quote).unwrap_or(inside);
     let close = &literal[quote.len() + inside.len()..];
-    let inside: String = inside
-        .chars()
-        .map(|c| if matches!(c, '\n' | '\r') { c } else { ' ' })
-        .collect();
-    format!("{prefix}{quote}{inside}{close}")
+    out.push_str(prefix);
+    out.push_str(quote);
+    out.extend(
+        inside
+            .chars()
+            .map(|c| if matches!(c, '\n' | '\r') { c } else { ' ' }),
+    );
+    out.push_str(close);
 }
 
 #[cfg(test)]
@@ -119,6 +126,13 @@ two\"\"\"
         // gdsyntax gives it no string token, so nothing blanks it.
         let views = line_views("var a := \"né");
         assert_eq!(views.get(Scan::Identifiers), "var a := \"né");
+    }
+
+    /// `text` with its string contents blanked.
+    fn blanked(text: &str) -> String {
+        let mut out = String::new();
+        push_blanked(&mut out, text);
+        out
     }
 
     #[test]

@@ -197,8 +197,8 @@ mod tests {
         let project = crate::graph::build(
             files,
             &existing,
-            &facts,
-            &[],
+            facts.into(),
+            Vec::new(),
             &[],
             &settings,
             &none,
@@ -233,8 +233,8 @@ mod tests {
         let project = crate::graph::build(
             files,
             &existing,
-            &facts,
-            &[],
+            facts.into(),
+            Vec::new(),
             &[],
             &settings,
             &none,

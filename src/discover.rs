@@ -10,6 +10,7 @@ use std::path::{Component, Path, PathBuf};
 
 use ignore::Match;
 use ignore::gitignore::Gitignore;
+use rayon::prelude::*;
 
 use crate::model::{Error, FileKind, OnDisk, PathProblem, ProjectSettings, SourceFile};
 
@@ -130,7 +131,7 @@ pub(crate) fn discover(
         .sort_by_file_name(Ord::cmp)
         .filter_entry(move |entry| is_walked(entry, &skipped))
         .build();
-    let mut files = Vec::new();
+    let mut found = Vec::new();
     let mut used_excludes = BTreeSet::new();
     let mut existing = BTreeSet::new();
     let mut hidden = BTreeSet::new();
@@ -145,21 +146,16 @@ pub(crate) fn discover(
         }
         // A path to a folder counts as existing too (SPEC.md §5.3).
         existing.insert(relative_path.clone());
-        if !entry.file_type().is_some_and(|kind| kind.is_file()) {
-            continue;
-        }
-        let Some(kind) = FileKind::of(&relative_path) else {
+        let Some(kind) = kept_kind(&entry, &relative_path, exclude, &mut used_excludes) else {
             continue;
         };
-        // `exclude` removes vertices. A `.uid` or `.import` file under it
-        // still gives the uid of a file on disk.
-        if !kind.gives_uid() && is_excluded(exclude, path, &mut used_excludes) {
-            continue;
-        }
-        files.push(read_source(path, relative_path, kind)?);
+        found.push(Found {
+            path: path.to_path_buf(),
+            relative_path,
+            kind,
+        });
     }
-    // The walk sorts per folder, so `a/b.gd` and `a.gd` need a total sort.
-    files.sort_by(|a, b| a.path.cmp(&b.path));
+    let files = read_sources(found)?;
     Ok(Discovered {
         files,
         used_excludes,
@@ -167,15 +163,52 @@ pub(crate) fn discover(
     })
 }
 
-/// The file at `path`, read whole, as the project file `relative_path`.
-fn read_source(path: &Path, relative_path: String, kind: FileKind) -> Result<SourceFile, Error> {
-    let bytes = std::fs::read(path).map_err(|source| Error::Io {
-        path: path.to_path_buf(),
+/// The kind of the file at `entry`, or `None` when it is no project file or
+/// `exclude` drops it. Records in `used_excludes` the patterns that matched.
+fn kept_kind(
+    entry: &ignore::DirEntry,
+    relative_path: &str,
+    exclude: &Gitignore,
+    used_excludes: &mut BTreeSet<String>,
+) -> Option<FileKind> {
+    if !entry.file_type().is_some_and(|kind| kind.is_file()) {
+        return None;
+    }
+    let kind = FileKind::of(relative_path)?;
+    // `exclude` removes vertices. A `.uid` or `.import` file under it
+    // still gives the uid of a file on disk.
+    let excluded = !kind.gives_uid() && is_excluded(exclude, entry.path(), used_excludes);
+    (!excluded).then_some(kind)
+}
+
+/// A project file the walk found, not read yet.
+struct Found {
+    /// Where the file is on disk.
+    path: PathBuf,
+    /// Its path from the project root.
+    relative_path: String,
+    kind: FileKind,
+}
+
+/// The files at `found`, each read whole, sorted by path. On a read error,
+/// the first in `found` order.
+fn read_sources(found: Vec<Found>) -> Result<Vec<SourceFile>, Error> {
+    let read: Vec<_> = found.into_par_iter().map(read_source).collect();
+    let mut files = read.into_iter().collect::<Result<Vec<_>, _>>()?;
+    // The walk sorts per folder, so `a/b.gd` and `a.gd` need a total sort.
+    files.sort_by(|a, b| a.path.cmp(&b.path));
+    Ok(files)
+}
+
+/// The file `found`, read whole, as a project file.
+fn read_source(found: Found) -> Result<SourceFile, Error> {
+    let bytes = std::fs::read(&found.path).map_err(|source| Error::Io {
+        path: found.path,
         source,
     })?;
     Ok(SourceFile {
-        path: relative_path,
-        kind,
+        path: found.relative_path,
+        kind: found.kind,
         bytes,
     })
 }
