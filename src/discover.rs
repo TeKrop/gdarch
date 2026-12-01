@@ -10,6 +10,7 @@ use std::path::{Component, Path, PathBuf};
 
 use ignore::Match;
 use ignore::gitignore::Gitignore;
+use rayon::prelude::*;
 
 use crate::model::{Error, FileKind, OnDisk, PathProblem, ProjectSettings, SourceFile};
 
@@ -130,7 +131,7 @@ pub(crate) fn discover(
         .sort_by_file_name(Ord::cmp)
         .filter_entry(move |entry| is_walked(entry, &skipped))
         .build();
-    let mut files = Vec::new();
+    let mut found = Vec::new();
     let mut used_excludes = BTreeSet::new();
     let mut existing = BTreeSet::new();
     let mut hidden = BTreeSet::new();
@@ -156,15 +157,27 @@ pub(crate) fn discover(
         if !kind.gives_uid() && is_excluded(exclude, path, &mut used_excludes) {
             continue;
         }
-        files.push(read_source(path, relative_path, kind)?);
+        found.push((path.to_path_buf(), relative_path, kind));
     }
-    // The walk sorts per folder, so `a/b.gd` and `a.gd` need a total sort.
-    files.sort_by(|a, b| a.path.cmp(&b.path));
+    let files = read_sources(found)?;
     Ok(Discovered {
         files,
         used_excludes,
         on_disk: OnDisk { existing, hidden },
     })
+}
+
+/// The files at `found`, each read whole, sorted by path. On a read error,
+/// the first in `found` order.
+fn read_sources(found: Vec<(PathBuf, String, FileKind)>) -> Result<Vec<SourceFile>, Error> {
+    let read: Vec<_> = found
+        .into_par_iter()
+        .map(|(path, relative_path, kind)| read_source(&path, relative_path, kind))
+        .collect();
+    let mut files = read.into_iter().collect::<Result<Vec<_>, _>>()?;
+    // The walk sorts per folder, so `a/b.gd` and `a.gd` need a total sort.
+    files.sort_by(|a, b| a.path.cmp(&b.path));
+    Ok(files)
 }
 
 /// The file at `path`, read whole, as the project file `relative_path`.
