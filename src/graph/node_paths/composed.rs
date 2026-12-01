@@ -55,7 +55,7 @@ impl ComposedNode {
 /// scene writes, its base's nodes under its root, and each instanced project
 /// scene's composed tree at the instance.
 #[derive(Debug)]
-pub(super) struct ComposedTree {
+pub(in crate::graph) struct ComposedTree {
     /// Root first.
     pub(super) nodes: Vec<ComposedNode>,
     /// Each node's index by its [`key`].

@@ -3,8 +3,8 @@
 //! (SPEC.md §4.1, §4.2).
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::composed::{ComposedTree, compose};
-use super::{is_own_lookup, scenes_by_path};
+use super::composed::ComposedTree;
+use super::is_own_lookup;
 use crate::engine;
 use crate::graph::resolver::Resolver;
 use crate::model::{
@@ -40,19 +40,19 @@ struct FoundNode {
 type Found<'f> = BTreeMap<LookupKey<'f>, BTreeSet<FoundNode>>;
 
 /// The `signal-connect` dependencies, signal flows and unresolved
-/// connections of `scripts` and `scenes`.
+/// connections of `scripts` and `scenes`. `trees` holds the composed tree
+/// of each scene, in the order of `scenes`.
 pub(in crate::graph) fn signals(
     scripts: &[ScriptFacts],
     scenes: &[SceneFacts],
+    trees: &[ComposedTree],
     resolver: &Resolver<'_>,
 ) -> Signals {
     let mut signals = Signals::default();
     let mut found = Found::new();
-    let by_path = scenes_by_path(scenes);
-    for scene in scenes {
-        let tree = compose(scene, &by_path, resolver, &mut Vec::new());
-        scene_lookups(&tree, resolver, &mut found);
-        scene_connections(scene, &tree, resolver, &mut signals);
+    for (scene, tree) in scenes.iter().zip(trees) {
+        scene_lookups(tree, resolver, &mut found);
+        scene_connections(scene, tree, resolver, &mut signals);
     }
     let uses = scripts.iter().flat_map(|script| {
         let uses = script.signal_uses.iter();

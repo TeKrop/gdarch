@@ -113,12 +113,13 @@ fn resolve_all(
     resolver: &Resolver<'_>,
 ) -> Resolved {
     let (mut dependencies, mut unresolved) = resolve_references(scripts, scenes, resolver);
-    let signals = node_paths::signals(scripts, scenes, resolver);
+    let trees = node_paths::composed_trees(scenes, resolver);
+    let signals = node_paths::signals(scripts, scenes, &trees, resolver);
     dependencies.extend(signals.dependencies);
     unresolved.extend(signals.unresolved);
     unresolved.sort();
     Resolved {
-        dependencies: with_node_paths(dependencies, scenes, resolver),
+        dependencies: with_node_paths(dependencies, scenes, &trees, resolver),
         unresolved,
         signal_flows: signals.flows,
     }
@@ -170,15 +171,16 @@ fn resolve_references(
     (dependencies, unresolved)
 }
 
-/// `dependencies` and the `node-path` dependencies of `scenes`, sorted and
-/// each once, after the scene factory drop: a script may use the scene whose
-/// root it attaches to.
+/// `dependencies` and the `node-path` dependencies of `scenes`, whose
+/// composed trees `trees` holds, sorted and each once, after the scene
+/// factory drop: a script may use the scene whose root it attaches to.
 fn with_node_paths(
     mut dependencies: Vec<Dependency>,
     scenes: &[SceneFacts],
+    trees: &[node_paths::ComposedTree],
     resolver: &Resolver<'_>,
 ) -> Vec<Dependency> {
-    dependencies.extend(node_paths::node_path_dependencies(scenes, resolver));
+    dependencies.extend(node_paths::node_path_dependencies(trees, resolver));
     let roots = root_scripts(scenes, resolver);
     dependencies.retain(|d| roots.get(d.to.as_str()) != Some(&d.from));
     dependencies.sort();
