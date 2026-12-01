@@ -156,6 +156,7 @@ pub(crate) struct Scene {
     pub(crate) text: String,
 }
 
+/// Copies everything but `text`, which `graph::build` moves in from the facts.
 impl From<&SceneFacts> for Scene {
     fn from(facts: &SceneFacts) -> Self {
         Self {
@@ -207,6 +208,8 @@ pub(crate) struct InheritedScene {
     pub(crate) depth: usize,
 }
 
+/// Copies everything but `lines`, which `graph::build` moves in from the
+/// facts, and `depths`, which it computes.
 impl From<&ScriptFacts> for Script {
     fn from(facts: &ScriptFacts) -> Self {
         Self {
