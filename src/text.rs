@@ -114,10 +114,8 @@ pub(crate) fn parse(text: &str) -> Parsed<'_> {
 /// only keeps a hostile file from overflowing the stack.
 const MAX_DEPTH: usize = 256;
 
-/// Whether `name` is a packed array whose arguments are numbers or base64 text
-/// (a large `PackedByteArray("...")`) and hold no reference. A packed type
-/// missing here is just parsed the slow way, so a new Godot type is safe to add
-/// later.
+/// Whether `name` is a packed array of numbers or base64 text, which holds no
+/// reference; a packed type missing here is just parsed the slow way.
 fn is_packed_numbers(name: &str) -> bool {
     matches!(
         name,
@@ -322,6 +320,7 @@ impl<'s> Cursor<'s> {
         Some(Value::Call { name, args })
     }
 
+    // shortcut: stops at the first ')', so a ')' inside a string ends the call early; Godot writes numbers and base64, which hold none, so read quotes if that changes.
     /// Skips to and past the `)` that ends a packed number array's arguments.
     /// `None` at the end of the text.
     fn skip_to_close_paren(&mut self) -> Option<()> {
@@ -489,6 +488,25 @@ mod tests {
 
     #[test]
     fn parse_keeps_no_numbers_of_a_packed_number_array() {
+        for name in [
+            "PackedByteArray",
+            "PackedInt32Array",
+            "PackedInt64Array",
+            "PackedFloat32Array",
+            "PackedFloat64Array",
+            "PackedVector2Array",
+            "PackedVector3Array",
+            "PackedVector4Array",
+            "PackedColorArray",
+        ] {
+            let text = format!("[resource]\nx = {name}(1, 2,\n3)\ny = 1\n");
+            let Parsed { sections, error } = parse(&text);
+            assert!(error.is_none(), "{name}");
+            assert!(
+                matches!(&sections[0].properties[0].value, Value::Call { args, .. } if args.is_empty()),
+                "{name}"
+            );
+        }
         let text = "[resource]\nx = PackedByteArray(1, 2,\n3)\ny = PackedStringArray(\"a\")\n";
         let Parsed { sections, error } = parse(text);
         assert!(error.is_none());
@@ -516,6 +534,12 @@ mod tests {
         };
         assert!(matches!(&x.value, Value::Call { args, .. } if args.is_empty()));
         assert_eq!(y.span.line, 3);
+    }
+
+    #[test]
+    fn parse_ends_a_packed_number_array_at_a_paren_in_a_string() {
+        let Parsed { error, .. } = parse("[resource]\nx = PackedByteArray(\"a)b\")\n");
+        assert_eq!(error.map(|error| error.line), Some(2));
     }
 
     #[test]
