@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use rayon::prelude::*;
 
-use super::composed::{ComposedTree, compose};
+use super::composed::{ComposedTree, Composer};
 use super::{is_own_lookup, scenes_by_path};
 use crate::engine;
 use crate::graph::resolver::Resolver;
@@ -51,11 +51,14 @@ pub(in crate::graph) fn signals(
     let mut signals = Signals::default();
     let mut found = Found::new();
     let by_path = scenes_by_path(scenes);
-    // Each tree is dropped once read: all of them at once can take far more
-    // memory than the project, since a tree copies every scene below it.
+    let composer = Composer::new(&by_path, resolver);
+    // Each scene's tree is dropped once read: all of them at once can take
+    // far more memory than the project, since a tree copies every scene
+    // below it. The composer keeps only the trees of instanced or inherited
+    // scenes.
     let per_scene: Vec<_> = scenes
         .par_iter()
-        .map(|scene| scene_signals(scene, &by_path, resolver))
+        .map(|scene| scene_signals(scene, &composer, resolver))
         .collect();
     for (scene_found, scene) in per_scene {
         for (key, nodes) in scene_found {
@@ -86,11 +89,11 @@ pub(in crate::graph) fn signals(
 /// What the lookups of the scripts running in `scene`'s composed tree find,
 /// and what its `[connection]` entries give.
 fn scene_signals<'f>(
-    scene: &SceneFacts,
-    scenes: &BTreeMap<&str, &SceneFacts>,
+    scene: &'f SceneFacts,
+    composer: &Composer<'f>,
     resolver: &Resolver<'f>,
 ) -> (Found<'f>, Signals) {
-    let tree = compose(scene, scenes, resolver, &mut Vec::new());
+    let tree = composer.tree(scene);
     let mut found = Found::new();
     let mut signals = Signals::default();
     scene_lookups(&tree, resolver, &mut found);
@@ -122,10 +125,9 @@ fn scene_lookups<'f>(tree: &ComposedTree, resolver: &Resolver<'f>, found: &mut F
 
 /// The node at `target` of `tree`, as a lookup from the node at `from` sees it.
 fn target_at(tree: &ComposedTree, from: usize, target: usize) -> FoundNode {
-    let (from_names, target_names) = (&tree.nodes[from].names, &tree.nodes[target].names);
     FoundNode {
         script: tree.nodes[target].script.clone(),
-        below: target_names.len() > from_names.len() && target_names.starts_with(from_names),
+        below: target != from && tree.is_within(target, from),
     }
 }
 
