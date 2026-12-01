@@ -32,6 +32,22 @@ Install gdarch from [crates.io](https://crates.io/crates/gdarch) with Cargo:
 cargo install gdarch
 ```
 
+Or use a prebuilt binary from the [latest release](https://github.com/TeKrop/gdarch/releases/latest).
+
+On Linux and macOS:
+
+```sh
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/TeKrop/gdarch/releases/latest/download/gdarch-installer.sh | sh
+```
+
+On Windows:
+
+```powershell
+powershell -ExecutionPolicy Bypass -c "irm https://github.com/TeKrop/gdarch/releases/latest/download/gdarch-installer.ps1 | iex"
+```
+
+You can also download the archive for your platform from the release page and put `gdarch` on your `PATH`.
+
 ## Use
 
 Run `gdarch check` in the folder that holds `project.godot`, or in any folder below it. With no `gdarch.toml`, it runs the `recommended` preset.
