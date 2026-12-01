@@ -112,9 +112,9 @@ impl ComposedNode {
 #[derive(Clone, Debug)]
 pub(super) struct ComposedTree {
     /// Root first, each node after its parent.
-    pub(super) nodes: Vec<ComposedNode>,
-    /// Each node's index by its parent's index and its name.
-    children: HashMap<(usize, String), usize>,
+    nodes: Vec<ComposedNode>,
+    /// Each node's index by its parent's index, then by its name.
+    children: HashMap<usize, HashMap<String, usize>>,
 }
 
 impl ComposedTree {
@@ -132,15 +132,21 @@ impl ComposedTree {
     fn push(&mut self, node: ComposedNode) -> usize {
         let at = self.nodes.len();
         if let Some(parent) = node.parent {
-            self.children.insert((parent, node.name.clone()), at);
+            let siblings = self.children.entry(parent).or_default();
+            siblings.insert(node.name.clone(), at);
         }
         self.nodes.push(node);
         at
     }
 
+    /// The tree's nodes, root first, each node after its parent.
+    pub(super) fn nodes(&self) -> &[ComposedNode] {
+        &self.nodes
+    }
+
     /// The index of the child `name` of the node at `at`, missing or not.
     fn child(&self, at: usize, name: &str) -> Option<usize> {
-        self.children.get(&(at, name.to_owned())).copied()
+        self.children.get(&at)?.get(name).copied()
     }
 
     /// `at`, unless the node there is missing, which no lookup reaches.
@@ -331,8 +337,13 @@ impl<'c> Composer<'c> {
         }
     }
 
-    /// The composed tree of `scene`.
+    /// The composed tree of `scene`. Copies the kept tree when another scene
+    /// already instanced or inherited `scene`, else composes it.
     pub(super) fn tree(&self, scene: &'c SceneFacts) -> ComposedTree {
+        let kept = self.kept().get(scene.path.as_str()).cloned();
+        if let Some(tree) = kept {
+            return Arc::unwrap_or_clone(tree);
+        }
         compose(self, scene, &mut Vec::new()).tree
     }
 
@@ -347,10 +358,14 @@ impl<'c> Composer<'c> {
                 tree: Arc::unwrap_or_clone(tree),
                 cut,
             },
-            // No base, or a base that repeats on `chain`, which cuts the cycle.
-            cut => Composed {
+            // The base repeats on `chain`, which cuts the cycle.
+            Some(None) => Composed {
                 tree: ComposedTree::root(),
-                cut: cut.is_some(),
+                cut: true,
+            },
+            None => Composed {
+                tree: ComposedTree::root(),
+                cut: false,
             },
         }
     }

@@ -103,7 +103,11 @@ fn scene_signals<'f>(
 
 /// Adds to `found` what each own lookup of the scripts running in `tree` finds.
 fn scene_lookups<'f>(tree: &ComposedTree, resolver: &Resolver<'f>, found: &mut Found<'f>) {
-    let running = tree.nodes.iter().enumerate().filter(|(_, node)| node.runs);
+    let running = tree
+        .nodes()
+        .iter()
+        .enumerate()
+        .filter(|(_, node)| node.runs);
     // A parent script's lookups run on the node too.
     let scripts = running.filter_map(|(at, node)| Some((at, node.script.as_deref()?)));
     let scripts =
@@ -126,7 +130,7 @@ fn scene_lookups<'f>(tree: &ComposedTree, resolver: &Resolver<'f>, found: &mut F
 /// The node at `target` of `tree`, as a lookup from the node at `from` sees it.
 fn target_at(tree: &ComposedTree, from: usize, target: usize) -> FoundNode {
     FoundNode {
-        script: tree.nodes[target].script.clone(),
+        script: tree.nodes()[target].script.clone(),
         below: target != from && tree.is_within(target, from),
     }
 }
@@ -398,7 +402,7 @@ fn scene_connections(
         };
         let emitter = target_at(tree, to, from);
         let declarer = emitter.script.as_deref();
-        let handler = tree.nodes[to].script.as_deref();
+        let handler = tree.nodes()[to].script.as_deref();
         let handler_facts = handler.and_then(|handler| resolver.scripts.get(handler));
         let relay = handler_facts.and_then(|facts| relay_signal(facts, &entry.method));
         let connection = Connection {

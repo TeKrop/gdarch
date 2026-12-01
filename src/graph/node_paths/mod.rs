@@ -197,7 +197,12 @@ fn scene_dependencies<'f>(
 ) -> Vec<Dependency> {
     let tree = composer.tree(scene);
     let mut found = Vec::new();
-    for (at, node) in tree.nodes.iter().enumerate().filter(|(_, node)| node.runs) {
+    for (at, node) in tree
+        .nodes()
+        .iter()
+        .enumerate()
+        .filter(|(_, node)| node.runs)
+    {
         let Some(script) = &node.script else {
             continue;
         };
@@ -751,7 +756,7 @@ script = ExtResource("2")
 
     /// The path of each node of `tree`.
     fn paths(tree: &super::composed::ComposedTree) -> Vec<String> {
-        (0..tree.nodes.len()).map(|at| tree.path(at)).collect()
+        (0..tree.nodes().len()).map(|at| tree.path(at)).collect()
     }
 
     /// `a.tscn` and `b.tscn` instance each other, and `c.tscn` instances
@@ -812,8 +817,8 @@ script = ExtResource("2")
         ];
         let trees = compose_in_order(&files, &[("crowd.tscn", crowd), ("player.tscn", PLAYER)]);
         let tree = &trees[0];
-        let running: Vec<String> = (0..tree.nodes.len())
-            .filter(|&at| tree.nodes[at].runs && tree.nodes[at].script.is_some())
+        let running: Vec<String> = (0..tree.nodes().len())
+            .filter(|&at| tree.nodes()[at].runs && tree.nodes()[at].script.is_some())
             .map(|at| tree.path(at))
             .collect();
         assert_eq!(
