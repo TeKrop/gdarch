@@ -114,8 +114,10 @@ pub(crate) fn parse(text: &str) -> Parsed<'_> {
 /// only keeps a hostile file from overflowing the stack.
 const MAX_DEPTH: usize = 256;
 
-/// Whether `name` is a packed array of numbers, whose arguments can hold no
-/// string or reference.
+/// Whether `name` is a packed array whose arguments are numbers or base64 text
+/// (a large `PackedByteArray("...")`) and hold no reference. A packed type
+/// missing here is just parsed the slow way, so a new Godot type is safe to add
+/// later.
 fn is_packed_numbers(name: &str) -> bool {
     matches!(
         name,
@@ -313,16 +315,16 @@ impl<'s> Cursor<'s> {
         }
         if is_packed_numbers(name) {
             // An image or a mesh is millions of numbers that hold no reference.
-            self.skip_packed_numbers()?;
-            return Some(Value::Call { name, args });
+            self.skip_to_close_paren()?;
+        } else {
+            args.extend(self.sequence(b')')?);
         }
-        args.extend(self.sequence(b')')?);
         Some(Value::Call { name, args })
     }
 
     /// Skips to and past the `)` that ends a packed number array's arguments.
     /// `None` at the end of the text.
-    fn skip_packed_numbers(&mut self) -> Option<()> {
+    fn skip_to_close_paren(&mut self) -> Option<()> {
         self.take_while(|byte| byte != b')');
         self.eat(b')')
     }
@@ -502,6 +504,18 @@ mod tests {
             matches!(&y.value, Value::Call { args, .. } if args.len() == 1),
             "strings stay"
         );
+    }
+
+    #[test]
+    fn parse_skips_the_base64_text_of_a_packed_byte_array() {
+        let text = "[resource]\nx = PackedByteArray(\"AAEC/w==\")\ny = 1\n";
+        let Parsed { sections, error } = parse(text);
+        assert!(error.is_none());
+        let [x, y] = &sections[0].properties[..] else {
+            panic!("two properties");
+        };
+        assert!(matches!(&x.value, Value::Call { args, .. } if args.is_empty()));
+        assert_eq!(y.span.line, 3);
     }
 
     #[test]
