@@ -372,19 +372,20 @@ fn is_scope(node: &SyntaxNode) -> bool {
 // shortcut: a function's locals hide a name in the whole function, not only
 // after their declaration. Upgrade if a false negative shows up in a corpus.
 fn scope_names(node: &SyntaxNode) -> HashSet<String> {
-    let tokens: Vec<SyntaxToken> = if let Some(file) = ast::SourceFile::cast(node.clone()) {
-        file.members().flat_map(|m| member_names(&m)).collect()
+    if let Some(file) = ast::SourceFile::cast(node.clone()) {
+        texts(file.members().flat_map(|m| member_names(&m)))
     } else if let Some(body) = ast::ClassBody::cast(node.clone()) {
-        body.members().flat_map(|m| member_names(&m)).collect()
+        texts(body.members().flat_map(|m| member_names(&m)))
     } else if let Some(enumeration) = ast::Enum::cast(node.clone()) {
-        enumeration
-            .values()
-            .filter_map(|value| value.name())
-            .collect()
+        texts(enumeration.values().filter_map(|value| value.name()))
     } else {
-        node.descendants().filter_map(local_name).collect()
-    };
-    tokens.iter().map(|t| t.text().to_string()).collect()
+        texts(node.descendants().filter_map(local_name))
+    }
+}
+
+/// The text of each of `tokens`.
+fn texts(tokens: impl Iterator<Item = SyntaxToken>) -> HashSet<String> {
+    tokens.map(|token| token.text().to_string()).collect()
 }
 
 /// The name a parameter, local `var` or `const`, `for` variable or `match`
