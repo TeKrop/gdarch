@@ -50,6 +50,7 @@ pub(in crate::graph) fn signals(
 ) -> Signals {
     let mut signals = Signals::default();
     let mut found = Found::new();
+    debug_assert_eq!(scenes.len(), trees.len(), "one composed tree per scene");
     for (scene, tree) in scenes.iter().zip(trees) {
         scene_lookups(tree, resolver, &mut found);
         scene_connections(scene, tree, resolver, &mut signals);

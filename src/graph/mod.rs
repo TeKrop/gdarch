@@ -30,7 +30,9 @@ fn scripts_by_path(scripts: &[ScriptFacts]) -> BTreeMap<&str, &ScriptFacts> {
 /// The analyzed project from every project file, the facts of its scripts,
 /// scenes and resources, its `.uid` and `.import` files and `project.godot`.
 /// `on_disk` holds every file and folder on disk, project file or not.
-/// The project takes the text of each script and scene from its facts.
+/// The project takes the text of each script and scene from its facts: after
+/// the move, the facts' `lines` and `text` are empty, so nothing in `build`
+/// may read them.
 #[expect(clippy::too_many_arguments, reason = "one input per source of facts")]
 pub(crate) fn build(
     files: Vec<String>,
@@ -295,6 +297,7 @@ fn analyzed_scripts(
     lines: Vec<LineViews>,
     resolver: &Resolver<'_>,
 ) -> BTreeMap<String, Script> {
+    debug_assert_eq!(scripts.len(), lines.len(), "one line view per script");
     let analyzed = scripts.iter().zip(lines).map(|(script, lines)| {
         (
             script.path.clone(),

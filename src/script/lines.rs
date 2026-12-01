@@ -128,13 +128,15 @@ two\"\"\"
         assert_eq!(views.get(Scan::Identifiers), "var a := \"né");
     }
 
+    /// `text` with its string contents blanked.
+    fn blanked(text: &str) -> String {
+        let mut out = String::new();
+        push_blanked(&mut out, text);
+        out
+    }
+
     #[test]
     fn blanking_keeps_a_prefix_and_survives_a_missing_closing_quote() {
-        let blanked = |text| {
-            let mut out = String::new();
-            push_blanked(&mut out, text);
-            out
-        };
         assert_eq!(blanked("r\"a\\b\""), "r\"   \"");
         assert_eq!(blanked("\"né"), "\"  ");
     }

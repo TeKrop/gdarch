@@ -25,6 +25,7 @@ pub(super) fn analyzed_scenes(
     texts: Vec<String>,
     resolver: &Resolver<'_>,
 ) -> BTreeMap<String, Scene> {
+    debug_assert_eq!(scenes.len(), texts.len(), "one text per scene");
     let by_path = scenes_by_path(scenes);
     let analyzed = scenes.iter().zip(texts).map(|(scene, text)| {
         let analyzed = Scene {
@@ -186,8 +187,8 @@ pub(super) fn node_path_dependencies(
 /// The composed tree of each scene, in the order of `scenes`.
 pub(super) fn composed_trees(scenes: &[SceneFacts], resolver: &Resolver<'_>) -> Vec<ComposedTree> {
     let by_path = scenes_by_path(scenes);
-    let trees = scenes.par_iter();
-    trees
+    scenes
+        .par_iter()
         .map(|scene| compose(scene, &by_path, resolver, &mut Vec::new()))
         .collect()
 }
