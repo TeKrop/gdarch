@@ -114,6 +114,23 @@ pub(crate) fn parse(text: &str) -> Parsed<'_> {
 /// only keeps a hostile file from overflowing the stack.
 const MAX_DEPTH: usize = 256;
 
+/// Whether `name` is a packed array of numbers, whose arguments can hold no
+/// string or reference.
+fn is_packed_numbers(name: &str) -> bool {
+    matches!(
+        name,
+        "PackedByteArray"
+            | "PackedInt32Array"
+            | "PackedInt64Array"
+            | "PackedFloat32Array"
+            | "PackedFloat64Array"
+            | "PackedVector2Array"
+            | "PackedVector3Array"
+            | "PackedVector4Array"
+            | "PackedColorArray"
+    )
+}
+
 struct Cursor<'s> {
     text: &'s str,
     pos: usize,
@@ -294,8 +311,20 @@ impl<'s> Cursor<'s> {
         if self.eat(b'(').is_none() {
             return args.is_empty().then_some(Value::Word(name));
         }
+        if is_packed_numbers(name) {
+            // An image or a mesh is millions of numbers that hold no reference.
+            self.skip_packed_numbers()?;
+            return Some(Value::Call { name, args });
+        }
         args.extend(self.sequence(b')')?);
         Some(Value::Call { name, args })
+    }
+
+    /// Skips to and past the `)` that ends a packed number array's arguments.
+    /// `None` at the end of the text.
+    fn skip_packed_numbers(&mut self) -> Option<()> {
+        self.take_while(|byte| byte != b')');
+        self.eat(b')')
     }
 
     /// Values up to `close`, separated by `,`, or by `:` between a key and
@@ -454,5 +483,30 @@ mod tests {
             "]".repeat(MAX_DEPTH)
         );
         assert_eq!(parse(&text).sections[0].properties.len(), 1);
+    }
+
+    #[test]
+    fn parse_keeps_no_numbers_of_a_packed_number_array() {
+        let text = "[resource]\nx = PackedByteArray(1, 2,\n3)\ny = PackedStringArray(\"a\")\n";
+        let Parsed { sections, error } = parse(text);
+        assert!(error.is_none());
+        let [x, y] = &sections[0].properties[..] else {
+            panic!("two properties");
+        };
+        assert!(
+            matches!(&x.value, Value::Call { name: "PackedByteArray", args } if args.is_empty())
+        );
+        assert_eq!(x.span.end_line, 3, "the newline inside is still counted");
+        assert_eq!(y.span.line, 4);
+        assert!(
+            matches!(&y.value, Value::Call { args, .. } if args.len() == 1),
+            "strings stay"
+        );
+    }
+
+    #[test]
+    fn parse_rejects_an_unclosed_packed_number_array() {
+        let Parsed { error, .. } = parse("[resource]\nx = PackedFloat32Array(1, 2\n");
+        assert_eq!(error.map(|error| error.line), Some(2));
     }
 }
