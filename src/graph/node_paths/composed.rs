@@ -1,7 +1,7 @@
 //! The composed tree of a scene, the tree Godot builds at run time (SPEC.md §4.3).
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::iter;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use super::{Resolver, attached, instanced};
 use crate::model::{SceneFacts, SceneNode, without_property};
@@ -40,6 +40,34 @@ pub(super) struct ComposedNode {
 }
 
 impl ComposedNode {
+    /// The root of an empty tree.
+    const fn root() -> Self {
+        Self {
+            parent: None,
+            name: String::new(),
+            file: None,
+            script: None,
+            unique: false,
+            owner: 0,
+            runs: true,
+            missing: false,
+        }
+    }
+
+    /// A missing node `name` below `parent`, which no scene writes.
+    fn missing(parent: usize, name: &str) -> Self {
+        Self {
+            parent: Some(parent),
+            name: name.to_owned(),
+            file: None,
+            script: None,
+            unique: false,
+            owner: 0,
+            runs: false,
+            missing: true,
+        }
+    }
+
     /// A node that `scene` writes in `written`, below `parent`.
     fn written(
         scene: &SceneFacts,
@@ -96,16 +124,7 @@ impl ComposedTree {
             nodes: Vec::new(),
             children: HashMap::new(),
         };
-        tree.push(ComposedNode {
-            parent: None,
-            name: String::new(),
-            file: None,
-            script: None,
-            unique: false,
-            owner: 0,
-            runs: true,
-            missing: false,
-        });
+        tree.push(ComposedNode::root());
         tree
     }
 
@@ -124,8 +143,8 @@ impl ComposedTree {
         self.children.get(&(at, name.to_owned())).copied()
     }
 
-    /// `at`, unless the node there is missing.
-    fn known(&self, at: usize) -> Option<usize> {
+    /// `at`, unless the node there is missing, which no lookup reaches.
+    fn reachable(&self, at: usize) -> Option<usize> {
         (!self.nodes[at].missing).then_some(at)
     }
 
@@ -136,16 +155,7 @@ impl ComposedTree {
         for name in names {
             at = match self.child(at, name) {
                 Some(child) => child,
-                None => self.push(ComposedNode {
-                    parent: Some(at),
-                    name: (*name).to_owned(),
-                    file: None,
-                    script: None,
-                    unique: false,
-                    owner: 0,
-                    runs: false,
-                    missing: true,
-                }),
+                None => self.push(ComposedNode::missing(at, name)),
             };
         }
         at
@@ -206,11 +216,11 @@ impl ComposedTree {
     }
 
     /// Keeps the instance at `at` and the nodes spliced below it from
-    /// `first` on as targets, but stops their scripts from running, since an
-    /// instance of the same subscene came before under the same parent. A
-    /// script that `written` sets on the instance root still runs.
-    fn silence_copy(&mut self, at: usize, first: usize, written: &SceneNode) {
-        for node in &mut self.nodes[first..] {
+    /// `first_spliced` on as targets, but stops their scripts from running,
+    /// since an instance of the same subscene came before under the same
+    /// parent. A script that `written` sets on the instance root still runs.
+    fn silence_copy(&mut self, at: usize, first_spliced: usize, written: &SceneNode) {
+        for node in &mut self.nodes[first_spliced..] {
             node.runs = false;
         }
         self.nodes[at].runs = written.script.is_some();
@@ -235,9 +245,9 @@ impl ComposedTree {
     fn step(&self, at: usize, segment: &str) -> Option<usize> {
         match segment {
             "" | "." => Some(at),
-            ".." => self.known(self.nodes[at].parent?),
+            ".." => self.reachable(self.nodes[at].parent?),
             unique if let Some(name) = unique.strip_prefix('%') => self.unique(at, name),
-            child => self.known(self.child(at, child)?),
+            child => self.reachable(self.child(at, child)?),
         }
     }
 
@@ -257,10 +267,15 @@ impl ComposedTree {
         nodes.position(|node| node.is_unique(owner, name))
     }
 
+    /// The indices of the node at `at` and then of each node above it, up
+    /// to the root.
+    fn ancestors(&self, at: usize) -> impl Iterator<Item = usize> + '_ {
+        iter::successors(Some(at), |&node| self.nodes[node].parent)
+    }
+
     /// Whether the node at `at` is the node at `ancestor` or sits below it.
     pub(super) fn is_within(&self, at: usize, ancestor: usize) -> bool {
-        let mut up = iter::successors(Some(at), |&node| self.nodes[node].parent);
-        up.any(|node| node == ancestor)
+        self.ancestors(at).any(|node| node == ancestor)
     }
 
     /// The project file at `target` for a lookup from `from`. From inside
@@ -278,7 +293,7 @@ impl ComposedTree {
     /// The names from the root down to the node at `at`, joined with `/`.
     #[cfg(test)]
     pub(super) fn path(&self, at: usize) -> String {
-        let up = iter::successors(Some(at), |&node| self.nodes[node].parent);
+        let up = self.ancestors(at);
         let mut names: Vec<&str> = up.map(|node| self.nodes[node].name.as_str()).collect();
         names.pop();
         names.reverse();
@@ -325,23 +340,25 @@ impl<'c> Composer<'c> {
     /// an empty root.
     fn base(&self, scene: &'c SceneFacts, chain: &mut Vec<&'c str>) -> Composed<ComposedTree> {
         let root = scene.nodes.first();
-        let base = root.and_then(|root| subscene(scene, root, self.scenes, self.resolver));
-        let Some(base) = base else {
-            return Composed {
+        let base = root.and_then(|root| self.subscene(scene, root));
+        let inner = base.map(|base| self.subtree(base, chain));
+        match inner {
+            Some(Some(Composed { tree, cut })) => Composed {
+                tree: Arc::unwrap_or_clone(tree),
+                cut,
+            },
+            // No base, or a base that repeats on `chain`, which cuts the cycle.
+            cut => Composed {
                 tree: ComposedTree::root(),
-                cut: false,
-            };
-        };
-        let Some(Composed { tree, cut }) = self.subtree(base, chain) else {
-            return Composed {
-                tree: ComposedTree::root(),
-                cut: true,
-            };
-        };
-        Composed {
-            tree: Arc::unwrap_or_clone(tree),
-            cut,
+                cut: cut.is_some(),
+            },
         }
+    }
+
+    /// The project scene that `node` of `scene` instances.
+    fn subscene(&self, scene: &SceneFacts, node: &SceneNode) -> Option<&'c SceneFacts> {
+        let path = instanced(scene, node, self.resolver)?;
+        self.scenes.get(path.as_str()).copied()
     }
 
     /// The composed tree of `subscene`, which the last scene on `chain`
@@ -374,7 +391,7 @@ impl<'c> Composer<'c> {
         clippy::expect_used,
         reason = "a poisoned lock means a composing thread panicked, which rayon raises again"
     )]
-    fn kept(&self) -> std::sync::MutexGuard<'_, HashMap<&'c str, Arc<ComposedTree>>> {
+    fn kept(&self) -> MutexGuard<'_, HashMap<&'c str, Arc<ComposedTree>>> {
         self.kept.lock().expect("kept trees lock poisoned")
     }
 }
@@ -395,7 +412,7 @@ fn compose<'c>(
         let Some(at) = tree.add_or_merge(scene, written, composer.resolver) else {
             continue;
         };
-        let Some(subscene) = subscene(scene, written, composer.scenes, composer.resolver) else {
+        let Some(subscene) = composer.subscene(scene, written) else {
             continue;
         };
         let Some(inner) = composer.subtree(subscene, chain) else {
@@ -404,25 +421,13 @@ fn compose<'c>(
         };
         cut |= inner.cut;
         let first_copy = spliced.insert((tree.nodes[at].parent, subscene.path.as_str()));
-        let first = tree.splice(at, &inner.tree, written);
+        let first_spliced = tree.splice(at, &inner.tree, written);
         if !first_copy {
-            tree.silence_copy(at, first, written);
+            tree.silence_copy(at, first_spliced, written);
         }
     }
     chain.pop();
     Composed { tree, cut }
-}
-
-/// The project scene that `node` of `scene` instances.
-fn subscene<'f>(
-    scene: &SceneFacts,
-    node: &SceneNode,
-    scenes: &BTreeMap<&str, &'f SceneFacts>,
-    resolver: &Resolver<'_>,
-) -> Option<&'f SceneFacts> {
-    scenes
-        .get(instanced(scene, node, resolver)?.as_str())
-        .copied()
 }
 
 /// The names from the scene root down to `node`, as its `parent` and `name` give them.
