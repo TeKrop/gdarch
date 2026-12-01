@@ -113,8 +113,9 @@ impl ComposedNode {
 pub(super) struct ComposedTree {
     /// Root first, each node after its parent.
     nodes: Vec<ComposedNode>,
-    /// Each node's index by its parent's index, then by its name.
-    children: HashMap<usize, HashMap<String, usize>>,
+    /// Each node's index by its parent's index and its name. One flat map:
+    /// a map per parent costs a table per node in a deep tree.
+    children: HashMap<(usize, String), usize>,
 }
 
 impl ComposedTree {
@@ -132,8 +133,7 @@ impl ComposedTree {
     fn push(&mut self, node: ComposedNode) -> usize {
         let at = self.nodes.len();
         if let Some(parent) = node.parent {
-            let siblings = self.children.entry(parent).or_default();
-            siblings.insert(node.name.clone(), at);
+            self.children.insert((parent, node.name.clone()), at);
         }
         self.nodes.push(node);
         at
@@ -146,7 +146,7 @@ impl ComposedTree {
 
     /// The index of the child `name` of the node at `at`, missing or not.
     fn child(&self, at: usize, name: &str) -> Option<usize> {
-        self.children.get(&at)?.get(name).copied()
+        self.children.get(&(at, name.to_owned())).copied()
     }
 
     /// `at`, unless the node there is missing, which no lookup reaches.
