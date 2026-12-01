@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 mod composed;
 mod signals;
 
-use composed::compose;
+use composed::Composer;
 use rayon::prelude::*;
 pub(super) use signals::{event_buses, signals};
 
@@ -179,24 +179,30 @@ pub(super) fn node_path_dependencies(
     resolver: &Resolver<'_>,
 ) -> Vec<Dependency> {
     let by_path = scenes_by_path(scenes);
-    // Each tree is dropped once read, as in `signals`.
+    let composer = Composer::new(&by_path, resolver);
+    // Each scene's tree is dropped once read, as in `signals`.
     let found: Vec<_> = scenes
         .par_iter()
-        .map(|scene| scene_dependencies(scene, &by_path, resolver))
+        .map(|scene| scene_dependencies(scene, &composer, resolver))
         .collect();
     found.concat()
 }
 
 /// The `node-path` dependencies of each project script that runs on a node
 /// of `scene`'s composed tree, resolved from the node it runs on.
-fn scene_dependencies(
-    scene: &SceneFacts,
-    scenes: &BTreeMap<&str, &SceneFacts>,
+fn scene_dependencies<'f>(
+    scene: &'f SceneFacts,
+    composer: &Composer<'f>,
     resolver: &Resolver<'_>,
 ) -> Vec<Dependency> {
-    let tree = compose(scene, scenes, resolver, &mut Vec::new());
+    let tree = composer.tree(scene);
     let mut found = Vec::new();
-    for (at, node) in tree.nodes.iter().enumerate().filter(|(_, node)| node.runs) {
+    for (at, node) in tree
+        .nodes()
+        .iter()
+        .enumerate()
+        .filter(|(_, node)| node.runs)
+    {
         let Some(script) = &node.script else {
             continue;
         };
@@ -672,6 +678,33 @@ script = ExtResource("2")
         assert_eq!(node_path_edges(&project), [("level.gd", 5, "robot.glb")]);
     }
 
+    /// `X` and its child `Y` sit under `Missing`, which no scene writes.
+    #[test]
+    fn build_keeps_a_node_under_a_missing_parent_out_of_reach() {
+        let level = "[gd_scene format=3]\n\n\
+                     [ext_resource type=\"Script\" path=\"res://level.gd\" id=\"1\"]\n\
+                     [ext_resource type=\"Script\" path=\"res://x.gd\" id=\"2\"]\n\
+                     [ext_resource type=\"Script\" path=\"res://y.gd\" id=\"3\"]\n\n\
+                     [node name=\"Level\" type=\"Node\"]\nscript = ExtResource(\"1\")\n\n\
+                     [node name=\"X\" type=\"Node\" parent=\"Missing\"]\nscript = ExtResource(\"2\")\n\n\
+                     [node name=\"Y\" type=\"Node\" parent=\"Missing/X\"]\nscript = ExtResource(\"3\")\n";
+        let level_gd = ready(&["$Missing/X.show()", "$Missing.show()"]);
+        let x = ready(&["$Y.show()", "get_node(\"..\").show()"]);
+        let y = ready(&["get_node(\"..\").show()", "get_node(\"../..\").show()"]);
+        let project = project(&[
+            ("level.gd", &level_gd),
+            ("level.tscn", level),
+            ("x.gd", &x),
+            ("y.gd", &y),
+        ]);
+        // From inside, `X` reaches its child and `Y` its parent, but nothing
+        // climbs to or steps through `Missing`.
+        assert_eq!(
+            node_path_edges(&project),
+            [("x.gd", 5, "y.gd"), ("y.gd", 5, "x.gd")]
+        );
+    }
+
     /// `a.tscn` instances itself and `b.tscn`, which instances `a.tscn`.
     #[test]
     fn build_stops_composing_a_scene_that_instances_itself() {
@@ -692,10 +725,67 @@ script = ExtResource("2")
         assert_eq!(node_path_edges(&project), [("a.gd", 5, "b.tscn")]);
     }
 
+    /// The composed tree of each of `scenes`, given by path and text, in
+    /// order with one composer, in a project that holds `files`.
+    fn compose_in_order(
+        files: &[&str],
+        scenes: &[(&str, &str)],
+    ) -> Vec<super::composed::ComposedTree> {
+        let scenes: Vec<_> = scenes
+            .iter()
+            .map(|(path, text)| crate::scene::extract(path, text.as_bytes()))
+            .collect();
+        let (existing, hidden, extension_classes) =
+            (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
+        let resolver = super::Resolver {
+            scripts: BTreeMap::new(),
+            declared: HashMap::new(),
+            classes: BTreeMap::new(),
+            autoloads: BTreeMap::new(),
+            uids: BTreeMap::new(),
+            asset_uids: BTreeSet::new(),
+            files: files.iter().copied().collect(),
+            existing: &existing,
+            hidden: &hidden,
+            extension_classes: &extension_classes,
+        };
+        let by_path = super::scenes_by_path(&scenes);
+        let composer = super::Composer::new(&by_path, &resolver);
+        scenes.iter().map(|scene| composer.tree(scene)).collect()
+    }
+
+    /// The path of each node of `tree`.
+    fn paths(tree: &super::composed::ComposedTree) -> Vec<String> {
+        (0..tree.nodes().len()).map(|at| tree.path(at)).collect()
+    }
+
+    /// `a.tscn` and `b.tscn` instance each other, and `c.tscn` instances
+    /// `b.tscn`. Composing `a.tscn` cuts the cycle at `b.tscn`'s instance of
+    /// it, so `c.tscn` must not splice that `b.tscn` tree.
+    #[test]
+    fn compose_keeps_no_tree_that_cut_a_cycle() {
+        let a = "[gd_scene format=3]\n\n\
+                 [ext_resource type=\"PackedScene\" path=\"res://b.tscn\" id=\"1\"]\n\n\
+                 [node name=\"A\" type=\"Node\"]\n\n\
+                 [node name=\"B\" parent=\".\" instance=ExtResource(\"1\")]\n";
+        let b = "[gd_scene format=3]\n\n\
+                 [ext_resource type=\"PackedScene\" path=\"res://a.tscn\" id=\"1\"]\n\n\
+                 [node name=\"B\" type=\"Node\"]\n\n\
+                 [node name=\"A\" parent=\".\" instance=ExtResource(\"1\")]\n";
+        let c = "[gd_scene format=3]\n\n\
+                 [ext_resource type=\"PackedScene\" path=\"res://b.tscn\" id=\"1\"]\n\n\
+                 [node name=\"C\" type=\"Node\"]\n\n\
+                 [node name=\"B\" parent=\".\" instance=ExtResource(\"1\")]\n";
+        let scenes = [("a.tscn", a), ("c.tscn", c), ("b.tscn", b)];
+        let trees = compose_in_order(&["a.tscn", "b.tscn", "c.tscn"], &scenes);
+        assert_eq!(paths(&trees[0]), ["", "B", "B/A"]);
+        assert_eq!(paths(&trees[1]), ["", "B", "B/A", "B/A/B"]);
+        assert_eq!(paths(&trees[2]), ["", "A", "A/B"]);
+    }
+
     /// `crowd.tscn` instances `player.tscn` twice under `Left` and once
     /// under `Right`, and overrides the root script of the second copy.
     #[test]
-    #[expect(clippy::too_many_lines, reason = "fixture data")]
     fn compose_runs_a_subscene_once_per_instancing_parent() {
         let crowd = r#"[gd_scene format=3]
 
@@ -725,31 +815,11 @@ script = ExtResource("2")
             "player.gd",
             "player.tscn",
         ];
-        let scenes = [
-            crate::scene::extract("crowd.tscn", crowd.as_bytes()),
-            crate::scene::extract("player.tscn", PLAYER.as_bytes()),
-        ];
-        let (existing, hidden, extension_classes) =
-            (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
-        let resolver = super::Resolver {
-            scripts: BTreeMap::new(),
-            declared: HashMap::new(),
-            classes: BTreeMap::new(),
-            autoloads: BTreeMap::new(),
-            uids: BTreeMap::new(),
-            asset_uids: BTreeSet::new(),
-            files: files.into_iter().collect(),
-            existing: &existing,
-            hidden: &hidden,
-            extension_classes: &extension_classes,
-        };
-        let by_path = super::scenes_by_path(&scenes);
-        let tree = super::compose(&scenes[0], &by_path, &resolver, &mut Vec::new());
-        let running: Vec<String> = tree
-            .nodes
-            .iter()
-            .filter(|node| node.runs && node.script.is_some())
-            .map(|node| node.names.join("/"))
+        let trees = compose_in_order(&files, &[("crowd.tscn", crowd), ("player.tscn", PLAYER)]);
+        let tree = &trees[0];
+        let running: Vec<String> = (0..tree.nodes().len())
+            .filter(|&at| tree.nodes()[at].runs && tree.nodes()[at].script.is_some())
+            .map(|at| tree.path(at))
             .collect();
         assert_eq!(
             running,
