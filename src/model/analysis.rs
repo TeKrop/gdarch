@@ -162,7 +162,7 @@ impl From<&SceneFacts> for Scene {
             nodes: facts.nodes.clone(),
             editable: facts.editable.clone(),
             node_paths: facts.node_paths.clone(),
-            // shortcut: copied like a script's line views.
+            // `graph::build` moves the text out of the facts first, so this copies an empty string.
             text: facts.text.clone(),
             imported: facts
                 .nodes
@@ -217,8 +217,7 @@ impl From<&ScriptFacts> for Script {
             signals_by_name: facts.signals_by_name.clone(),
             signal_uses: facts.signal_uses.clone(),
             depths: Vec::new(),
-            // shortcut: the text is copied, so it sits in memory twice until the facts drop.
-            // Move it out once `graph::build` takes the facts by value.
+            // `graph::build` moves the line views out of the facts first, so this copies empty strings.
             lines: facts.lines.clone(),
         }
     }

@@ -16,17 +16,20 @@ use crate::model::{
 };
 
 /// What the rules read of each scene, by path, with only the `NodePath`
-/// values of properties that the node's script exports.
+/// values of properties that the node's script exports. `texts` holds the
+/// text of each scene, in the order of `scenes`.
 pub(super) fn analyzed_scenes(
     scenes: &[SceneFacts],
+    texts: Vec<String>,
     resolver: &Resolver<'_>,
 ) -> BTreeMap<String, Scene> {
     let by_path = scenes_by_path(scenes);
-    let analyzed = scenes.iter().map(|scene| {
-        (
-            scene.path.clone(),
-            analyzed_scene(scene, &by_path, resolver),
-        )
+    let analyzed = scenes.iter().zip(texts).map(|(scene, text)| {
+        let analyzed = Scene {
+            text,
+            ..analyzed_scene(scene, &by_path, resolver)
+        };
+        (scene.path.clone(), analyzed)
     });
     analyzed.collect()
 }
@@ -287,8 +290,8 @@ script = ExtResource("3")
         let project = super::super::build(
             files.to_vec(),
             &OnDisk::default(),
-            &scripts,
-            &scenes,
+            scripts.into(),
+            scenes.into(),
             &[],
             &ProjectSettings::default(),
             &BTreeSet::new(),
@@ -368,8 +371,8 @@ script = ExtResource("3")
         let project = super::super::build(
             files.to_vec(),
             &OnDisk::default(),
-            &scripts,
-            &scenes,
+            scripts.into(),
+            scenes.into(),
             &[],
             &ProjectSettings::default(),
             &BTreeSet::new(),
@@ -415,8 +418,8 @@ target = NodePath("..")
         let project = super::super::build(
             files.to_vec(),
             &OnDisk::default(),
-            &scripts,
-            &scenes,
+            scripts.into(),
+            scenes.into(),
             &[],
             &ProjectSettings::default(),
             &BTreeSet::new(),
@@ -448,8 +451,8 @@ target = NodePath("..")
         super::super::build(
             paths,
             &OnDisk::default(),
-            &scripts,
-            &scenes,
+            scripts,
+            scenes,
             &[],
             &ProjectSettings::default(),
             &BTreeSet::new(),

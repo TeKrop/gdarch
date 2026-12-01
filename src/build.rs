@@ -41,20 +41,6 @@ pub(crate) fn build_project(
     let (uid_files, files): (Vec<_>, Vec<_>) =
         files.into_iter().partition(|file| file.kind.gives_uid());
     let uid_files: Vec<model::UidFile> = uid_files.iter().filter_map(scene::uid_of).collect();
-    let mut project = graph::build(
-        files.iter().map(|file| file.path.clone()).collect(),
-        on_disk,
-        &scripts,
-        &scenes,
-        &uid_files,
-        settings,
-        extension_classes,
-        wiring_scripts,
-    );
-    // The user can't fix an addon's code, so its unresolved items don't count (§2.3).
-    project
-        .unresolved
-        .retain(|unresolved| !model::is_external(&unresolved.from));
     let script_errors = scripts
         .iter()
         .map(|s| (s.path.as_str(), s.parse_error.as_ref()));
@@ -64,6 +50,20 @@ pub(crate) fn build_project(
     let mut errors: Vec<_> = script_errors.chain(scene_errors).collect();
     errors.sort_by_key(|&(path, _)| path);
     let parse_warnings = errors.into_iter().filter_map(parse_warning).collect();
+    let mut project = graph::build(
+        files.iter().map(|file| file.path.clone()).collect(),
+        on_disk,
+        scripts,
+        scenes,
+        &uid_files,
+        settings,
+        extension_classes,
+        wiring_scripts,
+    );
+    // The user can't fix an addon's code, so its unresolved items don't count (§2.3).
+    project
+        .unresolved
+        .retain(|unresolved| !model::is_external(&unresolved.from));
     Built {
         project,
         files,

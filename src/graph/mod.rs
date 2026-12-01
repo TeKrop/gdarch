@@ -6,8 +6,8 @@ mod tangles;
 
 use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
-use std::iter;
 use std::path::PathBuf;
+use std::{iter, mem};
 
 use resolver::{Resolution, Resolver, declared};
 pub(crate) use tangles::strongly_connected;
@@ -15,8 +15,8 @@ use tangles::tangles;
 
 use crate::model::{
     ClassDepth, Confidence, DeclarationKind, Dependency, ExtResource, FileKind, InheritedScene,
-    Mechanism, OnDisk, Project, ProjectSettings, SceneFacts, SceneNode, Script, ScriptFacts,
-    ScriptValue, SignalFlow, UidFile, Unresolved, Warning, class_path,
+    LineViews, Mechanism, OnDisk, Project, ProjectSettings, SceneFacts, SceneNode, Script,
+    ScriptFacts, ScriptValue, SignalFlow, UidFile, Unresolved, Warning, class_path,
 };
 
 /// Every script's facts, by path.
@@ -30,17 +30,20 @@ fn scripts_by_path(scripts: &[ScriptFacts]) -> BTreeMap<&str, &ScriptFacts> {
 /// The analyzed project from every project file, the facts of its scripts,
 /// scenes and resources, its `.uid` and `.import` files and `project.godot`.
 /// `on_disk` holds every file and folder on disk, project file or not.
+/// The project takes the text of each script and scene from its facts.
 #[expect(clippy::too_many_arguments, reason = "one input per source of facts")]
 pub(crate) fn build(
     files: Vec<String>,
     OnDisk { existing, hidden }: &OnDisk,
-    scripts: &[ScriptFacts],
-    scenes: &[SceneFacts],
+    mut scripts: Vec<ScriptFacts>,
+    mut scenes: Vec<SceneFacts>,
     uid_files: &[UidFile],
     settings: &ProjectSettings,
     extension_classes: &BTreeSet<String>,
     wiring_scripts: BTreeSet<String>,
 ) -> Project {
+    let (lines, texts) = take_texts(&mut scripts, &mut scenes);
+    let (scripts, scenes) = (scripts.as_slice(), scenes.as_slice());
     let project_files: BTreeSet<&str> = files.iter().map(String::as_str).collect();
     let mut warnings = Vec::new();
     let resolver = Resolver {
@@ -61,10 +64,6 @@ pub(crate) fn build(
         signal_flows,
     } = resolve_all(scripts, scenes, &resolver);
     let tangles = tangles(&files, &dependencies);
-    let analyzed = scripts
-        .iter()
-        .map(|script| (script.path.clone(), analyzed_script(script, &resolver)))
-        .collect();
     Project {
         dependencies,
         tangles,
@@ -74,13 +73,26 @@ pub(crate) fn build(
         wiring_scripts,
         missing_paths: missing::missing_paths(scripts, scenes, settings, &resolver),
         autoloads: settings.autoloads.clone(),
-        scripts: analyzed,
-        scenes: node_paths::analyzed_scenes(scenes, &resolver),
+        scripts: analyzed_scripts(scripts, lines, &resolver),
+        scenes: node_paths::analyzed_scenes(scenes, texts, &resolver),
         inherited_scenes: inherited_scenes(scenes, &resolver),
         warnings,
         // Last, since the resolver borrows it.
         files,
     }
+}
+
+/// The line views of each script and the text of each scene, in order, moved
+/// out of the facts so the analyzed project takes them without a copy.
+fn take_texts(
+    scripts: &mut [ScriptFacts],
+    scenes: &mut [SceneFacts],
+) -> (Vec<LineViews>, Vec<String>) {
+    let lines = scripts
+        .iter_mut()
+        .map(|script| mem::take(&mut script.lines));
+    let texts = scenes.iter_mut().map(|scene| mem::take(&mut scene.text));
+    (lines.collect(), texts.collect())
 }
 
 /// What the references and connections of every script and scene resolve to.
@@ -274,8 +286,25 @@ fn autoload_paths(settings: &ProjectSettings) -> BTreeMap<&str, &str> {
         .collect()
 }
 
-/// What the rules read of `script`, with the depth of each of its classes.
-fn analyzed_script(script: &ScriptFacts, resolver: &Resolver<'_>) -> Script {
+/// What the rules read of each script, by path. `lines` holds the line
+/// views of each script, in the order of `scripts`.
+fn analyzed_scripts(
+    scripts: &[ScriptFacts],
+    lines: Vec<LineViews>,
+    resolver: &Resolver<'_>,
+) -> BTreeMap<String, Script> {
+    let analyzed = scripts.iter().zip(lines).map(|(script, lines)| {
+        (
+            script.path.clone(),
+            analyzed_script(script, lines, resolver),
+        )
+    });
+    analyzed.collect()
+}
+
+/// What the rules read of `script`, with its `lines` and the depth of each
+/// of its classes.
+fn analyzed_script(script: &ScriptFacts, lines: LineViews, resolver: &Resolver<'_>) -> Script {
     let inner = script
         .declarations
         .iter()
@@ -287,6 +316,7 @@ fn analyzed_script(script: &ScriptFacts, resolver: &Resolver<'_>) -> Script {
     });
     Script {
         depths: depths.collect(),
+        lines,
         ..Script::from(script)
     }
 }
@@ -510,8 +540,8 @@ mod tests {
         let project = build(
             files.map(str::to_string).to_vec(),
             &OnDisk::default(),
-            &[script],
-            &scenes,
+            vec![script],
+            scenes.into(),
             &uid_files,
             &ProjectSettings::default(),
             &BTreeSet::new(),
@@ -563,8 +593,8 @@ mod tests {
         let project = build(
             files,
             &OnDisk::with_existing(existing),
-            &[],
-            &scenes,
+            Vec::new(),
+            scenes.into(),
             &[],
             &settings,
             &BTreeSet::new(),
@@ -627,8 +657,8 @@ mod tests {
         let project = build(
             files.map(str::to_string).to_vec(),
             &OnDisk::default(),
-            &[script],
-            &[base, boss, cleared, looped],
+            vec![script],
+            vec![base, boss, cleared, looped],
             &[],
             &ProjectSettings::default(),
             &BTreeSet::new(),
@@ -697,8 +727,8 @@ mod tests {
         let project = build(
             files.map(str::to_string).to_vec(),
             &OnDisk::default(),
-            &[script],
-            &[music],
+            vec![script],
+            vec![music],
             &[],
             &settings,
             &BTreeSet::new(),
@@ -763,8 +793,8 @@ mod tests {
         let project = build(
             files.map(str::to_string).to_vec(),
             &OnDisk::with_existing(files.map(str::to_string)),
-            &[by_path, by_uid, game, of_scene],
-            &[scene("game.tscn", "uid://scene", &[])],
+            vec![by_path, by_uid, game, of_scene],
+            vec![scene("game.tscn", "uid://scene", &[])],
             &[uid_file("uid://game", "game.gd")],
             &settings,
             &BTreeSet::new(),
@@ -860,8 +890,8 @@ mod tests {
         let project = build(
             ["a.gd", "b.gd", "c.tscn"].map(str::to_string).to_vec(),
             &OnDisk::with_existing(existing),
-            &[a, b],
-            &[c],
+            vec![a, b],
+            vec![c],
             &[uid_file("uid://imported", "icon.png")],
             &ProjectSettings::default(),
             &BTreeSet::new(),
@@ -981,8 +1011,8 @@ mod tests {
                 .map(str::to_string)
                 .to_vec(),
             &OnDisk::with_existing(existing),
-            &[a, script("b.gd", None, Vec::new())],
-            &[c],
+            vec![a, script("b.gd", None, Vec::new())],
+            vec![c],
             &[
                 uid_file("uid://icon", "icon.png"),
                 uid_file("uid://shader", "fx.gdshader"),
@@ -1054,13 +1084,13 @@ mod tests {
     }
 
     /// The targets `scripts` leave unresolved, in order.
-    fn unresolved(scripts: &[ScriptFacts]) -> Vec<String> {
+    fn unresolved(scripts: Vec<ScriptFacts>) -> Vec<String> {
         unresolved_with(scripts, &BTreeSet::new())
     }
 
     /// The targets `scripts` leave unresolved with `extension-classes` listed.
     fn unresolved_with(
-        scripts: &[ScriptFacts],
+        scripts: Vec<ScriptFacts>,
         extension_classes: &BTreeSet<String>,
     ) -> Vec<String> {
         let files: Vec<String> = scripts.iter().map(|s| s.path.clone()).collect();
@@ -1069,7 +1099,7 @@ mod tests {
             files,
             &existing,
             scripts,
-            &[],
+            Vec::new(),
             &[],
             &ProjectSettings::default(),
             extension_classes,
@@ -1105,7 +1135,7 @@ mod tests {
             .map(|name| reference(ClassRef, class(name)));
         let mut child = script("child.gd", None, vec![reference(Extends, class("Parent"))]);
         child.references.extend(refs);
-        assert_eq!(unresolved(&[child, grand, parent]), ["child.gd Missing"]);
+        assert_eq!(unresolved(vec![child, grand, parent]), ["child.gd Missing"]);
     }
 
     #[test]
@@ -1127,7 +1157,7 @@ mod tests {
                 reference(ClassRef, value("hp")),
             ],
         );
-        assert_eq!(unresolved(&[a, other]), ["a.gd hp"]);
+        assert_eq!(unresolved(vec![a, other]), ["a.gd hp"]);
     }
 
     #[test]
@@ -1154,7 +1184,7 @@ mod tests {
             names.map(|name| reference(ClassRef, value(name))).into(),
         );
         assert_eq!(
-            unresolved(&[bare, node]),
+            unresolved(vec![bare, node]),
             ["bare.gd position", "node.gd ghost"]
         );
     }
@@ -1180,7 +1210,7 @@ mod tests {
             ],
         );
         let listed = BTreeSet::from(["Video".to_string()]);
-        assert_eq!(unresolved_with(&[a, x], &listed), ["a.gd Videos"]);
+        assert_eq!(unresolved_with(vec![a, x], &listed), ["a.gd Videos"]);
     }
 
     #[test]
@@ -1211,7 +1241,7 @@ mod tests {
             ],
         );
         assert_eq!(
-            unresolved(&[child, outside, parent]),
+            unresolved(vec![child, outside, parent]),
             ["outside.gd res://addons/base.gd"]
         );
     }
@@ -1249,7 +1279,7 @@ mod tests {
             ],
         );
         a.declarations.push(declared(DeclarationKind::Class, "Sib"));
-        assert_eq!(unresolved(&[a, lib]), ["a.gd missing", "a.gd top"]);
+        assert_eq!(unresolved(vec![a, lib]), ["a.gd missing", "a.gd top"]);
     }
 
     #[test]
@@ -1275,8 +1305,8 @@ mod tests {
         let project = build(
             files.to_vec(),
             &OnDisk::with_existing(files),
-            &scripts,
-            &scenes,
+            scripts.into(),
+            scenes.into(),
             &[],
             &ProjectSettings::default(),
             &BTreeSet::new(),
