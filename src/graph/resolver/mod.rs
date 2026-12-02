@@ -90,11 +90,10 @@ impl<'f> Resolver<'f> {
         let Some((class, constant)) = name.split_once('.') else {
             return self.declared_string(from, &enclosing_classes(reference), name);
         };
-        let path = match self.classes.get(class) {
-            Some(path) => (*path).to_string(),
-            None => self.autoload(class)?,
-        };
-        self.declared_string(&path, &[None], constant)
+        match self.classes.get(class) {
+            Some(path) => self.declared_string(path, &[None], constant),
+            None => self.declared_string(&self.autoload(class)?, &[None], constant),
+        }
     }
 
     /// The recorded string of `name` in the first class that declares it,

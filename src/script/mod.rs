@@ -336,6 +336,14 @@ fn load_reference(
     Some((Mechanism::Load, target, token))
 }
 
+/// A load argument as a literal path target, else as a constant target,
+/// with the token whose line it reports.
+fn path_or_constant(argument: &ast::Expr, scopes: &[Scope]) -> Option<(Target, SyntaxToken)> {
+    string_literal(argument)
+        .map(|(path, token)| (Target::Path(path), token))
+        .or_else(|| constant(argument, scopes))
+}
+
 /// A `Class.NAME` or a bare `NAME` argument, as a constant target with its
 /// first name token. `None` when a declaration hides the class, or a local
 /// hides the bare name. A class member doesn't hide a bare name: it is the
@@ -346,14 +354,6 @@ fn constant(argument: &ast::Expr, scopes: &[Scope]) -> Option<(Target, SyntaxTok
         ast::Expr::Attribute(attribute) => class_constant(attribute, scopes),
         _ => None,
     }
-}
-
-/// A load argument as a literal path target, else as a constant target,
-/// with the token whose line it reports.
-fn path_or_constant(argument: &ast::Expr, scopes: &[Scope]) -> Option<(Target, SyntaxToken)> {
-    string_literal(argument)
-        .map(|(path, token)| (Target::Path(path), token))
-        .or_else(|| constant(argument, scopes))
 }
 
 /// A bare `NAME` as a constant target. `None` when a parameter or local

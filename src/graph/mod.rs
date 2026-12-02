@@ -1333,7 +1333,6 @@ mod tests {
         lib.declarations.push(declared(DeclarationKind::Var, "top"));
         lib.declarations.push(Declaration {
             class: Some("Inner".to_string()),
-            literal: None,
             ..declared(DeclarationKind::Var, "deep")
         });
         let mut a = script(
