@@ -5,8 +5,8 @@ use std::ops::ControlFlow;
 
 use crate::engine;
 use crate::model::{
-    DeclarationKind, FileKind, Mechanism, Reference, SceneFacts, ScriptFacts, Target, class_path,
-    is_external,
+    Declaration, DeclarationKind, FileKind, Mechanism, Reference, SceneFacts, ScriptFacts, Target,
+    class_path, is_external,
 };
 
 mod disk;
@@ -21,7 +21,7 @@ pub(super) struct Resolver<'f> {
     pub(super) scripts: BTreeMap<&'f str, &'f ScriptFacts>,
     /// The kind of each declaration, by script path, class and name.
     pub(super) declared: HashMap<Declared<'f>, DeclarationKind>,
-    /// The string of each `const` that a single string literal sets, by
+    /// The string of each `const` that one string literal sets, by
     /// script path, class and name.
     pub(super) constants: HashMap<Declared<'f>, &'f str>,
     pub(super) classes: BTreeMap<&'f str, &'f str>,
@@ -506,21 +506,32 @@ fn enclosing_classes(reference: &Reference) -> Vec<Option<&str>> {
     classes
 }
 
-/// The string of every `const` of `scripts` that a single string literal
+/// The string of every `const` of `scripts` that one string literal
 /// sets.
 pub(super) fn constants(scripts: &[ScriptFacts]) -> HashMap<Declared<'_>, &str> {
     let constants = scripts.iter().flat_map(|script| {
         let path = script.path.as_str();
-        script.declarations.iter().filter_map(move |declaration| {
-            let key = (
-                path,
-                declaration.class.as_deref(),
-                declaration.name.as_str(),
-            );
-            Some((key, declaration.value.as_deref()?))
-        })
+        script
+            .declarations
+            .iter()
+            .filter_map(move |declaration| constant_literal(path, declaration))
     });
     constants.collect()
+}
+
+/// The key and string of `declaration` in the script `path` when it is a
+/// `const` that one string literal sets.
+fn constant_literal<'f>(
+    path: &'f str,
+    declaration: &'f Declaration,
+) -> Option<(Declared<'f>, &'f str)> {
+    let literal = declaration.literal.as_deref()?;
+    let key = (
+        path,
+        declaration.class.as_deref(),
+        declaration.name.as_str(),
+    );
+    Some((key, literal))
 }
 
 /// A declaration's script path, enclosing class and name.

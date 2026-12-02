@@ -119,7 +119,7 @@ fn declaration(
         span: token_span(tree, name),
         public: !name.text().starts_with('_'),
         class: class.map(str::to_string),
-        value: None,
+        literal: None,
     }
 }
 
@@ -152,7 +152,7 @@ fn declarations(
             _ => continue,
         };
         out.push(Declaration {
-            value: literal_value(&member),
+            literal: const_literal(&member),
             ..declaration(tree, kind, &name, class)
         });
         let Member::Class(inner) = member else {
@@ -164,9 +164,9 @@ fn declarations(
     }
 }
 
-/// The string of `member` when it is a `const` that a single string literal
+/// The string of `member` when it is a `const` that one string literal
 /// sets.
-fn literal_value(member: &Member) -> Option<String> {
+fn const_literal(member: &Member) -> Option<String> {
     let Member::Const(constant) = member else {
         return None;
     };
@@ -201,7 +201,7 @@ fn is_export(annotation: &ast::Annotation) -> bool {
 }
 
 /// `extends`, class names that no enclosing scope declares, and
-/// `preload`/`load` with a literal path.
+/// `preload`/`load` with a literal path or a constant.
 fn references(tree: &SyntaxTree, out: &mut Vec<Reference>) {
     // The names each enclosing class or function declares.
     let mut scopes: Vec<Scope> = Vec::new();
@@ -266,9 +266,7 @@ fn reference(node: &SyntaxNode, scopes: &[Scope]) -> Option<(Mechanism, Target, 
     }
     if let Some(preload) = ast::PreloadExpr::cast(node.clone()) {
         let argument = preload.path()?;
-        let (target, token) = string_literal(&argument)
-            .map(|(path, token)| (Target::Path(path), token))
-            .or_else(|| constant(&argument, scopes))?;
+        let (target, token) = path_or_constant(&argument, scopes)?;
         return Some((Mechanism::Preload, target, token));
     }
     ast::CallExpr::cast(node.clone()).and_then(|call| load_reference(&call, scopes))
@@ -332,10 +330,8 @@ fn load_reference(
         return None;
     }
     let argument = call.arguments().next();
-    let literal = argument.as_ref().and_then(string_literal);
-    let (target, token) = literal
-        .map(|(path, token)| (Target::Path(path), token))
-        .or_else(|| constant(argument.as_ref()?, scopes))
+    let (target, token) = argument
+        .and_then(|argument| path_or_constant(&argument, scopes))
         .unwrap_or((Target::Expression, callee));
     Some((Mechanism::Load, target, token))
 }
@@ -346,23 +342,41 @@ fn load_reference(
 /// constant the resolver looks for.
 fn constant(argument: &ast::Expr, scopes: &[Scope]) -> Option<(Target, SyntaxToken)> {
     match argument {
-        ast::Expr::Name(name) => {
-            let name = name.name()?;
-            let local = scopes
-                .iter()
-                .any(|scope| scope.local && scope.names.contains(name.text()));
-            (!local).then(|| (Target::Constant(name.text().to_string()), name))
-        }
-        ast::Expr::Attribute(attribute) => {
-            let Some(ast::Expr::Name(base)) = attribute.base() else {
-                return None;
-            };
-            let (class, constant) = (base.name()?, attribute.name()?);
-            let written = format!("{}.{}", class.text(), constant.text());
-            (!shadowed(scopes, class.text())).then_some((Target::Constant(written), class))
-        }
+        ast::Expr::Name(name) => bare_constant(name.name()?, scopes),
+        ast::Expr::Attribute(attribute) => class_constant(attribute, scopes),
         _ => None,
     }
+}
+
+/// A load argument as a literal path target, else as a constant target,
+/// with the token whose line it reports.
+fn path_or_constant(argument: &ast::Expr, scopes: &[Scope]) -> Option<(Target, SyntaxToken)> {
+    string_literal(argument)
+        .map(|(path, token)| (Target::Path(path), token))
+        .or_else(|| constant(argument, scopes))
+}
+
+/// A bare `NAME` as a constant target. `None` when a parameter or local
+/// hides it.
+fn bare_constant(name: SyntaxToken, scopes: &[Scope]) -> Option<(Target, SyntaxToken)> {
+    let local = scopes
+        .iter()
+        .any(|scope| scope.local && scope.names.contains(name.text()));
+    (!local).then(|| (Target::Constant(name.text().to_string()), name))
+}
+
+/// A `Class.NAME` as a constant target with the class's token. `None` when
+/// the base is no plain name, or a declaration hides the class.
+fn class_constant(
+    attribute: &ast::AttributeExpr,
+    scopes: &[Scope],
+) -> Option<(Target, SyntaxToken)> {
+    let Some(ast::Expr::Name(base)) = attribute.base() else {
+        return None;
+    };
+    let (class, constant) = (base.name()?, attribute.name()?);
+    let written = format!("{}.{}", class.text(), constant.text());
+    (!shadowed(scopes, class.text())).then_some((Target::Constant(written), class))
 }
 
 /// The function's name token when `callee` is `load`, `ResourceLoader.load`
@@ -643,13 +657,13 @@ mod tests {
     }
 
     #[test]
-    fn extract_records_the_value_of_a_constant_a_string_literal_sets() {
+    fn extract_records_the_literal_of_a_constant_one_string_literal_sets() {
         let source = b"const A = \"res://a.tres\"\nconst B: String = \"uid://b\"\nconst C = \"res://\" + \"c\"\nvar D = \"res://d\"\nclass In:\n\tconst E = \"e.tres\"\n";
         let facts = extract("a.gd", source);
         let values: Vec<_> = facts
             .declarations
             .iter()
-            .map(|d| format!("{} {:?}", d.name, d.value))
+            .map(|d| format!("{} {:?}", d.name, d.literal))
             .collect();
         assert_eq!(
             values,

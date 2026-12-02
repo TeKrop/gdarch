@@ -157,10 +157,10 @@ pub(crate) struct Declaration {
     pub(crate) public: bool,
     /// The inner class it sits in, as `Outer.Inner`, or `None` at file level.
     pub(crate) class: Option<String>,
-    /// The string of a `const` that a single string literal sets, which a
+    /// The string of a `const` that one string literal sets, which a
     /// `load(Class.NAME)` follows.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) value: Option<String>,
+    pub(crate) literal: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

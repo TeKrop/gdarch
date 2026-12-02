@@ -836,7 +836,7 @@ mod tests {
             span: Span::on_line(1),
             public: true,
             class: None,
-            value: None,
+            literal: None,
         });
         ScriptFacts {
             path: path.to_string(),
@@ -1141,7 +1141,7 @@ mod tests {
             span: Span::on_line(1),
             public: true,
             class: None,
-            value: None,
+            literal: None,
         }
     }
 
@@ -1333,7 +1333,7 @@ mod tests {
         lib.declarations.push(declared(DeclarationKind::Var, "top"));
         lib.declarations.push(Declaration {
             class: Some("Inner".to_string()),
-            value: None,
+            literal: None,
             ..declared(DeclarationKind::Var, "deep")
         });
         let mut a = script(
