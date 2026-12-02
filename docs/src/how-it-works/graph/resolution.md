@@ -19,7 +19,10 @@ flowchart TD
     kind -->|"a name"| names[["Names"]]
     kind -->|"a path"| paths[["Paths"]]
     kind -->|"an ext_resource entry"| entries[["Scene entries"]]
-    kind -->|"a load() argument that isn't a literal,<br>or an ExtResource id with no entry"| unresolved(["Unresolved"])
+    kind -->|"a constant"| constants[["Constants"]]
+    constants -->|"a string"| paths
+    constants -->|"no string"| unresolved
+    kind -->|"any other load() argument,<br>or an ExtResource id with no entry"| unresolved(["Unresolved"])
     names --> results{"Result?"}
     paths --> results
     entries --> results
@@ -29,7 +32,7 @@ flowchart TD
     file --> drops[["Dropped dependencies"]]
     drops --> dep(["Dependency"])
     class ref dFacts
-    class names,paths,entries,results,file,drops,dep dGraph
+    class names,paths,entries,constants,results,file,drops,dep dGraph
     class nothing,unresolved dNeutral
 ```
 
@@ -158,6 +161,32 @@ flowchart TD
 - Godot ignores a `.uid` or `.import` file left behind when its file moves
   outside the editor, and so does gdarch.
 
+## Constants
+
+A `load()` or `preload()` whose argument names a constant follows it to its
+string, then resolves that string as a path:
+
+```gdscript
+# library.gd
+class_name Library
+const ICON_ADD = "uid://ca5yfytbff5wr"
+
+# editor.gd
+add_button.icon = load(Library.ICON_ADD)
+```
+
+- `Library.ICON_ADD` looks in the project class or singleton autoload
+  `Library`. A bare `ICON_ADD` looks in the class the call sits in, then each
+  class around it. A parameter or local of the same name hides it.
+- Each look walks up the `extends` chain and stops at the first class that
+  declares the name.
+- When that declaration is a `const` that one string literal sets, its string
+  resolves like the same literal at the call. A relative `preload()` path
+  starts at the calling script's folder, as Godot's `reduce_preload` does.
+- Anything else stays unresolved: a `var`, a `const` built from an
+  expression, a name no class declares, an engine constant, or another
+  argument such as `Library.A if c else Library.B`.
+
 ## Scene entries
 
 An `attaches`, `instances` or `resource-ref` reference points at one of the
@@ -184,7 +213,8 @@ A `resource-ref` to anything but a `.tscn` or `.tres` makes no dependency.
 A reference is **unresolved** when:
 
 - a name resolves to none of the above,
-- a `load()` argument isn't a literal,
+- a `load()` argument is neither a literal nor a constant that one string
+  literal sets,
 - a path names a file that isn't on disk, or a `uid://` that no file has,
 - a path climbs above the project root,
 - an `ExtResource` id has no entry,

@@ -157,6 +157,10 @@ pub(crate) struct Declaration {
     pub(crate) public: bool,
     /// The inner class it sits in, as `Outer.Inner`, or `None` at file level.
     pub(crate) class: Option<String>,
+    /// The string of a `const` that a single string literal sets, which a
+    /// `load(Class.NAME)` follows.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) value: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -202,7 +206,10 @@ pub(crate) enum Target {
     /// An inner class of the script at a path, as in `extends
     /// "res://x.gd".Inner`. `class` keeps every part after the path.
     PathClass { path: String, class: String },
-    /// The argument of a `load()` that is not a string literal.
+    /// A `load()` or `preload()` argument that names a constant, as
+    /// `Class.NAME` or a bare `NAME` that no local hides.
+    Constant(String),
+    /// Any other argument of a `load()` that is not a string literal.
     Expression,
     /// An `ExtResource("id")` with an id that no `ext_resource` declares.
     Undeclared(String),
@@ -213,13 +220,13 @@ pub(crate) enum Target {
 
 impl Target {
     /// The target as the file writes it. `None` for a `load()` argument that
-    /// is not a string literal.
+    /// is neither a string literal nor a constant.
     pub(crate) fn to_written(&self) -> Option<String> {
         match self {
             Self::Path(path) | Self::PathClass { path, .. } | Self::Resource { path, .. } => {
                 Some(path.clone())
             }
-            Self::Class(name) | Self::Value(name) => Some(name.clone()),
+            Self::Class(name) | Self::Value(name) | Self::Constant(name) => Some(name.clone()),
             Self::Undeclared(id) => Some(format!("ExtResource(\"{id}\")")),
             Self::Expression => None,
         }

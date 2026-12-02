@@ -21,6 +21,9 @@ pub(super) struct Resolver<'f> {
     pub(super) scripts: BTreeMap<&'f str, &'f ScriptFacts>,
     /// The kind of each declaration, by script path, class and name.
     pub(super) declared: HashMap<Declared<'f>, DeclarationKind>,
+    /// The string of each `const` that a single string literal sets, by
+    /// script path, class and name.
+    pub(super) constants: HashMap<Declared<'f>, &'f str>,
     pub(super) classes: BTreeMap<&'f str, &'f str>,
     pub(super) autoloads: BTreeMap<&'f str, &'f str>,
     pub(super) uids: BTreeMap<&'f str, &'f str>,
@@ -70,8 +73,41 @@ impl<'f> Resolver<'f> {
             Target::Resource { uid, path } => {
                 self.resolve_entry(from, uid.as_deref(), path, mechanism)
             }
+            Target::Constant(name) => match self.constant(from, reference, name) {
+                Some(value) => self.resolve_written_path(base, value, mechanism),
+                None => Resolution::Unresolved,
+            },
             Target::Expression | Target::Undeclared(_) => Resolution::Unresolved,
         }
+    }
+
+    /// The string the constant `name` holds. `Class.NAME` looks in a project
+    /// class or a singleton autoload's script, a bare `NAME` in the class
+    /// `reference` sits in, then each class around it. Each look walks up
+    /// the `extends` chain. `None` when no class declares the name, or when
+    /// the first that does gives it no recorded string.
+    fn constant(&self, from: &str, reference: &Reference, name: &str) -> Option<&'f str> {
+        let Some((class, constant)) = name.split_once('.') else {
+            return self.declared_string(from, &enclosing_classes(reference), name);
+        };
+        let path = match self.classes.get(class) {
+            Some(path) => (*path).to_string(),
+            None => self.autoload(class)?,
+        };
+        self.declared_string(&path, &[None], constant)
+    }
+
+    /// The recorded string of `name` in the first class that declares it,
+    /// walking up the `extends` chain from each of `classes` of the script
+    /// `path` in turn.
+    fn declared_string(&self, path: &str, classes: &[Option<&str>], name: &str) -> Option<&'f str> {
+        let chains = classes.iter().filter_map(|&class| self.chain(path, class));
+        let declarer = chains
+            .flatten()
+            .find(|class| self.declared.contains_key(&(class.path, class.class, name)))?;
+        self.constants
+            .get(&(declarer.path, declarer.class, name))
+            .copied()
     }
 
     /// An `ext_resource` by its `uid`, else by its `path`. A known uid of a
@@ -468,6 +504,23 @@ fn enclosing_classes(reference: &Reference) -> Vec<Option<&str>> {
         classes.remove(0);
     }
     classes
+}
+
+/// The string of every `const` of `scripts` that a single string literal
+/// sets.
+pub(super) fn constants(scripts: &[ScriptFacts]) -> HashMap<Declared<'_>, &str> {
+    let constants = scripts.iter().flat_map(|script| {
+        let path = script.path.as_str();
+        script.declarations.iter().filter_map(move |declaration| {
+            let key = (
+                path,
+                declaration.class.as_deref(),
+                declaration.name.as_str(),
+            );
+            Some((key, declaration.value.as_deref()?))
+        })
+    });
+    constants.collect()
 }
 
 /// A declaration's script path, enclosing class and name.

@@ -119,6 +119,7 @@ fn declaration(
         span: token_span(tree, name),
         public: !name.text().starts_with('_'),
         class: class.map(str::to_string),
+        value: None,
     }
 }
 
@@ -150,7 +151,10 @@ fn declarations(
             Member::Class(_) => DeclarationKind::Class,
             _ => continue,
         };
-        out.push(declaration(tree, kind, &name, class));
+        out.push(Declaration {
+            value: literal_value(&member),
+            ..declaration(tree, kind, &name, class)
+        });
         let Member::Class(inner) = member else {
             continue;
         };
@@ -158,6 +162,16 @@ fn declarations(
         let path = class_path(class, name.text());
         declarations(tree, body.members(), Some(&path), out);
     }
+}
+
+/// The string of `member` when it is a `const` that a single string literal
+/// sets.
+fn literal_value(member: &Member) -> Option<String> {
+    let Member::Const(constant) = member else {
+        return None;
+    };
+    let (value, _) = string_literal(&constant.initializer()?)?;
+    Some(value)
 }
 
 /// The values of `member` when it is an unnamed `enum { A, B }`, which
@@ -189,8 +203,8 @@ fn is_export(annotation: &ast::Annotation) -> bool {
 /// `extends`, class names that no enclosing scope declares, and
 /// `preload`/`load` with a literal path.
 fn references(tree: &SyntaxTree, out: &mut Vec<Reference>) {
-    // One set of declared names per enclosing class or function.
-    let mut scopes: Vec<HashSet<String>> = Vec::new();
+    // The names each enclosing class or function declares.
+    let mut scopes: Vec<Scope> = Vec::new();
     // The names of the enclosing inner classes, outermost first.
     let mut classes: Vec<String> = Vec::new();
     for event in tree.root().preorder() {
@@ -202,7 +216,10 @@ fn references(tree: &SyntaxTree, out: &mut Vec<Reference>) {
             }
         };
         if is_scope(&node) {
-            scopes.push(scope_names(&node));
+            scopes.push(Scope {
+                names: scope_names(&node),
+                local: is_local_scope(&node),
+            });
         }
         if let Some(class) = ast::Class::cast(node.clone()) {
             let name = class
@@ -222,7 +239,7 @@ fn references(tree: &SyntaxTree, out: &mut Vec<Reference>) {
 }
 
 /// Pops the scope or the inner class that `node` opened, if any.
-fn leave(node: &SyntaxNode, scopes: &mut Vec<HashSet<String>>, classes: &mut Vec<String>) {
+fn leave(node: &SyntaxNode, scopes: &mut Vec<Scope>, classes: &mut Vec<String>) {
     if is_scope(node) {
         scopes.pop();
     }
@@ -232,10 +249,7 @@ fn leave(node: &SyntaxNode, scopes: &mut Vec<HashSet<String>>, classes: &mut Vec
 }
 
 /// The reference `node` makes, with the token whose line it reports.
-fn reference(
-    node: &SyntaxNode,
-    scopes: &[HashSet<String>],
-) -> Option<(Mechanism, Target, SyntaxToken)> {
+fn reference(node: &SyntaxNode, scopes: &[Scope]) -> Option<(Mechanism, Target, SyntaxToken)> {
     if let Some(extends) = ast::Extends::cast(node.clone()) {
         return extends_reference(&extends);
     }
@@ -251,8 +265,11 @@ fn reference(
         return kept.then(|| value_reference(name));
     }
     if let Some(preload) = ast::PreloadExpr::cast(node.clone()) {
-        let (path, token) = preload.path().as_ref().and_then(string_literal)?;
-        return Some((Mechanism::Preload, Target::Path(path), token));
+        let argument = preload.path()?;
+        let (target, token) = string_literal(&argument)
+            .map(|(path, token)| (Target::Path(path), token))
+            .or_else(|| constant(&argument, scopes))?;
+        return Some((Mechanism::Preload, target, token));
     }
     ast::CallExpr::cast(node.clone()).and_then(|call| load_reference(&call, scopes))
 }
@@ -308,17 +325,44 @@ fn value_reference(name: SyntaxToken) -> (Mechanism, Target, SyntaxToken) {
 
 fn load_reference(
     call: &ast::CallExpr,
-    scopes: &[HashSet<String>],
+    scopes: &[Scope],
 ) -> Option<(Mechanism, Target, SyntaxToken)> {
     let (callee, engine_name) = call.callee().and_then(load_callee)?;
     if shadowed(scopes, engine_name) {
         return None;
     }
-    let literal = call.arguments().next().as_ref().and_then(string_literal);
-    Some(match literal {
-        Some((path, token)) => (Mechanism::Load, Target::Path(path), token),
-        None => (Mechanism::Load, Target::Expression, callee),
-    })
+    let argument = call.arguments().next();
+    let literal = argument.as_ref().and_then(string_literal);
+    let (target, token) = literal
+        .map(|(path, token)| (Target::Path(path), token))
+        .or_else(|| constant(argument.as_ref()?, scopes))
+        .unwrap_or((Target::Expression, callee));
+    Some((Mechanism::Load, target, token))
+}
+
+/// A `Class.NAME` or a bare `NAME` argument, as a constant target with its
+/// first name token. `None` when a declaration hides the class, or a local
+/// hides the bare name. A class member doesn't hide a bare name: it is the
+/// constant the resolver looks for.
+fn constant(argument: &ast::Expr, scopes: &[Scope]) -> Option<(Target, SyntaxToken)> {
+    match argument {
+        ast::Expr::Name(name) => {
+            let name = name.name()?;
+            let local = scopes
+                .iter()
+                .any(|scope| scope.local && scope.names.contains(name.text()));
+            (!local).then(|| (Target::Constant(name.text().to_string()), name))
+        }
+        ast::Expr::Attribute(attribute) => {
+            let Some(ast::Expr::Name(base)) = attribute.base() else {
+                return None;
+            };
+            let (class, constant) = (base.name()?, attribute.name()?);
+            let written = format!("{}.{}", class.text(), constant.text());
+            (!shadowed(scopes, class.text())).then_some((Target::Constant(written), class))
+        }
+        _ => None,
+    }
 }
 
 /// The function's name token when `callee` is `load`, `ResourceLoader.load`
@@ -346,8 +390,21 @@ fn load_callee(callee: ast::Expr) -> Option<(SyntaxToken, &'static str)> {
     }
 }
 
-fn shadowed(scopes: &[HashSet<String>], name: &str) -> bool {
-    scopes.iter().any(|s| s.contains(name))
+fn shadowed(scopes: &[Scope], name: &str) -> bool {
+    scopes.iter().any(|scope| scope.names.contains(name))
+}
+
+/// The names a file, class body, enum or function declares.
+struct Scope {
+    names: HashSet<String>,
+    /// A function's scope, whose names are its parameters and locals.
+    local: bool,
+}
+
+/// Whether `node` opens a function's scope.
+fn is_local_scope(node: &SyntaxNode) -> bool {
+    use SyntaxKind::{FUNC, GETTER, LAMBDA, SETTER};
+    matches!(node.kind(), FUNC | LAMBDA | SETTER | GETTER)
 }
 
 fn string_literal(expr: &ast::Expr) -> Option<(String, SyntaxToken)> {
@@ -560,6 +617,51 @@ mod tests {
         let source =
             b"func f(p):\n\tResourceLoader.load(p)\n\tResourceLoader.load_threaded_request(p)\n";
         assert_eq!(loads(source), ["Expression 2", "Expression 3"]);
+    }
+
+    #[test]
+    fn extract_keeps_a_constant_load_argument_unless_a_local_hides_it() {
+        let source = b"const ICON = \"res://i.tres\"\nfunc f(Lib):\n\tload(Library.ADD)\n\tload(ICON)\n\tpreload(Library.ADD)\n\tload(Lib.ADD)\n\tvar ICON2 = 1\n\tload(ICON2)\n\tload(Library.A.B)\n";
+        let facts = extract("a.gd", source);
+        let found: Vec<_> = facts
+            .references
+            .iter()
+            .filter(|r| matches!(r.mechanism, Mechanism::Load | Mechanism::Preload))
+            .map(|r| format!("{:?} {:?} {}", r.mechanism, r.target, r.span.line))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                r#"Load Constant("Library.ADD") 3"#,
+                r#"Load Constant("ICON") 4"#,
+                r#"Preload Constant("Library.ADD") 5"#,
+                "Load Expression 6",
+                "Load Expression 8",
+                "Load Expression 9",
+            ]
+        );
+    }
+
+    #[test]
+    fn extract_records_the_value_of_a_constant_a_string_literal_sets() {
+        let source = b"const A = \"res://a.tres\"\nconst B: String = \"uid://b\"\nconst C = \"res://\" + \"c\"\nvar D = \"res://d\"\nclass In:\n\tconst E = \"e.tres\"\n";
+        let facts = extract("a.gd", source);
+        let values: Vec<_> = facts
+            .declarations
+            .iter()
+            .map(|d| format!("{} {:?}", d.name, d.value))
+            .collect();
+        assert_eq!(
+            values,
+            [
+                r#"A Some("res://a.tres")"#,
+                r#"B Some("uid://b")"#,
+                "C None",
+                "D None",
+                "In None",
+                r#"E Some("e.tres")"#,
+            ]
+        );
     }
 
     #[test]

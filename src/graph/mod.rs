@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::{iter, mem};
 
-use resolver::{Resolution, Resolver, declared};
+use resolver::{Resolution, Resolver, constants, declared};
 pub(crate) use tangles::strongly_connected;
 use tangles::tangles;
 
@@ -51,6 +51,7 @@ pub(crate) fn build(
     let resolver = Resolver {
         scripts: scripts_by_path(scripts),
         declared: declared(scripts),
+        constants: constants(scripts),
         classes: class_paths(scripts, &mut warnings),
         autoloads: autoload_paths(settings),
         uids: uid_paths(scenes, uid_files, &project_files, &mut warnings),
@@ -835,6 +836,7 @@ mod tests {
             span: Span::on_line(1),
             public: true,
             class: None,
+            value: None,
         });
         ScriptFacts {
             path: path.to_string(),
@@ -923,6 +925,78 @@ mod tests {
                 // The helper puts its entries from line 0.
                 ("c.tscn", Mechanism::ResourceRef, Some("gone.tres")),
                 ("c.tscn", Mechanism::Attaches, Some(r#"ExtResource("9")"#)),
+            ]
+        );
+    }
+
+    #[expect(clippy::too_many_lines, reason = "fixture data")]
+    #[test]
+    fn build_follows_a_load_or_preload_of_a_constant_to_its_string() {
+        use Mechanism::{Load, Preload};
+        let library = "class_name Library\nconst ADD = \"uid://add\"\nconst REL = \"icons/rel.tres\"\nconst SAVE = \"user://save.tres\"\nconst PNG = \"res://icon.png\"\nconst BUILT = \"res://\" + \"x\"\nvar FIELD = \"res://own.tres\"\n";
+        let base = "class_name Base\nconst INHERITED = \"res://inherited.tres\"\n";
+        let editor = "extends Base\nconst OWN = \"res://own.tres\"\nclass In:\n\tfunc g():\n\t\tload(OWN)\nfunc f():\n\tload(Library.ADD)\n\tload(OWN)\n\tload(INHERITED)\n\tload(Library.REL)\n\tpreload(Library.REL)\n\tload(Library.PNG)\n\tload(Library.SAVE)\n\tload(\"user://save.tres\")\n\tload(Library.BUILT)\n\tload(Library.FIELD)\n\tload(Library.GONE)\n\tload(Node.NOTIFICATION_READY)\n";
+        let scripts = vec![
+            crate::script::extract("library.gd", library.as_bytes()),
+            crate::script::extract("base.gd", base.as_bytes()),
+            crate::script::extract("ui/editor.gd", editor.as_bytes()),
+        ];
+        let files = [
+            "library.gd",
+            "base.gd",
+            "ui/editor.gd",
+            "add.tres",
+            "own.tres",
+            "inherited.tres",
+            "icons/rel.tres",
+            "ui/icons/rel.tres",
+        ]
+        .map(str::to_string);
+        let existing = files.iter().cloned().chain(["icon.png".to_string()]);
+        let project = build(
+            files.to_vec(),
+            &OnDisk::with_existing(existing),
+            scripts,
+            Vec::new(),
+            &[uid_file("uid://add", "add.tres")],
+            &ProjectSettings::default(),
+            &BTreeSet::new(),
+            BTreeSet::new(),
+        );
+        let found: Vec<_> = project
+            .dependencies
+            .iter()
+            .filter(|d| matches!(d.mechanism, Load | Preload))
+            .map(|d| (d.span.line, d.to.as_str(), d.mechanism))
+            .collect();
+        // A relative preload() resolves against the preloading script's folder.
+        assert_eq!(
+            found,
+            [
+                (5, "own.tres", Load),
+                (7, "add.tres", Load),
+                (8, "own.tres", Load),
+                (9, "inherited.tres", Load),
+                (10, "icons/rel.tres", Load),
+                (11, "ui/icons/rel.tres", Preload),
+            ]
+        );
+        let unresolved: Vec<_> = project
+            .unresolved
+            .iter()
+            .map(|u| (u.line, u.target.as_deref()))
+            .collect();
+        // `Library.PNG` names a file that is no project file, and a constant
+        // to `user://` reads like the same literal.
+        assert_eq!(
+            unresolved,
+            [
+                (13, Some("Library.SAVE")),
+                (14, Some("user://save.tres")),
+                (15, Some("Library.BUILT")),
+                (16, Some("Library.FIELD")),
+                (17, Some("Library.GONE")),
+                (18, Some("Node.NOTIFICATION_READY")),
             ]
         );
     }
@@ -1067,6 +1141,7 @@ mod tests {
             span: Span::on_line(1),
             public: true,
             class: None,
+            value: None,
         }
     }
 
@@ -1258,6 +1333,7 @@ mod tests {
         lib.declarations.push(declared(DeclarationKind::Var, "top"));
         lib.declarations.push(Declaration {
             class: Some("Inner".to_string()),
+            value: None,
             ..declared(DeclarationKind::Var, "deep")
         });
         let mut a = script(

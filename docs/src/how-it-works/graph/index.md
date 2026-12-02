@@ -25,7 +25,7 @@ lines has three dependencies on `pile.gd`. Two uses on one line, as in
 |---|---|---|
 | `extends` | A script to its parent script, by path or `class_name` | [Resolution](resolution.md) |
 | `class-ref` | A script to the script whose `class_name` it names | Resolution |
-| `preload`, `load` | A script to the file at a literal path | Resolution |
+| `preload`, `load` | A script to the file at a literal path, or at a constant's string | Resolution |
 | `autoload` | A script to the file of an autoload it names | Resolution |
 | `attaches` | A scene or resource to the script in `script = ExtResource(...)` | Resolution |
 | `instances` | A scene to the subscene it instances | Resolution |

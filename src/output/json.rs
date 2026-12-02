@@ -31,15 +31,15 @@ struct Document<'a> {
 }
 
 /// A reference whose target gdarch couldn't find, or a `load()` whose
-/// argument is not a string literal.
+/// argument is neither a string literal nor a constant it can follow.
 #[derive(Serialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 struct JsonUnresolved<'a> {
     path: &'a str,
     line: usize,
     mechanism: &'static str,
-    /// As the file writes it. Left out for a `load()` argument that is not
-    /// a string literal.
+    /// As the file writes it. Left out for a `load()` argument that is
+    /// neither a string literal nor a constant.
     #[serde(skip_serializing_if = "Option::is_none")]
     target: Option<&'a str>,
 }

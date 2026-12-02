@@ -159,7 +159,7 @@
       ]
     },
     "JsonUnresolved": {
-      "description": "A reference whose target gdarch couldn't find, or a `load()` whose\nargument is not a string literal.",
+      "description": "A reference whose target gdarch couldn't find, or a `load()` whose\nargument is neither a string literal nor a constant it can follow.",
       "type": "object",
       "properties": {
         "line": {
@@ -174,7 +174,7 @@
           "type": "string"
         },
         "target": {
-          "description": "As the file writes it. Left out for a `load()` argument that is not\na string literal.",
+          "description": "As the file writes it. Left out for a `load()` argument that is\nneither a string literal nor a constant.",
           "type": [
             "string",
             "null"
