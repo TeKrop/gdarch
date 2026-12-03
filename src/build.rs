@@ -27,7 +27,7 @@ pub(crate) fn build_project(
     extension_classes: &BTreeSet<String>,
     wiring_scripts: BTreeSet<String>,
 ) -> Built {
-    let (facts, files) = extract(files);
+    let (facts, files) = extract_facts(files);
     let script_errors = facts
         .scripts
         .iter()
@@ -58,9 +58,9 @@ pub(crate) fn build_project(
     }
 }
 
-/// The facts extracted from `files`, and the files that are vertices: all
-/// but the `.uid` and `.import` files.
-fn extract(files: Vec<model::SourceFile>) -> (model::Facts, Vec<model::SourceFile>) {
+/// The facts extracted from `files`, and the files that are vertices, the
+/// same ones [`project_paths`] picks.
+fn extract_facts(files: Vec<model::SourceFile>) -> (model::Facts, Vec<model::SourceFile>) {
     let scripts: Vec<model::ScriptFacts> = files
         .par_iter()
         .filter(|file| file.kind == model::FileKind::Script)
