@@ -1,11 +1,13 @@
 # Releasing
 
-A release is two merges and one manual run. Nothing releases on its own.
+Merging the release PR releases. No other merge does.
 
 1. Merge PRs into `main` with Conventional Commit titles. In 0.x, `feat` and `fix` bump the patch version and a breaking change (`!`) bumps the minor.
 2. `release-plz` keeps one release PR open. It bumps `Cargo.toml` and writes `CHANGELOG.md` from the PR titles. Read it, fix the version or the changelog if needed, then merge it.
-3. In the Actions tab, run `Release` with `tag = vX.Y.Z`, the version in `Cargo.toml`. Use `tag = dry-run` first to build without releasing.
+3. The merge changes the package version, so the `Release PR` workflow runs `Release` with `tag = vX.Y.Z`. No other merge changes that version, so none releases anything.
 4. dist builds the six targets, publishes to crates.io, creates the GitHub Release from that version's `CHANGELOG.md` section, then deploys the docs.
+
+To build without releasing, run `Release` from the Actions tab with `tag = dry-run`. If the run after a merge fails, fix the cause and run `Release` by hand with `tag = vX.Y.Z`, since the version is already bumped.
 
 Edit `ROADMAP.md` when a post-0.1 issue opens or closes. The docs render it as the roadmap page. They render `CHANGELOG.md` as the release notes page.
 

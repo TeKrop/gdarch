@@ -1,7 +1,7 @@
 name: Release PR
 
-# Keeps one release PR open with the version and changelog. It never runs `release-plz release`,
-# so no merge releases anything. RELEASING.md describes the manual release.
+# Keeps one release PR open with the version and changelog. Merging that PR bumps the package
+# version, and the `release` job then starts `Release`. See SPEC.md section 16.3.
 on:
   push:
     branches: [main]
@@ -9,13 +9,13 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: release-plz
-  cancel-in-progress: false
-
 jobs:
   release-pr:
     runs-on: ubuntu-24.04
+    # Job-level, so a queued release-pr run that a newer push cancels never takes `release` with it.
+    concurrency:
+      group: release-plz
+      cancel-in-progress: false
     steps:
       # A GitHub App token, so CI runs on the release PR. GITHUB_TOKEN would not start it.
       - id: app
@@ -32,3 +32,42 @@ jobs:
           command: release-pr
         env:
           GITHUB_TOKEN: ${{ steps.app.outputs.token }}
+
+  # Starts `Release` when this push changed the package version, which only the release PR does.
+  # GitHub starts no run from GITHUB_TOKEN's events except `workflow_dispatch`, so it can dispatch.
+  release:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - name: Dispatch Release on a version bump
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The first `version =` line in Cargo.toml is the package version.
+          version_at() { git show "$1:Cargo.toml" | sed -n 's/^version = "\(.*\)"$/\1/p' | head -n1; }
+          version=$(version_at HEAD)
+          previous=$(version_at HEAD^)
+          if [ "$version" = "$previous" ]; then
+            echo "Version $version unchanged, nothing to release."
+            exit 0
+          fi
+          # Release interpolates the tag into a shell command, so only a plain SemVer goes through.
+          if ! printf '%s' "$version" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?'; then
+            echo "::error::Version '$version' is not SemVer."
+            exit 1
+          fi
+          # Exit code 2 means no such tag. Anything else is a failed lookup, which must not dispatch.
+          found=0
+          git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null || found=$?
+          case "$found" in
+            0) echo "Tag v$version already exists, nothing to release." ;;
+            2) gh workflow run release.yml --ref main -f tag="v$version"
+               echo "Dispatched Release with tag v$version." ;;
+            *) echo "::error::Tag lookup failed with exit code $found."
+               exit 1 ;;
+          esac
