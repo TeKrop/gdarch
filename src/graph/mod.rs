@@ -15,9 +15,9 @@ pub(crate) use tangles::strongly_connected;
 use tangles::tangles;
 
 use crate::model::{
-    ClassDepth, Confidence, DeclarationKind, Dependency, ExtResource, FileKind, InheritedScene,
-    LineViews, Mechanism, OnDisk, Project, ProjectSettings, SceneFacts, SceneNode, Script,
-    ScriptFacts, ScriptValue, SignalFlow, UidFile, Unresolved, Warning, class_path,
+    ClassDepth, Confidence, DeclarationKind, Dependency, ExtResource, Facts, FileKind,
+    InheritedScene, LineViews, Mechanism, OnDisk, Project, ProjectSettings, SceneFacts, SceneNode,
+    Script, ScriptFacts, ScriptValue, SignalFlow, UidFile, Unresolved, Warning, class_path,
 };
 
 /// Every script's facts, by path.
@@ -28,19 +28,20 @@ fn scripts_by_path(scripts: &[ScriptFacts]) -> BTreeMap<&str, &ScriptFacts> {
         .collect()
 }
 
-/// The analyzed project from every project file, the facts of its scripts,
-/// scenes and resources, its `.uid` and `.import` files and `project.godot`.
+/// The analyzed project from every project file, the `facts` extracted from
+/// them and `project.godot`.
 /// `on_disk` holds every file and folder on disk, project file or not.
-/// The project takes the text of each script and scene from its facts: after
-/// the move, the facts' `lines` and `text` are empty, so nothing in `build`
-/// may read them.
-#[expect(clippy::too_many_arguments, reason = "one input per source of facts")]
+/// The project takes the text of each script and scene from `facts`: after
+/// the move, the script facts' `lines` and the scene facts' `text` are empty,
+/// so nothing in `build` may read them.
 pub(crate) fn build(
     files: Vec<String>,
     OnDisk { existing, hidden }: &OnDisk,
-    mut scripts: Vec<ScriptFacts>,
-    mut scenes: Vec<SceneFacts>,
-    uid_files: &[UidFile],
+    Facts {
+        mut scripts,
+        mut scenes,
+        uid_files,
+    }: Facts,
     settings: &ProjectSettings,
     extension_classes: &BTreeSet<String>,
     wiring_scripts: BTreeSet<String>,
@@ -55,8 +56,8 @@ pub(crate) fn build(
         constants: constants(scripts),
         classes: class_paths(scripts, &mut warnings),
         autoloads: autoload_paths(settings),
-        uids: uid_paths(scenes, uid_files, &project_files, &mut warnings),
-        asset_uids: asset_uids(uid_files, &project_files, existing),
+        uids: uid_paths(scenes, &uid_files, &project_files, &mut warnings),
+        asset_uids: asset_uids(&uid_files, &project_files, existing),
         files: project_files,
         existing,
         hidden,
@@ -531,7 +532,7 @@ mod tests {
             .collect(),
             ..ScriptFacts::default()
         };
-        let uid_files = [
+        let uid_files = vec![
             UidFile {
                 uid: "uid://enemy_gd".to_string(),
                 path: "enemy.gd".to_string(),
@@ -545,9 +546,11 @@ mod tests {
         let project = build(
             files.map(str::to_string).to_vec(),
             &OnDisk::default(),
-            vec![script],
-            scenes.into(),
-            &uid_files,
+            Facts {
+                scripts: vec![script],
+                scenes: scenes.into(),
+                uid_files,
+            },
             &ProjectSettings::default(),
             &BTreeSet::new(),
             BTreeSet::new(),
@@ -598,9 +601,10 @@ mod tests {
         let project = build(
             files,
             &OnDisk::with_existing(existing),
-            Vec::new(),
-            scenes.into(),
-            &[],
+            Facts {
+                scenes: scenes.into(),
+                ..Facts::default()
+            },
             &settings,
             &BTreeSet::new(),
             BTreeSet::new(),
@@ -662,9 +666,11 @@ mod tests {
         let project = build(
             files.map(str::to_string).to_vec(),
             &OnDisk::default(),
-            vec![script],
-            vec![base, boss, cleared, looped],
-            &[],
+            Facts {
+                scripts: vec![script],
+                scenes: vec![base, boss, cleared, looped],
+                ..Facts::default()
+            },
             &ProjectSettings::default(),
             &BTreeSet::new(),
             BTreeSet::new(),
@@ -732,9 +738,11 @@ mod tests {
         let project = build(
             files.map(str::to_string).to_vec(),
             &OnDisk::default(),
-            vec![script],
-            vec![music],
-            &[],
+            Facts {
+                scripts: vec![script],
+                scenes: vec![music],
+                ..Facts::default()
+            },
             &settings,
             &BTreeSet::new(),
             BTreeSet::new(),
@@ -798,9 +806,11 @@ mod tests {
         let project = build(
             files.map(str::to_string).to_vec(),
             &OnDisk::with_existing(files.map(str::to_string)),
-            vec![by_path, by_uid, game, of_scene],
-            vec![scene("game.tscn", "uid://scene", &[])],
-            &[uid_file("uid://game", "game.gd")],
+            Facts {
+                scripts: vec![by_path, by_uid, game, of_scene],
+                scenes: vec![scene("game.tscn", "uid://scene", &[])],
+                uid_files: vec![uid_file("uid://game", "game.gd")],
+            },
             &settings,
             &BTreeSet::new(),
             BTreeSet::new(),
@@ -896,9 +906,11 @@ mod tests {
         let project = build(
             ["a.gd", "b.gd", "c.tscn"].map(str::to_string).to_vec(),
             &OnDisk::with_existing(existing),
-            vec![a, b],
-            vec![c],
-            &[uid_file("uid://imported", "icon.png")],
+            Facts {
+                scripts: vec![a, b],
+                scenes: vec![c],
+                uid_files: vec![uid_file("uid://imported", "icon.png")],
+            },
             &ProjectSettings::default(),
             &BTreeSet::new(),
             BTreeSet::new(),
@@ -957,9 +969,11 @@ mod tests {
         let project = build(
             files.to_vec(),
             &OnDisk::with_existing(existing),
-            scripts,
-            Vec::new(),
-            &[uid_file("uid://add", "add.tres")],
+            Facts {
+                scripts,
+                uid_files: vec![uid_file("uid://add", "add.tres")],
+                ..Facts::default()
+            },
             &ProjectSettings::default(),
             &BTreeSet::new(),
             BTreeSet::new(),
@@ -1028,9 +1042,10 @@ mod tests {
         let project = build(
             files.to_vec(),
             &OnDisk::with_existing(files.iter().cloned()),
-            scripts,
-            Vec::new(),
-            &[],
+            Facts {
+                scripts,
+                ..Facts::default()
+            },
             &ProjectSettings::default(),
             &BTreeSet::new(),
             BTreeSet::new(),
@@ -1132,15 +1147,17 @@ mod tests {
                 .map(str::to_string)
                 .to_vec(),
             &OnDisk::with_existing(existing),
-            vec![a, script("b.gd", None, Vec::new())],
-            vec![c],
-            &[
-                uid_file("uid://icon", "icon.png"),
-                uid_file("uid://shader", "fx.gdshader"),
-                uid_file("uid://b", "b.gd"),
-                // A `.import` or `.uid` file left behind by a deleted file names nothing.
-                uid_file("uid://deleted", "deleted.png"),
-            ],
+            Facts {
+                scripts: vec![a, script("b.gd", None, Vec::new())],
+                scenes: vec![c],
+                uid_files: vec![
+                    uid_file("uid://icon", "icon.png"),
+                    uid_file("uid://shader", "fx.gdshader"),
+                    uid_file("uid://b", "b.gd"),
+                    // A `.import` or `.uid` file left behind by a deleted file names nothing.
+                    uid_file("uid://deleted", "deleted.png"),
+                ],
+            },
             &settings,
             &BTreeSet::new(),
             BTreeSet::new(),
@@ -1220,9 +1237,10 @@ mod tests {
         let project = build(
             files,
             &existing,
-            scripts,
-            Vec::new(),
-            &[],
+            Facts {
+                scripts,
+                ..Facts::default()
+            },
             &ProjectSettings::default(),
             extension_classes,
             BTreeSet::new(),
@@ -1427,9 +1445,11 @@ mod tests {
         let project = build(
             files.to_vec(),
             &OnDisk::with_existing(files),
-            scripts.into(),
-            scenes.into(),
-            &[],
+            Facts {
+                scripts: scripts.into(),
+                scenes: scenes.into(),
+                ..Facts::default()
+            },
             &ProjectSettings::default(),
             &BTreeSet::new(),
             BTreeSet::new(),

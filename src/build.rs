@@ -27,24 +27,13 @@ pub(crate) fn build_project(
     extension_classes: &BTreeSet<String>,
     wiring_scripts: BTreeSet<String>,
 ) -> Built {
-    let scripts: Vec<model::ScriptFacts> = files
-        .par_iter()
-        .filter(|file| file.kind == model::FileKind::Script)
-        .map(|file| script::extract(&file.path, &file.bytes))
-        .collect();
-    let scenes: Vec<model::SceneFacts> = files
-        .par_iter()
-        .filter(|file| file.kind == model::FileKind::Scene)
-        .map(|file| scene::extract(&file.path, &file.bytes))
-        .collect();
-    // A `.uid` or `.import` file is no vertex: it only feeds the uid tables.
-    let (uid_files, files): (Vec<_>, Vec<_>) =
-        files.into_iter().partition(|file| file.kind.gives_uid());
-    let uid_files: Vec<model::UidFile> = uid_files.iter().filter_map(scene::uid_of).collect();
-    let script_errors = scripts
+    let (facts, files) = extract(files);
+    let script_errors = facts
+        .scripts
         .iter()
         .map(|s| (s.path.as_str(), s.parse_error.as_ref()));
-    let scene_errors = scenes
+    let scene_errors = facts
+        .scenes
         .iter()
         .map(|s| (s.path.as_str(), s.parse_error.as_ref()));
     let mut errors: Vec<_> = script_errors.chain(scene_errors).collect();
@@ -53,9 +42,7 @@ pub(crate) fn build_project(
     let mut project = graph::build(
         files.iter().map(|file| file.path.clone()).collect(),
         on_disk,
-        scripts,
-        scenes,
-        &uid_files,
+        facts,
         settings,
         extension_classes,
         wiring_scripts,
@@ -69,6 +56,31 @@ pub(crate) fn build_project(
         files,
         parse_warnings,
     }
+}
+
+/// The facts extracted from `files`, and the files that are vertices: all
+/// but the `.uid` and `.import` files.
+fn extract(files: Vec<model::SourceFile>) -> (model::Facts, Vec<model::SourceFile>) {
+    let scripts: Vec<model::ScriptFacts> = files
+        .par_iter()
+        .filter(|file| file.kind == model::FileKind::Script)
+        .map(|file| script::extract(&file.path, &file.bytes))
+        .collect();
+    let scenes: Vec<model::SceneFacts> = files
+        .par_iter()
+        .filter(|file| file.kind == model::FileKind::Scene)
+        .map(|file| scene::extract(&file.path, &file.bytes))
+        .collect();
+    // A `.uid` or `.import` file is no vertex: it only feeds the uid tables.
+    let (uid_files, files): (Vec<_>, Vec<_>) =
+        files.into_iter().partition(|file| file.kind.gives_uid());
+    let uid_files = uid_files.iter().filter_map(scene::uid_of).collect();
+    let facts = model::Facts {
+        scripts,
+        scenes,
+        uid_files,
+    };
+    (facts, files)
 }
 
 /// The paths of the files that are vertices: all but the `.uid` and `.import` files.

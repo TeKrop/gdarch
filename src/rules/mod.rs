@@ -1284,9 +1284,10 @@ mod tests {
         let project = crate::graph::build(
             vec![path],
             &existing,
-            vec![facts],
-            Vec::new(),
-            &[],
+            crate::model::Facts {
+                scripts: vec![facts],
+                ..crate::model::Facts::default()
+            },
             &example_settings(),
             &std::collections::BTreeSet::new(),
             BTreeSet::new(),

@@ -300,9 +300,11 @@ script = ExtResource("3")
         let project = super::super::build(
             files.to_vec(),
             &OnDisk::default(),
-            scripts.into(),
-            scenes.into(),
-            &[],
+            crate::model::Facts {
+                scripts: scripts.into(),
+                scenes: scenes.into(),
+                ..crate::model::Facts::default()
+            },
             &ProjectSettings::default(),
             &BTreeSet::new(),
             BTreeSet::new(),
@@ -381,9 +383,11 @@ script = ExtResource("3")
         let project = super::super::build(
             files.to_vec(),
             &OnDisk::default(),
-            scripts.into(),
-            scenes.into(),
-            &[],
+            crate::model::Facts {
+                scripts: scripts.into(),
+                scenes: scenes.into(),
+                ..crate::model::Facts::default()
+            },
             &ProjectSettings::default(),
             &BTreeSet::new(),
             BTreeSet::new(),
@@ -428,9 +432,11 @@ target = NodePath("..")
         let project = super::super::build(
             files.to_vec(),
             &OnDisk::default(),
-            scripts.into(),
-            scenes.into(),
-            &[],
+            crate::model::Facts {
+                scripts: scripts.into(),
+                scenes: scenes.into(),
+                ..crate::model::Facts::default()
+            },
             &ProjectSettings::default(),
             &BTreeSet::new(),
             BTreeSet::new(),
@@ -461,9 +467,11 @@ target = NodePath("..")
         super::super::build(
             paths,
             &OnDisk::default(),
-            scripts,
-            scenes,
-            &[],
+            crate::model::Facts {
+                scripts,
+                scenes,
+                ..crate::model::Facts::default()
+            },
             &ProjectSettings::default(),
             &BTreeSet::new(),
             BTreeSet::new(),

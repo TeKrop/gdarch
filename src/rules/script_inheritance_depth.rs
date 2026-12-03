@@ -197,9 +197,10 @@ mod tests {
         let project = crate::graph::build(
             files,
             &existing,
-            facts.into(),
-            Vec::new(),
-            &[],
+            crate::model::Facts {
+                scripts: facts.into(),
+                ..crate::model::Facts::default()
+            },
             &settings,
             &none,
             std::collections::BTreeSet::default(),
@@ -233,9 +234,10 @@ mod tests {
         let project = crate::graph::build(
             files,
             &existing,
-            facts.into(),
-            Vec::new(),
-            &[],
+            crate::model::Facts {
+                scripts: facts.into(),
+                ..crate::model::Facts::default()
+            },
             &settings,
             &none,
             std::collections::BTreeSet::default(),
