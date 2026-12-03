@@ -9,7 +9,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::{iter, mem};
 
-use resolver::{Resolution, Resolver, constants, declared};
+use resolver::constants::constants;
+use resolver::{Resolution, Resolver, declared};
 pub(crate) use tangles::strongly_connected;
 use tangles::tangles;
 

@@ -5,10 +5,11 @@ use std::ops::ControlFlow;
 
 use crate::engine;
 use crate::model::{
-    Declaration, DeclarationKind, FileKind, Mechanism, Reference, SceneFacts, ScriptFacts, Target,
-    class_path, is_external,
+    DeclarationKind, FileKind, Mechanism, Reference, SceneFacts, ScriptFacts, Target, class_path,
+    is_external,
 };
 
+pub(super) mod constants;
 mod disk;
 mod members;
 mod path;
@@ -73,64 +74,9 @@ impl<'f> Resolver<'f> {
             Target::Resource { uid, path } => {
                 self.resolve_entry(from, uid.as_deref(), path, mechanism)
             }
-            Target::Constant(name) => match self.constant(from, reference, name) {
-                Constant::Found(value) => self.resolve_written_path(base, value, mechanism),
-                Constant::Missing => Resolution::Unresolved,
-                Constant::Unknown => Resolution::Ignored,
-            },
+            Target::Constant(name) => self.resolve_constant(from, base, reference, name),
             Target::Expression | Target::Undeclared(_) => Resolution::Unresolved,
         }
-    }
-
-    /// The string the constant `name` holds. `Class.NAME` looks in a project
-    /// class or a singleton autoload's script, a bare `NAME` in the class
-    /// `reference` sits in, then each class around it. Each look walks up
-    /// the `extends` chain. `Missing` when no class declares the name, or
-    /// when the first that does gives it no recorded string.
-    fn constant(&self, from: &str, reference: &Reference, name: &str) -> Constant<'f> {
-        let Some((class, constant)) = name.split_once('.') else {
-            return self.declared_string(from, &enclosing_classes(reference), name);
-        };
-        if let Some(path) = self.classes.get(class) {
-            return self.declared_string(path, &[None], constant);
-        }
-        match self.autoload(class) {
-            Some(path) => self.declared_string(&path, &[None], constant),
-            None => Constant::Missing,
-        }
-    }
-
-    /// The recorded string of `name` in the first class that declares it,
-    /// walking up the `extends` chain from each of `classes` of the script
-    /// `path` in turn. `Unknown` when the walk meets a script that failed to
-    /// parse first, since that class may declare the name (SPEC.md §4.4).
-    fn declared_string(&self, path: &str, classes: &[Option<&str>], name: &str) -> Constant<'f> {
-        let chains = classes.iter().filter_map(|&class| self.chain(path, class));
-        let stop = chains
-            .flatten()
-            .find(|&class| self.is_broken(class) || self.declares(class, name));
-        let Some(declarer) = stop else {
-            return Constant::Missing;
-        };
-        if self.is_broken(declarer) {
-            return Constant::Unknown;
-        }
-        let key = (declarer.path, declarer.class, name);
-        self.constants
-            .get(&key)
-            .map_or(Constant::Missing, |&value| Constant::Found(value))
-    }
-
-    /// Whether the script of `class` failed to parse.
-    fn is_broken(&self, class: ScriptClass<'_>) -> bool {
-        self.scripts
-            .get(class.path)
-            .is_some_and(|script| script.parse_error.is_some())
-    }
-
-    /// Whether `class` declares a member `name`.
-    fn declares(&self, class: ScriptClass<'_>, name: &str) -> bool {
-        self.declared.contains_key(&(class.path, class.class, name))
     }
 
     /// An `ext_resource` by its `uid`, else by its `path`. A known uid of a
@@ -472,16 +418,6 @@ enum Lookup {
     Unknown,
 }
 
-/// What a walk up an inheritance chain finds for a constant.
-enum Constant<'f> {
-    /// The string the first declaration sets.
-    Found(&'f str),
-    /// No class declares it, or the first that does sets no string.
-    Missing,
-    /// A class on the way may declare it, but its script failed to parse.
-    Unknown,
-}
-
 /// The class a script's class extends.
 enum Parent<'s> {
     Script(ScriptClass<'s>),
@@ -537,34 +473,6 @@ fn enclosing_classes(reference: &Reference) -> Vec<Option<&str>> {
         classes.remove(0);
     }
     classes
-}
-
-/// The string of every `const` of `scripts` that one string literal
-/// sets.
-pub(super) fn constants(scripts: &[ScriptFacts]) -> HashMap<Declared<'_>, &str> {
-    let constants = scripts.iter().flat_map(|script| {
-        let path = script.path.as_str();
-        script
-            .declarations
-            .iter()
-            .filter_map(move |declaration| constant_literal(path, declaration))
-    });
-    constants.collect()
-}
-
-/// The key and string of `declaration` in the script `path` when it is a
-/// `const` that one string literal sets.
-fn constant_literal<'f>(
-    path: &'f str,
-    declaration: &'f Declaration,
-) -> Option<(Declared<'f>, &'f str)> {
-    let literal = declaration.literal.as_deref()?;
-    let key = (
-        path,
-        declaration.class.as_deref(),
-        declaration.name.as_str(),
-    );
-    Some((key, literal))
 }
 
 /// A declaration's script path, enclosing class and name.
