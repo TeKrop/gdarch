@@ -16,11 +16,11 @@ pub(crate) use analysis::{
 pub(crate) use baseline::{Amount, BaselineEntry, StaleEntry, allows_found};
 pub use error::{Error, PathProblem, Position, Warning};
 pub(crate) use facts::{
-    Autoload, Connection, Declaration, DeclarationKind, Editable, ExtResource, FileKind, Mechanism,
-    NodeAccess, NodeAccessKind, NodePathValue, OnDisk, PROJECT_GODOT, ParseError, PrivateAccess,
-    ProjectSettings, Reference, ResourcePath, ResultUse, SceneFacts, SceneNode, ScriptFacts,
-    ScriptValue, SourceFile, Span, SubResource, Target, UidFile, class_path, is_resource_path,
-    without_bom,
+    Autoload, Connection, Declaration, DeclarationKind, Editable, ExtResource, Facts, FileKind,
+    Mechanism, NodeAccess, NodeAccessKind, NodePathValue, OnDisk, PROJECT_GODOT, ParseError,
+    PrivateAccess, ProjectSettings, Reference, ResourcePath, ResultUse, SceneFacts, SceneNode,
+    ScriptFacts, ScriptValue, SourceFile, Span, SubResource, Target, UidFile, class_path,
+    is_resource_path, without_bom,
 };
 pub(crate) use lines::{LineViews, Scan};
 pub(crate) use node_path::{node_path, walk, without_property};

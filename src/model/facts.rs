@@ -53,6 +53,17 @@ pub(crate) struct UidFile {
     pub(crate) path: String,
 }
 
+/// The facts extracted from the project files, unresolved.
+#[derive(Debug, Default)]
+pub(crate) struct Facts {
+    /// One per `.gd` file.
+    pub(crate) scripts: Vec<ScriptFacts>,
+    /// One per `.tscn` and `.tres` file.
+    pub(crate) scenes: Vec<SceneFacts>,
+    /// One per `.uid` or `.import` file that names a uid.
+    pub(crate) uid_files: Vec<UidFile>,
+}
+
 /// What one `.gd` file declares and references, unresolved.
 #[derive(Debug, Default, Serialize)]
 pub(crate) struct ScriptFacts {

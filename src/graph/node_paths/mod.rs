@@ -261,7 +261,7 @@ fn instanced(scene: &SceneFacts, node: &SceneNode, resolver: &Resolver<'_>) -> O
 mod tests {
     use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-    use crate::model::{FileKind, Mechanism, OnDisk, ProjectSettings};
+    use crate::model::{Facts, FileKind, Mechanism, OnDisk, ProjectSettings};
 
     const LEVEL: &str = r#"[gd_scene format=3]
 
@@ -300,9 +300,11 @@ script = ExtResource("3")
         let project = super::super::build(
             files.to_vec(),
             &OnDisk::default(),
-            scripts.into(),
-            scenes.into(),
-            &[],
+            Facts {
+                scripts: scripts.into(),
+                scenes: scenes.into(),
+                ..Facts::default()
+            },
             &ProjectSettings::default(),
             &BTreeSet::new(),
             BTreeSet::new(),
@@ -381,9 +383,11 @@ script = ExtResource("3")
         let project = super::super::build(
             files.to_vec(),
             &OnDisk::default(),
-            scripts.into(),
-            scenes.into(),
-            &[],
+            Facts {
+                scripts: scripts.into(),
+                scenes: scenes.into(),
+                ..Facts::default()
+            },
             &ProjectSettings::default(),
             &BTreeSet::new(),
             BTreeSet::new(),
@@ -428,9 +432,11 @@ target = NodePath("..")
         let project = super::super::build(
             files.to_vec(),
             &OnDisk::default(),
-            scripts.into(),
-            scenes.into(),
-            &[],
+            Facts {
+                scripts: scripts.into(),
+                scenes: scenes.into(),
+                ..Facts::default()
+            },
             &ProjectSettings::default(),
             &BTreeSet::new(),
             BTreeSet::new(),
@@ -461,9 +467,11 @@ target = NodePath("..")
         super::super::build(
             paths,
             &OnDisk::default(),
-            scripts,
-            scenes,
-            &[],
+            Facts {
+                scripts,
+                scenes,
+                ..Facts::default()
+            },
             &ProjectSettings::default(),
             &BTreeSet::new(),
             BTreeSet::new(),
