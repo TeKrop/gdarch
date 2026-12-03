@@ -47,7 +47,7 @@ impl<'f> Resolver<'f> {
 
     /// The class `class` of the script at `path`, `None` for the file, then
     /// each project class it extends.
-    fn chain(
+    pub(super) fn chain(
         &self,
         path: &str,
         class: Option<&str>,

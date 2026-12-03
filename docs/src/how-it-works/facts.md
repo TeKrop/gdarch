@@ -56,7 +56,8 @@ classDiagram
         an inner class of a path
         a name in type position
         a name used as a value
-        a load() argument that isn't a literal
+        a load() argument that names a constant
+        any other load() argument
     }
     facts "1" --> "*" declaration : declares
     facts "1" --> "*" reference : writes
@@ -119,7 +120,7 @@ exists. Resolution turns references into dependencies later.
 | Field | Meaning |
 |---|---|
 | mechanism | How the script uses the target, see below |
-| target | A path as written (`res://`, `uid://` or relative), an inner class of a script by path (`extends "x.gd".Inner`), a name in type position, a name used as a value, or a `load()` argument that isn't a literal. Scene facts add two more, below |
+| target | A path as written (`res://`, `uid://` or relative), an inner class of a script by path (`extends "x.gd".Inner`), a name in type position, a name used as a value, a `load()` or `preload()` argument that names a constant (`Library.ICON` or `ICON`), or any other `load()` argument. Scene facts add two more, below |
 | line | Where the use appears |
 | enclosing class | The inner class it sits in, written `Outer.Inner`, or none at file level. An inner class's own `extends` sits in that class |
 
@@ -127,8 +128,8 @@ exists. Resolution turns references into dependencies later.
 |---|---|
 | `extends` | `extends Board` or `extends "res://game/board.gd"` |
 | `class-ref` | A name used as a type or a value that isn't called, as in `var pile: Pile`, `x is Pile`, `Pile.new()` or `position` |
-| `preload` | `preload("...")` with a literal path |
-| `load` | `load("...")`, with a literal path or any other argument |
+| `preload` | `preload("...")` with a literal path or a constant |
+| `load` | `load("...")`, with a literal path, a constant or any other argument |
 
 A name is in type position after `extends`, in a type hint, and after `is` or
 `as`. Any other name is used as a value, as in `Pile.new()` or `position`.

@@ -740,6 +740,7 @@ script = ExtResource("2")
         let resolver = super::Resolver {
             scripts: BTreeMap::new(),
             declared: HashMap::new(),
+            constants: HashMap::new(),
             classes: BTreeMap::new(),
             autoloads: BTreeMap::new(),
             uids: BTreeMap::new(),

@@ -9,6 +9,7 @@ use crate::model::{
     is_external,
 };
 
+pub(super) mod constants;
 mod disk;
 mod members;
 mod path;
@@ -21,6 +22,9 @@ pub(super) struct Resolver<'f> {
     pub(super) scripts: BTreeMap<&'f str, &'f ScriptFacts>,
     /// The kind of each declaration, by script path, class and name.
     pub(super) declared: HashMap<Declared<'f>, DeclarationKind>,
+    /// The string of each `const` that one string literal sets, by
+    /// script path, class and name.
+    pub(super) constants: HashMap<Declared<'f>, &'f str>,
     pub(super) classes: BTreeMap<&'f str, &'f str>,
     pub(super) autoloads: BTreeMap<&'f str, &'f str>,
     pub(super) uids: BTreeMap<&'f str, &'f str>,
@@ -70,6 +74,7 @@ impl<'f> Resolver<'f> {
             Target::Resource { uid, path } => {
                 self.resolve_entry(from, uid.as_deref(), path, mechanism)
             }
+            Target::Constant(name) => self.resolve_constant(from, base, reference, name),
             Target::Expression | Target::Undeclared(_) => Resolution::Unresolved,
         }
     }

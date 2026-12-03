@@ -70,6 +70,7 @@ mod tests {
         Resolver {
             scripts: BTreeMap::new(),
             declared: HashMap::new(),
+            constants: HashMap::new(),
             classes: BTreeMap::new(),
             autoloads: BTreeMap::new(),
             uids: BTreeMap::new(),

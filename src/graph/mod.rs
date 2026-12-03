@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::{iter, mem};
 
+use resolver::constants::constants;
 use resolver::{Resolution, Resolver, declared};
 pub(crate) use tangles::strongly_connected;
 use tangles::tangles;
@@ -51,6 +52,7 @@ pub(crate) fn build(
     let resolver = Resolver {
         scripts: scripts_by_path(scripts),
         declared: declared(scripts),
+        constants: constants(scripts),
         classes: class_paths(scripts, &mut warnings),
         autoloads: autoload_paths(settings),
         uids: uid_paths(scenes, uid_files, &project_files, &mut warnings),
@@ -835,6 +837,7 @@ mod tests {
             span: Span::on_line(1),
             public: true,
             class: None,
+            literal: None,
         });
         ScriptFacts {
             path: path.to_string(),
@@ -925,6 +928,121 @@ mod tests {
                 ("c.tscn", Mechanism::Attaches, Some(r#"ExtResource("9")"#)),
             ]
         );
+    }
+
+    #[expect(clippy::too_many_lines, reason = "fixture data")]
+    #[test]
+    fn build_follows_a_load_or_preload_of_a_constant_to_its_string() {
+        use Mechanism::{Load, Preload};
+        let library = "class_name Library\nconst ADD = \"uid://add\"\nconst REL = \"icons/rel.tres\"\nconst SAVE = \"user://save.tres\"\nconst PNG = \"res://icon.png\"\nconst BUILT = \"res://\" + \"x\"\nvar FIELD = \"res://own.tres\"\n";
+        let base = "class_name Base\nconst INHERITED = \"res://inherited.tres\"\n";
+        let editor = "extends Base\nconst OWN = \"res://own.tres\"\nclass In:\n\tfunc g():\n\t\tload(OWN)\nfunc f():\n\tload(Library.ADD)\n\tload(OWN)\n\tload(INHERITED)\n\tload(Library.REL)\n\tpreload(Library.REL)\n\tload(Library.PNG)\n\tload(Library.SAVE)\n\tload(\"user://save.tres\")\n\tload(Library.BUILT)\n\tload(Library.FIELD)\n\tload(Library.GONE)\n\tload(Node.NOTIFICATION_READY)\n";
+        let scripts = vec![
+            crate::script::extract("library.gd", library.as_bytes()),
+            crate::script::extract("base.gd", base.as_bytes()),
+            crate::script::extract("ui/editor.gd", editor.as_bytes()),
+        ];
+        let files = [
+            "library.gd",
+            "base.gd",
+            "ui/editor.gd",
+            "add.tres",
+            "own.tres",
+            "inherited.tres",
+            "icons/rel.tres",
+            "ui/icons/rel.tres",
+        ]
+        .map(str::to_string);
+        let existing = files.iter().cloned().chain(["icon.png".to_string()]);
+        let project = build(
+            files.to_vec(),
+            &OnDisk::with_existing(existing),
+            scripts,
+            Vec::new(),
+            &[uid_file("uid://add", "add.tres")],
+            &ProjectSettings::default(),
+            &BTreeSet::new(),
+            BTreeSet::new(),
+        );
+        let found: Vec<_> = project
+            .dependencies
+            .iter()
+            .filter(|d| matches!(d.mechanism, Load | Preload))
+            .map(|d| (d.span.line, d.to.as_str(), d.mechanism))
+            .collect();
+        // A relative preload() resolves against the preloading script's folder.
+        assert_eq!(
+            found,
+            [
+                (5, "own.tres", Load),
+                (7, "add.tres", Load),
+                (8, "own.tres", Load),
+                (9, "inherited.tres", Load),
+                (10, "icons/rel.tres", Load),
+                (11, "ui/icons/rel.tres", Preload),
+            ]
+        );
+        let unresolved: Vec<_> = project
+            .unresolved
+            .iter()
+            .map(|u| (u.line, u.target.as_deref()))
+            .collect();
+        // `Library.PNG` names a file that is no project file, and a constant
+        // to `user://` reads like the same literal.
+        assert_eq!(
+            unresolved,
+            [
+                (13, Some("Library.SAVE")),
+                (14, Some("user://save.tres")),
+                (15, Some("Library.BUILT")),
+                (16, Some("Library.FIELD")),
+                (17, Some("Library.GONE")),
+                (18, Some("Node.NOTIFICATION_READY")),
+            ]
+        );
+    }
+
+    #[test]
+    fn build_counts_a_constant_behind_a_broken_script_as_nothing() {
+        let library = "class_name Library\nconst ICON = \"res://icon.tres\"\nfunc broken(:\n";
+        let mid = "class_name Mid\nextends Base\nfunc broken(:\n";
+        let base = "class_name Base\nconst LOGO = \"res://logo.tres\"\n";
+        let editor = "func f():\n\tload(Library.ICON)\n\tload(Mid.LOGO)\n\tload(Base.LOGO)\n";
+        let scripts = vec![
+            crate::script::extract("library.gd", library.as_bytes()),
+            crate::script::extract("mid.gd", mid.as_bytes()),
+            crate::script::extract("base.gd", base.as_bytes()),
+            crate::script::extract("editor.gd", editor.as_bytes()),
+        ];
+        assert!(scripts[0].parse_error.is_some());
+        assert!(scripts[1].parse_error.is_some());
+        let files = [
+            "library.gd",
+            "mid.gd",
+            "base.gd",
+            "editor.gd",
+            "icon.tres",
+            "logo.tres",
+        ]
+        .map(str::to_string);
+        let project = build(
+            files.to_vec(),
+            &OnDisk::with_existing(files.iter().cloned()),
+            scripts,
+            Vec::new(),
+            &[],
+            &ProjectSettings::default(),
+            &BTreeSet::new(),
+            BTreeSet::new(),
+        );
+        let found: Vec<_> = project
+            .dependencies
+            .iter()
+            .filter(|d| d.mechanism == Mechanism::Load)
+            .map(|d| (d.span.line, d.to.as_str()))
+            .collect();
+        assert_eq!(found, [(4, "logo.tres")]);
+        assert!(project.unresolved.is_empty(), "{:?}", project.unresolved);
     }
 
     fn uid_file(uid: &str, path: &str) -> UidFile {
@@ -1067,6 +1185,7 @@ mod tests {
             span: Span::on_line(1),
             public: true,
             class: None,
+            literal: None,
         }
     }
 

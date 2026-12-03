@@ -62,8 +62,8 @@ pub(crate) struct Unresolved {
     pub(crate) from: String,
     pub(crate) line: usize,
     pub(crate) mechanism: Mechanism,
-    /// As the file writes it. `None` for a `load()` argument that is not a
-    /// string literal.
+    /// As the file writes it. `None` for a `load()` argument that is neither
+    /// a string literal nor a constant.
     pub(crate) target: Option<String>,
 }
 

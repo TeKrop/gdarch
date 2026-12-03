@@ -93,8 +93,8 @@ fn godsvg() {
 #[ignore = "needs `just corpora`"]
 fn gozen() {
     let out = check_corpus("gozen/src");
-    assert_eq!(tangles(&out, "dependency-cycle", "files"), [19]);
-    assert_eq!(tangles(&out, "folder-cycle", "folder groups"), [2, 3, 4]);
+    assert_eq!(tangles(&out, "dependency-cycle", "files"), [25]);
+    assert_eq!(tangles(&out, "folder-cycle", "folder groups"), [2, 4, 5]);
 }
 
 #[test]
@@ -102,7 +102,7 @@ fn gozen() {
 fn tps_demo() {
     let out = check_corpus("tps-demo");
     assert_eq!(tangles(&out, "dependency-cycle", "files"), [0; 0]);
-    assert_eq!(tangles(&out, "folder-cycle", "folder groups"), [0; 0]);
+    assert_eq!(tangles(&out, "folder-cycle", "folder groups"), [4]);
 }
 
 /// The clean clone has no `gdarch.toml`, so only the default preset's rules run.
