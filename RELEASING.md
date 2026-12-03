@@ -1,6 +1,6 @@
 # Releasing
 
-A release is two merges. Merging the release PR is the one release step.
+Merging the release PR releases. No other merge does.
 
 1. Merge PRs into `main` with Conventional Commit titles. In 0.x, `feat` and `fix` bump the patch version and a breaking change (`!`) bumps the minor.
 2. `release-plz` keeps one release PR open. It bumps `Cargo.toml` and writes `CHANGELOG.md` from the PR titles. Read it, fix the version or the changelog if needed, then merge it.

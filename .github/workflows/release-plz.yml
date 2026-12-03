@@ -9,13 +9,13 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: release-plz
-  cancel-in-progress: false
-
 jobs:
   release-pr:
     runs-on: ubuntu-24.04
+    # Job-level, so a queued release-pr run that a newer push cancels never takes `release` with it.
+    concurrency:
+      group: release-plz
+      cancel-in-progress: false
     steps:
       # A GitHub App token, so CI runs on the release PR. GITHUB_TOKEN would not start it.
       - id: app
@@ -34,7 +34,7 @@ jobs:
           GITHUB_TOKEN: ${{ steps.app.outputs.token }}
 
   # Starts `Release` when this push changed the package version, which only the release PR does.
-  # GITHUB_TOKEN can dispatch: `workflow_dispatch` events always create runs, unlike its other events.
+  # GitHub starts no run from GITHUB_TOKEN's events except `workflow_dispatch`, so it can dispatch.
   release:
     runs-on: ubuntu-24.04
     permissions:
