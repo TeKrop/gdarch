@@ -89,6 +89,8 @@ nav = [
         { "Contributor guide" = "contributing.md" },
     ] },
     { "Sources" = "sources.md" },
+    { "Release notes" = "release-notes.md" },
+    { "Roadmap" = "roadmap.md" },
 ]
 # End of the generated nav.
 
