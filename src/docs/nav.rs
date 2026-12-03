@@ -119,9 +119,11 @@ fn each_nav_path_names_a_page() {
     // The guide pages alone number more than 10, so fewer means the walk lost entries.
     assert!(paths.len() > 10, "{paths:?}");
     for path in paths {
+        let source = page_source(&docs, path);
         assert!(
-            page_source(&docs, path).is_file(),
-            "docs/zensical.toml's nav names {path}, which docs/src lacks"
+            source.is_file(),
+            "docs/zensical.toml's nav names {path}, but {} is missing",
+            source.display()
         );
     }
 }
