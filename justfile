@@ -140,6 +140,7 @@ site-links:
     just site
     cargo bin lychee --no-progress docs/site
 
+# Restart it after editing CHANGELOG.md or ROADMAP.md, which it copies only at start.
 # Serve the docs site locally and open it in the browser.
 site-serve: site-pages
     uv run zensical serve -f docs/zensical.toml --open
