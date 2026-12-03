@@ -29,3 +29,7 @@ rustc-ice-*.txt
 docs/site/
 .corpora/
 bench.md
+
+# The release notes and roadmap pages, which `just site` copies from the repo root
+docs/src/release-notes.md
+docs/src/roadmap.md

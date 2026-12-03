@@ -117,8 +117,22 @@ deps:
 package:
     cargo package --locked
 
+# Copy CHANGELOG.md and ROADMAP.md into docs/src as the release notes and roadmap
+# pages, with front matter and an icon in the title. Git ignores the copies.
+[private]
+site-pages:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    page() {
+        local src=$1 icon=$2 title=$3 page=$4
+        printf -- '---\nicon: lucide/%s\nhide:\n  - navigation\n---\n\n' "$icon" > "docs/src/$page"
+        awk -v title="# :lucide-$icon: $title" '!done && /^# / { print title; done = 1; next } 1' "$src" >> "docs/src/$page"
+    }
+    page CHANGELOG.md scroll-text "Release notes" release-notes.md
+    page ROADMAP.md milestone Roadmap roadmap.md
+
 # Build the docs site and fail on any broken page link or anchor.
-site:
+site: site-pages
     uv run zensical build --strict --clean -f docs/zensical.toml
 
 # Build the docs site and check every link, external ones included.
@@ -126,8 +140,9 @@ site-links:
     just site
     cargo bin lychee --no-progress docs/site
 
+# Restart `just site-serve` after editing CHANGELOG.md or ROADMAP.md, which it copies only at start.
 # Serve the docs site locally and open it in the browser.
-site-serve:
+site-serve: site-pages
     uv run zensical serve -f docs/zensical.toml --open
 
 # Clone the corpora at their pinned commits into .corpora/, each only when missing. Set

@@ -6,7 +6,7 @@
 )]
 
 use std::fmt::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::pages::{assert_generated, in_family};
 use crate::rules::{Family, Registered, builtins};
@@ -18,7 +18,7 @@ const NAV_START: &str = "# Start of the nav that `just generate` writes from the
 const NAV_END: &str = "# End of the generated nav.\n";
 
 /// The end of the nav: the close of the rules tab, then the internals tab with the
-/// contributor guide last, and the sources tab.
+/// contributor guide last, the sources tab, the release notes and the roadmap.
 const NAV_TAIL: &str = concat!(
     "    ] },\n",
     "    { \"Internals\" = [\n",
@@ -40,14 +40,15 @@ const NAV_TAIL: &str = concat!(
     "        { \"Contributor guide\" = \"contributing.md\" },\n",
     "    ] },\n",
     "    { \"Sources\" = \"sources.md\" },\n",
+    "    { \"Release notes\" = \"release-notes.md\" },\n",
+    "    { \"Roadmap\" = \"roadmap.md\" },\n",
     "]\n",
 );
 
-/// The site's `nav`, one top-level entry per tab: the home page, the
-/// user guide, the rules, with the rule pages under their family pages and
-/// the project rules guide last,
-/// the internals and the sources. A page with children comes first in its list, and
-/// `navigation.indexes` makes it the section's index page.
+/// The site's `nav`, one top-level entry per tab: the home page, the user guide, the
+/// rules, with the rule pages under their family pages and the project rules guide last,
+/// the internals, the sources, the release notes and the roadmap. A page with children
+/// comes first in its list, and `navigation.indexes` makes it the section's index page.
 fn nav(builtins: &[Registered]) -> String {
     let mut nav = concat!(
         "nav = [\n",
@@ -118,10 +119,28 @@ fn each_nav_path_names_a_page() {
     // The guide pages alone number more than 10, so fewer means the walk lost entries.
     assert!(paths.len() > 10, "{paths:?}");
     for path in paths {
+        let source = page_source(&docs, path);
         assert!(
-            docs.join("src").join(path).is_file(),
-            "docs/zensical.toml's nav names {path}, which docs/src lacks"
+            source.is_file(),
+            "docs/zensical.toml's nav names {path}, but {} is missing",
+            source.display()
         );
+    }
+}
+
+/// Each page that `just site-pages` copies into `docs/src` from a file at the repo root,
+/// and that file. Git ignores the copies, so a fresh checkout lacks them.
+const COPIED: [(&str, &str); 2] = [
+    ("release-notes.md", "CHANGELOG.md"),
+    ("roadmap.md", "ROADMAP.md"),
+];
+
+/// The file that the nav path `path` builds from: its page in `docs/src`, or
+/// the file at the repo root that `just site-pages` copies there.
+fn page_source(docs: &Path, path: &str) -> PathBuf {
+    match COPIED.iter().find(|(page, _)| *page == path) {
+        Some((_, root)) => docs.join("..").join(root),
+        None => docs.join("src").join(path),
     }
 }
 
