@@ -186,6 +186,9 @@ add_button.icon = load(Library.ICON_ADD)
 - Anything else stays unresolved: a `var`, a `const` built from an
   expression, a name no class declares, an engine constant, or another
   argument such as `Library.A if c else Library.B`.
+- When the walk meets a script that failed to parse, at the declaring class
+  or before it, the call resolves to nothing, as for names: no dependency
+  and no unresolved entry, since that class may declare the name.
 
 ## Scene entries
 

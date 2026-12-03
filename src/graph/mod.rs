@@ -1001,6 +1001,49 @@ mod tests {
         );
     }
 
+    #[test]
+    fn build_counts_a_constant_behind_a_broken_script_as_nothing() {
+        let library = "class_name Library\nconst ICON = \"res://icon.tres\"\nfunc broken(:\n";
+        let mid = "class_name Mid\nextends Base\nfunc broken(:\n";
+        let base = "class_name Base\nconst LOGO = \"res://logo.tres\"\n";
+        let editor = "func f():\n\tload(Library.ICON)\n\tload(Mid.LOGO)\n\tload(Base.LOGO)\n";
+        let scripts = vec![
+            crate::script::extract("library.gd", library.as_bytes()),
+            crate::script::extract("mid.gd", mid.as_bytes()),
+            crate::script::extract("base.gd", base.as_bytes()),
+            crate::script::extract("editor.gd", editor.as_bytes()),
+        ];
+        assert!(scripts[0].parse_error.is_some());
+        assert!(scripts[1].parse_error.is_some());
+        let files = [
+            "library.gd",
+            "mid.gd",
+            "base.gd",
+            "editor.gd",
+            "icon.tres",
+            "logo.tres",
+        ]
+        .map(str::to_string);
+        let project = build(
+            files.to_vec(),
+            &OnDisk::with_existing(files.iter().cloned()),
+            scripts,
+            Vec::new(),
+            &[],
+            &ProjectSettings::default(),
+            &BTreeSet::new(),
+            BTreeSet::new(),
+        );
+        let found: Vec<_> = project
+            .dependencies
+            .iter()
+            .filter(|d| d.mechanism == Mechanism::Load)
+            .map(|d| (d.span.line, d.to.as_str()))
+            .collect();
+        assert_eq!(found, [(4, "logo.tres")]);
+        assert!(project.unresolved.is_empty(), "{:?}", project.unresolved);
+    }
+
     fn uid_file(uid: &str, path: &str) -> UidFile {
         UidFile {
             uid: uid.to_string(),
