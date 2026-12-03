@@ -54,9 +54,20 @@ jobs:
           previous=$(version_at HEAD^)
           if [ "$version" = "$previous" ]; then
             echo "Version $version unchanged, nothing to release."
-          elif git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
-            echo "Tag v$version already exists, nothing to release."
-          else
-            gh workflow run release.yml --ref main -f tag="v$version"
-            echo "Dispatched Release with tag v$version."
+            exit 0
           fi
+          # Release interpolates the tag into a shell command, so only a plain SemVer goes through.
+          if ! printf '%s' "$version" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?'; then
+            echo "::error::Version '$version' is not SemVer."
+            exit 1
+          fi
+          # Exit code 2 means no such tag. Anything else is a failed lookup, which must not dispatch.
+          found=0
+          git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null || found=$?
+          case "$found" in
+            0) echo "Tag v$version already exists, nothing to release." ;;
+            2) gh workflow run release.yml --ref main -f tag="v$version"
+               echo "Dispatched Release with tag v$version." ;;
+            *) echo "::error::Tag lookup failed with exit code $found."
+               exit 1 ;;
+          esac
