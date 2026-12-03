@@ -1,7 +1,7 @@
 name: Release PR
 
-# Keeps one release PR open with the version and changelog. It never runs `release-plz release`,
-# so no merge releases anything. RELEASING.md describes the manual release.
+# Keeps one release PR open with the version and changelog. Merging that PR bumps the package
+# version, and the `release` job then starts `Release`. See SPEC.md section 16.3.
 on:
   push:
     branches: [main]
@@ -32,3 +32,31 @@ jobs:
           command: release-pr
         env:
           GITHUB_TOKEN: ${{ steps.app.outputs.token }}
+
+  # Starts `Release` when this push changed the package version, which only the release PR does.
+  # GITHUB_TOKEN can dispatch: `workflow_dispatch` events always create runs, unlike its other events.
+  release:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - name: Dispatch Release on a version bump
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The first `version =` line in Cargo.toml is the package version.
+          version_at() { git show "$1:Cargo.toml" | sed -n 's/^version = "\(.*\)"$/\1/p' | head -n1; }
+          version=$(version_at HEAD)
+          previous=$(version_at HEAD^)
+          if [ "$version" = "$previous" ]; then
+            echo "Version $version unchanged, nothing to release."
+          elif git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
+            echo "Tag v$version already exists, nothing to release."
+          else
+            gh workflow run release.yml --ref main -f tag="v$version"
+            echo "Dispatched Release with tag v$version."
+          fi
