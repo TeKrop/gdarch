@@ -124,8 +124,9 @@ site-pages:
     #!/usr/bin/env bash
     set -euo pipefail
     page() {
-        printf -- '---\nicon: lucide/%s\nhide:\n  - navigation\n---\n\n' "$2" > "docs/src/$4"
-        sed "0,/^# .*/s//# :lucide-$2: $3/" "$1" >> "docs/src/$4"
+        local src=$1 icon=$2 title=$3 page=$4
+        printf -- '---\nicon: lucide/%s\nhide:\n  - navigation\n---\n\n' "$icon" > "docs/src/$page"
+        awk -v title="# :lucide-$icon: $title" '!done && /^# / { print title; done = 1; next } 1' "$src" >> "docs/src/$page"
     }
     page CHANGELOG.md scroll-text "Release notes" release-notes.md
     page ROADMAP.md milestone Roadmap roadmap.md

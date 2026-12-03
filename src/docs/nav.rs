@@ -14,13 +14,6 @@ use crate::rules::{Family, Registered, builtins};
 /// The line before the nav in `docs/zensical.toml`, which `just generate` rewrites up to [`NAV_END`].
 const NAV_START: &str = "# Start of the nav that `just generate` writes from the code.\n";
 
-/// Each page that `just site-pages` copies into `docs/src` from a file at the repo root,
-/// and that file. Git ignores the copies, so a fresh checkout lacks them.
-const COPIED: [(&str, &str); 2] = [
-    ("release-notes.md", "CHANGELOG.md"),
-    ("roadmap.md", "ROADMAP.md"),
-];
-
 /// The line after the generated nav in `docs/zensical.toml`.
 const NAV_END: &str = "# End of the generated nav.\n";
 
@@ -52,11 +45,10 @@ const NAV_TAIL: &str = concat!(
     "]\n",
 );
 
-/// The site's `nav`, one top-level entry per tab: the home page, the
-/// user guide, the rules, with the rule pages under their family pages and
-/// the project rules guide last,
-/// the internals, the sources, the release notes and the roadmap. A page with children comes first in its list, and
-/// `navigation.indexes` makes it the section's index page.
+/// The site's `nav`, one top-level entry per tab: the home page, the user guide, the
+/// rules, with the rule pages under their family pages and the project rules guide last,
+/// the internals, the sources, the release notes and the roadmap. A page with children
+/// comes first in its list, and `navigation.indexes` makes it the section's index page.
 fn nav(builtins: &[Registered]) -> String {
     let mut nav = concat!(
         "nav = [\n",
@@ -133,6 +125,13 @@ fn each_nav_path_names_a_page() {
         );
     }
 }
+
+/// Each page that `just site-pages` copies into `docs/src` from a file at the repo root,
+/// and that file. Git ignores the copies, so a fresh checkout lacks them.
+const COPIED: [(&str, &str); 2] = [
+    ("release-notes.md", "CHANGELOG.md"),
+    ("roadmap.md", "ROADMAP.md"),
+];
 
 /// The file that the nav path `path` builds from: its page in `docs/src`, or
 /// the file at the repo root that `just site-pages` copies there.

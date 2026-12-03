@@ -31,7 +31,7 @@ Work planned for after gdarch 0.1, grouped by theme. Items have no order and no 
 ## Reports
 
 - A SARIF output format ([#169](https://github.com/TeKrop/gdarch/issues/169))
-- An HTML architecture report ([#30](https://github.com/TeKrop/gdarch/issues/30))
+- A spec for an HTML architecture report ([#30](https://github.com/TeKrop/gdarch/issues/30))
 
 ## Compatibility
 
