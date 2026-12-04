@@ -19,11 +19,12 @@ install-path = "CARGO_HOME"
 github-attestations = true
 github-release = "announce"
 publish-jobs = ["./publish-crates"]
-post-announce-jobs = ["./docs"]
+post-announce-jobs = ["./docs", "./itch"]
 pr-run-mode = "plan"
 
 [dist.github-custom-job-permissions]
 docs = { contents = "read", pages = "write", id-token = "write" }
+itch = { contents = "read" }
 publish-crates = { contents = "read", id-token = "write" }
 
 # dist 0.33.1 defaults this target to macos-14, which GitHub retired on 2026-11-02.
