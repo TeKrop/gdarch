@@ -406,6 +406,8 @@ fn the_committed_llms_files_match_the_pages() {
     let site = Site::from_nav(&nav["nav"]);
     assert_generated("docs/src/llms.txt", &site.llms_txt(&builtins));
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/src");
-    let full = site.llms_full(|path| std::fs::read_to_string(src.join(path)).unwrap());
+    // The first pass of `just generate` may run before a new page is written.
+    // A missing page still fails the drift check against the committed file.
+    let full = site.llms_full(|path| std::fs::read_to_string(src.join(path)).unwrap_or_default());
     assert_generated("docs/src/llms-full.txt", &full);
 }
