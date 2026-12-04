@@ -1324,16 +1324,18 @@ github-custom-job-permissions = { "docs" = { contents = "read", pages = "write",
 
 ### 16.6 itch.io (`itch.yml`)
 
-- A `workflow_call` with a `plan` string input. It reads the tag from the plan's `announcement_tag`, downloads the six `gdarch-*.tar.xz` and `gdarch-*.zip` archives from the Release with `gh release download`, extracts each into a folder, and runs `butler push <folder> "$ITCH_GAME:<channel>" --userversion X.Y.Z`. The installers stay on GitHub, since they download from there anyway.
+- A `workflow_call` with a `plan` string input. It reads the tag from the plan's `announcement_tag` and downloads the six `gdarch-*.tar.xz` and `gdarch-*.zip` archives from the Release with `gh release download`.
+- It extracts each archive into a folder and runs `butler push <folder> "$ITCH_GAME:<channel>" --userversion X.Y.Z`.
+- The installers aren't pushed, because they fetch the archives from the GitHub Release.
 - Channels are `linux-x86_64`, `linux-arm64`, `osx-x86_64`, `osx-arm64`, `windows-x86_64` and `windows-arm64`. itch.io tags each channel's platform from its name.
-- It installs butler from `broth.itch.zone`, and needs the secret `BUTLER_API_KEY` and the variable `ITCH_GAME` (`user/project`).
+- It installs butler 15.32.0 from `broth.itch.zone`, pinned and bumped by hand, and needs the secret `BUTLER_API_KEY` and the variable `ITCH_GAME` (`user/project`).
 - It skips when the repo is private or `ITCH_GAME` is unset. It pushes on every release, even when the binary didn't change, so itch.io shows the same version as crates.io. butler uploads only the diff.
 
 ### 16.7 Other workflows
 
 - `links.yml` runs every Monday plus `workflow_dispatch`, with `just site-links`, after `astral-sh/setup-uv@v10`. On failure, `gh issue create` opens an issue labelled `broken-links`, or comments on the open one. It needs `issues: write`.
 - `bench.yml` runs `just bench` on `push` to `main` and on `workflow_dispatch`, never on a PR, and is no required check. The job has `continue-on-error`, and the `--export-markdown` table goes to `$GITHUB_STEP_SUMMARY`. hyperfine comes from `[package.metadata.bin]`.
-- Dependabot runs weekly for `cargo` (one grouped PR) and `github-actions`, with the commit prefix `chore(deps)`. Tools in `[package.metadata.bin]` and Zensical in `uv.lock` are bumped by hand.
+- Dependabot runs weekly for `cargo` (one grouped PR) and `github-actions`, with the commit prefix `chore(deps)`. Tools in `[package.metadata.bin]`, Zensical in `uv.lock` and butler in `itch.yml` are bumped by hand.
 
 ### 16.8 Setup and the v0.1 checklist
 

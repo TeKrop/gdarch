@@ -11,6 +11,6 @@ To build without releasing, run `Release` from the Actions tab with `tag = dry-r
 
 Edit `ROADMAP.md` when a post-0.1 issue opens or closes. The docs render it as the roadmap page. They render `CHANGELOG.md` as the release notes page.
 
-Tools in `[package.metadata.bin]` and Zensical in `uv.lock` are bumped by hand. Dependabot covers the rest.
+Tools in `[package.metadata.bin]`, Zensical in `uv.lock` and butler in `itch.yml` are bumped by hand. Dependabot covers the rest.
 
-See SPEC.md section 16 for the full pipeline.
+See SPEC.md section 16 for the full pipeline, and 16.8 for the itch.io setup.
