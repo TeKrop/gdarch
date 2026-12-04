@@ -797,7 +797,7 @@ Found 3 errors and 1 warning, and the baseline accepted 40 violations
 
 - The `Checked` line leaves out a file kind, `unparsed` or the unresolved count when its count is 0. The unresolved count reads `N references not resolved, listed in --format json`, since only `json` lists them. With 0 files it reads `Checked 0 files in 0.01s`, and stderr warns `warning: <absolute root> holds no .gd, .tscn or .tres file`, which `json` lists in `warnings` too. The exit code doesn't change.
 - The time is wall-clock, from the start of `check` to the end of reporting. Under 1 second it has two decimals (`0.12s`), above it one (`3.4s`). A time that would round to `1.00s` prints `1.0s`.
-- The `Found` line lists only the nonzero counts, in the singular at 1: `Found 1 warning`. Stale entries come last, in the error style: `Found 2 errors, 1 warning and 1 stale baseline entry`. With no errors, warnings or stale entries shown it reads `All checks passed`. `, and the baseline accepted N violations` follows either one when N is above 0.
+- The `Found` line lists only the nonzero counts, in the singular at 1: `Found 1 warning`. Stale entries come last, in the error style: `Found 2 errors, 1 warning and 1 stale baseline entry`. The counts take in the errors and warnings outside the baseline, hidden ones included. With no errors, warnings or stale entries it reads `All checks passed`. `, and the baseline accepted N violations` follows either one when N is above 0.
 
 The third line tells the reader how to open the page of each built-in rule shown. With one rule it gives the full command, and with several it names them, sorted and once each. Project rules have no page, so the line leaves them out. `json` and `github` give `docs_url` instead.
 

@@ -137,6 +137,10 @@ pub struct LevelFlag {
 }
 
 impl LevelFlag {
+    /// The rule ID a level flag takes to set every rule, off ones too. No
+    /// project rule may take it as its ID.
+    pub(crate) const ALL: &str = "all";
+
     /// The flag as the command line writes it, as in `--ignore fan-out`.
     pub(crate) fn command_line(&self) -> String {
         let flag = self.level.map_or("ignore", Level::name);
@@ -145,7 +149,7 @@ impl LevelFlag {
 
     /// Whether the flag sets the rule `id`.
     pub(crate) fn targets(&self, id: &str) -> bool {
-        self.rule == "all" || self.rule == id
+        self.rule == Self::ALL || self.rule == id
     }
 }
 

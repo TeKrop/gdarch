@@ -5,7 +5,7 @@ use std::ops::Range;
 
 use serde::de::DeserializeOwned;
 
-use crate::config::{Config, Preset};
+use crate::config::{Config, LevelFlag, Preset};
 use crate::model::{
     Dependency, Error, Level, NodeAccess, Project, Related, Script, Span, Violation, Warning,
 };
@@ -460,9 +460,11 @@ fn enable(
 ) -> Result<Registry, Error> {
     let projects = project_rules(builtins, config, vars, mask)?;
     check_ids(builtins, &projects, config)?;
-    let flagged_off = flagged_off(builtins, &projects, config);
-    let mut enabled = Vec::new();
-    let mut warnings = Vec::new();
+    let mut registry = Registry {
+        enabled: Vec::new(),
+        warnings: Vec::new(),
+        flagged_off: BTreeSet::new(),
+    };
     for Registered { meta, build, .. } in builtins {
         let mut resolved = resolve(meta.id, preset_level(meta, config), config);
         let exclude = take_exclude(meta.id, &mut resolved, config)?;
@@ -474,28 +476,35 @@ fn enable(
         let span = culprit.cloned().unwrap_or_default();
         let rule = build(mem::take(&mut resolved.settings))
             .map_err(|error| config.error(&span, format!("{}: {}", meta.id, error.message())))?;
-        match resolved.level {
-            Some(level) => enabled.push(Enabled {
-                rule,
-                level,
-                span,
-                exclude,
-                scope: meta.scope,
-                help: Some(meta.help),
-            }),
-            None => warnings.extend(off_warnings(meta.id, &resolved, config)),
-        }
+        let enabled = resolved.level.map(|level| Enabled {
+            rule,
+            level,
+            span,
+            exclude,
+            scope: meta.scope,
+            help: Some(meta.help),
+        });
+        registry.add(meta.id, enabled, &resolved, config);
     }
     for (rule, span) in projects {
-        let (rule, off) = enable_project_rule(rule, span, config)?;
-        enabled.extend(rule);
-        warnings.extend(off);
+        enable_project_rule(rule, span, config, &mut registry)?;
     }
-    Ok(Registry {
-        enabled,
-        warnings,
-        flagged_off,
-    })
+    Ok(registry)
+}
+
+impl Registry {
+    /// Adds the rule `id`, `enabled` when it runs, else the warnings on its
+    /// settings. Records `id` in [`Registry::flagged_off`] when only a level
+    /// flag turned it off.
+    fn add(&mut self, id: &str, enabled: Option<Enabled>, resolved: &Resolved, config: &Config) {
+        if resolved.off_by_flag {
+            self.flagged_off.insert(id.to_string());
+        }
+        match enabled {
+            Some(enabled) => self.enabled.push(enabled),
+            None => self.warnings.extend(off_warnings(id, resolved, config)),
+        }
+    }
 }
 
 /// Fails on the first config entry, then the first level flag, whose rule
@@ -513,7 +522,10 @@ fn check_ids(
             return Err(config.error(&entry.id.span(), format!("unknown rule `{id}`")));
         }
     }
-    let mut flags = config.flags().iter().filter(|flag| flag.rule != "all");
+    let mut flags = config
+        .flags()
+        .iter()
+        .filter(|flag| flag.rule != LevelFlag::ALL);
     match flags.find(|flag| !is_known(&flag.rule)) {
         Some(flag) => Err(Error::UnknownRuleFlag {
             flag: flag.command_line(),
@@ -522,60 +534,39 @@ fn check_ids(
     }
 }
 
-/// The IDs of the `builtins` and `projects` rules that config turns on and
-/// a level flag turns off.
-fn flagged_off(
-    builtins: &[Registered],
-    projects: &[(forbid::ProjectRule, Range<usize>)],
-    config: &Config,
-) -> BTreeSet<String> {
-    let builtins = builtins
-        .iter()
-        .map(|builtin| (builtin.meta.id, preset_level(&builtin.meta, config)));
-    let projects = projects
-        .iter()
-        .map(|(rule, _)| (rule.id(), Some(Level::Error)));
-    builtins
-        .chain(projects)
-        .filter(|(id, start)| resolve(id, *start, config).off_by_flag)
-        .map(|(id, _)| id.to_string())
-        .collect()
-}
-
-/// The project rule `rule` at the level `config` resolves for it, or `None`
-/// and the warnings on its `exclude` when it's off. `span` is where its ID
-/// sits. A project rule starts at `error` whatever the preset (SPEC.md §6.5),
-/// and its `[rules]` and preset entries set only its level and `exclude`.
+/// Adds the project rule `rule` to `registry` at the level `config` resolves
+/// for it. `span` is where its ID sits. A project rule starts at `error`
+/// whatever the preset (SPEC.md §6.5), and its `[rules]` and preset entries
+/// set only its level and `exclude`.
 fn enable_project_rule(
     rule: forbid::ProjectRule,
     span: Range<usize>,
     config: &Config,
-) -> Result<(Option<Enabled>, Vec<Warning>), Error> {
-    let mut resolved = resolve(rule.id(), Some(Level::Error), config);
-    let exclude = take_exclude(rule.id(), &mut resolved, config)?;
+    registry: &mut Registry,
+) -> Result<(), Error> {
+    let id = rule.id().to_string();
+    let mut resolved = resolve(&id, Some(Level::Error), config);
+    let exclude = take_exclude(&id, &mut resolved, config)?;
     if let Some(setting) = resolved
         .setting_spans
         .last()
         .filter(|_| !resolved.settings.is_empty())
     {
         let message = format!(
-            "{}: a project rule takes only a level here, set the rest in its `[[forbid]]` table",
-            rule.id()
+            "{id}: a project rule takes only a level here, set the rest in its `[[forbid]]` table"
         );
         return Err(config.error(setting, message));
     }
-    let Some(level) = resolved.level else {
-        return Ok((None, off_warnings(rule.id(), &resolved, config)));
-    };
-    let enabled = Enabled {
+    let enabled = resolved.level.map(|level| Enabled {
         rule: Box::new(rule),
         level,
         span,
         exclude,
         scope: Scope::Line,
         help: None,
-    };
-    Ok((Some(enabled), Vec::new()))
+    });
+    registry.add(&id, enabled, &resolved, config);
+    Ok(())
 }
 
 /// A warning at each entry that sets settings on the rule `id`, which is
@@ -631,11 +622,10 @@ fn project_rules(
 fn id_error(builtins: &[Registered], seen: &BTreeSet<&str>, id: &str) -> Option<String> {
     if !is_kebab_case(id) {
         Some(format!("project rule ID `{id}` is not kebab-case"))
-    } else if id == "all" {
-        Some(
-            "`all` stands for every rule on the command line, give the project rule another ID"
-                .to_string(),
-        )
+    } else if id == LevelFlag::ALL {
+        Some(format!(
+            "`{id}` stands for every rule on the command line, give the project rule another ID"
+        ))
     } else if is_builtin(builtins, id) {
         Some(format!(
             "`{id}` is a built-in rule, give the project rule another ID"
