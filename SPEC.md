@@ -1187,7 +1187,7 @@ Every recipe has a full-sentence comment above it. `check` is what CI runs, and 
 | `doc` | `CARGO_BUILD_WARNINGS=deny cargo doc --no-deps --locked` |
 | `test *args` | `cargo fetch --locked`, then `cargo bin cargo-insta test --unreferenced reject {{ args }}`. cargo-insta has no `--locked`, so `cargo fetch` checks the lockfile first. |
 | `snapshots` | `cargo bin cargo-insta review` |
-| `generate` | `GDARCH_UPDATE_DOCS=1 cargo test --locked` |
+| `generate` | `GDARCH_UPDATE_DOCS=1 cargo test --locked`, then again for `docs::llms` alone, since `llms-full.txt` copies the pages the first pass writes |
 | `typos` | `cargo bin typos` |
 | `deps` | `cargo bin cargo-deny check` |
 | `package` | `cargo package --locked` |
