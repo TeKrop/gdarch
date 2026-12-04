@@ -21,8 +21,9 @@ cargo install gdarch
 Bash, with the `bash-completion` package installed:
 
 ```sh
-mkdir -p ~/.local/share/bash-completion/completions
-gdarch completions bash > ~/.local/share/bash-completion/completions/gdarch
+dir="${XDG_DATA_HOME:-$HOME/.local/share}/bash-completion/completions"
+mkdir -p "$dir"
+gdarch completions bash > "$dir/gdarch"
 ```
 
 Zsh, with `fpath=(~/.zfunc $fpath)` in `~/.zshrc` before `compinit`:
@@ -34,8 +35,9 @@ gdarch completions zsh > ~/.zfunc/_gdarch
 
 Fish:
 
-```sh
-gdarch completions fish > ~/.config/fish/completions/gdarch.fish
+```fish
+mkdir -p $__fish_config_dir/completions
+gdarch completions fish > $__fish_config_dir/completions/gdarch.fish
 ```
 
 PowerShell, in your `$PROFILE` file:

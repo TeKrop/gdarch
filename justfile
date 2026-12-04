@@ -44,8 +44,9 @@ completions shell:
         fish) file="${XDG_CONFIG_HOME:-$HOME/.config}/fish/completions/gdarch.fish" ;;
         *) echo "Unknown shell '{{ shell }}': use bash, zsh or fish, or see \`gdarch completions --help\`." >&2; exit 1 ;;
     esac
+    script=$(cargo run --quiet --locked -- completions "{{ shell }}")
     mkdir -p "$(dirname "$file")"
-    cargo run --quiet --locked -- completions "{{ shell }}" > "$file"
+    printf '%s\n' "$script" > "$file"
     echo "Wrote $file"
     if [ "{{ shell }}" = zsh ]; then echo "Put fpath=(~/.zfunc \$fpath) in ~/.zshrc before compinit."; fi
 
