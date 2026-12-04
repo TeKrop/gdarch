@@ -4,7 +4,6 @@ Work planned for after gdarch 0.1, grouped by theme. Items have no order and no 
 
 ## CLI
 
-- Rule levels and a level filter on the check command line ([#152](https://github.com/TeKrop/gdarch/issues/152))
 - A `--statistics` flag on `check` ([#166](https://github.com/TeKrop/gdarch/issues/166))
 - A `--color` flag ([#167](https://github.com/TeKrop/gdarch/issues/167))
 
@@ -12,7 +11,6 @@ Work planned for after gdarch 0.1, grouped by theme. Items have no order and no 
 
 - A dedicated GitHub Action ([#174](https://github.com/TeKrop/gdarch/issues/174))
 - Godot editor integration and an Asset Library listing ([#175](https://github.com/TeKrop/gdarch/issues/175))
-- Guidance and tooling for AI agents ([#177](https://github.com/TeKrop/gdarch/issues/177))
 - gdarch on itch.io as a tool ([#178](https://github.com/TeKrop/gdarch/issues/178))
 
 ## Rules and engine
@@ -38,5 +36,4 @@ Work planned for after gdarch 0.1, grouped by theme. Items have no order and no 
 
 ## Docs
 
-- A French translation of the docs ([#176](https://github.com/TeKrop/gdarch/issues/176))
 - A docs quality review, tags and writing guides ([#180](https://github.com/TeKrop/gdarch/issues/180))
