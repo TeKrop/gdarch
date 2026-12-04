@@ -21,8 +21,8 @@ The JSON document goes to stdout, and warnings about the config or a script gdar
 | Code | What the agent does |
 |---|---|
 | 0 | Nothing fails. Warnings may still be in `violations`. |
-| 1 | Fix each violation with `"level": "error"` and no `"baselined": true`, or handle the stale baseline entries in `stale`. |
-| 2 | The check couldn't run. Read stderr: it names the problem, such as no `project.godot`, an unknown key in `gdarch.toml` or a malformed baseline. |
+| 1 | Fix every violation with no `"baselined": true`, the `"level": "error"` ones first, since they fail the run. Handle the stale baseline entries in `stale`. |
+| 2 | The check couldn't run. Stderr names the problem, such as no `project.godot`, an unknown key in `gdarch.toml` or a malformed baseline. |
 
 A run can exit 1 with no failing violation, when `stale` isn't empty. [Stale entries](#stale-entries) says what to do.
 
@@ -64,7 +64,7 @@ Fix a violation rather than hide it. When a violation is on purpose, the project
 - A rule's `exclude` in `gdarch.toml` turns it off for some files.
 - The baseline in `gdarch-baseline.json` accepts the violations a project had when it adopted gdarch.
 
-`gdarch baseline --add` records every new violation, so it makes any failing check pass. Run it only when the user asks for a baseline, or after moving or renaming a file, which makes its entries stale and its violations look new.
+`gdarch baseline` with no baseline file records every violation, and `gdarch baseline --add` adds the new ones to an existing file. Either makes any failing check pass, so run them only when the user asks. Moving or renaming a file makes its entries stale and its violations look new. Tell the user, and say that `gdarch baseline --add` records them.
 
 ## Stale entries
 
@@ -82,9 +82,10 @@ Paste this into the `AGENTS.md`, `CLAUDE.md` or other instructions file of a pro
 This project checks its architecture with gdarch. After changing `.gd`, `.tscn` or `.tres` files:
 
 1. Run `gdarch check --format json`. Exit 0 passes, 1 means a violation or a stale baseline entry, 2 means the check couldn't run.
-2. For each violation that isn't `"baselined": true`, run `gdarch rule <rule>` and fix the code the way its page shows.
+2. Fix every violation that isn't `"baselined": true`, the `error` ones first, since they fail the run. Run `gdarch rule <rule>` and fix the code the way its page shows. A project rule has no `help`, and `gdarch rule` doesn't know it. Read its entry in `gdarch.toml` instead.
 3. When `stale` lists entries, run `gdarch baseline` to drop them, and commit the file.
 4. Don't add a `# gdarch:allow` comment, an `exclude` or a baseline entry, and don't run `gdarch baseline --add`, unless I ask.
+5. After moving or renaming a file, its baseline entries go stale and its violations look new. Tell me, and say that `gdarch baseline --add` records them.
 ```
 
 ### As an Agent Skill

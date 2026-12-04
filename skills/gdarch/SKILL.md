@@ -27,12 +27,12 @@ To report only on the files you changed, name them after the command. gdarch sti
 2. For each other violation, run `gdarch rule <rule>`. It prints the rule's page in Markdown: why the rule exists, and the files before and after a fix. Fix the code at `path`, `line` and `column` the way the page shows. `related` lists the other places involved, such as each dependency in a cycle.
 3. A violation with no `help` comes from a project rule in `gdarch.toml`. `gdarch rule` doesn't know it. Read its `message` and its entry in `gdarch.toml`.
 4. When `stale` lists entries, run `gdarch baseline` with no flag. It drops and lowers stale entries and never adds one. Commit `gdarch-baseline.json` with the fix.
-5. Run the check again until it exits 0. Fix the `error` violations first. `--min-level error` hides the warnings and keeps the exit code.
+5. Run the check again until it exits 0 and no violation is left outside the baseline. Fix the `error` violations first, since they fail the run, then the warnings. `--min-level error` hides the warnings and keeps the exit code.
 
 Check `summary.unparsed` too. A file gdarch couldn't parse doesn't change the exit code, so its violations may be missing.
 
 ## Don't hide violations
 
-Fix the code instead of accepting a violation. Add a `# gdarch:allow <rule> -- <reason>` comment, an `exclude` in `gdarch.toml` or a baseline entry only when the user asks for it. Never run `gdarch baseline --add` to make a failing check pass: it records every new violation. It is right after moving or renaming a file, which makes the file's entries stale and its violations look new.
+Fix the code instead of accepting a violation. Add a `# gdarch:allow <rule> -- <reason>` comment, an `exclude` in `gdarch.toml` or a baseline entry only when the user asks for it. Never run `gdarch baseline --add` unless the user asks. It records every new violation, so it makes any failing check pass. Moving or renaming a file makes the file's entries stale and its violations look new. Tell the user, and say that `gdarch baseline --add` records them.
 
 The docs are at https://tekrop.github.io/gdarch/, and https://tekrop.github.io/gdarch/llms-full.txt holds them in one file.

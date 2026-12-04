@@ -1,9 +1,5 @@
 //! `llms.txt` and `llms-full.txt` at the site root, built from the nav, and
 //! the drift test that keeps them in step with the pages.
-#![expect(
-    clippy::disallowed_methods,
-    reason = "the drift test reads the committed pages"
-)]
 
 use std::fmt::Write;
 use std::path::Path;
@@ -16,17 +12,38 @@ use crate::rules::{Registered, builtins};
 const SITE: &str = "https://tekrop.github.io/gdarch/";
 
 /// The start of both files: the site's name, what gdarch does, and where an agent starts.
-const HEADER: &str = concat!(
-    "# gdarch\n\n",
-    "> gdarch checks the architecture of a Godot 4.7+ project. It reads the project's `.gd`, ",
-    "`.tscn` and `.tres` files and `project.godot`, builds the graph of which files depend on ",
-    "which, and flags the structure that published Godot advice warns against. It never runs ",
-    "the game.\n\n",
-    "Run `gdarch check --format json` for the violations and `gdarch rule <id>` for how to fix ",
-    "one. [AI agents](https://tekrop.github.io/gdarch/agents.html) says how to act on the output. ",
-    "[llms-full.txt](https://tekrop.github.io/gdarch/llms-full.txt) holds every page listed ",
-    "here outside `Optional`, in one file.\n",
-);
+fn header() -> String {
+    format!(
+        concat!(
+            "# gdarch\n\n",
+            "> gdarch checks the architecture of a Godot 4.7+ project. It reads the project's ",
+            "`.gd`, `.tscn` and `.tres` files and `project.godot`, builds the graph of which files ",
+            "depend on which, and flags the structure that published Godot advice warns against. ",
+            "It never runs the game.\n\n",
+            "Run `gdarch check --format json` for the violations and `gdarch rule <id>` for how to ",
+            "fix one. [AI agents]({agents}) says how to act on the output. ",
+            "[llms-full.txt]({site}llms-full.txt) holds every page listed here outside `Optional`, ",
+            "in one file.\n",
+        ),
+        agents = url("agents.md"),
+        site = SITE,
+    )
+}
+
+/// A nav entry: the path of a page under `docs/src`, or a list of entries.
+enum Entry<'nav> {
+    Page(&'nav str),
+    List(&'nav [toml::Value]),
+}
+
+/// The nav entry `value`, which `docs/zensical.toml` writes as a path or a list.
+fn entry(value: &toml::Value) -> Entry<'_> {
+    match value {
+        toml::Value::String(path) => Entry::Page(path),
+        toml::Value::Array(entries) => Entry::List(entries),
+        other => panic!("a nav entry that is no page or list: {other}"),
+    }
+}
 
 /// A page in the nav: its title there, and its path under `docs/src`.
 struct Page<'nav> {
@@ -71,22 +88,21 @@ impl<'nav> Site<'nav> {
 
     /// Adds the nav tab `title`: a page goes under `Optional`, and a list of
     /// entries becomes a section of its pages.
-    fn push_tab(&mut self, title: &'nav str, entry: &'nav toml::Value) {
-        match entry {
-            toml::Value::String(path) => self.optional.pages.push(Page { title, path }),
-            toml::Value::Array(entries) => {
+    fn push_tab(&mut self, title: &'nav str, value: &'nav toml::Value) {
+        match entry(value) {
+            Entry::Page(path) => self.optional.pages.push(Page { title, path }),
+            Entry::List(entries) => {
                 let mut pages = Vec::new();
                 push_pages(title, entries, &mut pages);
                 self.sections.push(Section { title, pages });
             }
-            other => panic!("a nav tab that is no page or list: {other}"),
         }
     }
 
     /// The `llms.txt` index: the header, then a link per page under its tab,
     /// each rule page followed by what the rule flags.
     fn llms_txt(&self, builtins: &[Registered]) -> String {
-        let mut text = HEADER.to_string();
+        let mut text = header();
         for section in self.sections.iter().chain([&self.optional]) {
             let links: Vec<String> = section
                 .pages
@@ -102,13 +118,13 @@ impl<'nav> Site<'nav> {
     /// `Optional` as plain Markdown after its URL. `read` returns a page's
     /// source from its path under `docs/src`.
     fn llms_full(&self, read: impl Fn(&str) -> String) -> String {
-        let mut text = HEADER.to_string();
+        let mut text = header();
         for page in self.sections.iter().flat_map(|section| &section.pages) {
             let _ = write!(
                 text,
                 "\nSource: {}\n\n{}",
                 url(page.path),
-                plain(&read(page.path))
+                plain(&read(page.path), page.path)
             );
         }
         text
@@ -127,18 +143,17 @@ fn titled(entry: &toml::Value) -> impl Iterator<Item = (&str, &toml::Value)> {
 /// Pushes each page of the nav list `entries` onto `pages`, in nav order. A
 /// bare path is the index page of `section`, so it takes the section's title.
 fn push_pages<'nav>(section: &'nav str, entries: &'nav [toml::Value], pages: &mut Vec<Page<'nav>>) {
-    for entry in entries {
-        if let toml::Value::String(path) = entry {
+    for item in entries {
+        if let toml::Value::String(path) = item {
             pages.push(Page {
                 title: section,
                 path,
             });
         }
-        for (title, entry) in titled(entry) {
-            match entry {
-                toml::Value::String(path) => pages.push(Page { title, path }),
-                toml::Value::Array(entries) => push_pages(title, entries, pages),
-                other => panic!("a nav entry that is no page or list: {other}"),
+        for (title, value) in titled(item) {
+            match entry(value) {
+                Entry::Page(path) => pages.push(Page { title, path }),
+                Entry::List(entries) => push_pages(title, entries, pages),
             }
         }
     }
@@ -147,7 +162,10 @@ fn push_pages<'nav>(section: &'nav str, entries: &'nav [toml::Value], pages: &mu
 /// The URL of the page at `path` under `docs/src`. The site keeps `.html`
 /// URLs, as `use_directory_urls = false` sets.
 fn url(path: &str) -> String {
-    format!("{SITE}{}", path.replace(".md", ".html"))
+    path.strip_suffix(".md").map_or_else(
+        || format!("{SITE}{path}"),
+        |stem| format!("{SITE}{stem}.html"),
+    )
 }
 
 /// The list item of `page` in `llms.txt`: its title linked to its URL, then its note.
@@ -171,21 +189,82 @@ fn note(path: &str, builtins: &[Registered]) -> String {
         .map_or_else(String::new, |builtin| format!(": {}", builtin.meta.summary))
 }
 
-/// `page` without its front matter, its Lucide icons with their classes, and
-/// the `<div>` lines that wrap a terminal sample, which only the site renders.
-fn plain(page: &str) -> String {
+/// `page`, the source of the page at `path` under `docs/src`, without its
+/// front matter, its Lucide icons with their classes, and the `<div>` lines
+/// that wrap a terminal sample, which only the site renders. Its links outside
+/// code blocks point at the site, so they still work once the pages are joined.
+fn plain(page: &str, path: &str) -> String {
     let body = page
         .strip_prefix("---\n")
         .and_then(|page| page.split_once("\n---\n"))
         .map_or(page, |(_, body)| body.trim_start());
     let mut plain = String::new();
+    let mut in_code = false;
     for line in body.lines() {
-        if !line.starts_with("<div") && line != "</div>" {
-            plain.push_str(&without_icons(line));
-            plain.push('\n');
+        in_code ^= line.trim_start().starts_with("```");
+        if line.starts_with("<div") || line == "</div>" {
+            continue;
         }
+        let line = without_icons(line);
+        if in_code {
+            plain.push_str(&line);
+        } else {
+            plain.push_str(&with_site_links(&line, path));
+        }
+        plain.push('\n');
     }
     plain
+}
+
+/// `line`, from the page at `page` under `docs/src`, with the target of each
+/// Markdown link made a site URL, as [`site_link`] does.
+fn with_site_links(line: &str, page: &str) -> String {
+    let mut rest = line;
+    let mut kept = String::new();
+    while let Some((before, after)) = rest.split_once("](") {
+        let Some((target, tail)) = after.split_once(')') else {
+            break;
+        };
+        let _ = write!(kept, "{before}]({})", site_link(target, page));
+        rest = tail;
+    }
+    kept.push_str(rest);
+    kept
+}
+
+/// The site URL of the link `target` on the page at `page` under `docs/src`,
+/// with its `#fragment`. A URL with a scheme stays as it is.
+fn site_link(target: &str, page: &str) -> String {
+    if ["http://", "https://", "mailto:"]
+        .iter()
+        .any(|scheme| target.starts_with(scheme))
+    {
+        return target.to_string();
+    }
+    let (path, fragment) = target.split_at(target.find('#').unwrap_or(target.len()));
+    // A bare `#fragment` points into the page itself.
+    let resolved = if path.is_empty() {
+        page.to_string()
+    } else {
+        resolve(path, page)
+    };
+    format!("{}{fragment}", url(&resolved))
+}
+
+/// The path under `docs/src` of the relative path `path` on the page at `page`.
+fn resolve(path: &str, page: &str) -> String {
+    let mut parts: Vec<&str> = page.split('/').collect();
+    parts.pop();
+    for part in path.split('/') {
+        match part {
+            ".." => {
+                parts.pop();
+            }
+            "." | "" => {}
+            part => parts.push(part),
+        }
+    }
+    parts.join("/")
 }
 
 /// `line` without each `:lucide-<name>:`, the `{ .class }` after it and one space.
@@ -215,12 +294,60 @@ fn plain_drops_the_front_matter_icons_and_terminal_wrappers() {
         "### :lucide-circle-check:{ .fix-after } After\n",
     );
     assert_eq!(
-        plain(page),
+        plain(page, "getting-started.md"),
         concat!(
             "# Getting started\n\n\n```console\n$ gdarch check\n```\n\n\n",
             "| `recommended` error |\n",
             "### After\n",
         )
+    );
+}
+
+#[test]
+fn site_link_resolves_a_relative_target_against_the_page() {
+    let links = [
+        (
+            "../presets.md#strict",
+            "rules/fan-out.md",
+            "presets.html#strict",
+        ),
+        (
+            "../fan-out.md",
+            "rules/coupling/index.md",
+            "rules/fan-out.html",
+        ),
+        (
+            "output.md#exit-codes",
+            "agents.md",
+            "output.html#exit-codes",
+        ),
+        ("./config.md", "cli/check.md", "cli/config.html"),
+        (
+            "#examples",
+            "rules/fan-out.md",
+            "rules/fan-out.html#examples",
+        ),
+    ];
+    for (target, page, path) in links {
+        assert_eq!(
+            site_link(target, page),
+            format!("{SITE}{path}"),
+            "{target} on {page}"
+        );
+    }
+    assert_eq!(
+        site_link("https://x.org/a.md", "agents.md"),
+        "https://x.org/a.md"
+    );
+    assert_eq!(site_link("mailto:a@b.c", "agents.md"), "mailto:a@b.c");
+}
+
+#[test]
+fn plain_rewrites_links_outside_code_blocks_only() {
+    let page = "See [json](output.md#json).\n```markdown\n[x](y.md)\n```\n";
+    assert_eq!(
+        plain(page, "agents.md"),
+        format!("See [json]({SITE}output.html#json).\n```markdown\n[x](y.md)\n```\n")
     );
 }
 
@@ -266,6 +393,10 @@ fn llms_txt_lists_each_tab_as_a_section_and_page_tabs_as_optional() {
 }
 
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the drift test reads the committed pages"
+)]
 fn the_committed_llms_files_match_the_pages() {
     let builtins = builtins();
     let nav: toml::Table = toml::from_str(&nav(&builtins)).unwrap();

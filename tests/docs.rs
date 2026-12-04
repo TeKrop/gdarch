@@ -171,7 +171,9 @@ fn markdown_block(path: &str) -> String {
     let (_, rest) = text
         .split_once("```markdown\n")
         .unwrap_or_else(|| panic!("{path} has no markdown block"));
-    let (block, _) = rest.split_once("\n```\n").unwrap();
+    let (block, _) = rest
+        .split_once("\n```\n")
+        .unwrap_or_else(|| panic!("{path}'s markdown block has no closing fence"));
     block.to_string()
 }
 
