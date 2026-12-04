@@ -1,0 +1,50 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/dependency-cycle
+    - "--format"
+    - full
+    - "-q"
+---
+success: false
+exit_code: 1
+----- stdout -----
+error[dependency-cycle]: 2 files depend on each other through 2 dependencies: events.gd -> hud.gd -> events.gd
+--> tests/fixtures/dependency-cycle/events.gd
+    tests/fixtures/dependency-cycle/events.gd:2 -> tests/fixtures/dependency-cycle/hud.gd (preload)
+    tests/fixtures/dependency-cycle/hud.gd:4 -> tests/fixtures/dependency-cycle/events.gd (autoload)
+help: Cut a dependency on the cycle with a signal or a shared third script
+
+error[dependency-cycle]: 3 files depend on each other through 4 dependencies: game/board.gd -> game/card.gd -> game/board.gd
+--> tests/fixtures/dependency-cycle/game/board.gd
+    tests/fixtures/dependency-cycle/game/board.gd:3 -> tests/fixtures/dependency-cycle/game/card.gd (preload)
+    tests/fixtures/dependency-cycle/game/card.gd:3 -> tests/fixtures/dependency-cycle/game/board.gd (load)
+    tests/fixtures/dependency-cycle/game/card.gd:2 -> tests/fixtures/dependency-cycle/game/pile.gd (preload)
+    tests/fixtures/dependency-cycle/game/pile.gd:2 -> tests/fixtures/dependency-cycle/game/board.gd (extends)
+help: Cut a dependency on the cycle with a signal or a shared third script
+
+error[dependency-cycle]: 2 files depend on each other through 2 dependencies: quest.gd -> addons/dialog/dialog.gd -> quest.gd
+--> tests/fixtures/dependency-cycle/quest.gd
+    tests/fixtures/dependency-cycle/quest.gd:2 -> tests/fixtures/dependency-cycle/addons/dialog/dialog.gd (preload)
+    tests/fixtures/dependency-cycle/addons/dialog/dialog.gd:2 -> tests/fixtures/dependency-cycle/quest.gd (preload)
+help: Cut a dependency on the cycle with a signal or a shared third script
+
+error[dependency-cycle]: 3 files depend on each other through 4 dependencies: same/a.gd -> same/b.gd -> same/c.gd -> same/a.gd
+--> tests/fixtures/dependency-cycle/same/a.gd
+    tests/fixtures/dependency-cycle/same/a.gd:3 -> tests/fixtures/dependency-cycle/same/b.gd (preload)
+    tests/fixtures/dependency-cycle/same/b.gd:2 -> tests/fixtures/dependency-cycle/same/c.gd (preload)
+    tests/fixtures/dependency-cycle/same/c.gd:2 -> tests/fixtures/dependency-cycle/same/a.gd (preload)
+    tests/fixtures/dependency-cycle/same/c.gd:3 -> tests/fixtures/dependency-cycle/same/b.gd (preload)
+help: Cut a dependency on the cycle with a signal or a shared third script
+
+error[dependency-cycle]: 3 files depend on each other through 3 dependencies: scenes/enemy.gd -> scenes/level.tscn -> scenes/enemy.tscn -> scenes/enemy.gd
+--> tests/fixtures/dependency-cycle/scenes/enemy.gd
+    tests/fixtures/dependency-cycle/scenes/enemy.gd:2 -> tests/fixtures/dependency-cycle/scenes/level.tscn (preload)
+    tests/fixtures/dependency-cycle/scenes/level.tscn:8 -> tests/fixtures/dependency-cycle/scenes/enemy.tscn (instances)
+    tests/fixtures/dependency-cycle/scenes/enemy.tscn:7 -> tests/fixtures/dependency-cycle/scenes/enemy.gd (attaches)
+help: Cut a dependency on the cycle with a signal or a shared third script
+
+----- stderr -----

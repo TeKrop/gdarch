@@ -55,7 +55,7 @@ Out of v0.1:
 - A SARIF reporter (after v0.1, a fifth `Format` variant).
 - An HTML architecture report (after v0.1, its own map, [issue 30](https://github.com/TeKrop/gdarch/issues/30)).
 - An `exempt` setting on `dependency-cycle` (after v0.1 if users ask).
-- A `--color`, `--quiet` or `--verbose` flag, `--format json` on `rule`, filtering for `baseline`, and listing project rules in `rule`.
+- A `--color` or `--verbose` flag, `--format json` on `rule`, filtering for `baseline`, and listing project rules in `rule`.
 - Versioned docs, rule redirects, a changelog page and a playground on the site.
 - macOS in CI, musl targets, SHA-pinned actions, a tag ruleset on `v*`, and Dependabot for the dev tool table.
 
@@ -777,6 +777,8 @@ Accepted cost: moving or renaming a file churns its entries.
 
 `-o <file>` (`--output-file`) writes the output to the file in the `--format` format, without color, and replaces a file already there. In the text formats the file holds the same text stdout would get, so it also ends with the summary lines. stdout then gets only the summary lines below, with the rule line and the stale entry line when they apply, so a CI step can keep `json` on disk and a readable summary in its log. `-o` takes no second format for stdout, as in ruff and eslint. A file that can't be written exits 2 after the warnings, with nothing on stdout.
 
+`-q` (`--quiet`) leaves the summary lines out of stdout, as ruff's `-q` does. The rule line and the stale entry line go with them. Every violation and stale entry still prints, `warn` level included, unlike eslint's `--quiet`. stderr keeps every warning, since a warning says gdarch couldn't read something. `json` keeps its whole document, `summary` included. With `-o`, stdout gets nothing and the file still ends with the summary lines. In the text formats, a run with nothing to report prints nothing on stdout. The exit code doesn't change.
+
 A message describes the problem at its location and never restates the path the header opens with, since every format prints that path next to it. A cycle's chain is the exception, since it starts and ends at that path.
 
 - **`concise`:** one line per violation, the header line `regular` prints, with nothing below it.
@@ -785,7 +787,7 @@ A message describes the problem at its location and never restates the path the 
 - **`json`:** one pretty-printed document (10.3).
 - **`github`:** `error` becomes `::error` and `warn` becomes `::warning`. A violation with a span sends `line=`, `col=`, `endLine=` and `endColumn=`, as ruff does, and one with no line sends only `file=`. `title=` holds `gdarch (rule-id)`, and the message ends with `docs_url`, except for a project rule, which has none. `related` entries are extra lines (`%0A`) in the same annotation, so they don't use up GitHub's 10 error and 10 warning annotations per step. Parse warnings become `::warning`. A stale entry becomes `::error file=<path>,title=gdarch (stale-baseline-entry)::...` with no line, its message ending with `Run gdarch baseline to drop or lower the entry`. The same two summary lines follow, without color.
 
-The text formats end with one blank line, then two summary lines, and `concise`, `regular` and `full` add a third line when they show a violation (below):
+Without `-q`, the text formats end with one blank line, then two summary lines, and `concise`, `regular` and `full` add a third line when they show a violation (below):
 
 ```
 Checked 41 files (30 gd, 8 tscn, 3 tres) in 0.12s, 1 unparsed, 7 references not resolved, listed in --format json
@@ -891,7 +893,7 @@ Built with clap. A bare `gdarch` prints help and exits 2. `--version` and `--sch
 
 | Command | Arguments | Flags | Library function |
 |---|---|---|---|
-| `check` | `[PATH]...`, the focus | `--config`, `--format`, `-o`/`--output-file` | `check(root, config, focus)` |
+| `check` | `[PATH]...`, the focus | `--config`, `--format`, `-o`/`--output-file`, `-q`/`--quiet` | `check(root, config, focus)` |
 | `baseline` | `[PATH]`, only locates the project. More than one exits 2. | `--config`, `--add` | `update_baseline(root, config, update)`, where `--add` gives `BaselineUpdate::Add` |
 | `init` | `[PATH]`, only locates the project | none | `init_config` |
 | `rule` | `[ID]` | none | `rule_docs` |
@@ -929,7 +931,7 @@ One Cargo package with two crates: a library (`src/lib.rs`) that does all the wo
 | `output` | the `Format` enum, one module per format, the report palette, and the renderer that turns a rule's Markdown page into terminal text |
 
 - Every module imports only `model`, except `rules`, which also imports `config` for rule settings, `docs`, which also imports `config` and `rules` to render their metadata, `graph` and `rules`, which also import `engine`, and `scene` and `project`, which also import `text`, the parser for the text format that `.tscn`, `.tres` and `project.godot` share. Stages never import each other. `lib.rs` passes each stage's output to the next.
-- The library's `pub` interface is four functions: `check`, `update_baseline`, `init_config` and `rule_docs`, plus the types they take and return. `main.rs` and the integration tests in `tests/` call the same four. `main.rs` prints a check's outcome with `Outcome::display`, or with `-o` writes it with `Outcome::write_to` and prints `Outcome::display_summary`. Besides them, `main.rs` styles its own lines and help screens with `error_line`, `warning_line`, `status_line`, `paint` and the palette constants `HEADING`, `LITERAL` and `PLACEHOLDER`.
+- The library's `pub` interface is four functions: `check`, `update_baseline`, `init_config` and `rule_docs`, plus the types they take and return. `main.rs` and the integration tests in `tests/` call the same four. `main.rs` prints a check's outcome with `Outcome::display`, or with `-o` writes it with `Outcome::write_to` and prints `Outcome::display_summary`. With `-q` it prints `Outcome::display_violations`, and with `-q` and `-o` nothing. Besides them, `main.rs` styles its own lines and help screens with `error_line`, `warning_line`, `status_line`, `paint` and the palette constants `HEADING`, `LITERAL` and `PLACEHOLDER`.
 - `update_baseline(root, config, update: BaselineUpdate) -> Result<BaselineChange, Error>`. `BaselineUpdate` is `Rewrite` or `Add`, and is `#[non_exhaustive]`, because `max-fn-params-bools = 0` bans `bool` parameters.
 - The library returns one hand-written `Error` enum: a config error with file and position, an I/O error, and a path error for a command-line path that locates no single project (missing, outside any project, or in a second project). It lives in `model`, so a stage that fails imports only `model`. `main.rs` maps it to exit 2, and an outcome with an `error`-level violation or a stale entry to exit 1. No `anyhow`, no `thiserror`.
 - No repositories, per-layer DTOs, interactors or DI container.

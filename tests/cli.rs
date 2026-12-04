@@ -605,6 +605,67 @@ fn check_exits_2_when_the_output_file_cant_be_written() {
 }
 
 #[test]
+fn check_quiet_prints_the_violations_and_warnings_without_the_summary() {
+    // broken.gd's parse warning still goes to stderr.
+    assert_check_snapshot!(gdarch().args(["check", "tests/fixtures/partial", "--quiet"]));
+}
+
+#[test]
+fn check_quiet_keeps_warn_level_violations() {
+    assert_check_snapshot!(gdarch().args([
+        "check",
+        "tests/fixtures/dependency-cycle",
+        "--config",
+        "tests/fixtures/config/warn.toml",
+        "-q"
+    ]));
+}
+
+#[test]
+fn check_quiet_format_full_ends_without_a_blank_line() {
+    assert_check_snapshot!(gdarch().args([
+        "check",
+        "tests/fixtures/dependency-cycle",
+        "--format",
+        "full",
+        "-q"
+    ]));
+}
+
+#[test]
+fn check_quiet_prints_nothing_on_a_clean_project() {
+    assert_check_snapshot!(gdarch().args(["check", "tests/fixtures/minimal", "-q"]));
+}
+
+#[test]
+fn check_quiet_format_github_drops_the_summary_and_keeps_stale_entries() {
+    assert_check_snapshot!(gdarch().args([
+        "check",
+        "tests/fixtures/baseline",
+        "--format",
+        "github",
+        "-q"
+    ]));
+}
+
+#[test]
+fn check_quiet_keeps_the_json_document_whole() {
+    assert_check_snapshot!(check_json(&["tests/fixtures/dependency-cycle", "-q"]));
+}
+
+#[test]
+fn check_quiet_output_file_prints_nothing_and_keeps_the_summary_in_the_file() {
+    let output = scratch("quiet-report.txt");
+    assert_check_snapshot!(
+        gdarch()
+            .args(["check", "tests/fixtures/dependency-cycle", "-q", "-o"])
+            .arg(&output)
+    );
+    let written = read_scratch(&output);
+    assert!(written.contains("Checked"), "{written}");
+}
+
+#[test]
 fn completions_prints_a_script_for_each_shell() {
     for shell in ["bash", "zsh", "fish", "powershell", "elvish"] {
         let output = gdarch().args(["completions", shell]).output().unwrap();

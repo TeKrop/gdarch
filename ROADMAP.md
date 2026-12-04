@@ -7,7 +7,6 @@ Work planned for after gdarch 0.1, grouped by theme. Items have no order and no 
 - Rule levels and a level filter on the check command line ([#152](https://github.com/TeKrop/gdarch/issues/152))
 - A `--statistics` flag on `check` ([#166](https://github.com/TeKrop/gdarch/issues/166))
 - A `--color` flag ([#167](https://github.com/TeKrop/gdarch/issues/167))
-- A `--quiet` flag on `check` ([#168](https://github.com/TeKrop/gdarch/issues/168))
 
 ## Integrations
 

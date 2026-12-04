@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::builder::{PossibleValuesParser, Styles};
-use clap::{CommandFactory, Parser, Subcommand, ValueEnum, ValueHint};
+use clap::{Args, CommandFactory, Parser, Subcommand, ValueEnum, ValueHint};
 use clap_complete::Shell;
 
 /// The help screens' styles, from the palette of gdarch's reports.
@@ -44,20 +44,7 @@ enum Command {
             ("gdarch check -o report.txt", "Write the violations to a file"),
         ],
     ))]
-    Check {
-        /// Files and folders to report on. The whole project is still analyzed.
-        #[arg(value_hint = ValueHint::AnyPath)]
-        paths: Vec<PathBuf>,
-        /// The config file to use instead of `gdarch.toml`.
-        #[arg(long, value_hint = ValueHint::FilePath)]
-        config: Option<PathBuf>,
-        /// How to write the violations.
-        #[arg(long, value_enum, default_value_t = Format::Regular)]
-        format: Format,
-        /// Write the violations to this file, and only the summary to stdout.
-        #[arg(short, long, value_name = "FILE", value_hint = ValueHint::FilePath)]
-        output_file: Option<PathBuf>,
-    },
+    Check(CheckArgs),
     /// Record the project's violations in `gdarch-baseline.json`.
     #[command(after_long_help = long_help(
         "Writes `gdarch-baseline.json` next to the config file, or next to\n`project.godot`. With no file yet, it records every violation. With a file, it\ndrops stale entries and lowers counts and values, and only `--add` records new\nviolations.",
@@ -118,6 +105,26 @@ enum Command {
     },
 }
 
+/// The arguments of `gdarch check`.
+#[derive(Args)]
+struct CheckArgs {
+    /// Files and folders to report on. The whole project is still analyzed.
+    #[arg(value_hint = ValueHint::AnyPath)]
+    paths: Vec<PathBuf>,
+    /// The config file to use instead of `gdarch.toml`.
+    #[arg(long, value_hint = ValueHint::FilePath)]
+    config: Option<PathBuf>,
+    /// How to write the violations.
+    #[arg(long, value_enum, default_value_t = Format::Regular)]
+    format: Format,
+    /// Write the violations to this file, and only the summary to stdout.
+    #[arg(short, long, value_name = "FILE", value_hint = ValueHint::FilePath)]
+    output_file: Option<PathBuf>,
+    /// Leave the summary lines out of stdout.
+    #[arg(short, long)]
+    quiet: bool,
+}
+
 /// The `--format` values. The library's `Format` stays free of clap.
 #[derive(Clone, Copy, ValueEnum)]
 enum Format {
@@ -170,27 +177,29 @@ fn long_help(description: &str, examples: &[(&str, &str)]) -> String {
     help
 }
 
-/// Prints the warnings and the parse warnings, then the outcome, or with
-/// `output_file` writes the outcome there and prints its summary. Fails if
-/// any violation is an error, and exits 2 if the file can't be written.
-fn report(
-    outcome: &gdarch::Outcome,
-    format: gdarch::Format,
-    output_file: Option<&Path>,
-) -> ExitCode {
+/// Prints the warnings and the parse warnings, then the outcome in `args`'s
+/// format, or with `--output-file` writes the outcome there and prints its
+/// summary. `--quiet` leaves the summary out of stdout. Fails if any
+/// violation is an error, and exits 2 if the file can't be written.
+fn report(outcome: &gdarch::Outcome, args: &CheckArgs) -> ExitCode {
+    let format = args.format.into();
     for warning in outcome.warnings.iter().chain(&outcome.parse_warnings) {
         let line = gdarch::warning_line(warning, outcome.root_from_cwd());
         let _ = writeln!(anstream::stderr(), "{line}");
     }
-    // A closed stdout leaves nothing to write to. anstream drops color off a terminal.
-    if let Some(path) = output_file {
-        if let Err(error) = outcome.write_to(path, format) {
-            return fail(&error);
-        }
-        let _ = write!(anstream::stdout(), "{}", outcome.display_summary());
-    } else {
-        let _ = write!(anstream::stdout(), "{}", outcome.display(format));
+    if let Some(path) = &args.output_file
+        && let Err(error) = outcome.write_to(path, format)
+    {
+        return fail(&error);
     }
+    // A closed stdout leaves nothing to write to. anstream drops color off a terminal.
+    let mut stdout = anstream::stdout();
+    let _ = match (&args.output_file, args.quiet) {
+        (None, false) => write!(stdout, "{}", outcome.display(format)),
+        (None, true) => write!(stdout, "{}", outcome.display_violations(format)),
+        (Some(_), false) => write!(stdout, "{}", outcome.display_summary()),
+        (Some(_), true) => Ok(()),
+    };
     if outcome.failed() {
         ExitCode::FAILURE
     } else {
@@ -206,17 +215,7 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     };
     match command {
-        Command::Check {
-            paths,
-            config,
-            format,
-            output_file,
-        } => check(
-            &paths,
-            config.as_deref(),
-            format.into(),
-            output_file.as_deref(),
-        ),
+        Command::Check(args) => check(&args),
         Command::Baseline { path, config, add } => {
             let update = if add {
                 gdarch::BaselineUpdate::Add
@@ -247,17 +246,12 @@ fn completions(shell: Shell) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// Runs `gdarch check` on `paths`, the first locating the project, or on the
-/// current folder.
-fn check(
-    paths: &[PathBuf],
-    config: Option<&Path>,
-    format: gdarch::Format,
-    output_file: Option<&Path>,
-) -> ExitCode {
-    let root = paths.first().map_or(Path::new("."), PathBuf::as_path);
-    match gdarch::check(root, config, paths) {
-        Ok(outcome) => report(&outcome, format, output_file),
+/// Runs `gdarch check` on its paths, the first locating the project, or on
+/// the current folder.
+fn check(args: &CheckArgs) -> ExitCode {
+    let root = args.paths.first().map_or(Path::new("."), PathBuf::as_path);
+    match gdarch::check(root, args.config.as_deref(), &args.paths) {
+        Ok(outcome) => report(&outcome, args),
         Err(error) => fail(&error),
     }
 }

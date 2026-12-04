@@ -1,0 +1,16 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/dependency-cycle
+    - "-q"
+    - "-o"
+    - target/tmp/quiet-report.txt
+---
+success: false
+exit_code: 1
+----- stdout -----
+
+----- stderr -----

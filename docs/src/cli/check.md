@@ -37,6 +37,9 @@ Options:
   -o, --output-file <FILE>
           Write the violations to this file, and only the summary to stdout
 
+  -q, --quiet
+          Leave the summary lines out of stdout
+
   -h, --help
           Print help (see a summary with '-h')
 
@@ -72,6 +75,10 @@ How to write the violations. The default is `regular`. [Output formats and exit 
 ### `-o`, `--output-file <FILE>`
 
 Writes the violations to this file in the `--format` format, without color, and replaces a file already there. The terminal then shows only the summary lines and, when they apply, the line naming the rules to read and the line on stale entries. In CI, `--format json -o report.json` keeps the document for a later step and a readable summary in the log. gdarch exits 2 if it can't write the file.
+
+### `-q`, `--quiet`
+
+Leaves out the summary lines, the line naming the rules and the line on stale entries. Every violation and stale entry still prints, `warn` level included. Warnings about the config or a script gdarch couldn't parse still go to stderr. `json` keeps its whole document. With `-o`, the terminal gets nothing and the file still ends with the summary. The exit code doesn't change.
 
 ## Examples
 
