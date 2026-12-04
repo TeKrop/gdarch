@@ -1214,14 +1214,13 @@ This project checks its architecture with gdarch. After changing `.gd`, `.tscn`,
 
 ### As an Agent Skill
 
-[`skills/gdarch/SKILL.md`](https://github.com/TeKrop/gdarch/blob/main/skills/gdarch/SKILL.md) is an [Agent Skill](https://agentskills.io/) with the same steps. The agent loads it when it works on a Godot project. For Claude Code, copy it into the project's `.claude/skills` folder:
+[`skills/gdarch/SKILL.md`](https://github.com/TeKrop/gdarch/blob/main/skills/gdarch/SKILL.md) is an [Agent Skill](https://agentskills.io/) with the same steps. The agent loads it when it works on a Godot project. To install it, ask your agent:
 
-```console
-$ mkdir -p .claude/skills/gdarch
-$ curl -LsSf -o .claude/skills/gdarch/SKILL.md https://raw.githubusercontent.com/TeKrop/gdarch/main/skills/gdarch/SKILL.md
+```text
+Install the Agent Skill at https://raw.githubusercontent.com/TeKrop/gdarch/main/skills/gdarch/SKILL.md for this project.
 ```
 
-Copy it into `~/.claude/skills/gdarch/` instead to use it in every project. Other agents read skills from the folder their docs name.
+Say "for every project" instead to install it for your user. The agent knows where its skills folder is.
 
 ### With `llms.txt`
 
