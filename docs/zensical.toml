@@ -26,6 +26,7 @@ nav = [
             { "baseline" = "cli/baseline.md" },
             { "init" = "cli/init.md" },
             { "rule" = "cli/rule.md" },
+            { "completions" = "cli/completions.md" },
         ] },
     ] },
     { "Rules" = [

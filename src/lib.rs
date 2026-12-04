@@ -421,6 +421,11 @@ pub fn rule_docs(id: Option<&str>) -> Result<String, Error> {
     docs::rule_docs(id).map(|docs| output::to_terminal(&docs))
 }
 
+/// The IDs of the built-in rules, in the order `gdarch rule` lists them.
+pub fn rule_ids() -> impl Iterator<Item = &'static str> {
+    rules::builtins().into_iter().map(|builtin| builtin.meta.id)
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
