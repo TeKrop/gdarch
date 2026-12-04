@@ -75,13 +75,13 @@ impl<'nav> Site<'nav> {
                 pages: Vec::new(),
             },
         };
-        for (title, entry) in nav
+        for (title, value) in nav
             .as_array()
             .expect("the nav is a list")
             .iter()
             .flat_map(titled)
         {
-            site.push_tab(title, entry);
+            site.push_tab(title, value);
         }
         site
     }
@@ -137,7 +137,7 @@ fn titled(entry: &toml::Value) -> impl Iterator<Item = (&str, &toml::Value)> {
         .as_table()
         .into_iter()
         .flatten()
-        .map(|(title, entry)| (title.as_str(), entry))
+        .map(|(title, value)| (title.as_str(), value))
 }
 
 /// Pushes each page of the nav list `entries` onto `pages`, in nav order. A
@@ -190,9 +190,10 @@ fn note(path: &str, builtins: &[Registered]) -> String {
 }
 
 /// `page`, the source of the page at `path` under `docs/src`, without its
-/// front matter, its Lucide icons with their classes, and the `<div>` lines
-/// that wrap a terminal sample, which only the site renders. Its links outside
-/// code blocks point at the site, so they still work once the pages are joined.
+/// front matter. Outside fenced code blocks it also drops the Lucide icons
+/// with their classes and the `<div>` lines that wrap a terminal sample, which
+/// only the site renders, and points links at the site, so they still work
+/// once the pages are joined. Code blocks stay verbatim.
 fn plain(page: &str, path: &str) -> String {
     let body = page
         .strip_prefix("---\n")
@@ -202,14 +203,12 @@ fn plain(page: &str, path: &str) -> String {
     let mut in_code = false;
     for line in body.lines() {
         in_code ^= line.trim_start().starts_with("```");
-        if line.starts_with("<div") || line == "</div>" {
-            continue;
-        }
-        let line = without_icons(line);
         if in_code {
-            plain.push_str(&line);
+            plain.push_str(line);
+        } else if line.starts_with("<div") || line == "</div>" {
+            continue;
         } else {
-            plain.push_str(&with_site_links(&line, path));
+            plain.push_str(&with_site_links(&without_icons(line), path));
         }
         plain.push('\n');
     }
@@ -292,6 +291,8 @@ fn plain_drops_the_front_matter_icons_and_terminal_wrappers() {
         "<div class=\"termy\" markdown>\n\n```console\n$ gdarch check\n```\n\n</div>\n\n",
         "| `recommended` :lucide-circle-x:{ .level-error } error |\n",
         "### :lucide-circle-check:{ .fix-after } After\n",
+        "```markdown\n### :lucide-circle-x:{ .fix-before } Before\n",
+        "<div class=\"termy\" markdown>\n```\n",
     );
     assert_eq!(
         plain(page, "getting-started.md"),
@@ -299,6 +300,8 @@ fn plain_drops_the_front_matter_icons_and_terminal_wrappers() {
             "# Getting started\n\n\n```console\n$ gdarch check\n```\n\n\n",
             "| `recommended` error |\n",
             "### After\n",
+            "```markdown\n### :lucide-circle-x:{ .fix-before } Before\n",
+            "<div class=\"termy\" markdown>\n```\n",
         )
     );
 }
