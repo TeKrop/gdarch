@@ -33,6 +33,22 @@ exec *args:
     [ -x "$bin" ] || { echo "No $profile binary at $bin. Build it with: just build $profile" >&2; exit 1; }
     exec "$bin" "$@"
 
+# Install the completion script of the current source for bash, zsh or fish in your home folder.
+[no-exit-message]
+completions shell:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    case "{{ shell }}" in
+        bash) file="${XDG_DATA_HOME:-$HOME/.local/share}/bash-completion/completions/gdarch" ;;
+        zsh) file="$HOME/.zfunc/_gdarch" ;;
+        fish) file="${XDG_CONFIG_HOME:-$HOME/.config}/fish/completions/gdarch.fish" ;;
+        *) echo "Unknown shell '{{ shell }}': use bash, zsh or fish, or see \`gdarch completions --help\`." >&2; exit 1 ;;
+    esac
+    mkdir -p "$(dirname "$file")"
+    cargo run --quiet --locked -- completions "{{ shell }}" > "$file"
+    echo "Wrote $file"
+    if [ "{{ shell }}" = zsh ]; then echo "Put fpath=(~/.zfunc \$fpath) in ~/.zshrc before compinit."; fi
+
 # Format every Rust file in place.
 format:
     cargo fmt --all

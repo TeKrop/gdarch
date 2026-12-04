@@ -5,8 +5,9 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use clap::builder::Styles;
-use clap::{Parser, Subcommand, ValueEnum};
+use clap::builder::{PossibleValuesParser, Styles};
+use clap::{CommandFactory, Parser, Subcommand, ValueEnum, ValueHint};
+use clap_complete::Shell;
 
 /// The help screens' styles, from the palette of gdarch's reports.
 const STYLES: Styles = Styles::styled()
@@ -45,15 +46,16 @@ enum Command {
     ))]
     Check {
         /// Files and folders to report on. The whole project is still analyzed.
+        #[arg(value_hint = ValueHint::AnyPath)]
         paths: Vec<PathBuf>,
         /// The config file to use instead of `gdarch.toml`.
-        #[arg(long)]
+        #[arg(long, value_hint = ValueHint::FilePath)]
         config: Option<PathBuf>,
         /// How to write the violations.
         #[arg(long, value_enum, default_value_t = Format::Regular)]
         format: Format,
         /// Write the violations to this file, and only the summary to stdout.
-        #[arg(short, long, value_name = "FILE")]
+        #[arg(short, long, value_name = "FILE", value_hint = ValueHint::FilePath)]
         output_file: Option<PathBuf>,
     },
     /// Record the project's violations in `gdarch-baseline.json`.
@@ -66,10 +68,10 @@ enum Command {
     ))]
     Baseline {
         /// A path inside the project.
-        #[arg(default_value = ".")]
+        #[arg(default_value = ".", value_hint = ValueHint::AnyPath)]
         path: PathBuf,
         /// The config file to use instead of `gdarch.toml`.
-        #[arg(long)]
+        #[arg(long, value_hint = ValueHint::FilePath)]
         config: Option<PathBuf>,
         /// Also record the violations the baseline doesn't hold yet.
         #[arg(long)]
@@ -85,7 +87,7 @@ enum Command {
     ))]
     Init {
         /// A path inside the project.
-        #[arg(default_value = ".")]
+        #[arg(default_value = ".", value_hint = ValueHint::AnyPath)]
         path: PathBuf,
     },
     /// List the built-in rules, or print one rule's page.
@@ -98,7 +100,20 @@ enum Command {
     ))]
     Rule {
         /// The rule to print, such as `dependency-cycle`.
+        #[arg(value_parser = PossibleValuesParser::new(gdarch::rule_ids()), hide_possible_values = true)]
         id: Option<String>,
+    },
+    /// Print the shell completion script for SHELL.
+    #[command(after_long_help = long_help(
+        "Writes the script to stdout. Save it where your shell loads completions from.\nThe script completes commands, options and paths, and in bash and zsh the\nbuilt-in rule IDs too.",
+        &[
+            ("gdarch completions bash", "Print the script for bash"),
+            ("gdarch completions fish", "Print the script for fish"),
+        ],
+    ))]
+    Completions {
+        /// The shell to write the script for.
+        shell: Shell,
     },
 }
 
@@ -217,7 +232,17 @@ fn main() -> ExitCode {
             }
             Err(error) => fail(&error),
         },
+        Command::Completions { shell } => completions(shell),
     }
+}
+
+/// Prints the completion script for `shell` and returns exit code 0.
+fn completions(shell: Shell) -> ExitCode {
+    // `generate` panics when a write fails, so a closed stdout would crash it.
+    let mut script = Vec::new();
+    clap_complete::generate(shell, &mut Cli::command(), "gdarch", &mut script);
+    let _ = std::io::stdout().write_all(&script);
+    ExitCode::SUCCESS
 }
 
 /// Runs `gdarch check` on `paths`, the first locating the project, or on the

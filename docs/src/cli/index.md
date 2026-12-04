@@ -4,7 +4,7 @@ icon: lucide/terminal
 
 # :lucide-terminal: Command line
 
-gdarch has four commands. Each has a page with its `--help`, its arguments and options, and examples.
+gdarch has five commands. Each has a page with its `--help`, its arguments and options, and examples.
 
 <div class="termy" markdown>
 
@@ -14,11 +14,12 @@ Usage: gdarch [OPTIONS]
        gdarch <COMMAND>
 
 Commands:
-  check     Check a project's architecture
-  baseline  Record the project's violations in `gdarch-baseline.json`
-  init      Write a starter `gdarch.toml` next to `project.godot`
-  rule      List the built-in rules, or print one rule's page
-  help      Print this message or the help of the given subcommand(s)
+  check        Check a project's architecture
+  baseline     Record the project's violations in `gdarch-baseline.json`
+  init         Write a starter `gdarch.toml` next to `project.godot`
+  rule         List the built-in rules, or print one rule's page
+  completions  Print the shell completion script for SHELL
+  help         Print this message or the help of the given subcommand(s)
 
 Options:
       --schema-version  Print the schema version of `--format json`
@@ -34,6 +35,7 @@ Options:
 | [`gdarch baseline`](baseline.md) | Records the project's violations in `gdarch-baseline.json`. |
 | [`gdarch init`](init.md) | Writes a starter `gdarch.toml` next to `project.godot`. |
 | [`gdarch rule`](rule.md) | Lists the built-in rules, or prints one rule's page. |
+| [`gdarch completions`](completions.md) | Prints the shell completion script for a shell. |
 
 ## Options
 

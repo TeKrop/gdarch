@@ -65,6 +65,7 @@ fn nav(builtins: &[Registered]) -> String {
         "            { \"baseline\" = \"cli/baseline.md\" },\n",
         "            { \"init\" = \"cli/init.md\" },\n",
         "            { \"rule\" = \"cli/rule.md\" },\n",
+        "            { \"completions\" = \"cli/completions.md\" },\n",
         "        ] },\n",
         "    ] },\n",
         "    { \"Rules\" = [\n",

@@ -14,7 +14,7 @@ Install [`just`](https://just.systems/), [`cargo-run-bin`](https://github.com/du
 just install-tools
 ```
 
-`just` with no recipe lists the others. `just check` runs everything CI runs and changes no files.
+`just` with no recipe lists the others. `just check` runs everything CI runs and changes no files. `just completions bash`, `zsh` or `fish` builds gdarch from the source and installs its completion script in your home folder.
 
 ## Add a rule
 

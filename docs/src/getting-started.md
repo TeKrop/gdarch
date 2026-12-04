@@ -14,6 +14,44 @@ Install gdarch from [crates.io](https://crates.io/crates/gdarch) with Cargo:
 cargo install gdarch
 ```
 
+## Shell completion
+
+`gdarch completions <shell>` prints a script that completes gdarch's commands and options. In bash and zsh it also completes paths and the rule IDs after `gdarch rule`. Save the script where your shell loads completions from, and write it again after you upgrade gdarch.
+
+Bash, with the `bash-completion` package installed:
+
+```sh
+mkdir -p ~/.local/share/bash-completion/completions
+gdarch completions bash > ~/.local/share/bash-completion/completions/gdarch
+```
+
+Zsh, with `fpath=(~/.zfunc $fpath)` in `~/.zshrc` before `compinit`:
+
+```sh
+mkdir -p ~/.zfunc
+gdarch completions zsh > ~/.zfunc/_gdarch
+```
+
+Fish:
+
+```sh
+gdarch completions fish > ~/.config/fish/completions/gdarch.fish
+```
+
+PowerShell, in the file `$PROFILE` names:
+
+```powershell
+gdarch completions powershell | Out-String | Invoke-Expression
+```
+
+Elvish, in `~/.config/elvish/rc.elv`:
+
+```elvish
+eval (gdarch completions elvish | slurp)
+```
+
+[`gdarch completions`](cli/completions.md) lists what each shell's script completes.
+
 ## First run
 
 1. Run `gdarch check` in the folder that holds `project.godot`, or in any folder below it. With no `gdarch.toml`, gdarch runs the rules of the [`recommended` preset](presets.md#recommended).
