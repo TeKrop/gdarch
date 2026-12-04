@@ -173,6 +173,9 @@ pub(super) fn config_page(schema: &Value) -> String {
                 .collect();
             let _ = write!(page, "\nBuilt-in rule IDs: {}.\n", ids.join(", "));
         }
+        if key == "rules" {
+            page.push_str("\nA later entry wins: the built-in default, then each preset from the root of the `extends` chain to the chosen one, then `[rules]`. For one run, [`gdarch check`](cli/check.md) `--error`, `--warn` and `--ignore` set a rule's level after all of them.\n");
+        }
         if key == "forbid" {
             page.push_str("\n[Project rules](project-rules.md) explains how to write one and lists its fields.\n");
         }

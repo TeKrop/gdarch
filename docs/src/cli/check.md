@@ -40,6 +40,24 @@ Options:
   -q, --quiet
           Leave the summary lines out of stdout
 
+      --error <ID>
+          Run a rule, or `all` rules, at `error`. The last flag for a rule wins
+
+      --warn <ID>
+          Run a rule, or `all` rules, at `warn`. The last flag for a rule wins
+
+      --ignore <ID>
+          Turn a rule, or `all` rules, off. The last flag for a rule wins
+
+      --min-level <LEVEL>
+          Leave lower-level violations out of the report. The exit code stays
+
+          Possible values:
+          - warn:  Report every violation
+          - error: Report only `error` violations
+
+          [default: warn]
+
   -h, --help
           Print help (see a summary with '-h')
 
@@ -48,10 +66,12 @@ paths, or every violation with no path. Exits 1 when a violation is an error,
 and 2 when the check can't run.
 
 Examples:
-  gdarch check                   Check the project in the current folder
-  gdarch check scenes/player.gd  Report only what touches one file
-  gdarch check --format github   Write GitHub Actions annotations
-  gdarch check -o report.txt     Write the violations to a file
+  gdarch check                    Check the project in the current folder
+  gdarch check scenes/player.gd   Report only what touches one file
+  gdarch check --format github    Write GitHub Actions annotations
+  gdarch check --error all        Fail on warnings too
+  gdarch check --min-level error  Report only the errors
+  gdarch check -o report.txt      Write the violations to a file
 ```
 
 </div>
@@ -80,6 +100,14 @@ Writes the violations to this file in the `--format` format, without color, and 
 
 Leaves out the summary lines, the line naming the rules and the line on stale entries. Every violation and stale entry still prints, `warn` level included. Warnings about the config or a script gdarch couldn't parse still go to stderr. `json` keeps its whole document. With `-o`, the terminal gets nothing and the file still ends with the summary. The exit code doesn't change.
 
+### `--error <ID>`, `--warn <ID>`, `--ignore <ID>`
+
+Run a rule at `error` or `warn`, or turn it off, for this run only. The ID is a built-in or project rule, or `all` for every rule, the ones at `off` included. Each flag can repeat, and the last flag for a rule wins, so `--ignore all --error fan-out` runs only `fan-out`. They apply after the config (see [merge order](../config.md)) and change a rule's level, never its settings. `--error all` fails the run on every warning the baseline doesn't accept. A baseline entry whose rule only a flag turns off isn't stale, and the allows and `exclude` entries of such a rule don't warn. An ID that names no rule exits 2. `gdarch baseline` takes none of these flags.
+
+### `--min-level <LEVEL>`
+
+Leaves the violations below this level out of the report. `--min-level error` shows only what fails the run. Every rule still runs, the summary still counts the hidden warnings and adds `N warnings hidden`, and the exit code doesn't change. Every format hides the same violations, and `json` counts them in `summary.hidden`. The default is `warn`, which hides nothing.
+
 ## Examples
 
 Check the project in the current folder:
@@ -98,6 +126,18 @@ Write GitHub Actions annotations:
 
 ```console
 $ gdarch check --format github
+```
+
+Fail on warnings too:
+
+```console
+$ gdarch check --error all
+```
+
+Report only the errors:
+
+```console
+$ gdarch check --min-level error
 ```
 
 Write the violations to a file, and only the summary to the terminal:

@@ -6,15 +6,19 @@ use serde::Serialize;
 
 use super::{Dependency, Span};
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize)]
+/// A violation's level, which a rule runs at. `Warn` sorts below `Error`.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(rename_all = "snake_case")]
 #[cfg_attr(
     test,
     derive(schemars::JsonSchema),
     schemars(rename_all = "snake_case")
 )]
-pub(crate) enum Level {
+#[non_exhaustive]
+pub enum Level {
+    /// Reported, and never changes the exit code.
     Warn,
+    /// Reported, and fails the run unless the baseline accepts it.
     #[default]
     Error,
 }
@@ -162,10 +166,13 @@ impl Related {
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 #[non_exhaustive]
 pub struct Summary {
-    /// Reported violations at `error` level.
+    /// Violations at `error` level the baseline doesn't accept.
     pub errors: usize,
-    /// Reported violations at `warn` level.
+    /// Violations at `warn` level the baseline doesn't accept, hidden ones too.
     pub warnings: usize,
+    /// Violations the baseline doesn't accept that `--min-level` leaves out
+    /// of the report.
+    pub hidden: usize,
     /// Violations the baseline hides.
     pub baselined: usize,
     /// Project files analyzed: the sum of `gd`, `tscn` and `tres`.

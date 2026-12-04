@@ -247,9 +247,9 @@ fn stale_line(out: &mut impl fmt::Write, stale: usize) -> fmt::Result {
 }
 
 /// `Found 3 errors, 1 warning and 1 stale baseline entry`, with only the
-/// counts above 0, or `All checks passed` when none is, then `, and the
-/// baseline accepted N violations` when N is above 0. Each count is in its
-/// level's style, a stale entry's in the error style.
+/// counts above 0, or `All checks passed` when none is, then `, N warnings
+/// hidden` and `, and the baseline accepted N violations` when N is above
+/// 0. Each count is in its level's style, a stale entry's in the error style.
 fn found_line(out: &mut impl fmt::Write, summary: &Summary, stale: usize) -> fmt::Result {
     let found = [
         (summary.errors, Level::Error),
@@ -267,6 +267,10 @@ fn found_line(out: &mut impl fmt::Write, summary: &Summary, stale: usize) -> fmt
         None => write!(out, "{}", paint(VERB, "All checks passed"))?,
         Some((last, [])) => write!(out, "Found {last}")?,
         Some((last, rest)) => write!(out, "Found {} and {last}", rest.join(", "))?,
+    }
+    if summary.hidden > 0 {
+        let hidden = format!(", {} hidden", counted(summary.hidden, Level::Warn.label()));
+        write!(out, "{}", paint(DIM, hidden))?;
     }
     if summary.baselined > 0 {
         let baselined = format!(
@@ -374,12 +378,13 @@ mod tests {
             unresolved: 7,
             errors: 3,
             warnings: 1,
+            hidden: 1,
             baselined: 40,
         };
         assert_eq!(
             lines(summary, Duration::from_millis(120)),
             "Checked 41 files (30 gd, 8 tscn, 3 tres) in 0.12s, 1 unparsed, 7 references not resolved, listed in --format json\n\
-             Found 3 errors and 1 warning, and the baseline accepted 40 violations\n"
+             Found 3 errors and 1 warning, 1 warning hidden, and the baseline accepted 40 violations\n"
         );
     }
 

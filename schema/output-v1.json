@@ -320,10 +320,18 @@
       ]
     },
     "Level": {
-      "type": "string",
-      "enum": [
-        "warn",
-        "error"
+      "description": "A violation's level, which a rule runs at. `Warn` sorts below `Error`.",
+      "oneOf": [
+        {
+          "description": "Reported, and never changes the exit code.",
+          "type": "string",
+          "const": "warn"
+        },
+        {
+          "description": "Reported, and fails the run unless the baseline accepts it.",
+          "type": "string",
+          "const": "error"
+        }
       ]
     },
     "Summary": {
@@ -337,7 +345,7 @@
           "minimum": 0
         },
         "errors": {
-          "description": "Reported violations at `error` level.",
+          "description": "Violations at `error` level the baseline doesn't accept.",
           "type": "integer",
           "format": "uint",
           "minimum": 0
@@ -350,6 +358,12 @@
         },
         "gd": {
           "description": "`.gd` scripts analyzed.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "hidden": {
+          "description": "Violations the baseline doesn't accept that `--min-level` leaves out\nof the report.",
           "type": "integer",
           "format": "uint",
           "minimum": 0
@@ -379,7 +393,7 @@
           "minimum": 0
         },
         "warnings": {
-          "description": "Reported violations at `warn` level.",
+          "description": "Violations at `warn` level the baseline doesn't accept, hidden ones too.",
           "type": "integer",
           "format": "uint",
           "minimum": 0
@@ -388,6 +402,7 @@
       "required": [
         "errors",
         "warnings",
+        "hidden",
         "baselined",
         "files",
         "gd",

@@ -1,0 +1,16 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/fan-out
+    - "--ignore"
+    - fan-outt
+---
+success: false
+exit_code: 2
+----- stdout -----
+
+----- stderr -----
+error: `--ignore fan-outt` names no built-in or project rule

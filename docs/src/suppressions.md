@@ -137,7 +137,7 @@ The baseline records `warn` violations too, and matching ignores the level. Rais
 
 ### Stale entries
 
-An entry is stale when it matches nothing or allows more than the check finds. An entry whose rule is now `off` or no longer exists, or whose violation is now excluded or allowed, is stale too. A stale entry fails the check with exit code 1:
+An entry is stale when it matches nothing or allows more than the check finds. An entry whose rule is now `off` or no longer exists, or whose violation is now excluded or allowed, is stale too. An entry whose rule only `gdarch check --ignore` turns off isn't stale. A stale entry fails the check with exit code 1:
 
 ```text
 lowered.gd: error[stale-baseline-entry] `node-search` `find_child("Enemy")`: baseline allows 2, found 1

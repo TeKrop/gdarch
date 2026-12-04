@@ -1,0 +1,42 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/dependency-cycle
+    - "--warn"
+    - all
+---
+success: true
+exit_code: 0
+----- stdout -----
+tests/fixtures/dependency-cycle/a.gd: warning[class-ref-cycle] 2 files depend on each other through 2 dependencies: a.gd -> b.gd -> a.gd
+    tests/fixtures/dependency-cycle/a.gd:2 -> tests/fixtures/dependency-cycle/b.gd (class-ref)
+    tests/fixtures/dependency-cycle/b.gd:2 -> tests/fixtures/dependency-cycle/a.gd (extends)
+tests/fixtures/dependency-cycle/events.gd: warning[dependency-cycle] 2 files depend on each other through 2 dependencies: events.gd -> hud.gd -> events.gd
+    tests/fixtures/dependency-cycle/events.gd:2 -> tests/fixtures/dependency-cycle/hud.gd (preload)
+    tests/fixtures/dependency-cycle/hud.gd:4 -> tests/fixtures/dependency-cycle/events.gd (autoload)
+tests/fixtures/dependency-cycle/game/board.gd: warning[dependency-cycle] 3 files depend on each other through 4 dependencies: game/board.gd -> game/card.gd -> game/board.gd
+    tests/fixtures/dependency-cycle/game/board.gd:3 -> tests/fixtures/dependency-cycle/game/card.gd (preload)
+    tests/fixtures/dependency-cycle/game/card.gd:3 -> tests/fixtures/dependency-cycle/game/board.gd (load)
+    ... 2 more dependencies between 1 more file, see --format full
+tests/fixtures/dependency-cycle/project.godot:11:1: warning[allowed-autoloads] autoload `Events` isn't in `allow`
+tests/fixtures/dependency-cycle/quest.gd: warning[dependency-cycle] 2 files depend on each other through 2 dependencies: quest.gd -> addons/dialog/dialog.gd -> quest.gd
+    tests/fixtures/dependency-cycle/quest.gd:2 -> tests/fixtures/dependency-cycle/addons/dialog/dialog.gd (preload)
+    tests/fixtures/dependency-cycle/addons/dialog/dialog.gd:2 -> tests/fixtures/dependency-cycle/quest.gd (preload)
+tests/fixtures/dependency-cycle/same/a.gd: warning[dependency-cycle] 3 files depend on each other through 4 dependencies: same/a.gd -> same/b.gd -> same/c.gd -> same/a.gd
+    tests/fixtures/dependency-cycle/same/a.gd:3 -> tests/fixtures/dependency-cycle/same/b.gd (preload)
+    tests/fixtures/dependency-cycle/same/b.gd:2 -> tests/fixtures/dependency-cycle/same/c.gd (preload)
+    tests/fixtures/dependency-cycle/same/c.gd:2 -> tests/fixtures/dependency-cycle/same/a.gd (preload)
+    ... 1 more dependency between the same files, see --format full
+tests/fixtures/dependency-cycle/scenes/enemy.gd: warning[dependency-cycle] 3 files depend on each other through 3 dependencies: scenes/enemy.gd -> scenes/level.tscn -> scenes/enemy.tscn -> scenes/enemy.gd
+    tests/fixtures/dependency-cycle/scenes/enemy.gd:2 -> tests/fixtures/dependency-cycle/scenes/level.tscn (preload)
+    tests/fixtures/dependency-cycle/scenes/level.tscn:8 -> tests/fixtures/dependency-cycle/scenes/enemy.tscn (instances)
+    tests/fixtures/dependency-cycle/scenes/enemy.tscn:7 -> tests/fixtures/dependency-cycle/scenes/enemy.gd (attaches)
+
+Checked 21 files (18 gd, 3 tscn) in [TIME]
+Found 7 warnings
+Read a rule with gdarch rule <id>: allowed-autoloads, class-ref-cycle, dependency-cycle
+
+----- stderr -----

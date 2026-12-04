@@ -685,3 +685,150 @@ fn completions_offer_the_built_in_rule_ids() {
         assert!(script.contains("dependency-cycle"), "{shell}:\n{script}");
     }
 }
+
+#[test]
+fn check_level_flags_end_with_the_last_flag_for_a_rule() {
+    assert_check_snapshot!(gdarch().args([
+        "check",
+        "tests/fixtures/fan-out",
+        "--ignore",
+        "all",
+        "--error",
+        "fan-out"
+    ]));
+}
+
+#[test]
+fn check_level_flags_turn_a_rule_off_after_an_earlier_flag_for_it() {
+    let output = gdarch()
+        .args([
+            "check",
+            "tests/fixtures/fan-out",
+            "--error",
+            "fan-out",
+            "--ignore",
+            "all",
+        ])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    assert!(
+        String::from_utf8_lossy(&output.stdout).contains("All checks passed"),
+        "{output:?}"
+    );
+}
+
+/// With no `gdarch.toml`, `all` also runs the rules no preset turns on.
+#[test]
+fn check_error_all_runs_every_rule_at_error() {
+    assert_check_snapshot!(gdarch().args(["check", "tests/fixtures/facts", "--error", "all"]));
+}
+
+#[test]
+fn check_warn_all_passes_a_project_with_errors() {
+    assert_check_snapshot!(gdarch().args([
+        "check",
+        "tests/fixtures/dependency-cycle",
+        "--warn",
+        "all"
+    ]));
+}
+
+#[test]
+fn check_exits_2_on_a_level_flag_for_an_unknown_rule() {
+    assert_check_snapshot!(gdarch().args([
+        "check",
+        "tests/fixtures/fan-out",
+        "--ignore",
+        "fan-outt"
+    ]));
+}
+
+/// `fan-out` and the project rule `no-print` are off only because of the
+/// flags, so their entries aren't stale.
+#[test]
+fn check_ignore_leaves_the_rules_baseline_entries_alone() {
+    assert_check_snapshot!(gdarch().args([
+        "check",
+        "tests/fixtures/baseline",
+        "--ignore",
+        "fan-out",
+        "--ignore",
+        "no-print"
+    ]));
+}
+
+/// The suppress fixture has allows for `no-print` and `fan-out` that cover
+/// nothing, and `exclude` entries for `no-print` and `folder-cycle`.
+#[test]
+fn check_ignore_quiets_the_rules_allows_and_settings() {
+    let output = gdarch()
+        .args([
+            "check",
+            "tests/fixtures/suppress",
+            "--ignore",
+            "no-print",
+            "--ignore",
+            "fan-out",
+            "--ignore",
+            "folder-cycle",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "", "{output:?}");
+}
+
+#[test]
+fn check_min_level_error_hides_warnings_and_counts_them() {
+    assert_check_snapshot!(gdarch().args([
+        "check",
+        "tests/fixtures/facts",
+        "--warn",
+        "all",
+        "--error",
+        "static-var",
+        "--min-level",
+        "error"
+    ]));
+}
+
+#[test]
+fn check_min_level_error_keeps_the_exit_code_of_a_stale_entry() {
+    let output = gdarch()
+        .args([
+            "check",
+            "tests/fixtures/baseline",
+            "--warn",
+            "all",
+            "--min-level",
+            "error",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+}
+
+#[test]
+fn check_format_json_min_level_error_hides_warnings_and_counts_them() {
+    assert_check_snapshot!(check_json(&[
+        "tests/fixtures/facts",
+        "--warn",
+        "all",
+        "--error",
+        "static-var",
+        "--min-level",
+        "error"
+    ]));
+}
+
+#[test]
+fn baseline_refuses_the_level_flags() {
+    for flags in [["--ignore", "fan-out"], ["--min-level", "error"]] {
+        let output = gdarch()
+            .args(["baseline", "tests/fixtures/fan-out"])
+            .args(flags)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(2), "{flags:?}: {output:?}");
+    }
+}

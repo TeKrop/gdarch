@@ -52,7 +52,7 @@ Found 3 errors and 1 warning, and the baseline accepted 40 violations
 ```
 
 - `Checked` counts the project files by kind, then the time the check took. `unparsed` counts the files gdarch couldn't parse, and the references not resolved are the ones it couldn't follow to a file, which `--format json` lists. Each count shows only when it isn't 0. When the project holds no `.gd`, `.tscn` or `.tres` file, gdarch also warns on stderr, naming the folder it checked.
-- `Found` counts the errors, warnings and stale baseline entries shown. With none it reads `All checks passed`. The count of [baselined](suppressions.md#the-baseline) violations, hidden from the report, follows as `, and the baseline accepted N violations`.
+- `Found` counts the errors and warnings outside the baseline, hidden ones included, and the stale baseline entries. With none it reads `All checks passed`. With `--min-level error`, the warnings it hides follow as `, N warnings hidden`. The count of [baselined](suppressions.md#the-baseline) violations, hidden from the report, follows as `, and the baseline accepted N violations`.
 
 `concise`, `regular` and `full` add a third line when they show a violation of a built-in rule. It names the rules shown, so you can open their pages with `gdarch rule <id>`. When they show a stale baseline entry, a last line says to run `gdarch baseline`.
 
@@ -99,6 +99,7 @@ One pretty-printed document. [`schema/output-v1.json`](https://github.com/TeKrop
   "summary": {
     "errors": 0,
     "warnings": 0,
+    "hidden": 0,
     "baselined": 1,
     "files": 5,
     "gd": 5,
@@ -133,6 +134,7 @@ One pretty-printed document. [`schema/output-v1.json`](https://github.com/TeKrop
 What sets `json` apart from the text formats:
 
 - It keeps baselined violations, marked `"baselined": true`. `summary.errors` and `summary.warnings` count only the others.
+- `--min-level error` leaves the warnings out of `violations`, baselined ones too. `summary.warnings` still counts them, and `summary.hidden` counts the ones outside the baseline.
 - `keys` lists the baseline entries the violation needs, each a path and a key.
 - A `dependency-cycle` or `folder-cycle` violation also has `members`, its sorted member paths, and lists every dependency between them in `related`.
 - `stale` lists the stale baseline entries as `gdarch-baseline.json` writes them.
@@ -169,5 +171,5 @@ The summary lines follow, without color.
 
 - A file that fails to parse prints a warning and counts as `unparsed`. It never changes the exit code, so a check can pass while gdarch skipped part of a file.
 - Config warnings, such as an [unused allow](suppressions.md#unused-allows-and-entries), never change the exit code.
-- There is no flag that turns warnings into errors. Set the rule to `error` in `gdarch.toml` instead.
+- `--error all` turns every warning into an error for one run. Setting a rule to `error` in `gdarch.toml` does the same for good. `--min-level error` hides the warnings and keeps the exit code.
 - When you name files or folders, only the violations that touch them count. [Command line](cli/check.md) lists the options of `gdarch check`.

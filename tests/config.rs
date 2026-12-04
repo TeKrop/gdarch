@@ -20,7 +20,7 @@ fn fixture(name: &str) -> PathBuf {
 /// `check` on the dependency-cycle project with `tests/fixtures/config/<name>.toml`.
 fn check_with(name: &str) -> Result<gdarch::Outcome, gdarch::Error> {
     let config = fixture("config").join(format!("{name}.toml"));
-    gdarch::check(&fixture("dependency-cycle"), Some(&config), &[])
+    gdarch::check(&fixture("dependency-cycle"), Some(&config), &[], &[])
 }
 
 fn report(outcome: &gdarch::Outcome) -> String {
@@ -80,7 +80,7 @@ fn exclude_drops_files_and_warns_on_an_entry_that_removes_nothing() {
 
 #[test]
 fn gdarch_toml_next_to_project_godot_is_read() {
-    let outcome = gdarch::check(&fixture("configured"), None, &[]).unwrap();
+    let outcome = gdarch::check(&fixture("configured"), None, &[], &[]).unwrap();
     assert_eq!(outcome.summary.files, 1, "gone.gd is excluded");
 }
 
@@ -174,7 +174,7 @@ fn init_writes_a_starter_file_once() {
     let first = gdarch::init_config(&root);
     let written = std::fs::read_to_string(root.join("gdarch.toml"));
     let second = gdarch::init_config(&root);
-    let checked = gdarch::check(&root, None, &[]);
+    let checked = gdarch::check(&root, None, &[], &[]);
     std::fs::remove_dir_all(&root).unwrap();
     first.unwrap();
     insta::assert_snapshot!(written.unwrap());
@@ -199,7 +199,7 @@ fn a_dependency_that_breaks_layers_and_protected_files_fails_both_rules() {
 #[test]
 fn project_rules_flag_each_line_their_pattern_matches_in_their_scan_mode() {
     let config = fixture("config").join("forbid.toml");
-    let outcome = gdarch::check(&fixture("forbid"), Some(&config), &[]).unwrap();
+    let outcome = gdarch::check(&fixture("forbid"), Some(&config), &[], &[]).unwrap();
     let root = fixture("config").display().to_string();
     insta::with_settings!({ filters => vec![TIME] }, {
         insta::assert_snapshot!(redact(&report(&outcome), &root));
@@ -209,7 +209,7 @@ fn project_rules_flag_each_line_their_pattern_matches_in_their_scan_mode() {
 #[test]
 fn a_project_rule_violation_has_no_docs_url() {
     let config = fixture("config").join("forbid.toml");
-    let outcome = gdarch::check(&fixture("forbid"), Some(&config), &[]).unwrap();
+    let outcome = gdarch::check(&fixture("forbid"), Some(&config), &[], &[]).unwrap();
     let json = outcome.display(gdarch::Format::Json).to_string();
     assert!(json.contains("\"rule\": \"raw-game\""), "{json}");
     assert!(!json.contains("docs_url"), "{json}");
@@ -221,7 +221,7 @@ fn a_project_rule_violation_has_no_docs_url() {
 #[test]
 fn a_variable_becomes_every_capture_across_its_files() {
     let config = fixture("config").join("vars.toml");
-    let outcome = gdarch::check(&fixture("vars"), Some(&config), &[]).unwrap();
+    let outcome = gdarch::check(&fixture("vars"), Some(&config), &[], &[]).unwrap();
     insta::with_settings!({ filters => vec![TIME] }, {
         insta::assert_snapshot!(report(&outcome));
     });
@@ -230,7 +230,7 @@ fn a_variable_becomes_every_capture_across_its_files() {
 #[test]
 fn a_pattern_that_hits_the_backtrack_limit_on_a_file_is_a_config_error() {
     let config = fixture("config").join("vars-backtrack.toml");
-    let error = gdarch::check(&fixture("vars"), Some(&config), &[]).unwrap_err();
+    let error = gdarch::check(&fixture("vars"), Some(&config), &[], &[]).unwrap_err();
     let message = error.to_string();
     assert!(
         message.contains("slow: `pattern` hits the backtrack limit on app/long.gd:3"),
@@ -245,7 +245,7 @@ fn variable_mistakes_are_errors_with_a_position() {
         .iter()
         .map(|name| {
             let config = fixture("config").join(format!("{name}.toml"));
-            let error = gdarch::check(&fixture("vars"), Some(&config), &[]).unwrap_err();
+            let error = gdarch::check(&fixture("vars"), Some(&config), &[], &[]).unwrap_err();
             redact(&error.to_string(), &root)
         })
         .collect();
