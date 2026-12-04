@@ -24,6 +24,7 @@ exclude = [
     "strata.toml",
     "uv.lock",
     "/docs/",
+    "/skills/",
     "/.cargo/",
     "/clippy.toml",
     "/dist-workspace.toml",

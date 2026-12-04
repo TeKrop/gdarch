@@ -28,6 +28,7 @@ nav = [
             { "rule" = "cli/rule.md" },
             { "completions" = "cli/completions.md" },
         ] },
+        { "AI agents" = "agents.md" },
     ] },
     { "Rules" = [
         "rules/index.md",

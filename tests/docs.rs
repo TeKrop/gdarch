@@ -164,3 +164,24 @@ fn the_title_page_sample_matches_a_fixture_run() {
         "update the sample in docs/src/index.md"
     );
 }
+
+/// The first `markdown` fenced block in the file at `path`, relative to the crate root.
+fn markdown_block(path: &str) -> String {
+    let text = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(path)).unwrap();
+    let (_, rest) = text
+        .split_once("```markdown\n")
+        .unwrap_or_else(|| panic!("{path} has no markdown block"));
+    let (block, _) = rest
+        .split_once("\n```\n")
+        .unwrap_or_else(|| panic!("{path}'s markdown block has no closing fence"));
+    block.to_string()
+}
+
+#[test]
+fn the_readme_shows_the_agents_snippet_of_the_ai_agents_page() {
+    assert_eq!(
+        markdown_block("README.md"),
+        markdown_block("docs/src/agents.md"),
+        "copy the AGENTS.md snippet of docs/src/agents.md into README.md"
+    );
+}

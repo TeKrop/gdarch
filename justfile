@@ -104,6 +104,8 @@ snapshots:
 # Rewrite the generated docs pages and schemas.
 generate:
     GDARCH_UPDATE_DOCS=1 cargo test --locked
+    # llms-full.txt copies the other pages, so write it again once they are written.
+    GDARCH_UPDATE_DOCS=1 cargo test --locked --lib docs::llms
 
 # Rewrite the engine names in src/engine/ from the given Godot binary's extension API.
 engine-names godot="godot":
