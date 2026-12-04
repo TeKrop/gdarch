@@ -105,7 +105,7 @@ enum Command {
     },
     /// Print the shell completion script for SHELL.
     #[command(after_long_help = long_help(
-        "Writes the script to stdout. Save it where your shell loads completions from.\nThe script completes commands, options and paths, and in bash and zsh the\nbuilt-in rule IDs too.",
+        "Writes the script to stdout. Save it where your shell loads completions from.\nThe script completes commands and options. In bash and zsh it also completes\npaths and the built-in rule IDs.",
         &[
             ("gdarch completions bash", "Print the script for bash"),
             ("gdarch completions fish", "Print the script for fish"),

@@ -35,7 +35,7 @@ Options:
 | [`gdarch baseline`](baseline.md) | Records the project's violations in `gdarch-baseline.json`. |
 | [`gdarch init`](init.md) | Writes a starter `gdarch.toml` next to `project.godot`. |
 | [`gdarch rule`](rule.md) | Lists the built-in rules, or prints one rule's page. |
-| [`gdarch completions`](completions.md) | Prints the shell completion script for a shell. |
+| [`gdarch completions`](completions.md) | Prints the completion script for bash, zsh, fish, PowerShell or elvish. |
 
 ## Options
 

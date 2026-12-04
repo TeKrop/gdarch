@@ -16,7 +16,7 @@ cargo install gdarch
 
 ## Shell completion
 
-`gdarch completions <shell>` prints a script that completes gdarch's commands and options. In bash and zsh it also completes paths and the rule IDs after `gdarch rule`. Save the script where your shell loads completions from, and write it again after you upgrade gdarch.
+`gdarch completions <shell>` prints a script that completes gdarch's commands and options. In bash, zsh and fish it also completes paths, and in bash and zsh the rule IDs after `gdarch rule`. Save the script where your shell loads completions from, and write it again after you upgrade gdarch.
 
 Bash, with the `bash-completion` package installed:
 
@@ -38,7 +38,7 @@ Fish:
 gdarch completions fish > ~/.config/fish/completions/gdarch.fish
 ```
 
-PowerShell, in the file `$PROFILE` names:
+PowerShell, in your `$PROFILE` file:
 
 ```powershell
 gdarch completions powershell | Out-String | Invoke-Expression

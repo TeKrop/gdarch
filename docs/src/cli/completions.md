@@ -4,7 +4,7 @@ icon: lucide/keyboard
 
 # :lucide-keyboard: `gdarch completions`
 
-Prints the shell completion script for a shell.
+Prints the completion script for bash, zsh, fish, PowerShell or elvish.
 
 <div class="termy" markdown>
 
@@ -25,8 +25,8 @@ Options:
           Print help (see a summary with '-h')
 
 Writes the script to stdout. Save it where your shell loads completions from.
-The script completes commands, options and paths, and in bash and zsh the
-built-in rule IDs too.
+The script completes commands and options. In bash and zsh it also completes
+paths and the built-in rule IDs.
 
 Examples:
   gdarch completions bash  Print the script for bash
@@ -43,7 +43,7 @@ The shell to write the script for: `bash`, `elvish`, `fish`, `powershell` or `zs
 
 ## What the script completes
 
-Every script completes the commands and the options. The rest depends on the script that clap_complete writes for each shell:
+Every script completes the commands and the options. The rest depends on the script that `clap_complete` writes for each shell:
 
 | Shell | `--format` values | Paths | Rule IDs after `gdarch rule` |
 |---|---|---|---|
@@ -53,7 +53,7 @@ Every script completes the commands and the options. The rest depends on the scr
 | PowerShell | no | no | no |
 | elvish | no | no | no |
 
-The script is fixed text. It lists the built-in rule IDs of the gdarch that wrote it, so write it again after you upgrade gdarch.
+The script lists the built-in rule IDs of the gdarch that wrote it, so write it again after you upgrade gdarch.
 
 ## Examples
 

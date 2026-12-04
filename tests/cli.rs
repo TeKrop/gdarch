@@ -604,12 +604,9 @@ fn check_exits_2_when_the_output_file_cant_be_written() {
     });
 }
 
-/// The shells `gdarch completions` writes a script for.
-const SHELLS: [&str; 5] = ["bash", "zsh", "fish", "powershell", "elvish"];
-
 #[test]
 fn completions_prints_a_script_for_each_shell() {
-    for shell in SHELLS {
+    for shell in ["bash", "zsh", "fish", "powershell", "elvish"] {
         let output = gdarch().args(["completions", shell]).output().unwrap();
         assert!(output.status.success(), "{shell}: {output:?}");
         let script = String::from_utf8(output.stdout).unwrap();
