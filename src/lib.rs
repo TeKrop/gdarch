@@ -95,6 +95,7 @@ impl Outcome {
     /// Leaves the violations below `min` out of the report, which every
     /// format reads, and counts the hidden ones that the baseline didn't
     /// accept in [`Summary::hidden`]. The counts and the exit code stay.
+    /// Calls add up: each one adds the violations it hides to the count.
     pub fn hide_below(&mut self, min: Level) {
         let shown = self.report.violations.len();
         self.report
@@ -103,7 +104,7 @@ impl Outcome {
         self.report
             .baselined
             .retain(|violation| violation.level >= min);
-        self.summary.hidden = shown - self.report.violations.len();
+        self.summary.hidden += shown - self.report.violations.len();
     }
 
     /// Writes the outcome in `format` to `path`, without ANSI styles, since

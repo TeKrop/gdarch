@@ -159,15 +159,19 @@ impl From<MinLevel> for gdarch::Level {
     }
 }
 
+/// The argument ID of each level flag of `check`, with the level it sets.
+/// Each ID must match a `CheckArgs` field name, or `ArgMatches` finds no
+/// values under it.
+const LEVEL_FLAGS: [(&str, Option<gdarch::Level>); 3] = [
+    ("error", Some(gdarch::Level::Error)),
+    ("warn", Some(gdarch::Level::Warn)),
+    ("ignore", None),
+];
+
 /// The `--error`, `--warn` and `--ignore` flags of `check`'s `matches`, in
 /// command-line order, which the derived `CheckArgs` loses.
 fn level_flags(matches: &ArgMatches) -> Vec<gdarch::LevelFlag> {
-    let kinds = [
-        ("error", Some(gdarch::Level::Error)),
-        ("warn", Some(gdarch::Level::Warn)),
-        ("ignore", None),
-    ];
-    let mut flags: Vec<(usize, gdarch::LevelFlag)> = kinds
+    let mut flags: Vec<(usize, gdarch::LevelFlag)> = LEVEL_FLAGS
         .into_iter()
         .flat_map(|(id, level)| flags_of(matches, id, level))
         .collect();
@@ -186,10 +190,7 @@ fn flags_of(
     else {
         return Vec::new();
     };
-    let flag = |rule: &String| gdarch::LevelFlag {
-        level,
-        rule: rule.clone(),
-    };
+    let flag = |rule: &String| gdarch::LevelFlag::new(level, rule.clone());
     indices.zip(rules.map(flag)).collect()
 }
 
@@ -278,7 +279,9 @@ fn report(outcome: &gdarch::Outcome, args: &CheckArgs) -> ExitCode {
 fn main() -> ExitCode {
     // `ArgMatches` keeps the order of the level flags, which `Cli` loses.
     let matches = Cli::command().get_matches();
-    let cli = Cli::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
+    let cli = Cli::from_arg_matches(&matches)
+        .map_err(|error| error.format(&mut Cli::command()))
+        .unwrap_or_else(|error| error.exit());
     let Some(command) = cli.command else {
         // clap prints help for a bare `gdarch`, so only `--schema-version` gets here.
         let _ = writeln!(anstream::stdout(), "{}", gdarch::SCHEMA_VERSION);
@@ -394,4 +397,23 @@ fn counted(count: usize, one: &str, many: &str) -> String {
 fn fail(error: &gdarch::Error) -> ExitCode {
     let _ = writeln!(anstream::stderr(), "{}", gdarch::error_line(error));
     ExitCode::from(2)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn level_flag_ids_are_check_arguments() {
+        let command = Cli::command();
+        let check = command
+            .find_subcommand("check")
+            .expect("gdarch has a check subcommand");
+        for (id, _) in LEVEL_FLAGS {
+            assert!(
+                check.get_arguments().any(|arg| arg.get_id() == id),
+                "`{id}` is not an argument of check"
+            );
+        }
+    }
 }

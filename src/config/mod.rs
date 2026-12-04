@@ -129,6 +129,7 @@ impl RuleLevel {
 /// One `--error`, `--warn` or `--ignore` flag of `gdarch check`, which sets
 /// a rule's level after every config entry (SPEC.md §7.5).
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct LevelFlag {
     /// The level the flag sets, `None` for `--ignore`.
     pub level: Option<Level>,
@@ -140,6 +141,13 @@ impl LevelFlag {
     /// The rule ID a level flag takes to set every rule, off ones too. No
     /// project rule may take it as its ID.
     pub(crate) const ALL: &str = "all";
+
+    /// A flag that sets the rule `rule`, or every rule for `all`, to
+    /// `level`, or turns it off for `None`.
+    #[must_use]
+    pub const fn new(level: Option<Level>, rule: String) -> Self {
+        Self { level, rule }
+    }
 
     /// The flag as the command line writes it, as in `--ignore fan-out`.
     pub(crate) fn command_line(&self) -> String {

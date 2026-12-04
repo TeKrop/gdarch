@@ -444,6 +444,21 @@ pub(crate) struct Registry {
     pub(crate) flagged_off: BTreeSet<String>,
 }
 
+impl Registry {
+    /// Adds the rule `id`, `enabled` when it runs, else the warnings on its
+    /// settings. Records `id` in [`Registry::flagged_off`] when only a level
+    /// flag turned it off.
+    fn add(&mut self, id: &str, enabled: Option<Enabled>, resolved: &Resolved, config: &Config) {
+        if resolved.off_by_flag {
+            self.flagged_off.insert(id.to_string());
+        }
+        match enabled {
+            Some(enabled) => self.enabled.push(enabled),
+            None => self.warnings.extend(off_warnings(id, resolved, config)),
+        }
+    }
+}
+
 /// The rules that run under `config`, its level flags applied last. Every
 /// project rule's examples run first, masked with `mask`, on or off, with
 /// `vars` in its pattern.
@@ -490,21 +505,6 @@ fn enable(
         enable_project_rule(rule, span, config, &mut registry)?;
     }
     Ok(registry)
-}
-
-impl Registry {
-    /// Adds the rule `id`, `enabled` when it runs, else the warnings on its
-    /// settings. Records `id` in [`Registry::flagged_off`] when only a level
-    /// flag turned it off.
-    fn add(&mut self, id: &str, enabled: Option<Enabled>, resolved: &Resolved, config: &Config) {
-        if resolved.off_by_flag {
-            self.flagged_off.insert(id.to_string());
-        }
-        match enabled {
-            Some(enabled) => self.enabled.push(enabled),
-            None => self.warnings.extend(off_warnings(id, resolved, config)),
-        }
-    }
 }
 
 /// Fails on the first config entry, then the first level flag, whose rule
@@ -572,12 +572,11 @@ fn enable_project_rule(
 /// A warning at each entry that sets settings on the rule `id`, which is
 /// off, unless only a level flag turned it off for this run.
 fn off_warnings(id: &str, resolved: &Resolved, config: &Config) -> Vec<Warning> {
-    let spans = if resolved.off_by_flag {
-        &[][..]
-    } else {
-        &resolved.setting_spans[..]
-    };
-    spans
+    if resolved.off_by_flag {
+        return Vec::new();
+    }
+    resolved
+        .setting_spans
         .iter()
         .map(|span| config.warning(span, format!("`{id}` is off, so its settings do nothing")))
         .collect()
