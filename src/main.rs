@@ -100,7 +100,8 @@ enum Command {
     ))]
     Rule {
         /// The rule to print, such as `dependency-cycle`.
-        #[arg(value_parser = PossibleValuesParser::new(gdarch::rule_ids()), hide_possible_values = true)]
+        #[arg(value_parser = PossibleValuesParser::new(gdarch::rule_ids()))]
+        #[arg(hide_possible_values = true)]
         id: Option<String>,
     },
     /// Print the shell completion script for SHELL.
@@ -236,7 +237,8 @@ fn main() -> ExitCode {
     }
 }
 
-/// Prints the completion script for `shell` and returns exit code 0.
+/// Writes the completion script for `shell` to stdout and returns exit code 0.
+/// A failed write is ignored, as in [`report`].
 fn completions(shell: Shell) -> ExitCode {
     // `generate` panics when a write fails, so a closed stdout would crash it.
     let mut script = Vec::new();

@@ -619,6 +619,7 @@ fn completions_offer_the_built_in_rule_ids() {
     // clap_complete's fish, PowerShell and elvish scripts complete no positional values.
     for shell in ["bash", "zsh"] {
         let output = gdarch().args(["completions", shell]).output().unwrap();
+        assert!(output.status.success(), "{shell}: {output:?}");
         let script = String::from_utf8(output.stdout).unwrap();
         assert!(script.contains("dependency-cycle"), "{shell}:\n{script}");
     }

@@ -422,12 +422,8 @@ pub fn rule_docs(id: Option<&str>) -> Result<String, Error> {
 }
 
 /// The IDs of the built-in rules, in the order `gdarch rule` lists them.
-#[must_use]
-pub fn rule_ids() -> Vec<&'static str> {
-    rules::builtins()
-        .iter()
-        .map(|builtin| builtin.meta.id)
-        .collect()
+pub fn rule_ids() -> impl Iterator<Item = &'static str> {
+    rules::builtins().into_iter().map(|builtin| builtin.meta.id)
 }
 
 #[cfg(test)]
