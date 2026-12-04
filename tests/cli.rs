@@ -744,14 +744,17 @@ fn check_exits_2_on_a_level_flag_for_an_unknown_rule() {
     ]));
 }
 
-/// `fan-out` is off only because of the flag, so its entry isn't stale.
+/// `fan-out` and the project rule `no-print` are off only because of the
+/// flags, so their entries aren't stale.
 #[test]
 fn check_ignore_leaves_the_rules_baseline_entries_alone() {
     assert_check_snapshot!(gdarch().args([
         "check",
         "tests/fixtures/baseline",
         "--ignore",
-        "fan-out"
+        "fan-out",
+        "--ignore",
+        "no-print"
     ]));
 }
 
