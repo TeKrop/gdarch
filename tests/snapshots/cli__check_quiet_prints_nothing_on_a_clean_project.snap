@@ -1,0 +1,15 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/minimal
+    - "-q"
+---
+success: true
+exit_code: 0
+----- stdout -----
+
+----- stderr -----
+warning: [REPO]/tests/fixtures/minimal holds no .gd, .tscn or .tres file

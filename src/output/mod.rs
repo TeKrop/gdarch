@@ -64,14 +64,11 @@ pub(crate) fn write(outcome: &Outcome, format: Format, out: &mut impl fmt::Write
     if format == Format::Json {
         return json::write(outcome, out);
     }
-    let report = &outcome.report;
-    let stale: Vec<Violation> = report.stale.iter().map(stale_violation).collect();
-    let violations = violations(outcome, format, &stale)?;
-    // `full` ends a snippet with a blank line, and the summary needs exactly one.
-    let violations = violations.trim_end_matches('\n');
+    let mut violations = String::new();
+    write_violations(outcome, format, &mut violations)?;
     if !violations.is_empty() {
         // One blank line between the violations and the summary.
-        writeln!(out, "{violations}\n")?;
+        writeln!(out, "{violations}")?;
     }
     // `github` keeps the summary plain even when color is forced, since a CI log shows it as is.
     if format == Format::Github {
@@ -79,13 +76,34 @@ pub(crate) fn write(outcome: &Outcome, format: Format, out: &mut impl fmt::Write
         summary_lines(
             &mut lines,
             &outcome.summary,
-            stale.len(),
+            outcome.report.stale.len(),
             outcome.started.elapsed(),
         )?;
         write!(out, "{}", anstream::adapter::strip_str(&lines))
     } else {
         write_summary(outcome, out)
     }
+}
+
+/// Writes the violations and stale entries of `outcome` in `format`, each
+/// line ending with a newline, or for `json` the whole document: what
+/// `check --quiet` prints.
+pub(crate) fn write_violations(
+    outcome: &Outcome,
+    format: Format,
+    out: &mut impl fmt::Write,
+) -> fmt::Result {
+    if format == Format::Json {
+        return json::write(outcome, out);
+    }
+    let stale: Vec<Violation> = outcome.report.stale.iter().map(stale_violation).collect();
+    let violations = violations(outcome, format, &stale)?;
+    // `full` ends a snippet with a blank line, which the output doesn't end with.
+    let violations = violations.trim_end_matches('\n');
+    if violations.is_empty() {
+        return Ok(());
+    }
+    writeln!(out, "{violations}")
 }
 
 /// Writes the two summary lines of `outcome`, then the line that names each

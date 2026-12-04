@@ -55,7 +55,7 @@ Out of v0.1:
 - A SARIF reporter (after v0.1, a fifth `Format` variant).
 - An HTML architecture report (after v0.1, its own map, [issue 30](https://github.com/TeKrop/gdarch/issues/30)).
 - An `exempt` setting on `dependency-cycle` (after v0.1 if users ask).
-- A `--color`, `--quiet` or `--verbose` flag, `--format json` on `rule`, filtering for `baseline`, and listing project rules in `rule`.
+- A `--color` or `--verbose` flag, `--format json` on `rule`, filtering for `baseline`, and listing project rules in `rule`.
 - Versioned docs, rule redirects, a changelog page and a playground on the site.
 - macOS in CI, musl targets, SHA-pinned actions, a tag ruleset on `v*`, and Dependabot for the dev tool table.
 
@@ -777,6 +777,8 @@ Accepted cost: moving or renaming a file churns its entries.
 
 `-o <file>` (`--output-file`) writes the output to the file in the `--format` format, without color, and replaces a file already there. In the text formats the file holds the same text stdout would get, so it also ends with the summary lines. stdout then gets only the summary lines below, with the rule line and the stale entry line when they apply, so a CI step can keep `json` on disk and a readable summary in its log. `-o` takes no second format for stdout, as in ruff and eslint. A file that can't be written exits 2 after the warnings, with nothing on stdout.
 
+`-q` (`--quiet`) leaves the summary lines out of stdout, the rule line and the stale entry line with them, as ruff's `-q` does. Every violation and stale entry still prints, `warn` level included, unlike eslint's `--quiet`. stderr keeps every warning, since a warning says gdarch couldn't read something. `json` keeps its whole document, `summary` included. With `-o`, stdout gets nothing and the file still ends with the summary lines. A run with nothing to report prints nothing on stdout. The exit code doesn't change.
+
 A message describes the problem at its location and never restates the path the header opens with, since every format prints that path next to it. A cycle's chain is the exception, since it starts and ends at that path.
 
 - **`concise`:** one line per violation, the header line `regular` prints, with nothing below it.
@@ -891,7 +893,7 @@ Built with clap. A bare `gdarch` prints help and exits 2. `--version` and `--sch
 
 | Command | Arguments | Flags | Library function |
 |---|---|---|---|
-| `check` | `[PATH]...`, the focus | `--config`, `--format`, `-o`/`--output-file` | `check(root, config, focus)` |
+| `check` | `[PATH]...`, the focus | `--config`, `--format`, `-o`/`--output-file`, `-q`/`--quiet` | `check(root, config, focus)` |
 | `baseline` | `[PATH]`, only locates the project. More than one exits 2. | `--config`, `--add` | `update_baseline(root, config, update)`, where `--add` gives `BaselineUpdate::Add` |
 | `init` | `[PATH]`, only locates the project | none | `init_config` |
 | `rule` | `[ID]` | none | `rule_docs` |

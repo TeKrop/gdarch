@@ -77,6 +77,13 @@ impl Outcome {
         }
     }
 
+    /// [`Outcome::display`] without the summary lines that follow the
+    /// violations: what `check --quiet` prints. `json` keeps its whole
+    /// document. Empty when nothing is reported.
+    pub fn display_violations(&self, format: Format) -> impl fmt::Display + '_ {
+        fmt::from_fn(move |f| output::write_violations(self, format, f))
+    }
+
     /// The two summary lines, then the line naming the reported rules and
     /// the line on stale entries when they apply: what `check -o` prints on
     /// the terminal. Like [`Outcome::display`], it may hold ANSI styles.

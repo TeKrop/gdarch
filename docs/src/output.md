@@ -8,6 +8,8 @@ icon: lucide/file-output
 
 `-o <file>` writes the output to a file instead, without color. The terminal then gets only the summary lines and, when they apply, the line naming the rules to read and the line on stale entries. In CI, `gdarch check --format json -o report.json` keeps the document for a later step and a readable summary in the log.
 
+`-q` (`--quiet`) leaves the summary lines out of the terminal and prints only the violations. With `-o` the terminal gets nothing. Warnings still go to stderr, `json` keeps its whole document, and the exit code doesn't change.
+
 | Format | Use it for |
 |---|---|
 | [`concise`](#concise) | One line per violation, for `grep` and `wc -l` |
