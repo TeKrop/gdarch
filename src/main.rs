@@ -120,7 +120,7 @@ struct CheckArgs {
     /// Write the violations to this file, and only the summary to stdout.
     #[arg(short, long, value_name = "FILE", value_hint = ValueHint::FilePath)]
     output_file: Option<PathBuf>,
-    /// Print the violations without the summary.
+    /// Leave the summary lines out of stdout.
     #[arg(short, long)]
     quiet: bool,
 }
@@ -187,19 +187,19 @@ fn report(outcome: &gdarch::Outcome, args: &CheckArgs) -> ExitCode {
         let line = gdarch::warning_line(warning, outcome.root_from_cwd());
         let _ = writeln!(anstream::stderr(), "{line}");
     }
-    // A closed stdout leaves nothing to write to. anstream drops color off a terminal.
-    if let Some(path) = &args.output_file {
-        if let Err(error) = outcome.write_to(path, format) {
-            return fail(&error);
-        }
-        if !args.quiet {
-            let _ = write!(anstream::stdout(), "{}", outcome.display_summary());
-        }
-    } else if args.quiet {
-        let _ = write!(anstream::stdout(), "{}", outcome.display_violations(format));
-    } else {
-        let _ = write!(anstream::stdout(), "{}", outcome.display(format));
+    if let Some(path) = &args.output_file
+        && let Err(error) = outcome.write_to(path, format)
+    {
+        return fail(&error);
     }
+    // A closed stdout leaves nothing to write to. anstream drops color off a terminal.
+    let mut stdout = anstream::stdout();
+    let _ = match (&args.output_file, args.quiet) {
+        (None, false) => write!(stdout, "{}", outcome.display(format)),
+        (None, true) => write!(stdout, "{}", outcome.display_violations(format)),
+        (Some(_), false) => write!(stdout, "{}", outcome.display_summary()),
+        (Some(_), true) => Ok(()),
+    };
     if outcome.failed() {
         ExitCode::FAILURE
     } else {

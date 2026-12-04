@@ -38,7 +38,7 @@ Options:
           Write the violations to this file, and only the summary to stdout
 
   -q, --quiet
-          Print the violations without the summary
+          Leave the summary lines out of stdout
 
   -h, --help
           Print help (see a summary with '-h')
@@ -78,7 +78,7 @@ Writes the violations to this file in the `--format` format, without color, and 
 
 ### `-q`, `--quiet`
 
-Prints the violations without the summary lines, the line naming the rules and the line on stale entries. Every violation still prints, warnings included. Warnings about the config or a script gdarch couldn't parse still go to stderr. `json` keeps its whole document. With `-o`, the terminal gets nothing and the file still ends with the summary. The exit code doesn't change.
+Leaves out the summary lines, the line naming the rules and the line on stale entries. Every violation and stale entry still prints, `warn` level included. Warnings about the config or a script gdarch couldn't parse still go to stderr. `json` keeps its whole document. With `-o`, the terminal gets nothing and the file still ends with the summary. The exit code doesn't change.
 
 ## Examples
 

@@ -98,7 +98,7 @@ pub(crate) fn write_violations(
     }
     let stale: Vec<Violation> = outcome.report.stale.iter().map(stale_violation).collect();
     let violations = violations(outcome, format, &stale)?;
-    // `full` ends a snippet with a blank line, which the output doesn't end with.
+    // Trim the blank line `full` leaves after its last snippet.
     let violations = violations.trim_end_matches('\n');
     if violations.is_empty() {
         return Ok(());

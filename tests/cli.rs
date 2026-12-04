@@ -611,6 +611,28 @@ fn check_quiet_prints_the_violations_and_warnings_without_the_summary() {
 }
 
 #[test]
+fn check_quiet_keeps_warn_level_violations() {
+    assert_check_snapshot!(gdarch().args([
+        "check",
+        "tests/fixtures/dependency-cycle",
+        "--config",
+        "tests/fixtures/config/warn.toml",
+        "-q"
+    ]));
+}
+
+#[test]
+fn check_quiet_format_full_ends_without_a_blank_line() {
+    assert_check_snapshot!(gdarch().args([
+        "check",
+        "tests/fixtures/dependency-cycle",
+        "--format",
+        "full",
+        "-q"
+    ]));
+}
+
+#[test]
 fn check_quiet_prints_nothing_on_a_clean_project() {
     assert_check_snapshot!(gdarch().args(["check", "tests/fixtures/minimal", "-q"]));
 }
