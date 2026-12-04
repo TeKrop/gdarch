@@ -650,11 +650,7 @@ fn check_quiet_format_github_drops_the_summary_and_keeps_stale_entries() {
 
 #[test]
 fn check_quiet_keeps_the_json_document_whole() {
-    let quiet = check_json(&["tests/fixtures/dependency-cycle", "-q"])
-        .output()
-        .expect("gdarch runs");
-    let document = String::from_utf8_lossy(&quiet.stdout);
-    assert!(document.contains("\"summary\""), "{document}");
+    assert_check_snapshot!(check_json(&["tests/fixtures/dependency-cycle", "-q"]));
 }
 
 #[test]
