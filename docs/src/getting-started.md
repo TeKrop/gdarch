@@ -14,6 +14,22 @@ Install gdarch from [crates.io](https://crates.io/crates/gdarch) with Cargo:
 cargo install gdarch
 ```
 
+Or use a prebuilt binary from the [latest release](https://github.com/TeKrop/gdarch/releases/latest).
+
+On Linux and macOS:
+
+```sh
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/TeKrop/gdarch/releases/latest/download/gdarch-installer.sh | sh
+```
+
+On Windows:
+
+```powershell
+powershell -ExecutionPolicy Bypass -c "irm https://github.com/TeKrop/gdarch/releases/latest/download/gdarch-installer.ps1 | iex"
+```
+
+You can also download the archive for your platform from the release page and put `gdarch` on your `PATH`.
+
 ## Shell completion
 
 `gdarch completions <shell>` prints a script that completes gdarch's commands and options. In bash, zsh and fish it also completes paths, and in bash and zsh the rule IDs after `gdarch rule`. Save the script where your shell loads completions from, and write it again after you upgrade gdarch.

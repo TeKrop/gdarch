@@ -47,5 +47,6 @@ The Zensical site in `docs/src` is the one place where icons are allowed, as an 
 - Each family page has one icon, set in `Family::icon`: `link` Coupling, `brick-wall` Boundaries, `list-tree` Node access, `radio` Signals. A new family gets one too. Its section heading on the rules index, which links to the family page, gets the same icon.
 - Rule pages, section headings, bullets and prose get no icon, except a rule's level and its fix headings.
 - A rule page's fix shows `### :lucide-circle-x:{ .fix-before } Before` and `### :lucide-circle-check:{ .fix-after } After`. `gdarch rule <id>` prints the same headings without the icons.
+- A yes or no cell in a table shows `:lucide-circle-check:{ .fix-after } yes` or `:lucide-circle-x:{ .fix-before } no`, like the levels on the presets page.
 - Notes, warnings and tips use callouts (`> [!NOTE]`, `> [!WARNING]`, `> [!TIP]`), with no icon inside.
 - The README, SPEC, GLOSSARY, rustdoc and CLI output get no icons.

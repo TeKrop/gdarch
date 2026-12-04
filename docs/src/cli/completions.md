@@ -47,11 +47,11 @@ Every script completes the commands and the options. The rest depends on the scr
 
 | Shell | `--format` values | Paths | Rule IDs after `gdarch rule` |
 |---|---|---|---|
-| bash | yes | yes | yes |
-| zsh | yes | yes | yes |
-| fish | yes | yes | no |
-| PowerShell | no | no | no |
-| elvish | no | no | no |
+| bash | :lucide-circle-check:{ .fix-after } yes | :lucide-circle-check:{ .fix-after } yes | :lucide-circle-check:{ .fix-after } yes |
+| zsh | :lucide-circle-check:{ .fix-after } yes | :lucide-circle-check:{ .fix-after } yes | :lucide-circle-check:{ .fix-after } yes |
+| fish | :lucide-circle-check:{ .fix-after } yes | :lucide-circle-check:{ .fix-after } yes | :lucide-circle-x:{ .fix-before } no |
+| PowerShell | :lucide-circle-x:{ .fix-before } no | :lucide-circle-x:{ .fix-before } no | :lucide-circle-x:{ .fix-before } no |
+| elvish | :lucide-circle-x:{ .fix-before } no | :lucide-circle-x:{ .fix-before } no | :lucide-circle-x:{ .fix-before } no |
 
 The script lists the built-in rule IDs of the gdarch that wrote it, so write it again after you upgrade gdarch.
 
