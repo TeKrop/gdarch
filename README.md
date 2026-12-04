@@ -78,6 +78,23 @@ The rules come in four families:
 
 The [documentation](https://tekrop.github.io/gdarch/) has the full rule list, the [presets](https://tekrop.github.io/gdarch/presets.html), the [configuration](https://tekrop.github.io/gdarch/config.html) and how gdarch works.
 
+## Use with AI agents
+
+A coding agent can run gdarch and fix what it finds. Paste this into the `AGENTS.md`, `CLAUDE.md` or other instructions file of your project:
+
+```markdown
+## gdarch
+
+This project checks its architecture with gdarch. After changing `.gd`, `.tscn` or `.tres` files:
+
+1. Run `gdarch check --format json`. Exit 0 passes, 1 means a violation or a stale baseline entry, 2 means the check couldn't run.
+2. For each violation that isn't `"baselined": true`, run `gdarch rule <rule>` and fix the code the way its page shows.
+3. When `stale` lists entries, run `gdarch baseline` to drop them, and commit the file.
+4. Don't add a `# gdarch:allow` comment, an `exclude` or a baseline entry, and don't run `gdarch baseline --add`, unless I ask.
+```
+
+[AI agents](https://tekrop.github.io/gdarch/agents.html) explains the JSON report, has an Agent Skill to install, and links the site's `llms.txt`.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). For a security problem, follow [SECURITY.md](SECURITY.md).

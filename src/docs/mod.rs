@@ -273,6 +273,8 @@ fn source_item(source: &Source) -> String {
 #[cfg(test)]
 mod config_page;
 #[cfg(test)]
+mod llms;
+#[cfg(test)]
 mod nav;
 #[cfg(test)]
 mod pages;

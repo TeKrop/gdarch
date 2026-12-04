@@ -1,0 +1,77 @@
+# gdarch
+
+> gdarch checks the architecture of a Godot 4.7+ project. It reads the project's `.gd`, `.tscn` and `.tres` files and `project.godot`, builds the graph of which files depend on which, and flags the structure that published Godot advice warns against. It never runs the game.
+
+Run `gdarch check --format json` for the violations and `gdarch rule <id>` for how to fix one. [AI agents](https://tekrop.github.io/gdarch/agents.html) says how to act on the output. [llms-full.txt](https://tekrop.github.io/gdarch/llms-full.txt) holds every page listed here outside `Optional`, in one file.
+
+## User guide
+
+- [Getting started](https://tekrop.github.io/gdarch/getting-started.html)
+- [Presets](https://tekrop.github.io/gdarch/presets.html)
+- [Configuration](https://tekrop.github.io/gdarch/config.html)
+- [Suppressions and baseline](https://tekrop.github.io/gdarch/suppressions.html)
+- [Output formats and exit codes](https://tekrop.github.io/gdarch/output.html)
+- [Command line](https://tekrop.github.io/gdarch/cli/index.html)
+- [check](https://tekrop.github.io/gdarch/cli/check.html)
+- [baseline](https://tekrop.github.io/gdarch/cli/baseline.html)
+- [init](https://tekrop.github.io/gdarch/cli/init.html)
+- [rule](https://tekrop.github.io/gdarch/cli/rule.html)
+- [completions](https://tekrop.github.io/gdarch/cli/completions.html)
+- [AI agents](https://tekrop.github.io/gdarch/agents.html)
+
+## Rules
+
+- [Rules](https://tekrop.github.io/gdarch/rules/index.html)
+- [Coupling](https://tekrop.github.io/gdarch/rules/coupling/index.html)
+- [allowed-autoloads](https://tekrop.github.io/gdarch/rules/allowed-autoloads.html): An autoload that isn't in `allow`
+- [class-ref-cycle](https://tekrop.github.io/gdarch/rules/class-ref-cycle.html): A dependency cycle between files that needs a class-ref
+- [dependency-cycle](https://tekrop.github.io/gdarch/rules/dependency-cycle.html): A dependency cycle between files
+- [fan-in](https://tekrop.github.io/gdarch/rules/fan-in.html): A file that more than `max` files depend on
+- [fan-out](https://tekrop.github.io/gdarch/rules/fan-out.html): A file that depends on more than `max` files
+- [folder-cycle](https://tekrop.github.io/gdarch/rules/folder-cycle.html): A dependency cycle between folder groups
+- [public-interface](https://tekrop.github.io/gdarch/rules/public-interface.html): A class with too many public members
+- [scene-inheritance-depth](https://tekrop.github.io/gdarch/rules/scene-inheritance-depth.html): An inherited scene more than `max` steps deep
+- [script-inheritance-depth](https://tekrop.github.io/gdarch/rules/script-inheritance-depth.html): A class more than `max` classes deep in its `extends` chain
+- [static-var](https://tekrop.github.io/gdarch/rules/static-var.html): A `static var`, which is global state
+- [Boundaries](https://tekrop.github.io/gdarch/rules/boundaries/index.html)
+- [dropped-scene-child](https://tekrop.github.io/gdarch/rules/dropped-scene-child.html): A node added inside a subscene that Godot drops on save
+- [layer-dependency](https://tekrop.github.io/gdarch/rules/layer-dependency.html): A dependency that goes against the order of `layers`
+- [missing-resource-path](https://tekrop.github.io/gdarch/rules/missing-resource-path.html): A `res://` or `uid://` path that names nothing
+- [port-only-use](https://tekrop.github.io/gdarch/rules/port-only-use.html): Code that names a port's adapter outside the wiring
+- [private-member-access](https://tekrop.github.io/gdarch/rules/private-member-access.html): A `_member` used on anything but `self`
+- [protected-use](https://tekrop.github.io/gdarch/rules/protected-use.html): A use of protected files from a file outside `allow`
+- [Node access](https://tekrop.github.io/gdarch/rules/node-access/index.html)
+- [editable-children](https://tekrop.github.io/gdarch/rules/editable-children.html): A scene that reaches inside a subscene it instances
+- [foreign-node-access](https://tekrop.github.io/gdarch/rules/foreign-node-access.html): `get_node()` or `get_parent()` called on another node
+- [long-node-path](https://tekrop.github.io/gdarch/rules/long-node-path.html): A node path with more than `max` segments
+- [node-path-leaves-scene](https://tekrop.github.io/gdarch/rules/node-path-leaves-scene.html): An exported `NodePath` in a scene that points outside it
+- [node-search](https://tekrop.github.io/gdarch/rules/node-search.html): A `find_child()` or `find_children()` call
+- [root-node-access](https://tekrop.github.io/gdarch/rules/root-node-access.html): A node lookup from the scene tree's root
+- [upward-node-access](https://tekrop.github.io/gdarch/rules/upward-node-access.html): A script that reaches up the scene tree
+- [Signals](https://tekrop.github.io/gdarch/rules/signals/index.html)
+- [local-bus-signal](https://tekrop.github.io/gdarch/rules/local-bus-signal.html): An event bus signal that only one scene and its child use
+- [signal-bubbling](https://tekrop.github.io/gdarch/rules/signal-bubbling.html): A signal re-emitted through two or more parents in a row
+- [signal-by-name](https://tekrop.github.io/gdarch/rules/signal-by-name.html): A signal connected or emitted by its name as a string
+- [Project rules](https://tekrop.github.io/gdarch/project-rules.html)
+
+## Internals
+
+- [How gdarch works](https://tekrop.github.io/gdarch/how-it-works/index.html)
+- [The project](https://tekrop.github.io/gdarch/how-it-works/project.html)
+- [Script facts](https://tekrop.github.io/gdarch/how-it-works/facts.html)
+- [The dependency graph](https://tekrop.github.io/gdarch/how-it-works/graph/index.html)
+- [Resolution](https://tekrop.github.io/gdarch/how-it-works/graph/resolution.html)
+- [Node paths](https://tekrop.github.io/gdarch/how-it-works/graph/node-paths.html)
+- [Signal receivers and flows](https://tekrop.github.io/gdarch/how-it-works/graph/signals.html)
+- [The rule model](https://tekrop.github.io/gdarch/how-it-works/rules.html)
+- [Results](https://tekrop.github.io/gdarch/how-it-works/results.html)
+- [A worked example](https://tekrop.github.io/gdarch/how-it-works/example.html)
+- [Where it lives in the code](https://tekrop.github.io/gdarch/how-it-works/code.html)
+- [Contributor guide](https://tekrop.github.io/gdarch/contributing.html)
+
+## Optional
+
+- [gdarch](https://tekrop.github.io/gdarch/index.html)
+- [Sources](https://tekrop.github.io/gdarch/sources.html)
+- [Release notes](https://tekrop.github.io/gdarch/release-notes.html)
+- [Roadmap](https://tekrop.github.io/gdarch/roadmap.html)

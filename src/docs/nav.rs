@@ -49,7 +49,7 @@ const NAV_TAIL: &str = concat!(
 /// rules, with the rule pages under their family pages and the project rules guide last,
 /// the internals, the sources, the release notes and the roadmap. A page with children
 /// comes first in its list, and `navigation.indexes` makes it the section's index page.
-fn nav(builtins: &[Registered]) -> String {
+pub(super) fn nav(builtins: &[Registered]) -> String {
     let mut nav = concat!(
         "nav = [\n",
         "    { \"gdarch\" = \"index.md\" },\n",
@@ -67,6 +67,7 @@ fn nav(builtins: &[Registered]) -> String {
         "            { \"rule\" = \"cli/rule.md\" },\n",
         "            { \"completions\" = \"cli/completions.md\" },\n",
         "        ] },\n",
+        "        { \"AI agents\" = \"agents.md\" },\n",
         "    ] },\n",
         "    { \"Rules\" = [\n",
         "        \"rules/index.md\",\n",
