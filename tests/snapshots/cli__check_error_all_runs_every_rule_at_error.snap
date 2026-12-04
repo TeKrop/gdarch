@@ -1,0 +1,30 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/facts
+    - "--error"
+    - all
+---
+success: false
+exit_code: 1
+----- stdout -----
+tests/fixtures/facts/level.tscn: error[dependency-cycle] 2 files depend on each other through 2 dependencies: level.tscn -> stats.tres -> level.tscn
+    tests/fixtures/facts/level.tscn:19 -> tests/fixtures/facts/stats.tres (resource-ref)
+    tests/fixtures/facts/stats.tres:8 -> tests/fixtures/facts/level.tscn (resource-ref)
+tests/fixtures/facts/level.tscn:4:1: error[missing-resource-path] `res://weapons/gun.tscn` names no file or folder
+tests/fixtures/facts/level.tscn:25:1: error[editable-children] the scene turns on Editable Children for subscene `Gun`, which opens its inner nodes to edits
+tests/fixtures/facts/player.gd:8:12: error[static-var] `static var count` keeps state that every user of the class shares
+tests/fixtures/facts/player.gd:29:2: error[foreign-node-access] `owner.get_node("Hud")` looks inside another node; let that node expose what you need, or keep a node of your own scene in a `%` field
+tests/fixtures/facts/project.godot:13:1: error[allowed-autoloads] autoload `Events` isn't in `allow`
+tests/fixtures/facts/project.godot:13:1: error[missing-resource-path] `res://events.gd` names no file or folder
+tests/fixtures/facts/project.godot:14:1: error[allowed-autoloads] autoload `Save` isn't in `allow`
+tests/fixtures/facts/project.godot:14:1: error[missing-resource-path] `res://save/save.gd` names no file or folder
+
+Checked 5 files (3 gd, 1 tscn, 1 tres) in [TIME], 11 references not resolved, listed in --format json
+Found 9 errors
+Read a rule with gdarch rule <id>: allowed-autoloads, dependency-cycle, editable-children, foreign-node-access, missing-resource-path, static-var
+
+----- stderr -----

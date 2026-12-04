@@ -6,7 +6,9 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::builder::{PossibleValuesParser, Styles};
-use clap::{Args, CommandFactory, Parser, Subcommand, ValueEnum, ValueHint};
+use clap::{
+    ArgMatches, Args, CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum, ValueHint,
+};
 use clap_complete::Shell;
 
 /// The help screens' styles, from the palette of gdarch's reports.
@@ -41,6 +43,8 @@ enum Command {
             ("gdarch check", "Check the project in the current folder"),
             ("gdarch check scenes/player.gd", "Report only what touches one file"),
             ("gdarch check --format github", "Write GitHub Actions annotations"),
+            ("gdarch check --error all", "Fail on warnings too"),
+            ("gdarch check --min-level error", "Report only the errors"),
             ("gdarch check -o report.txt", "Write the violations to a file"),
         ],
     ))]
@@ -123,6 +127,70 @@ struct CheckArgs {
     /// Leave the summary lines out of stdout.
     #[arg(short, long)]
     quiet: bool,
+    /// Run a rule, or `all` rules, at `error`. The last flag for a rule wins.
+    #[arg(long, value_name = "ID")]
+    error: Vec<String>,
+    /// Run a rule, or `all` rules, at `warn`. The last flag for a rule wins.
+    #[arg(long, value_name = "ID")]
+    warn: Vec<String>,
+    /// Turn a rule, or `all` rules, off. The last flag for a rule wins.
+    #[arg(long, value_name = "ID")]
+    ignore: Vec<String>,
+    /// Leave lower-level violations out of the report. The exit code stays.
+    #[arg(long, value_enum, value_name = "LEVEL", default_value_t = MinLevel::Warn)]
+    min_level: MinLevel,
+}
+
+/// The `--min-level` values.
+#[derive(Clone, Copy, ValueEnum)]
+enum MinLevel {
+    /// Report every violation.
+    Warn,
+    /// Report only `error` violations.
+    Error,
+}
+
+impl From<MinLevel> for gdarch::Level {
+    fn from(level: MinLevel) -> Self {
+        match level {
+            MinLevel::Warn => Self::Warn,
+            MinLevel::Error => Self::Error,
+        }
+    }
+}
+
+/// The `--error`, `--warn` and `--ignore` flags of `check`'s `matches`, in
+/// command-line order, which the derived `CheckArgs` loses.
+fn level_flags(matches: &ArgMatches) -> Vec<gdarch::LevelFlag> {
+    let kinds = [
+        ("error", Some(gdarch::Level::Error)),
+        ("warn", Some(gdarch::Level::Warn)),
+        ("ignore", None),
+    ];
+    let mut flags: Vec<(usize, gdarch::LevelFlag)> = kinds
+        .into_iter()
+        .flat_map(|(id, level)| flags_of(matches, id, level))
+        .collect();
+    flags.sort_by_key(|(index, _)| *index);
+    flags.into_iter().map(|(_, flag)| flag).collect()
+}
+
+/// The values of the flag `id` in `matches`, each with its index on the
+/// command line, as flags that set `level`.
+fn flags_of(
+    matches: &ArgMatches,
+    id: &str,
+    level: Option<gdarch::Level>,
+) -> Vec<(usize, gdarch::LevelFlag)> {
+    let (Some(indices), Some(rules)) = (matches.indices_of(id), matches.get_many::<String>(id))
+    else {
+        return Vec::new();
+    };
+    let flag = |rule: &String| gdarch::LevelFlag {
+        level,
+        rule: rule.clone(),
+    };
+    indices.zip(rules.map(flag)).collect()
 }
 
 /// The `--format` values. The library's `Format` stays free of clap.
@@ -208,14 +276,21 @@ fn report(outcome: &gdarch::Outcome, args: &CheckArgs) -> ExitCode {
 }
 
 fn main() -> ExitCode {
-    let cli = Cli::parse();
+    // `ArgMatches` keeps the order of the level flags, which `Cli` loses.
+    let matches = Cli::command().get_matches();
+    let cli = Cli::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
     let Some(command) = cli.command else {
         // clap prints help for a bare `gdarch`, so only `--schema-version` gets here.
         let _ = writeln!(anstream::stdout(), "{}", gdarch::SCHEMA_VERSION);
         return ExitCode::SUCCESS;
     };
     match command {
-        Command::Check(args) => check(&args),
+        Command::Check(args) => {
+            let flags = matches
+                .subcommand_matches("check")
+                .map_or_else(Vec::new, level_flags);
+            check(&args, &flags)
+        }
         Command::Baseline { path, config, add } => {
             let update = if add {
                 gdarch::BaselineUpdate::Add
@@ -247,11 +322,14 @@ fn completions(shell: Shell) -> ExitCode {
 }
 
 /// Runs `gdarch check` on its paths, the first locating the project, or on
-/// the current folder.
-fn check(args: &CheckArgs) -> ExitCode {
+/// the current folder, with the level `flags` in command-line order.
+fn check(args: &CheckArgs, flags: &[gdarch::LevelFlag]) -> ExitCode {
     let root = args.paths.first().map_or(Path::new("."), PathBuf::as_path);
-    match gdarch::check(root, args.config.as_deref(), &args.paths) {
-        Ok(outcome) => report(&outcome, args),
+    match gdarch::check(root, args.config.as_deref(), &args.paths, flags) {
+        Ok(mut outcome) => {
+            outcome.hide_below(args.min_level.into());
+            report(&outcome, args)
+        }
         Err(error) => fail(&error),
     }
 }

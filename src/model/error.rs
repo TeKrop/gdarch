@@ -36,6 +36,11 @@ pub enum Error {
         /// The ID as given.
         id: String,
     },
+    /// A `--error`, `--warn` or `--ignore` flag names no built-in or project rule.
+    UnknownRuleFlag {
+        /// The flag as given, as in `--ignore fan-outt`.
+        flag: String,
+    },
 }
 
 /// A problem that doesn't stop the run or change the exit code: one in the
@@ -150,6 +155,9 @@ impl fmt::Display for Error {
                     "no built-in rule is called `{id}`, `gdarch rule` lists them"
                 )
             }
+            Self::UnknownRuleFlag { flag } => {
+                write!(f, "`{flag}` names no built-in or project rule")
+            }
         }
     }
 }
@@ -157,7 +165,10 @@ impl fmt::Display for Error {
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Config { .. } | Self::Path { .. } | Self::UnknownRule { .. } => None,
+            Self::Config { .. }
+            | Self::Path { .. }
+            | Self::UnknownRule { .. }
+            | Self::UnknownRuleFlag { .. } => None,
             Self::Io { source, .. } => Some(source),
         }
     }

@@ -582,9 +582,10 @@ Each field is resolved on its own, and a later step wins:
 1. the rule's built-in default;
 2. the parent of a custom preset (`extends`), recursively;
 3. the chosen preset;
-4. `[rules]`.
+4. `[rules]`;
+5. `check`'s `--error`, `--warn` and `--ignore` flags (11), in command-line order.
 
-A list replaces the earlier list and never appends to it. The command line can't override rules.
+A list replaces the earlier list and never appends to it. The flags set a rule's level only, never its settings. Each takes a built-in or project rule ID, or `all` for every rule, rules at `off` included, and the last flag for a rule wins: `--ignore all --error fan-out` runs only `fan-out`. An ID that names no rule exits 2, as an unknown ID in `[rules]` does, so `all` can't be a project rule's ID. A rule that config turns on and a flag turns off gets no config warning for its settings (7.9), its allows stay quiet (8.3), and its baseline entries aren't stale (9.4).
 
 Example: `strict` sets `fan-out` to `warn`, `[presets.mine]` extends it with `max = 12`, and `[rules]` sets `fan-out = "error"`. The result is `error` with `max = 12`.
 
@@ -653,7 +654,7 @@ Config errors: an entry with no `paths`, a `paths` or `allow` entry that matches
 
 Config warnings print on stderr like parse warnings. They aren't violations, they don't change the exit code, they never go into the baseline, and in `json` they go in the `warnings` list. The first five below always show, even with a focus. Unused allows and unused per-rule `exclude` entries follow the focus (see [11](#11-command-line-interface)).
 
-- a setting on a rule that resolves to `off`;
+- a setting on a rule that resolves to `off`, unless only a `check` level flag turns it off (7.5);
 - a `protected-use` `allow` entry that no dependency into its protected files uses in this run;
 - a port that no script extends;
 - a top-level `exclude` entry that removes nothing;
@@ -750,7 +751,7 @@ A run groups its violations by rule, path and key. If it finds more than the cou
 
 ### 9.4 Stale entries
 
-An entry is **stale** when it matches nothing, or allows more than the run finds (a lower count, or a measured value below the stored one). These are stale too: an entry whose rule is `off` or no longer exists, an entry whose file is now excluded, and an entry whose violation is now suppressed.
+An entry is **stale** when it matches nothing, or allows more than the run finds (a lower count, or a measured value below the stored one). These are stale too: an entry whose rule is `off` (unless config turns it on and only `check --ignore` turns it off, 7.5) or no longer exists, an entry whose file is now excluded, and an entry whose violation is now suppressed.
 
 A stale entry fails the run with exit 1, so a fix also shrinks the baseline. Known cost: turning a rule off for a while drops its entries.
 
@@ -840,7 +841,7 @@ Every format prints paths with `/` and no `res://`. `concise`, `regular`, `full`
 ```json
 {
   "tool": "gdarch", "version": "0.1.0", "schema_version": 1,
-  "summary": { "errors": 3, "warnings": 2, "baselined": 40, "files": 41, "gd": 30, "tscn": 8, "tres": 3,
+  "summary": { "errors": 3, "warnings": 2, "hidden": 0, "baselined": 40, "files": 41, "gd": 30, "tscn": 8, "tres": 3,
                "unparsed": 1, "unresolved": 7 },
   "violations": [
     { "rule": "…", "level": "error", "path": "…", "line": 12, "column": 5,
@@ -862,6 +863,7 @@ Every format prints paths with `/` and no `res://`. `concise`, `regular`, `full`
 - `docs_url` is the rule's page, which lists its sources. Sources aren't copied into the record. A project rule has no page, so its records leave `docs_url` out.
 - `help` is the rule's one-line fix, the line `full` prints. A project rule has none, so its records leave `help` out.
 - `json` keeps baselined violations, marked `baselined: true`. `summary.errors` and `summary.warnings` count only the others.
+- `check --min-level error` leaves `warn` violations out of `violations`, baselined ones too, as every format does. `summary.warnings` still counts them, and `summary.hidden` counts the ones the baseline doesn't accept.
 - `stale` lists the stale entries inside the focus as the baseline file writes them, sorted by rule, path and key.
 - Tangle violations also carry `members`, the sorted member paths, and every inner dependency in `related` with file, line, target and mechanism.
 - `keys` lists the baseline entries the violation needs (9.2), each a `path` and a `key`. Most rules give one, a tangle one per inner file pair.
@@ -884,7 +886,8 @@ Every format prints paths with `/` and no `res://`. `concise`, `regular`, `full`
 
 - A file that fails to parse prints a warning on stderr and is counted as `unparsed`. It never changes the exit code.
 - Config warnings never change the exit code.
-- There is no `--fail-on` or `--warnings-as-errors`. Raising a rule to `error` in config does that job.
+- There is no `--fail-on` or `--warnings-as-errors`. `--error all`, or raising a rule to `error` in config, does that job.
+- `--min-level` only changes what the report shows, never the exit code.
 - With a focus, only reported items count toward the exit code.
 
 ## 11. Command-line interface
@@ -893,7 +896,7 @@ Built with clap. A bare `gdarch` prints help and exits 2. `--version` and `--sch
 
 | Command | Arguments | Flags | Library function |
 |---|---|---|---|
-| `check` | `[PATH]...`, the focus | `--config`, `--format`, `-o`/`--output-file`, `-q`/`--quiet` | `check(root, config, focus)` |
+| `check` | `[PATH]...`, the focus | `--config`, `--format`, `-o`/`--output-file`, `-q`/`--quiet`, `--error`/`--warn`/`--ignore <ID>`, `--min-level <warn\|error>` | `check(root, config, focus, flags)`, then `Outcome::hide_below(min_level)` |
 | `baseline` | `[PATH]`, only locates the project. More than one exits 2. | `--config`, `--add` | `update_baseline(root, config, update)`, where `--add` gives `BaselineUpdate::Add` |
 | `init` | `[PATH]`, only locates the project | none | `init_config` |
 | `rule` | `[ID]` | none | `rule_docs` |
@@ -901,6 +904,8 @@ Built with clap. A bare `gdarch` prints help and exits 2. `--version` and `--sch
 **Finding the project.** `PATH` defaults to `.`. gdarch searches from each path upward for the first `project.godot`. It exits 2 if a path doesn't exist, if no `project.godot` is found, or if the paths belong to different projects.
 
 **Focus.** The files and folders named on `check`'s command line. A focused check still analyzes the whole project. It reports a violation, a stale entry or an unused-suppression warning only when the item's `path` or any related location is inside the focus. Parse warnings, duplicate `class_name` and uid warnings, and unresolved references always cover the whole project. A focus path that `exclude` or `.gdignore` removes gives one warning (`x.gd is not a project file`). With no path, or with the root's `project.godot` among the paths, the focus is the whole project.
+
+**Level flags.** `--error`, `--warn` and `--ignore` repeat, and their command-line order is merge step 5 (7.5). `--min-level` defaults to `warn`. With `error`, every rule still runs and every format leaves the `warn` violations out, the summary's `Found` line adds `, N warnings hidden`, and the exit code stays (10.4). `baseline` takes none of these flags and always works from the full config, so clap rejects them there with exit 2.
 
 **`init`.** Writes `gdarch.toml` next to `project.godot` with `preset = "recommended"` and a comment linking the config reference. It refuses to overwrite an existing file (exit 2), prints a hint to run `gdarch baseline`, and doesn't write the baseline. There is no `--preset` flag.
 

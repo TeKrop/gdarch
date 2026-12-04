@@ -18,6 +18,7 @@ exit_code: 1
   "summary": {
     "errors": 5,
     "warnings": 0,
+    "hidden": 0,
     "baselined": 0,
     "files": 21,
     "gd": 18,

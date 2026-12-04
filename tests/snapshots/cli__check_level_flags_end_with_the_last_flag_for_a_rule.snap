@@ -1,0 +1,29 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/fan-out
+    - "--ignore"
+    - all
+    - "--error"
+    - fan-out
+---
+success: false
+exit_code: 1
+----- stdout -----
+tests/fixtures/fan-out/hud.gd: error[fan-out] depends on 3 project files, more than the max of 2
+    tests/fixtures/fan-out/hud.gd:2 -> tests/fixtures/fan-out/score.gd (preload)
+    tests/fixtures/fan-out/hud.gd:3 -> tests/fixtures/fan-out/clock.gd (preload)
+    tests/fixtures/fan-out/hud.gd:4 -> tests/fixtures/fan-out/lives.gd (preload)
+tests/fixtures/fan-out/menu.gd: error[fan-out] depends on 3 project files, more than the max of 2
+    tests/fixtures/fan-out/menu.gd:2 -> tests/fixtures/fan-out/score.gd (preload)
+    tests/fixtures/fan-out/menu.gd:3 -> tests/fixtures/fan-out/clock.gd (preload)
+    tests/fixtures/fan-out/menu.gd:5 -> tests/fixtures/fan-out/events.gd (preload)
+
+Checked 8 files (8 gd) in [TIME]
+Found 2 errors
+Read the rule with gdarch rule fan-out
+
+----- stderr -----

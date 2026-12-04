@@ -28,7 +28,8 @@ mod suppress;
 mod text;
 
 pub use baseline::{BaselineChange, BaselineUpdate};
-pub use model::{Error, PathProblem, Position, Summary, Warning};
+pub use config::LevelFlag;
+pub use model::{Error, Level, PathProblem, Position, Summary, Warning};
 pub use output::{
     Format, HEADING, LITERAL, PLACEHOLDER, SCHEMA_VERSION, error_line, paint, status_line,
     warning_line,
@@ -91,6 +92,20 @@ impl Outcome {
         SummaryLines(self)
     }
 
+    /// Leaves the violations below `min` out of the report, which every
+    /// format reads, and counts the hidden ones that the baseline didn't
+    /// accept in [`Summary::hidden`]. The counts and the exit code stay.
+    pub fn hide_below(&mut self, min: Level) {
+        let shown = self.report.violations.len();
+        self.report
+            .violations
+            .retain(|violation| violation.level >= min);
+        self.report
+            .baselined
+            .retain(|violation| violation.level >= min);
+        self.summary.hidden = shown - self.report.violations.len();
+    }
+
     /// Writes the outcome in `format` to `path`, without ANSI styles, since
     /// a file isn't a terminal. It replaces a file already there.
     ///
@@ -137,15 +152,23 @@ impl fmt::Display for Formatted<'_> {
 
 /// Checks the project that holds `root`, reporting only what lies inside
 /// `focus`. Every focus path must belong to that project. The root's
-/// `project.godot` stands for the whole project.
+/// `project.godot` stands for the whole project. `flags` set rule levels
+/// after the config, a later flag winning, and a baseline entry whose rule
+/// only a flag turns off isn't stale.
 ///
 /// # Errors
 ///
 /// [`Error::Path`] when a path is missing, lies outside any project or in a
 /// second one, [`Error::Config`] when the config file is invalid or a rule
-/// setting doesn't fit the project's files, and
+/// setting doesn't fit the project's files, [`Error::UnknownRuleFlag`] when
+/// a flag names no rule, and
 /// [`Error::Io`] when the config or a project file can't be read.
-pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Outcome, Error> {
+pub fn check(
+    root: &Path,
+    config: Option<&Path>,
+    focus: &[PathBuf],
+    flags: &[LevelFlag],
+) -> Result<Outcome, Error> {
     let started = Instant::now();
     let root = discover::find_root(root, focus)?;
     let focus_paths: Vec<String> = focus
@@ -159,13 +182,15 @@ pub fn check(root: &Path, config: Option<&Path>, focus: &[PathBuf]) -> Result<Ou
         mut violations,
         mut warnings,
         parse_warnings,
-    } = analyze(&root, config, &focus_paths)?;
+        flagged_off,
+    } = analyze(&root, config, &focus_paths, flags)?;
     let baseline::Classified {
         verdicts,
         mut stale,
     } = baseline::classify(&violations, &entries);
     baseline::explain(&mut violations, &verdicts);
     stale.retain(|stale| model::in_focus(&stale.entry.path, &focus_paths));
+    stale.retain(|stale| !flagged_off.contains(&stale.entry.rule));
     let (shown, baselined) = split_in_focus(violations, &verdicts, &focus_paths);
     warnings.extend(not_project_files(&project, focus, &focus_paths));
     warnings.extend(no_files(&project, &root));
@@ -216,12 +241,20 @@ struct Analyzed {
     /// The config warnings, then the unused suppressions inside the focus.
     warnings: Vec<Warning>,
     parse_warnings: Vec<Warning>,
+    /// The IDs of the rules that only a level flag turns off.
+    flagged_off: BTreeSet<String>,
 }
 
-/// Reads the config and the project in `root`, runs the rules, and applies
-/// the suppressions. `focus` only picks the unused suppressions that warn.
-fn analyze(root: &Path, config: Option<&Path>, focus: &[String]) -> Result<Analyzed, Error> {
-    let config = config::load(root, config)?;
+/// Reads the config and the project in `root`, runs the rules at their
+/// levels after `flags`, and applies the suppressions. `focus` only picks
+/// the unused suppressions that warn.
+fn analyze(
+    root: &Path,
+    config: Option<&Path>,
+    focus: &[String],
+    flags: &[LevelFlag],
+) -> Result<Analyzed, Error> {
+    let config = config::load(root, config)?.with_flags(flags);
     let settings = project::extract(&discover::project_godot(root)?);
     let discover::Discovered {
         files,
@@ -241,7 +274,11 @@ fn analyze(root: &Path, config: Option<&Path>, focus: &[String]) -> Result<Analy
         wiring_scripts,
     );
     let vars = rules::variables(&config, &project)?;
-    let (rules, mut warnings) = rules::registry(&config, &vars, script::line_views)?;
+    let rules::Registry {
+        enabled: rules,
+        mut warnings,
+        flagged_off,
+    } = rules::registry(&config, &vars, script::line_views)?;
     warnings.extend(rules::review(&rules, &project, &config)?);
     warnings.extend(config.unused_excludes(&used_excludes));
     let found = violations(&rules, &project);
@@ -253,6 +290,7 @@ fn analyze(root: &Path, config: Option<&Path>, focus: &[String]) -> Result<Analy
         violations,
         warnings,
         parse_warnings,
+        flagged_off,
     })
 }
 
@@ -397,7 +435,7 @@ pub fn update_baseline(
     let root = discover::find_root(root, &[])?;
     let path = baseline::path(&root, config);
     let entries = baseline::read(&path)?;
-    let analyzed = analyze(&root, config, &[])?;
+    let analyzed = analyze(&root, config, &[], &[])?;
     let (entries, mut change) = baseline::update(&analyzed.violations, entries, update);
     baseline::write(&path, entries)?;
     change.warnings = analyzed.warnings;
@@ -484,7 +522,7 @@ mod tests {
         // A fixture whose config is broken on purpose shows no violation.
         let outcomes: Vec<_> = fixture_projects()
             .into_iter()
-            .filter_map(|project| Some((check(&project, None, &[]).ok()?, project)))
+            .filter_map(|project| Some((check(&project, None, &[], &[]).ok()?, project)))
             .collect();
         let violations = outcomes.iter().flat_map(|(outcome, project)| {
             outcome

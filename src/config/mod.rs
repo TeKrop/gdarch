@@ -126,6 +126,29 @@ impl RuleLevel {
     }
 }
 
+/// One `--error`, `--warn` or `--ignore` flag of `gdarch check`, which sets
+/// a rule's level after every config entry (SPEC.md §7.5).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LevelFlag {
+    /// The level the flag sets, `None` for `--ignore`.
+    pub level: Option<Level>,
+    /// A built-in or project rule ID, or `all` for every rule, off ones too.
+    pub rule: String,
+}
+
+impl LevelFlag {
+    /// The flag as the command line writes it, as in `--ignore fan-out`.
+    pub(crate) fn command_line(&self) -> String {
+        let flag = self.level.map_or("ignore", Level::name);
+        format!("--{flag} {}", self.rule)
+    }
+
+    /// Whether the flag sets the rule `id`.
+    pub(crate) fn targets(&self, id: &str) -> bool {
+        self.rule == "all" || self.rule == id
+    }
+}
+
 /// One rule entry in `[rules]` or a custom preset: a level string, or a table
 /// of `level` and settings.
 #[derive(Debug)]
@@ -195,6 +218,8 @@ pub(crate) struct Config {
     wiring_scripts: Vec<Spanned<String>>,
     forbid: Vec<Forbid>,
     vars: BTreeMap<Spanned<String>, Var>,
+    /// The level flags of the command line, in their order. A later one wins.
+    flags: Vec<LevelFlag>,
 }
 
 impl Config {
@@ -227,6 +252,20 @@ impl Config {
     /// chosen custom preset extends none.
     pub(crate) const fn built_in(&self) -> Option<Preset> {
         self.built_in
+    }
+
+    /// The level flags of the command line, in their order.
+    pub(crate) fn flags(&self) -> &[LevelFlag] {
+        &self.flags
+    }
+
+    /// The config with the command line's level `flags`, which apply after
+    /// every entry.
+    pub(crate) fn with_flags(self, flags: &[LevelFlag]) -> Self {
+        Self {
+            flags: flags.to_vec(),
+            ..self
+        }
     }
 
     /// The rule entries that apply, in merge order.
@@ -302,20 +341,19 @@ fn parse(root: &Path, file: ConfigFile) -> Result<Config, Error> {
     let exclude = exclude_matcher(&file, root, &raw.exclude)?;
     let extension_classes = extension_classes(&file, raw.extension_classes)?;
     forbid::validate(&file, &raw.forbid, &raw.vars)?;
+    let unchosen_entries = presets.into_values().flat_map(|preset| preset.rules);
     Ok(Config {
         wiring_scripts: raw.wiring_scripts,
         file,
         built_in,
         entries,
-        unchosen_entries: presets
-            .into_values()
-            .flat_map(|preset| preset.rules)
-            .collect(),
+        unchosen_entries: unchosen_entries.collect(),
         exclude_entries: raw.exclude,
         exclude,
         extension_classes,
         forbid: raw.forbid,
         vars: raw.vars,
+        flags: Vec::new(),
     })
 }
 

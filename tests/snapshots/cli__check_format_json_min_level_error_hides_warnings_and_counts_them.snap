@@ -1,0 +1,128 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/facts
+    - "--warn"
+    - all
+    - "--error"
+    - static-var
+    - "--min-level"
+    - error
+    - "--format"
+    - json
+---
+success: false
+exit_code: 1
+----- stdout -----
+{
+  "tool": "gdarch",
+  "version": "[VERSION]",
+  "schema_version": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 8,
+    "hidden": 8,
+    "baselined": 0,
+    "files": 5,
+    "gd": 3,
+    "tscn": 1,
+    "tres": 1,
+    "unparsed": 0,
+    "unresolved": 11
+  },
+  "violations": [
+    {
+      "rule": "static-var",
+      "level": "error",
+      "path": "player.gd",
+      "line": 8,
+      "column": 12,
+      "message": "`static var count` keeps state that every user of the class shares",
+      "docs_url": "https://tekrop.github.io/gdarch/rules/static-var.html",
+      "help": "Keep the state on an object a scene owns and pass it to its users",
+      "keys": [
+        {
+          "path": "player.gd",
+          "key": "count"
+        }
+      ],
+      "baselined": false,
+      "related": []
+    }
+  ],
+  "stale": [],
+  "warnings": [],
+  "parse_warnings": [],
+  "unresolved": [
+    {
+      "path": "level.tscn",
+      "line": 25,
+      "mechanism": "instances",
+      "target": "res://weapons/gun.tscn"
+    },
+    {
+      "path": "level.tscn",
+      "line": 41,
+      "mechanism": "instances",
+      "target": "res://weapons/gun.tscn"
+    },
+    {
+      "path": "player.gd",
+      "line": 9,
+      "mechanism": "class-ref",
+      "target": "Health"
+    },
+    {
+      "path": "player.gd",
+      "line": 10,
+      "mechanism": "load",
+      "target": "weapons/gun.gd"
+    },
+    {
+      "path": "player.gd",
+      "line": 13,
+      "mechanism": "class-ref",
+      "target": "Enemy"
+    },
+    {
+      "path": "player.gd",
+      "line": 13,
+      "mechanism": "class-ref",
+      "target": "Projectile"
+    },
+    {
+      "path": "player.gd",
+      "line": 14,
+      "mechanism": "class-ref",
+      "target": "Boss"
+    },
+    {
+      "path": "player.gd",
+      "line": 16,
+      "mechanism": "class-ref",
+      "target": "Projectile"
+    },
+    {
+      "path": "player.gd",
+      "line": 16,
+      "mechanism": "class-ref",
+      "target": "Rocket"
+    },
+    {
+      "path": "player.gd",
+      "line": 27,
+      "mechanism": "load"
+    },
+    {
+      "path": "player.gd",
+      "line": 33,
+      "mechanism": "class-ref",
+      "target": "Item"
+    }
+  ]
+}
+
+----- stderr -----
