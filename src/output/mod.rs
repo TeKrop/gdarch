@@ -64,11 +64,10 @@ pub(crate) fn write(outcome: &Outcome, format: Format, out: &mut impl fmt::Write
     if format == Format::Json {
         return json::write(outcome, out);
     }
-    let mut violations = String::new();
-    write_violations(outcome, format, &mut violations)?;
+    let violations = violation_text(outcome, format)?;
     if !violations.is_empty() {
         // One blank line between the violations and the summary.
-        writeln!(out, "{violations}")?;
+        writeln!(out, "{violations}\n")?;
     }
     // `github` keeps the summary plain even when color is forced, since a CI log shows it as is.
     if format == Format::Github {
@@ -96,14 +95,21 @@ pub(crate) fn write_violations(
     if format == Format::Json {
         return json::write(outcome, out);
     }
-    let stale: Vec<Violation> = outcome.report.stale.iter().map(stale_violation).collect();
-    let violations = violations(outcome, format, &stale)?;
-    // Trim the blank line `full` leaves after its last snippet.
-    let violations = violations.trim_end_matches('\n');
+    let violations = violation_text(outcome, format)?;
     if violations.is_empty() {
         return Ok(());
     }
     writeln!(out, "{violations}")
+}
+
+/// The violations and stale entries of `outcome` in `format`, which isn't
+/// `json`, with no trailing newline, or empty when there is none.
+fn violation_text(outcome: &Outcome, format: Format) -> Result<String, fmt::Error> {
+    let stale: Vec<Violation> = outcome.report.stale.iter().map(stale_violation).collect();
+    let mut text = violations(outcome, format, &stale)?;
+    // Trim the blank line `full` leaves after its last snippet.
+    text.truncate(text.trim_end_matches('\n').len());
+    Ok(text)
 }
 
 /// Writes the two summary lines of `outcome`, then the line that names each
