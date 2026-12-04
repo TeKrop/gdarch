@@ -64,17 +64,23 @@ impl<'nav> Site<'nav> {
             .iter()
             .flat_map(titled)
         {
-            match entry {
-                toml::Value::String(path) => site.optional.pages.push(Page { title, path }),
-                toml::Value::Array(entries) => {
-                    let mut pages = Vec::new();
-                    push_pages(title, entries, &mut pages);
-                    site.sections.push(Section { title, pages });
-                }
-                other => panic!("a nav tab that is no page or list: {other}"),
-            }
+            site.push_tab(title, entry);
         }
         site
+    }
+
+    /// Adds the nav tab `title`: a page goes under `Optional`, and a list of
+    /// entries becomes a section of its pages.
+    fn push_tab(&mut self, title: &'nav str, entry: &'nav toml::Value) {
+        match entry {
+            toml::Value::String(path) => self.optional.pages.push(Page { title, path }),
+            toml::Value::Array(entries) => {
+                let mut pages = Vec::new();
+                push_pages(title, entries, &mut pages);
+                self.sections.push(Section { title, pages });
+            }
+            other => panic!("a nav tab that is no page or list: {other}"),
+        }
     }
 
     /// The `llms.txt` index: the header, then a link per page under its tab,
@@ -82,16 +88,12 @@ impl<'nav> Site<'nav> {
     fn llms_txt(&self, builtins: &[Registered]) -> String {
         let mut text = HEADER.to_string();
         for section in self.sections.iter().chain([&self.optional]) {
-            let _ = writeln!(text, "\n## {}\n", section.title);
-            for page in &section.pages {
-                let _ = writeln!(
-                    text,
-                    "- [{}]({}){}",
-                    page.title,
-                    url(page.path),
-                    note(page.path, builtins)
-                );
-            }
+            let links: Vec<String> = section
+                .pages
+                .iter()
+                .map(|page| link(page, builtins))
+                .collect();
+            let _ = write!(text, "\n## {}\n\n{}\n", section.title, links.join("\n"));
         }
         text
     }
@@ -146,6 +148,16 @@ fn push_pages<'nav>(section: &'nav str, entries: &'nav [toml::Value], pages: &mu
 /// URLs, as `use_directory_urls = false` sets.
 fn url(path: &str) -> String {
     format!("{SITE}{}", path.replace(".md", ".html"))
+}
+
+/// The list item of `page` in `llms.txt`: its title linked to its URL, then its note.
+fn link(page: &Page<'_>, builtins: &[Registered]) -> String {
+    format!(
+        "- [{}]({}){}",
+        page.title,
+        url(page.path),
+        note(page.path, builtins)
+    )
 }
 
 /// `: ` and what the rule flags when `path` is a built-in's page, or nothing.
