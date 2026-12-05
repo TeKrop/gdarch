@@ -1,5 +1,7 @@
 ---
 icon: lucide/keyboard
+tags:
+  - Reference
 ---
 
 # :lucide-keyboard: `gdarch completions`

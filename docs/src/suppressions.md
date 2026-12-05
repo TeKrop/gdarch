@@ -1,5 +1,7 @@
 ---
 icon: lucide/eye-off
+tags:
+  - Reference
 ---
 
 # :lucide-eye-off: Suppressions and baseline
@@ -95,7 +97,7 @@ When you name files or folders on `gdarch check`, an unused allow warns only whe
 
 ## The baseline
 
-A project that has run without gdarch often has many violations on its first run. The baseline records them, so only new ones fail the check. [Getting started](getting-started.md#adopt-a-baseline) shows the first run.
+A project that has run without gdarch often has many violations on its first run, and fixing them all before CI can pass isn't realistic. The baseline records the violations the project has today, so only new ones fail the check.
 
 ### The file
 
@@ -147,6 +149,16 @@ swap.gd: error[stale-baseline-entry] `node-search` `find_child("Old")`: matches 
 Each line names the entry's rule and key, and leaves the key out when it is the rule ID, as for `fan-out`. The summary ends with `Run gdarch baseline to drop or lower the stale entries`.
 
 This is how the baseline shrinks. A fix leaves a stale entry, and `gdarch baseline` lowers or removes it. Turning a rule off for a while drops its entries.
+
+### Adopt a baseline
+
+To adopt a baseline:
+
+1. Run `gdarch baseline`. It writes every current violation to `gdarch-baseline.json`.
+2. Commit `gdarch-baseline.json`.
+3. Run `gdarch check` in CI. It hides the recorded violations and counts them on the summary line, as in `All checks passed, and the baseline accepted 40 violations`.
+
+The baseline only shrinks. When you fix a recorded violation, its entry becomes [stale](#stale-entries) and fails the run until you run `gdarch baseline` again.
 
 ### Updating the baseline
 

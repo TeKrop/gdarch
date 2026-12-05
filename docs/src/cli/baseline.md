@@ -1,5 +1,7 @@
 ---
 icon: lucide/archive
+tags:
+  - Reference
 ---
 
 # :lucide-archive: `gdarch baseline`

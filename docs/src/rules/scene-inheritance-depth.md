@@ -1,3 +1,10 @@
+---
+tags:
+  - Reference
+  - Coupling
+  - strict
+---
+
 # `scene-inheritance-depth`
 
 Flags an inherited scene, one whose root node is an instance of
@@ -16,6 +23,7 @@ measured depth.
 
 ```mermaid
 flowchart LR
+    accDescr: robot.tscn instances robot.glb, 1 step of inheritance, which passes. boss.tscn instances robot.tscn, 2 steps, which is flagged.
     glb["robot.glb"]
     subgraph clean["Passes, 1 step"]
         robot["robot.tscn"]:::scene

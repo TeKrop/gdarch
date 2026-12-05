@@ -10,6 +10,7 @@ use crate::model::{Level, NodeAccess, NodeAccessKind, Project, ResultUse, Violat
 /// A tree line has no arrow, and a lookup's link id, `flagged` or `passes`,
 /// picks its color in `docs/src/gdarch.css`.
 const DIAGRAM: &str = r#"flowchart TB
+    accDescr: Hud holds Panel, which holds Score. Hud reaching Score with $Panel/Score and Panel with %Panel passes. Score calling get_parent() to reach Panel is flagged.
     hud["Hud (hud.gd)"]:::treeNode
     panel["Panel"]:::treeNode
     score["Score"]:::treeNode

@@ -1,5 +1,7 @@
 ---
 icon: lucide/package
+tags:
+  - Reference
 ---
 
 # :lucide-package: Presets

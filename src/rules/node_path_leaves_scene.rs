@@ -9,6 +9,7 @@ use crate::model::{Level, NodePathValue, Project, Violation, walk, without_prope
 /// A tree line has no arrow, and a lookup's link id, `flagged` or `passes`,
 /// picks its color in `docs/src/gdarch.css`.
 const DIAGRAM: &str = r#"flowchart TB
+    accDescr: level.tscn holds Level, Player and an instance of enemy.tscn, whose root Enemy holds Sprite. Enemy's target = ../Player leaves enemy.tscn and is flagged. Enemy's sprite = Sprite stays inside it and passes.
     subgraph levelScene["level.tscn"]
         level["Level"]:::treeNode
         player["Player"]:::treeNode

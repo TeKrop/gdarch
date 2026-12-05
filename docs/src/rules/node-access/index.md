@@ -1,5 +1,7 @@
 ---
 icon: lucide/list-tree
+tags:
+  - Reference
 ---
 
 # :lucide-list-tree: Node access

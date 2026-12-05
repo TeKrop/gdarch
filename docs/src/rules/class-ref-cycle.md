@@ -1,3 +1,10 @@
+---
+tags:
+  - Reference
+  - Coupling
+  - strict
+---
+
 # `class-ref-cycle`
 
 Flags each tangle that needs a `class-ref` dependency: two or more
@@ -20,6 +27,7 @@ as `B` and `B` extends `A`.
 
 ```mermaid
 flowchart LR
+    accDescr: On the left, a.gd names b.gd as a class and b.gd extends a.gd, which the rule flags as a cycle only through a class-ref. On the right, game/board.gd and game/card.gd preload each other, and game/pile.gd and board.gd name each other as classes, which makes one tangle in game/.
     subgraph first["Only through a class-ref"]
         a["a.gd"]:::script
         b["b.gd"]:::script

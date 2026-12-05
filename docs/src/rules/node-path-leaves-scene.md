@@ -1,3 +1,11 @@
+---
+tags:
+  - Reference
+  - Node access
+  - recommended
+  - strict
+---
+
 # `node-path-leaves-scene`
 
 Flags an exported `NodePath` value in a `.tscn` file that points
@@ -30,6 +38,7 @@ target = NodePath("../Player")     # passes
 
 ```mermaid
 flowchart TB
+    accDescr: level.tscn holds Level, Player and an instance of enemy.tscn, whose root Enemy holds Sprite. Enemy's target = ../Player leaves enemy.tscn and is flagged. Enemy's sprite = Sprite stays inside it and passes.
     subgraph levelScene["level.tscn"]
         level["Level"]:::treeNode
         player["Player"]:::treeNode

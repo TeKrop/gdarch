@@ -1,5 +1,7 @@
 ---
 icon: lucide/terminal
+tags:
+  - Reference
 ---
 
 # :lucide-terminal: Command line

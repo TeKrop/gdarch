@@ -14,6 +14,7 @@ paths = ["data"]
 "#;
 
 pub(super) const STACK_DIAGRAM: &str = r#"flowchart TB
+    accDescr: Three layers from top to bottom: ui, gameplay and data. ui/hud.gd names gameplay/player.gd, and player.gd names data/stats.gd, which passes. stats.gd naming player.gd, a layer above it, is flagged.
     subgraph ui["Layer ui"]
         hud["ui/hud.gd"]:::script
     end
@@ -39,6 +40,7 @@ paths = ["shared"]
 "#;
 
 pub(super) const INDEPENDENT_DIAGRAM: &str = r#"flowchart TB
+    accDescr: The independent layer features holds shop.gd and inventory.gd, and both name shared/money.gd, which passes. shop.gd naming inventory.gd, its neighbor in the independent layer, is flagged.
     subgraph features["Layer features, independent"]
         shop["features/shop/shop.gd"]:::script
         inventory["features/inventory/inventory.gd"]:::script
@@ -61,6 +63,7 @@ paths = ["ui/debug"]
 "#;
 
 pub(super) const DEEPEST_DIAGRAM: &str = r#"flowchart TB
+    accDescr: Layer ui holds ui/hud.gd and layer debug holds ui/debug/overlay.gd, a deeper folder. hud.gd preloading overlay.gd passes, and overlay.gd naming hud.gd is flagged.
     subgraph ui["Layer ui"]
         hud["ui/hud.gd"]:::script
     end

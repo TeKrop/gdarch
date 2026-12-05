@@ -10,6 +10,7 @@ use crate::model::{Level, NodeAccessKind, Project, Violation};
 /// A tree line has no arrow, and a lookup's link id, `flagged` or `passes`,
 /// picks its color in `docs/src/gdarch.css`.
 const DIAGRAM: &str = r#"flowchart TB
+    accDescr: Level has two children, Player and GameOver. GameOver finds Player with current_scene.find_child, which searches all of Level and is flagged. GameOver reaching Player through the exported path ../Player passes.
     level["Level"]:::treeNode
     player["Player (player.gd)"]:::treeNode
     gameOver["GameOver (game_over.gd)"]:::treeNode

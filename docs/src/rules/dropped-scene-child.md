@@ -1,3 +1,11 @@
+---
+tags:
+  - Reference
+  - Boundaries
+  - recommended
+  - strict
+---
+
 # `dropped-scene-child`
 
 Flags a scene that adds a node below a node inside a subscene X
@@ -21,6 +29,7 @@ instead.
 
 ```mermaid
 flowchart TB
+    accDescr: Level holds an instance of enemy.tscn, with Enemy, Body and Sprite. Level adds a child Hat under Sprite while Editable Children is off, which is flagged, since Godot drops Hat when it saves the scene.
     level["Level"]:::treeNode
     subgraph instance["enemy.tscn"]
         enemy["Enemy"]:::treeNode

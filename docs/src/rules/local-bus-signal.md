@@ -1,3 +1,10 @@
+---
+tags:
+  - Reference
+  - Signals
+  - strict
+---
+
 # `local-bus-signal`
 
 Flags a signal of an event bus that only one corner of the project
@@ -25,6 +32,7 @@ Events.player_died.connect(_on_player_died)       # passes
 
 ```mermaid
 flowchart TB
+    accDescr: The autoload Events sits outside main.tscn. Inside main.tscn, Level holds Door and Player, and Hud sits beside Level. Door emits door_opened on Events and Level connects to it, which is flagged, since both are in level.tscn. Player emits player_died and Hud connects to it, across scenes, which passes.
     events["Events (events.gd), autoload"]:::script
     subgraph mainScene["main.tscn"]
         main["Main"]:::treeNode

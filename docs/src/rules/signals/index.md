@@ -1,5 +1,7 @@
 ---
 icon: lucide/radio
+tags:
+  - Reference
 ---
 
 # :lucide-radio: Signals

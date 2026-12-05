@@ -1,3 +1,10 @@
+---
+tags:
+  - Reference
+  - Node access
+  - strict
+---
+
 # `foreign-node-access`
 
 Flags `get_node()`, `get_node_or_null()`, `has_node()` and
@@ -28,6 +35,7 @@ get_viewport().get_parent()                  # passes, upward-node-access
 
 ```mermaid
 flowchart TB
+    accDescr: Hud holds Panel, which holds Score. Hud reaching Score with $Panel/Score and Panel with %Panel passes. Score calling get_parent() to reach Panel is flagged.
     hud["Hud (hud.gd)"]:::treeNode
     panel["Panel"]:::treeNode
     score["Score"]:::treeNode

@@ -1,5 +1,7 @@
 ---
 icon: lucide/network
+tags:
+  - Explanation
 ---
 
 # :lucide-network: The dependency graph {.domain .domain-graph}
@@ -47,6 +49,7 @@ trees, and drops what doesn't count:
 
 ```mermaid
 sequenceDiagram
+    accDescr: Graph building asks Resolution to build its tables and gets duplicate warnings back, then resolves each reference to a file, nothing or unresolved. It drops self-dependencies, asks Node paths and signals for their dependencies and signal flows, drops scene factory dependencies and duplicates, asks Tangle detection for the tangles, then finds the event buses and missing paths.
     box rgb(from var(--graph) r g b / 0.16) Graph
         participant graph as Graph building
         participant resolver as Resolution
@@ -94,6 +97,7 @@ goes through these states:
 
 ```mermaid
 stateDiagram-v2
+    accDescr: A file starts not visited. A search reaches it and visits it, following each dependency. When done, it waits if it reaches an earlier open file, and is placed in a group once that file is placed, or right away otherwise. A group of two or more files makes each a member of a tangle, and a file alone is in no tangle.
     unvisited: Not visited
     visiting: Being visited
     waiting: Waiting

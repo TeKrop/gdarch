@@ -11,6 +11,7 @@ use crate::model::{Level, Project, Scene, SceneNode, Span, Violation};
 /// A tree line has no arrow, and a lookup's link id, `flagged` or `passes`,
 /// picks its color in `docs/src/gdarch.css`.
 const DIAGRAM: &str = r#"flowchart TB
+    accDescr: Level holds an instance of enemy.tscn, whose root Enemy holds Sprite. Level turning on Editable Children to reach Sprite is flagged. Level setting the tint through Enemy passes.
     level["Level"]:::treeNode
     subgraph instance["enemy.tscn"]
         enemy["Enemy (enemy.gd)"]:::treeNode

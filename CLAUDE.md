@@ -50,3 +50,11 @@ The Zensical site in `docs/src` is the one place where icons are allowed, as an 
 - A yes or no cell in a table shows `:lucide-circle-check:{ .fix-after } yes` or `:lucide-circle-x:{ .fix-before } no`, like the levels on the presets page.
 - Notes, warnings and tips use callouts (`> [!NOTE]`, `> [!WARNING]`, `> [!TIP]`), with no icon inside.
 - The README, SPEC, GLOSSARY, rustdoc and CLI output get no icons.
+- Each page but the home page, the release notes and the roadmap has one Diataxis kind tag in its front matter: `Tutorial`, `How-to guide`, `Reference` or `Explanation`. Generated pages take it through `page_title` in `src/docs/pages.rs`, and hand-written pages set it in their front matter. A rule page also gets its family tag and one tag per preset that holds it, and `gdarch rule <id>` prints the page without that front matter. `just generate` writes `tags_allowed` in `docs/zensical.toml`, so a stray tag fails the build. Tags get no icon.
+- The exit code table and the JSON field table live in `output.md` only. Other pages link to them.
+- Address the reader as "you".
+- Put a condition before the instruction it limits: "When the project is in a subfolder, pass that folder", not "Pass the folder when...".
+- Introduce each code sample and each list of steps with a sentence.
+- Give every image alt text, and every Mermaid diagram an `accDescr:` line right after its diagram type line.
+- Don't pre-announce features in the user guide. The roadmap page is the place for plans.
+- Where Google's developer documentation style guide disagrees, keep the repo's choices: no serial comma, code in config and CLI headings, clap's `<ID>` placeholders, and links in the family headings of the rules index.

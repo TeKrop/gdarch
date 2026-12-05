@@ -13,6 +13,7 @@ use crate::model::{
 /// closes, and `ui`, which uses `app/magik` but which it doesn't use back. A
 /// link's id starts with its mechanism group, which `docs/src/gdarch.css` colors.
 const DIAGRAM: &str = r#"flowchart LR
+    accDescr: Inside app/magik, magik.gd preloads app/magik/spells/fire.gd, and spells/ice.gd extends app/magik/base.gd, so the folders app/magik and app/magik/spells depend on each other, which is flagged. ui/hud.gd preloading magik.gd adds no folder cycle and passes.
     subgraph flagged["Tangle in app/magik"]
         subgraph loose["app/magik"]
             magik["app/magik/magik.gd"]:::script

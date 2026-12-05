@@ -1,3 +1,11 @@
+---
+tags:
+  - Reference
+  - Boundaries
+  - recommended
+  - strict
+---
+
 # `layer-dependency`
 
 Flags a dependency that goes against the layers in `layers`. The list
@@ -24,6 +32,7 @@ The rule passes when `layers` is empty.
 
 ```mermaid
 flowchart TB
+    accDescr: Three layers from top to bottom: board, model and base. board/hud.gd names model/rules.gd, and rules.gd names base/card.gd, which passes. card.gd naming hud.gd, a layer above it, is flagged.
     subgraph board["Layer board"]
         hud["board/hud.gd"]:::script
     end
@@ -60,6 +69,7 @@ paths = ["data"]
 
 ```mermaid
 flowchart TB
+    accDescr: Three layers from top to bottom: ui, gameplay and data. ui/hud.gd names gameplay/player.gd, and player.gd names data/stats.gd, which passes. stats.gd naming player.gd, a layer above it, is flagged.
     subgraph ui["Layer ui"]
         hud["ui/hud.gd"]:::script
     end
@@ -91,6 +101,7 @@ paths = ["shared"]
 
 ```mermaid
 flowchart TB
+    accDescr: The independent layer features holds shop.gd and inventory.gd, and both name shared/money.gd, which passes. shop.gd naming inventory.gd, its neighbor in the independent layer, is flagged.
     subgraph features["Layer features, independent"]
         shop["features/shop/shop.gd"]:::script
         inventory["features/inventory/inventory.gd"]:::script
@@ -119,6 +130,7 @@ paths = ["ui/debug"]
 
 ```mermaid
 flowchart TB
+    accDescr: Layer ui holds ui/hud.gd and layer debug holds ui/debug/overlay.gd, a deeper folder. hud.gd preloading overlay.gd passes, and overlay.gd naming hud.gd is flagged.
     subgraph ui["Layer ui"]
         hud["ui/hud.gd"]:::script
     end

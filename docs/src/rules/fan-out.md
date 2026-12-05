@@ -1,3 +1,10 @@
+---
+tags:
+  - Reference
+  - Coupling
+  - strict
+---
+
 # `fan-out`
 
 Flags a project file that depends on more than `max` distinct project
@@ -19,6 +26,7 @@ and `lives.gd` is flagged. With `exempt = ["log.gd"]`, a file that uses
 
 ```mermaid
 flowchart LR
+    accDescr: hud.gd preloads score.gd, clock.gd and lives.gd, 3 targets, and is flagged. menu.gd preloads score.gd and clock.gd, and the exempt log.gd, which counts 2 targets and passes.
     subgraph flagged["Flagged, 3 targets"]
         hud["hud.gd"]:::script
     end

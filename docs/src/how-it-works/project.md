@@ -1,5 +1,7 @@
 ---
 icon: lucide/folder
+tags:
+  - Explanation
 ---
 
 # :lucide-folder: The project {.domain .domain-project}

@@ -10,6 +10,7 @@ use crate::model::{Level, Project, SignalFlow, Violation};
 /// has no arrow, and a re-emit's link id, `flagged` or `passes`, picks its
 /// color in `docs/src/gdarch.css`.
 const DIAGRAM: &str = r#"flowchart TB
+    accDescr: Main holds Level, which holds Player. Level re-emitting Player's died as player_died passes. Main re-emitting Level's player_died as game_over, a second hop, is flagged.
     main["Main (main.gd)"]:::treeNode
     level["Level (level.gd)"]:::treeNode
     player["Player (player.gd)"]:::treeNode

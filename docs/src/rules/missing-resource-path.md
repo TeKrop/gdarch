@@ -1,3 +1,11 @@
+---
+tags:
+  - Reference
+  - Boundaries
+  - recommended
+  - strict
+---
+
 # `missing-resource-path`
 
 Flags a `res://` or `uid://` path that names no file or folder on

@@ -1,4 +1,4 @@
-//! The site's nav in `docs/zensical.toml`, and the tests
+//! The site's nav and allowed tags in `docs/zensical.toml`, and the tests
 //! that keep them in step with the pages and `Cargo.toml`.
 #![expect(
     clippy::disallowed_methods,
@@ -8,7 +8,7 @@
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
 
-use super::pages::{assert_generated, in_family};
+use super::pages::{allowed_tags, assert_generated, in_family};
 use crate::rules::{Family, Registered, builtins};
 
 /// The line before the nav in `docs/zensical.toml`, which `just generate` rewrites up to [`NAV_END`].
@@ -16,6 +16,13 @@ const NAV_START: &str = "# Start of the nav that `just generate` writes from the
 
 /// The line after the generated nav in `docs/zensical.toml`.
 const NAV_END: &str = "# End of the generated nav.\n";
+
+/// The line before the tags plugin table in `docs/zensical.toml`, which `just generate`
+/// rewrites up to [`TAGS_END`].
+const TAGS_START: &str = "# Start of the tags that `just generate` writes from the code.\n";
+
+/// The line after the generated tags plugin table in `docs/zensical.toml`.
+const TAGS_END: &str = "# End of the generated tags.\n";
 
 /// The end of the nav: the close of the rules tab, then the internals tab with the
 /// contributor guide last, the sources tab, the release notes and the roadmap.
@@ -91,22 +98,38 @@ pub(super) fn nav(builtins: &[Registered]) -> String {
     nav
 }
 
-/// `config` with the lines between [`NAV_START`] and [`NAV_END`] replaced by `nav`.
-fn with_nav(config: &str, nav: &str) -> String {
-    let (head, rest) = config
-        .split_once(NAV_START)
-        .expect("docs/zensical.toml has the nav start line");
-    let (_, tail) = rest
-        .split_once(NAV_END)
-        .expect("docs/zensical.toml has the nav end line");
-    format!("{head}{NAV_START}{nav}{NAV_END}{tail}")
+/// The tags plugin table, whose `tags_allowed` makes the build fail on a
+/// page tag outside [`allowed_tags`].
+fn tags_table() -> String {
+    let tags: Vec<String> = allowed_tags()
+        .iter()
+        .map(|tag| format!("\"{tag}\""))
+        .collect();
+    format!(
+        "[project.plugins.tags]\ntags_allowed = [{}]\n",
+        tags.join(", ")
+    )
 }
 
+/// `config` with the lines between `start` and `end` replaced by `block`.
+fn with_block(config: &str, start: &str, end: &str, block: &str) -> String {
+    let (head, rest) = config
+        .split_once(start)
+        .unwrap_or_else(|| panic!("docs/zensical.toml has the line {start:?}"));
+    let (_, tail) = rest
+        .split_once(end)
+        .unwrap_or_else(|| panic!("docs/zensical.toml has the line {end:?}"));
+    format!("{head}{start}{block}{end}{tail}")
+}
+
+/// Writes both generated blocks in one test, since two tests writing the same
+/// file under `just generate` would each overwrite the other's change.
 #[test]
-fn the_committed_nav_matches_the_code() {
+fn the_committed_nav_and_tags_match_the_code() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/zensical.toml");
     let config = std::fs::read_to_string(path).unwrap();
-    let generated = with_nav(&config, &nav(&builtins()));
+    let config = with_block(&config, NAV_START, NAV_END, &nav(&builtins()));
+    let generated = with_block(&config, TAGS_START, TAGS_END, &tags_table());
     assert_generated("docs/zensical.toml", &generated);
 }
 

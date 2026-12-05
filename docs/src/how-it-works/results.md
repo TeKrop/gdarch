@@ -1,5 +1,7 @@
 ---
 icon: lucide/clipboard-list
+tags:
+  - Explanation
 ---
 
 # :lucide-clipboard-list: Results {.domain .domain-results}
@@ -29,6 +31,7 @@ the output shows, in this order:
 
 ```mermaid
 flowchart TD
+    accDescr: Each violation the rules found passes four checks in order. It is dropped when it is in an external file, in the rule's exclude or under an inline allow. Otherwise, when the baseline accepts it, it is counted apart as baselined if it touches the focus. When the baseline doesn't accept it, it is reported if it touches the focus. A violation outside the focus is not reported.
     found(["Violations the rules found"]) --> external{"In an external file?"}
     external -->|yes| gone(["Dropped"])
     external -->|no| exclude{"In the rule's exclude?"}
@@ -108,16 +111,11 @@ each violation, so each violation is one line for `grep` or `wc -l`.
 
 ## Exit codes
 
-| Code | Meaning |
-|---|---|
-| 0 | No violation at `error` outside the baseline, and no stale baseline entry |
-| 1 | At least one violation at `error` outside the baseline, or a stale baseline entry |
-| 2 | gdarch couldn't run the check |
-
-A run moves through the stages in order, and each exit code is a final state:
+[Exit codes](../output.md#exit-codes) lists what each code means. A run moves through the stages in order, and each exit code is a final state:
 
 ```mermaid
 stateDiagram-v2
+    accDescr: A run goes through finding the root, reading the baseline and the config, discovering files, extracting and building the graph, checking the rule settings, running the rules and filters, and printing the outcome. Finding, reading, discovering, checking the settings and running the rules can each end in exit 2 with the error on stderr. After printing, the run exits 1 for a violation at error outside the baseline or a stale entry, and 0 otherwise.
     finding: Finding the root
     reading: Reading the baseline and the config
     discovering: Discovering

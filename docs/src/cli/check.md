@@ -1,5 +1,7 @@
 ---
 icon: lucide/search-check
+tags:
+  - Reference
 ---
 
 # :lucide-search-check: `gdarch check`

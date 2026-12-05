@@ -1,3 +1,11 @@
+---
+tags:
+  - Reference
+  - Node access
+  - recommended
+  - strict
+---
+
 # `upward-node-access`
 
 Flags a script that reaches up the scene tree: a `get_parent()` call
@@ -30,6 +38,7 @@ instead, so the child never looks above itself.
 
 ```mermaid
 flowchart TB
+    accDescr: Level holds Coin. Coin calling get_parent() to reach Level is flagged. Level reaching Coin with $Coin passes.
     level["Level (level.gd)"]:::treeNode
     coin["Coin (coin.gd)"]:::treeNode
     level --- coin

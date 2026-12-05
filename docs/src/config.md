@@ -1,5 +1,7 @@
 ---
 icon: lucide/settings
+tags:
+  - Reference
 ---
 
 # :lucide-settings: Configuration

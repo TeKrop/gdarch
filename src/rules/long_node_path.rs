@@ -15,6 +15,7 @@ const fn default_max() -> usize {
 /// A tree line has no arrow, and a lookup's link id, `flagged` or `passes`,
 /// picks its color in `docs/src/gdarch.css`.
 const DIAGRAM: &str = r#"flowchart TB
+    accDescr: Hud holds Margin, which holds Panel, which holds Score. Hud reaching Score with $Margin/Panel/Score, 3 segments, is flagged. Hud reaching it with %Score, 1 segment, passes.
     hud["Hud (hud.gd)"]:::treeNode
     margin["Margin"]:::treeNode
     panel["Panel"]:::treeNode

@@ -1,5 +1,7 @@
 ---
 icon: lucide/pencil-ruler
+tags:
+  - Reference
 ---
 
 # :lucide-pencil-ruler: Project rules
@@ -123,7 +125,7 @@ gdarch rejects unknown keys.
 | `pattern` | yes | | doesn't compile, names an unknown variable, or hits the backtrack limit on an example or a line. The error names the file and line. |
 | `match` | no | `[]` | an example gdarch doesn't flag |
 | `no_match` | no | `[]` | an example gdarch flags |
-| `query` | reserved | | set at all. It arrives in a later release. |
+| `query` | reserved | | set at all. Use `pattern`. |
 
 Paths are globs relative to the project root, and a directory stands for every file below it. `exclude` follows gitignore rules, so a bare `log.gd` matches that name in any folder. A project rule reads only project files and never flags an external file, such as one under `addons/`.
 

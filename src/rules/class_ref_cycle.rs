@@ -10,6 +10,7 @@ use crate::model::{Level, Project, Violation};
 /// reports on its own. A link's id starts with its mechanism group, which
 /// `docs/src/gdarch.css` colors.
 const DIAGRAM: &str = r#"flowchart LR
+    accDescr: On the left, a.gd names b.gd as a class and b.gd extends a.gd, which the rule flags as a cycle only through a class-ref. On the right, game/board.gd and game/card.gd preload each other, and game/pile.gd and board.gd name each other as classes, which makes one tangle in game/.
     subgraph first["Only through a class-ref"]
         a["a.gd"]:::script
         b["b.gd"]:::script

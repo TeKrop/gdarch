@@ -1,3 +1,10 @@
+---
+tags:
+  - Reference
+  - Node access
+  - strict
+---
+
 # `node-search`
 
 Flags `find_child()` and `find_children()`, on any node. A search
@@ -14,6 +21,7 @@ get_tree().current_scene.find_children("*", "Enemy")  # flagged
 
 ```mermaid
 flowchart TB
+    accDescr: Level has two children, Player and GameOver. GameOver finds Player with current_scene.find_child, which searches all of Level and is flagged. GameOver reaching Player through the exported path ../Player passes.
     level["Level"]:::treeNode
     player["Player (player.gd)"]:::treeNode
     gameOver["GameOver (game_over.gd)"]:::treeNode

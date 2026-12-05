@@ -1,5 +1,7 @@
 ---
 icon: lucide/brain
+tags:
+  - Explanation
 ---
 
 # :lucide-brain: How gdarch works
@@ -31,6 +33,7 @@ and dashed boxes are what goes in and comes out.
 
 ```mermaid
 flowchart TD
+    accDescr: The pipeline from the paths on the command line to the text on stdout and the exit code, in 8 steps: find the root, read the config and the baseline, discover files and project.godot, extract facts per file in parallel, build the graph, run the rules, select the violations, and print the output. The config feeds levels and settings to the rules, and exclude and baseline to the selection.
     paths[/"Paths on the<br>command line"/] --> findRoot["1 · Find the root"]
     findRoot --> root(["Project root"])
     root --> settings["2 · Read the config<br>and the baseline"]
@@ -74,6 +77,7 @@ which the next two charts show step by step.
 
 ```mermaid
 sequenceDiagram
+    accDescr: The command line calls Check on game/. Check finds the root, reads the baseline entries, and asks Analyze for the violations and warnings of the project root. If any of these steps fails, Check returns an error and exit code 2. Otherwise the baseline splits the violations into accepted and stale, Check applies the focus and counts, and Output prints the text with exit code 0 or 1.
     box rgb(from var(--neutral) r g b / 0.12) Entry point
         participant cli as Command line
         participant check as Check
@@ -110,6 +114,7 @@ with no focus.
 
 ```mermaid
 sequenceDiagram
+    accDescr: Analyze loads gdarch.toml from Config, then asks Discovery for the project settings in project.godot and for the project files. Extraction turns each .gd file into script facts and each .tscn and .tres file into scene facts, in parallel, and reads the uid of each .uid and .import file.
     box rgb(from var(--neutral) r g b / 0.12) Analysis
         participant analyze as Analyze
     end
@@ -153,6 +158,7 @@ what the suppressions cover.
 
 ```mermaid
 sequenceDiagram
+    accDescr: Analyze passes the files, facts and uids to Graph building and gets the analyzed project back. Rules returns the enabled rules and their levels, then each enabled rule returns its violations. Analyze drops violations in external files, sorts them, and passes them to Suppressions, which returns what no suppression hides.
     box rgb(from var(--neutral) r g b / 0.12) Analysis
         participant analyze as Analyze
     end
@@ -190,6 +196,7 @@ Each domain's page describes the fields of its entities.
 
 ```mermaid
 erDiagram
+    accDescr: The domain model. A project root holds project files. A script file has script facts, which declare declarations and write references. A reference may resolve to a dependency from one file to another, and a tangle has several files as members. A rule cites sources and reports violations on a file, each pointing to related places that may show a dependency. An outcome lists the violations and has a summary, and baseline entries accept violations.
     root["Project root"]
     file["Project file"]
     facts["Script facts"]

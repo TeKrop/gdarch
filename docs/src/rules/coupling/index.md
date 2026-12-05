@@ -1,5 +1,7 @@
 ---
 icon: lucide/link
+tags:
+  - Reference
 ---
 
 # :lucide-link: Coupling

@@ -1,3 +1,10 @@
+---
+tags:
+  - Reference
+  - Coupling
+  - strict
+---
+
 # `script-inheritance-depth`
 
 Flags a class more than `max` project classes deep in its `extends`

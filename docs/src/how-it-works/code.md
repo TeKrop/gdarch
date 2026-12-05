@@ -1,5 +1,7 @@
 ---
 icon: lucide/map
+tags:
+  - Explanation
 ---
 
 # :lucide-map: Where it lives in the code

@@ -7,6 +7,7 @@ use crate::model::{InheritedScene, Level, Project, Violation};
 /// The fixture's chain with `max = 1`. A link's id starts with its
 /// mechanism group, which `docs/src/gdarch.css` colors.
 const DIAGRAM: &str = r#"flowchart LR
+    accDescr: robot.tscn instances robot.glb, 1 step of inheritance, which passes. boss.tscn instances robot.tscn, 2 steps, which is flagged.
     glb["robot.glb"]
     subgraph clean["Passes, 1 step"]
         robot["robot.tscn"]:::scene

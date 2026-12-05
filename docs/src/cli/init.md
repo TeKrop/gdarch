@@ -1,5 +1,7 @@
 ---
 icon: lucide/file-plus
+tags:
+  - Reference
 ---
 
 # :lucide-file-plus: `gdarch init`

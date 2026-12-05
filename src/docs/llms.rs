@@ -5,7 +5,7 @@ use std::fmt::Write;
 use std::path::Path;
 
 use super::nav::nav;
-use super::pages::assert_generated;
+use super::pages::{assert_generated, split_front_matter};
 use crate::rules::{Registered, builtins};
 
 /// The root of the docs site, which every link in the two files starts with.
@@ -195,10 +195,7 @@ fn note(path: &str, builtins: &[Registered]) -> String {
 /// only the site renders, and points links at the site, so they still work
 /// once the pages are joined. Code blocks stay verbatim.
 fn plain(page: &str, path: &str) -> String {
-    let body = page
-        .strip_prefix("---\n")
-        .and_then(|page| page.split_once("\n---\n"))
-        .map_or(page, |(_, body)| body.trim_start());
+    let body = split_front_matter(page).map_or(page, |(_, body)| body.trim_start());
     let mut plain = String::new();
     let mut in_code = false;
     for line in body.lines() {

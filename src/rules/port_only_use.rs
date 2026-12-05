@@ -9,6 +9,7 @@ use crate::model::{Dependency, FileKind, Level, Mechanism, Project, Violation};
 /// The fixture: a port, two adapters, and the files that use them. A link's
 /// id starts with its mechanism group, which `docs/src/gdarch.css` colors.
 const DIAGRAM: &str = r#"flowchart TB
+    accDescr: storage/storage.gd is the port, file_storage.gd extends it and cached_storage.gd extends file_storage.gd. game.gd naming the port passes, as do main.gd in wiring-scripts naming file_storage.gd and main.tscn attaching it. game.gd naming file_storage.gd or preloading cached_storage.gd is flagged.
     game["game.gd"]:::script
     main["main.gd, in wiring-scripts"]:::script
     scene["main.tscn"]:::scene
@@ -31,6 +32,7 @@ ports = ["storage/storage.gd"]
 "#;
 
 const WIRING_DIAGRAM: &str = r#"flowchart TB
+    accDescr: main.gd, in wiring-scripts, names storage/file_storage.gd and game.gd. game.gd names only storage/storage.gd, the port that file_storage.gd extends. Nothing is flagged.
     main["main.gd, in wiring-scripts"]:::script
     game["game.gd"]:::script
     port["storage/storage.gd, the port"]:::script
@@ -46,6 +48,7 @@ ports = ["storage/storage.gd"]
 "#;
 
 const SCENE_DIAGRAM: &str = r#"flowchart TB
+    accDescr: game.tscn attaches game.gd and storage/file_storage.gd. game.gd names only storage/storage.gd, the port that file_storage.gd extends. Nothing is flagged.
     scene["game.tscn"]:::scene
     game["game.gd"]:::script
     port["storage/storage.gd, the port"]:::script
@@ -63,6 +66,7 @@ ports = ["ports/*.gd"]
 "#;
 
 const FOLDER_DIAGRAM: &str = r#"flowchart TB
+    accDescr: game.gd names the ports ports/storage.gd and ports/audio.gd, which passes. adapters/file_storage.gd and adapters/mixer_audio.gd extend them. game.gd naming adapters/mixer_audio.gd is flagged.
     game["game.gd"]:::script
     storage["ports/storage.gd"]:::script
     audio["ports/audio.gd"]:::script

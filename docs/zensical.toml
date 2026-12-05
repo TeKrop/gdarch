@@ -96,6 +96,12 @@ nav = [
 ]
 # End of the generated nav.
 
+# Search shows a tag filter once a page has tags. A tag outside this list fails the build.
+# Start of the tags that `just generate` writes from the code.
+[project.plugins.tags]
+tags_allowed = ["Tutorial", "How-to guide", "Reference", "Explanation", "Coupling", "Boundaries", "Node access", "Signals", "recommended", "strict"]
+# End of the generated tags.
+
 [project.theme]
 features = [
     "navigation.tabs",

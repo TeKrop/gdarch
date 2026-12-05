@@ -9,6 +9,7 @@ use crate::model::{Dependency, Level, Project, Violation};
 /// The fixture: an addon behind `app/audio` and a private folder. A link's
 /// id starts with its mechanism group, which `docs/src/gdarch.css` colors.
 const DIAGRAM: &str = r#"flowchart TB
+    accDescr: Two protected folders, addons/fmod and app/magik/internal. app/audio/music.gd preloads addons/fmod/fmod.gd and bank.gd inside the folder uses it too, which passes. app/game.gd using fmod.gd through an autoload is flagged. Inside app/magik/internal, glyph.gd names rune.gd, which passes, and app/magik/spell.gd naming rune.gd is flagged.
     game["app/game.gd"]:::script
     music["app/audio/music.gd"]:::script
     spell["app/magik/spell.gd"]:::script
@@ -34,6 +35,7 @@ allow = ["app/audio"]
 "#;
 
 const ADDON_DIAGRAM: &str = r#"flowchart TB
+    accDescr: app/game.gd names app/audio/music.gd, which preloads addons/fmod/fmod.gd. game.gd preloading fmod.gd directly is flagged.
     game["app/game.gd"]:::script
     music["app/audio/music.gd"]:::script
     api["addons/fmod/fmod.gd"]:::script
@@ -49,6 +51,7 @@ allow = []
 "#;
 
 const PRIVATE_DIAGRAM: &str = r#"flowchart TB
+    accDescr: app/magik/internal/glyph.gd names rune.gd in the same folder, which passes. app/magik/spell.gd naming rune.gd from outside the folder is flagged.
     spell["app/magik/spell.gd"]:::script
     rune["app/magik/internal/rune.gd"]:::script
     glyph["app/magik/internal/glyph.gd"]:::script

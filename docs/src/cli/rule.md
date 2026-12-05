@@ -1,5 +1,7 @@
 ---
 icon: lucide/book-open
+tags:
+  - Reference
 ---
 
 # :lucide-book-open: `gdarch rule`
