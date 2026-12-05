@@ -1,3 +1,11 @@
+---
+tags:
+  - Reference
+  - Node access
+  - recommended
+  - strict
+---
+
 # `root-node-access`
 
 Flags a node lookup that starts at the root of the scene tree:
@@ -21,6 +29,7 @@ get_tree().root.get_node("Events")    # passes, an autoload
 
 ```mermaid
 flowchart TB
+    accDescr: /root holds Main, which holds Player and Hud. Player reaching Hud with get_tree().root.get_node("Main/Hud") is flagged. Main reaching Player with $Player and Hud with $Hud passes.
     root["/root"]:::treeNode
     main["Main (main.gd)"]:::treeNode
     player["Player (player.gd)"]:::treeNode

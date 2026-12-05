@@ -1,3 +1,11 @@
+---
+tags:
+  - Reference
+  - Signals
+  - recommended
+  - strict
+---
+
 # `signal-by-name`
 
 Flags `connect()` and `emit_signal()` called with a string or

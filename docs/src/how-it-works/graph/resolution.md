@@ -1,5 +1,7 @@
 ---
 icon: lucide/compass
+tags:
+  - Explanation
 ---
 
 # :lucide-compass: Resolution {.domain .domain-graph}
@@ -15,6 +17,7 @@ own below.
 
 ```mermaid
 flowchart TD
+    accDescr: A reference's target goes to one of four tables: names, paths, scene entries or constants. A constant holding a string goes to paths, and one without is unresolved, as is any other load() argument or an ExtResource id with no entry. A table finds a project file, finds the target exists elsewhere and gives nothing, or finds nothing and leaves it unresolved. A project file passes through the dropped dependencies to become a dependency.
     ref(["Reference"]) --> kind{"Target?"}
     kind -->|"a name"| names[["Names"]]
     kind -->|"a path"| paths[["Paths"]]
@@ -45,6 +48,7 @@ gets a warning on stderr that names both paths.
 
 ```mermaid
 flowchart TD
+    accDescr: A name in the class table resolves to its script. A singleton autoload after extends resolves to its file when that is a .gd script and is unresolved otherwise, and elsewhere goes to its path under Paths. An engine or global name, or one in extension-classes, gives nothing. Otherwise gdarch walks up each extends chain, innermost class first: an ancestor that declares the name, or a base it can't read, gives nothing, and no declaring ancestor leaves it unresolved.
     name(["A name"]) --> classes{"In the class table?"}
     classes -->|yes| file(["Its script"])
     classes -->|no| autoload{"A singleton autoload?"}
@@ -110,6 +114,7 @@ path names a file by where it sits:
 
 ```mermaid
 flowchart TD
+    accDescr: A path that isn't a uid:// path is read from the project root when it starts with res:// or comes from load or an autoload, and from the file's folder when it comes from preload, extends or a scene entry. A path that climbs above the root is unresolved. A path to a project file resolves to it, a path to another file or folder on disk gives nothing, and any other path is unresolved.
     path(["A path that isn't a uid://"]) --> isRes{"Starts with res://?"}
     isRes -->|yes| fromRoot["Read it from the project root"]
     isRes -->|no| how{"Mechanism?"}
@@ -141,6 +146,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
+    accDescr: A uid:// path in the uid table resolves to its project file. A uid of another file on disk gives nothing, and any other uid is unresolved.
     path(["A uid:// path"]) --> uids{"In the uid table?"}
     uids -->|yes| file(["Its project file"])
     uids -->|no| assetUid{"A uid of another file on disk?"}
@@ -197,6 +203,7 @@ scene's `ext_resource` entries, which holds a `uid` and a `path`.
 
 ```mermaid
 flowchart TD
+    accDescr: An ext_resource entry whose uid is in the uid table resolves to its project file. A uid of another file on disk gives nothing. Otherwise the entry's path is resolved under Paths.
     entry(["An ext_resource entry"]) --> uids{"Its uid in the uid table?"}
     uids -->|yes| file(["Its project file"])
     uids -->|no| assetUid{"A uid of another file on disk?"}

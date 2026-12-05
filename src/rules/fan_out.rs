@@ -12,6 +12,7 @@ use crate::model::{Level, Project, Violation};
 /// mechanism group, which `docs/src/gdarch.css` colors. The dashed link goes to
 /// the exempt target.
 const DIAGRAM: &str = r#"flowchart LR
+    accDescr: hud.gd preloads score.gd, clock.gd and lives.gd, 3 targets, and is flagged. menu.gd preloads score.gd and clock.gd, and the exempt log.gd, which counts 2 targets and passes.
     subgraph flagged["Flagged, 3 targets"]
         hud["hud.gd"]:::script
     end

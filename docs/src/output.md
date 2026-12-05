@@ -1,5 +1,7 @@
 ---
 icon: lucide/file-output
+tags:
+  - Reference
 ---
 
 # :lucide-file-output: Output formats and exit codes
@@ -136,14 +138,36 @@ One pretty-printed document. [`schema/output-v1.json`](https://github.com/TeKrop
 }
 ```
 
+### Fields
+
+| Field | Meaning |
+|---|---|
+| `violations[].rule` | The rule ID |
+| `violations[].level` | `error` fails the run, `warn` doesn't |
+| `violations[].path`, `line`, `column` | Where the violation is, relative to the project root. A cycle or a whole-file violation has no `line` or `column`. |
+| `violations[].message` | What is wrong at that place |
+| `violations[].docs_url` | The rule's page |
+| `violations[].help` | The fix in one line |
+| `violations[].keys` | The baseline entries the violation needs, each a path and a key |
+| `violations[].members` | For a `dependency-cycle` or `folder-cycle` violation, its sorted member paths |
+| `violations[].related` | The other places the violation points to, such as each dependency in a cycle |
+| `violations[].baselined` | `true` when the baseline accepts the violation |
+| `summary` | The counts of the summary lines |
+| `stale` | Baseline entries that match nothing or allow more than the check finds |
+| `warnings` | Config warnings |
+| `parse_warnings` | Files gdarch couldn't parse |
+| `unresolved` | References gdarch couldn't follow to a file |
+
+`summary.unparsed` counts the files gdarch couldn't parse. They don't change the exit code, so a run can pass while part of a file went unchecked.
+
+### Compared with the text formats
+
 What sets `json` apart from the text formats:
 
 - It keeps baselined violations, marked `"baselined": true`. `summary.errors` and `summary.warnings` count only the others.
 - `--min-level error` leaves the warnings out of `violations`, baselined ones too. `summary.warnings` still counts them, and `summary.hidden` counts the ones outside the baseline.
-- `keys` lists the baseline entries the violation needs, each a path and a key.
-- A `dependency-cycle` or `folder-cycle` violation also has `members`, its sorted member paths, and lists every dependency between them in `related`.
+- A `dependency-cycle` or `folder-cycle` violation lists every dependency between its members in `related`.
 - `stale` lists the stale baseline entries as `gdarch-baseline.json` writes them.
-- `warnings` holds the config warnings, and `parse_warnings` the files gdarch couldn't parse.
 - `unresolved` lists each reference gdarch couldn't follow. The text formats only count them.
 - A violation with no line or column has no `line` or `column` field, rather than `null`. A project rule has no page and no help, so its violations have no `docs_url` or `help`.
 - The summary holds no run time, so two runs on the same project print the same bytes.

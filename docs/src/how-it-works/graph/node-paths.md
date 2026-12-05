@@ -1,5 +1,7 @@
 ---
 icon: lucide/route
+tags:
+  - Explanation
 ---
 
 # :lucide-route: Node paths {.domain .domain-graph}
@@ -34,6 +36,7 @@ Godot builds at run time:
 
 ```mermaid
 flowchart TD
+    accDescr: A node lookup on the script's own node is followed in each scene whose composed tree runs the script, starting at the node the script runs on. Walking the path gives nothing when it is absolute, climbs above the composed root or passes a node the tree lacks. Otherwise it reaches a node: the script that runs on it when it is the lookup's own node or one above, else the script the outermost scene attaches to it or the scene it instances. When that is a project file other than the script, the result is an inferred node-path dependency.
     lookup(["A node lookup<br>on the script's own node"]) --> scenes["Each scene whose composed tree<br>runs the script"]
     scenes --> from["Start at the node the script runs on"]
     from --> walk{"Walk the path,<br>one segment at a time"}

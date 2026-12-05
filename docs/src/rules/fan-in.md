@@ -1,3 +1,10 @@
+---
+tags:
+  - Reference
+  - Coupling
+  - strict
+---
+
 # `fan-in`
 
 Flags a project file that more than `max` distinct project files
@@ -17,6 +24,7 @@ and a file that two files use passes.
 
 ```mermaid
 flowchart LR
+    accDescr: hud.gd, menu.gd and level.gd all preload score.gd, which has 3 users and is flagged. hud.gd and level.gd preload lives.gd, which has 2 users and passes.
     hud["hud.gd"]:::script
     menu["menu.gd"]:::script
     level["level.gd"]:::script

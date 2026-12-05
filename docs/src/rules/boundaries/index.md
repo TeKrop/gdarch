@@ -1,5 +1,7 @@
 ---
 icon: lucide/brick-wall
+tags:
+  - Reference
 ---
 
 # :lucide-brick-wall: Boundaries

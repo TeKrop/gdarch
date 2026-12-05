@@ -15,6 +15,7 @@ const fn default_max() -> usize {
 /// A tree line has no arrow, and a lookup's link id, `flagged` or `passes`,
 /// picks its color in `docs/src/gdarch.css`.
 const DIAGRAM: &str = r#"flowchart TB
+    accDescr: Level holds Coin. Coin calling get_parent() to reach Level is flagged. Level reaching Coin with $Coin passes.
     level["Level (level.gd)"]:::treeNode
     coin["Coin (coin.gd)"]:::treeNode
     level --- coin

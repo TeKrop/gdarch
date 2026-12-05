@@ -1,3 +1,11 @@
+---
+tags:
+  - Reference
+  - Coupling
+  - recommended
+  - strict
+---
+
 # `dependency-cycle`
 
 Flags each tangle: two or more project files that all reach each
@@ -18,6 +26,7 @@ types a variable as `B` and `B` extends `A`, since that cycle needs the
 
 ```mermaid
 flowchart LR
+    accDescr: On the left, a.gd names b.gd as a class and b.gd extends a.gd, which is no tangle. On the right, game/board.gd, game/card.gd and game/pile.gd depend on each other through preload, load, class-ref and extends, which is a tangle. board.gd also names log.gd, which stays outside the tangle.
     subgraph first["No tangle"]
         a["a.gd"]:::script
         b["b.gd"]:::script

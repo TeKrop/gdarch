@@ -1,5 +1,7 @@
 ---
 icon: lucide/git-pull-request
+tags:
+  - How-to guide
 ---
 
 # :lucide-git-pull-request: Contributor guide

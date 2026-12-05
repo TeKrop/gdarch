@@ -1,3 +1,11 @@
+---
+tags:
+  - Reference
+  - Signals
+  - recommended
+  - strict
+---
+
 # `signal-bubbling`
 
 Flags a signal that bubbles up through two or more parents in a row:
@@ -30,6 +38,7 @@ func _on_player_died() -> void:
 
 ```mermaid
 flowchart TB
+    accDescr: Main holds Level, which holds Player. Level re-emitting Player's died as player_died passes. Main re-emitting Level's player_died as game_over, a second hop, is flagged.
     main["Main (main.gd)"]:::treeNode
     level["Level (level.gd)"]:::treeNode
     player["Player (player.gd)"]:::treeNode

@@ -12,6 +12,7 @@ use crate::model::{Level, NodeAccess, NodeAccessKind, Project, Violation};
 /// A tree line has no arrow, and a lookup's link id, `flagged` or `passes`,
 /// picks its color in `docs/src/gdarch.css`.
 const DIAGRAM: &str = r#"flowchart TB
+    accDescr: /root holds Main, which holds Player and Hud. Player reaching Hud with get_tree().root.get_node("Main/Hud") is flagged. Main reaching Player with $Player and Hud with $Hud passes.
     root["/root"]:::treeNode
     main["Main (main.gd)"]:::treeNode
     player["Player (player.gd)"]:::treeNode

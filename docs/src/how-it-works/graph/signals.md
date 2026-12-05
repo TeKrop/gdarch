@@ -1,5 +1,7 @@
 ---
 icon: lucide/signal
+tags:
+  - Explanation
 ---
 
 # :lucide-signal: Signal receivers and flows {.domain .domain-graph}

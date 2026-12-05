@@ -1,5 +1,7 @@
 ---
 icon: lucide/scale
+tags:
+  - Explanation
 ---
 
 # :lucide-scale: The rule model {.domain .domain-rules}
@@ -32,6 +34,7 @@ family, and each rule's page shows its sources.
 
 ```mermaid
 classDiagram
+    accDescr: A built-in rule is a rule, which has an ID and a check from the analyzed project to violations. A built-in rule also has a family, presets and levels, and cites one or more sources. A family is coupling, boundaries, node access or signals. A source has a publisher, title, URL, quote and strength, which is verified or loose.
     class rule["Rule"] {
         <<interface>>
         ID

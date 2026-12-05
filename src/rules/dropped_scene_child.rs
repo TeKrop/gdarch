@@ -9,6 +9,7 @@ use crate::model::{Level, Project, Violation};
 /// line has no arrow, and the link id `flagged` picks its color in
 /// `docs/src/gdarch.css`.
 const DIAGRAM: &str = r#"flowchart TB
+    accDescr: Level holds an instance of enemy.tscn, with Enemy, Body and Sprite. Level adds a child Hat under Sprite while Editable Children is off, which is flagged, since Godot drops Hat when it saves the scene.
     level["Level"]:::treeNode
     subgraph instance["enemy.tscn"]
         enemy["Enemy"]:::treeNode

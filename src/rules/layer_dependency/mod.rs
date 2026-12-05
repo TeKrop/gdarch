@@ -15,6 +15,7 @@ use examples::{DEEPEST, DEEPEST_DIAGRAM, INDEPENDENT, INDEPENDENT_DIAGRAM, STACK
 /// The fixture's three layers, top to bottom. A link's id starts with its
 /// mechanism group, which `docs/src/gdarch.css` colors. The flagged link goes up.
 const DIAGRAM: &str = r#"flowchart TB
+    accDescr: Three layers from top to bottom: board, model and base. board/hud.gd names model/rules.gd, and rules.gd names base/card.gd, which passes. card.gd naming hud.gd, a layer above it, is flagged.
     subgraph board["Layer board"]
         hud["board/hud.gd"]:::script
     end

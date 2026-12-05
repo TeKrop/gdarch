@@ -1,3 +1,10 @@
+---
+tags:
+  - Reference
+  - Node access
+  - strict
+---
+
 # `editable-children`
 
 Flags each subscene that a scene reaches into with Editable Children
@@ -28,6 +35,7 @@ Godot drops it on save, which `dropped-scene-child` flags.
 
 ```mermaid
 flowchart TB
+    accDescr: Level holds an instance of enemy.tscn, whose root Enemy holds Sprite. Level turning on Editable Children to reach Sprite is flagged. Level setting the tint through Enemy passes.
     level["Level"]:::treeNode
     subgraph instance["enemy.tscn"]
         enemy["Enemy (enemy.gd)"]:::treeNode

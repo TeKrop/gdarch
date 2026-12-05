@@ -1,3 +1,10 @@
+---
+tags:
+  - Reference
+  - Node access
+  - strict
+---
+
 # `long-node-path`
 
 Flags a node path with more than `max` segments, in `$`, `%`,
@@ -17,6 +24,7 @@ $Margin/Panel.show()                # passes
 
 ```mermaid
 flowchart TB
+    accDescr: Hud holds Margin, which holds Panel, which holds Score. Hud reaching Score with $Margin/Panel/Score, 3 segments, is flagged. Hud reaching it with %Score, 1 segment, passes.
     hud["Hud (hud.gd)"]:::treeNode
     margin["Margin"]:::treeNode
     panel["Panel"]:::treeNode

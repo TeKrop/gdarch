@@ -1,3 +1,10 @@
+---
+tags:
+  - Reference
+  - Boundaries
+  - strict
+---
+
 # `private-member-access`
 
 Flags `x._name`, a member with a leading `_` read or called on

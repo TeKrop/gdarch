@@ -1,5 +1,7 @@
 ---
 icon: lucide/library
+tags:
+  - Reference
 ---
 
 # :lucide-library: Sources

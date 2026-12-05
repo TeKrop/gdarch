@@ -1,3 +1,10 @@
+---
+tags:
+  - Reference
+  - Coupling
+  - strict
+---
+
 # `allowed-autoloads`
 
 Flags an autoload in `project.godot` whose name isn't in `allow`.

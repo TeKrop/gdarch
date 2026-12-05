@@ -1,3 +1,10 @@
+---
+tags:
+  - Reference
+  - Coupling
+  - strict
+---
+
 # `public-interface`
 
 Flags a class whose public members exceed a max: `func` and `static

@@ -9,6 +9,7 @@ use crate::model::{Level, Project, Violation};
 /// The fixture's three users with `max = 2`. A link's id starts with its
 /// mechanism group, which `docs/src/gdarch.css` colors.
 const DIAGRAM: &str = r#"flowchart LR
+    accDescr: hud.gd, menu.gd and level.gd all preload score.gd, which has 3 users and is flagged. hud.gd and level.gd preload lives.gd, which has 2 users and passes.
     hud["hud.gd"]:::script
     menu["menu.gd"]:::script
     level["level.gd"]:::script

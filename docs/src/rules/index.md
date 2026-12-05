@@ -1,5 +1,7 @@
 ---
 icon: lucide/ruler
+tags:
+  - Reference
 ---
 
 # :lucide-ruler: Rules

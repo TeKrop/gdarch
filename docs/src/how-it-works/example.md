@@ -1,5 +1,7 @@
 ---
 icon: lucide/flask-conical
+tags:
+  - Explanation
 ---
 
 # :lucide-flask-conical: A worked example

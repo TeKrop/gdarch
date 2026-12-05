@@ -1,5 +1,7 @@
 ---
 icon: lucide/file-code
+tags:
+  - Explanation
 ---
 
 # :lucide-file-code: Script facts {.domain .domain-facts}
@@ -15,6 +17,7 @@ summary counts the file as unparsed. The exit code doesn't change.
 
 ```mermaid
 classDiagram
+    accDescr: Script facts hold a path, a parse error and line views. They declare many declarations, each with a kind, name, line, visibility and enclosing class, and write many references, each with a mechanism, a target, a line and an enclosing class. They also record other facts, such as node accesses, signal uses and resource paths. A mechanism is extends, class-ref, preload or load. A target is one of six forms, from a path as written to any other load() argument.
     direction LR
     class facts["Script facts"] {
         path
@@ -73,6 +76,7 @@ from a local name:
 
 ```mermaid
 sequenceDiagram
+    accDescr: Extraction sends the script's bytes to the GDScript parser and gets back a syntax tree. It records class_name and every member as declarations. Then it walks the tree in source order: on entering a file, class, function or lambda it pushes the names that scope declares, on a class name, extends, preload or load it records a reference when no enclosing scope declares the name, and on leaving a scope it pops its names.
     box rgb(from var(--facts) r g b / 0.16) Script facts
         participant extraction as Extraction
         participant scopes as Scope stack

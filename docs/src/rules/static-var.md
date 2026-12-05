@@ -1,3 +1,10 @@
+---
+tags:
+  - Reference
+  - Coupling
+  - strict
+---
+
 # `static-var`
 
 Flags every `static var`, in any script, with or without
