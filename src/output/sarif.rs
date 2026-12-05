@@ -403,6 +403,7 @@ mod tests {
             rule["help"]["text"],
             "Run gdarch baseline to drop or lower the entry"
         );
+        assert_eq!(rule["shortDescription"]["text"], STALE_SUMMARY);
     }
 
     #[test]

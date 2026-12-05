@@ -73,7 +73,7 @@ pub(crate) enum MemberKind {
 }
 
 /// One place where a rule's check fails.
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub(crate) struct Violation {
     pub(crate) rule: Cow<'static, str>,
     /// The engine sets it from the level config resolved for the rule.
@@ -103,30 +103,15 @@ pub(crate) struct Violation {
     pub(crate) origin: RuleOrigin,
 }
 
-impl Default for Violation {
-    fn default() -> Self {
-        Self {
-            rule: Cow::default(),
-            level: Level::default(),
-            path: String::new(),
-            span: None,
-            message: String::new(),
-            key: Vec::new(),
-            value: None,
-            members: Vec::new(),
-            member_kind: MemberKind::default(),
-            related: Vec::new(),
-            origin: RuleOrigin::Project,
-        }
-    }
-}
-
 /// Where the rule of a violation comes from, which decides whether it has a docs page.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum RuleOrigin {
-    /// A built-in, with a page on the docs site and in `gdarch rule`.
+    /// A built-in, with a page on the docs site and in `gdarch rule`. It
+    /// carries the part of the built-in's `Meta` the reporters read.
     BuiltIn(RuleInfo),
-    /// A `[[forbid]]` project rule, which has no page.
+    /// A `[[forbid]]` project rule, which has no page. It is the default a
+    /// rule leaves, and the engine (`lib.rs::violations`) overwrites it.
+    #[default]
     Project,
     /// A stale baseline entry the reporters print as a violation. It is no
     /// rule and has no page.

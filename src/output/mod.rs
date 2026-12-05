@@ -274,7 +274,7 @@ fn rules_line(out: &mut impl fmt::Write, violations: &[Violation]) -> fmt::Resul
     // A project rule has no page to read.
     let built_in = violations
         .iter()
-        .filter(|violation| violation.origin.info().is_some());
+        .filter(|violation| matches!(violation.origin, RuleOrigin::BuiltIn(_)));
     let rules: BTreeSet<&str> = built_in.map(|violation| violation.rule.as_ref()).collect();
     let rules: Vec<&str> = rules.into_iter().collect();
     let line = match rules.as_slice() {
@@ -384,7 +384,7 @@ fn note(related: &Related, prefix: &str, dim: Style) -> String {
 /// `None` for a project rule, which has no page.
 // shortcut: the page doesn't exist until #51 generates the rule pages; keep this scheme there.
 fn docs_url(violation: &Violation) -> Option<String> {
-    let page = violation.origin.info().is_some();
+    let page = matches!(violation.origin, RuleOrigin::BuiltIn(_));
     page.then(|| {
         format!(
             "https://tekrop.github.io/gdarch/rules/{}.html",
