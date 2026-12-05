@@ -105,7 +105,7 @@ CI can gate on the exit code of `gdarch check`. It is 0 when no `error` violatio
 
 ## Run in GitHub Actions
 
-This workflow installs a pinned release and runs `gdarch check` on every push and pull request. `--format github` shows each violation as an annotation on its file and line:
+This workflow installs the release named in `GDARCH_VERSION` and runs `gdarch check` on every push and pull request. `--format github` shows each violation as an annotation on its file and line:
 
 ```yaml
 name: gdarch
@@ -113,15 +113,17 @@ on: [push, pull_request]
 jobs:
   gdarch:
     runs-on: ubuntu-latest
+    env:
+      GDARCH_VERSION: 0.1.0
     steps:
       - uses: actions/checkout@v7
       - run: |
-          curl --proto '=https' --tlsv1.2 -LsSf https://github.com/TeKrop/gdarch/releases/download/v0.1.0/gdarch-installer.sh | sh
+          curl --proto '=https' --tlsv1.2 -LsSf https://github.com/TeKrop/gdarch/releases/download/v${GDARCH_VERSION}/gdarch-installer.sh | sh
           echo "${CARGO_HOME:-$HOME/.cargo}/bin" >> "$GITHUB_PATH"
       - run: gdarch check --format github
 ```
 
-The installer puts `gdarch` in `~/.cargo/bin`, and the `echo` line puts that folder on the `PATH` of the next steps. To keep alerts open across runs in code scanning, upload a SARIF log instead, as [`sarif`](https://tekrop.github.io/gdarch/output.html#sarif) shows.
+A new release can add rules or make one stricter, so the workflow pins the version and you upgrade by changing `GDARCH_VERSION`. The installer puts `gdarch` in `~/.cargo/bin`, and the `echo` line puts that folder on the `PATH` of the next steps. To keep alerts open across runs in code scanning, upload a SARIF log instead, as [`sarif`](https://tekrop.github.io/gdarch/output.html#sarif) shows.
 
 ## Adopt a baseline
 
