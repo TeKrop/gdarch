@@ -54,10 +54,10 @@ pub(super) fn statistics(
 /// The family of the rule of `violation`. A project rule and a stale entry
 /// get their own.
 const fn family(violation: &Violation) -> &'static str {
-    match (violation.origin, violation.family) {
-        (RuleOrigin::Baseline, _) => "baseline",
-        (_, Some(family)) => family.name(),
-        (_, None) => "project rules",
+    match violation.origin {
+        RuleOrigin::BuiltIn(info) => info.family.name(),
+        RuleOrigin::Project => "project rules",
+        RuleOrigin::Baseline => "baseline",
     }
 }
 
@@ -89,17 +89,10 @@ mod tests {
     use crate::model::{Family, Level, RuleOrigin, STALE_RULE, Violation};
     use crate::output::plain;
 
-    /// A violation of `rule` in `family`, which a project rule and a stale entry lack.
-    fn violation(
-        rule: &'static str,
-        family: Option<Family>,
-        path: &str,
-        level: Level,
-        origin: RuleOrigin,
-    ) -> Violation {
+    /// A violation of `rule` from `origin`.
+    fn violation(rule: &'static str, origin: RuleOrigin, path: &str, level: Level) -> Violation {
         Violation {
             rule: rule.into(),
-            family,
             path: path.to_owned(),
             level,
             origin,
@@ -139,29 +132,26 @@ Total  14
         let mut violations = vec![
             violation(
                 "static-var",
-                Some(Family::Coupling),
+                RuleOrigin::built_in(Family::Coupling, ""),
                 "b.gd",
                 Level::Error,
-                RuleOrigin::BuiltIn,
             ),
-            violation("no-ui", None, "b.gd", Level::Error, RuleOrigin::Project),
+            violation("no-ui", RuleOrigin::Project, "b.gd", Level::Error),
             violation(
                 "node-search",
-                Some(Family::NodeAccess),
+                RuleOrigin::built_in(Family::NodeAccess, ""),
                 "b.gd",
                 Level::Warn,
-                RuleOrigin::BuiltIn,
             ),
-            violation(STALE_RULE, None, "c.gd", Level::Error, RuleOrigin::Baseline),
+            violation(STALE_RULE, RuleOrigin::Baseline, "c.gd", Level::Error),
         ];
         // Ten of one rule widen every count to two columns.
         let fan_in = |_| {
             violation(
                 "fan-in",
-                Some(Family::Coupling),
+                RuleOrigin::built_in(Family::Coupling, ""),
                 "a.gd",
                 Level::Warn,
-                RuleOrigin::BuiltIn,
             )
         };
         violations.extend((0..10).map(fan_in));
@@ -174,10 +164,9 @@ Total  14
     fn github_escapes_a_newline_in_a_path() {
         let injected = violation(
             "fan-in",
-            Some(Family::Coupling),
+            RuleOrigin::built_in(Family::Coupling, ""),
             "a.gd\n::warning::injected",
             Level::Warn,
-            RuleOrigin::BuiltIn,
         );
         let text = statistics(&[&injected], "", super::super::github::escape_data);
         let text = plain(&text);

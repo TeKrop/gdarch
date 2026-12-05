@@ -8,8 +8,8 @@ use serde::de::DeserializeOwned;
 use crate::config::{Config, LevelFlag, Preset};
 pub(crate) use crate::model::Family;
 use crate::model::{
-    Dependency, Error, Level, NodeAccess, Project, Related, STALE_RULE, Script, Span, Violation,
-    Warning,
+    Dependency, Error, Level, NodeAccess, Project, Related, RuleInfo, RuleOrigin, STALE_RULE,
+    Script, Span, Violation, Warning,
 };
 
 mod allowed_autoloads;
@@ -365,12 +365,8 @@ pub(crate) struct Enabled {
     pub(crate) exclude: Exclude,
     /// Where the rule's violations sit. A project rule's are on lines.
     pub(crate) scope: Scope,
-    /// The built-in's `Meta::summary`. `None` for a project rule.
-    pub(crate) summary: Option<&'static str>,
-    /// The built-in's `Meta::help`. `None` for a project rule.
-    pub(crate) help: Option<&'static str>,
-    /// The built-in's family. `None` for a project rule.
-    pub(crate) family: Option<Family>,
+    /// A built-in, with the part of its `Meta` the reporters read, or a project rule.
+    pub(crate) origin: RuleOrigin,
 }
 
 /// A rule's `exclude` (SPEC.md §8.2).
@@ -483,9 +479,11 @@ fn enable(
             span,
             exclude,
             scope: meta.scope,
-            summary: Some(meta.summary),
-            help: Some(meta.help),
-            family: Some(meta.family),
+            origin: RuleOrigin::BuiltIn(RuleInfo {
+                summary: meta.summary,
+                help: meta.help,
+                family: meta.family,
+            }),
         });
         registry.add(meta.id, enabled, &resolved, config);
     }
@@ -551,9 +549,7 @@ fn enable_project_rule(
         span,
         exclude,
         scope: Scope::Line,
-        summary: None,
-        help: None,
-        family: None,
+        origin: RuleOrigin::Project,
     });
     registry.add(&id, enabled, &resolved, config);
     Ok(())
