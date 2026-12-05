@@ -12,7 +12,8 @@ use crate::Outcome;
 use crate::model::{Related, RuleOrigin, Violation};
 
 /// The schema the log names, from the OASIS SARIF 2.1.0 standard.
-const SCHEMA: &str = "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json";
+const SCHEMA: &str =
+    "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json";
 
 /// The whole log, one run.
 #[derive(Serialize)]
@@ -132,7 +133,9 @@ pub(super) fn write(
     let results = found
         .iter()
         .zip(&notes)
-        .map(|(violation, notes)| result(violation, notes, index[violation.rule.as_ref()], from_cwd))
+        .map(|(violation, notes)| {
+            result(violation, notes, index[violation.rule.as_ref()], from_cwd)
+        })
         .collect();
     let log = Log {
         schema: SCHEMA,
@@ -340,6 +343,9 @@ mod tests {
         };
         let rule = serde_json::to_value(descriptor(&violation)).unwrap();
         assert_eq!(rule["help"]["text"], STALE_HELP);
-        assert!(STALE_HELP.starts_with(super::super::STALE_FIX), "{STALE_HELP}");
+        assert!(
+            STALE_HELP.starts_with(super::super::STALE_FIX),
+            "{STALE_HELP}"
+        );
     }
 }

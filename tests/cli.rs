@@ -903,14 +903,24 @@ fn check_format_sarif_logs_a_tangle_with_its_related_locations() {
 
 #[test]
 fn check_format_sarif_logs_stale_entries_and_leaves_baselined_violations_out() {
-    assert_check_snapshot!(gdarch().args(["check", "tests/fixtures/baseline", "--format", "sarif"]));
+    assert_check_snapshot!(gdarch().args([
+        "check",
+        "tests/fixtures/baseline",
+        "--format",
+        "sarif"
+    ]));
 }
 
 #[test]
 fn check_format_sarif_keeps_its_whole_log_under_quiet() {
     let run = |quiet: &[&str]| {
         gdarch()
-            .args(["check", "tests/fixtures/dependency-cycle", "--format", "sarif"])
+            .args([
+                "check",
+                "tests/fixtures/dependency-cycle",
+                "--format",
+                "sarif",
+            ])
             .args(quiet)
             .output()
             .unwrap()
