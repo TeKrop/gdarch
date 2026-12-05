@@ -137,6 +137,10 @@ _Avoid_: facts, on its own
 A minor release of Godot, such as 4.7 or 4.8. Patch releases such as 4.7.2 are the same Godot version.
 _Avoid_: engine version, patch version
 
+**Target Godot version**
+The Godot version a run checks the project against. It can differ from the Godot version the project declares, such as a project made with 4.6 that gdarch checks as 4.7.
+_Avoid_: project version, declared version
+
 **Engine behavior**
 Something a Godot version does that a rule or the parser depends on, such as where an `.import` file keeps a uid or which nodes a scene drops on save. Each one cites the engine source of the Godot versions it holds for.
 _Avoid_: fact, engine fact
