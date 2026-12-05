@@ -516,11 +516,10 @@ fn stdout(cmd: &mut Command) -> String {
 
 /// `text` without its `Checked` summary line, which holds the run time.
 fn timeless(text: &str) -> String {
-    let lines: Vec<&str> = text
-        .lines()
+    text.lines()
         .filter(|line| !line.contains("Checked"))
-        .collect();
-    lines.join("\n")
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 #[test]
@@ -529,36 +528,24 @@ fn the_color_flag_wins_over_the_environment() {
         &["check", "tests/fixtures/dependency-cycle"][..],
         &["rule", "dependency-cycle"],
     ] {
-        let forced = stdout(gdarch().args(args).env("CLICOLOR_FORCE", "1"));
-        let plain = stdout(gdarch().args(args));
-        let always = stdout(gdarch().args(args).args(["--color", "always"]));
-        let never = stdout(
-            gdarch()
-                .args(args)
-                .args(["--color", "never"])
-                .env("CLICOLOR_FORCE", "1"),
-        );
-        let auto = stdout(gdarch().args(args).args(["--color", "auto"]));
-        assert_ne!(
-            timeless(&forced),
-            timeless(&plain),
-            "{args:?}: forced color adds escapes"
-        );
-        assert_eq!(
-            timeless(&always),
-            timeless(&forced),
-            "{args:?}: always colors a pipe"
-        );
-        assert_eq!(
-            timeless(&never),
-            timeless(&plain),
-            "{args:?}: never beats CLICOLOR_FORCE"
-        );
-        assert_eq!(
-            timeless(&auto),
-            timeless(&plain),
-            "{args:?}: auto follows the environment"
-        );
+        // Each run's output without its timing line, under `--color` flags and an environment.
+        let run = |color: &[&str], env: &[(&str, &str)]| {
+            timeless(&stdout(
+                gdarch().args(args).args(color).envs(env.iter().copied()),
+            ))
+        };
+        let force = [("CLICOLOR_FORCE", "1")];
+        let forced = run(&[], &force);
+        let plain = run(&[], &[]);
+        let always = run(&["--color", "always"], &[]);
+        let never = run(&["--color", "never"], &force);
+        let auto = run(&["--color", "auto"], &[]);
+        let auto_forced = run(&["--color", "auto"], &force);
+        assert_ne!(forced, plain, "{args:?}: forced color adds escapes");
+        assert_eq!(always, forced, "{args:?}: always colors a pipe");
+        assert_eq!(never, plain, "{args:?}: never beats CLICOLOR_FORCE");
+        assert_eq!(auto, plain, "{args:?}: auto follows the environment");
+        assert_eq!(auto_forced, forced, "{args:?}: auto follows CLICOLOR_FORCE");
     }
 }
 
