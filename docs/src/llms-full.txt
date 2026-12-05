@@ -123,7 +123,7 @@ jobs:
       - run: gdarch check --format github
 ```
 
-A new release can add rules or make one stricter, so the workflow pins the version and you upgrade by changing `GDARCH_VERSION`. The installer puts `gdarch` in `~/.cargo/bin`, and the `echo` line puts that folder on the `PATH` of the next steps. To keep alerts open across runs in code scanning, upload a SARIF log instead, as [`sarif`](https://tekrop.github.io/gdarch/output.html#sarif) shows.
+A new release can add rules or make one stricter, so the workflow pins the version and you upgrade by changing `GDARCH_VERSION`. When the project is in a subfolder of the repository, pass that folder, as in `gdarch check game --format github`. gdarch searches for `project.godot` in the folder it checks and the folders above it, not in subfolders. The installer puts `gdarch` in `~/.cargo/bin`, and the `echo` line puts that folder on the `PATH` of the next steps. To keep alerts open across runs in code scanning, upload a SARIF log instead, as [`sarif`](https://tekrop.github.io/gdarch/output.html#sarif) shows.
 
 ## Adopt a baseline
 
@@ -695,9 +695,12 @@ The summary lines follow, without color.
 
 ## `sarif`
 
-One [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html) log, the format [GitHub code scanning](https://docs.github.com/en/code-security/code-scanning/integrating-with-code-scanning/sarif-support-for-code-scanning) reads. An annotation from `github` shows on one run only. Code scanning keeps an alert open across runs until a commit fixes it, and closes it then. Upload the log from a workflow:
+One [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html) log, the format [GitHub code scanning](https://docs.github.com/en/code-security/code-scanning/integrating-with-code-scanning/sarif-support-for-code-scanning) reads. An annotation from `github` shows on one run only. Code scanning keeps an alert open across runs until a commit fixes it, and closes it then. Upload the log from a workflow. The upload needs the `security-events: write` permission:
 
 ```yaml
+permissions:
+  security-events: write
+steps:
 - run: gdarch check --format sarif -o gdarch.sarif
   continue-on-error: true
 - uses: github/codeql-action/upload-sarif@v4

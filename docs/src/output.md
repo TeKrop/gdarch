@@ -165,9 +165,12 @@ The summary lines follow, without color.
 
 ## `sarif`
 
-One [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html) log, the format [GitHub code scanning](https://docs.github.com/en/code-security/code-scanning/integrating-with-code-scanning/sarif-support-for-code-scanning) reads. An annotation from `github` shows on one run only. Code scanning keeps an alert open across runs until a commit fixes it, and closes it then. Upload the log from a workflow:
+One [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html) log, the format [GitHub code scanning](https://docs.github.com/en/code-security/code-scanning/integrating-with-code-scanning/sarif-support-for-code-scanning) reads. An annotation from `github` shows on one run only. Code scanning keeps an alert open across runs until a commit fixes it, and closes it then. Upload the log from a workflow. The upload needs the `security-events: write` permission:
 
 ```yaml
+permissions:
+  security-events: write
+steps:
 - run: gdarch check --format sarif -o gdarch.sarif
   continue-on-error: true
 - uses: github/codeql-action/upload-sarif@v4
