@@ -8,7 +8,6 @@ Work planned for after gdarch 0.1, grouped by theme. Items have no order and no 
 
 ## Integrations
 
-- A dedicated GitHub Action ([#174](https://github.com/TeKrop/gdarch/issues/174))
 - Godot editor integration and an Asset Library listing ([#175](https://github.com/TeKrop/gdarch/issues/175))
 - gdarch on itch.io as a tool ([#178](https://github.com/TeKrop/gdarch/issues/178))
 
