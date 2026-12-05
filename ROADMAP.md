@@ -26,7 +26,3 @@ Work planned for after gdarch 0.1, grouped by theme. Items have no order and no 
 ## Compatibility
 
 - Godot 4.8, and 4.5 and later if feasible ([#179](https://github.com/TeKrop/gdarch/issues/179))
-
-## Docs
-
-- A docs quality review, tags and writing guides ([#180](https://github.com/TeKrop/gdarch/issues/180))
