@@ -1328,8 +1328,9 @@ github-custom-job-permissions = { "docs" = { contents = "read", pages = "write",
 - It extracts each archive into a folder and runs `butler push <folder> "$ITCH_GAME:<channel>" --userversion X.Y.Z`.
 - The installers aren't pushed, because they fetch the archives from the GitHub Release.
 - Channels are `linux-x86_64`, `linux-arm64`, `osx-x86_64`, `osx-arm64`, `windows-x86_64` and `windows-arm64`. itch.io tags each channel's platform from its name.
-- It installs butler 15.32.0 from `broth.itch.zone`, pinned and bumped by hand, and needs the secret `BUTLER_API_KEY` and the variable `ITCH_GAME` (`user/project`).
-- It skips when the repo is private or `ITCH_GAME` is unset. It pushes on every release, even when the binary didn't change, so itch.io shows the same version as crates.io. butler uploads only the diff.
+- It installs butler 15.32.0 from `broth.itch.zone` and checks the archive's SHA-256 before unpacking it. Bumping butler means updating the version and the hash.
+- It needs the secret `BUTLER_API_KEY` and the variable `ITCH_GAME` (`user/project`).
+- It skips when the repo is private, when `ITCH_GAME` is unset, or for a prerelease. It pushes on every release, even when the binary didn't change, so itch.io shows the same version as crates.io. butler uploads only the diff.
 
 ### 16.7 Other workflows
 

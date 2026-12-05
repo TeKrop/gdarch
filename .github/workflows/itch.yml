@@ -14,8 +14,9 @@ permissions:
 
 jobs:
   push:
-    # Nothing publishes while the repo is private, or before the itch.io project is set up.
-    if: ${{ !github.event.repository.private && vars.ITCH_GAME != '' }}
+    # Nothing publishes while the repo is private, before the itch.io project is set up, or for a
+    # prerelease, which would replace the stable build on the channels.
+    if: ${{ !github.event.repository.private && vars.ITCH_GAME != '' && !fromJson(inputs.plan).announcement_is_prerelease }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -24,6 +25,8 @@ jobs:
         run: |
           set -euo pipefail
           curl -fsSL -o butler.zip https://broth.itch.zone/butler/linux-amd64/15.32.0/archive/default
+          # broth publishes no checksum, so this is the hash of the 15.32.0 archive when it was pinned.
+          echo "2335971394ef6596f95ded0833e85ee28755e13761716ef4c91d6b11f69162f5  butler.zip" | sha256sum -c -
           unzip -q butler.zip -d "$HOME/butler"
           chmod +x "$HOME/butler/butler"
           echo "$HOME/butler" >> "$GITHUB_PATH"
