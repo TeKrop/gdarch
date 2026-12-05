@@ -81,7 +81,8 @@ struct SarifResult<'a> {
 struct Location<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     id: Option<usize>,
-    physical_location: PhysicalLocation,
+    #[serde(rename = "physicalLocation")]
+    physical: PhysicalLocation,
     #[serde(skip_serializing_if = "Option::is_none")]
     message: Option<Text<'a>>,
 }
@@ -218,7 +219,7 @@ fn result<'a>(
         .zip(1..)
         .map(|((related, note), id)| Location {
             id: Some(id),
-            physical_location: physical(from_cwd, &related.path, line(related.line)),
+            physical: physical(from_cwd, &related.path, line(related.line)),
             message: Some(Text { text: note }),
         })
         .collect();
@@ -231,7 +232,7 @@ fn result<'a>(
         },
         locations: [Location {
             id: None,
-            physical_location: physical(from_cwd, &violation.path, region),
+            physical: physical(from_cwd, &violation.path, region),
             message: None,
         }],
         related_locations,
