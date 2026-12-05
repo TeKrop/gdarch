@@ -102,6 +102,33 @@ mod tests {
         }
     }
 
+    /// What `each_table_counts_by_its_key_most_first_then_by_name` expects.
+    const EXPECTED: &str = "\
+Rules
+  10  fan-in
+   1  no-ui
+   1  node-search
+   1  stale-baseline-entry
+   1  static-var
+
+Files
+  10  ../game/a.gd
+   3  ../game/b.gd
+   1  ../game/c.gd
+
+Families
+  11  coupling
+   1  baseline
+   1  node access
+   1  project rules
+
+Levels
+  11  warning
+   3  error
+
+Total  14
+";
+
     #[test]
     fn each_table_counts_by_its_key_most_first_then_by_name() {
         let mut violations = vec![
@@ -141,34 +168,7 @@ mod tests {
         violations.extend((0..10).map(fan_in));
         let violations: Vec<&Violation> = violations.iter().collect();
         let text = statistics(&violations, "../game/");
-        assert_eq!(
-            anstream::adapter::strip_str(&text).to_string(),
-            "\
-Rules
-  10  fan-in
-   1  no-ui
-   1  node-search
-   1  stale-baseline-entry
-   1  static-var
-
-Files
-  10  ../game/a.gd
-   3  ../game/b.gd
-   1  ../game/c.gd
-
-Families
-  11  coupling
-   1  baseline
-   1  node access
-   1  project rules
-
-Levels
-  11  warning
-   3  error
-
-Total  14
-"
-        );
+        assert_eq!(anstream::adapter::strip_str(&text).to_string(), EXPECTED);
     }
 
     #[test]
