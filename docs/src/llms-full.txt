@@ -688,7 +688,7 @@ One [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.ht
 - A folder cycle points at the file and line of its first dependency, since GitHub can't show a folder.
 - The places a violation points to are related locations of the result.
 - Baselined violations stay out, as in the text formats. A stale baseline entry is a result on its file. Parse warnings go only to stderr.
-- Paths are relative to the current folder, as in `github`.
+- Paths are relative to the current folder, as in `github`. When the current folder shares no prefix with the project, as on another Windows drive, a path is an absolute `file:` URI.
 
 There are no summary lines, and `-q` keeps the whole log.
 

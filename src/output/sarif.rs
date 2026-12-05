@@ -253,10 +253,13 @@ const fn line(line: usize) -> Region {
 
 /// The location of `path`, a project path, shown from the cwd as `github`
 /// does: in Actions the cwd is the checkout, which GitHub resolves the URI against.
+/// An absolute path, as when the cwd shares no prefix with the root, gets a
+/// `file:` URI instead.
 fn physical(from_cwd: &str, path: &str, region: Region) -> PhysicalLocation {
+    let path = format!("{from_cwd}{path}");
     PhysicalLocation {
         artifact_location: ArtifactLocation {
-            uri: uri(&format!("{from_cwd}{path}")),
+            uri: file_uri(&path).unwrap_or_else(|| uri(&path)),
         },
         region,
     }
@@ -277,6 +280,30 @@ fn uri(path: &str) -> String {
     uri
 }
 
+/// `path` as an absolute `file:` URI, or `None` when `path` is relative.
+/// A Windows path has its backslashes turned to `/` and loses a verbatim `\\?\`
+/// prefix, the form a canonical root takes. A drive keeps its colon, and a
+/// UNC share's server becomes the URI's host.
+fn file_uri(path: &str) -> Option<String> {
+    if path.starts_with('/') {
+        return Some(format!("file://{}", uri(path)));
+    }
+    let slashed = path.replace('\\', "/");
+    let path = slashed.strip_prefix("//?/UNC/").map_or_else(
+        || slashed.strip_prefix("//?/").unwrap_or(&slashed).to_owned(),
+        |share| format!("//{share}"),
+    );
+    if path.starts_with("//") {
+        return Some(format!("file:{}", uri(&path)));
+    }
+    match path.as_bytes() {
+        [drive, b':', b'/', ..] if drive.is_ascii_alphabetic() => {
+            Some(format!("file:///{}{}", &path[..2], uri(&path[2..])))
+        }
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -290,6 +317,33 @@ mod tests {
     #[test]
     fn a_uri_percent_encodes_all_but_unreserved_bytes_and_slashes() {
         assert_eq!(uri("../a b/é%.gd"), "../a%20b/%C3%A9%25.gd");
+    }
+
+    #[test]
+    fn a_relative_path_gets_no_file_uri() {
+        assert_eq!(file_uri("../game/hud.gd"), None);
+    }
+
+    #[test]
+    fn a_unix_absolute_path_gets_a_file_uri() {
+        assert_eq!(
+            file_uri("/home/me/my game/hud.gd").as_deref(),
+            Some("file:///home/me/my%20game/hud.gd")
+        );
+    }
+
+    #[test]
+    fn a_windows_drive_path_gets_a_file_uri_with_its_colon() {
+        let want = Some("file:///C:/my%20proj/hud.gd");
+        assert_eq!(file_uri(r"C:\my proj\hud.gd").as_deref(), want);
+        assert_eq!(file_uri(r"\\?\C:\my proj\hud.gd").as_deref(), want);
+    }
+
+    #[test]
+    fn a_windows_share_path_gets_its_server_as_host() {
+        let want = Some("file://server/share/hud.gd");
+        assert_eq!(file_uri(r"\\server\share\hud.gd").as_deref(), want);
+        assert_eq!(file_uri(r"\\?\UNC\server\share\hud.gd").as_deref(), want);
     }
 
     #[test]
