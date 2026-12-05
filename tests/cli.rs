@@ -499,13 +499,12 @@ fn rule_with_an_id_uses_color_when_forced() {
 
 #[test]
 fn rule_with_an_id_keeps_its_layout_without_color() {
-    let page = |cmd: &mut Command| String::from_utf8(cmd.output().unwrap().stdout).unwrap();
-    let colored = page(
+    let colored = stdout(
         gdarch()
             .args(["rule", "dependency-cycle"])
             .env("CLICOLOR_FORCE", "1"),
     );
-    let plain = page(gdarch().args(["rule", "dependency-cycle"]));
+    let plain = stdout(gdarch().args(["rule", "dependency-cycle"]));
     assert_ne!(colored, plain, "forced color adds escapes");
     assert_eq!(anstream::adapter::strip_str(&colored).to_string(), plain);
 }
@@ -519,7 +518,7 @@ fn stdout(cmd: &mut Command) -> String {
 fn timeless(text: &str) -> String {
     let lines: Vec<&str> = text
         .lines()
-        .filter(|line| !line.contains("Checked "))
+        .filter(|line| !line.contains("Checked"))
         .collect();
     lines.join("\n")
 }

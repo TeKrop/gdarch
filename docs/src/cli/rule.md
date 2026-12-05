@@ -20,10 +20,10 @@ Arguments:
 
 Options:
       --color <WHEN>
-          When to color the page. It overrides `NO_COLOR` and `CLICOLOR_FORCE`
+          When to color the output. `always` and `never` ignore the environment
 
           Possible values:
-          - auto:   Color a terminal that supports it, as the environment allows
+          - auto:   Color a terminal, but not under `NO_COLOR` or `TERM=dumb`
           - always: Always color, even when piped
           - never:  Never color
 
@@ -51,7 +51,7 @@ The rule to print, such as `dependency-cycle`. With no ID, `gdarch rule` lists e
 
 ### `--color <WHEN>`
 
-When to color the page. `auto`, the default, colors a terminal that supports it and follows `NO_COLOR`, `CLICOLOR_FORCE` and `TERM=dumb`. `always` colors the page even when it is piped, and `never` turns color off. Both override the environment.
+When to color the page, errors on stderr included. `auto`, the default, colors a terminal that supports it and follows `NO_COLOR`, `CLICOLOR_FORCE` and `TERM=dumb`, where `NO_COLOR` wins over `CLICOLOR_FORCE`. `always` colors the page even when it is piped, and `never` turns color off. Both ignore the environment.
 
 ## Examples
 

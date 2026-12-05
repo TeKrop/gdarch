@@ -63,10 +63,10 @@ Options:
           Count by rule, file, family and level
 
       --color <WHEN>
-          When to color the output. It overrides `NO_COLOR` and `CLICOLOR_FORCE`
+          When to color the output. `always` and `never` ignore the environment
 
           Possible values:
-          - auto:   Color a terminal that supports it, as the environment allows
+          - auto:   Color a terminal, but not under `NO_COLOR` or `TERM=dumb`
           - always: Always color, even when piped
           - never:  Never color
 
@@ -129,7 +129,7 @@ Prints the counts of the violations instead of the violations, in four tables: b
 
 ### `--color <WHEN>`
 
-When to color the output. `auto`, the default, colors a terminal that supports it and follows `NO_COLOR`, `CLICOLOR_FORCE` and `TERM=dumb`. `always` colors the output even when it is piped, and `never` turns color off. Both override the environment. `json`, `github` and `sarif` never use color, and neither does the file `-o` writes.
+When to color the output, warnings on stderr included. `auto`, the default, colors a terminal that supports it and follows `NO_COLOR`, `CLICOLOR_FORCE` and `TERM=dumb`, where `NO_COLOR` wins over `CLICOLOR_FORCE`. `always` colors the output even when it is piped, and `never` turns color off. Both ignore the environment. `json`, `github` and `sarif` never use color, and neither does the file `-o` writes.
 
 ## Examples
 

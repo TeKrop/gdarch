@@ -810,7 +810,7 @@ Read a rule with gdarch rule <id>: dependency-cycle, fan-in
 
 When they show a stale entry, a last line follows: `Run gdarch baseline to drop or lower the stale entries`, or `the stale entry` for one.
 
-Text formats and `sarif` hide baselined violations. Color follows `--color <auto|always|never>` on `check` and `rule`, default `auto`. `auto` follows anstream's defaults: on for a terminal that supports it, off when piped, when `NO_COLOR` is set or when `TERM=dumb`, and on under `CLICOLOR_FORCE`. `always` and `never` override the environment, as eslint's `--color` and `--no-color` do. `-o` still writes its file without color. Without color the text keeps the same spacing. `json`, `github` and `sarif` never use color.
+Text formats and `sarif` hide baselined violations. Color follows `--color <auto|always|never>` on `check` and `rule`, default `auto`. `auto` follows anstream's defaults: on for a terminal that supports it, off when piped, when `NO_COLOR` is set or when `TERM=dumb`, and on under `CLICOLOR_FORCE`. `NO_COLOR` wins over `CLICOLOR_FORCE`. `always` and `never` ignore the environment, as eslint's `--color` and `--no-color` do. The flag sets anstream's global choice, so the warnings and errors on stderr follow it too. `-o` still writes its file without color. Without color the text keeps the same spacing. `json`, `github` and `sarif` never use color.
 
 Spacing: `concise` and `regular` put no blank line between violations, and `full` puts one between them. One blank line goes before the summary. There is no spinner or progress bar.
 
