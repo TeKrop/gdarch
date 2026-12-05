@@ -1,0 +1,61 @@
+name: itch.io
+
+# Called by release.yml through dist's `post-announce-jobs`, after the GitHub Release exists.
+on:
+  workflow_call:
+    inputs:
+      plan:
+        description: dist's release plan, passed by the caller
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  push:
+    # Nothing publishes while the repo is private, before the itch.io project is set up, or for a
+    # prerelease, which would replace the stable build on the channels.
+    if: ${{ !github.event.repository.private && vars.ITCH_GAME != '' && !fromJson(inputs.plan).announcement_is_prerelease }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Install butler
+        run: |
+          set -euo pipefail
+          curl -fsSL -o butler.zip https://broth.itch.zone/butler/linux-amd64/15.32.0/archive/default
+          # broth publishes no checksum, so this is the hash of the 15.32.0 archive when it was pinned.
+          echo "2335971394ef6596f95ded0833e85ee28755e13761716ef4c91d6b11f69162f5  butler.zip" | sha256sum -c -
+          unzip -q butler.zip -d "$HOME/butler"
+          chmod +x "$HOME/butler/butler"
+          echo "$HOME/butler" >> "$GITHUB_PATH"
+      - name: Push each archive to its channel
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p 'gdarch-*.tar.xz' -p 'gdarch-*.zip' -D dist
+          for archive in dist/*; do
+            target=$(basename "$archive"); target=${target#gdarch-}; target=${target%%.*}
+            # itch.io tags a channel's platform from "linux", "osx" or "windows" in its name.
+            case "$target" in
+              x86_64-unknown-linux-gnu) channel=linux-x86_64 ;;
+              aarch64-unknown-linux-gnu) channel=linux-arm64 ;;
+              x86_64-apple-darwin) channel=osx-x86_64 ;;
+              aarch64-apple-darwin) channel=osx-arm64 ;;
+              x86_64-pc-windows-msvc) channel=windows-x86_64 ;;
+              aarch64-pc-windows-msvc) channel=windows-arm64 ;;
+              *) echo "::error::No itch.io channel for $archive"; exit 1 ;;
+            esac
+            # butler unpacks some archive types itself. Extract them here so every channel gets a plain folder.
+            mkdir -p "build/$channel"
+            case "$archive" in
+              *.tar.xz) tar -xf "$archive" -C "build/$channel" --strip-components=1 ;;
+              *.zip) unzip -q "$archive" -d "build/$channel" ;;
+            esac
+            butler push "build/$channel" "$ITCH_GAME:$channel" --userversion "${TAG#v}"
+          done
+        env:
+          TAG: ${{ fromJson(inputs.plan).announcement_tag }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          ITCH_GAME: ${{ vars.ITCH_GAME }}

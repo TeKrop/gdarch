@@ -1253,7 +1253,7 @@ The CLI reference shows each help screen as a plain `text` block. The pages hold
 ### 15.4 Deploy
 
 - Every PR runs `just site` (a strict Zensical build, which checks page links and anchors) inside `just check`.
-- `links.yml` checks external links weekly (16.6).
+- `links.yml` checks external links weekly (16.7).
 - A reusable `docs.yml` (`workflow_call` with an optional `plan` string input, plus `workflow_dispatch`) runs `astral-sh/setup-uv@v10`, then `just site`, `actions/upload-pages-artifact` and `actions/deploy-pages`. dist calls it through `post-announce-jobs` after the Release exists. `on: release` and `on: push: tags` won't work, because dist creates the tag and Release with `GITHUB_TOKEN`, and GitHub starts no workflow from events that token creates. A manual run redeploys a typo fix between releases.
 - `docs.yml` skips when the repo is private (`if: ${{ !github.event.repository.private }}`), because Pages on a private repo needs a paid plan.
 
@@ -1304,15 +1304,16 @@ installers = ["shell", "powershell"]
 github-attestations = true   # false while the repo is private
 github-release = "announce"
 publish-jobs = ["./publish-crates"]
-post-announce-jobs = ["./docs"]
-github-custom-job-permissions = { "docs" = { contents = "read", pages = "write", id-token = "write" }, "publish-crates" = { contents = "read", id-token = "write" } }
+post-announce-jobs = ["./docs", "./itch"]
+github-custom-job-permissions = { "docs" = { contents = "read", pages = "write", id-token = "write" }, "itch" = { contents = "read" }, "publish-crates" = { contents = "read", id-token = "write" } }
 ```
 
 - `Cargo.toml` has a `[profile.dist]` that inherits `release` with thin LTO, which dist builds with and fails without.
 - `checksum` keeps its `sha256` default. Every target builds on dist's default native runner, except `aarch64-apple-darwin`: dist 0.33.1 picks `macos-14`, which GitHub retired on 2026-11-02, so `github-custom-runners` sets `macos-15`. arm64 standard runners work in private repos on Free, so releases from the private repo build all six.
 - Merging the release PR runs `Release` with `tag = vX.Y.Z` (16.3). A manual run from the Actions tab does the same, and `tag = dry-run` builds without releasing. If the run after a merge fails, fix the cause and run `Release` by hand with the tag, since the version is already bumped. dist checks the tag against `Cargo.toml`, then creates the tag and the GitHub Release with that version's `CHANGELOG.md` section.
 - `github-release = "announce"` creates the Release only after the publish job succeeds.
-- `contents = "read"` is listed for `docs` and `publish-crates` because a job-level `permissions` block drops every scope it doesn't list, and a called workflow can't ask for more than its caller grants.
+- After the Release, the post-announce jobs deploy the docs and push to itch.io (16.6).
+- `contents = "read"` is listed for `docs`, `itch` and `publish-crates` because a job-level `permissions` block drops every scope it doesn't list, and a called workflow can't ask for more than its caller grants.
 
 ### 16.5 crates.io (`publish-crates.yml`)
 
@@ -1321,13 +1322,23 @@ github-custom-job-permissions = { "docs" = { contents = "read", pages = "write",
 - It asks the crates.io API whether the version exists and skips if it does, which makes reruns safe and covers the hand-published 0.1.0.
 - The crates.io trusted publisher names `release.yml`, because crates.io checks the caller's workflow filename.
 
-### 16.6 Other workflows
+### 16.6 itch.io (`itch.yml`)
+
+- A `workflow_call` with a `plan` string input. It reads the tag from the plan's `announcement_tag` and downloads the six `gdarch-*.tar.xz` and `gdarch-*.zip` archives from the Release with `gh release download`.
+- It extracts each archive into a folder and runs `butler push <folder> "$ITCH_GAME:<channel>" --userversion X.Y.Z`.
+- The installers aren't pushed, because they fetch the archives from the GitHub Release.
+- Channels are `linux-x86_64`, `linux-arm64`, `osx-x86_64`, `osx-arm64`, `windows-x86_64` and `windows-arm64`. itch.io tags each channel's platform from its name.
+- It installs butler 15.32.0 from `broth.itch.zone` and checks the archive's SHA-256 before unpacking it. Bumping butler means updating the version and the hash.
+- It needs the secret `BUTLER_API_KEY` and the variable `ITCH_GAME` (`user/project`).
+- It skips when the repo is private, when `ITCH_GAME` is unset, or for a prerelease. It pushes on every release, even when the binary didn't change, so itch.io shows the same version as crates.io. butler uploads only the diff.
+
+### 16.7 Other workflows
 
 - `links.yml` runs every Monday plus `workflow_dispatch`, with `just site-links`, after `astral-sh/setup-uv@v10`. On failure, `gh issue create` opens an issue labelled `broken-links`, or comments on the open one. It needs `issues: write`.
 - `bench.yml` runs `just bench` on `push` to `main` and on `workflow_dispatch`, never on a PR, and is no required check. The job has `continue-on-error`, and the `--export-markdown` table goes to `$GITHUB_STEP_SUMMARY`. hyperfine comes from `[package.metadata.bin]`.
-- Dependabot runs weekly for `cargo` (one grouped PR) and `github-actions`, with the commit prefix `chore(deps)`. Tools in `[package.metadata.bin]` and Zensical in `uv.lock` are bumped by hand.
+- Dependabot runs weekly for `cargo` (one grouped PR) and `github-actions`, with the commit prefix `chore(deps)`. Tools in `[package.metadata.bin]`, Zensical in `uv.lock` and butler in `itch.yml` are bumped by hand.
 
-### 16.7 Setup and the v0.1 checklist
+### 16.8 Setup and the v0.1 checklist
 
 When implementation starts: the merge settings, the Actions PR setting, the GitHub App and its secrets, all the workflows above, Dependabot, a placeholder `Cargo.toml` and README, and `RELEASING.md`, which describes a normal release. The repo stays private, so nothing enforces PR-only changes. That stays a habit until v0.1.
 
@@ -1343,6 +1354,8 @@ The day v0.1 ships:
 8. Run `Release` with `tag = v0.1.0`. The publish job skips because 0.1.0 already exists, then the Release is created and the docs deploy.
 
 The maintainer released v0.1 by hand this way. Later releases start when the release PR merges (16.3).
+
+To publish on itch.io (16.6), create a project of kind "Tools" with a description, screenshots, links to the docs and the repo, and tags. Then add an itch.io API key as the `BUTLER_API_KEY` secret and the project as the `ITCH_GAME` variable. The next release pushes to it.
 
 ## 17. Build order
 
