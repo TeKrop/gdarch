@@ -132,3 +132,11 @@ _Avoid_: facts, on its own
 **Scene facts**
 What one `.tscn` scene or `.tres` resource holds (its `ext_resource` entries, node tree, connections and node paths) and the references it writes, before anything is resolved across files. They are not facts in the report's sense.
 _Avoid_: facts, on its own
+
+**Godot version**
+A minor release of Godot, such as 4.7 or 4.8. Patch releases such as 4.7.2 are the same Godot version.
+_Avoid_: engine version, patch version
+
+**Engine behavior**
+Something a Godot version does that a rule or the parser depends on, such as where an `.import` file keeps a uid or which nodes a scene drops on save. Each one cites the engine source of the Godot versions it holds for.
+_Avoid_: fact, engine fact
