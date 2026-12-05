@@ -1,15 +1,16 @@
 //! `sarif`: one SARIF 2.1.0 log, the format GitHub code scanning reads.
 //! Baselined violations stay out, as in the text formats. Like `json`, it
 //! holds no run time, so a run prints the same bytes every time.
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt::{self, Write as _};
 
 use serde::Serialize;
 
 use super::style::PLAIN;
-use super::{docs_url, note};
+use super::{STALE_ENTRY_FIX, docs_url, note};
 use crate::Outcome;
-use crate::model::{Related, RuleOrigin, Violation};
+use crate::model::{MemberKind, RuleOrigin, Violation};
 
 /// The schema the log names, from the OASIS SARIF 2.1.0 standard.
 const SCHEMA: &str =
@@ -24,6 +25,7 @@ struct Log<'a> {
     runs: [Run<'a>; 1],
 }
 
+/// The one run: the tool, its results, and how it counts columns.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Run<'a> {
@@ -33,11 +35,13 @@ struct Run<'a> {
     column_kind: &'static str,
 }
 
+/// The tool that made the run.
 #[derive(Serialize)]
 struct Tool<'a> {
     driver: Driver<'a>,
 }
 
+/// gdarch itself, with every rule a result names.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Driver<'a> {
@@ -59,11 +63,13 @@ struct Descriptor<'a> {
     help_uri: Option<String>,
 }
 
+/// A message or description, borrowed or built for the log.
 #[derive(Serialize)]
 struct Text<'a> {
-    text: &'a str,
+    text: Cow<'a, str>,
 }
 
+/// One violation or stale entry.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct SarifResult<'a> {
@@ -76,6 +82,7 @@ struct SarifResult<'a> {
     related_locations: Vec<Location<'a>>,
 }
 
+/// Where a result or one of its related entries points.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Location<'a> {
@@ -87,6 +94,7 @@ struct Location<'a> {
     message: Option<Text<'a>>,
 }
 
+/// A file and a region in it.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct PhysicalLocation {
@@ -94,6 +102,7 @@ struct PhysicalLocation {
     region: Region,
 }
 
+/// A file, as a URI relative to the cwd.
 #[derive(Serialize)]
 struct ArtifactLocation {
     uri: String,
@@ -127,16 +136,9 @@ pub(super) fn write(
         .map(|violation| (violation.rule.as_ref(), *violation))
         .collect();
     let index: BTreeMap<&str, usize> = by_rule.keys().zip(0..).map(|(id, i)| (*id, i)).collect();
-    let notes: Vec<Vec<String>> = found
-        .iter()
-        .map(|violation| related_notes(&violation.related, from_cwd))
-        .collect();
     let results = found
         .iter()
-        .zip(&notes)
-        .map(|(violation, notes)| {
-            result(violation, notes, index[violation.rule.as_ref()], from_cwd)
-        })
+        .map(|violation| result(violation, index[violation.rule.as_ref()], from_cwd))
         .collect();
     let log = Log {
         schema: SCHEMA,
@@ -159,14 +161,6 @@ pub(super) fn write(
     writeln!(out, "{text}")
 }
 
-/// The text of each related entry, its paths shown from the cwd.
-fn related_notes(related: &[Related], from_cwd: &str) -> Vec<String> {
-    related
-        .iter()
-        .map(|related| note(related, from_cwd, PLAIN))
-        .collect()
-}
-
 /// The rule of `violation`. A project rule has no summary or help, so its
 /// texts fall back to the message its `[[forbid]]` table sets for every
 /// violation. A stale entry's help says how to fix it.
@@ -174,53 +168,35 @@ fn descriptor(violation: &Violation) -> Descriptor<'_> {
     let summary = violation.summary.unwrap_or(&violation.message);
     let help = match (violation.help, violation.origin) {
         (Some(help), _) => help,
-        (None, RuleOrigin::Baseline) => STALE_HELP,
+        (None, RuleOrigin::Baseline) => STALE_ENTRY_FIX,
         (None, _) => &violation.message,
     };
     Descriptor {
         id: &violation.rule,
-        short_description: Text { text: summary },
-        full_description: Text { text: summary },
-        help: Text { text: help },
+        short_description: Text {
+            text: summary.into(),
+        },
+        full_description: Text {
+            text: summary.into(),
+        },
+        help: Text { text: help.into() },
         help_uri: docs_url(violation),
     }
 }
 
-/// How to fix a stale entry: `STALE_FIX` with its object, as `github` puts it.
-const STALE_HELP: &str = "Run gdarch baseline to drop or lower the entry";
-
 /// The result of `violation`, which `rule_index` points into the driver's
-/// rules with. One with no line points at line 1, since GitHub requires a
-/// start line.
-fn result<'a>(
-    violation: &'a Violation,
-    notes: &'a [String],
-    rule_index: usize,
-    from_cwd: &str,
-) -> SarifResult<'a> {
-    let region = violation.span.map_or(
-        Region {
-            start_line: 1,
-            start_column: None,
-            end_line: None,
-            end_column: None,
-        },
-        |span| Region {
-            start_line: span.line,
-            start_column: Some(span.column),
-            end_line: Some(span.end_line),
-            end_column: Some(span.end_column),
-        },
-    );
+/// rules with. Each related entry carries its text, its paths shown from the cwd.
+fn result<'a>(violation: &'a Violation, rule_index: usize, from_cwd: &str) -> SarifResult<'a> {
     let related_locations = violation
         .related
         .iter()
-        .zip(notes)
         .zip(1..)
-        .map(|((related, note), id)| Location {
+        .map(|(related, id)| Location {
             id: Some(id),
             physical: physical(from_cwd, &related.path, line(related.line)),
-            message: Some(Text { text: note }),
+            message: Some(Text {
+                text: note(related, from_cwd, PLAIN).into(),
+            }),
         })
         .collect();
     SarifResult {
@@ -228,14 +204,40 @@ fn result<'a>(
         rule_index,
         level: violation.level.label(),
         message: Text {
-            text: &violation.message,
+            text: violation.message.as_str().into(),
         },
         locations: [Location {
             id: None,
-            physical: physical(from_cwd, &violation.path, region),
+            physical: primary(violation, from_cwd),
             message: None,
         }],
         related_locations,
+    }
+}
+
+/// Where the result of `violation` points. A folder group is no file
+/// GitHub can show, so a `folder-cycle` result points at its first related
+/// entry's file and line. It keeps its folder when it has none. One with no
+/// line points at line 1, since GitHub requires a start line.
+fn primary(violation: &Violation, from_cwd: &str) -> PhysicalLocation {
+    match (
+        violation.member_kind,
+        violation.related.first(),
+        violation.span,
+    ) {
+        (MemberKind::FolderGroup, Some(related), _) => {
+            physical(from_cwd, &related.path, line(related.line))
+        }
+        (_, _, Some(span)) => {
+            let region = Region {
+                start_line: span.line,
+                start_column: Some(span.column),
+                end_line: Some(span.end_line),
+                end_column: Some(span.end_column),
+            };
+            physical(from_cwd, &violation.path, region)
+        }
+        (_, _, None) => physical(from_cwd, &violation.path, line(1)),
     }
 }
 
@@ -278,12 +280,11 @@ fn uri(path: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::Span;
+    use crate::model::{Related, Span};
 
     /// The JSON of `violation`'s result, its path shown from `from_cwd`.
     fn result_json(violation: &Violation, from_cwd: &str) -> serde_json::Value {
-        let notes = related_notes(&violation.related, from_cwd);
-        serde_json::to_value(result(violation, &notes, 0, from_cwd)).unwrap()
+        serde_json::to_value(result(violation, 0, from_cwd)).unwrap()
     }
 
     #[test]
@@ -343,10 +344,30 @@ mod tests {
             ..Violation::default()
         };
         let rule = serde_json::to_value(descriptor(&violation)).unwrap();
-        assert_eq!(rule["help"]["text"], STALE_HELP);
-        assert!(
-            STALE_HELP.starts_with(super::super::STALE_FIX),
-            "{STALE_HELP}"
+        assert_eq!(
+            rule["help"]["text"],
+            "Run gdarch baseline to drop or lower the entry"
         );
+    }
+
+    #[test]
+    fn a_folder_group_result_points_at_its_first_related_file() {
+        let violation = Violation {
+            path: "game".into(),
+            member_kind: MemberKind::FolderGroup,
+            related: vec![Related {
+                path: "game/board.gd".into(),
+                line: 3,
+                to: Some("ui/hud.gd".into()),
+                note: "preload".into(),
+            }],
+            ..Violation::default()
+        };
+        let result = result_json(&violation, "p/");
+        let location = &result["locations"][0]["physicalLocation"];
+        assert_eq!(location["artifactLocation"]["uri"], "p/game/board.gd");
+        assert_eq!(location["region"], serde_json::json!({ "startLine": 3 }));
+        let related = &result["relatedLocations"][0]["physicalLocation"];
+        assert_eq!(related["artifactLocation"]["uri"], "p/game/board.gd");
     }
 }

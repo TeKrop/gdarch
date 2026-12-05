@@ -685,6 +685,7 @@ One [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.ht
 
 - Each result names its rule, and the log lists each rule with its summary, its one-line fix and its page. A project rule shows its `message` instead.
 - A violation with no line, such as a cycle, points at line 1 of its file. GitHub needs a line.
+- A folder cycle points at the file and line of its first dependency, since GitHub can't show a folder.
 - The places a violation points to are related locations of the result.
 - Baselined violations stay out, as in the text formats. A stale baseline entry is a result on its file. Parse warnings go only to stderr.
 - Paths are relative to the current folder, as in `github`.

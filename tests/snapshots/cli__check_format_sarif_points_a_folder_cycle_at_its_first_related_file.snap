@@ -1,0 +1,254 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/folder-cycle
+    - "--format"
+    - sarif
+---
+success: false
+exit_code: 1
+----- stdout -----
+{
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json",
+  "version": "[VERSION]",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "gdarch",
+          "version": "[VERSION]",
+          "informationUri": "https://tekrop.github.io/gdarch/",
+          "rules": [
+            {
+              "id": "folder-cycle",
+              "shortDescription": {
+                "text": "A dependency cycle between folder groups"
+              },
+              "fullDescription": {
+                "text": "A dependency cycle between folder groups"
+              },
+              "help": {
+                "text": "Move the file a wrong-way dependency points to into a folder both use"
+              },
+              "helpUri": "https://tekrop.github.io/gdarch/rules/folder-cycle.html"
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "folder-cycle",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "3 folder groups depend on each other through 5 folder dependencies (5 file pairs): . -> game -> ."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/folder-cycle/game/rules.gd"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/folder-cycle/game/rules.gd"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              },
+              "message": {
+                "text": "-> tests/fixtures/folder-cycle/ui/hud.gd (preload)"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/folder-cycle/game/rules.gd"
+                },
+                "region": {
+                  "startLine": 4
+                }
+              },
+              "message": {
+                "text": "-> tests/fixtures/folder-cycle/log.gd (preload)"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/folder-cycle/main.gd"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              },
+              "message": {
+                "text": "-> tests/fixtures/folder-cycle/game/rules.gd (preload)"
+              }
+            },
+            {
+              "id": 4,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/folder-cycle/ui/menu.gd"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              },
+              "message": {
+                "text": "-> tests/fixtures/folder-cycle/main.gd (preload)"
+              }
+            },
+            {
+              "id": 5,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/folder-cycle/ui/menu.gd"
+                },
+                "region": {
+                  "startLine": 4
+                }
+              },
+              "message": {
+                "text": "-> tests/fixtures/folder-cycle/game/board.gd (preload)"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "folder-cycle",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "2 folder groups depend on each other through 2 folder dependencies (2 file pairs): app -> app/magik -> app"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/folder-cycle/app/magik/spells/fire.gd"
+                },
+                "region": {
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/folder-cycle/app/magik/spells/fire.gd"
+                },
+                "region": {
+                  "startLine": 4
+                }
+              },
+              "message": {
+                "text": "-> tests/fixtures/folder-cycle/app/menu.gd (preload)"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/folder-cycle/app/menu.gd"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              },
+              "message": {
+                "text": "-> tests/fixtures/folder-cycle/app/magik/magik.gd (preload)"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "folder-cycle",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "2 folder groups depend on each other through 2 folder dependencies (3 file pairs): app/magik -> app/magik/spells -> app/magik"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/folder-cycle/app/magik/magik.gd"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/folder-cycle/app/magik/magik.gd"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              },
+              "message": {
+                "text": "-> tests/fixtures/folder-cycle/app/magik/spells/fire.gd (preload)"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/folder-cycle/app/magik/magik.gd"
+                },
+                "region": {
+                  "startLine": 4
+                }
+              },
+              "message": {
+                "text": "-> tests/fixtures/folder-cycle/app/magik/spells/ice.gd (preload)"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/folder-cycle/app/magik/spells/ice.gd"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "-> tests/fixtures/folder-cycle/app/magik/base.gd (extends)"
+              }
+            }
+          ]
+        }
+      ],
+      "columnKind": "unicodeCodePoints"
+    }
+  ]
+}
+
+----- stderr -----

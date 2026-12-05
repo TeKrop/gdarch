@@ -902,6 +902,16 @@ fn check_format_sarif_logs_a_tangle_with_its_related_locations() {
 }
 
 #[test]
+fn check_format_sarif_points_a_folder_cycle_at_its_first_related_file() {
+    assert_check_snapshot!(gdarch().args([
+        "check",
+        "tests/fixtures/folder-cycle",
+        "--format",
+        "sarif"
+    ]));
+}
+
+#[test]
 fn check_format_sarif_logs_stale_entries_and_leaves_baselined_violations_out() {
     assert_check_snapshot!(gdarch().args([
         "check",
