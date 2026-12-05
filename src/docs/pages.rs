@@ -15,14 +15,26 @@ use crate::rules::{Family, Strength};
 /// Compares `text` with the committed file at `path`, relative to the
 /// crate root, or writes `text` there when `GDARCH_UPDATE_DOCS` is set.
 pub(super) fn assert_generated(path: &str, text: &str) {
-    let full = Path::new(env!("CARGO_MANIFEST_DIR")).join(path);
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let full = root.join(path);
     if std::env::var_os("GDARCH_UPDATE_DOCS").is_some() {
         std::fs::create_dir_all(full.parent().unwrap()).unwrap();
-        std::fs::write(&full, text).unwrap();
+        write_atomically(&full, &root.join("target/generated").join(path), text);
     } else {
         let committed = std::fs::read_to_string(&full).unwrap_or_default();
         assert_eq!(committed, text, "run `just generate` to rewrite {path}");
     }
+}
+
+/// Writes `text` to `temp`, then renames it over `full`, so a test that
+/// reads `full` at the same time sees the old page or the new one, never a
+/// half-written one. `temp` sits under `target/`, outside `docs/src`, so the
+/// tests that walk `docs/src` never see it, and on the same filesystem as the
+/// crate, which a rename needs.
+fn write_atomically(full: &Path, temp: &Path, text: &str) {
+    std::fs::create_dir_all(temp.parent().unwrap()).unwrap();
+    std::fs::write(temp, text).unwrap();
+    std::fs::rename(temp, full).unwrap();
 }
 
 /// A page's Diataxis kind, the one kind tag each page but the home page,
@@ -355,6 +367,13 @@ fn each_page_has_one_kind_tag_and_only_allowed_tags() {
     }
 }
 
+/// Whether a diagram `line` is `accDescr:` followed by some text.
+fn has_alt_text(line: &str) -> bool {
+    line.trim_start()
+        .strip_prefix("accDescr:")
+        .is_some_and(|text| !text.trim().is_empty())
+}
+
 #[test]
 fn each_mermaid_diagram_has_alt_text() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/src");
@@ -366,13 +385,10 @@ fn each_mermaid_diagram_has_alt_text() {
                 .split_once("```")
                 .map_or(diagram, |(diagram, _)| diagram);
             // CLAUDE.md puts `accDescr:` right after the diagram type line.
-            let described = diagram
-                .lines()
-                .nth(1)
-                .is_some_and(|line| line.trim_start().starts_with("accDescr:"));
+            let described = diagram.lines().nth(1).is_some_and(has_alt_text);
             assert!(
                 described,
-                "a diagram in docs/src/{name} has no `accDescr:` second line\n{diagram}"
+                "a diagram in docs/src/{name} has no `accDescr:` second line with text\n{diagram}"
             );
         }
     }

@@ -6,7 +6,7 @@ tags:
 
 # :lucide-file-output: Output formats and exit codes
 
-`gdarch check --format <format>` picks how violations print. The default is `regular`. The report goes to stdout. Parse warnings, config warnings and config errors go to stderr, so a pipe or a redirect gets only the report.
+`gdarch check --format <format>` picks how violations print. The default is `regular`. The report goes to stdout. Warnings and config errors go to stderr, so a pipe or a redirect gets only the report.
 
 `-o <file>` writes the output to a file instead, without color. The terminal then gets only the summary lines and, when they apply, the line naming the rules to read and the line on stale entries. In CI, `gdarch check --format json -o report.json` keeps the document for a later step and a readable summary in the log.
 
@@ -142,6 +142,10 @@ One pretty-printed document. [`schema/output-v1.json`](https://github.com/TeKrop
 
 | Field | Meaning |
 |---|---|
+| `tool` | Always `gdarch` |
+| `version` | The gdarch version that wrote the document |
+| `schema_version` | The version of the document's shape, the number `gdarch --schema-version` prints |
+| `violations` | The violations, each with the fields below |
 | `violations[].rule` | The rule ID |
 | `violations[].level` | `error` fails the run, `warn` doesn't |
 | `violations[].path`, `line`, `column` | Where the violation is, relative to the project root. A cycle or a whole-file violation has no `line` or `column`. |
@@ -154,7 +158,7 @@ One pretty-printed document. [`schema/output-v1.json`](https://github.com/TeKrop
 | `violations[].baselined` | `true` when the baseline accepts the violation |
 | `summary` | The counts of the summary lines |
 | `stale` | Baseline entries that match nothing or allow more than the check finds |
-| `warnings` | Config warnings |
+| `warnings` | Warnings that never change the exit code: config warnings, a focus path that is no project file, a project with no `.gd`, `.tscn` or `.tres` file, and a `class_name` or uid that an earlier file already declares |
 | `parse_warnings` | Files gdarch couldn't parse |
 | `unresolved` | References gdarch couldn't follow to a file |
 
@@ -223,6 +227,6 @@ There are no summary lines, and `-q` keeps the whole log.
 | 101 | gdarch crashed. [Open an issue](https://github.com/TeKrop/gdarch/issues/new) with the output. |
 
 - A file that fails to parse prints a warning and counts as `unparsed`. It never changes the exit code, so a check can pass while gdarch skipped part of a file.
-- Config warnings, such as an [unused allow](suppressions.md#unused-allows-and-entries), never change the exit code.
+- The other warnings, such as an [unused allow](suppressions.md#unused-allows-and-entries) or a `class_name` that two files declare, never change the exit code.
 - `--error all` turns every warning into an error for one run. Setting a rule to `error` in `gdarch.toml` does the same for good. `--min-level error` hides the warnings and keeps the exit code.
 - When you name files or folders, only the violations that touch them count. [Command line](cli/check.md) lists the options of `gdarch check`.
