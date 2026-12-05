@@ -118,8 +118,9 @@ fn title(violation: &Violation) -> Title<'_> {
 /// The `help: text` line of a violation whose rule has a help, as ruff prints it.
 fn help(violation: &Violation) -> Option<Group<'static>> {
     violation
-        .help
-        .map(|help| Group::with_title(annotate_snippets::Level::HELP.secondary_title(help)))
+        .origin
+        .info()
+        .map(|info| Group::with_title(annotate_snippets::Level::HELP.secondary_title(info.help)))
 }
 
 /// The title and ` --> path:line` of a violation with no snippet, so its
@@ -196,6 +197,7 @@ fn offset(text: &str, line: usize, column: usize) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::{Family, RuleOrigin};
     use crate::output::plain;
 
     #[test]
@@ -230,7 +232,10 @@ mod tests {
             path: "hud.gd".to_string(),
             span: Some(Span::on_line(2)),
             message: "hud.gd reaches its parent".to_string(),
-            help: Some("Emit a signal the parent connects to"),
+            origin: RuleOrigin::built_in(
+                Family::NodeAccess,
+                "Emit a signal the parent connects to",
+            ),
             ..Violation::default()
         };
         let file_texts = BTreeMap::from([(
@@ -259,7 +264,10 @@ mod tests {
                 to: Some("b.gd".to_string()),
                 note: "preload".to_string(),
             }],
-            help: Some("Move what both files share into a third file"),
+            origin: RuleOrigin::built_in(
+                Family::Coupling,
+                "Move what both files share into a third file",
+            ),
             ..Violation::default()
         };
         let mut out = String::new();

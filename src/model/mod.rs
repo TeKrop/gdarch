@@ -29,6 +29,6 @@ pub(crate) use signals::{
     SignalUseKind, Start,
 };
 pub(crate) use violation::{
-    Family, MemberKind, Related, RuleOrigin, Violation, in_focus, is_inside,
+    Family, MemberKind, Related, RuleInfo, RuleOrigin, Violation, in_focus, is_inside,
 };
 pub use violation::{Level, Summary};

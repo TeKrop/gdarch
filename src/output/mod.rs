@@ -209,10 +209,6 @@ fn violations(
     Ok(out)
 }
 
-/// What the `stale-baseline-entry` title flags, which `sarif` gives as its
-/// rule's description.
-const STALE_SUMMARY: &str = "A baseline entry that matches no violation or allows more than found";
-
 /// `stale` as an `error` with no line, at the entry's path, under the
 /// `stale-baseline-entry` title, which has no docs page.
 fn stale_violation(stale: &StaleEntry) -> Violation {
@@ -221,7 +217,6 @@ fn stale_violation(stale: &StaleEntry) -> Violation {
         level: Level::Error,
         path: stale.entry.path.clone(),
         message: stale.message(),
-        summary: Some(STALE_SUMMARY),
         origin: RuleOrigin::Baseline,
         ..Violation::default()
     }
@@ -279,7 +274,7 @@ fn rules_line(out: &mut impl fmt::Write, violations: &[Violation]) -> fmt::Resul
     // A project rule has no page to read.
     let built_in = violations
         .iter()
-        .filter(|violation| violation.origin == RuleOrigin::BuiltIn);
+        .filter(|violation| violation.origin.info().is_some());
     let rules: BTreeSet<&str> = built_in.map(|violation| violation.rule.as_ref()).collect();
     let rules: Vec<&str> = rules.into_iter().collect();
     let line = match rules.as_slice() {
@@ -389,7 +384,7 @@ fn note(related: &Related, prefix: &str, dim: Style) -> String {
 /// `None` for a project rule, which has no page.
 // shortcut: the page doesn't exist until #51 generates the rule pages; keep this scheme there.
 fn docs_url(violation: &Violation) -> Option<String> {
-    let page = violation.origin == RuleOrigin::BuiltIn;
+    let page = violation.origin.info().is_some();
     page.then(|| {
         format!(
             "https://tekrop.github.io/gdarch/rules/{}.html",
@@ -401,6 +396,7 @@ fn docs_url(violation: &Violation) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::Family;
 
     fn styled_lines(summary: Summary, elapsed: Duration) -> String {
         let mut out = String::new();
@@ -516,6 +512,7 @@ mod tests {
             .iter()
             .map(|&rule| Violation {
                 rule: rule.into(),
+                origin: RuleOrigin::built_in(Family::Coupling, ""),
                 ..Violation::default()
             })
             .collect();

@@ -9,7 +9,7 @@ use toml::Spanned;
 
 use super::{Glob, Rule};
 use crate::config::{Config, Forbid, Var};
-use crate::model::{Error, LineViews, Project, RuleOrigin, Scan, Span, Violation, is_external};
+use crate::model::{Error, LineViews, Project, Scan, Span, Violation, is_external};
 
 /// Masks a `GDScript` source the way extraction does, for the examples.
 pub(crate) type Mask = fn(&str) -> LineViews;
@@ -359,7 +359,6 @@ impl ProjectRule {
             span: Some(span),
             message: self.message.clone(),
             key: vec![(file.to_string(), flagged.found.as_str().to_string())],
-            origin: RuleOrigin::Project,
             ..Violation::default()
         }
     }
