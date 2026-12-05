@@ -309,6 +309,13 @@ fn files_under(dir: &Path) -> Vec<String> {
 /// roadmap that `just site-pages` copies from the repo root.
 const UNTAGGED: [&str; 3] = ["index.md", "release-notes.md", "roadmap.md"];
 
+/// The path of each Markdown page in `dir` and its subfolders, relative to `dir`.
+fn md_pages(dir: &Path) -> Vec<String> {
+    let mut pages = files_under(dir);
+    pages.retain(|name| Path::new(name).extension().is_some_and(|ext| ext == "md"));
+    pages
+}
+
 /// The tags in the front matter of `page`.
 fn front_matter_tags(page: &str) -> Vec<&str> {
     let front = page
@@ -325,9 +332,7 @@ fn front_matter_tags(page: &str) -> Vec<&str> {
 fn each_page_has_one_kind_tag_and_only_allowed_tags() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/src");
     let allowed = allowed_tags();
-    let pages = files_under(&dir)
-        .into_iter()
-        .filter(|name| name.ends_with(".md"));
+    let pages = md_pages(&dir);
     for name in pages {
         let page = std::fs::read_to_string(dir.join(&name)).unwrap();
         let tags = front_matter_tags(&page);
@@ -345,9 +350,7 @@ fn each_page_has_one_kind_tag_and_only_allowed_tags() {
 #[test]
 fn each_mermaid_diagram_has_alt_text() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/src");
-    let pages = files_under(&dir)
-        .into_iter()
-        .filter(|name| name.ends_with(".md"));
+    let pages = md_pages(&dir);
     for name in pages {
         let page = std::fs::read_to_string(dir.join(&name)).unwrap();
         for diagram in page.split("```mermaid\n").skip(1) {
