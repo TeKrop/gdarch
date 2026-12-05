@@ -147,6 +147,11 @@ impl RuleOrigin {
             Self::Project | Self::Baseline => None,
         }
     }
+
+    /// Whether a built-in found the violation, so it has a docs page.
+    pub(crate) const fn is_built_in(self) -> bool {
+        matches!(self, Self::BuiltIn(_))
+    }
 }
 
 impl Violation {

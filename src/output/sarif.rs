@@ -393,7 +393,7 @@ mod tests {
     }
 
     #[test]
-    fn a_stale_entry_rule_says_how_to_fix_it() {
+    fn a_stale_entry_rule_says_what_it_flags_and_how_to_fix_it() {
         let violation = Violation {
             origin: RuleOrigin::Baseline,
             ..Violation::default()
@@ -403,7 +403,10 @@ mod tests {
             rule["help"]["text"],
             "Run gdarch baseline to drop or lower the entry"
         );
-        assert_eq!(rule["shortDescription"]["text"], STALE_SUMMARY);
+        assert_eq!(
+            rule["shortDescription"]["text"],
+            "A baseline entry that matches no violation or allows more than found"
+        );
     }
 
     #[test]
