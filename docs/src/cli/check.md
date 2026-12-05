@@ -62,6 +62,16 @@ Options:
       --statistics
           Count by rule, file, family and level
 
+      --color <WHEN>
+          When to color the output. `always` and `never` ignore the environment
+
+          Possible values:
+          - auto:   Color a terminal, but not under `NO_COLOR` or `TERM=dumb`
+          - always: Always color, even when piped
+          - never:  Never color
+
+          [default: auto]
+
   -h, --help
           Print help (see a summary with '-h')
 
@@ -116,6 +126,10 @@ Leaves the violations below this level out of the report. `--min-level error` sh
 ### `--statistics`
 
 Prints the counts of the violations instead of the violations, in four tables: by rule, by file, by family and by level. Each table lists the most frequent first, then by name. A `Total` line with the number of counted items follows the tables. It counts what the report would list. Stale baseline entries count under the `stale-baseline-entry` rule and the `baseline` family. A `[[forbid]]` rule's violations count under the `project rules` family. Baselined violations and the ones `--min-level` hides don't count. The summary lines still follow, and `-q` and `-o` work as they do with the violations. `--format concise`, `regular`, `full` and `github` print the same tables. `github` escapes each path as its annotations do and still writes the parse warning annotations. `--format json` or `sarif` with `--statistics` exits 2. The exit code doesn't change.
+
+### `--color <WHEN>`
+
+When to color the output, warnings on stderr included. `auto`, the default, colors a terminal that supports it and follows `NO_COLOR`, `CLICOLOR_FORCE` and `TERM=dumb`, where `NO_COLOR` wins over `CLICOLOR_FORCE`. `always` colors the output even when it is piped, and `never` turns color off. Both ignore the environment. `json`, `github` and `sarif` never use color, and neither does the file `-o` writes.
 
 ## Examples
 

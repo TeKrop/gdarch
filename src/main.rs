@@ -96,6 +96,8 @@ enum Command {
         #[arg(value_parser = PossibleValuesParser::new(gdarch::rule_ids()))]
         #[arg(hide_possible_values = true)]
         id: Option<String>,
+        #[command(flatten)]
+        color: ColorArg,
     },
     /// Print the shell completion script for SHELL.
     #[command(after_long_help = long_help(
@@ -144,6 +146,44 @@ struct CheckArgs {
     /// Count by rule, file, family and level.
     #[arg(long)]
     statistics: bool,
+    #[command(flatten)]
+    color: ColorArg,
+}
+
+/// The `--color` flag that `check` and `rule` share.
+#[derive(Args)]
+struct ColorArg {
+    /// When to color the output. `always` and `never` ignore the environment.
+    #[arg(long, value_enum, value_name = "WHEN", default_value_t = Color::Auto)]
+    color: Color,
+}
+
+impl ColorArg {
+    /// Sets anstream's global color choice, which stdout and stderr follow.
+    fn apply(&self) {
+        anstream::ColorChoice::write_global(self.color.into());
+    }
+}
+
+/// The `--color` values.
+#[derive(Clone, Copy, ValueEnum)]
+enum Color {
+    /// Color a terminal, but not under `NO_COLOR` or `TERM=dumb`.
+    Auto,
+    /// Always color, even when piped.
+    Always,
+    /// Never color.
+    Never,
+}
+
+impl From<Color> for anstream::ColorChoice {
+    fn from(color: Color) -> Self {
+        match color {
+            Color::Auto => Self::Auto,
+            Color::Always => Self::Always,
+            Color::Never => Self::Never,
+        }
+    }
 }
 
 /// The `--min-level` values.
@@ -297,6 +337,7 @@ fn main() -> ExitCode {
     };
     match command {
         Command::Check(args) => {
+            args.color.apply();
             let flags = matches
                 .subcommand_matches("check")
                 .map_or_else(Vec::new, level_flags);
@@ -311,13 +352,16 @@ fn main() -> ExitCode {
             baseline(&path, config.as_deref(), update)
         }
         Command::Init { path } => init(&path),
-        Command::Rule { id } => match gdarch::rule_docs(id.as_deref()) {
-            Ok(docs) => {
-                let _ = write!(anstream::stdout(), "{docs}");
-                ExitCode::SUCCESS
+        Command::Rule { id, color } => {
+            color.apply();
+            match gdarch::rule_docs(id.as_deref()) {
+                Ok(docs) => {
+                    let _ = write!(anstream::stdout(), "{docs}");
+                    ExitCode::SUCCESS
+                }
+                Err(error) => fail(&error),
             }
-            Err(error) => fail(&error),
-        },
+        }
         Command::Completions { shell } => completions(shell),
     }
 }

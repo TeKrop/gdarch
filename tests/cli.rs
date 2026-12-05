@@ -499,15 +499,80 @@ fn rule_with_an_id_uses_color_when_forced() {
 
 #[test]
 fn rule_with_an_id_keeps_its_layout_without_color() {
-    let page = |cmd: &mut Command| String::from_utf8(cmd.output().unwrap().stdout).unwrap();
-    let colored = page(
+    let colored = stdout(
         gdarch()
             .args(["rule", "dependency-cycle"])
             .env("CLICOLOR_FORCE", "1"),
     );
-    let plain = page(gdarch().args(["rule", "dependency-cycle"]));
+    let plain = stdout(gdarch().args(["rule", "dependency-cycle"]));
     assert_ne!(colored, plain, "forced color adds escapes");
     assert_eq!(anstream::adapter::strip_str(&colored).to_string(), plain);
+}
+
+/// The stdout of `cmd`.
+fn stdout(cmd: &mut Command) -> String {
+    String::from_utf8(cmd.output().unwrap().stdout).unwrap()
+}
+
+/// `text` without its `Checked` summary line, which holds the run time.
+fn timeless(text: &str) -> String {
+    text.lines()
+        .filter(|line| !line.contains("Checked"))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[test]
+fn the_color_flag_wins_over_the_environment() {
+    for args in [
+        &["check", "tests/fixtures/dependency-cycle"][..],
+        &["rule", "dependency-cycle"],
+    ] {
+        // Each run's output without its timing line, under `--color` flags and an environment.
+        let run = |color: &[&str], env: &[(&str, &str)]| {
+            timeless(&stdout(
+                gdarch().args(args).args(color).envs(env.iter().copied()),
+            ))
+        };
+        let force = [("CLICOLOR_FORCE", "1")];
+        let forced = run(&[], &force);
+        let plain = run(&[], &[]);
+        let always = run(&["--color", "always"], &[]);
+        let never = run(&["--color", "never"], &force);
+        let auto = run(&["--color", "auto"], &[]);
+        let auto_forced = run(&["--color", "auto"], &force);
+        assert_ne!(forced, plain, "{args:?}: forced color adds escapes");
+        assert_eq!(always, forced, "{args:?}: always colors a pipe");
+        assert_eq!(never, plain, "{args:?}: never beats CLICOLOR_FORCE");
+        assert_eq!(auto, plain, "{args:?}: auto follows the environment");
+        assert_eq!(auto_forced, forced, "{args:?}: auto follows CLICOLOR_FORCE");
+    }
+}
+
+#[test]
+fn check_color_always_writes_a_plain_output_file() {
+    let path = scratch("color-always.txt");
+    gdarch()
+        .args([
+            "check",
+            "tests/fixtures/dependency-cycle",
+            "--color",
+            "always",
+            "-o",
+        ])
+        .arg(&path)
+        .output()
+        .unwrap();
+    let text = read_scratch(&path);
+    assert!(
+        text.contains("error[dependency-cycle]"),
+        "the file holds the report:\n{text}"
+    );
+    assert_eq!(
+        anstream::adapter::strip_str(&text).to_string(),
+        text,
+        "the file holds escapes"
+    );
 }
 
 #[test]
