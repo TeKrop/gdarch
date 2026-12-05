@@ -101,7 +101,7 @@ One pretty-printed document. [`schema/output-v1.json`](https://github.com/TeKrop
 ```json
 {
   "tool": "gdarch",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "schema_version": 1,
   "summary": {
     "errors": 0,

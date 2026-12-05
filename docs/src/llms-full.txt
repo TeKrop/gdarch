@@ -110,7 +110,7 @@ jobs:
   gdarch:
     runs-on: ubuntu-latest
     env:
-      GDARCH_VERSION: 0.1.0
+      GDARCH_VERSION: 0.1.1
     steps:
       - uses: actions/checkout@v7
       - run: |
@@ -627,7 +627,7 @@ One pretty-printed document. [`schema/output-v1.json`](https://github.com/TeKrop
 ```json
 {
   "tool": "gdarch",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "schema_version": 1,
   "summary": {
     "errors": 0,
