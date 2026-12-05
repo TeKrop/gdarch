@@ -98,31 +98,60 @@ pub(crate) struct Violation {
     /// Other places the violation points to. For a tangle, every dependency
     /// inside it, sorted.
     pub(crate) related: Vec<Related>,
-    /// Whether a built-in or a `[[forbid]]` rule found it.
+    /// Whether a built-in or a `[[forbid]]` rule found it. The engine sets
+    /// it, so a rule leaves it at its default.
     pub(crate) origin: RuleOrigin,
-    /// What the rule flags, the built-in's `Meta::summary`, which `sarif`
-    /// gives as the rule's description. The engine sets it. `None` for a
-    /// project rule. A stale baseline entry sets its own.
-    pub(crate) summary: Option<&'static str>,
-    /// How to fix it in one line, the built-in's `Meta::help`. The engine sets
-    /// it. `None` for a project rule and a stale baseline entry.
-    pub(crate) help: Option<&'static str>,
-    /// The built-in's family, which `--statistics` counts by. The engine
-    /// sets it. `None` for a project rule and a stale baseline entry.
-    pub(crate) family: Option<Family>,
 }
 
 /// Where the rule of a violation comes from, which decides whether it has a docs page.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum RuleOrigin {
-    /// A built-in, with a page on the docs site and in `gdarch rule`.
+    /// A built-in, with a page on the docs site and in `gdarch rule`. It
+    /// carries the part of the built-in's `Meta` the reporters read.
+    BuiltIn(RuleInfo),
+    /// A `[[forbid]]` project rule, which has no page. It is the default a
+    /// rule leaves, and the engine (`lib.rs::violations`) overwrites it.
     #[default]
-    BuiltIn,
-    /// A `[[forbid]]` project rule, which has no page.
     Project,
     /// A stale baseline entry the reporters print as a violation. It is no
     /// rule and has no page.
     Baseline,
+}
+
+/// The part of a built-in's `Meta` the reporters read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct RuleInfo {
+    /// What the rule flags, which `sarif` gives as the rule's description.
+    pub(crate) summary: &'static str,
+    /// How to fix a violation in one line, which `full` and `json` print.
+    pub(crate) help: &'static str,
+    /// The rule's family, which `--statistics` counts by.
+    pub(crate) family: Family,
+}
+
+impl RuleOrigin {
+    /// A built-in in `family` with `help`, for tests.
+    #[cfg(test)]
+    pub(crate) const fn built_in(family: Family, help: &'static str) -> Self {
+        Self::BuiltIn(RuleInfo {
+            summary: "A rule under test",
+            help,
+            family,
+        })
+    }
+
+    /// The built-in's info. `None` for a project rule and a stale entry.
+    pub(crate) const fn info(self) -> Option<RuleInfo> {
+        match self {
+            Self::BuiltIn(info) => Some(info),
+            Self::Project | Self::Baseline => None,
+        }
+    }
+
+    /// Whether a built-in found the violation, so it has a docs page.
+    pub(crate) const fn is_built_in(self) -> bool {
+        matches!(self, Self::BuiltIn(_))
+    }
 }
 
 impl Violation {

@@ -161,15 +161,17 @@ pub(super) fn write(
     writeln!(out, "{text}")
 }
 
+/// What the `stale-baseline-entry` title flags, its rule's description.
+const STALE_SUMMARY: &str = "A baseline entry that matches no violation or allows more than found";
+
 /// The rule of `violation`. A project rule has no summary or help, so its
 /// texts fall back to the message its `[[forbid]]` table sets for every
-/// violation. A stale entry's help says how to fix it.
+/// violation. A stale entry's texts say what it flags and how to fix it.
 fn descriptor(violation: &Violation) -> Descriptor<'_> {
-    let summary = violation.summary.unwrap_or(&violation.message);
-    let help = match (violation.help, violation.origin) {
-        (Some(help), _) => help,
-        (None, RuleOrigin::Baseline) => STALE_ENTRY_FIX,
-        (None, _) => &violation.message,
+    let (summary, help) = match violation.origin {
+        RuleOrigin::BuiltIn(info) => (info.summary, info.help),
+        RuleOrigin::Baseline => (STALE_SUMMARY, STALE_ENTRY_FIX),
+        RuleOrigin::Project => (violation.message.as_str(), violation.message.as_str()),
     };
     Descriptor {
         id: &violation.rule,
@@ -391,9 +393,8 @@ mod tests {
     }
 
     #[test]
-    fn a_stale_entry_rule_says_how_to_fix_it() {
+    fn a_stale_entry_rule_says_what_it_flags_and_how_to_fix_it() {
         let violation = Violation {
-            summary: Some("s"),
             origin: RuleOrigin::Baseline,
             ..Violation::default()
         };
@@ -401,6 +402,10 @@ mod tests {
         assert_eq!(
             rule["help"]["text"],
             "Run gdarch baseline to drop or lower the entry"
+        );
+        assert_eq!(
+            rule["shortDescription"]["text"],
+            "A baseline entry that matches no violation or allows more than found"
         );
     }
 
