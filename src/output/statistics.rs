@@ -8,8 +8,9 @@ use super::{HEADING, paint};
 use crate::model::{RuleOrigin, Violation};
 
 /// The counts of `violations` by rule, file, family and level, each table
-/// under its heading, most first then by name, the tables apart by a blank
-/// line. `root_from_cwd` goes before each path. Empty when `violations` is.
+/// under its heading, most first then by name, then their total. A blank
+/// line separates the tables and the total. `root_from_cwd` goes before each
+/// path. Empty when `violations` is.
 pub(super) fn statistics(violations: &[&Violation], root_from_cwd: &str) -> String {
     if violations.is_empty() {
         return String::new();
@@ -33,6 +34,7 @@ pub(super) fn statistics(violations: &[&Violation], root_from_cwd: &str) -> Stri
         table("Files", files, width),
         table("Families", family_names, width),
         table("Levels", levels, width),
+        format!("{}  {}\n", paint(HEADING, "Total"), violations.len()),
     ]
     .join("\n")
 }
@@ -127,6 +129,8 @@ Families
 Levels
   11  warning
    3  error
+
+Total  14
 "
         );
     }

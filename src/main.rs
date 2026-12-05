@@ -46,7 +46,7 @@ enum Command {
             ("gdarch check --format github", "Write GitHub Actions annotations"),
             ("gdarch check --error all", "Fail on warnings too"),
             ("gdarch check --min-level error", "Report only the errors"),
-            ("gdarch check --statistics", "Count the violations by rule, file and family"),
+            ("gdarch check --statistics", "Count by rule, file, family and level"),
             ("gdarch check -o report.txt", "Write the violations to a file"),
         ],
     ))]
@@ -141,7 +141,7 @@ struct CheckArgs {
     /// Leave lower-level violations out of the report. The exit code stays.
     #[arg(long, value_enum, value_name = "LEVEL", default_value_t = MinLevel::Warn)]
     min_level: MinLevel,
-    /// Count the violations by rule, file, family and level.
+    /// Count by rule, file, family and level.
     #[arg(long)]
     statistics: bool,
 }
@@ -334,12 +334,7 @@ fn completions(shell: Shell) -> ExitCode {
 /// 2 through clap when `--statistics` comes with `--format json`.
 fn check(args: &CheckArgs, flags: &[gdarch::LevelFlag]) -> ExitCode {
     if args.statistics && matches!(args.format, Format::Json) {
-        Cli::command()
-            .error(
-                ErrorKind::ArgumentConflict,
-                "--statistics has no json form, use a text format",
-            )
-            .exit();
+        json_statistics_error().exit();
     }
     let root = args.paths.first().map_or(Path::new("."), PathBuf::as_path);
     match gdarch::check(root, args.config.as_deref(), &args.paths, flags) {
@@ -351,6 +346,19 @@ fn check(args: &CheckArgs, flags: &[gdarch::LevelFlag]) -> ExitCode {
             report(&outcome, args)
         }
         Err(error) => fail(&error),
+    }
+}
+
+/// The clap error for `--statistics` with `--format json`. It shows the
+/// `check` usage, not the top-level one.
+fn json_statistics_error() -> clap::Error {
+    let mut cli = Cli::command();
+    // Building sets the subcommand's bin name to `gdarch check` for its usage.
+    cli.build();
+    let message = "--statistics has no json form, use a text format";
+    match cli.find_subcommand_mut("check") {
+        Some(check) => check.error(ErrorKind::ArgumentConflict, message),
+        None => cli.error(ErrorKind::ArgumentConflict, message),
     }
 }
 

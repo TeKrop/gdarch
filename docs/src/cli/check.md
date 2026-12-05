@@ -59,7 +59,7 @@ Options:
           [default: warn]
 
       --statistics
-          Count the violations by rule, file, family and level
+          Count by rule, file, family and level
 
   -h, --help
           Print help (see a summary with '-h')
@@ -74,7 +74,7 @@ Examples:
   gdarch check --format github    Write GitHub Actions annotations
   gdarch check --error all        Fail on warnings too
   gdarch check --min-level error  Report only the errors
-  gdarch check --statistics       Count the violations by rule, file and family
+  gdarch check --statistics       Count by rule, file, family and level
   gdarch check -o report.txt      Write the violations to a file
 ```
 
@@ -114,7 +114,7 @@ Leaves the violations below this level out of the report. `--min-level error` sh
 
 ### `--statistics`
 
-Prints the counts of the violations instead of the violations, in four tables: by rule, by file, by family and by level. Each table lists the most frequent first, then by name. It counts what the report would list, so stale baseline entries count under the `stale-baseline-entry` rule and the `baseline` family, a `[[forbid]]` rule's violations count under the `project rules` family, and baselined violations and the ones `--min-level` hides don't count. The summary lines still follow, and `-q` and `-o` work as they do with the violations. `--format concise`, `regular`, `full` and `github` print the same tables. `--format json` with `--statistics` exits 2. The exit code doesn't change.
+Prints the counts of the violations instead of the violations, in four tables: by rule, by file, by family and by level. Each table lists the most frequent first, then by name. A `Total` line with the number of counted items follows the tables. It counts what the report would list. Stale baseline entries count under the `stale-baseline-entry` rule and the `baseline` family. A `[[forbid]]` rule's violations count under the `project rules` family. Baselined violations and the ones `--min-level` hides don't count. The summary lines still follow, and `-q` and `-o` work as they do with the violations. `--format concise`, `regular`, `full` and `github` print the same tables. `--format json` with `--statistics` exits 2. The exit code doesn't change.
 
 ## Examples
 
@@ -167,6 +167,8 @@ Families
 Levels
   12  warning
    3  error
+
+Total  15
 
 Checked 41 files (30 gd, 8 tscn, 3 tres) in 0.12s
 Found 3 errors and 12 warnings

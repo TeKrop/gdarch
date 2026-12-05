@@ -33,6 +33,8 @@ Levels
   4  error
   3  warning
 
+Total  7
+
 Checked 5 files (5 gd) in [TIME]
 Found 3 warnings and 4 stale baseline entries, and the baseline accepted 3 violations
 Read the rule with gdarch rule node-search
