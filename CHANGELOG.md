@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1](https://github.com/TeKrop/gdarch/compare/v0.1.0...v0.1.1) - 2026-12-05
+
+### Added
+
+- Add a SARIF output format ([#169](https://github.com/TeKrop/gdarch/pull/169)) ([#239](https://github.com/TeKrop/gdarch/pull/239))
+- Add --statistics to check ([#166](https://github.com/TeKrop/gdarch/pull/166)) ([#233](https://github.com/TeKrop/gdarch/pull/233))
+- Add an AI agents guide, llms.txt and an Agent Skill ([#177](https://github.com/TeKrop/gdarch/pull/177)) ([#228](https://github.com/TeKrop/gdarch/pull/228))
+- Add rule level flags and --min-level to check ([#227](https://github.com/TeKrop/gdarch/pull/227))
+- Add --quiet to check to hide the summary ([#226](https://github.com/TeKrop/gdarch/pull/226))
+- Add shell completion with gdarch completions <shell> ([#225](https://github.com/TeKrop/gdarch/pull/225))
+- Follow load() and preload() of a constant to its string ([#217](https://github.com/TeKrop/gdarch/pull/217))
+
+### Other
+
+- *(deps)* bump gdsyntax from 0.1.5 to 0.1.6 in the cargo group ([#238](https://github.com/TeKrop/gdarch/pull/238))
+- *(deps)* bump the cargo group with 4 updates ([#231](https://github.com/TeKrop/gdarch/pull/231))
+- Move Family into model and share the ANSI strip step ([#235](https://github.com/TeKrop/gdarch/pull/235))
+- Drop closed issues from the roadmap
+- Group the extracted facts passed to graph::build ([#222](https://github.com/TeKrop/gdarch/pull/222))
+- Add release notes and roadmap pages ([#221](https://github.com/TeKrop/gdarch/pull/221))
+- Keep each subscene's composed tree and splice it again ([#216](https://github.com/TeKrop/gdarch/pull/216))
+- Cut copies and serial work on the main thread ([#213](https://github.com/TeKrop/gdarch/pull/213))
+- Fix the README links to the sources, presets and config pages
+- Mention the release binaries and installers in the README
+- Skip the numbers of a packed number array when parsing scenes ([#211](https://github.com/TeKrop/gdarch/pull/211))
+
 ## [0.1.0](https://github.com/TeKrop/gdarch/releases/tag/v0.1.0) - 2026-11-29
 
 ### Added
