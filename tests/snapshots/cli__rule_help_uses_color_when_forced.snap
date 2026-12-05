@@ -13,13 +13,23 @@ exit_code: 0
 ----- stdout -----
 List the built-in rules, or print one rule's page
 
-[1m[32mUsage:[0m [1m[36mgdarch rule[0m [36m[ID][0m
+[1m[32mUsage:[0m [1m[36mgdarch rule[0m [36m[OPTIONS][0m [36m[ID][0m
 
 [1m[32mArguments:[0m
   [36m[ID][0m
           The rule to print, such as `dependency-cycle`
 
 [1m[32mOptions:[0m
+      [1m[36m--color[0m[36m [0m[36m<WHEN>[0m
+          When to color the page. It overrides `NO_COLOR` and `CLICOLOR_FORCE`
+
+          Possible values:
+          - [1m[36mauto[0m:   Color a terminal that supports it, as the environment allows
+          - [1m[36malways[0m: Always color, even when piped
+          - [1m[36mnever[0m:  Never color
+          
+          [default: auto]
+
   [1m[36m-h[0m, [1m[36m--help[0m
           Print help (see a summary with '-h')
 

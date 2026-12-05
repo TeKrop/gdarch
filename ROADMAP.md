@@ -2,10 +2,6 @@
 
 Work planned for after gdarch 0.1, grouped by theme. Items have no order and no dates. Each links its issue, where the discussion happens. [#113](https://github.com/TeKrop/gdarch/issues/113) tracks them all.
 
-## CLI
-
-- A `--color` flag ([#167](https://github.com/TeKrop/gdarch/issues/167))
-
 ## Integrations
 
 - Godot editor integration and an Asset Library listing ([#175](https://github.com/TeKrop/gdarch/issues/175))

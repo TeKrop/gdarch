@@ -96,6 +96,9 @@ enum Command {
         #[arg(value_parser = PossibleValuesParser::new(gdarch::rule_ids()))]
         #[arg(hide_possible_values = true)]
         id: Option<String>,
+        /// When to color the page. It overrides `NO_COLOR` and `CLICOLOR_FORCE`.
+        #[arg(long, value_enum, value_name = "WHEN", default_value_t = Color::Auto)]
+        color: Color,
     },
     /// Print the shell completion script for SHELL.
     #[command(after_long_help = long_help(
@@ -144,6 +147,30 @@ struct CheckArgs {
     /// Count by rule, file, family and level.
     #[arg(long)]
     statistics: bool,
+    /// When to color the output. It overrides `NO_COLOR` and `CLICOLOR_FORCE`.
+    #[arg(long, value_enum, value_name = "WHEN", default_value_t = Color::Auto)]
+    color: Color,
+}
+
+/// The `--color` values.
+#[derive(Clone, Copy, ValueEnum)]
+enum Color {
+    /// Color a terminal that supports it, as the environment allows.
+    Auto,
+    /// Always color, even when piped.
+    Always,
+    /// Never color.
+    Never,
+}
+
+impl From<Color> for anstream::ColorChoice {
+    fn from(color: Color) -> Self {
+        match color {
+            Color::Auto => Self::Auto,
+            Color::Always => Self::Always,
+            Color::Never => Self::Never,
+        }
+    }
 }
 
 /// The `--min-level` values.
@@ -297,6 +324,7 @@ fn main() -> ExitCode {
     };
     match command {
         Command::Check(args) => {
+            anstream::ColorChoice::write_global(args.color.into());
             let flags = matches
                 .subcommand_matches("check")
                 .map_or_else(Vec::new, level_flags);
@@ -311,13 +339,16 @@ fn main() -> ExitCode {
             baseline(&path, config.as_deref(), update)
         }
         Command::Init { path } => init(&path),
-        Command::Rule { id } => match gdarch::rule_docs(id.as_deref()) {
-            Ok(docs) => {
-                let _ = write!(anstream::stdout(), "{docs}");
-                ExitCode::SUCCESS
+        Command::Rule { id, color } => {
+            anstream::ColorChoice::write_global(color.into());
+            match gdarch::rule_docs(id.as_deref()) {
+                Ok(docs) => {
+                    let _ = write!(anstream::stdout(), "{docs}");
+                    ExitCode::SUCCESS
+                }
+                Err(error) => fail(&error),
             }
-            Err(error) => fail(&error),
-        },
+        }
         Command::Completions { shell } => completions(shell),
     }
 }

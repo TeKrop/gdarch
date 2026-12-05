@@ -510,6 +510,81 @@ fn rule_with_an_id_keeps_its_layout_without_color() {
     assert_eq!(anstream::adapter::strip_str(&colored).to_string(), plain);
 }
 
+/// The stdout of `cmd`.
+fn stdout(cmd: &mut Command) -> String {
+    String::from_utf8(cmd.output().unwrap().stdout).unwrap()
+}
+
+/// `text` without its `Checked` summary line, which holds the run time.
+fn timeless(text: &str) -> String {
+    let lines: Vec<&str> = text
+        .lines()
+        .filter(|line| !line.contains("Checked "))
+        .collect();
+    lines.join("\n")
+}
+
+#[test]
+fn the_color_flag_wins_over_the_environment() {
+    for args in [
+        &["check", "tests/fixtures/dependency-cycle"][..],
+        &["rule", "dependency-cycle"],
+    ] {
+        let forced = stdout(gdarch().args(args).env("CLICOLOR_FORCE", "1"));
+        let plain = stdout(gdarch().args(args));
+        let always = stdout(gdarch().args(args).args(["--color", "always"]));
+        let never = stdout(
+            gdarch()
+                .args(args)
+                .args(["--color", "never"])
+                .env("CLICOLOR_FORCE", "1"),
+        );
+        let auto = stdout(gdarch().args(args).args(["--color", "auto"]));
+        assert_ne!(
+            timeless(&forced),
+            timeless(&plain),
+            "{args:?}: forced color adds escapes"
+        );
+        assert_eq!(
+            timeless(&always),
+            timeless(&forced),
+            "{args:?}: always colors a pipe"
+        );
+        assert_eq!(
+            timeless(&never),
+            timeless(&plain),
+            "{args:?}: never beats CLICOLOR_FORCE"
+        );
+        assert_eq!(
+            timeless(&auto),
+            timeless(&plain),
+            "{args:?}: auto follows the environment"
+        );
+    }
+}
+
+#[test]
+fn check_color_always_writes_a_plain_output_file() {
+    let path = scratch("color-always.txt");
+    gdarch()
+        .args([
+            "check",
+            "tests/fixtures/dependency-cycle",
+            "--color",
+            "always",
+            "-o",
+        ])
+        .arg(&path)
+        .output()
+        .unwrap();
+    let text = read_scratch(&path);
+    assert_eq!(
+        anstream::adapter::strip_str(&text).to_string(),
+        text,
+        "the file holds escapes"
+    );
+}
+
 #[test]
 fn rule_help_uses_color_when_forced() {
     assert_cmd_snapshot!(gdarch().args(["rule", "--help"]).env("CLICOLOR_FORCE", "1"));

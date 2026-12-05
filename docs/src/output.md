@@ -63,6 +63,8 @@ Found 3 errors and 1 warning, and the baseline accepted 40 violations
 
 The text formats use color in a terminal that supports it. They print no color when the output is piped, when `NO_COLOR` is set or when `TERM=dumb`, and the spacing stays the same. `json`, `github` and `sarif` never use color.
 
+`--color always` colors the output even when it is piped, and `--color never` turns color off. Both override `NO_COLOR` and `CLICOLOR_FORCE`. `gdarch rule` takes the same flag. The file `-o` writes never holds color.
+
 ## `concise`
 
 The header line of each violation, with nothing below it:

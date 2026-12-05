@@ -12,13 +12,23 @@ Lists the built-in rules, or prints one rule's page.
 $ gdarch rule --help
 List the built-in rules, or print one rule's page
 
-Usage: gdarch rule [ID]
+Usage: gdarch rule [OPTIONS] [ID]
 
 Arguments:
   [ID]
           The rule to print, such as `dependency-cycle`
 
 Options:
+      --color <WHEN>
+          When to color the page. It overrides `NO_COLOR` and `CLICOLOR_FORCE`
+
+          Possible values:
+          - auto:   Color a terminal that supports it, as the environment allows
+          - always: Always color, even when piped
+          - never:  Never color
+
+          [default: auto]
+
   -h, --help
           Print help (see a summary with '-h')
 
@@ -36,6 +46,12 @@ Examples:
 ### `[ID]`
 
 The rule to print, such as `dependency-cycle`. With no ID, `gdarch rule` lists every built-in rule with its family, its presets, its default level and what it flags.
+
+## Options
+
+### `--color <WHEN>`
+
+When to color the page. `auto`, the default, colors a terminal that supports it and follows `NO_COLOR`, `CLICOLOR_FORCE` and `TERM=dumb`. `always` colors the page even when it is piped, and `never` turns color off. Both override the environment.
 
 ## Examples
 

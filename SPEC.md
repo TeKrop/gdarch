@@ -54,7 +54,7 @@ Out of v0.1:
 - Tree-sitter `query` matching and a `[[require]]` kind for project rules (after v0.1).
 - An HTML architecture report (after v0.1, its own map, [issue 30](https://github.com/TeKrop/gdarch/issues/30)).
 - An `exempt` setting on `dependency-cycle` (after v0.1 if users ask).
-- A `--color` or `--verbose` flag, `--format json` on `rule`, filtering for `baseline`, and listing project rules in `rule`.
+- A `--verbose` flag, `--format json` on `rule`, filtering for `baseline`, and listing project rules in `rule`.
 - Versioned docs, rule redirects, a changelog page and a playground on the site.
 - macOS in CI, musl targets, SHA-pinned actions, a tag ruleset on `v*`, and Dependabot for the dev tool table.
 
@@ -810,7 +810,7 @@ Read a rule with gdarch rule <id>: dependency-cycle, fan-in
 
 When they show a stale entry, a last line follows: `Run gdarch baseline to drop or lower the stale entries`, or `the stale entry` for one.
 
-Text formats and `sarif` hide baselined violations. Color follows anstream's defaults: on for a terminal that supports it, off when piped, when `NO_COLOR` is set or when `TERM=dumb`. Without color the text keeps the same spacing. `json`, `github` and `sarif` never use color.
+Text formats and `sarif` hide baselined violations. Color follows `--color <auto|always|never>` on `check` and `rule`, default `auto`. `auto` follows anstream's defaults: on for a terminal that supports it, off when piped, when `NO_COLOR` is set or when `TERM=dumb`, and on under `CLICOLOR_FORCE`. `always` and `never` override the environment, as eslint's `--color` and `--no-color` do. `-o` still writes its file without color. Without color the text keeps the same spacing. `json`, `github` and `sarif` never use color.
 
 Spacing: `concise` and `regular` put no blank line between violations, and `full` puts one between them. One blank line goes before the summary. There is no spinner or progress bar.
 
@@ -894,14 +894,14 @@ Every format prints paths with `/` and no `res://`. `concise`, `regular`, `full`
 
 ## 11. Command-line interface
 
-Built with clap. A bare `gdarch` prints help and exits 2. `--version` and `--schema-version` (prints the JSON output schema version) are on the top-level command, and every command takes `--help`. Each command's `--help` ends with a description and example usages, from clap's `after_long_help`, so the CLI reference shows the same text. Help screens take their colors from the report palette, and color follows the report rules: off when piped, under `NO_COLOR` or with `TERM=dumb`.
+Built with clap. A bare `gdarch` prints help and exits 2. `--version` and `--schema-version` (prints the JSON output schema version) are on the top-level command, and every command takes `--help`. Each command's `--help` ends with a description and example usages, from clap's `after_long_help`, so the CLI reference shows the same text. Help screens take their colors from the report palette, and color follows the report rules: off when piped, under `NO_COLOR` or with `TERM=dumb`. clap prints help while it parses, before `--color` applies, so help follows the environment only.
 
 | Command | Arguments | Flags | Library function |
 |---|---|---|---|
-| `check` | `[PATH]...`, the focus | `--config`, `--format`, `-o`/`--output-file`, `-q`/`--quiet`, `--error`/`--warn`/`--ignore <ID>`, `--min-level <warn\|error>`, `--statistics` | `check(root, config, focus, flags)`, then `Outcome::hide_below(min_level)`, and with `--statistics` `Outcome::show_statistics()` |
+| `check` | `[PATH]...`, the focus | `--config`, `--format`, `-o`/`--output-file`, `-q`/`--quiet`, `--error`/`--warn`/`--ignore <ID>`, `--min-level <warn\|error>`, `--statistics`, `--color <auto\|always\|never>` | `check(root, config, focus, flags)`, then `Outcome::hide_below(min_level)`, and with `--statistics` `Outcome::show_statistics()` |
 | `baseline` | `[PATH]`, only locates the project. More than one exits 2. | `--config`, `--add` | `update_baseline(root, config, update)`, where `--add` gives `BaselineUpdate::Add` |
 | `init` | `[PATH]`, only locates the project | none | `init_config` |
-| `rule` | `[ID]` | none | `rule_docs` |
+| `rule` | `[ID]` | `--color <auto\|always\|never>` | `rule_docs` |
 
 **Finding the project.** `PATH` defaults to `.`. gdarch searches from each path upward for the first `project.godot`. It exits 2 if a path doesn't exist, if no `project.godot` is found, or if the paths belong to different projects.
 
