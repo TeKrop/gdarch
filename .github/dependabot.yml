@@ -11,6 +11,9 @@ updates:
         patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
+    # cargo-dist generates release.yml and fails `dist plan` on any hand edit.
+    exclude-paths:
+      - .github/workflows/release.yml
     schedule:
       interval: weekly
     commit-message:
