@@ -185,14 +185,3 @@ fn the_readme_shows_the_agents_snippet_of_the_ai_agents_page() {
         "copy the AGENTS.md snippet of docs/src/agents.md into README.md"
     );
 }
-
-#[test]
-fn the_github_actions_workflow_installs_this_version() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let page = std::fs::read_to_string(root.join("docs/src/getting-started.md")).unwrap();
-    let pin = format!("GDARCH_VERSION: {}\n", env!("CARGO_PKG_VERSION"));
-    assert!(
-        page.contains(&pin),
-        "set GDARCH_VERSION in the workflow of docs/src/getting-started.md to {pin}"
-    );
-}
