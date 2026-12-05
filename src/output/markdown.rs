@@ -29,8 +29,8 @@ pub(crate) fn to_terminal(markdown: &str) -> String {
             && let Some(heading) = line.trim_start_matches('#').strip_prefix(' ')
         {
             // Inline styles would end the heading's style, so it keeps only their text.
-            let plain = plain(&inline(heading));
-            let _ = writeln!(out, "{}", paint(HEADING, plain));
+            let text = plain(&inline(heading));
+            let _ = writeln!(out, "{}", paint(HEADING, text));
         } else if line.trim_start().starts_with("> ") {
             quote(&mut out, line, &mut lines);
         } else if line.trim().is_empty() {
