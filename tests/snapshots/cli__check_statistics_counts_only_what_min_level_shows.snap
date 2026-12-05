@@ -1,0 +1,35 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/facts
+    - "--warn"
+    - all
+    - "--error"
+    - static-var
+    - "--min-level"
+    - error
+    - "--statistics"
+---
+success: false
+exit_code: 1
+----- stdout -----
+Rules
+  1  static-var
+
+Files
+  1  tests/fixtures/facts/player.gd
+
+Families
+  1  coupling
+
+Levels
+  1  error
+
+Checked 5 files (3 gd, 1 tscn, 1 tres) in [TIME], 11 references not resolved, listed in --format json
+Found 1 error and 8 warnings, 8 warnings hidden
+Read the rule with gdarch rule static-var
+
+----- stderr -----

@@ -832,3 +832,46 @@ fn baseline_refuses_the_level_flags() {
         assert_eq!(output.status.code(), Some(2), "{flags:?}: {output:?}");
     }
 }
+
+#[test]
+fn check_statistics_counts_by_rule_file_family_and_level_instead_of_listing() {
+    assert_check_snapshot!(gdarch().args([
+        "check",
+        "tests/fixtures/baseline",
+        "--warn",
+        "all",
+        "--error",
+        "fan-out",
+        "--statistics"
+    ]));
+}
+
+#[test]
+fn check_statistics_counts_only_what_min_level_shows() {
+    assert_check_snapshot!(gdarch().args([
+        "check",
+        "tests/fixtures/facts",
+        "--warn",
+        "all",
+        "--error",
+        "static-var",
+        "--min-level",
+        "error",
+        "--statistics"
+    ]));
+}
+
+#[test]
+fn check_statistics_refuses_format_json() {
+    let output = gdarch()
+        .args([
+            "check",
+            "tests/fixtures/facts",
+            "--format",
+            "json",
+            "--statistics",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(2), "{output:?}");
+}

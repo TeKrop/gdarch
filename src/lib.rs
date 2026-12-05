@@ -107,6 +107,13 @@ impl Outcome {
         self.summary.hidden += shown - self.report.violations.len();
     }
 
+    /// Makes the text formats print the counts of the reported violations
+    /// and stale entries by rule, file, family and level, instead of the
+    /// violations themselves. The summary, `json` and the exit code stay.
+    pub const fn show_statistics(&mut self) {
+        self.report.statistics = true;
+    }
+
     /// Writes the outcome in `format` to `path`, without ANSI styles, since
     /// a file isn't a terminal. It replaces a file already there.
     ///
@@ -378,7 +385,7 @@ fn report(
 }
 
 /// The violations `rules` find in `project`, each at its rule's level and
-/// with its help, in report order. Drops violations on files outside the project.
+/// with its help and family, in report order. Drops violations on files outside the project.
 fn violations(rules: &[rules::Enabled], project: &model::Project) -> Vec<model::Violation> {
     let mut violations = Vec::new();
     for enabled in rules {
@@ -387,6 +394,7 @@ fn violations(rules: &[rules::Enabled], project: &model::Project) -> Vec<model::
         for violation in &mut violations[start..] {
             violation.level = enabled.level;
             violation.help = enabled.help;
+            violation.family = enabled.family;
         }
     }
     violations.retain(|violation| !model::is_external(&violation.path));

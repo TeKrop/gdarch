@@ -10,6 +10,8 @@ icon: lucide/file-output
 
 `-q` (`--quiet`) leaves the summary lines out of the terminal. The violations and stale entries still print, and in `github` so do the parse warning annotations. With `-o` the terminal gets nothing. Warnings still go to stderr, `json` keeps its whole document, and the exit code doesn't change.
 
+`--statistics` prints the counts of the violations by rule, file, family and level instead of the violations, with the summary lines after them. On a large project it shows which rules and files to work on first, or which to baseline. `json` has no such form. See [`gdarch check`](cli/check.md).
+
 | Format | Use it for |
 |---|---|
 | [`concise`](#concise) | One line per violation, for `grep` and `wc -l` |
