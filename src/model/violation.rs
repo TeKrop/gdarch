@@ -41,6 +41,27 @@ impl Level {
     }
 }
 
+/// The group a rule's page and the rules index file it under.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Family {
+    Coupling,
+    Boundaries,
+    NodeAccess,
+    Signals,
+}
+
+impl Family {
+    /// The family's name, as `--statistics` prints it.
+    pub(crate) const fn name(self) -> &'static str {
+        match self {
+            Self::Coupling => "coupling",
+            Self::Boundaries => "boundaries",
+            Self::NodeAccess => "node access",
+            Self::Signals => "signals",
+        }
+    }
+}
+
 /// What a tangle's members are.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum MemberKind {
@@ -82,9 +103,9 @@ pub(crate) struct Violation {
     /// How to fix it in one line, the built-in's `Meta::help`. The engine sets
     /// it. `None` for a project rule and a stale baseline entry.
     pub(crate) help: Option<&'static str>,
-    /// The name of the built-in's family, which `--statistics` counts by.
-    /// The engine sets it. `None` for a project rule and a stale baseline entry.
-    pub(crate) family: Option<&'static str>,
+    /// The built-in's family, which `--statistics` counts by. The engine
+    /// sets it. `None` for a project rule and a stale baseline entry.
+    pub(crate) family: Option<Family>,
 }
 
 /// Where the rule of a violation comes from, which decides whether it has a docs page.

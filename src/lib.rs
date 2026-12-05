@@ -123,7 +123,7 @@ impl Outcome {
     #[expect(clippy::disallowed_methods, reason = "check -o writes its output file")]
     pub fn write_to(&self, path: &Path, format: Format) -> Result<(), Error> {
         let text = self.display(format).to_string();
-        let text = anstream::adapter::strip_str(&text).to_string();
+        let text = output::plain(&text);
         std::fs::write(path, text).map_err(|source| Error::Io {
             path: path.to_owned(),
             source,

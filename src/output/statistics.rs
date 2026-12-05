@@ -56,7 +56,7 @@ pub(super) fn statistics(
 const fn family(violation: &Violation) -> &'static str {
     match (violation.origin, violation.family) {
         (RuleOrigin::Baseline, _) => "baseline",
-        (_, Some(family)) => family,
+        (_, Some(family)) => family.name(),
         (_, None) => "project rules",
     }
 }
@@ -86,12 +86,13 @@ fn table(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Level, RuleOrigin, Violation};
+    use crate::model::{Family, Level, RuleOrigin, Violation};
+    use crate::output::plain;
 
     /// A violation of `rule` in `family`, which a project rule and a stale entry lack.
     fn violation(
         rule: &'static str,
-        family: Option<&'static str>,
+        family: Option<Family>,
         path: &str,
         level: Level,
         origin: RuleOrigin,
@@ -138,7 +139,7 @@ Total  14
         let mut violations = vec![
             violation(
                 "static-var",
-                Some("coupling"),
+                Some(Family::Coupling),
                 "b.gd",
                 Level::Error,
                 RuleOrigin::BuiltIn,
@@ -146,7 +147,7 @@ Total  14
             violation("no-ui", None, "b.gd", Level::Error, RuleOrigin::Project),
             violation(
                 "node-search",
-                Some("node access"),
+                Some(Family::NodeAccess),
                 "b.gd",
                 Level::Warn,
                 RuleOrigin::BuiltIn,
@@ -163,7 +164,7 @@ Total  14
         let fan_in = |_| {
             violation(
                 "fan-in",
-                Some("coupling"),
+                Some(Family::Coupling),
                 "a.gd",
                 Level::Warn,
                 RuleOrigin::BuiltIn,
@@ -172,20 +173,20 @@ Total  14
         violations.extend((0..10).map(fan_in));
         let violations: Vec<&Violation> = violations.iter().collect();
         let text = statistics(&violations, "../game/", str::to_owned);
-        assert_eq!(anstream::adapter::strip_str(&text).to_string(), EXPECTED);
+        assert_eq!(plain(&text), EXPECTED);
     }
 
     #[test]
     fn github_escapes_a_newline_in_a_path() {
         let injected = violation(
             "fan-in",
-            Some("coupling"),
+            Some(Family::Coupling),
             "a.gd\n::warning::injected",
             Level::Warn,
             RuleOrigin::BuiltIn,
         );
         let text = statistics(&[&injected], "", super::super::github::escape_data);
-        let text = anstream::adapter::strip_str(&text).to_string();
+        let text = plain(&text);
         assert!(text.contains("a.gd%0A::warning::injected"), "{text}");
         assert!(!text.lines().any(|line| line.starts_with("::")), "{text}");
     }

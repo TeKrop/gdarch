@@ -196,6 +196,7 @@ fn offset(text: &str, line: usize, column: usize) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::output::plain;
 
     #[test]
     fn a_violation_with_no_snippet_gets_the_same_header_shape() {
@@ -214,9 +215,9 @@ mod tests {
         };
         let mut out = String::new();
         write(&mut out, &[violation], &BTreeMap::new(), "").unwrap();
-        let plain = anstream::adapter::strip_str(&out).to_string();
+        let text = plain(&out);
         assert_eq!(
-            plain,
+            text,
             "error[dependency-cycle]: 2 files depend on each other through 2 dependencies\n--> a.gd\n    a.gd:2 -> b.gd (preload)\n\n"
         );
     }
@@ -238,10 +239,10 @@ mod tests {
         )]);
         let mut out = String::new();
         write(&mut out, &[violation], &file_texts, "").unwrap();
-        let plain = anstream::adapter::strip_str(&out).to_string();
+        let text = plain(&out);
         assert!(
-            plain.ends_with("  |\nhelp: Emit a signal the parent connects to\n\n"),
-            "{plain:?}"
+            text.ends_with("  |\nhelp: Emit a signal the parent connects to\n\n"),
+            "{text:?}"
         );
     }
 
@@ -263,12 +264,12 @@ mod tests {
         };
         let mut out = String::new();
         write(&mut out, &[violation], &BTreeMap::new(), "").unwrap();
-        let plain = anstream::adapter::strip_str(&out).to_string();
+        let text = plain(&out);
         assert!(
-            plain.ends_with(
+            text.ends_with(
                 "    a.gd:2 -> b.gd (preload)\nhelp: Move what both files share into a third file\n\n"
             ),
-            "{plain:?}"
+            "{text:?}"
         );
     }
 
@@ -337,6 +338,6 @@ mod tests {
             "{out:?}"
         );
         assert!(out.contains("\x1b[36m--> \x1b[0mhud.gd:2:5"), "{out:?}");
-        insta::assert_snapshot!(anstream::adapter::strip_str(&out).to_string());
+        insta::assert_snapshot!(plain(&out));
     }
 }
