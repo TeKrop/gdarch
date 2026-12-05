@@ -325,8 +325,10 @@ pub(super) fn split_front_matter(page: &str) -> Option<(&str, &str)> {
 /// The tags in the front matter of `page`.
 fn front_matter_tags(page: &str) -> Vec<&str> {
     let front = split_front_matter(page).map_or("", |(front, _)| front);
-    let tags = front.split_once("tags:\n").map_or("", |(_, tags)| tags);
-    tags.lines()
+    front
+        .lines()
+        .skip_while(|line| *line != "tags:")
+        .skip(1)
         .map_while(|line| line.strip_prefix("  - "))
         .collect()
 }
@@ -342,13 +344,14 @@ fn each_page_has_one_kind_tag_and_only_allowed_tags() {
         let kinds = DiataxisKind::ALL
             .iter()
             .filter(|kind| tags.contains(&kind.tag()));
-        let want = usize::from(!UNTAGGED.contains(&name.as_str()));
-        assert_eq!(kinds.count(), want, "docs/src/{name} has tags {tags:?}");
-        let stray = tags.iter().find(|tag| !allowed.contains(tag));
-        assert!(
-            stray.is_none(),
-            "docs/src/{name} has the stray tag {stray:?}"
+        let tagged = !UNTAGGED.contains(&name.as_str());
+        assert_eq!(
+            kinds.count(),
+            usize::from(tagged),
+            "docs/src/{name} has tags {tags:?}"
         );
+        let stray = tags.iter().find(|tag| !allowed.contains(tag));
+        assert_eq!(stray, None, "docs/src/{name} has the stray tag {stray:?}");
     }
 }
 
