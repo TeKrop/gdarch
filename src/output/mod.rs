@@ -21,7 +21,9 @@ use style::{CAUTION, DIM, VERB};
 pub use style::{HEADING, LITERAL, PLACEHOLDER, error_line, paint, status_line, warning_line};
 
 use crate::Outcome;
-use crate::model::{Level, Related, RuleOrigin, StaleEntry, Summary, Unresolved, Violation};
+use crate::model::{
+    Level, Related, RuleOrigin, STALE_RULE, StaleEntry, Summary, Unresolved, Violation,
+};
 
 /// How `check` writes its outcome.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -215,7 +217,7 @@ const STALE_SUMMARY: &str = "A baseline entry that matches no violation or allow
 /// `stale-baseline-entry` title, which has no docs page.
 fn stale_violation(stale: &StaleEntry) -> Violation {
     Violation {
-        rule: "stale-baseline-entry".into(),
+        rule: STALE_RULE.into(),
         level: Level::Error,
         path: stale.entry.path.clone(),
         message: stale.message(),
@@ -288,13 +290,20 @@ fn rules_line(out: &mut impl fmt::Write, violations: &[Violation]) -> fmt::Resul
     writeln!(out, "{}", paint(DIM, line))
 }
 
+/// The start of the stale entry fix, as a literal both fix texts extend.
+macro_rules! stale_fix {
+    () => {
+        "Run gdarch baseline to drop or lower"
+    };
+}
+
 /// How to fix stale entries, which have no rule page. The text formats name
 /// the entries after it.
-const STALE_FIX: &str = "Run gdarch baseline to drop or lower";
+const STALE_FIX: &str = stale_fix!();
 
 /// How to fix one stale entry. `github` ends each stale annotation with it,
 /// and `sarif` gives it as the help of the `stale-baseline-entry` rule.
-const STALE_ENTRY_FIX: &str = "Run gdarch baseline to drop or lower the entry";
+const STALE_ENTRY_FIX: &str = concat!(stale_fix!(), " the entry");
 
 /// How to fix the `stale` entries, dimmed. Nothing when there is none.
 fn stale_line(out: &mut impl fmt::Write, stale: usize) -> fmt::Result {

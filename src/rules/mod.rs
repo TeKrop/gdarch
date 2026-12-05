@@ -8,7 +8,8 @@ use serde::de::DeserializeOwned;
 use crate::config::{Config, LevelFlag, Preset};
 pub(crate) use crate::model::Family;
 use crate::model::{
-    Dependency, Error, Level, NodeAccess, Project, Related, Script, Span, Violation, Warning,
+    Dependency, Error, Level, NodeAccess, Project, Related, STALE_RULE, Script, Span, Violation,
+    Warning,
 };
 
 mod allowed_autoloads;
@@ -605,14 +606,19 @@ fn project_rules(
     Ok(rules)
 }
 
-/// Why `id` can't be a project rule's ID, when it isn't kebab-case, is a
-/// built-in's or is in `seen`, the IDs of the project rules before it.
+/// Why `id` can't be a project rule's ID, when it isn't kebab-case, is `all`,
+/// [`STALE_RULE`] or a built-in's, or is in `seen`, the IDs of the project
+/// rules before it.
 fn id_error(builtins: &[Registered], seen: &BTreeSet<&str>, id: &str) -> Option<String> {
     if !is_kebab_case(id) {
         Some(format!("project rule ID `{id}` is not kebab-case"))
     } else if id == LevelFlag::ALL {
         Some(format!(
             "`{id}` stands for every rule on the command line, give the project rule another ID"
+        ))
+    } else if id == STALE_RULE {
+        Some(format!(
+            "`{id}` names stale baseline entries, give the project rule another ID"
         ))
     } else if is_builtin(builtins, id) {
         Some(format!(

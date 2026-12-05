@@ -135,7 +135,7 @@ pub(super) fn write(
         .iter()
         .map(|violation| (violation.rule.as_ref(), *violation))
         .collect();
-    let index: BTreeMap<&str, usize> = by_rule.keys().zip(0..).map(|(id, i)| (*id, i)).collect();
+    let index: BTreeMap<&str, usize> = by_rule.keys().copied().zip(0..).collect();
     let results = found
         .iter()
         .map(|violation| result(violation, index[violation.rule.as_ref()], from_cwd))

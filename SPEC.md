@@ -499,7 +499,7 @@ Unknown keys are config errors.
 
 | Field | Required | Default | Config error when |
 |---|---|---|---|
-| `id` | yes | | not kebab-case, duplicates another project rule, or equals a built-in ID |
+| `id` | yes | | not kebab-case, duplicates another project rule, or equals a built-in ID, `all` or `stale-baseline-entry` |
 | `message` | yes | | empty or multi-line. No placeholders. |
 | `paths` | no | every project file | empty, absolute, `res://`, `..`, or an entry matching no project file |
 | `exclude` | no | `[]` | same path errors as `paths`. An entry that removes nothing is a config warning. |

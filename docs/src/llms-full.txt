@@ -5469,7 +5469,7 @@ gdarch rejects unknown keys.
 
 | Field | Required | Default | Config error when |
 |---|---|---|---|
-| `id` | yes | | not kebab-case, the ID of another project rule, or a built-in ID |
+| `id` | yes | | not kebab-case, the ID of another project rule, a built-in ID, `all` or `stale-baseline-entry` |
 | `message` | yes | | empty or several lines. It has no placeholders. |
 | `paths` | no | every project file | empty, absolute, `res://`, `..`, or an entry that matches no project file |
 | `exclude` | no | `[]` | the same path errors as `paths`. An entry that removes nothing gives a config warning. |

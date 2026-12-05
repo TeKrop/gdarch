@@ -86,7 +86,7 @@ fn table(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Family, Level, RuleOrigin, Violation};
+    use crate::model::{Family, Level, RuleOrigin, STALE_RULE, Violation};
     use crate::output::plain;
 
     /// A violation of `rule` in `family`, which a project rule and a stale entry lack.
@@ -152,13 +152,7 @@ Total  14
                 Level::Warn,
                 RuleOrigin::BuiltIn,
             ),
-            violation(
-                "stale-baseline-entry",
-                None,
-                "c.gd",
-                Level::Error,
-                RuleOrigin::Baseline,
-            ),
+            violation(STALE_RULE, None, "c.gd", Level::Error, RuleOrigin::Baseline),
         ];
         // Ten of one rule widen every count to two columns.
         let fan_in = |_| {

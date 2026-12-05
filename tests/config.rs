@@ -136,6 +136,7 @@ fn project_rule_mistakes_are_errors_with_a_position() {
         "forbid-query",
         "forbid-unknown-key",
         "forbid-builtin-id",
+        "forbid-stale-id",
         "forbid-duplicate-id",
         "forbid-failing-example",
         "forbid-failing-match",
