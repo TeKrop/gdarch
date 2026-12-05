@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How engine behaviors vary by Godot version in the code</title>
+<style>
+:root{--bg:#fdfdfc;--fg:#1d1d1f;--muted:#5f6368;--box:#eef1f5;--stroke:#6b7280;--accent:#2563eb;--new:#d97706;--ok:#15803d;--bad:#b91c1c}
+@media (prefers-color-scheme:dark){:root{--bg:#16181c;--fg:#e8e8ea;--muted:#a0a4ab;--box:#23272e;--stroke:#8b929c;--accent:#60a5fa;--new:#fbbf24;--ok:#4ade80;--bad:#f87171}}
+body{background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif;max-width:980px;margin:2rem auto;padding:0 1rem}
+h1{font-size:1.5rem}h2{font-size:1.2rem;margin-top:2.2rem}
+p,li{color:var(--fg)}.muted{color:var(--muted)}
+svg{width:100%;height:auto;display:block;margin:1rem 0}
+svg text{fill:var(--fg);font:13px system-ui,sans-serif}
+svg .m{fill:var(--muted);font-size:12px}
+svg .b{fill:var(--box);stroke:var(--stroke);stroke-width:1.2}
+svg .n{fill:var(--box);stroke:var(--new);stroke-width:2}
+svg .l{stroke:var(--stroke);stroke-width:1.4;fill:none;marker-end:url(#a)}
+svg .ln{stroke:var(--new);stroke-width:1.8;fill:none;marker-end:url(#an)}
+svg .ok{fill:var(--ok)}svg .bad{fill:var(--bad)}
+code{font-family:ui-monospace,monospace;font-size:.92em}
+ol li{margin:.3rem 0}
+</style>
+</head>
+<body>
+<h1>How engine behaviors vary by Godot version in the code</h1>
+<p class="muted">Ticket 254 of the map "Support Godot 4.8". Orange marks what changes.</p>
+
+<h2>Before: everything is 4.7, and nothing carries a version</h2>
+<svg viewBox="0 0 900 250" role="img" aria-label="Today the scene parser, resolver and one rule call global engine tables with no version">
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#888"/></marker>
+<marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#d97706"/></marker>
+</defs>
+<rect class="b" x="20" y="30" width="170" height="50" rx="6"/><text x="35" y="60">build_project(files)</text>
+<rect class="b" x="250" y="30" width="190" height="50" rx="6"/><text x="265" y="52">scene::extract(path, bytes)</text><text class="m" x="265" y="70">nameless [node]: skipped</text>
+<rect class="b" x="500" y="30" width="170" height="50" rx="6"/><text x="515" y="60">graph::build</text>
+<rect class="b" x="500" y="130" width="170" height="60" rx="6"/><text x="515" y="152">Resolver</text><text class="m" x="515" y="170">extends "uid://": followed</text>
+<rect class="b" x="720" y="30" width="160" height="50" rx="6"/><text x="735" y="52">rules</text><text class="m" x="735" y="70">private-member-access</text>
+<rect class="b" x="720" y="130" width="160" height="60" rx="6"/><text x="735" y="152">engine.rs statics</text><text class="m" x="735" y="170">4.7.2 names only</text>
+<path class="l" d="M190 55H248"/><path class="l" d="M440 55H498"/><path class="l" d="M585 80V128"/><path class="l" d="M670 55H718"/>
+<path class="l" d="M670 160H718"/><path class="l" d="M800 80V128"/>
+<text class="m" x="20" y="230">Both lookups call engine::is_class() and friends directly. No caller can ask for another version's names.</text>
+</svg>
+
+<h2>After: one GodotVersion value travels with the run</h2>
+<svg viewBox="0 0 900 330" role="img" aria-label="After the change a GodotVersion value flows from version resolution into build_project, scene::extract, the Resolver and Project">
+<rect class="n" x="20" y="20" width="200" height="60" rx="6"/><text x="35" y="44">target Godot version</text><text class="m" x="35" y="64">resolved once, before discovery</text>
+<rect class="n" x="20" y="130" width="200" height="110" rx="6"/><text x="35" y="152">GodotVersion (Copy enum)</text><text class="m" x="35" y="172">src/engine.rs, supported list</text><text class="m" x="35" y="192">extends_takes_uid()</text><text class="m" x="35" y="210">node_needs_name()</text><text class="m" x="35" y="228">is_class(), is_virtual_method() ...</text>
+<rect class="b" x="290" y="20" width="200" height="50" rx="6"/><text x="305" y="50">build_project(.., godot)</text>
+<rect class="n" x="290" y="110" width="200" height="60" rx="6"/><text x="305" y="132">scene::extract(.., godot)</text><text class="m" x="305" y="152">4.8: nameless node = parse error</text>
+<rect class="n" x="560" y="20" width="160" height="60" rx="6"/><text x="575" y="44">Resolver.godot</text><text class="m" x="575" y="64">engine names, uid fork</text>
+<rect class="n" x="560" y="130" width="160" height="60" rx="6"/><text x="575" y="152">Project.godot</text><text class="m" x="575" y="172">engine names for rules</text>
+<rect class="b" x="760" y="130" width="120" height="60" rx="6"/><text x="772" y="152">rules</text><text class="m" x="772" y="172">no version in Meta</text>
+<rect class="b" x="290" y="230" width="200" height="50" rx="6"/><text x="305" y="252">script::extract</text><text class="m" x="305" y="270">unchanged: no GDScript fork</text>
+<path class="ln" d="M120 80V128"/><path class="ln" d="M220 50H288"/><path class="ln" d="M390 70V108"/><path class="ln" d="M490 45H558"/><path class="ln" d="M640 80V128"/><path class="l" d="M720 160H758"/>
+<text class="m" x="20" y="315">The storage ticket decides how each variant finds its own name tables. This ticket fixes the handle and its route.</text>
+</svg>
+
+<h2>Decision flow: an extends path in the resolver</h2>
+<svg viewBox="0 0 900 290" role="img" aria-label="resolve and parent both call one shared step; at 4.8 a uid extends is unresolved and ends the class chain">
+<rect class="b" x="20" y="30" width="190" height="50" rx="6"/><text x="35" y="52">resolve()</text><text class="m" x="35" y="70">the extends dependency</text>
+<rect class="b" x="20" y="150" width="190" height="50" rx="6"/><text x="35" y="172">parent()</text><text class="m" x="35" y="190">class chain: depth, members</text>
+<rect class="n" x="280" y="90" width="220" height="50" rx="6"/><text x="295" y="112">script an extends path names</text><text class="m" x="295" y="130">one shared step</text>
+<path class="l" d="M210 55L278 105"/><path class="l" d="M210 175L278 125"/>
+<polygon class="n" points="640,70 760,115 640,160 520,115"/><text x="560" y="112">uid:// and not</text><text x="560" y="128">extends_takes_uid()?</text>
+<path class="ln" d="M500 115H518"/>
+<rect class="b" x="560" y="210" width="160" height="50" rx="6"/><text class="bad" x="575" y="232">yes (4.8)</text><text class="m" x="575" y="250">Unresolved, chain ends</text>
+<rect class="b" x="780" y="90" width="110" height="50" rx="6"/><text class="ok" x="792" y="112">no</text><text class="m" x="792" y="130">resolve as today</text>
+<path class="l" d="M640 160V208"/><path class="l" d="M760 115H778"/>
+</svg>
+
+<h2>Decision flow: a [node] tag in the scene parser</h2>
+<svg viewBox="0 0 900 170" role="img" aria-label="A node without a name sets a parse error at 4.8 and is skipped silently at 4.7; the rest of the file is still read">
+<rect class="b" x="20" y="55" width="160" height="50" rx="6"/><text x="35" y="85">[node] without name</text>
+<polygon class="n" points="320,35 440,80 320,125 200,80"/><text x="245" y="84">node_needs_name()?</text>
+<rect class="b" x="500" y="20" width="370" height="50" rx="6"/><text class="bad" x="515" y="42">yes (4.8)</text><text class="m" x="515" y="60">parse error "Missing 'name' field from node tag", keep reading</text>
+<rect class="b" x="500" y="100" width="370" height="50" rx="6"/><text class="ok" x="515" y="122">no (4.7)</text><text class="m" x="515" y="140">skip the node silently, as today</text>
+<path class="l" d="M180 80H198"/><path class="l" d="M440 70L498 45"/><path class="l" d="M440 90L498 125"/>
+</svg>
+
+<h2>Build steps for the implement session</h2>
+<p>The steps run in this order:</p>
+<ol>
+<li>Add <code>GodotVersion</code> (4.7, 4.8) to <code>src/engine.rs</code> as the one supported list, ordered and <code>Copy</code>.</li>
+<li>Turn the engine name functions into methods on it. Their storage follows the storage ticket.</li>
+<li>Add <code>extends_takes_uid()</code> and <code>node_needs_name()</code>, each with its citation at every tag (4.8 re-checked at <code>4.8-stable</code>).</li>
+<li>Pass the version into <code>build_project</code> and <code>scene::extract</code>, and set the parse error for a nameless <code>[node]</code> when <code>node_needs_name()</code> holds.</li>
+<li>Add <code>Resolver.godot</code>, and move the <code>extends</code> path step that <code>resolve()</code> and <code>parent()</code> share into one function that checks <code>extends_takes_uid()</code>.</li>
+<li>Add <code>Project.godot</code>, and switch <code>private-member-access</code> and <code>signals.rs</code> to it.</li>
+<li>Write unit tests at 4.7 and 4.8: <code>scene::extract</code> on a nameless node, and <code>graph::build</code> on <code>extends "uid://..."</code> checking the dependency and the depth.</li>
+</ol>
+<p class="muted">Out of this ticket: fixture projects per version (the tests patch), and the connection gap filed as issue 258.</p>
+</body>
+</html>
