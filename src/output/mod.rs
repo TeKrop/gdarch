@@ -82,10 +82,15 @@ pub(crate) fn write(outcome: &Outcome, format: Format, out: &mut impl fmt::Write
             outcome.report.stale.len(),
             outcome.started.elapsed(),
         )?;
-        write!(out, "{}", anstream::adapter::strip_str(&lines))
+        out.write_str(&plain(&lines))
     } else {
         write_summary(outcome, out)
     }
+}
+
+/// `text` without its ANSI styles.
+pub(crate) fn plain(text: &str) -> String {
+    anstream::adapter::strip_str(text).to_string()
 }
 
 /// Writes the violations and stale entries of `outcome` in `format`, each
@@ -119,7 +124,7 @@ fn violation_text(outcome: &Outcome, format: Format) -> Result<String, fmt::Erro
         // warning annotations.
         let mut text = if format == Format::Github {
             let text = statistics::statistics(&shown, from_cwd, github::escape_data);
-            let mut text = anstream::adapter::strip_str(&text).to_string();
+            let mut text = plain(&text);
             github::write(&mut text, &[], &[], &outcome.parse_warnings, from_cwd)?;
             text
         } else {
@@ -362,7 +367,7 @@ mod tests {
     }
 
     fn lines(summary: Summary, elapsed: Duration) -> String {
-        anstream::adapter::strip_str(&styled_lines(summary, elapsed)).to_string()
+        plain(&styled_lines(summary, elapsed))
     }
 
     #[test]
@@ -458,7 +463,7 @@ mod tests {
         };
         found_line(&mut stale, &all, 1).unwrap();
         assert_eq!(
-            anstream::adapter::strip_str(&stale).to_string(),
+            plain(&stale),
             "Found 1 error, 2 warnings and 1 stale baseline entry\n"
         );
         assert_eq!(found(warnings), "Found 2 warnings");
@@ -474,7 +479,7 @@ mod tests {
             .collect();
         let mut out = String::new();
         rules_line(&mut out, &violations).unwrap();
-        anstream::adapter::strip_str(&out).to_string()
+        plain(&out)
     }
 
     #[test]

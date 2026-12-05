@@ -6,6 +6,7 @@ use std::ops::Range;
 use serde::de::DeserializeOwned;
 
 use crate::config::{Config, LevelFlag, Preset};
+pub(crate) use crate::model::Family;
 use crate::model::{
     Dependency, Error, Level, NodeAccess, Project, Related, Script, Span, Violation, Warning,
 };
@@ -97,26 +98,6 @@ pub(crate) enum Scope {
     File,
     /// A tangle, which has no line: only `exclude` hides it.
     Tangle,
-}
-
-/// The group a rule's page and the rules index file it under.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Family {
-    Coupling,
-    Boundaries,
-    NodeAccess,
-    Signals,
-}
-
-impl Family {
-    pub(crate) const fn name(self) -> &'static str {
-        match self {
-            Self::Coupling => "coupling",
-            Self::Boundaries => "boundaries",
-            Self::NodeAccess => "node access",
-            Self::Signals => "signals",
-        }
-    }
 }
 
 /// What the docs generator, which runs as a test, knows about a family.
@@ -385,8 +366,8 @@ pub(crate) struct Enabled {
     pub(crate) scope: Scope,
     /// The built-in's `Meta::help`. `None` for a project rule.
     pub(crate) help: Option<&'static str>,
-    /// The name of the built-in's family. `None` for a project rule.
-    pub(crate) family: Option<&'static str>,
+    /// The built-in's family. `None` for a project rule.
+    pub(crate) family: Option<Family>,
 }
 
 /// A rule's `exclude` (SPEC.md §8.2).
@@ -500,7 +481,7 @@ fn enable(
             exclude,
             scope: meta.scope,
             help: Some(meta.help),
-            family: Some(meta.family.name()),
+            family: Some(meta.family),
         });
         registry.add(meta.id, enabled, &resolved, config);
     }

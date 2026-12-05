@@ -1,6 +1,6 @@
 ---
 source: src/output/full.rs
-expression: "anstream::adapter::strip_str(&out).to_string()"
+expression: plain(&out)
 ---
 error[upward-node-access]: hud.gd reaches its parent
  --> hud.gd:2:5

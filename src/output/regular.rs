@@ -252,6 +252,7 @@ const fn plural<'a>(count: usize, one: &'a str, many: &'a str) -> &'a str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::output::plain;
 
     /// A threshold violation whose related entries come from `users`.
     fn threshold_violation(users: &[&str]) -> Violation {
@@ -274,7 +275,7 @@ mod tests {
     fn regular(violation: &Violation) -> String {
         let mut out = String::new();
         write(&mut out, std::slice::from_ref(violation), "").unwrap();
-        anstream::adapter::strip_str(&out).to_string()
+        plain(&out)
     }
 
     #[test]
