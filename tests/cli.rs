@@ -564,6 +564,10 @@ fn check_color_always_writes_a_plain_output_file() {
         .output()
         .unwrap();
     let text = read_scratch(&path);
+    assert!(
+        text.contains("error[dependency-cycle]"),
+        "the file holds the report:\n{text}"
+    );
     assert_eq!(
         anstream::adapter::strip_str(&text).to_string(),
         text,
