@@ -212,6 +212,8 @@ enum Format {
     Github,
     /// One versioned document, with baselined violations kept.
     Json,
+    /// A SARIF 2.1.0 log for GitHub code scanning.
+    Sarif,
 }
 
 impl From<Format> for gdarch::Format {
@@ -222,6 +224,7 @@ impl From<Format> for gdarch::Format {
             Format::Full => Self::Full,
             Format::Github => Self::Github,
             Format::Json => Self::Json,
+            Format::Sarif => Self::Sarif,
         }
     }
 }
@@ -331,10 +334,10 @@ fn completions(shell: Shell) -> ExitCode {
 
 /// Runs `gdarch check` on its paths, the first locating the project, or on
 /// the current folder, with the level `flags` in command-line order. Exits
-/// 2 through clap when `--statistics` comes with `--format json`.
+/// 2 through clap when `--statistics` comes with `--format json` or `sarif`.
 fn check(args: &CheckArgs, flags: &[gdarch::LevelFlag]) -> ExitCode {
-    if args.statistics && matches!(args.format, Format::Json) {
-        json_statistics_error().exit();
+    if args.statistics && matches!(args.format, Format::Json | Format::Sarif) {
+        document_statistics_error().exit();
     }
     let root = args.paths.first().map_or(Path::new("."), PathBuf::as_path);
     match gdarch::check(root, args.config.as_deref(), &args.paths, flags) {
@@ -349,13 +352,13 @@ fn check(args: &CheckArgs, flags: &[gdarch::LevelFlag]) -> ExitCode {
     }
 }
 
-/// The clap error for `--statistics` with `--format json`. It shows the
+/// The clap error for `--statistics` with `--format json` or `sarif`. It shows the
 /// `check` usage, not the top-level one.
-fn json_statistics_error() -> clap::Error {
+fn document_statistics_error() -> clap::Error {
     let mut cli = Cli::command();
     // Building sets the subcommand's bin name to `gdarch check` for its usage.
     cli.build();
-    let message = "--statistics has no json form, use a text format";
+    let message = "--statistics has no json or sarif form, use a text format";
     match cli.find_subcommand_mut("check") {
         Some(check) => check.error(ErrorKind::ArgumentConflict, message),
         // Unreachable while `check` is a subcommand: a fallback, so it never panics.

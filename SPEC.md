@@ -52,7 +52,6 @@ Out of v0.1:
 - Checks that only guard export correctness, such as requiring the `[editable]` tag.
 - A fact cache (planned for after v0.1, see [12.6](#126-speed-determinism-and-cache-readiness)).
 - Tree-sitter `query` matching and a `[[require]]` kind for project rules (after v0.1).
-- A SARIF reporter (after v0.1, a fifth `Format` variant).
 - An HTML architecture report (after v0.1, its own map, [issue 30](https://github.com/TeKrop/gdarch/issues/30)).
 - An `exempt` setting on `dependency-cycle` (after v0.1 if users ask).
 - A `--color` or `--verbose` flag, `--format json` on `rule`, filtering for `baseline`, and listing project rules in `rule`.
@@ -500,7 +499,7 @@ Unknown keys are config errors.
 
 | Field | Required | Default | Config error when |
 |---|---|---|---|
-| `id` | yes | | not kebab-case, duplicates another project rule, or equals a built-in ID |
+| `id` | yes | | not kebab-case, duplicates another project rule, or equals a built-in ID, `all` or `stale-baseline-entry` |
 | `message` | yes | | empty or multi-line. No placeholders. |
 | `paths` | no | every project file | empty, absolute, `res://`, `..`, or an entry matching no project file |
 | `exclude` | no | `[]` | same path errors as `paths`. An entry that removes nothing is a config warning. |
@@ -774,13 +773,13 @@ Accepted cost: moving or renaming a file churns its entries.
 
 ### 10.1 Formats
 
-`--format concise|regular|full|json|github`, default `regular`. The output goes to stdout. Parse warnings, config warnings and config errors go to stderr. A warning that carries a project path, such as a parse, `gdarch:allow` or duplicate warning, prints it with the project root as seen from the cwd before it, as the text formats do. `json` keeps project paths.
+`--format concise|regular|full|json|github|sarif`, default `regular`. The output goes to stdout. Parse warnings, config warnings and config errors go to stderr. A warning that carries a project path, such as a parse, `gdarch:allow` or duplicate warning, prints it with the project root as seen from the cwd before it, as the text formats do. `json` and `sarif` keep project paths.
 
 `-o <file>` (`--output-file`) writes the output to the file in the `--format` format, without color, and replaces a file already there. In the text formats the file holds the same text stdout would get, so it also ends with the summary lines. stdout then gets only the summary lines below, with the rule line and the stale entry line when they apply, so a CI step can keep `json` on disk and a readable summary in its log. `-o` takes no second format for stdout, as in ruff and eslint. A file that can't be written exits 2 after the warnings, with nothing on stdout.
 
-`-q` (`--quiet`) leaves the summary lines out of stdout, as ruff's `-q` does. The rule line and the stale entry line go with them. Every violation and stale entry still prints, `warn` level included, unlike eslint's `--quiet`. stderr keeps every warning, since a warning says gdarch couldn't read something. `json` keeps its whole document, `summary` included. With `-o`, stdout gets nothing and the file still ends with the summary lines. In the text formats, a run with nothing to report prints nothing on stdout. The exit code doesn't change.
+`-q` (`--quiet`) leaves the summary lines out of stdout, as ruff's `-q` does. The rule line and the stale entry line go with them. Every violation and stale entry still prints, `warn` level included, unlike eslint's `--quiet`. stderr keeps every warning, since a warning says gdarch couldn't read something. `json` keeps its whole document, `summary` included, and `sarif` its whole log. With `-o`, stdout gets nothing and the file still ends with the summary lines. In the text formats, a run with nothing to report prints nothing on stdout. The exit code doesn't change.
 
-`--statistics` replaces the violations and stale entries with their counts, as ruff's `--statistics` does, in four tables: `Rules`, `Files`, `Families` and `Levels`, separated by a blank line, then after another blank line a `Total` line: the word `Total`, two spaces and the number of counted items. Each line is a count right-aligned to the width of the total, two spaces, and the rule ID, the path from the cwd, the family name or the level as the text formats print it. Each table lists the highest count first, then by name. It counts what the report would list: the violations `--min-level` shows, then each stale entry under the rule `stale-baseline-entry` and the family `baseline`. A `[[forbid]]` rule's violations fall under the family `project rules`. Baselined violations don't count. The summary lines, the rule line and the stale entry line follow as usual, `-q` drops them, and `-o` writes the tables to the file. `concise`, `regular` and `full` print the same tables, and `github` prints them without color, escapes each path as its annotations do, and still writes the parse warning annotations after the tables. `json` has no statistics form, so `--format json --statistics` exits 2. The exit code doesn't change.
+`--statistics` replaces the violations and stale entries with their counts, as ruff's `--statistics` does, in four tables: `Rules`, `Files`, `Families` and `Levels`, separated by a blank line, then after another blank line a `Total` line: the word `Total`, two spaces and the number of counted items. Each line is a count right-aligned to the width of the total, two spaces, and the rule ID, the path from the cwd, the family name or the level as the text formats print it. Each table lists the highest count first, then by name. It counts what the report would list: the violations `--min-level` shows, then each stale entry under the rule `stale-baseline-entry` and the family `baseline`. A `[[forbid]]` rule's violations fall under the family `project rules`. Baselined violations don't count. The summary lines, the rule line and the stale entry line follow as usual, `-q` drops them, and `-o` writes the tables to the file. `concise`, `regular` and `full` print the same tables, and `github` prints them without color, escapes each path as its annotations do, and still writes the parse warning annotations after the tables. `json` and `sarif` have no statistics form, so `--format json --statistics` and `--format sarif --statistics` exit 2. The exit code doesn't change.
 
 A message describes the problem at its location and never restates the path the header opens with, since every format prints that path next to it. A cycle's chain is the exception, since it starts and ends at that path.
 
@@ -789,6 +788,7 @@ A message describes the problem at its location and never restates the path the 
 - **`full`:** rustc-style snippets with carets, rendered with `annotate-snippets`. The caret underlines the span, over several lines when the span has several. Every violation and stale entry starts with `error[rule-id]: message` and a `-->` line. One with no snippet, because it has no line or its file isn't read, has no gutter. A tangle then prints every inner dependency (see 5.3), the ones on the cycle the message names first and in its order. A built-in's violation ends with `help:` and its rule's `help`, a one-line fix, as ruff does. A project rule and a stale entry have no help line.
 - **`json`:** one pretty-printed document (10.3).
 - **`github`:** `error` becomes `::error` and `warn` becomes `::warning`. A violation with a span sends `line=`, `col=`, `endLine=` and `endColumn=`, as ruff does, and one with no line sends only `file=`. `title=` holds `gdarch (rule-id)`, and the message ends with `docs_url`, except for a project rule, which has none. `related` entries are extra lines (`%0A`) in the same annotation, so they don't use up GitHub's 10 error and 10 warning annotations per step. Parse warnings become `::warning`. A stale entry becomes `::error file=<path>,title=gdarch (stale-baseline-entry)::...` with no line, its message ending with `Run gdarch baseline to drop or lower the entry`. The same two summary lines follow, without color.
+- **`sarif`:** one pretty-printed SARIF 2.1.0 log for GitHub code scanning, with one run and no summary lines. It holds no run time, so a run prints the same bytes every time. `tool.driver.rules` lists each rule a result names, sorted by ID, with its summary as `shortDescription` and `fullDescription`, its help as `help`, and `docs_url` as `helpUri`. A project rule has no summary, help or page, so its texts are its `message` and it has no `helpUri`. Each result has `ruleId`, `ruleIndex`, `level` (`error` or `warning`), the message, and one location: the path relative to the cwd, as `github` prints it, percent-encoded as a URI, and a region. When that path is absolute, as when the cwd shares no prefix with the project root, such as on another Windows drive, the location is an absolute `file:` URI, which GitHub resolves against the checkout. A violation with a span sends its four numbers. One with no line points at line 1, since GitHub requires a start line. The run sets `columnKind` to `unicodeCodePoints`, since gdarch counts columns in characters. `related` entries become `relatedLocations`, numbered from 1, each with its line and its text as `regular` prints it. Baselined violations stay out, as in the text formats. A stale entry becomes a result under the rule `stale-baseline-entry` with no line, whose summary is `A baseline entry that matches no violation or allows more than found` and whose help is `Run gdarch baseline to drop or lower the entry`, the line `github` ends a stale annotation with. A `folder-cycle` result's path is a folder group, which GitHub can't show, so its location is the file and line of its first related entry. It keeps its related locations. Parse warnings go only to stderr. gdarch sends no `partialFingerprints`, since GitHub's `upload-sarif` action computes them.
 
 Without `-q`, the text formats end with one blank line, then two summary lines, and `concise`, `regular` and `full` add a third line when they show a violation (below):
 
@@ -810,7 +810,7 @@ Read a rule with gdarch rule <id>: dependency-cycle, fan-in
 
 When they show a stale entry, a last line follows: `Run gdarch baseline to drop or lower the stale entries`, or `the stale entry` for one.
 
-Text formats hide baselined violations. Color follows anstream's defaults: on for a terminal that supports it, off when piped, when `NO_COLOR` is set or when `TERM=dumb`. Without color the text keeps the same spacing. `json` and `github` never use color.
+Text formats and `sarif` hide baselined violations. Color follows anstream's defaults: on for a terminal that supports it, off when piped, when `NO_COLOR` is set or when `TERM=dumb`. Without color the text keeps the same spacing. `json`, `github` and `sarif` never use color.
 
 Spacing: `concise` and `regular` put no blank line between violations, and `full` puts one between them. One blank line goes before the summary. There is no spinner or progress bar.
 
@@ -836,7 +836,7 @@ The palette uses only the 16 basic ANSI colors, bold and dim. `src/output/style.
 
 ### 10.2 Paths
 
-Every format prints paths with `/` and no `res://`. `concise`, `regular`, `full` and `github` print each path the header, a related line or a snippet shows relative to the cwd, so a terminal or editor can open it, as ruff does. `github` needs that too, because annotations need repo-relative paths and in Actions the cwd is the checkout. `json`, the baseline and every message keep paths relative to the project root, so they don't change with the cwd. A folder group uses its folder's path, and `.` for the root's own files.
+Every format prints paths with `/` and no `res://`. `concise`, `regular`, `full`, `github` and `sarif` print each path the header, a related line or a snippet shows relative to the cwd, so a terminal or editor can open it, as ruff does. `github` and `sarif` need that too, because GitHub needs repo-relative paths and in Actions the cwd is the checkout. `json`, the baseline and every message keep paths relative to the project root, so they don't change with the cwd. A folder group uses its folder's path, and `.` for the root's own files, except where `sarif` points a `folder-cycle` result at a file.
 
 ### 10.3 JSON
 
@@ -971,7 +971,7 @@ pub(crate) trait Rule {
 
 ### 12.5 Output
 
-A closed `Format` enum (`Concise`, `Regular`, `Full`, `Json`, `Github`), one `match` in `output::write(outcome, format, out)`, and one module per format. Reporters write to the writer they're given, never with `print!`.
+A closed `Format` enum (`Concise`, `Regular`, `Full`, `Json`, `Github`, `Sarif`), one `match` in `output::write(outcome, format, out)`, and one module per format. Reporters write to the writer they're given, never with `print!`.
 
 ### 12.6 Speed, determinism and cache readiness
 

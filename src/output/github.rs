@@ -3,7 +3,7 @@
 use std::{fmt, iter};
 
 use super::style::PLAIN;
-use super::{STALE_FIX, docs_url, note};
+use super::{STALE_ENTRY_FIX, docs_url, note};
 use crate::model::{Position, RuleOrigin, Span, Violation, Warning};
 
 /// One annotation per violation, then one `::error` per stale baseline
@@ -70,7 +70,7 @@ fn message(violation: &Violation, root_from_cwd: &str) -> String {
         format!("{root_from_cwd}{}:{} {text}", related.path, related.line)
     });
     // A stale entry has no page, so the annotation says how to fix it.
-    let fix = (violation.origin == RuleOrigin::Baseline).then(|| format!("{STALE_FIX} the entry"));
+    let fix = (violation.origin == RuleOrigin::Baseline).then(|| STALE_ENTRY_FIX.to_owned());
     iter::once(violation.message.clone())
         .chain(related)
         .chain(docs_url(violation))

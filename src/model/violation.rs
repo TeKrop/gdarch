@@ -100,6 +100,10 @@ pub(crate) struct Violation {
     pub(crate) related: Vec<Related>,
     /// Whether a built-in or a `[[forbid]]` rule found it.
     pub(crate) origin: RuleOrigin,
+    /// What the rule flags, the built-in's `Meta::summary`, which `sarif`
+    /// gives as the rule's description. The engine sets it. `None` for a
+    /// project rule. A stale baseline entry sets its own.
+    pub(crate) summary: Option<&'static str>,
     /// How to fix it in one line, the built-in's `Meta::help`. The engine sets
     /// it. `None` for a project rule and a stale baseline entry.
     pub(crate) help: Option<&'static str>,

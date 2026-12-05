@@ -8,7 +8,8 @@ use serde::de::DeserializeOwned;
 use crate::config::{Config, LevelFlag, Preset};
 pub(crate) use crate::model::Family;
 use crate::model::{
-    Dependency, Error, Level, NodeAccess, Project, Related, Script, Span, Violation, Warning,
+    Dependency, Error, Level, NodeAccess, Project, Related, STALE_RULE, Script, Span, Violation,
+    Warning,
 };
 
 mod allowed_autoloads;
@@ -364,6 +365,8 @@ pub(crate) struct Enabled {
     pub(crate) exclude: Exclude,
     /// Where the rule's violations sit. A project rule's are on lines.
     pub(crate) scope: Scope,
+    /// The built-in's `Meta::summary`. `None` for a project rule.
+    pub(crate) summary: Option<&'static str>,
     /// The built-in's `Meta::help`. `None` for a project rule.
     pub(crate) help: Option<&'static str>,
     /// The built-in's family. `None` for a project rule.
@@ -480,6 +483,7 @@ fn enable(
             span,
             exclude,
             scope: meta.scope,
+            summary: Some(meta.summary),
             help: Some(meta.help),
             family: Some(meta.family),
         });
@@ -547,6 +551,7 @@ fn enable_project_rule(
         span,
         exclude,
         scope: Scope::Line,
+        summary: None,
         help: None,
         family: None,
     });
@@ -601,14 +606,19 @@ fn project_rules(
     Ok(rules)
 }
 
-/// Why `id` can't be a project rule's ID, when it isn't kebab-case, is a
-/// built-in's or is in `seen`, the IDs of the project rules before it.
+/// Why `id` can't be a project rule's ID, when it isn't kebab-case, is `all`,
+/// [`STALE_RULE`] or a built-in's, or is in `seen`, the IDs of the project
+/// rules before it.
 fn id_error(builtins: &[Registered], seen: &BTreeSet<&str>, id: &str) -> Option<String> {
     if !is_kebab_case(id) {
         Some(format!("project rule ID `{id}` is not kebab-case"))
     } else if id == LevelFlag::ALL {
         Some(format!(
             "`{id}` stands for every rule on the command line, give the project rule another ID"
+        ))
+    } else if id == STALE_RULE {
+        Some(format!(
+            "`{id}` names stale baseline entries, give the project rule another ID"
         ))
     } else if is_builtin(builtins, id) {
         Some(format!(

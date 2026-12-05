@@ -6,6 +6,7 @@ mod github;
 mod json;
 mod markdown;
 mod regular;
+mod sarif;
 mod statistics;
 mod style;
 
@@ -20,7 +21,9 @@ use style::{CAUTION, DIM, VERB};
 pub use style::{HEADING, LITERAL, PLACEHOLDER, error_line, paint, status_line, warning_line};
 
 use crate::Outcome;
-use crate::model::{Level, Related, RuleOrigin, StaleEntry, Summary, Unresolved, Violation};
+use crate::model::{
+    Level, Related, RuleOrigin, STALE_RULE, StaleEntry, Summary, Unresolved, Violation,
+};
 
 /// How `check` writes its outcome.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -37,6 +40,8 @@ pub enum Format {
     Github,
     /// One versioned document, with baselined violations kept.
     Json,
+    /// A SARIF 2.1.0 log for GitHub code scanning.
+    Sarif,
 }
 
 /// What the reporters read from a run.
@@ -62,11 +67,11 @@ pub(crate) struct Report {
 }
 
 /// Writes `outcome` in `format`: the violations, then the two summary lines
-/// with the time since `check` began, or for `json` one document. `concise`,
+/// with the time since `check` began, or for `json` and `sarif` one document. `concise`,
 /// `regular` and `full` end with the line that names each reported rule.
 pub(crate) fn write(outcome: &Outcome, format: Format, out: &mut impl fmt::Write) -> fmt::Result {
-    if format == Format::Json {
-        return json::write(outcome, out);
+    if let Some(written) = write_document(outcome, format, out) {
+        return written;
     }
     let violations = violation_text(outcome, format)?;
     if !violations.is_empty() {
@@ -94,15 +99,15 @@ pub(crate) fn plain(text: &str) -> String {
 }
 
 /// Writes the violations and stale entries of `outcome` in `format`, each
-/// line ending with a newline, or for `json` the whole document: what
-/// `check --quiet` prints.
+/// line ending with a newline, or for `json` and `sarif` the whole document:
+/// what `check --quiet` prints.
 pub(crate) fn write_violations(
     outcome: &Outcome,
     format: Format,
     out: &mut impl fmt::Write,
 ) -> fmt::Result {
-    if format == Format::Json {
-        return json::write(outcome, out);
+    if let Some(written) = write_document(outcome, format, out) {
+        return written;
     }
     let violations = violation_text(outcome, format)?;
     if violations.is_empty() {
@@ -111,11 +116,30 @@ pub(crate) fn write_violations(
     writeln!(out, "{violations}")
 }
 
-/// The violations and stale entries of `outcome` in `format`, which isn't
-/// `json`, with no trailing newline, or empty when there is none.
+/// Writes the whole document of `outcome` when `format` writes one, `json`
+/// or `sarif`, which `-q` and `-o` keep whole. `None` for any other format.
+fn write_document(
+    outcome: &Outcome,
+    format: Format,
+    out: &mut impl fmt::Write,
+) -> Option<fmt::Result> {
+    match format {
+        Format::Json => Some(json::write(outcome, out)),
+        Format::Sarif => Some(sarif::write(outcome, &stale_violations(outcome), out)),
+        Format::Concise | Format::Regular | Format::Full | Format::Github => None,
+    }
+}
+
+/// The stale entries of `outcome` as violations, as the reporters print them.
+fn stale_violations(outcome: &Outcome) -> Vec<Violation> {
+    outcome.report.stale.iter().map(stale_violation).collect()
+}
+
+/// The violations and stale entries of `outcome` in `format`, which writes
+/// no whole document, with no trailing newline, or empty when there is none.
 fn violation_text(outcome: &Outcome, format: Format) -> Result<String, fmt::Error> {
     let report = &outcome.report;
-    let stale: Vec<Violation> = report.stale.iter().map(stale_violation).collect();
+    let stale = stale_violations(outcome);
     if report.statistics {
         let shown: Vec<&Violation> = report.violations.iter().chain(&stale).collect();
         let from_cwd = report.root_from_cwd.as_str();
@@ -178,19 +202,26 @@ fn violations(
             &outcome.parse_warnings,
             from_cwd,
         ),
-        Format::Json => unreachable!("write hands json its whole document first"),
+        Format::Json | Format::Sarif => {
+            unreachable!("write hands json and sarif their whole document first")
+        }
     }?;
     Ok(out)
 }
+
+/// What the `stale-baseline-entry` title flags, which `sarif` gives as its
+/// rule's description.
+const STALE_SUMMARY: &str = "A baseline entry that matches no violation or allows more than found";
 
 /// `stale` as an `error` with no line, at the entry's path, under the
 /// `stale-baseline-entry` title, which has no docs page.
 fn stale_violation(stale: &StaleEntry) -> Violation {
     Violation {
-        rule: "stale-baseline-entry".into(),
+        rule: STALE_RULE.into(),
         level: Level::Error,
         path: stale.entry.path.clone(),
         message: stale.message(),
+        summary: Some(STALE_SUMMARY),
         origin: RuleOrigin::Baseline,
         ..Violation::default()
     }
@@ -259,9 +290,20 @@ fn rules_line(out: &mut impl fmt::Write, violations: &[Violation]) -> fmt::Resul
     writeln!(out, "{}", paint(DIM, line))
 }
 
-/// How to fix a stale entry, which has no rule page. `github` ends each
-/// stale annotation with it, and the text formats name the entries after it.
-pub(super) const STALE_FIX: &str = "Run gdarch baseline to drop or lower";
+/// The start of the stale entry fix, as a literal both fix texts extend.
+macro_rules! stale_fix {
+    () => {
+        "Run gdarch baseline to drop or lower"
+    };
+}
+
+/// How to fix stale entries, which have no rule page. The text formats name
+/// the entries after it.
+const STALE_FIX: &str = stale_fix!();
+
+/// How to fix one stale entry. `github` ends each stale annotation with it,
+/// and `sarif` gives it as the help of the `stale-baseline-entry` rule.
+const STALE_ENTRY_FIX: &str = concat!(stale_fix!(), " the entry");
 
 /// How to fix the `stale` entries, dimmed. Nothing when there is none.
 fn stale_line(out: &mut impl fmt::Write, stale: usize) -> fmt::Result {

@@ -31,6 +31,7 @@ Options:
           - full:    Snippets with carets, and every dependency inside a tangle
           - github:  GitHub Actions annotations
           - json:    One versioned document, with baselined violations kept
+          - sarif:   A SARIF 2.1.0 log for GitHub code scanning
 
           [default: regular]
 
@@ -102,7 +103,7 @@ Writes the violations to this file in the `--format` format, without color, and 
 
 ### `-q`, `--quiet`
 
-Leaves out the summary lines, the line naming the rules and the line on stale entries. Every violation and stale entry still prints, `warn` level included. Warnings about the config or a script gdarch couldn't parse still go to stderr. `json` keeps its whole document. With `-o`, the terminal gets nothing and the file still ends with the summary. The exit code doesn't change.
+Leaves out the summary lines, the line naming the rules and the line on stale entries. Every violation and stale entry still prints, `warn` level included. Warnings about the config or a script gdarch couldn't parse still go to stderr. `json` keeps its whole document, and `sarif` its whole log. With `-o`, the terminal gets nothing and the file still ends with the summary. The exit code doesn't change.
 
 ### `--error <ID>`, `--warn <ID>`, `--ignore <ID>`
 
@@ -114,7 +115,7 @@ Leaves the violations below this level out of the report. `--min-level error` sh
 
 ### `--statistics`
 
-Prints the counts of the violations instead of the violations, in four tables: by rule, by file, by family and by level. Each table lists the most frequent first, then by name. A `Total` line with the number of counted items follows the tables. It counts what the report would list. Stale baseline entries count under the `stale-baseline-entry` rule and the `baseline` family. A `[[forbid]]` rule's violations count under the `project rules` family. Baselined violations and the ones `--min-level` hides don't count. The summary lines still follow, and `-q` and `-o` work as they do with the violations. `--format concise`, `regular`, `full` and `github` print the same tables. `github` escapes each path as its annotations do and still writes the parse warning annotations. `--format json` with `--statistics` exits 2. The exit code doesn't change.
+Prints the counts of the violations instead of the violations, in four tables: by rule, by file, by family and by level. Each table lists the most frequent first, then by name. A `Total` line with the number of counted items follows the tables. It counts what the report would list. Stale baseline entries count under the `stale-baseline-entry` rule and the `baseline` family. A `[[forbid]]` rule's violations count under the `project rules` family. Baselined violations and the ones `--min-level` hides don't count. The summary lines still follow, and `-q` and `-o` work as they do with the violations. `--format concise`, `regular`, `full` and `github` print the same tables. `github` escapes each path as its annotations do and still writes the parse warning annotations. `--format json` or `sarif` with `--statistics` exits 2. The exit code doesn't change.
 
 ## Examples
 

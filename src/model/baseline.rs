@@ -2,6 +2,10 @@
 //! accepts (SPEC.md §9).
 use serde::Serialize;
 
+/// The rule ID a stale baseline entry reports under. No rule has a page or
+/// a check under it, and no project rule may take it.
+pub(crate) const STALE_RULE: &str = "stale-baseline-entry";
+
 /// One entry of `gdarch-baseline.json`, also the record of a stale entry in
 /// the `json` document.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
