@@ -6,6 +6,7 @@ mod github;
 mod json;
 mod markdown;
 mod regular;
+mod statistics;
 mod style;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -55,6 +56,9 @@ pub(crate) struct Report {
     /// The project root as seen from the cwd, joined with `/` and ending with
     /// one, or empty. Every format but `json` puts it before every path.
     pub(crate) root_from_cwd: String,
+    /// Whether the text formats print the counts of `statistics::statistics`
+    /// instead of the violations and stale entries.
+    pub(crate) statistics: bool,
 }
 
 /// Writes `outcome` in `format`: the violations, then the two summary lines
@@ -105,7 +109,25 @@ pub(crate) fn write_violations(
 /// The violations and stale entries of `outcome` in `format`, which isn't
 /// `json`, with no trailing newline, or empty when there is none.
 fn violation_text(outcome: &Outcome, format: Format) -> Result<String, fmt::Error> {
-    let stale: Vec<Violation> = outcome.report.stale.iter().map(stale_violation).collect();
+    let report = &outcome.report;
+    let stale: Vec<Violation> = report.stale.iter().map(stale_violation).collect();
+    if report.statistics {
+        let shown: Vec<&Violation> = report.violations.iter().chain(&stale).collect();
+        let from_cwd = report.root_from_cwd.as_str();
+        // `github` stays plain, as its summary does, escapes each path so a
+        // newline in it can't start a workflow command, and keeps its parse
+        // warning annotations.
+        let mut text = if format == Format::Github {
+            let text = statistics::statistics(&shown, from_cwd, github::escape_data);
+            let mut text = anstream::adapter::strip_str(&text).to_string();
+            github::write(&mut text, &[], &[], &outcome.parse_warnings, from_cwd)?;
+            text
+        } else {
+            statistics::statistics(&shown, from_cwd, str::to_owned)
+        };
+        text.truncate(text.trim_end_matches('\n').len());
+        return Ok(text);
+    }
     let mut text = violations(outcome, format, &stale)?;
     // Trim the blank line `full` leaves after its last snippet.
     text.truncate(text.trim_end_matches('\n').len());

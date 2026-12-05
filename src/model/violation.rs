@@ -82,6 +82,9 @@ pub(crate) struct Violation {
     /// How to fix it in one line, the built-in's `Meta::help`. The engine sets
     /// it. `None` for a project rule and a stale baseline entry.
     pub(crate) help: Option<&'static str>,
+    /// The name of the built-in's family, which `--statistics` counts by.
+    /// The engine sets it. `None` for a project rule and a stale baseline entry.
+    pub(crate) family: Option<&'static str>,
 }
 
 /// Where the rule of a violation comes from, which decides whether it has a docs page.

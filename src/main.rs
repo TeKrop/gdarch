@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::builder::{PossibleValuesParser, Styles};
+use clap::error::ErrorKind;
 use clap::{
     ArgMatches, Args, CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum, ValueHint,
 };
@@ -45,6 +46,7 @@ enum Command {
             ("gdarch check --format github", "Write GitHub Actions annotations"),
             ("gdarch check --error all", "Fail on warnings too"),
             ("gdarch check --min-level error", "Report only the errors"),
+            ("gdarch check --statistics", "Count by rule, file, family and level"),
             ("gdarch check -o report.txt", "Write the violations to a file"),
         ],
     ))]
@@ -139,6 +141,9 @@ struct CheckArgs {
     /// Leave lower-level violations out of the report. The exit code stays.
     #[arg(long, value_enum, value_name = "LEVEL", default_value_t = MinLevel::Warn)]
     min_level: MinLevel,
+    /// Count by rule, file, family and level.
+    #[arg(long)]
+    statistics: bool,
 }
 
 /// The `--min-level` values.
@@ -325,15 +330,36 @@ fn completions(shell: Shell) -> ExitCode {
 }
 
 /// Runs `gdarch check` on its paths, the first locating the project, or on
-/// the current folder, with the level `flags` in command-line order.
+/// the current folder, with the level `flags` in command-line order. Exits
+/// 2 through clap when `--statistics` comes with `--format json`.
 fn check(args: &CheckArgs, flags: &[gdarch::LevelFlag]) -> ExitCode {
+    if args.statistics && matches!(args.format, Format::Json) {
+        json_statistics_error().exit();
+    }
     let root = args.paths.first().map_or(Path::new("."), PathBuf::as_path);
     match gdarch::check(root, args.config.as_deref(), &args.paths, flags) {
         Ok(mut outcome) => {
             outcome.hide_below(args.min_level.into());
+            if args.statistics {
+                outcome.show_statistics();
+            }
             report(&outcome, args)
         }
         Err(error) => fail(&error),
+    }
+}
+
+/// The clap error for `--statistics` with `--format json`. It shows the
+/// `check` usage, not the top-level one.
+fn json_statistics_error() -> clap::Error {
+    let mut cli = Cli::command();
+    // Building sets the subcommand's bin name to `gdarch check` for its usage.
+    cli.build();
+    let message = "--statistics has no json form, use a text format";
+    match cli.find_subcommand_mut("check") {
+        Some(check) => check.error(ErrorKind::ArgumentConflict, message),
+        // Unreachable while `check` is a subcommand: a fallback, so it never panics.
+        None => cli.error(ErrorKind::ArgumentConflict, message),
     }
 }
 

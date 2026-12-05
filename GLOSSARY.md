@@ -10,7 +10,7 @@ The published reference a built-in rule is based on, such as a GDQuest guide or 
 How strongly a source backs a rule. A verified source states the practice the rule checks. A loose source only points in its direction, for example without giving a number.
 
 **Family**
-The group a built-in rule belongs to: coupling, boundaries, node access or signals. It is docs metadata and changes nothing in a check. The docs group the rules index and the sidebar by family.
+The group a built-in rule belongs to: coupling, boundaries, node access or signals. It changes no result of a check. The docs group the rules index and the sidebar by family, and `check --statistics` counts the violations by family. There a `[[forbid]]` project rule's violations count under `project rules`, and stale baseline entries under `baseline`.
 
 **Preset**
 A named bundle of rules, with default settings, that a user can enable in one line.

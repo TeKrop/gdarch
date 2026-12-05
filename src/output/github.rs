@@ -80,7 +80,7 @@ fn message(violation: &Violation, root_from_cwd: &str) -> String {
 }
 
 /// Escapes an annotation message the way the Actions toolkit does.
-fn escape_data(text: &str) -> String {
+pub(super) fn escape_data(text: &str) -> String {
     text.replace('%', "%25")
         .replace('\r', "%0D")
         .replace('\n', "%0A")

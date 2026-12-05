@@ -46,6 +46,8 @@ A [project rule](project-rules.md) is one the project wrote in `gdarch.toml`. It
 
 `--min-level error` leaves the warnings out of `violations`, to work on what fails the run first. The exit code stays the same.
 
+On a project with many violations, `gdarch check --statistics` counts them by rule, file, family and level, to pick where to start. It has no `json` form.
+
 ## Fix a violation
 
 `gdarch rule <id>` prints the rule's page in Markdown. It reads no project, so it works anywhere. The page says why the rule exists and how to fix a violation, with the files before and after the fix:

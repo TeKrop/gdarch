@@ -780,6 +780,8 @@ Accepted cost: moving or renaming a file churns its entries.
 
 `-q` (`--quiet`) leaves the summary lines out of stdout, as ruff's `-q` does. The rule line and the stale entry line go with them. Every violation and stale entry still prints, `warn` level included, unlike eslint's `--quiet`. stderr keeps every warning, since a warning says gdarch couldn't read something. `json` keeps its whole document, `summary` included. With `-o`, stdout gets nothing and the file still ends with the summary lines. In the text formats, a run with nothing to report prints nothing on stdout. The exit code doesn't change.
 
+`--statistics` replaces the violations and stale entries with their counts, as ruff's `--statistics` does, in four tables: `Rules`, `Files`, `Families` and `Levels`, separated by a blank line, then after another blank line a `Total` line: the word `Total`, two spaces and the number of counted items. Each line is a count right-aligned to the width of the total, two spaces, and the rule ID, the path from the cwd, the family name or the level as the text formats print it. Each table lists the highest count first, then by name. It counts what the report would list: the violations `--min-level` shows, then each stale entry under the rule `stale-baseline-entry` and the family `baseline`. A `[[forbid]]` rule's violations fall under the family `project rules`. Baselined violations don't count. The summary lines, the rule line and the stale entry line follow as usual, `-q` drops them, and `-o` writes the tables to the file. `concise`, `regular` and `full` print the same tables, and `github` prints them without color, escapes each path as its annotations do, and still writes the parse warning annotations after the tables. `json` has no statistics form, so `--format json --statistics` exits 2. The exit code doesn't change.
+
 A message describes the problem at its location and never restates the path the header opens with, since every format prints that path next to it. A cycle's chain is the exception, since it starts and ends at that path.
 
 - **`concise`:** one line per violation, the header line `regular` prints, with nothing below it.
@@ -896,7 +898,7 @@ Built with clap. A bare `gdarch` prints help and exits 2. `--version` and `--sch
 
 | Command | Arguments | Flags | Library function |
 |---|---|---|---|
-| `check` | `[PATH]...`, the focus | `--config`, `--format`, `-o`/`--output-file`, `-q`/`--quiet`, `--error`/`--warn`/`--ignore <ID>`, `--min-level <warn\|error>` | `check(root, config, focus, flags)`, then `Outcome::hide_below(min_level)` |
+| `check` | `[PATH]...`, the focus | `--config`, `--format`, `-o`/`--output-file`, `-q`/`--quiet`, `--error`/`--warn`/`--ignore <ID>`, `--min-level <warn\|error>`, `--statistics` | `check(root, config, focus, flags)`, then `Outcome::hide_below(min_level)`, and with `--statistics` `Outcome::show_statistics()` |
 | `baseline` | `[PATH]`, only locates the project. More than one exits 2. | `--config`, `--add` | `update_baseline(root, config, update)`, where `--add` gives `BaselineUpdate::Add` |
 | `init` | `[PATH]`, only locates the project | none | `init_config` |
 | `rule` | `[ID]` | none | `rule_docs` |

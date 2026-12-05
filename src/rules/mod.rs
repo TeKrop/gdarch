@@ -385,6 +385,8 @@ pub(crate) struct Enabled {
     pub(crate) scope: Scope,
     /// The built-in's `Meta::help`. `None` for a project rule.
     pub(crate) help: Option<&'static str>,
+    /// The name of the built-in's family. `None` for a project rule.
+    pub(crate) family: Option<&'static str>,
 }
 
 /// A rule's `exclude` (SPEC.md §8.2).
@@ -498,6 +500,7 @@ fn enable(
             exclude,
             scope: meta.scope,
             help: Some(meta.help),
+            family: Some(meta.family.name()),
         });
         registry.add(meta.id, enabled, &resolved, config);
     }
@@ -564,6 +567,7 @@ fn enable_project_rule(
         exclude,
         scope: Scope::Line,
         help: None,
+        family: None,
     });
     registry.add(&id, enabled, &resolved, config);
     Ok(())

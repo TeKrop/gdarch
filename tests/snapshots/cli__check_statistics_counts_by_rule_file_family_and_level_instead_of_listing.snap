@@ -1,0 +1,43 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/baseline
+    - "--warn"
+    - all
+    - "--error"
+    - fan-out
+    - "--statistics"
+---
+success: false
+exit_code: 1
+----- stdout -----
+Rules
+  4  stale-baseline-entry
+  3  node-search
+
+Files
+  2  tests/fixtures/baseline/grown.gd
+  2  tests/fixtures/baseline/swap.gd
+  1  tests/fixtures/baseline/hub.gd
+  1  tests/fixtures/baseline/log.gd
+  1  tests/fixtures/baseline/lowered.gd
+
+Families
+  4  baseline
+  3  node access
+
+Levels
+  4  error
+  3  warning
+
+Total  7
+
+Checked 5 files (5 gd) in [TIME]
+Found 3 warnings and 4 stale baseline entries, and the baseline accepted 3 violations
+Read the rule with gdarch rule node-search
+Run gdarch baseline to drop or lower the stale entries
+
+----- stderr -----
