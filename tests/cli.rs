@@ -873,18 +873,48 @@ fn check_statistics_counts_only_what_min_level_shows() {
 }
 
 #[test]
-fn check_statistics_refuses_format_json() {
-    let output = gdarch()
-        .args([
-            "check",
-            "tests/fixtures/facts",
-            "--format",
-            "json",
-            "--statistics",
-        ])
-        .output()
-        .unwrap();
-    assert_eq!(output.status.code(), Some(2), "{output:?}");
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(stderr.contains("gdarch check"), "{stderr}");
+fn check_statistics_refuses_format_json_and_sarif() {
+    for format in ["json", "sarif"] {
+        let output = gdarch()
+            .args([
+                "check",
+                "tests/fixtures/facts",
+                "--format",
+                format,
+                "--statistics",
+            ])
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(2), "{format}: {output:?}");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(stderr.contains("gdarch check"), "{format}: {stderr}");
+    }
+}
+
+#[test]
+fn check_format_sarif_logs_a_tangle_with_its_related_locations() {
+    assert_check_snapshot!(gdarch().args([
+        "check",
+        "tests/fixtures/dependency-cycle",
+        "--format",
+        "sarif"
+    ]));
+}
+
+#[test]
+fn check_format_sarif_logs_stale_entries_and_leaves_baselined_violations_out() {
+    assert_check_snapshot!(gdarch().args(["check", "tests/fixtures/baseline", "--format", "sarif"]));
+}
+
+#[test]
+fn check_format_sarif_keeps_its_whole_log_under_quiet() {
+    let run = |quiet: &[&str]| {
+        gdarch()
+            .args(["check", "tests/fixtures/dependency-cycle", "--format", "sarif"])
+            .args(quiet)
+            .output()
+            .unwrap()
+            .stdout
+    };
+    assert_eq!(run(&["-q"]), run(&[]), "-q changed the log");
 }

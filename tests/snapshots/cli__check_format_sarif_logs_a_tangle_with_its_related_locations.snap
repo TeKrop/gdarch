@@ -1,0 +1,368 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/dependency-cycle
+    - "--format"
+    - sarif
+---
+success: false
+exit_code: 1
+----- stdout -----
+{
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json",
+  "version": "[VERSION]",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "gdarch",
+          "version": "[VERSION]",
+          "informationUri": "https://tekrop.github.io/gdarch/",
+          "rules": [
+            {
+              "id": "dependency-cycle",
+              "shortDescription": {
+                "text": "A dependency cycle between files"
+              },
+              "fullDescription": {
+                "text": "A dependency cycle between files"
+              },
+              "help": {
+                "text": "Cut a dependency on the cycle with a signal or a shared third script"
+              },
+              "helpUri": "https://tekrop.github.io/gdarch/rules/dependency-cycle.html"
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "dependency-cycle",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "2 files depend on each other through 2 dependencies: events.gd -> hud.gd -> events.gd"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/dependency-cycle/events.gd"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/dependency-cycle/events.gd"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              },
+              "message": {
+                "text": "-> tests/fixtures/dependency-cycle/hud.gd (preload)"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/dependency-cycle/hud.gd"
+                },
+                "region": {
+                  "startLine": 4
+                }
+              },
+              "message": {
+                "text": "-> tests/fixtures/dependency-cycle/events.gd (autoload)"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "dependency-cycle",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "3 files depend on each other through 4 dependencies: game/board.gd -> game/card.gd -> game/board.gd"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/dependency-cycle/game/board.gd"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/dependency-cycle/game/board.gd"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              },
+              "message": {
+                "text": "-> tests/fixtures/dependency-cycle/game/card.gd (preload)"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/dependency-cycle/game/card.gd"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              },
+              "message": {
+                "text": "-> tests/fixtures/dependency-cycle/game/pile.gd (preload)"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/dependency-cycle/game/card.gd"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              },
+              "message": {
+                "text": "-> tests/fixtures/dependency-cycle/game/board.gd (load)"
+              }
+            },
+            {
+              "id": 4,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/dependency-cycle/game/pile.gd"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              },
+              "message": {
+                "text": "-> tests/fixtures/dependency-cycle/game/board.gd (extends)"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "dependency-cycle",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "2 files depend on each other through 2 dependencies: quest.gd -> addons/dialog/dialog.gd -> quest.gd"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/dependency-cycle/quest.gd"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/dependency-cycle/addons/dialog/dialog.gd"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              },
+              "message": {
+                "text": "-> tests/fixtures/dependency-cycle/quest.gd (preload)"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/dependency-cycle/quest.gd"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              },
+              "message": {
+                "text": "-> tests/fixtures/dependency-cycle/addons/dialog/dialog.gd (preload)"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "dependency-cycle",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "3 files depend on each other through 4 dependencies: same/a.gd -> same/b.gd -> same/c.gd -> same/a.gd"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/dependency-cycle/same/a.gd"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/dependency-cycle/same/a.gd"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              },
+              "message": {
+                "text": "-> tests/fixtures/dependency-cycle/same/b.gd (preload)"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/dependency-cycle/same/b.gd"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              },
+              "message": {
+                "text": "-> tests/fixtures/dependency-cycle/same/c.gd (preload)"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/dependency-cycle/same/c.gd"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              },
+              "message": {
+                "text": "-> tests/fixtures/dependency-cycle/same/a.gd (preload)"
+              }
+            },
+            {
+              "id": 4,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/dependency-cycle/same/c.gd"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              },
+              "message": {
+                "text": "-> tests/fixtures/dependency-cycle/same/b.gd (preload)"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "dependency-cycle",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "3 files depend on each other through 3 dependencies: scenes/enemy.gd -> scenes/level.tscn -> scenes/enemy.tscn -> scenes/enemy.gd"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/dependency-cycle/scenes/enemy.gd"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/dependency-cycle/scenes/enemy.gd"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              },
+              "message": {
+                "text": "-> tests/fixtures/dependency-cycle/scenes/level.tscn (preload)"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/dependency-cycle/scenes/enemy.tscn"
+                },
+                "region": {
+                  "startLine": 7
+                }
+              },
+              "message": {
+                "text": "-> tests/fixtures/dependency-cycle/scenes/enemy.gd (attaches)"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/dependency-cycle/scenes/level.tscn"
+                },
+                "region": {
+                  "startLine": 8
+                }
+              },
+              "message": {
+                "text": "-> tests/fixtures/dependency-cycle/scenes/enemy.tscn (instances)"
+              }
+            }
+          ]
+        }
+      ],
+      "columnKind": "unicodeCodePoints"
+    }
+  ]
+}
+
+----- stderr -----

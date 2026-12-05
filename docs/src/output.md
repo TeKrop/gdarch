@@ -10,7 +10,7 @@ icon: lucide/file-output
 
 `-q` (`--quiet`) leaves the summary lines out of the terminal. The violations and stale entries still print, and in `github` so do the parse warning annotations. With `-o` the terminal gets nothing. Warnings still go to stderr, `json` keeps its whole document, and the exit code doesn't change.
 
-`--statistics` prints the counts of the violations by rule, file, family and level instead of the violations, with the summary lines after them. On a large project it shows which rules and files to work on first, or which to baseline. `json` has no such form. See [`gdarch check`](cli/check.md).
+`--statistics` prints the counts of the violations by rule, file, family and level instead of the violations, with the summary lines after them. On a large project it shows which rules and files to work on first, or which to baseline. `json` and `sarif` have no such form. See [`gdarch check`](cli/check.md).
 
 | Format | Use it for |
 |---|---|
@@ -19,6 +19,7 @@ icon: lucide/file-output
 | [`full`](#full) | Reading a violation with the source lines it points to |
 | [`json`](#json) | Tools and scripts |
 | [`github`](#github) | Annotations on a GitHub Actions run |
+| [`sarif`](#sarif) | GitHub code scanning, which keeps alerts across runs |
 
 Paths use `/` and no `res://`. The paths at the start of a line are relative to the folder you run gdarch from, so your terminal or editor can open them. `json` and the messages keep paths relative to the project root.
 
@@ -60,7 +61,7 @@ Found 3 errors and 1 warning, and the baseline accepted 40 violations
 
 ### Color
 
-The text formats use color in a terminal that supports it. They print no color when the output is piped, when `NO_COLOR` is set or when `TERM=dumb`, and the spacing stays the same. `json` and `github` never use color.
+The text formats use color in a terminal that supports it. They print no color when the output is piped, when `NO_COLOR` is set or when `TERM=dumb`, and the spacing stays the same. `json`, `github` and `sarif` never use color.
 
 ## `concise`
 
@@ -161,6 +162,26 @@ One [workflow command](https://docs.github.com/en/actions/reference/workflows-an
 - Paths are relative to the current folder, not the project root. In Actions the current folder is the checkout, so GitHub shows the annotation on the file even when the project is in a subfolder.
 
 The summary lines follow, without color.
+
+## `sarif`
+
+One [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html) log, the format [GitHub code scanning](https://docs.github.com/en/code-security/code-scanning/integrating-with-code-scanning/sarif-support-for-code-scanning) reads. An annotation from `github` shows on one run only. Code scanning keeps an alert open across runs until a commit fixes it, and closes it then. Upload the log from a workflow:
+
+```yaml
+- run: gdarch check --format sarif -o gdarch.sarif
+  continue-on-error: true
+- uses: github/codeql-action/upload-sarif@v4
+  with:
+    sarif_file: gdarch.sarif
+```
+
+- Each result names its rule, and the log lists each rule with its summary, its one-line fix and its page. A project rule shows its `message` instead.
+- A violation with no line, such as a cycle, points at line 1 of its file. GitHub needs a line.
+- The places a violation points to are related locations of the result.
+- Baselined violations stay out, as in the text formats. A stale baseline entry is a result on its file. Parse warnings go only to stderr.
+- Paths are relative to the current folder, as in `github`.
+
+There are no summary lines, and `-q` keeps the whole log.
 
 ## Exit codes
 

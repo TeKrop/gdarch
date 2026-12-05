@@ -364,6 +364,8 @@ pub(crate) struct Enabled {
     pub(crate) exclude: Exclude,
     /// Where the rule's violations sit. A project rule's are on lines.
     pub(crate) scope: Scope,
+    /// The built-in's `Meta::summary`. `None` for a project rule.
+    pub(crate) summary: Option<&'static str>,
     /// The built-in's `Meta::help`. `None` for a project rule.
     pub(crate) help: Option<&'static str>,
     /// The built-in's family. `None` for a project rule.
@@ -480,6 +482,7 @@ fn enable(
             span,
             exclude,
             scope: meta.scope,
+            summary: Some(meta.summary),
             help: Some(meta.help),
             family: Some(meta.family),
         });
@@ -547,6 +550,7 @@ fn enable_project_rule(
         span,
         exclude,
         scope: Scope::Line,
+        summary: None,
         help: None,
         family: None,
     });

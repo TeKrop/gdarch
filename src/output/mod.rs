@@ -6,6 +6,7 @@ mod github;
 mod json;
 mod markdown;
 mod regular;
+mod sarif;
 mod statistics;
 mod style;
 
@@ -37,6 +38,8 @@ pub enum Format {
     Github,
     /// One versioned document, with baselined violations kept.
     Json,
+    /// A SARIF 2.1.0 log for GitHub code scanning.
+    Sarif,
 }
 
 /// What the reporters read from a run.
@@ -65,8 +68,8 @@ pub(crate) struct Report {
 /// with the time since `check` began, or for `json` one document. `concise`,
 /// `regular` and `full` end with the line that names each reported rule.
 pub(crate) fn write(outcome: &Outcome, format: Format, out: &mut impl fmt::Write) -> fmt::Result {
-    if format == Format::Json {
-        return json::write(outcome, out);
+    if let Some(document) = document(outcome, format) {
+        return out.write_str(&document?);
     }
     let violations = violation_text(outcome, format)?;
     if !violations.is_empty() {
@@ -101,8 +104,8 @@ pub(crate) fn write_violations(
     format: Format,
     out: &mut impl fmt::Write,
 ) -> fmt::Result {
-    if format == Format::Json {
-        return json::write(outcome, out);
+    if let Some(document) = document(outcome, format) {
+        return out.write_str(&document?);
     }
     let violations = violation_text(outcome, format)?;
     if violations.is_empty() {
@@ -111,8 +114,23 @@ pub(crate) fn write_violations(
     writeln!(out, "{violations}")
 }
 
-/// The violations and stale entries of `outcome` in `format`, which isn't
-/// `json`, with no trailing newline, or empty when there is none.
+/// The whole document of `outcome` when `format` writes one, `json` or
+/// `sarif`, which `-q` and `-o` keep whole.
+fn document(outcome: &Outcome, format: Format) -> Option<Result<String, fmt::Error>> {
+    let mut out = String::new();
+    let written = match format {
+        Format::Json => json::write(outcome, &mut out),
+        Format::Sarif => {
+            let stale: Vec<Violation> = outcome.report.stale.iter().map(stale_violation).collect();
+            sarif::write(outcome, &stale, &mut out)
+        }
+        Format::Concise | Format::Regular | Format::Full | Format::Github => return None,
+    };
+    Some(written.map(|()| out))
+}
+
+/// The violations and stale entries of `outcome` in `format`, which writes
+/// no whole document, with no trailing newline, or empty when there is none.
 fn violation_text(outcome: &Outcome, format: Format) -> Result<String, fmt::Error> {
     let report = &outcome.report;
     let stale: Vec<Violation> = report.stale.iter().map(stale_violation).collect();
@@ -178,7 +196,9 @@ fn violations(
             &outcome.parse_warnings,
             from_cwd,
         ),
-        Format::Json => unreachable!("write hands json its whole document first"),
+        Format::Json | Format::Sarif => {
+            unreachable!("write hands json and sarif their whole document first")
+        }
     }?;
     Ok(out)
 }
@@ -191,6 +211,7 @@ fn stale_violation(stale: &StaleEntry) -> Violation {
         level: Level::Error,
         path: stale.entry.path.clone(),
         message: stale.message(),
+        summary: Some("A baseline entry that matches no violation or allows more than found"),
         origin: RuleOrigin::Baseline,
         ..Violation::default()
     }
