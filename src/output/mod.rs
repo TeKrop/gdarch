@@ -113,12 +113,17 @@ fn violation_text(outcome: &Outcome, format: Format) -> Result<String, fmt::Erro
     let stale: Vec<Violation> = report.stale.iter().map(stale_violation).collect();
     if report.statistics {
         let shown: Vec<&Violation> = report.violations.iter().chain(&stale).collect();
-        let text = statistics::statistics(&shown, &report.root_from_cwd);
-        // `github` stays plain, as its summary does.
+        let from_cwd = report.root_from_cwd.as_str();
+        // `github` stays plain, as its summary does, escapes each path so a
+        // newline in it can't start a workflow command, and keeps its parse
+        // warning annotations.
         let mut text = if format == Format::Github {
-            anstream::adapter::strip_str(&text).to_string()
-        } else {
+            let text = statistics::statistics(&shown, from_cwd, github::escape_data);
+            let mut text = anstream::adapter::strip_str(&text).to_string();
+            github::write(&mut text, &[], &[], &outcome.parse_warnings, from_cwd)?;
             text
+        } else {
+            statistics::statistics(&shown, from_cwd, str::to_owned)
         };
         text.truncate(text.trim_end_matches('\n').len());
         return Ok(text);

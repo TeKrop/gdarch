@@ -10,8 +10,12 @@ use crate::model::{RuleOrigin, Violation};
 /// The counts of `violations` by rule, file, family and level, each table
 /// under its heading, most first then by name, then their total. A blank
 /// line separates the tables and the total. `root_from_cwd` goes before each
-/// path. Empty when `violations` is.
-pub(super) fn statistics(violations: &[&Violation], root_from_cwd: &str) -> String {
+/// path, and `escape` turns the result into its key. Empty when `violations` is.
+pub(super) fn statistics(
+    violations: &[&Violation],
+    root_from_cwd: &str,
+    escape: fn(&str) -> String,
+) -> String {
     if violations.is_empty() {
         return String::new();
     }
@@ -27,7 +31,7 @@ pub(super) fn statistics(violations: &[&Violation], root_from_cwd: &str) -> Stri
         table(
             "Files",
             violations,
-            |violation| format!("{root_from_cwd}{}", violation.path),
+            |violation| escape(&format!("{root_from_cwd}{}", violation.path)),
             width,
         ),
         table(
@@ -167,12 +171,27 @@ Total  14
         };
         violations.extend((0..10).map(fan_in));
         let violations: Vec<&Violation> = violations.iter().collect();
-        let text = statistics(&violations, "../game/");
+        let text = statistics(&violations, "../game/", str::to_owned);
         assert_eq!(anstream::adapter::strip_str(&text).to_string(), EXPECTED);
     }
 
     #[test]
+    fn github_escapes_a_newline_in_a_path() {
+        let injected = violation(
+            "fan-in",
+            Some("coupling"),
+            "a.gd\n::warning::injected",
+            Level::Warn,
+            RuleOrigin::BuiltIn,
+        );
+        let text = statistics(&[&injected], "", super::super::github::escape_data);
+        let text = anstream::adapter::strip_str(&text).to_string();
+        assert!(text.contains("a.gd%0A::warning::injected"), "{text}");
+        assert!(!text.lines().any(|line| line.starts_with("::")), "{text}");
+    }
+
+    #[test]
     fn nothing_to_count_writes_nothing() {
-        assert_eq!(statistics(&[], ""), "");
+        assert_eq!(statistics(&[], "", str::to_owned), "");
     }
 }

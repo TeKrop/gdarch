@@ -363,6 +363,17 @@ fn check_format_github_annotates_a_broken_script() {
     ]));
 }
 
+#[test]
+fn check_format_github_statistics_keeps_the_parse_warning_annotations() {
+    assert_check_snapshot!(gdarch().args([
+        "check",
+        "tests/fixtures/partial",
+        "--format",
+        "github",
+        "--statistics"
+    ]));
+}
+
 /// `gdarch check <args> --format json`, after checking that its document
 /// matches the committed output schema.
 fn check_json(args: &[&str]) -> Command {
