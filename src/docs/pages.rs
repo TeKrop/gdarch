@@ -28,14 +28,14 @@ pub(super) fn assert_generated(path: &str, text: &str) {
 /// A page's Diataxis kind, the one kind tag each page but the home page,
 /// the release notes and the roadmap carries.
 #[derive(Clone, Copy)]
-pub(super) enum Kind {
+pub(super) enum DiataxisKind {
     Tutorial,
     HowTo,
     Reference,
     Explanation,
 }
 
-impl Kind {
+impl DiataxisKind {
     pub(super) const ALL: [Self; 4] = [
         Self::Tutorial,
         Self::HowTo,
@@ -57,7 +57,7 @@ impl Kind {
 /// Every tag a page may carry: the kinds, the family titles and the preset
 /// names. `tags_allowed` in `docs/zensical.toml` lists them.
 pub(super) fn allowed_tags() -> Vec<&'static str> {
-    let kinds = Kind::ALL.map(Kind::tag);
+    let kinds = DiataxisKind::ALL.map(DiataxisKind::tag);
     let families = Family::ALL.map(Family::title);
     let presets = Preset::ALL.map(Preset::name);
     [kinds.as_slice(), &families, &presets].concat()
@@ -65,7 +65,7 @@ pub(super) fn allowed_tags() -> Vec<&'static str> {
 
 /// A page's front matter, which sets its sidebar icon and its kind tag, then
 /// its `#` title led by the same icon. `icon` is a Lucide name, as `rocket`.
-pub(super) fn page_title(icon: &str, kind: Kind, title: &str) -> String {
+pub(super) fn page_title(icon: &str, kind: DiataxisKind, title: &str) -> String {
     format!(
         "---\nicon: lucide/{icon}\ntags:\n  - {}\n---\n\n# :lucide-{icon}: {title}\n",
         kind.tag()
@@ -77,7 +77,7 @@ pub(super) fn page_title(icon: &str, kind: Kind, title: &str) -> String {
 fn rule_front_matter(meta: &Meta) -> String {
     let mut front = format!(
         "---\ntags:\n  - {}\n  - {}\n",
-        Kind::Reference.tag(),
+        DiataxisKind::Reference.tag(),
         meta.family.title()
     );
     for (preset, _) in meta.presets {
@@ -100,7 +100,7 @@ pub(super) fn in_family(
 /// The rules index: one section per family, each linking its family page,
 /// then one linking the project rules guide.
 fn rules_index(builtins: &[Registered]) -> String {
-    let mut page = page_title("ruler", Kind::Reference, "Rules");
+    let mut page = page_title("ruler", DiataxisKind::Reference, "Rules");
     page.push_str("\nEvery built-in rule by family, then project rules. Each family's table gives what a rule flags, the presets it's in and its level with no config. `gdarch rule` lists the same rules in a terminal, and `gdarch rule <id>` prints a rule's page.\n");
     for family in Family::ALL {
         let _ = write!(
@@ -121,7 +121,7 @@ fn rules_index(builtins: &[Registered]) -> String {
 fn family_page(builtins: &[Registered], family: Family) -> String {
     format!(
         "{}\n{}",
-        page_title(family.icon(), Kind::Reference, family.title()),
+        page_title(family.icon(), DiataxisKind::Reference, family.title()),
         family_section(builtins, family, "../")
     )
 }
@@ -164,7 +164,7 @@ fn family_table(builtins: &[Registered], family: Family, to_rules: &str) -> Stri
 /// A section per preset, whose heading the rule pages link to, then one
 /// table of every rule a preset holds, with its level in each preset.
 fn presets_page(builtins: &[Registered]) -> String {
-    let mut page = page_title("package", Kind::Reference, "Presets");
+    let mut page = page_title("package", DiataxisKind::Reference, "Presets");
     page.push_str("\n`preset` in `gdarch.toml` picks one, and gdarch runs `recommended` when it's unset. A rule no preset holds is off until `[rules]` turns it on.\n\n## `recommended`\n\nThe rules with a verified source and few false positives.\n\n## `strict`\n\nThe rules of `recommended`, plus the rules with loose sources, thresholds nobody published, or too many false positives on real projects for an `error`, at `warn`.\n\n## Rules by preset\n\n| Rule | What it flags |");
     for preset in Preset::ALL {
         let _ = write!(page, " `{}` |", preset.name());
@@ -214,7 +214,7 @@ fn sources_page(builtins: &[Registered]) -> String {
             entry.citers.push((builtin.meta.id, source.strength));
         }
     }
-    let mut page = page_title("library", Kind::Reference, "Sources");
+    let mut page = page_title("library", DiataxisKind::Reference, "Sources");
     page.push_str("\nEvery published reference a built-in rule rests on, by publisher, with the rules that cite it.\n");
     let mut last_publisher = "";
     for ((publisher, title), mut source) in cited {
@@ -316,12 +316,15 @@ fn md_pages(dir: &Path) -> Vec<String> {
     pages
 }
 
+/// Splits `page` into its front matter and the body after it, or `None` when
+/// `page` doesn't start with a `---` front matter block.
+pub(super) fn split_front_matter(page: &str) -> Option<(&str, &str)> {
+    page.strip_prefix("---\n")?.split_once("\n---\n")
+}
+
 /// The tags in the front matter of `page`.
 fn front_matter_tags(page: &str) -> Vec<&str> {
-    let front = page
-        .strip_prefix("---\n")
-        .and_then(|page| page.split_once("\n---\n"))
-        .map_or("", |(front, _)| front);
+    let front = split_front_matter(page).map_or("", |(front, _)| front);
     let tags = front.split_once("tags:\n").map_or("", |(_, tags)| tags);
     tags.lines()
         .map_while(|line| line.strip_prefix("  - "))
@@ -336,7 +339,9 @@ fn each_page_has_one_kind_tag_and_only_allowed_tags() {
     for name in pages {
         let page = std::fs::read_to_string(dir.join(&name)).unwrap();
         let tags = front_matter_tags(&page);
-        let kinds = Kind::ALL.iter().filter(|kind| tags.contains(&kind.tag()));
+        let kinds = DiataxisKind::ALL
+            .iter()
+            .filter(|kind| tags.contains(&kind.tag()));
         let want = usize::from(!UNTAGGED.contains(&name.as_str()));
         assert_eq!(kinds.count(), want, "docs/src/{name} has tags {tags:?}");
         let stray = tags.iter().find(|tag| !allowed.contains(tag));
@@ -357,12 +362,14 @@ fn each_mermaid_diagram_has_alt_text() {
             let diagram = diagram
                 .split_once("```")
                 .map_or(diagram, |(diagram, _)| diagram);
+            // CLAUDE.md puts `accDescr:` right after the diagram type line.
             let described = diagram
                 .lines()
-                .any(|line| line.trim_start().starts_with("accDescr:"));
+                .nth(1)
+                .is_some_and(|line| line.trim_start().starts_with("accDescr:"));
             assert!(
                 described,
-                "a diagram in docs/src/{name} has no `accDescr:` line\n{diagram}"
+                "a diagram in docs/src/{name} has no `accDescr:` second line\n{diagram}"
             );
         }
     }

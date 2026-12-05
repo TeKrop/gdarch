@@ -3,7 +3,7 @@ use std::fmt::Write;
 
 use serde_json::{Value, json};
 
-use super::pages::{Kind, page_title};
+use super::pages::{DiataxisKind, page_title};
 use super::prose;
 use crate::rules::Registered;
 
@@ -153,7 +153,7 @@ pub(super) fn config_page(schema: &Value) -> String {
     let properties = schema["properties"].as_object().unwrap();
     let mut page = format!(
         "{}\ngdarch reads `gdarch.toml` next to `project.godot`, and `--config` names another file. `gdarch init` writes a starter file whose first line links to this page. `schema/config-v1.json` describes the same keys for editors.\n\nThis file holds every default, so gdarch runs the same with it as with no file:\n\n```toml\n{}```\n",
-        page_title("settings", Kind::Reference, "Configuration"),
+        page_title("settings", DiataxisKind::Reference, "Configuration"),
         default_file(properties)
     );
     for (key, property) in properties {
