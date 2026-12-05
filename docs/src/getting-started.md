@@ -99,6 +99,28 @@ exclude = ["tests"]
 
 CI can gate on the exit code of `gdarch check`. It is 0 when no `error` violation is left, 1 when one is or a baseline entry is stale, and 2 when the check couldn't run. [Output formats and exit codes](output.md#exit-codes) has the details and the other formats, such as annotations for GitHub Actions.
 
+## Run in GitHub Actions
+
+This workflow installs the release named in `GDARCH_VERSION` and runs `gdarch check` on every push and pull request. `--format github` shows each violation as an annotation on its file and line:
+
+```yaml
+name: gdarch
+on: [push, pull_request]
+jobs:
+  gdarch:
+    runs-on: ubuntu-latest
+    env:
+      GDARCH_VERSION: 0.1.0
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          curl --proto '=https' --tlsv1.2 -LsSf https://github.com/TeKrop/gdarch/releases/download/v${GDARCH_VERSION}/gdarch-installer.sh | sh
+          echo "${CARGO_HOME:-$HOME/.cargo}/bin" >> "$GITHUB_PATH"
+      - run: gdarch check --format github
+```
+
+A new release can add rules or make one stricter, so the workflow pins the version and you upgrade by changing `GDARCH_VERSION`. When the project is in a subfolder of the repository, pass that folder, as in `gdarch check game --format github`. gdarch searches for `project.godot` in the folder it checks and the folders above it, not in subfolders. The installer puts `gdarch` in `~/.cargo/bin`, and the `echo` line puts that folder on the `PATH` of the next steps. To keep alerts open across runs in code scanning, upload a SARIF log instead, as [`sarif`](output.md#sarif) shows.
+
 ## Adopt a baseline
 
 A project that has run without gdarch often has many violations on its first run, and fixing them all before CI can pass isn't realistic. A baseline records the violations the project has today, so only new ones fail the run.
