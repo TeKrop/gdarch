@@ -17,23 +17,31 @@ pub(super) fn statistics(violations: &[&Violation], root_from_cwd: &str) -> Stri
     }
     // The total is the widest count, so every table aligns with it.
     let width = violations.len().to_string().len();
-    let rules = violations
-        .iter()
-        .map(|violation| violation.rule.to_string());
-    let files = violations
-        .iter()
-        .map(|violation| format!("{root_from_cwd}{}", violation.path));
-    let family_names = violations
-        .iter()
-        .map(|violation| family(violation).to_owned());
-    let levels = violations
-        .iter()
-        .map(|violation| violation.level.label().to_owned());
     [
-        table("Rules", rules, width),
-        table("Files", files, width),
-        table("Families", family_names, width),
-        table("Levels", levels, width),
+        table(
+            "Rules",
+            violations,
+            |violation| violation.rule.to_string(),
+            width,
+        ),
+        table(
+            "Files",
+            violations,
+            |violation| format!("{root_from_cwd}{}", violation.path),
+            width,
+        ),
+        table(
+            "Families",
+            violations,
+            |violation| family(violation).to_owned(),
+            width,
+        ),
+        table(
+            "Levels",
+            violations,
+            |violation| violation.level.label().to_owned(),
+            width,
+        ),
         format!("{}  {}\n", paint(HEADING, "Total"), violations.len()),
     ]
     .join("\n")
@@ -49,12 +57,17 @@ const fn family(violation: &Violation) -> &'static str {
     }
 }
 
-/// `heading`, then one line per key in `keys` with its count right-aligned
-/// to `width`, most first then by key.
-fn table(heading: &str, keys: impl Iterator<Item = String>, width: usize) -> String {
+/// `heading`, then one line per `key` of `violations` with its count
+/// right-aligned to `width`, most first then by key.
+fn table(
+    heading: &str,
+    violations: &[&Violation],
+    key: impl Fn(&Violation) -> String,
+    width: usize,
+) -> String {
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();
-    for key in keys {
-        *counts.entry(key).or_default() += 1;
+    for violation in violations {
+        *counts.entry(key(violation)).or_default() += 1;
     }
     let mut counts: Vec<(String, usize)> = counts.into_iter().collect();
     // Stable, so equal counts keep the key order of the map.
@@ -71,12 +84,14 @@ mod tests {
     use super::*;
     use crate::model::{Level, RuleOrigin, Violation};
 
-    /// A violation of `rule`, whose family the registry gives when it is a built-in.
-    fn violation(rule: &'static str, path: &str, level: Level, origin: RuleOrigin) -> Violation {
-        let family = crate::rules::builtins()
-            .into_iter()
-            .find(|builtin| builtin.meta.id == rule)
-            .map(|builtin| builtin.meta.family.name());
+    /// A violation of `rule` in `family`, which a project rule and a stale entry lack.
+    fn violation(
+        rule: &'static str,
+        family: Option<&'static str>,
+        path: &str,
+        level: Level,
+        origin: RuleOrigin,
+    ) -> Violation {
         Violation {
             rule: rule.into(),
             family,
@@ -90,18 +105,39 @@ mod tests {
     #[test]
     fn each_table_counts_by_its_key_most_first_then_by_name() {
         let mut violations = vec![
-            violation("static-var", "b.gd", Level::Error, RuleOrigin::BuiltIn),
-            violation("no-ui", "b.gd", Level::Error, RuleOrigin::Project),
-            violation("node-search", "b.gd", Level::Warn, RuleOrigin::BuiltIn),
+            violation(
+                "static-var",
+                Some("coupling"),
+                "b.gd",
+                Level::Error,
+                RuleOrigin::BuiltIn,
+            ),
+            violation("no-ui", None, "b.gd", Level::Error, RuleOrigin::Project),
+            violation(
+                "node-search",
+                Some("node access"),
+                "b.gd",
+                Level::Warn,
+                RuleOrigin::BuiltIn,
+            ),
             violation(
                 "stale-baseline-entry",
+                None,
                 "c.gd",
                 Level::Error,
                 RuleOrigin::Baseline,
             ),
         ];
         // Ten of one rule widen every count to two columns.
-        let fan_in = |_| violation("fan-in", "a.gd", Level::Warn, RuleOrigin::BuiltIn);
+        let fan_in = |_| {
+            violation(
+                "fan-in",
+                Some("coupling"),
+                "a.gd",
+                Level::Warn,
+                RuleOrigin::BuiltIn,
+            )
+        };
         violations.extend((0..10).map(fan_in));
         let violations: Vec<&Violation> = violations.iter().collect();
         let text = statistics(&violations, "../game/");

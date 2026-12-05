@@ -115,12 +115,13 @@ fn violation_text(outcome: &Outcome, format: Format) -> Result<String, fmt::Erro
         let shown: Vec<&Violation> = report.violations.iter().chain(&stale).collect();
         let text = statistics::statistics(&shown, &report.root_from_cwd);
         // `github` stays plain, as its summary does.
-        let text = if format == Format::Github {
+        let mut text = if format == Format::Github {
             anstream::adapter::strip_str(&text).to_string()
         } else {
             text
         };
-        return Ok(text.trim_end_matches('\n').to_owned());
+        text.truncate(text.trim_end_matches('\n').len());
+        return Ok(text);
     }
     let mut text = violations(outcome, format, &stale)?;
     // Trim the blank line `full` leaves after its last snippet.

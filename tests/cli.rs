@@ -874,4 +874,6 @@ fn check_statistics_refuses_format_json() {
         .output()
         .unwrap();
     assert_eq!(output.status.code(), Some(2), "{output:?}");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("gdarch check"), "{stderr}");
 }

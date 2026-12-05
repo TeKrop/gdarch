@@ -358,6 +358,7 @@ fn json_statistics_error() -> clap::Error {
     let message = "--statistics has no json form, use a text format";
     match cli.find_subcommand_mut("check") {
         Some(check) => check.error(ErrorKind::ArgumentConflict, message),
+        // Unreachable while `check` is a subcommand: a fallback, so it never panics.
         None => cli.error(ErrorKind::ArgumentConflict, message),
     }
 }
