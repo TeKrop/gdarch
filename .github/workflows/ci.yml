@@ -25,7 +25,7 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-binstall@1.27.0,cargo-run-bin
-      - uses: astral-sh/setup-uv@v10.4.1
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
       - uses: Swatinem/rust-cache@v2
