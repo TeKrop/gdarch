@@ -71,14 +71,10 @@ impl<'f> Resolver<'f> {
         match &reference.target {
             Target::Class(name) => self.resolve_name(from, reference, name, Position::Type),
             Target::Value(name) => self.resolve_name(from, reference, name, Position::Value),
-            Target::Path(path) | Target::PathClass { path, .. }
-                if mechanism == Mechanism::Extends =>
-            {
-                self.extends_script(from, path)
-            }
-            Target::Path(path) | Target::PathClass { path, .. } => {
-                self.resolve_written_path(base, path, mechanism)
-            }
+            Target::Path(path) | Target::PathClass { path, .. } => match mechanism {
+                Mechanism::Extends => self.extends_script(from, path),
+                _ => self.resolve_written_path(base, path, mechanism),
+            },
             Target::Resource { uid, path } => {
                 self.resolve_entry(from, uid.as_deref(), path, mechanism)
             }
