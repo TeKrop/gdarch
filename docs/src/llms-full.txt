@@ -157,6 +157,7 @@ The rules of `recommended`, plus the rules with loose sources, thresholds nobody
 | [`layer-dependency`](https://tekrop.github.io/gdarch/rules/layer-dependency.html) | A dependency that goes against the order of `layers` | error | error |
 | [`local-bus-signal`](https://tekrop.github.io/gdarch/rules/local-bus-signal.html) | An event bus signal that only one scene and its child use | off | warn |
 | [`long-node-path`](https://tekrop.github.io/gdarch/rules/long-node-path.html) | A node path with more than `max` segments | off | warn |
+| [`member-by-name`](https://tekrop.github.io/gdarch/rules/member-by-name.html) | A method or property named by a string in a call | off | warn |
 | [`missing-resource-path`](https://tekrop.github.io/gdarch/rules/missing-resource-path.html) | A `res://` or `uid://` path that names nothing | error | error |
 | [`node-path-leaves-scene`](https://tekrop.github.io/gdarch/rules/node-path-leaves-scene.html) | An exported `NodePath` in a scene that points outside it | error | error |
 | [`node-search`](https://tekrop.github.io/gdarch/rules/node-search.html) | A `find_child()` or `find_children()` call | off | warn |
@@ -275,7 +276,7 @@ level = "warn"
 dependency-cycle = { exclude = ["app/magik"] }
 ```
 
-Built-in rule IDs: [`allowed-autoloads`](https://tekrop.github.io/gdarch/rules/allowed-autoloads.html), [`class-ref-cycle`](https://tekrop.github.io/gdarch/rules/class-ref-cycle.html), [`dependency-cycle`](https://tekrop.github.io/gdarch/rules/dependency-cycle.html), [`dropped-scene-child`](https://tekrop.github.io/gdarch/rules/dropped-scene-child.html), [`editable-children`](https://tekrop.github.io/gdarch/rules/editable-children.html), [`fan-in`](https://tekrop.github.io/gdarch/rules/fan-in.html), [`fan-out`](https://tekrop.github.io/gdarch/rules/fan-out.html), [`folder-cycle`](https://tekrop.github.io/gdarch/rules/folder-cycle.html), [`foreign-node-access`](https://tekrop.github.io/gdarch/rules/foreign-node-access.html), [`layer-dependency`](https://tekrop.github.io/gdarch/rules/layer-dependency.html), [`local-bus-signal`](https://tekrop.github.io/gdarch/rules/local-bus-signal.html), [`long-node-path`](https://tekrop.github.io/gdarch/rules/long-node-path.html), [`missing-resource-path`](https://tekrop.github.io/gdarch/rules/missing-resource-path.html), [`node-path-leaves-scene`](https://tekrop.github.io/gdarch/rules/node-path-leaves-scene.html), [`node-search`](https://tekrop.github.io/gdarch/rules/node-search.html), [`port-only-use`](https://tekrop.github.io/gdarch/rules/port-only-use.html), [`private-member-access`](https://tekrop.github.io/gdarch/rules/private-member-access.html), [`protected-use`](https://tekrop.github.io/gdarch/rules/protected-use.html), [`public-interface`](https://tekrop.github.io/gdarch/rules/public-interface.html), [`root-node-access`](https://tekrop.github.io/gdarch/rules/root-node-access.html), [`scene-inheritance-depth`](https://tekrop.github.io/gdarch/rules/scene-inheritance-depth.html), [`script-inheritance-depth`](https://tekrop.github.io/gdarch/rules/script-inheritance-depth.html), [`signal-bubbling`](https://tekrop.github.io/gdarch/rules/signal-bubbling.html), [`signal-by-name`](https://tekrop.github.io/gdarch/rules/signal-by-name.html), [`static-var`](https://tekrop.github.io/gdarch/rules/static-var.html), [`unused-file`](https://tekrop.github.io/gdarch/rules/unused-file.html), [`upward-node-access`](https://tekrop.github.io/gdarch/rules/upward-node-access.html).
+Built-in rule IDs: [`allowed-autoloads`](https://tekrop.github.io/gdarch/rules/allowed-autoloads.html), [`class-ref-cycle`](https://tekrop.github.io/gdarch/rules/class-ref-cycle.html), [`dependency-cycle`](https://tekrop.github.io/gdarch/rules/dependency-cycle.html), [`dropped-scene-child`](https://tekrop.github.io/gdarch/rules/dropped-scene-child.html), [`editable-children`](https://tekrop.github.io/gdarch/rules/editable-children.html), [`fan-in`](https://tekrop.github.io/gdarch/rules/fan-in.html), [`fan-out`](https://tekrop.github.io/gdarch/rules/fan-out.html), [`folder-cycle`](https://tekrop.github.io/gdarch/rules/folder-cycle.html), [`foreign-node-access`](https://tekrop.github.io/gdarch/rules/foreign-node-access.html), [`layer-dependency`](https://tekrop.github.io/gdarch/rules/layer-dependency.html), [`local-bus-signal`](https://tekrop.github.io/gdarch/rules/local-bus-signal.html), [`long-node-path`](https://tekrop.github.io/gdarch/rules/long-node-path.html), [`member-by-name`](https://tekrop.github.io/gdarch/rules/member-by-name.html), [`missing-resource-path`](https://tekrop.github.io/gdarch/rules/missing-resource-path.html), [`node-path-leaves-scene`](https://tekrop.github.io/gdarch/rules/node-path-leaves-scene.html), [`node-search`](https://tekrop.github.io/gdarch/rules/node-search.html), [`port-only-use`](https://tekrop.github.io/gdarch/rules/port-only-use.html), [`private-member-access`](https://tekrop.github.io/gdarch/rules/private-member-access.html), [`protected-use`](https://tekrop.github.io/gdarch/rules/protected-use.html), [`public-interface`](https://tekrop.github.io/gdarch/rules/public-interface.html), [`root-node-access`](https://tekrop.github.io/gdarch/rules/root-node-access.html), [`scene-inheritance-depth`](https://tekrop.github.io/gdarch/rules/scene-inheritance-depth.html), [`script-inheritance-depth`](https://tekrop.github.io/gdarch/rules/script-inheritance-depth.html), [`signal-bubbling`](https://tekrop.github.io/gdarch/rules/signal-bubbling.html), [`signal-by-name`](https://tekrop.github.io/gdarch/rules/signal-by-name.html), [`static-var`](https://tekrop.github.io/gdarch/rules/static-var.html), [`unused-file`](https://tekrop.github.io/gdarch/rules/unused-file.html), [`upward-node-access`](https://tekrop.github.io/gdarch/rules/upward-node-access.html).
 
 A later entry wins: the built-in default, then each preset from the root of the `extends` chain to the chosen one, then `[rules]`. For one run, [`gdarch check`](https://tekrop.github.io/gdarch/cli/check.html) `--error`, `--warn` and `--ignore` set a rule's level after all of them.
 
@@ -1400,6 +1401,7 @@ How files depend on each other: cycles, files that many others use or that use m
 | [`fan-in`](https://tekrop.github.io/gdarch/rules/fan-in.html) | A file that more than `max` files depend on | `strict` warn | off |
 | [`fan-out`](https://tekrop.github.io/gdarch/rules/fan-out.html) | A file that depends on more than `max` files | `strict` warn | off |
 | [`folder-cycle`](https://tekrop.github.io/gdarch/rules/folder-cycle.html) | A dependency cycle between folder groups | `recommended` error, `strict` error | error |
+| [`member-by-name`](https://tekrop.github.io/gdarch/rules/member-by-name.html) | A method or property named by a string in a call | `strict` warn | off |
 | [`public-interface`](https://tekrop.github.io/gdarch/rules/public-interface.html) | A class with too many public members | `strict` warn | off |
 | [`scene-inheritance-depth`](https://tekrop.github.io/gdarch/rules/scene-inheritance-depth.html) | An inherited scene more than `max` steps deep | `strict` warn | off |
 | [`script-inheritance-depth`](https://tekrop.github.io/gdarch/rules/script-inheritance-depth.html) | A class more than `max` classes deep in its `extends` chain | `strict` warn | off |
@@ -1461,6 +1463,7 @@ How files depend on each other: cycles, files that many others use or that use m
 | [`fan-in`](https://tekrop.github.io/gdarch/rules/fan-in.html) | A file that more than `max` files depend on | `strict` warn | off |
 | [`fan-out`](https://tekrop.github.io/gdarch/rules/fan-out.html) | A file that depends on more than `max` files | `strict` warn | off |
 | [`folder-cycle`](https://tekrop.github.io/gdarch/rules/folder-cycle.html) | A dependency cycle between folder groups | `recommended` error, `strict` error | error |
+| [`member-by-name`](https://tekrop.github.io/gdarch/rules/member-by-name.html) | A method or property named by a string in a call | `strict` warn | off |
 | [`public-interface`](https://tekrop.github.io/gdarch/rules/public-interface.html) | A class with too many public members | `strict` warn | off |
 | [`scene-inheritance-depth`](https://tekrop.github.io/gdarch/rules/scene-inheritance-depth.html) | An inherited scene more than `max` steps deep | `strict` warn | off |
 | [`script-inheritance-depth`](https://tekrop.github.io/gdarch/rules/script-inheritance-depth.html) | A class more than `max` classes deep in its `extends` chain | `strict` warn | off |
@@ -2416,6 +2419,100 @@ One entry per distinct file pair between the tangle's folder groups. A tangle pa
 - Verified: [import-linter, Acyclic siblings contract](https://import-linter.readthedocs.io/en/stable/contract_types/acyclic_siblings/). About Python packages, not Godot. gdarch has none of the contract's `ancestors`, `depth` or `skip_descendants` settings: `exclude` and the baseline do their job.
 
   > An acyclic siblings contract forbids dependency cycles between siblings.
+
+Source: https://tekrop.github.io/gdarch/rules/member-by-name.html
+
+# `member-by-name`
+
+Flags `call()`, `callv()`, `call_deferred()`, `set()` and `get()`
+called with a string or `StringName` literal as the member name, on
+an object the script can tell. Godot only looks the name up when the
+line runs, so a renamed method or property fails at that point.
+
+```gdscript
+call_deferred("spawn")            # flagged
+$Child.set("visible", false)      # flagged
+spawn.call_deferred()             # passes
+$Child.visible = false            # passes
+stats.get("hp")                   # passes, stats is a Dictionary
+set_deferred("visible", true)     # passes, no typed form
+$Tree.get("parameters/playback")  # passes, a property path
+```
+
+## How to fix
+
+Call the method or use the property directly. For a deferred call, use the method's [Callable](https://docs.godotengine.org/en/4.7/classes/class_callable.html): `spawn.call_deferred()` instead of `call_deferred("spawn")`.
+
+Below, `spawner.gd` names a method and a property by strings. After the fix, it uses the method's `Callable` and the property.
+
+### Before
+
+`spawner.gd`:
+
+```gdscript
+extends Node2D
+
+
+func _ready() -> void:
+	call_deferred("spawn")
+
+
+func spawn() -> void:
+	$Enemy.set("visible", true)
+```
+
+### After
+
+`spawner.gd`:
+
+```gdscript
+extends Node2D
+
+
+func _ready() -> void:
+	spawn.call_deferred()
+
+
+func spawn() -> void:
+	$Enemy.visible = true
+```
+
+## Why
+
+A call such as `call("spawn")` hides the use of `spawn` from Godot and from gdarch. Godot looks the name up only when the line runs, so a renamed method or property fails there and not when the script loads, and the editor can't complete it. Every method has a typed form: `spawn()`, `spawn.call_deferred()` or `spawn.callv(args)`, and every property can be read and written directly. A receiver typed as a `Dictionary` or a `Callable` passes, since its `get()` takes a key and its `call()` an argument. So does a property path such as `parameters/playback`, which has no typed form.
+
+## Settings
+
+None besides `level`.
+
+```toml
+[rules]
+member-by-name = "warn"
+```
+
+## Presets
+
+Family: coupling. Added in gdarch 0.2.1.
+
+| Preset | Level |
+|---|---|
+| [`strict`](https://tekrop.github.io/gdarch/presets.html#strict) | warn |
+
+With no config, the rule's level is `off`.
+
+## Baseline
+
+One entry per call, keyed by the member name.
+
+## Sources
+
+- Loose: [Godot, Scene organization](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html). It ranks a `Callable` above a method call and says nothing of names in strings.
+
+  > Initialize a Callable property. Safer than a method as ownership of the method is unnecessary.
+
+- Loose: [Godot, Godot interfaces](https://docs.godotengine.org/en/4.7/tutorials/best_practices/godot_interfaces.html). Its example labels `child.call("set_visible", false)` a dynamic lookup, next to `child.set_visible(false)`, and judges neither.
+
+  > In the case of CanvasItem.visible, one can access the methods, set_visible and is_visible like any other method.
 
 Source: https://tekrop.github.io/gdarch/rules/public-interface.html
 

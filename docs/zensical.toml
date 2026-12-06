@@ -40,6 +40,7 @@ nav = [
             { "fan-in" = "rules/fan-in.md" },
             { "fan-out" = "rules/fan-out.md" },
             { "folder-cycle" = "rules/folder-cycle.md" },
+            { "member-by-name" = "rules/member-by-name.md" },
             { "public-interface" = "rules/public-interface.md" },
             { "scene-inheritance-depth" = "rules/scene-inheritance-depth.md" },
             { "script-inheritance-depth" = "rules/script-inheritance-depth.md" },

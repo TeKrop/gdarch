@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 
 use serde::Serialize;
 
-use super::{LineViews, MemberType, Relay, SignalByName, SignalUse};
+use super::{LineViews, MemberType, Object, Relay, SignalByName, SignalUse};
 
 /// A project file as discovery read it.
 #[derive(Debug)]
@@ -78,6 +78,8 @@ pub(crate) struct ScriptFacts {
     pub(crate) private_accesses: Vec<PrivateAccess>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) signals_by_name: Vec<SignalByName>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) members_by_name: Vec<MemberByName>,
     /// Every signal connection and emit, by property or by name.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) signal_uses: Vec<SignalUse>,
@@ -375,6 +377,65 @@ pub(crate) struct PrivateAccess {
     /// The receiver and the member as written, whitespace collapsed: `hud._label`.
     pub(crate) text: String,
     pub(crate) span: Span,
+}
+
+/// A method or property named by a string or `StringName` literal on an
+/// object the script can tell: `call("spawn")` or `$Child.set("visible", v)`.
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct MemberByName {
+    /// The name the literal holds.
+    pub(crate) member: String,
+    pub(crate) method: MemberMethod,
+    /// What the call is made on.
+    pub(crate) object: Object,
+    pub(crate) span: Span,
+}
+
+/// The `Object` method a [`MemberByName`] call names its member to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum MemberMethod {
+    Call,
+    Callv,
+    CallDeferred,
+    Set,
+    Get,
+}
+
+impl MemberMethod {
+    /// The method called `name`, if it takes a member name first.
+    pub(crate) fn of(name: &str) -> Option<Self> {
+        match name {
+            "call" => Some(Self::Call),
+            "callv" => Some(Self::Callv),
+            "call_deferred" => Some(Self::CallDeferred),
+            "set" => Some(Self::Set),
+            "get" => Some(Self::Get),
+            _ => None,
+        }
+    }
+
+    /// What the name names: a method for the calls, a property for `set`
+    /// and `get`.
+    pub(crate) const fn member_kind(self) -> &'static str {
+        match self {
+            Self::Call | Self::Callv | Self::CallDeferred => "method",
+            Self::Set | Self::Get => "property",
+        }
+    }
+}
+
+impl std::fmt::Display for MemberMethod {
+    /// The method's name as a script writes it.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Call => "call",
+            Self::Callv => "callv",
+            Self::CallDeferred => "call_deferred",
+            Self::Set => "set",
+            Self::Get => "get",
+        })
+    }
 }
 
 /// What one `.tscn` or `.tres` file holds, unresolved.

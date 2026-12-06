@@ -146,6 +146,13 @@ fn signal_bubbling() {
 }
 
 #[test]
+fn member_by_name() {
+    insta::with_settings!({ filters => vec![common::TIME] }, {
+        insta::assert_snapshot!(regular("member-by-name"));
+    });
+}
+
+#[test]
 fn local_bus_signal() {
     insta::with_settings!({ filters => vec![common::TIME] }, {
         insta::assert_snapshot!(regular("local-bus-signal"));

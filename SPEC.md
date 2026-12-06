@@ -121,6 +121,7 @@ The parser is **gdsyntax**, pinned to an exact version. The `script` module is t
 - signal connections and emits: `connect()` and `emit()` calls, `emit_signal()`, `connect` with a string first argument, and handler bodies that consist of one `emit`, each with what its receiver is as far as the script tells (4.2);
 - member variable types: what each class member variable holds, from its type hint, a `Foo.new()` or `as Foo` value, a node lookup or an engine getter;
 - private member accesses `x._name` with the receiver;
+- members named by a string: `call()`, `callv()`, `call_deferred()`, `set()` and `get()` with a string or `StringName` literal first, with what the receiver is when the script tells: the own object, a typed local or parameter, a node lookup, an engine getter, or a member variable of the class whose declaration says what it holds;
 - comment and `##` doc-comment spans, which suppressions read;
 - the three line views that project rules match: `raw`, `code` and `identifiers` (see [6.1](#61-matching));
 - parse errors, which turn into parse warnings.
@@ -228,7 +229,7 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 
 ### 5.2 The 27 rules
 
-`recommended` has 12 rules at `error`. `strict` adds 15 at `warn`, `allowed-autoloads` and `unused-file` among them.
+`recommended` has 12 rules at `error`. `strict` adds 16 at `warn`, `allowed-autoloads`, `unused-file` and `member-by-name` among them.
 
 | ID | Family | Settings and defaults | Preset |
 |---|---|---|---|
@@ -250,6 +251,7 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 | `script-inheritance-depth` | coupling | `max = 3` | strict |
 | `scene-inheritance-depth` | coupling | `max = 1` | strict |
 | `static-var` | coupling | none | strict |
+| `member-by-name` | coupling | none | strict |
 | `public-interface` | coupling | `max-methods = 20`, `max-properties = 20`, `max-signals = 10` | strict |
 | `private-member-access` | boundaries | none | strict |
 | `foreign-node-access` | node access | none | strict |
@@ -443,6 +445,15 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 - **Sources:** Nystrom, Game Programming Patterns, Singleton (verified); Godot docs, GDScript basics, static variables (verified for the fact that they are shared).
 - **Framing.** Godot's autoloads versus regular nodes page offers `static var` as a way to share variables "without having to create a separate autoload". gdarch counts both as global state, and the rule page says so. Hevery, Root cause of singletons, is left out: its site no longer resolves.
 - **Baseline:** key is the variable name.
+
+#### `member-by-name`
+
+- **Flags** `call()`, `callv()`, `call_deferred()`, `set()` and `get()` with a string or `StringName` literal first argument, on a receiver the script tells: the own object, as a bare call or through `self`, a node lookup, an engine getter's object, a local or parameter whose type hint or value names a class, or a member variable of the class the code sits in whose declaration says what it holds. Every method has a typed form, `Callable.call_deferred()` included (`doc/classes/Callable.xml`, 4.7-stable and build commit 5ba7e0ac, line 114).
+- **Passes** a receiver typed `Dictionary`, `Callable` or `Variant`: among the builtin types, only `Dictionary.get()` and `set()` and `Callable.call()`, `callv()` and `call_deferred()` take a first argument that isn't an int index, and it names no member (`extension_api.json` 4.7 and 4.8). An untyped receiver, a member chain `a.b` and a member a parent script declares pass, since gdarch can't tell what they hold. A name with a `/`, such as `parameters/playback`, is a property path with no typed form and passes. `set_deferred()`, `tween_property()` and `has_method()` take names with no typed form and are not checked.
+- **Message:** `` `set()` names the property `visible` by a string ``, or `the method` for the three calls.
+- **Sources:** Godot docs, Scene organization (loose: ranks a `Callable` above a method call); Godot interfaces (loose: labels `call("set_visible", false)` a dynamic lookup without judging it).
+- **Corpus:** 27 calls on the 7 public corpora, 15 of them on material-maker, mostly `call_deferred()`.
+- **Baseline:** key is the member name.
 
 #### `public-interface`
 

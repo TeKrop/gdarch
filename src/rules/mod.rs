@@ -26,6 +26,7 @@ mod glob;
 mod layer_dependency;
 mod local_bus_signal;
 mod long_node_path;
+mod member_by_name;
 mod missing_resource_path;
 mod node_path_leaves_scene;
 mod node_search;
@@ -340,6 +341,7 @@ pub(crate) fn builtins() -> Vec<Registered> {
         registered::<layer_dependency::LayerDependency>(),
         registered::<local_bus_signal::LocalBusSignal>(),
         registered::<long_node_path::LongNodePath>(),
+        registered::<member_by_name::MemberByName>(),
         registered::<missing_resource_path::MissingResourcePath>(),
         registered::<node_path_leaves_scene::NodePathLeavesScene>(),
         registered::<node_search::NodeSearch>(),

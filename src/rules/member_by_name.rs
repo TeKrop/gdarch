@@ -1,0 +1,125 @@
+use super::{
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, declare_rule,
+    per_script, script_violation,
+};
+use crate::model::{self, Level, Origin, Project, Start, Violation};
+
+/// The types whose `get`, `set`, `call`, `callv` or `call_deferred` takes a
+/// first argument that names no member: a `Dictionary` key, a `Callable`
+/// argument, or anything for an untyped `Variant`. The other builtin types
+/// with these methods take an int index (`extension_api.json` 4.7 and 4.8).
+const NO_MEMBER: [&str; 3] = ["Callable", "Dictionary", "Variant"];
+
+declare_rule! {
+    /// Flags `call()`, `callv()`, `call_deferred()`, `set()` and `get()`
+    /// called with a string or `StringName` literal as the member name, on
+    /// an object the script can tell. Godot only looks the name up when the
+    /// line runs, so a renamed method or property fails at that point.
+    ///
+    /// ```gdscript
+    /// call_deferred("spawn")            # flagged
+    /// $Child.set("visible", false)      # flagged
+    /// spawn.call_deferred()             # passes
+    /// $Child.visible = false            # passes
+    /// stats.get("hp")                   # passes, stats is a Dictionary
+    /// set_deferred("visible", true)     # passes, no typed form
+    /// $Tree.get("parameters/playback")  # passes, a property path
+    /// ```
+    pub(crate) struct MemberByName {}
+    meta: Meta {
+        id: "member-by-name",
+        summary: "A method or property named by a string in a call",
+        help: "Call the method or use the property, as in `spawn()` or `visible = false`",
+        family: Family::Coupling,
+        scope: Scope::Line,
+        presets: &[(Preset::Strict, Level::Warn)],
+        settings: &[],
+        baseline: "One entry per call, keyed by the member name.",
+        why: "A call such as `call(\"spawn\")` hides the use of `spawn` from \
+              Godot and from gdarch. Godot looks the name up only when the line \
+              runs, so a renamed method or property fails there and not when the \
+              script loads, and the editor can't complete it. Every \
+              method has a typed form: `spawn()`, `spawn.call_deferred()` or \
+              `spawn.callv(args)`, and every property can be read and written \
+              directly. A receiver typed as a `Dictionary` or a `Callable` passes, \
+              since its `get()` takes a key and its `call()` an argument. So \
+              does a property path such as `parameters/playback`, which has no \
+              typed form.",
+        diagram: None,
+        examples: &[],
+        fix: Fix {
+            prose: "Call the method or use the property directly. For a deferred call, \
+                     use the method's [Callable](https://docs.godotengine.org/en/4.7/classes/class_callable.html): \
+                     `spawn.call_deferred()` instead of `call_deferred(\"spawn\")`.\n\n\
+                     Below, `spawner.gd` names a method and a property by strings. \
+                     After the fix, it uses the method's `Callable` and the property.",
+            before: &[FixtureFile {
+                path: "spawner.gd",
+                text: include_str!("../../tests/fixtures/member-by-name-fix/before/spawner.gd"),
+            }],
+            after: &[FixtureFile {
+                path: "spawner.gd",
+                text: include_str!("../../tests/fixtures/member-by-name-fix/after/spawner.gd"),
+            }],
+        },
+        since: "0.2.1",
+        sources: &[
+            Source {
+                publisher: "Godot",
+                title: "Scene organization",
+                url: "https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html",
+                quote: "Initialize a Callable property. Safer than a method as ownership of the method is unnecessary.",
+                strength: Strength::Loose,
+                note: Some("It ranks a `Callable` above a method call and says nothing of names in strings."),
+            },
+            Source {
+                publisher: "Godot",
+                title: "Godot interfaces",
+                url: "https://docs.godotengine.org/en/4.7/tutorials/best_practices/godot_interfaces.html",
+                quote: "In the case of CanvasItem.visible, one can access the methods, set_visible and is_visible like any other method.",
+                strength: Strength::Loose,
+                note: Some("Its example labels `child.call(\"set_visible\", false)` a dynamic lookup, next to `child.set_visible(false)`, and judges neither."),
+            },
+        ],
+    }
+}
+
+impl Rule for MemberByName {
+    fn id(&self) -> &str {
+        Self::META.id
+    }
+
+    fn check(&self, project: &Project, out: &mut Vec<Violation>) {
+        let calls = per_script(project, |script| &script.members_by_name);
+        for (file, call) in calls.filter(|(_, call)| names_a_member(call)) {
+            let message = format!(
+                "`{}()` names the {} `{}` by a string",
+                call.method,
+                call.method.member_kind(),
+                call.member
+            );
+            out.push(script_violation(
+                Self::META.id,
+                file,
+                call.span,
+                message,
+                &call.member,
+            ));
+        }
+    }
+}
+
+/// Whether `call` is made on an object, whose method or property its
+/// literal names: the script's own, a node, an engine object, or a class
+/// other than those in [`NO_MEMBER`]. A member read on the object hides
+/// what it holds, so the call passes. A name with a `/`, such as
+/// `parameters/playback`, is a property path with no typed form.
+fn names_a_member(call: &model::MemberByName) -> bool {
+    if !call.object.members.is_empty() || call.member.contains('/') {
+        return false;
+    }
+    match &call.object.start {
+        Start::Own { .. } | Start::Held(Origin::Lookup { .. } | Origin::Engine) => true,
+        Start::Held(Origin::Class(class)) => !NO_MEMBER.contains(&class.as_str()),
+    }
+}

@@ -52,6 +52,9 @@ pub(crate) fn extract(path: &str, bytes: &[u8]) -> ScriptFacts {
         facts
             .signals_by_name
             .extend(members::signal_by_name(&tree, &node));
+        facts
+            .members_by_name
+            .extend(members::member_by_name(&tree, &node));
         facts.signal_uses.extend(signals::signal_use(&tree, &node));
         facts.relays.extend(signals::relay(&tree, &node));
         facts
@@ -480,6 +483,7 @@ mod tests {
     #![expect(clippy::disallowed_methods, reason = "the test reads its fixture")]
 
     use super::*;
+    use crate::model::{Origin, Start};
 
     #[test]
     fn a_byte_order_mark_takes_no_column() {
@@ -835,6 +839,33 @@ mod tests {
         assert_eq!(
             found,
             ["2 connect died", "3 connect pressed", "4 emit_signal died"]
+        );
+    }
+
+    #[test]
+    fn extract_records_members_named_by_a_literal_on_an_object_it_can_tell() {
+        let source = "var hud: Node\nfunc f(b, n: Node, d: Dictionary[String, int]):\n\tcall(\"spawn\")\n\tself.set(&\"visible\", false)\n\t$Child.call_deferred(\"hide\")\n\tn.callv(\"show\", [])\n\td.get(\"hp\")\n\thud.get(\"text\")\n\tb.call(\"spawn\")\n\tcall(name)\n\tset_deferred(\"visible\", true)\n";
+        let facts = extract("a.gd", source.as_bytes());
+        let found: Vec<_> = facts
+            .members_by_name
+            .iter()
+            .map(|call| format!("{} {} {}", call.span.line, call.method, call.member))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                "3 call spawn",
+                "4 set visible",
+                "5 call_deferred hide",
+                "6 callv show",
+                "7 get hp",
+                "8 get text"
+            ]
+        );
+        let dictionary = &facts.members_by_name[4].object.start;
+        assert_eq!(
+            *dictionary,
+            Start::Held(Origin::Class("Dictionary".to_string()))
         );
     }
 

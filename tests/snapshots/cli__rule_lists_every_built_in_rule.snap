@@ -21,6 +21,7 @@ foreign-node-access       node access  strict               off      get_node() 
 layer-dependency          boundaries   recommended, strict  error    A dependency that goes against the order of layers
 local-bus-signal          signals      strict               off      An event bus signal that only one scene and its child use
 long-node-path            node access  strict               off      A node path with more than max segments
+member-by-name            coupling     strict               off      A method or property named by a string in a call
 missing-resource-path     boundaries   recommended, strict  error    A res:// or uid:// path that names nothing
 node-path-leaves-scene    node access  recommended, strict  error    An exported NodePath in a scene that points outside it
 node-search               node access  strict               off      A find_child() or find_children() call
