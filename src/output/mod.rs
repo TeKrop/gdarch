@@ -1,6 +1,7 @@
 //! Writes violations in the format the user picks. Each reporter writes to
 //! the writer it's given and never prints.
 mod concise;
+mod escape;
 mod full;
 mod github;
 mod json;
@@ -15,6 +16,7 @@ use std::fmt;
 use std::time::Duration;
 
 use annotate_snippets::renderer::Style;
+use escape::{escape_controls, escaped_violations, without_c1};
 pub use json::SCHEMA_VERSION;
 pub(crate) use markdown::to_terminal;
 use style::{CAUTION, DIM, VERB};
@@ -142,9 +144,11 @@ fn stale_violations(outcome: &Outcome) -> Vec<Violation> {
 fn violation_text(outcome: &Outcome, format: Format) -> Result<String, fmt::Error> {
     let report = &outcome.report;
     let stale = stale_violations(outcome);
+    let stale = escaped_violations(&stale);
+    let found = escaped_violations(&report.violations);
     if report.statistics {
-        let shown: Vec<&Violation> = report.violations.iter().chain(&stale).collect();
-        let from_cwd = report.root_from_cwd.as_str();
+        let shown: Vec<&Violation> = found.iter().chain(stale.iter()).collect();
+        let from_cwd = &*escape_controls(&report.root_from_cwd);
         // `github` stays plain, as its summary does, escapes each path so a
         // newline in it can't start a workflow command, and keeps its parse
         // warning annotations.
@@ -159,7 +163,7 @@ fn violation_text(outcome: &Outcome, format: Format) -> Result<String, fmt::Erro
         text.truncate(text.trim_end_matches('\n').len());
         return Ok(text);
     }
-    let mut text = violations(outcome, format, &stale)?;
+    let mut text = violations(outcome, format, &found, &stale)?;
     // Trim the blank line `full` leaves after its last snippet.
     text.truncate(text.trim_end_matches('\n').len());
     Ok(text)
@@ -175,35 +179,30 @@ pub(crate) fn write_summary(outcome: &Outcome, out: &mut impl fmt::Write) -> fmt
     stale_line(out, stale)
 }
 
-/// The violations and stale entries of `outcome` in `format`, which isn't
-/// `json`, with every path shown from the cwd.
+/// The `found` violations and `stale` entries of `outcome`, both escaped,
+/// in `format`, which isn't `json`, with every path shown from the cwd.
 fn violations(
     outcome: &Outcome,
     format: Format,
+    found: &[Violation],
     stale: &[Violation],
 ) -> Result<String, fmt::Error> {
     let report = &outcome.report;
-    let from_cwd = report.root_from_cwd.as_str();
+    let from_cwd = &*escape_controls(&report.root_from_cwd);
     let mut out = String::new();
     match format {
         // A stale entry has no line or related entry, so `regular` shows only
         // its header, as `concise` does. `full` gives it its own header shape.
-        Format::Concise => concise::write(&mut out, &report.violations, from_cwd)
+        Format::Concise => concise::write(&mut out, found, from_cwd)
             .and_then(|()| concise::write(&mut out, stale, from_cwd)),
-        Format::Regular => regular::write(&mut out, &report.violations, from_cwd)
+        Format::Regular => regular::write(&mut out, found, from_cwd)
             .and_then(|()| concise::write(&mut out, stale, from_cwd)),
         Format::Full => {
-            let texts = &report.file_texts;
-            full::write(&mut out, &report.violations, texts, from_cwd)
+            let texts = &without_c1(&report.file_texts);
+            full::write(&mut out, found, texts, from_cwd)
                 .and_then(|()| full::write(&mut out, stale, texts, from_cwd))
         }
-        Format::Github => github::write(
-            &mut out,
-            &report.violations,
-            stale,
-            &outcome.parse_warnings,
-            from_cwd,
-        ),
+        Format::Github => github::write(&mut out, found, stale, &outcome.parse_warnings, from_cwd),
         Format::Json | Format::Sarif => {
             unreachable!("write hands json and sarif their whole document first")
         }

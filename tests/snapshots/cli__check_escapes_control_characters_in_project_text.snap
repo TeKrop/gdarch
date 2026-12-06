@@ -1,0 +1,23 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/control-chars
+    - "--format"
+    - concise
+---
+success: false
+exit_code: 1
+----- stdout -----
+tests/fixtures/control-chars/game.gd:5:2: error[signal-by-name] `emit_signal()` names the signal `\u{1b}[31mred` by a string
+tests/fixtures/control-chars/game.gd:6:2: error[member-by-name] `call()` names the method `\u{1b}]0;pwned\u{7}x` by a string
+tests/fixtures/control-chars/game.gd:7:2: error[member-by-name] `call()` names the method `\u{9b}31mcsi` by a string
+tests/fixtures/control-chars/game.gd:8:2: error[member-by-name] `call()` names the method `two\nlines` by a string
+
+Checked 1 file (1 gd) in [TIME]
+Found 4 errors
+Read a rule with gdarch rule <id>: member-by-name, signal-by-name
+
+----- stderr -----

@@ -4,6 +4,7 @@ use std::fmt;
 
 use annotate_snippets::renderer::{AnsiColor, Effects, Style};
 
+use super::escape::{escape_controls, escape_lines};
 use crate::model::{Error, Level, Warning};
 
 /// A violation's path in its header.
@@ -46,15 +47,19 @@ pub(super) fn colon() -> String {
     paint(COLON, ":")
 }
 
-/// `error: {error}` for stderr, with `error:` in bold bright red.
+/// `error: {error}` for stderr, with `error:` in bold bright red and
+/// control characters escaped in each line, since a config key or a walked
+/// path quotes project text. Line breaks stay, for multi-line errors.
 pub fn error_line(error: &Error) -> String {
-    prefixed(Level::Error, error)
+    prefixed(Level::Error, &escape_lines(&error.to_string()))
 }
 
-/// `warning: {warning}` for stderr, with `warning:` in bold bright yellow.
-/// `root_from_cwd` goes before a project path.
+/// `warning: {warning}` for stderr, with `warning:` in bold bright yellow
+/// and control characters escaped, since the path and message quote
+/// project text. `root_from_cwd` goes before a project path.
 pub fn warning_line(warning: &Warning, root_from_cwd: &str) -> String {
-    prefixed(Level::Warn, &warning.display_from(root_from_cwd))
+    let warning = warning.display_from(root_from_cwd);
+    prefixed(Level::Warn, &escape_controls(&warning))
 }
 
 /// `verb message` with `verb` in bold green, such as `Wrote gdarch.toml`.

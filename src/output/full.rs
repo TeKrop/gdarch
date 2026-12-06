@@ -198,6 +198,9 @@ fn offset(text: &str, line: usize, column: usize) -> Option<usize> {
 mod tests {
     use super::*;
     use crate::model::{Family, RuleOrigin};
+    use std::slice;
+
+    use crate::output::escape::without_c1;
     use crate::output::plain;
 
     #[test]
@@ -222,6 +225,42 @@ mod tests {
             text,
             "error[dependency-cycle]: 2 files depend on each other through 2 dependencies\n--> a.gd\n    a.gd:2 -> b.gd (preload)\n\n"
         );
+    }
+
+    /// `violation` in `full`, plain, with `line` as line 2 of its file, C1 replaced.
+    fn render_line(violation: &Violation, line: &str) -> String {
+        let text = format!("extends Node\n{line}\n");
+        let texts = BTreeMap::from([(violation.path.clone(), text)]);
+        let mut out = String::new();
+        write(
+            &mut out,
+            slice::from_ref(violation),
+            &without_c1(&texts),
+            "",
+        )
+        .unwrap();
+        plain(&out)
+    }
+
+    #[test]
+    fn a_c1_character_in_a_snippet_line_becomes_u_fffd_in_the_same_column() {
+        let violation = Violation {
+            rule: "upward-node-access".into(),
+            path: "hud.gd".to_string(),
+            span: Some(Span {
+                line: 2,
+                column: 7,
+                end_line: 2,
+                end_column: 19,
+            }),
+            ..Violation::default()
+        };
+        let with_c1 = render_line(&violation, "\"\u{9b}\" + get_parent()");
+        assert!(!with_c1.contains('\u{9b}'), "{with_c1:?}");
+        // The caret sits under the same columns as with a plain char.
+        let with_x = render_line(&violation, "\"x\" + get_parent()");
+        assert_eq!(with_c1.replace('\u{fffd}', "x"), with_x);
+        assert!(with_x.contains("\n  |       ^^^^^^^^^^^^\n"), "{with_x:?}");
     }
 
     #[test]

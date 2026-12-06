@@ -73,7 +73,7 @@ pub(crate) enum MemberKind {
 }
 
 /// One place where a rule's check fails.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub(crate) struct Violation {
     pub(crate) rule: Cow<'static, str>,
     /// The engine sets it from the level config resolved for the rule.
@@ -194,7 +194,7 @@ pub(crate) fn is_inside(path: &str, focus: &str) -> bool {
             .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub(crate) struct Related {
     pub(crate) path: String,
     pub(crate) line: usize,
