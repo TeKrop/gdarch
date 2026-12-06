@@ -104,7 +104,7 @@ pub(crate) struct ResourcePath {
 }
 
 /// `bytes` without a leading UTF-8 byte order mark, which Godot skips
-/// (`core/string/ustring.cpp`, 4.7-stable, lines 1756-1765), so it takes no
+/// (`core/string/ustring.cpp`, 4.7-stable, lines 1756-1765; 4.8-rc2, lines 1761-1770), so it takes no
 /// column.
 pub(crate) fn without_bom(bytes: &[u8]) -> &[u8] {
     bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes)

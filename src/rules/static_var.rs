@@ -70,7 +70,7 @@ declare_rule! {
                      | A service (audio, saves) | Created in a script listed in `wiring-scripts` and passed in, as [`port-only-use`](port-only-use.md) describes |\n\
                      | Global on purpose | An autoload in `allow`, or a `static var` file in `exclude` |\n\
                      \n\
-                     Loads of one path share an instance because Godot's `ResourceLoader` returns the cached instance for a path it has loaded (`core/io/resource_loader.cpp`, 4.7-stable, lines 800-808). The first row follows the [autoloads versus regular nodes](https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html) page: \"Store the data in an object to which each node has access, for example using the owner property to access the scene's root node.\"\n\n\
+                     Loads of one path share an instance because Godot's `ResourceLoader` returns the cached instance for a path it has loaded (`core/io/resource_loader.cpp`, 4.7-stable and 4.8-rc2, lines 800-808). The first row follows the [autoloads versus regular nodes](https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html) page: \"Store the data in an object to which each node has access, for example using the owner property to access the scene's root node.\"\n\n\
                      Below, `game.gd` writes the best score to a static variable of \
                      `Score`. After the fix, `Score` is a resource with an exported \
                      `best`, and `game.gd` exports the `Score` it writes to.",

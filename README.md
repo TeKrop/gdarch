@@ -1,7 +1,7 @@
 # [![gdarch, the Godot architecture linter](docs/src/assets/gdarch-banner.svg)](https://tekrop.github.io/gdarch/)
 
 <p align="center">
-<a href="https://godotengine.org/"><img src="https://shields.tekrop.fr/badge/Godot-4.7%2B-478cbf?logo=godotengine&logoColor=white" alt="Godot 4.7+"></a>
+<a href="https://godotengine.org/"><img src="https://shields.tekrop.fr/badge/Godot-4.7%20%7C%204.8-478cbf?logo=godotengine&logoColor=white" alt="Godot 4.7 and 4.8"></a>
 <a href="https://github.com/TeKrop/gdarch/actions/workflows/ci.yml"><img src="https://shields.tekrop.fr/github/actions/workflow/status/TeKrop/gdarch/ci.yml?branch=main&label=CI" alt="CI"></a>
 <a href="https://crates.io/crates/gdarch"><img src="https://shields.tekrop.fr/crates/v/gdarch" alt="crates.io"></a>
 <a href="https://tekrop.itch.io/gdarch"><img src="https://shields.tekrop.fr/badge/itch.io-gdarch-fa5c5c?logo=itchdotio&logoColor=white" alt="itch.io"></a>
@@ -10,7 +10,7 @@
 <a href="https://github.com/TeKrop/gdarch/blob/main/LICENSE"><img src="https://shields.tekrop.fr/crates/l/gdarch" alt="License: MIT"></a>
 </p>
 
-gdarch checks the architecture of a Godot 4.7+ project. It reads the project's `.gd`, `.tscn` and `.tres` files and `project.godot`, builds the graph of which files depend on which, and flags the structure that published Godot advice warns against, such as files that depend on each other in a cycle. It never runs the game, and the same project always gives the same report.
+gdarch checks the architecture of a Godot 4.7 or 4.8 project. It reads the project's `.gd`, `.tscn` and `.tres` files and `project.godot`, builds the graph of which files depend on which, and flags the structure that published Godot advice warns against, such as files that depend on each other in a cycle. It never runs the game, and the same project always gives the same report.
 
 ```console
 $ gdarch check hud.gd

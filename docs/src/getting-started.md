@@ -8,6 +8,10 @@ tags:
 
 This page installs gdarch and walks through a first run on a project that already exists.
 
+<!-- godot-versions -->
+gdarch checks projects made with Godot 4.7 and 4.8.
+<!-- /godot-versions -->
+
 ## Install
 
 Install gdarch from [crates.io](https://crates.io/crates/gdarch) with Cargo:

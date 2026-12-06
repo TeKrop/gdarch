@@ -58,7 +58,7 @@ declare_rule! {
                      | A service (audio, saves) | Created in a script listed in `wiring-scripts` and passed in, as [`port-only-use`](port-only-use.md) describes |\n\
                      | Global on purpose | An autoload in `allow`, or a `static var` file in `exclude` |\n\
                      \n\
-                     Loads of one path share an instance because Godot's `ResourceLoader` returns the cached instance for a path it has loaded (`core/io/resource_loader.cpp`, 4.7-stable, lines 800-808).\n\n\
+                     Loads of one path share an instance because Godot's `ResourceLoader` returns the cached instance for a path it has loaded (`core/io/resource_loader.cpp`, 4.7-stable and 4.8-rc2, lines 800-808).\n\n\
                      Below, `player.gd` plays its jump sound through the `Sound` autoload. \
                      After the fix, `project.godot` declares no autoload, `level.tscn` holds \
                      a `Sound` node, and the `Player` node gets it through its exported \

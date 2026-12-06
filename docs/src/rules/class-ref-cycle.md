@@ -116,7 +116,7 @@ func _on_player_coin_collected() -> void:
 
 ## Why
 
-Godot compiles a cycle that needs a `class-ref` dependency, a type hint or a use of a `class_name`, so it is no defect. It is still coupling: each script knows the other's type, and a change to one means checking the other. What the engine does, in source order (in the GDScript module, tag 4.7-stable):
+Godot compiles a cycle that needs a `class-ref` dependency, a type hint or a use of a `class_name`, so it is no defect. It is still coupling: each script knows the other's type, and a change to one means checking the other. What the engine does, in source order (in the GDScript module):
 
 - To resolve a type hint, the analyzer takes the other script only as far as its name and base class, the first of the cache's three solved stages.
 - A cyclic reference is an error only when a class, type, member or function is still resolving when something needs it.

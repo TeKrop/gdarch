@@ -51,7 +51,7 @@ pub(crate) fn extract(bytes: &[u8]) -> ProjectSettings {
     // counts project files. Warn on it if a broken autoload goes unnoticed.
     let parsed = text::parse(&text);
     // Godot 3 writes 4, Godot 4.0 and later 5 (`core/project_settings.h`,
-    // 3.6-stable, line 150; `core/config/project_settings.h`, 4.7-stable, line 161).
+    // 3.6-stable, line 150; `core/config/project_settings.h`, 4.7-stable, line 161; 4.8-rc2, line 164).
     settings.config_version = parsed
         .preamble
         .iter()
@@ -75,13 +75,14 @@ pub(crate) fn extract(bytes: &[u8]) -> ProjectSettings {
                 });
             }
             // Godot names the folder `godot` only for `false`
-            // (`core/config/project_settings.cpp`, 4.7-stable, lines 885-886).
+            // (`core/config/project_settings.cpp`, 4.7-stable, lines 885-886; 4.8-rc2,
+            // lines 901-902).
             ("application", "config/use_hidden_project_data_directory") => {
                 settings.visible_data_folder = property.value.text() == Some("false");
             }
             // The editor writes its own `major.minor` among the feature tags
             // on every save (`core/config/project_settings.cpp`, 4.7-stable,
-            // lines 1222-1248).
+            // lines 1222-1248; 4.8-rc2, lines 1238-1264).
             ("application", "config/features") => {
                 (settings.declared_godot, settings.declared_godot_number) =
                     declared_godot(&property.value).unzip();

@@ -1,6 +1,6 @@
 # gdarch v0.1 spec
 
-gdarch is a Rust CLI that statically lints Godot 4.7+ projects (GDScript, `.tscn`, `.tres`, `project.godot`) against built-in architecture rules. Each rule cites published sources, and rules are grouped into presets. Users add their own project rules in `gdarch.toml`.
+gdarch is a Rust CLI that statically lints Godot 4.7 and 4.8 projects (GDScript, `.tscn`, `.tres`, `project.godot`) against built-in architecture rules. Each rule cites published sources, and rules are grouped into presets. Users add their own project rules in `gdarch.toml`.
 
 This file collects every decision from the map [Chart the way to a gdarch v0.1 spec](https://github.com/TeKrop/gdarch/issues/1) and its tickets, with all later amendments applied. Where two tickets disagree, the later one wins, and [Reading notes](#reading-notes) lists each place where this spec had to pick a reading. Terms follow [GLOSSARY.md](GLOSSARY.md).
 
@@ -32,7 +32,7 @@ Analysis is static and deterministic. gdarch runs no LLM and never runs the game
 
 In v0.1:
 
-- Godot 4.7 and later, GDScript only.
+- Godot 4.7 and 4.8, GDScript only. This is the one place SPEC lists the supported versions. A citation of engine source gives each supported tag with its own lines, or both tags and one range when the lines match, and a link points to the newest supported version that has a stable release. The 4.8 tag is `4.8-rc2`, build commit `5ba7e0ac`, until 4.8 is released.
 - A CLI with four commands: `check`, `baseline`, `init`, `rule`.
 - 26 built-in rules in two presets, plus `[[forbid]]` project rules.
 - Inline suppressions, per-rule exclusions and a baseline.
@@ -70,7 +70,7 @@ The project root is the folder holding `project.godot`. gdarch finds it by searc
 - The project data folder is `.godot/`, which the dot rule skips. When `project.godot` sets `application/config/use_hidden_project_data_directory=false`, it is `godot/` at the project root, and gdarch skips that folder too. A `godot/` folder below the root is walked. Godot's `EditorFileSystem::_should_skip_directory` skips the same folder (`editor/file_system/editor_file_system.cpp`, 4.7-stable, lines 3477-3480), named by `ProjectSettings` (`core/config/project_settings.cpp`, 4.7-stable, lines 885-886).
 - The script templates folder is the one the `editor/script/templates_search_path` setting of `project.godot` names, `res://script_templates` when the setting is absent. The name and default come from Godot's `doc/classes/ProjectSettings.xml` at `4.7-stable` (checked 2026-11-22). A setting that names a missing folder, `res://` itself or a path outside `res://` skips nothing and is not an error.
 - Godot's editor scan does not skip the script templates folder: `EditorFileSystem::_should_skip_directory` checks only for the project data folder, nested projects and `.gdignore`. gdarch skips it anyway. Templates hold placeholders such as `extends _BASE_` that never resolve, and a template with a `class_name` or a `preload` would add fake vertices and dependencies. Godot's own guide says the same and tells users to add a `.gdignore` there. **Source:** Godot docs, "Creating script templates" (checked 2026-11-22): "This may lead to an issue of a script parser treating those templates as actual scripts within a project. To avoid this, make sure to ignore the directory containing them by creating an empty .gdignore file."
-- Godot's editor scan skips every folder whose name starts with `.`, on every OS (`editor/file_system/editor_file_system.cpp`, 4.7-stable, lines 1178-1180). For a file it asks the OS whether the file is hidden. On Linux, `DirAccessUnix::is_hidden` treats a leading `.` as hidden. On macOS, `DirAccessMacOS::is_hidden` reads the Finder hidden flag (`NSURLIsHiddenKey`) and falls back to the leading `.` only when that read fails (`platform/macos/dir_access_macos.mm`, 4.7-stable, lines 83-91). On Windows, Godot skips only a file with the hidden attribute (`drivers/windows/dir_access_windows.cpp`, 4.7-stable, line 111), so it scans a file like `.tool.gd`. gdarch skips dot names on every OS, so one project gives the same output everywhere.
+- Godot's editor scan skips every folder whose name starts with `.`, on every OS (`editor/file_system/editor_file_system.cpp`, 4.7-stable, lines 1178-1180; 4.8-rc2, lines 1175-1177). For a file it asks the OS whether the file is hidden. On Linux, `DirAccessUnix::is_hidden` treats a leading `.` as hidden. On macOS, `DirAccessMacOS::is_hidden` reads the Finder hidden flag (`NSURLIsHiddenKey`) and falls back to the leading `.` only when that read fails (`platform/macos/dir_access_macos.mm`, 4.7-stable and 4.8-rc2, lines 83-91). On Windows, Godot skips only a file with the hidden attribute (`drivers/windows/dir_access_windows.cpp`, 4.7-stable, line 111; 4.8-rc2, line 118), so it scans a file like `.tool.gd`. gdarch skips dot names on every OS, so one project gives the same output everywhere.
 - A `.gdignore` file's contents are ignored, as Godot does. Discovery checks only that the file exists and never reads it as a pattern file.
 - The top-level `exclude` list in `gdarch.toml` (gitignore patterns) removes more files, on top of `.gdignore`. It never removes a `.uid` or `.import` file, which still gives the uid of a file on disk.
 - Each discovered file is read once.
@@ -81,7 +81,7 @@ The project root is the folder holding `project.godot`. gdarch finds it by searc
 - An **external file** is a project file under `addons/`. Rules may count dependencies into it but never flag anything inside it. The engine drops violations whose `path` is an external file after all rules run, and drops unresolved items in an external file before it counts them. A reference from a non-external file into `addons/` still counts.
 - `project.godot` is not a vertex. It provides the autoload table, `[global_group]` and the main scene path.
 - A `.uid` file is not a vertex. Since Godot 4.4, `player.gd.uid` holds the uid of `player.gd`. Discovery reads its bytes, and the `scene` module parses it for the uid table.
-- An `.import` file is not a vertex either. `icon.png.import` holds the uid of `icon.png` as `uid=` in its `[remap]` section, where Godot writes it (`core/io/resource_importer.cpp`, 4.7-stable, line 609). Discovery reads its bytes, and the `scene` module parses it for the uid table. gdarch reads no `source_file=`, which Godot 4.7 writes under `[deps]`, and never reads `.godot/uid_cache.bin`, which is editor state in a folder discovery skips.
+- An `.import` file is not a vertex either. `icon.png.import` holds the uid of `icon.png` as `uid=` in its `[remap]` section, where Godot writes it (`core/io/resource_importer.cpp`, 4.7-stable, line 609; 4.8-rc2, line 606). Discovery reads its bytes, and the `scene` module parses it for the uid table. gdarch reads no `source_file=`, which Godot 4.7 writes under `[deps]`, and never reads `.godot/uid_cache.bin`, which is editor state in a folder discovery skips.
 - Other files (`.png`, `.glb` and so on) are not vertices. A path to one still counts as existing for `missing-resource-path`.
 - Users drop test folders from the project with the top-level `exclude`.
 
@@ -204,7 +204,7 @@ A dependency counts if any scene that runs the script resolves it, and counts on
 
 ### 4.4 Engine names and unresolved items
 
-gdarch embeds Godot 4.7's class, singleton and virtual method names in the binary, along with each class's parent and members and the global names, all from its `extension_api.json`.
+gdarch embeds the class, singleton and virtual method names in the binary, along with each class's parent and members and the global names, all from the `extension_api.json` of each supported version.
 
 A name resolves the way GDScript resolves it at compile time: to a local, a value of the enum it sits in, an own or inherited member, an enclosing class's member, a project class, an autoload, an engine class or singleton, a class `extension-classes` lists (7.2), a global constant or enum value, or a utility function. Inherited members come from the `extends` chain through project scripts, then through engine classes. A listed extension class makes no dependency, and as a base it stops the walk, since gdarch can't see its members. A dependency is **unresolved** when its target name resolves to none of these, when a `load` path is neither a literal nor a constant that one string literal sets, or when a path names a missing file. A signal flow is unresolved when gdarch can't infer the receiver type of a `connect()` call. Unresolved items stay in the output and are counted in the summary, except those in an external file (2.3).
 
@@ -219,10 +219,10 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 - Every rule has a stable kebab-case ID and a level: `off`, `warn` or `error`. Only `error` fails a check.
 - IDs are flat. Each rule's family (coupling, boundaries, node access, signals) is metadata.
 - Every built-in applies to every supported Godot version. Rules, presets, `forbid` rules and rule pages stay the same at every version; only the engine names a rule resolves against change.
-- Every built-in cites at least one **source**: a published reference with a title, a URL (Godot docs pinned to `/en/4.7/`), a quoted sentence, a **strength** (`verified` or `loose`) and an optional note such as "no number". teklondike, broquel, agent skills and blog posts like dredyson.com are not sources.
+- Every built-in cites at least one **source**: a published reference with a title, a URL (Godot docs pinned to `/en/4.7/`, the newest supported version with a stable release), a quoted sentence, a **strength** (`verified` or `loose`) and an optional note such as "no number". teklondike, broquel, agent skills and blog posts like dredyson.com are not sources.
 - `recommended` holds rules with a verified source and few false positives, all at `error`. `strict` is `recommended` plus the rules with loose sources, thresholds nobody published, or too many false positives on real projects for an `error`, which it adds at `warn`. There is no "all" preset.
 - One exception: `root-node-access` sits in `recommended` with loose sources only. A lookup from the root names nodes of every scene above it, and it rarely misfires, but no published source found so far says so outright. Godot's best practices pages (checked 2026-11-29) cover `/root` only for autoloads.
-- Another exception: `class-ref-cycle` sits in `strict` at `warn` with verified sources. Godot 4.7 compiles a cycle of `class-ref` dependencies (see the rule's page), so it is coupling, not a defect. `dependency-cycle` ignores `class-ref` dependencies and stays in `recommended`.
+- Another exception: `class-ref-cycle` sits in `strict` at `warn` with verified sources. Godot compiles a cycle of `class-ref` dependencies (see the rule's page), so it is coupling, not a defect. `dependency-cycle` ignores `class-ref` dependencies and stays in `recommended`.
 - Rules that do nothing without user data (`layer-dependency`, `port-only-use`, `protected-use`) sit in `recommended` and pass when nothing is declared.
 - Every rule has an `exclude` setting (see [8.2](#82-per-rule-exclude)) and a `level`.
 
@@ -277,7 +277,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 #### `class-ref-cycle`
 
 - **Flags** one tangle of project files per violation, where the files reach each other through all dependencies but not without the `class-ref` ones. A tangle of all dependencies whose members are also a tangle without the `class-ref` ones belongs to `dependency-cycle` alone. When a `class-ref` joins more files to such a tangle, `dependency-cycle` reports the core and this rule the larger tangle. `path`, the named paths, `related`, the message, the `regular` output, `exclude` and the baseline are those of `dependency-cycle`, over every dependency inside the tangle.
-- **Why `strict`:** Godot 4.7 compiles a cycle of `class-ref` dependencies. The rule's page cites the analyzer source (tag, file and lines).
+- **Why `strict`:** Godot compiles a cycle of `class-ref` dependencies. The rule's page cites the analyzer source (tag, file and lines).
 - **Sources:** the same as `dependency-cycle`, plus the Godot analyzer lines on its page (verified).
 
 #### `folder-cycle`
@@ -361,7 +361,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
   - a `res://..` path that climbs out of the project, which only a tool script reads;
   - a string with a `%`, a format template such as `res://icons/%s.png`, and a bare `uid://`, a prefix to test for;
   - an `ext_resource` with an unknown `uid` whose `path` is a file that is no project file and has no `.uid` or `.import` file beside it, such as a binary resource (`.res`, `.mesh`, `.theme` and so on), which keeps its uid in a header gdarch doesn't read.
-    - Godot skips the unknown-uid warning in the editor when the file at the path has the scene's uid (`scene/resources/resource_format_text.cpp`, 4.7-stable, lines 491-504); a binary resource's header holds that uid (`core/io/resource_format_binary.cpp`, 4.7-stable, lines 978-986).
+    - Godot skips the unknown-uid warning in the editor when the file at the path has the scene's uid (`scene/resources/resource_format_text.cpp`, 4.7-stable, lines 491-504; 4.8-rc2, lines 479-492); a binary resource's header holds that uid (`core/io/resource_format_binary.cpp`, 4.7-stable, lines 978-986; 4.8-rc2, lines 969-977).
     - A never-imported texture passes too, since it has no `.import` file either.
 - **Known counterexamples.** A save or generation target that doesn't exist yet, such as `ResourceSaver.save(theme, "res://temp.tres")`, and a path to build output that is gitignored, such as `res://doc/_build/html`, are flagged. Baseline them.
 - **Sources:** Godot docs, file system ("Never move assets from outside Godot, or dependencies will have to be fixed manually"); UID changes coming to Godot 4.4 (verified).
@@ -408,9 +408,9 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 #### `dropped-scene-child`
 
-- **Flags** one violation per subscene X where a project scene adds a child below a node inside X without `[editable path="X"]`. Godot drops that child when it saves or exports the scene. The packer skips a node whose owner is a non-editable instance, and every node below it (`scene/resources/packed_scene.cpp`, 4.7-stable, lines 799-801). The editor runs it on every save, and an export runs it again on each scene (`editor/export/editor_export_platform.cpp`, 4.7-stable, lines 1086-1094). Scenes under `addons/` are never flagged, and neither is an X that instances an imported file such as a `.glb`, as in `editable-children`.
+- **Flags** one violation per subscene X where a project scene adds a child below a node inside X without `[editable path="X"]`. Godot drops that child when it saves or exports the scene. The packer skips a node whose owner is a non-editable instance, and every node below it (`scene/resources/packed_scene.cpp`, 4.7-stable, lines 799-801; 4.8-rc2, lines 883-885). The editor runs it on every save, and an export runs it again on each scene (`editor/export/editor_export_platform.cpp`, 4.7-stable, lines 1086-1094; 4.8-rc2, lines 1090-1098). Scenes under `addons/` are never flagged, and neither is an X that instances an imported file such as a `.glb`, as in `editable-children`.
 - With the tag, the same child is `editable-children`'s.
-- **Source:** the engine source above, read at the `4.7-stable` tag (verified: the code is the behavior, with no false positive).
+- **Source:** the engine source above, read at the `4.7-stable` and `4.8-rc2` tags (verified: the code is the behavior, with no false positive).
 - **Baseline:** key is the subscene path X.
 
 #### `editable-children`
@@ -421,7 +421,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 - A child added below X without the tag is `dropped-scene-child`'s.
 - There is no exemption option. Exceptions such as collision shapes use the baseline or `exclude`, since `.tscn` files have no inline suppression.
 - **Source:** abmarnie, README line 93 (loose, checked 2026-11-15): "Keep subscene children non-editable for encapsulation. Exceptions can be made (e.g., for editing collision shapes)."
-- **Docs:** if Godot 4.7 can expose an inner node of a subscene without Editable Children, the rule page points to that as the fix.
+- **Docs:** if Godot can expose an inner node of a subscene without Editable Children, the rule page points to that as the fix.
 - **Baseline:** key is the subscene path X.
 
 #### `script-inheritance-depth`
@@ -464,7 +464,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 #### `signal-by-name`
 
 - **Flags** `connect("x", ...)` and `emit_signal("x")` with a string or `StringName` literal first argument.
-- **Source:** Godot 4.7 `Object.connect` reference (verified).
+- **Source:** Godot `Object.connect` reference (verified).
 - **Baseline:** key is the signal name.
 
 #### `local-bus-signal`
@@ -1422,7 +1422,7 @@ Places where the tickets left a gap or disagreed, and the reading this spec take
 - **Config warnings in JSON** have `path` and `message`. The tickets name the `warnings` list but not its fields.
 - **Build order.** The code layers ticket's eight steps stop at the baseline. Steps 6, 11, 12 and 13 here add config, the other commands, docs and CI in pipeline order.
 - **`hyperfine`** is named for `just bench` but had no pin. It goes in `[package.metadata.bin]` with the version picked at implementation.
-- **Engine names.** gdarch embeds names from 4.7's `extension_api.json`, plus the constants and functions of `@GDScript` from `godot --doctool`, which the extension API leaves out. How the embedded list is generated is an implementation detail. The class list also holds the builtin types, the global enums and `Variant`, so `var e: Error` is no unresolved name.
+- **Engine names.** gdarch embeds names from the `extension_api.json` of each supported version, plus the constants and functions of `@GDScript` from `godot --doctool`, which the extension API leaves out. How the embedded list is generated is an implementation detail. The class list also holds the builtin types, the global enums and `Variant`, so `var e: Error` is no unresolved name.
 - **Unresolved names** (4.4). "A target name" is read as any bare name: one in type position (an `extends` target, a type hint, the type after `is` or `as`) and one used as a value (`Rocket.new()`, `position`). In type position, an ancestor's inner class, enum or constant resolves it. As a value, any ancestor member does. A name inside an inner class walks that class's `extends` chain, then each enclosing class's, then the file's. A class with no `extends` inherits `RefCounted`. When the walk meets a script that failed to parse, the file itself included, or a base it can't follow (a missing class, a file that isn't a project script, a sibling inner class, a class `extension-classes` lists), the name counts as nothing, since that class may declare it. A name naming an autoload whose file is missing counts as a missing path. Two readings differ from Godot 4.7, which #93 probed. An enclosing class's `var`, `func`, `signal`, `static var`, `static func` and engine members resolve inside an inner class, though Godot rejects them there. A sibling inner class as a base stops the walk, so names inside the subclass count as nothing. Both only change the result on code that Godot refuses to parse, and the editor already reports it. #94 would have matched Godot, and the user closed it: on seven real projects it changed no output. The user picked the value reading in #48, and #91 added the inheritance walk.
 - **Unresolved paths** (4.4). "A path names a missing file" is read as a file that isn't on disk. A file on disk that isn't a project file (`icon.png`, an excluded script) resolves to nothing, and so does a folder. An unknown `uid://` counts as unresolved, since gdarch reads the uids of imported files from their `.import` files. An `ext_resource` with a known uid of such a file resolves to nothing whatever its `path` says.
 - **Unresolved in the output** (4.4). "Unresolved items stay in the output" is read as the `json` `unresolved` list (10.3). The user picked this in #48.
