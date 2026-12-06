@@ -49,7 +49,7 @@ Out of v0.1:
 - Repo-structure checks, such as tests mirroring the app folder.
 - Performance rules, such as `get_node()` inside `_process()`.
 - Signal chain length and signal loops, which have no published source.
-- Checks that only guard export correctness, such as requiring the `[editable]` tag.
+- Checks that only guard export correctness, such as requiring the `[editable]` tag, or snake_case file and folder names. `missing-resource-path` already flags a `res://` path whose case differs from the file ([issue 184](https://github.com/TeKrop/gdarch/issues/184)).
 - A fact cache (planned for after v0.1, see [12.6](#126-speed-determinism-and-cache-readiness)).
 - Tree-sitter `query` matching and a `[[require]]` kind for project rules (after v0.1).
 - An HTML architecture report (after v0.1, its own map, [issue 30](https://github.com/TeKrop/gdarch/issues/30)).

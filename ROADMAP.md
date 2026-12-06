@@ -10,7 +10,6 @@ Planned work, grouped by theme. Items have no order and no dates. Each links its
 
 - An `unused-file` rule ([#112](https://github.com/TeKrop/gdarch/issues/112))
 - An `export-preload-default` rule ([#183](https://github.com/TeKrop/gdarch/issues/183))
-- A `file-name-case` rule ([#184](https://github.com/TeKrop/gdarch/issues/184))
 - A `call-by-name` rule ([#185](https://github.com/TeKrop/gdarch/issues/185))
 - An `autoload-invades` rule ([#186](https://github.com/TeKrop/gdarch/issues/186))
 - A strict rule for attaching nodes to the root ([#202](https://github.com/TeKrop/gdarch/issues/202))
