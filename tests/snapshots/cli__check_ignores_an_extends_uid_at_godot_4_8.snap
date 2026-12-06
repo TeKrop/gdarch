@@ -11,7 +11,8 @@ info:
 success: true
 exit_code: 0
 ----- stdout -----
-Checked 2 files (2 gd) in [TIME]
+Checked 3 files (2 gd, 1 tscn) in [TIME], 1 unparsed
 All checks passed
 
 ----- stderr -----
+warning: tests/fixtures/godot-version/behaviors/nameless.tscn:3:1: Missing 'name' field from node tag

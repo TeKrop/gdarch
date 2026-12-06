@@ -11,10 +11,6 @@ use crate::text::{self, Property, Section, Value};
 /// Facts about the scene or resource at project-relative `path`, read as
 /// the Godot version `godot` reads it. Reads no engine version from
 /// `format=`, and needs no `load_steps`.
-#[expect(
-    unused_variables,
-    reason = "no scene fact differs between the supported versions yet"
-)]
 pub(crate) fn extract(path: &str, bytes: &[u8], godot: GodotVersion) -> SceneFacts {
     let text = text::decode(bytes);
     let mut extractor = Extractor {
@@ -25,6 +21,7 @@ pub(crate) fn extract(path: &str, bytes: &[u8], godot: GodotVersion) -> SceneFac
         },
         uses: Vec::new(),
         error: None,
+        godot,
     };
     let parsed = text::parse(&text);
     for section in &parsed.sections {
@@ -81,6 +78,7 @@ struct Extractor {
     facts: SceneFacts,
     uses: Vec<Use>,
     error: Option<ParseError>,
+    godot: GodotVersion,
 }
 
 /// One `ExtResource("id")` in the file, before its entry is looked up.
@@ -148,8 +146,22 @@ impl Extractor {
         });
     }
 
+    /// The `name` of a `[node]`. A node without one is skipped, and at a
+    /// version where Godot rejects the scene for it, the scene's parse error.
+    fn node_name(&mut self, section: &Section<'_>) -> Option<String> {
+        let name = section.text("name");
+        if name.is_none() && self.godot.node_needs_name() {
+            self.error.get_or_insert_with(|| ParseError {
+                line: section.span.line,
+                column: section.span.column,
+                message: "Missing 'name' field from node tag".to_string(),
+            });
+        }
+        name
+    }
+
     fn node(&mut self, section: &Section<'_>) {
-        let Some(name) = section.text("name") else {
+        let Some(name) = self.node_name(section) else {
             return;
         };
         let parent = section.text("parent");
@@ -421,6 +433,30 @@ mod tests {
             "the first error in the file wins"
         );
         assert_eq!(facts.ext_resources.len(), 1, "the entry is still read");
+    }
+
+    #[test]
+    fn extract_reads_a_node_without_a_name_silently_at_godot_4_7() {
+        let facts = nameless_node(GodotVersion::V4_7);
+        assert!(facts.parse_error.is_none(), "{facts:?}");
+        assert_eq!(facts.nodes.len(), 1, "only the named node is kept");
+    }
+
+    #[test]
+    fn extract_reports_a_node_without_a_name_at_godot_4_8() {
+        let facts = nameless_node(GodotVersion::V4_8);
+        let error = facts.parse_error.expect("the node has no `name`");
+        assert_eq!(
+            (error.line, error.column, error.message.as_str()),
+            (3, 1, "Missing 'name' field from node tag")
+        );
+        assert_eq!(facts.nodes.len(), 1, "the rest is still read");
+    }
+
+    fn nameless_node(godot: GodotVersion) -> SceneFacts {
+        let text =
+            "[gd_scene format=3]\n\n[node type=\"Node\"]\n\n[node name=\"B\" type=\"Node\"]\n";
+        extract("a.tscn", text.as_bytes(), godot)
     }
 
     #[test]
