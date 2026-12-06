@@ -97,7 +97,7 @@ Each `check` and `baseline` run checks the project as one target Godot version. 
 - A `config_version` below 5 is a Godot 3 project, and the run exits 2, with or without the flag. Godot 3 writes `config_version=4` (`core/project_settings.h`, 3.6-stable, line 150), and Godot 4.0 and later write 5 (`core/config/project_settings.h`, 4.7-stable, line 161). A missing `config_version` isn't Godot 3.
 - Versions compare as numbers, so `4.10` is newer than `4.7`.
 - A declared version older than the oldest supported one gives the config warning `project.godot targets Godot 4.6; gdarch supports 4.7 and later, so it checks as 4.7`, and the run checks as the oldest supported version.
-- A declared version newer than the newest gives the config warning `project.godot targets Godot 4.9; this gdarch knows up to 4.7, so it checks as 4.7. A newer gdarch may support it`, and the run checks as the newest.
+- A declared version newer than the newest gives the config warning `project.godot targets Godot 4.9; this gdarch knows up to 4.8, so it checks as 4.8. A newer gdarch may support it`, and the run checks as the newest.
 - Both warnings name the declared version and the supported versions of the binary. With `--godot-version` neither prints. `baseline` refuses the flag (11).
 - `gdarch.toml` has no key for the version, and `gdarch init` writes none.
 
