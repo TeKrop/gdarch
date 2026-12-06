@@ -16,7 +16,7 @@ use std::fmt;
 use std::time::Duration;
 
 use annotate_snippets::renderer::Style;
-use escape::{escaped_violations, without_c1};
+use escape::{escape_controls, escaped_violations, without_c1};
 pub use json::SCHEMA_VERSION;
 pub(crate) use markdown::to_terminal;
 use style::{CAUTION, DIM, VERB};
@@ -148,7 +148,7 @@ fn violation_text(outcome: &Outcome, format: Format) -> Result<String, fmt::Erro
     let found = escaped_violations(&report.violations);
     if report.statistics {
         let shown: Vec<&Violation> = found.iter().chain(stale.iter()).collect();
-        let from_cwd = report.root_from_cwd.as_str();
+        let from_cwd = &*escape_controls(&report.root_from_cwd);
         // `github` stays plain, as its summary does, escapes each path so a
         // newline in it can't start a workflow command, and keeps its parse
         // warning annotations.
@@ -188,7 +188,7 @@ fn violations(
     stale: &[Violation],
 ) -> Result<String, fmt::Error> {
     let report = &outcome.report;
-    let from_cwd = report.root_from_cwd.as_str();
+    let from_cwd = &*escape_controls(&report.root_from_cwd);
     let mut out = String::new();
     match format {
         // A stale entry has no line or related entry, so `regular` shows only
