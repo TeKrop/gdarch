@@ -101,7 +101,7 @@ An engine class like `Node` is the common target that isn't a project file, and
 it resolves to nothing. gdarch embeds Godot 4.7's class, builtin type, global
 enum, singleton and virtual method names. It also embeds each class's parent
 and members, and the global constants, global enum values and utility
-functions. `just engine-names` regenerates them from a Godot binary.
+functions. `just engine-names <minor>` regenerates them from godot-cpp's published extension API.
 
 A name that `extension-classes` in `gdarch.toml` lists resolves to nothing,
 like an engine class. A GDExtension library registers these classes, and gdarch

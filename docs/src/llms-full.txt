@@ -6358,7 +6358,7 @@ An engine class like `Node` is the common target that isn't a project file, and
 it resolves to nothing. gdarch embeds Godot 4.7's class, builtin type, global
 enum, singleton and virtual method names. It also embeds each class's parent
 and members, and the global constants, global enum values and utility
-functions. `just engine-names` regenerates them from a Godot binary.
+functions. `just engine-names <minor>` regenerates them from godot-cpp's published extension API.
 
 A name that `extension-classes` in `gdarch.toml` lists resolves to nothing,
 like an engine class. A GDExtension library registers these classes, and gdarch
@@ -7064,4 +7064,4 @@ just install-tools
 
 ## Before you open a pull request
 
-Run `just check`. It runs `cargo fmt --check`, clippy, the complexity and module checks, the tests, the typo check, the dependency check, the package build and a strict build of this site. CI runs the same recipe.
+Run `just check`. It runs `cargo fmt --check`, clippy, the complexity and module checks, the tests, the typo check, the dependency check, the package build and a strict build of this site. CI runs the same recipe, and one more step, `just engine-names-check`, which downloads godot-cpp's extension API files to confirm the engine name tables are unedited. `just check` makes no network request.
