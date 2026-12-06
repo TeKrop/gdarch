@@ -109,7 +109,8 @@ impl GodotVersion {
     #[cfg(test)]
     const ALL: [Self; 1] = [Self::V4_7];
 
-    // A new variant fails to compile here until `ALL` lists it.
+    // A new variant fails to compile here, a reminder to add it to `ALL`,
+    // which `all_lists_every_variant` then checks.
     #[cfg(test)]
     const _ALL_IS_COMPLETE: () = match Self::V4_7 {
         Self::V4_7 => (),
@@ -171,6 +172,21 @@ mod tests {
     fn the_newest_version_is_the_default() {
         assert_eq!(GodotVersion::ALL.last(), Some(&GodotVersion::default()));
         assert!(GodotVersion::ALL.is_sorted());
+    }
+
+    #[test]
+    #[expect(
+        clippy::as_conversions,
+        reason = "only `as` reads a fieldless enum's discriminant"
+    )]
+    fn all_lists_every_variant() {
+        // Variants count up from 0 in declaration order, and the newest, the default, comes last.
+        let variants = GodotVersion::default() as usize + 1;
+        assert_eq!(
+            GodotVersion::ALL.len(),
+            variants,
+            "add the new variant to `GodotVersion::ALL`"
+        );
     }
 
     #[test]
