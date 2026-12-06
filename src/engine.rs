@@ -174,6 +174,20 @@ impl GodotVersion {
         }
     }
 
+    /// Whether a `[node]` without a `name` makes Godot reject the scene.
+    ///
+    /// - 4.7: no. `_parse_node_tag` skips the missing name and reads on
+    ///   (`scene/resources/resource_format_text.cpp`, 4.7-stable, lines 202-204).
+    /// - 4.8: yes. It fails with `ERR_FILE_CORRUPT` and "Missing 'name' field
+    ///   from node tag" (`scene/resources/resource_format_text.cpp`, 4.8-rc2
+    ///   build commit 5ba7e0ac, lines 201-207).
+    pub(crate) const fn node_needs_name(self) -> bool {
+        match self {
+            Self::V4_7 => false,
+            Self::V4_8 => true,
+        }
+    }
+
     /// Whether `name` is an engine class or type a script can name.
     pub(crate) fn is_class(self, name: &str) -> bool {
         self.tables().classes.binary_search(&name).is_ok()

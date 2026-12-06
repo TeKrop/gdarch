@@ -13,7 +13,7 @@ exit_code: 0
 ----- stdout -----
 tests/fixtures/godot-version/behaviors/child.gd: warning[script-inheritance-depth] the script is 2 project classes deep, more than the max of 1
 
-Checked 2 files (2 gd) in [TIME]
+Checked 3 files (2 gd, 1 tscn) in [TIME]
 Found 1 warning
 Read the rule with gdarch rule script-inheritance-depth
 
