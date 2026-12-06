@@ -152,11 +152,15 @@ engine-names-check:
     set -euo pipefail
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
+    count=0
     for dir in src/engine/4.*/; do
         minor=$(basename "$dir"); minor=${minor#4.}
         just engine-names-into "$minor" "$tmp/4.$minor"
         diff -r "$tmp/4.$minor" "$dir" || { echo "src/engine/4.$minor is stale or edited by hand. Run: just engine-names $minor" >&2; exit 1; }
+        echo "4.$minor: SHA-256 matches the pin and the tables match godot-cpp {{ godot_cpp_commit }}"
+        count=$((count + 1))
     done
+    echo "engine-names-check: $count version(s) up to date"
 
 # Look for typos in the whole repo.
 typos:
