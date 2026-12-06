@@ -39,4 +39,4 @@ just install-tools
 
 ## Before you open a pull request
 
-Run `just check`. It runs `cargo fmt --check`, clippy, the complexity and module checks, the tests, the typo check, the dependency check, the package build and a strict build of this site. CI runs the same recipe.
+Run `just check`. It runs `cargo fmt --check`, clippy, the complexity and module checks, the tests, the typo check, the dependency check, the package build and a strict build of this site. CI runs the same recipe, and one more step, `just engine-names-check`, which downloads godot-cpp's extension API files to confirm the engine name tables are unedited. `just check` makes no network request.
