@@ -34,7 +34,7 @@ In v0.1:
 
 - Godot 4.7 and 4.8, GDScript only. This is the one place SPEC lists the supported versions. Cite every supported tag with its own lines, and link to the newest supported version that has a stable release. Godot 4.8 has no tag in godotengine/godot yet, so `4.8-rc2` means build commit `5ba7e0ac`.
 - A CLI with four commands: `check`, `baseline`, `init`, `rule`.
-- 27 built-in rules in two presets, plus `[[forbid]]` project rules.
+- 28 built-in rules in two presets, plus `[[forbid]]` project rules.
 - Inline suppressions, per-rule exclusions and a baseline.
 - Five output formats: `concise`, `regular`, `full`, `json`, `github`.
 - A Zensical site on GitHub Pages, binaries for six targets, and a crates.io package from 0.1.0.
@@ -227,7 +227,7 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 - Rules that do nothing without user data (`layer-dependency`, `port-only-use`, `protected-use`) sit in `recommended` and pass when nothing is declared.
 - Every rule has an `exclude` setting (see [8.2](#82-per-rule-exclude)) and a `level`.
 
-### 5.2 The 27 rules
+### 5.2 The 28 rules
 
 `recommended` has 12 rules at `error`. `strict` adds 16 at `warn`, `allowed-autoloads`, `unused-file` and `member-by-name` among them.
 
@@ -448,7 +448,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 #### `member-by-name`
 
-- **Flags** `call()`, `callv()`, `call_deferred()`, `set()` and `get()` with a string or `StringName` literal first argument, on a receiver the script tells: the own object, as a bare call or through `self`, a node lookup, an engine getter's object, a local or parameter whose type hint or value names a class, or a member variable of the class the code sits in whose declaration says what it holds. Every method has a typed form, `Callable.call_deferred()` included (`doc/classes/Callable.xml`, 4.7-stable and build commit 5ba7e0ac, line 114).
+- **Flags** `call()`, `callv()`, `call_deferred()`, `set()` and `get()` with a string or `StringName` literal first argument, on a receiver the script tells: the own object, as a bare call or through `self`, a node lookup, an engine getter's object, a local or parameter whose type hint or value names a class or one of these objects, or a member variable of the class the code sits in whose declaration says what it holds. A member read on an engine getter's object stays the engine's (4.2), so `get_tree().current_scene.call("x")` is flagged. Every method has a typed form, `Callable.call_deferred()` included (`doc/classes/Callable.xml`, 4.7-stable and build commit 5ba7e0ac, line 114).
 - **Passes** a receiver typed `Dictionary`, `Callable` or `Variant`: among the builtin types, only `Dictionary.get()` and `set()` and `Callable.call()`, `callv()` and `call_deferred()` take a first argument that isn't an int index, and it names no member (`extension_api.json` 4.7 and 4.8). An untyped receiver, a member chain `a.b` and a member a parent script declares pass, since gdarch can't tell what they hold. A name with a `/`, such as `parameters/playback`, is a property path with no typed form and passes. `set_deferred()`, `tween_property()` and `has_method()` take names with no typed form and are not checked.
 - **Message:** `` `set()` names the property `visible` by a string ``, or `the method` for the three calls.
 - **Sources:** Godot docs, Scene organization (loose: ranks a `Callable` above a method call); Godot interfaces (loose: labels `call("set_visible", false)` a dynamic lookup without judging it).

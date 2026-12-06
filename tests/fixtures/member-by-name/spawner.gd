@@ -27,6 +27,14 @@ func aim(enemy: Node2D, data: Dictionary[String, int], done: Callable, other) ->
 	set_deferred("visible", true)
 	enemy.set("position", Vector2.ZERO)
 	$Tree.get("parameters/playback")
+	self.hud.get("text")
+	get_tree().current_scene.call("spawn")
+	var anything: Variant = hud
+	anything.get("text")
+	var copy = hud
+	copy.get("text")
+	var stats := {}
+	stats.get("hp")
 
 
 func spawn() -> void:

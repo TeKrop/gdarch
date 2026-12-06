@@ -9,8 +9,11 @@ tests/fixtures/member-by-name/spawner.gd:13:13: error[member-by-name] `call_defe
 tests/fixtures/member-by-name/spawner.gd:14:6: error[member-by-name] `get()` names the property `text` by a string
 tests/fixtures/member-by-name/spawner.gd:18:8: error[member-by-name] `callv()` names the method `look_at` by a string
 tests/fixtures/member-by-name/spawner.gd:28:8: error[member-by-name] `set()` names the property `position` by a string
-tests/fixtures/member-by-name/spawner.gd:40:9: error[member-by-name] `set()` names the property `text` by a string
+tests/fixtures/member-by-name/spawner.gd:30:11: error[member-by-name] `get()` names the property `text` by a string
+tests/fixtures/member-by-name/spawner.gd:31:27: error[member-by-name] `call()` names the method `spawn` by a string
+tests/fixtures/member-by-name/spawner.gd:35:7: error[member-by-name] `get()` names the property `text` by a string
+tests/fixtures/member-by-name/spawner.gd:48:9: error[member-by-name] `set()` names the property `text` by a string
 
 Checked 1 file (1 gd) in [TIME]
-Found 8 errors
+Found 11 errors
 Read the rule with gdarch rule member-by-name

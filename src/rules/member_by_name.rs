@@ -8,7 +8,7 @@ use crate::model::{self, Level, Origin, Project, Start, Violation};
 /// first argument that names no member: a `Dictionary` key, a `Callable`
 /// argument, or anything for an untyped `Variant`. The other builtin types
 /// with these methods take an int index (`extension_api.json` 4.7 and 4.8).
-const NO_MEMBER: [&str; 3] = ["Callable", "Dictionary", "Variant"];
+const NOT_A_MEMBER_NAME: [&str; 3] = ["Callable", "Dictionary", "Variant"];
 
 declare_rule! {
     /// Flags `call()`, `callv()`, `call_deferred()`, `set()` and `get()`
@@ -42,9 +42,11 @@ declare_rule! {
               method has a typed form: `spawn()`, `spawn.call_deferred()` or \
               `spawn.callv(args)`, and every property can be read and written \
               directly. A receiver typed as a `Dictionary` or a `Callable` passes, \
-              since its `get()` takes a key and its `call()` an argument. So \
-              does a property path such as `parameters/playback`, which has no \
-              typed form.",
+              since its `get()` takes a key and its `call()` an argument. So does \
+              a `Variant`, an untyped receiver, a member chain such as \
+              `hud.label` and a member a parent script declares, since gdarch \
+              can't tell what they hold, and a property path such as \
+              `parameters/playback`, which has no typed form.",
         diagram: None,
         examples: &[],
         fix: Fix {
@@ -109,9 +111,9 @@ impl Rule for MemberByName {
     }
 }
 
-/// Whether `call` is made on an object, whose method or property its
+/// Whether `call` is made on an object whose method or property its
 /// literal names: the script's own, a node, an engine object, or a class
-/// other than those in [`NO_MEMBER`]. A member read on the object hides
+/// other than those in [`NOT_A_MEMBER_NAME`]. A member read on the object hides
 /// what it holds, so the call passes. A name with a `/`, such as
 /// `parameters/playback`, is a property path with no typed form.
 fn names_a_member(call: &model::MemberByName) -> bool {
@@ -120,6 +122,6 @@ fn names_a_member(call: &model::MemberByName) -> bool {
     }
     match &call.object.start {
         Start::Own { .. } | Start::Held(Origin::Lookup { .. } | Origin::Engine) => true,
-        Start::Held(Origin::Class(class)) => !NO_MEMBER.contains(&class.as_str()),
+        Start::Held(Origin::Class(class)) => !NOT_A_MEMBER_NAME.contains(&class.as_str()),
     }
 }
