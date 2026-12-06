@@ -8,7 +8,7 @@ use crate::engine::GodotVersion;
 /// The optional inputs of a [`check`](crate::check) run. Build one from
 /// [`CheckOptions::default`], which checks the whole project with the config
 /// next to `project.godot`, then set the fields you need.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub struct CheckOptions {
     /// The config file to read instead of the `gdarch.toml` next to
