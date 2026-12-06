@@ -58,6 +58,7 @@ declare_rule! {
     /// still form smaller tangles, which the rule reports.
     pub(crate) struct DependencyCycle {
         #[serde(default)]
+        #[cfg_attr(test, schemars(with = "Vec<String>", extend("default" = [])))]
         exempt: Exempt,
     }
     meta: Meta {

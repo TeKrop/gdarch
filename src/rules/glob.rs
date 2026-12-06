@@ -94,27 +94,7 @@ impl Default for Exempt {
 impl<'de> Deserialize<'de> for Exempt {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let globs = Vec::<String>::deserialize(deserializer)?;
-        exempt_matcher(&globs)
-            .map(Self)
-            .map_err(serde::de::Error::custom)
-    }
-}
-
-/// The schema of a list of globs that defaults to none.
-#[cfg(test)]
-impl schemars::JsonSchema for Exempt {
-    fn inline_schema() -> bool {
-        true
-    }
-
-    fn schema_name() -> std::borrow::Cow<'static, str> {
-        Vec::<String>::schema_name()
-    }
-
-    fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
-        let mut schema = Vec::<String>::json_schema(generator);
-        schema.insert("default".into(), serde_json::json!([]));
-        schema
+        exempt_matcher(&globs).map(Self)
     }
 }
 
@@ -131,18 +111,16 @@ impl Exempt {
 }
 
 /// The `exempt` globs as one matcher rooted at the project root, or why one of
-/// them isn't a glob.
-fn exempt_matcher(globs: &[String]) -> Result<Gitignore, String> {
+/// them isn't a glob, as the deserializer's error `E`.
+fn exempt_matcher<E: serde::de::Error>(globs: &[String]) -> Result<Gitignore, E> {
     let mut builder = GitignoreBuilder::new("");
     for glob in globs {
         if let Some(message) = res_path_error(glob) {
-            return Err(message);
+            return Err(E::custom(message));
         }
-        builder
-            .add_line(None, glob)
-            .map_err(|error| error.to_string())?;
+        builder.add_line(None, glob).map_err(E::custom)?;
     }
-    builder.build().map_err(|error| error.to_string())
+    builder.build().map_err(E::custom)
 }
 
 /// The project `files` that `glob`, an entry of the setting `setting`, matches,

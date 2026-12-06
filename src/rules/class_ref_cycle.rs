@@ -50,6 +50,7 @@ declare_rule! {
     /// `dependency-cycle`. Each rule reads its own `exempt`.
     pub(crate) struct ClassRefCycle {
         #[serde(default)]
+        #[cfg_attr(test, schemars(with = "Vec<String>", extend("default" = [])))]
         exempt: Exempt,
     }
     meta: Meta {
