@@ -211,6 +211,20 @@ impl Extractor {
     }
 
     fn connection(&mut self, section: &Section<'_>) {
+        // Godot rejects the whole scene when a connection lacks one of them,
+        // checked in this order (`scene/resources/resource_format_text.cpp`,
+        // 4.7-stable, lines 312-334; 4.8-rc2, lines 313-335, which capitalizes
+        // the message).
+        let missing = ["from", "to", "signal", "method"]
+            .into_iter()
+            .find(|&key| section.attribute(key).is_none());
+        if let Some(key) = missing {
+            self.error.get_or_insert_with(|| ParseError {
+                line: section.span.line,
+                column: section.span.column,
+                message: format!("missing '{key}' field from connection tag"),
+            });
+        }
         let (Some(signal), Some(from), Some(to), Some(method)) = (
             section.text("signal"),
             section.text("from"),
@@ -434,6 +448,22 @@ mod tests {
             "the first error in the file wins"
         );
         assert_eq!(facts.ext_resources.len(), 1, "the entry is still read");
+    }
+
+    #[test]
+    fn extract_reports_a_connection_without_a_field_as_godot_does() {
+        let text = "[gd_scene format=3]\n\n\
+                    [node name=\"A\" type=\"Node\"]\n\n\
+                    [connection signal=\"ready\" to=\".\"]\n\n\
+                    [connection signal=\"ready\" from=\".\" to=\".\" method=\"go\"]\n";
+        let facts = extract("a.tscn", text.as_bytes(), GodotVersion::default());
+        let error = facts.parse_error.expect("the connection has no `from`");
+        assert_eq!(
+            (error.line, error.column, error.message.as_str()),
+            (5, 1, "missing 'from' field from connection tag"),
+            "Godot checks `from` before `method`"
+        );
+        assert_eq!(facts.connections.len(), 1, "the rest is still read");
     }
 
     #[test]
