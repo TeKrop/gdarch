@@ -1,34 +1,58 @@
-//! The class, singleton, member, global and virtual method names of Godot
-//! 4.7.2, from its `extension_api.json`. `just engine-names` rewrites the
-//! lists in `src/engine/`, one entry per line in byte order.
+//! The Godot versions gdarch checks against, and the class, singleton,
+//! member, global and virtual method names of each, from its
+//! `extension_api.json`. `just engine-names` rewrites the lists in
+//! `src/engine/<version>/`, one entry per line in byte order.
 use std::collections::BTreeMap;
+use std::iter;
 use std::sync::LazyLock;
 
-/// Engine classes, builtin types such as `Vector2`, global enums such as
-/// `Error`, native structures, and `Variant`.
-static CLASSES: LazyLock<Vec<&str>> =
-    LazyLock::new(|| include_str!("engine/classes.txt").lines().collect());
+/// A Godot version gdarch checks a project against. The variant order is
+/// the supported list: the first is the oldest supported version, and the
+/// last, the default, is the newest.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+pub(crate) enum GodotVersion {
+    /// Godot 4.7, with the names of 4.7.2.
+    #[default]
+    V4_7,
+}
 
-/// The engine singletons, such as `Input`.
-static SINGLETONS: LazyLock<Vec<&str>> =
-    LazyLock::new(|| include_str!("engine/singletons.txt").lines().collect());
+/// The engine names of one Godot version.
+struct Tables {
+    /// Engine classes, builtin types such as `Vector2`, global enums such as
+    /// `Error`, native structures, and `Variant`.
+    classes: Vec<&'static str>,
+    /// The engine singletons, such as `Input`.
+    singletons: Vec<&'static str>,
+    /// The virtual methods of every engine class, such as `_ready`.
+    virtual_methods: Vec<&'static str>,
+    /// Each engine class's members, and the class it inherits, by class name.
+    members: BTreeMap<&'static str, Members>,
+    /// The global constants, the values of the global enums, and the utility
+    /// functions, such as `KEY_ESCAPE`, `TYPE_INT` and `is_instance_valid`.
+    globals: Vec<&'static str>,
+}
 
-/// The virtual methods of every engine class, such as `_ready`.
-static VIRTUAL_METHODS: LazyLock<Vec<&str>> =
-    LazyLock::new(|| include_str!("engine/virtual_methods.txt").lines().collect());
+/// The [`Tables`] parsed from the files in `src/engine/<$dir>/`, on first use.
+macro_rules! tables {
+    ($dir:literal) => {
+        LazyLock::new(|| Tables {
+            classes: lines(include_str!(concat!("engine/", $dir, "/classes.txt"))),
+            singletons: lines(include_str!(concat!("engine/", $dir, "/singletons.txt"))),
+            virtual_methods: lines(include_str!(concat!(
+                "engine/",
+                $dir,
+                "/virtual_methods.txt"
+            ))),
+            members: include_str!(concat!("engine/", $dir, "/members.txt"))
+                .lines()
+                .filter_map(class_members)
+                .collect(),
+            globals: lines(include_str!(concat!("engine/", $dir, "/globals.txt"))),
+        })
+    };
+}
 
-/// Each engine class's members, and the class it inherits, by class name.
-static MEMBERS: LazyLock<BTreeMap<&str, Members>> = LazyLock::new(|| {
-    include_str!("engine/members.txt")
-        .lines()
-        .filter_map(class_members)
-        .collect()
-});
-
-/// The global constants, the values of the global enums, and the utility
-/// functions, such as `KEY_ESCAPE`, `TYPE_INT` and `is_instance_valid`.
-static GLOBALS: LazyLock<Vec<&str>> =
-    LazyLock::new(|| include_str!("engine/globals.txt").lines().collect());
+static V4_7: LazyLock<Tables> = tables!("4.7");
 
 /// The constants and functions of `@GDScript`, which `extension_api.json`
 /// leaves out, as `godot --doctool` lists them.
@@ -74,97 +98,151 @@ fn class_members(line: &'static str) -> Option<(&'static str, Members)> {
     Some((class, Members { parent, names }))
 }
 
-/// Whether `name` is an engine class or type a script can name.
-pub(crate) fn is_class(name: &str) -> bool {
-    CLASSES.binary_search(&name).is_ok()
+/// The lines of `text`.
+fn lines(text: &'static str) -> Vec<&'static str> {
+    text.lines().collect()
 }
 
-/// Whether `name` is an engine singleton.
-pub(crate) fn is_singleton(name: &str) -> bool {
-    SINGLETONS.binary_search(&name).is_ok()
-}
+impl GodotVersion {
+    /// Every supported version, oldest first.
+    #[cfg(test)]
+    const ALL: [Self; 1] = [Self::V4_7];
 
-/// Whether the engine class `class` or a class it inherits declares a
-/// member `name`. `false` for a name that is no engine class.
-pub(crate) fn has_member(class: &str, name: &str) -> bool {
-    let mut members = MEMBERS.get(class);
-    while let Some(class) = members {
-        if class.names.binary_search(&name).is_ok() {
-            return true;
+    /// The engine names of this version.
+    fn tables(self) -> &'static Tables {
+        match self {
+            Self::V4_7 => &V4_7,
         }
-        members = class.parent.and_then(|parent| MEMBERS.get(parent));
     }
-    false
-}
 
-/// Whether `name` is a global constant, global enum value or utility
-/// function of the engine, or a global name of `GDScript`.
-pub(crate) fn is_global(name: &str) -> bool {
-    GLOBALS.binary_search(&name).is_ok() || GDSCRIPT_GLOBALS.contains(&name)
-}
+    /// Whether `name` is an engine class or type a script can name.
+    pub(crate) fn is_class(self, name: &str) -> bool {
+        self.tables().classes.binary_search(&name).is_ok()
+    }
 
-/// Whether some engine class declares a virtual method `name`.
-pub(crate) fn is_virtual_method(name: &str) -> bool {
-    VIRTUAL_METHODS.binary_search(&name).is_ok()
+    /// Whether `name` is an engine singleton.
+    pub(crate) fn is_singleton(self, name: &str) -> bool {
+        self.tables().singletons.binary_search(&name).is_ok()
+    }
+
+    /// Whether the engine class `class` or a class it inherits declares a
+    /// member `name`. `false` for a name that is no engine class.
+    pub(crate) fn has_member(self, class: &str, name: &str) -> bool {
+        let all = &self.tables().members;
+        let chain = iter::successors(all.get(class), |class| {
+            class.parent.and_then(|parent| all.get(parent))
+        });
+        chain
+            .into_iter()
+            .any(|class| class.names.binary_search(&name).is_ok())
+    }
+
+    /// Whether `name` is a global constant, global enum value or utility
+    /// function of the engine, or a global name of `GDScript`.
+    pub(crate) fn is_global(self, name: &str) -> bool {
+        self.tables().globals.binary_search(&name).is_ok() || GDSCRIPT_GLOBALS.contains(&name)
+    }
+
+    /// Whether some engine class declares a virtual method `name`.
+    pub(crate) fn is_virtual_method(self, name: &str) -> bool {
+        self.tables().virtual_methods.binary_search(&name).is_ok()
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// Each supported version with each of `names`.
+    fn every_version(
+        names: &'static [&'static str],
+    ) -> impl Iterator<Item = (GodotVersion, &'static str)> {
+        GodotVersion::ALL
+            .into_iter()
+            .flat_map(|godot| names.iter().map(move |&name| (godot, name)))
+    }
+
+    #[test]
+    fn the_newest_version_is_the_default() {
+        assert_eq!(GodotVersion::ALL.last(), Some(&GodotVersion::default()));
+        assert!(GodotVersion::ALL.is_sorted());
+    }
+
     #[test]
     fn the_lists_are_sorted_for_binary_search() {
-        for list in [&CLASSES, &SINGLETONS, &VIRTUAL_METHODS, &GLOBALS] {
-            assert!(list.is_sorted(), "run `just engine-names`");
-        }
-        for (class, members) in MEMBERS.iter() {
+        for godot in GodotVersion::ALL {
+            let tables = godot.tables();
+            let lists = [
+                &tables.classes,
+                &tables.singletons,
+                &tables.virtual_methods,
+                &tables.globals,
+            ];
             assert!(
-                members.names.is_sorted(),
-                "{class}: run `just engine-names`"
+                lists.iter().all(|list| list.is_sorted()),
+                "{godot:?}: run `just engine-names`"
+            );
+            let unsorted: Vec<_> = tables
+                .members
+                .iter()
+                .filter(|(_, members)| !members.names.is_sorted())
+                .map(|(class, _)| class)
+                .collect();
+            assert!(
+                unsorted.is_empty(),
+                "{godot:?} {unsorted:?}: run `just engine-names`"
             );
         }
     }
 
     #[test]
     fn the_lists_hold_engine_names() {
-        for name in ["Node2D", "Vector2", "Error", "Variant", "Input"] {
-            assert!(is_class(name), "{name}");
+        for (godot, name) in every_version(&["Node2D", "Vector2", "Error", "Variant", "Input"]) {
+            assert!(godot.is_class(name), "{godot:?} {name}");
         }
-        assert!(is_singleton("Input"));
-        assert!(!is_singleton("Node2D"));
-        assert!(is_virtual_method("_ready"));
-        assert!(!is_class("Player"));
-        assert!(!is_virtual_method("ready"));
+        for godot in GodotVersion::ALL {
+            assert!(godot.is_singleton("Input"), "{godot:?}");
+            assert!(!godot.is_singleton("Node2D"), "{godot:?}");
+            assert!(godot.is_virtual_method("_ready"), "{godot:?}");
+            assert!(!godot.is_class("Player"), "{godot:?}");
+            assert!(!godot.is_virtual_method("ready"), "{godot:?}");
+        }
     }
 
     #[test]
     fn has_member_walks_the_engine_class_chain() {
         // `position` is Node2D's, `queue_free` Node's, `connect` Object's.
-        for name in [
+        let names = &[
             "position",
             "queue_free",
             "NOTIFICATION_READY",
             "connect",
             "ProcessMode",
-        ] {
-            assert!(has_member("Sprite2D", name), "{name}");
+        ];
+        for (godot, name) in every_version(names) {
+            assert!(godot.has_member("Sprite2D", name), "{godot:?} {name}");
         }
-        assert!(!has_member("Node", "position"));
-        assert!(!has_member("Player", "position"));
+        for godot in GodotVersion::ALL {
+            assert!(!godot.has_member("Node", "position"), "{godot:?}");
+            assert!(!godot.has_member("Player", "position"), "{godot:?}");
+        }
     }
 
     #[test]
     fn is_global_holds_the_global_scope_and_gdscript_names() {
-        for name in [
+        let names = &[
             "KEY_ESCAPE",
             "OK",
             "TYPE_INT",
             "is_instance_valid",
             "PI",
             "range",
-        ] {
-            assert!(is_global(name), "{name}");
+        ];
+        for (godot, name) in every_version(names) {
+            assert!(godot.is_global(name), "{godot:?} {name}");
         }
-        assert!(!is_global("position"));
+        for godot in GodotVersion::ALL {
+            assert!(!godot.is_global("position"), "{godot:?}");
+        }
     }
 }

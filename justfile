@@ -107,7 +107,7 @@ generate:
     # llms-full.txt copies the other pages, so write it again once they are written.
     GDARCH_UPDATE_DOCS=1 cargo test --locked --lib docs::llms
 
-# Rewrite the engine names in src/engine/ from the given Godot binary's extension API.
+# Rewrite the Godot 4.7 engine names in src/engine/4.7/ from the given Godot binary's extension API.
 engine-names godot="godot":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -117,12 +117,12 @@ engine-names godot="godot":
     api="$dir/extension_api.json"
     jq -r '.header.version_full_name' "$api"
     # `Variant` is a GDScript type that the extension API never names.
-    jq -r '(.classes, .builtin_classes, .global_enums, .native_structures)[].name, "Variant" | select(contains(".") | not)' "$api" | LC_ALL=C sort -u > src/engine/classes.txt
-    jq -r '.singletons[].name' "$api" | LC_ALL=C sort -u > src/engine/singletons.txt
-    jq -r '.classes[].methods[]? | select(.is_virtual) | .name' "$api" | LC_ALL=C sort -u > src/engine/virtual_methods.txt
+    jq -r '(.classes, .builtin_classes, .global_enums, .native_structures)[].name, "Variant" | select(contains(".") | not)' "$api" | LC_ALL=C sort -u > src/engine/4.7/classes.txt
+    jq -r '.singletons[].name' "$api" | LC_ALL=C sort -u > src/engine/4.7/singletons.txt
+    jq -r '.classes[].methods[]? | select(.is_virtual) | .name' "$api" | LC_ALL=C sort -u > src/engine/4.7/virtual_methods.txt
     # One line per class: its name, its parent or `-`, then its members in byte order.
-    jq -r '.classes[] | [.name, (.inherits // "-"), ([.methods[]?.name, .properties[]?.name, .signals[]?.name, .constants[]?.name, .enums[]?.name, .enums[]?.values[].name] | unique[])] | join(" ")' "$api" | LC_ALL=C sort > src/engine/members.txt
-    jq -r '.global_constants[].name, .global_enums[].values[].name, .utility_functions[].name' "$api" | LC_ALL=C sort -u > src/engine/globals.txt
+    jq -r '.classes[] | [.name, (.inherits // "-"), ([.methods[]?.name, .properties[]?.name, .signals[]?.name, .constants[]?.name, .enums[]?.name, .enums[]?.values[].name] | unique[])] | join(" ")' "$api" | LC_ALL=C sort > src/engine/4.7/members.txt
+    jq -r '.global_constants[].name, .global_enums[].values[].name, .utility_functions[].name' "$api" | LC_ALL=C sort -u > src/engine/4.7/globals.txt
 
 # Look for typos in the whole repo.
 typos:

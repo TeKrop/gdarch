@@ -201,6 +201,7 @@ fn violation(file: &str, value: &NodePathValue) -> Violation {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::engine::GodotVersion;
 
     #[test]
     fn a_path_that_climbs_above_the_root_or_starts_at_root_is_flagged() {
@@ -219,7 +220,7 @@ anchor = NodePath("..")
 look = NodePath("../../../Player:position")
 blink = NodePath("../../Sprite/./Eye")
 "#;
-        let facts = crate::scene::extract("enemy.tscn", text.as_bytes());
+        let facts = crate::scene::extract("enemy.tscn", text.as_bytes(), GodotVersion::default());
         let project = Project {
             scenes: [("enemy.tscn".to_string(), crate::model::Scene::from(&facts))].into(),
             ..Project::default()

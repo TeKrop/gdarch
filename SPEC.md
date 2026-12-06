@@ -923,13 +923,13 @@ One Cargo package with two crates: a library (`src/lib.rs`) that does all the wo
 
 | Module | Holds |
 |---|---|
-| `model` | every fact type (`ScriptFacts`, `SceneFacts`, `UidFile`, `Project`, `Violation` with `key`, dependencies, signal flows, node accesses), and the library's `Error`, which `lib.rs` re-exports. Imports nothing from the crate. |
+| `model` | every fact type (`ScriptFacts`, `SceneFacts`, `UidFile`, `Project`, `Violation` with `key`, dependencies, signal flows, node accesses), and the library's `Error`, which `lib.rs` re-exports. Imports only `engine`, for the Godot version `Project` records. |
 | `discover` | the walk, `.gdignore`, the script templates folder, top-level `exclude`, reading each file's bytes once |
 | `script` | the gdsyntax adapter and per-file scopes |
 | `scene` | the `.tscn`, `.tres`, `.uid` and `.import` reader |
 | `project` | the `project.godot` reader |
 | `graph` | cross-file resolution, dependencies, unresolved counts, duplicate warnings, tangles |
-| `engine` | the class, singleton and virtual method names embedded from `extension_api.json` (4.4) |
+| `engine` | `GodotVersion`, the ordered enum of supported Godot versions, and per version the class, singleton, member, global and virtual method names embedded from its `extension_api.json` (4.4), one folder of tables per version under `src/engine/`. The name lookups are `GodotVersion` methods, and a run parses only the tables of the version it asks. |
 | `config` | `gdarch.toml`, the preset name and custom preset tables, config errors and warnings, writing `init`'s file |
 | `rules` | the `Rule` trait, `declare_rule!`, the registry, which merges preset levels and settings, one file per built-in, `forbid.rs` |
 | `docs` | the docs generator: the rule list and rule pages `gdarch rule` prints, and, in tests, the other generated pages and the config schema |
@@ -937,7 +937,7 @@ One Cargo package with two crates: a library (`src/lib.rs`) that does all the wo
 | `baseline` | reading, matching and writing the baseline |
 | `output` | the `Format` enum, one module per format, the report palette, and the renderer that turns a rule's Markdown page into terminal text |
 
-- Every module imports only `model`, except `rules`, which also imports `config` for rule settings, `docs`, which also imports `config` and `rules` to render their metadata, `graph` and `rules`, which also import `engine`, and `scene` and `project`, which also import `text`, the parser for the text format that `.tscn`, `.tres` and `project.godot` share. Stages never import each other. `lib.rs` passes each stage's output to the next.
+- Every module imports only `model`, except `model`, which imports only `engine`, `rules`, which also imports `config` for rule settings, `docs`, which also imports `config` and `rules` to render their metadata, `graph`, `rules`, `scene` and `build`, which also import `engine`, and `scene` and `project`, which also import `text`, the parser for the text format that `.tscn`, `.tres` and `project.godot` share. Stages never import each other. `lib.rs` passes each stage's output to the next.
 - The library's `pub` interface is four functions: `check`, `update_baseline`, `init_config` and `rule_docs`, plus the types they take and return. `main.rs` and the integration tests in `tests/` call the same four. `main.rs` prints a check's outcome with `Outcome::display`, or with `-o` writes it with `Outcome::write_to` and prints `Outcome::display_summary`. With `-q` it prints `Outcome::display_violations`, and with `-q` and `-o` nothing. Besides them, `main.rs` styles its own lines and help screens with `error_line`, `warning_line`, `status_line`, `paint` and the palette constants `HEADING`, `LITERAL` and `PLACEHOLDER`.
 - `update_baseline(root, config, update: BaselineUpdate) -> Result<BaselineChange, Error>`. `BaselineUpdate` is `Rewrite` or `Add`, and is `#[non_exhaustive]`, because `max-fn-params-bools = 0` bans `bool` parameters.
 - The library returns one hand-written `Error` enum: a config error with file and position, an I/O error, and a path error for a command-line path that locates no single project (missing, outside any project, or in a second project). It lives in `model`, so a stage that fails imports only `model`. `main.rs` maps it to exit 2, and an outcome with an `error`-level violation or a stale entry to exit 1. No `anyhow`, no `thiserror`.

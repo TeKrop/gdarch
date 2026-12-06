@@ -7,7 +7,6 @@ use rayon::prelude::*;
 
 use super::composed::{ComposedTree, Composer};
 use super::{is_own_lookup, scenes_by_path};
-use crate::engine;
 use crate::graph::resolver::Resolver;
 use crate::model::{
     Confidence, DeclarationKind, Dependency, Handler, Mechanism, Object, Origin, SceneFacts,
@@ -216,7 +215,7 @@ impl Lookups<'_, '_> {
         if let Some(file) = self.resolver.autoload(name) {
             return Some(BTreeSet::from([unmoved(file)]));
         }
-        engine::is_singleton(name).then(engine_object)
+        self.resolver.godot.is_singleton(name).then(engine_object)
     }
 
     /// The nodes the member `name` read on `target` can be. A member of an

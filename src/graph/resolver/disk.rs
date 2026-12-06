@@ -57,6 +57,7 @@ fn is_folder(paths: &BTreeSet<String>, folder: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::engine::GodotVersion;
 
     fn set(paths: &[&str]) -> BTreeSet<String> {
         paths.iter().map(ToString::to_string).collect()
@@ -79,6 +80,7 @@ mod tests {
             existing,
             hidden,
             extension_classes,
+            godot: GodotVersion::default(),
         }
     }
 

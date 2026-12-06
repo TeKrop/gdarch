@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::iter;
 use std::ops::ControlFlow;
 
-use crate::engine;
+use crate::engine::GodotVersion;
 use crate::model::{
     DeclarationKind, FileKind, Mechanism, Reference, SceneFacts, ScriptFacts, Target, class_path,
     is_external,
@@ -40,6 +40,8 @@ pub(super) struct Resolver<'f> {
     pub(super) hidden: &'f BTreeSet<String>,
     /// The `GDExtension` class names `gdarch.toml` lists.
     pub(super) extension_classes: &'f BTreeSet<String>,
+    /// The Godot version whose engine names resolve.
+    pub(super) godot: GodotVersion,
 }
 
 /// What a reference points to.
@@ -112,10 +114,10 @@ impl<'f> Resolver<'f> {
         if let Some(found) = self.resolve_class(outer, reference.mechanism) {
             return found;
         }
-        if engine::is_class(outer)
-            || engine::is_singleton(outer)
+        if self.godot.is_class(outer)
+            || self.godot.is_singleton(outer)
             || self.extension_classes.contains(outer)
-            || engine::is_global(outer)
+            || self.godot.is_global(outer)
         {
             return Resolution::Ignored;
         }
@@ -142,7 +144,7 @@ impl<'f> Resolver<'f> {
             };
         }
         match current {
-            Parent::Engine(parent) if engine::has_member(parent, name) => Lookup::Found,
+            Parent::Engine(parent) if self.godot.has_member(parent, name) => Lookup::Found,
             Parent::Engine(_) => Lookup::Missing,
             Parent::Script(_) | Parent::Unknown => Lookup::Unknown,
         }
@@ -210,7 +212,7 @@ impl<'f> Resolver<'f> {
         if let Some(path) = self.autoload(outer) {
             return self.script_class(&path, inner);
         }
-        if inner.is_none() && engine::is_class(outer) {
+        if inner.is_none() && self.godot.is_class(outer) {
             return Parent::Engine(outer);
         }
         // A sibling inner class, a missing name, or a listed extension

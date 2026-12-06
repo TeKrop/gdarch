@@ -14,6 +14,7 @@ use resolver::{Resolution, Resolver, declared};
 pub(crate) use tangles::strongly_connected;
 use tangles::tangles;
 
+use crate::engine::GodotVersion;
 use crate::model::{
     ClassDepth, Confidence, DeclarationKind, Dependency, ExtResource, Facts, FileKind,
     InheritedScene, LineViews, Mechanism, OnDisk, Project, ProjectSettings, SceneFacts, SceneNode,
@@ -44,6 +45,7 @@ pub(crate) fn build(
     }: Facts,
     settings: &ProjectSettings,
     extension_classes: &BTreeSet<String>,
+    godot: GodotVersion,
     wiring_scripts: BTreeSet<String>,
 ) -> Project {
     let (lines, texts) = take_texts(&mut scripts, &mut scenes);
@@ -62,6 +64,7 @@ pub(crate) fn build(
         existing,
         hidden,
         extension_classes,
+        godot,
     };
     let Resolved {
         dependencies,
@@ -82,6 +85,7 @@ pub(crate) fn build(
         scenes: node_paths::analyzed_scenes(scenes, texts, &resolver),
         inherited_scenes: inherited_scenes(scenes, &resolver),
         warnings,
+        godot,
         // Last, since the resolver borrows it.
         files,
     }
@@ -553,6 +557,7 @@ mod tests {
             },
             &ProjectSettings::default(),
             &BTreeSet::new(),
+            GodotVersion::default(),
             BTreeSet::new(),
         );
         let found: Vec<_> = project
@@ -581,7 +586,7 @@ mod tests {
         let text = format!(
             "[gd_scene format=3]\n\n[ext_resource type=\"PackedScene\" path=\"res://{base}\" id=\"1\"]\n\n[node name=\"Root\" instance=ExtResource(\"1\")]\n"
         );
-        crate::scene::extract(path, text.as_bytes())
+        crate::scene::extract(path, text.as_bytes(), GodotVersion::default())
     }
 
     #[test]
@@ -607,6 +612,7 @@ mod tests {
             },
             &settings,
             &BTreeSet::new(),
+            GodotVersion::default(),
             BTreeSet::new(),
         );
         let depths: Vec<(&str, usize, usize)> = project
@@ -673,6 +679,7 @@ mod tests {
             },
             &ProjectSettings::default(),
             &BTreeSet::new(),
+            GodotVersion::default(),
             BTreeSet::new(),
         );
         let found: Vec<_> = project
@@ -745,6 +752,7 @@ mod tests {
             },
             &settings,
             &BTreeSet::new(),
+            GodotVersion::default(),
             BTreeSet::new(),
         );
         let found: Vec<_> = project
@@ -813,6 +821,7 @@ mod tests {
             },
             &settings,
             &BTreeSet::new(),
+            GodotVersion::default(),
             BTreeSet::new(),
         );
         let found: Vec<_> = project
@@ -913,6 +922,7 @@ mod tests {
             },
             &ProjectSettings::default(),
             &BTreeSet::new(),
+            GodotVersion::default(),
             BTreeSet::new(),
         );
         let found: Vec<_> = project
@@ -976,6 +986,7 @@ mod tests {
             },
             &ProjectSettings::default(),
             &BTreeSet::new(),
+            GodotVersion::default(),
             BTreeSet::new(),
         );
         let found: Vec<_> = project
@@ -1028,8 +1039,7 @@ mod tests {
             crate::script::extract("base.gd", base.as_bytes()),
             crate::script::extract("editor.gd", editor.as_bytes()),
         ];
-        assert!(scripts[0].parse_error.is_some());
-        assert!(scripts[1].parse_error.is_some());
+        assert!(scripts[..2].iter().all(|s| s.parse_error.is_some()));
         let files = [
             "library.gd",
             "mid.gd",
@@ -1048,6 +1058,7 @@ mod tests {
             },
             &ProjectSettings::default(),
             &BTreeSet::new(),
+            GodotVersion::default(),
             BTreeSet::new(),
         );
         let found: Vec<_> = project
@@ -1160,6 +1171,7 @@ mod tests {
             },
             &settings,
             &BTreeSet::new(),
+            GodotVersion::default(),
             BTreeSet::new(),
         );
         let missing: Vec<_> = project
@@ -1243,6 +1255,7 @@ mod tests {
             },
             &ProjectSettings::default(),
             extension_classes,
+            GodotVersion::default(),
             BTreeSet::new(),
         );
         project
@@ -1452,6 +1465,7 @@ mod tests {
             },
             &ProjectSettings::default(),
             &BTreeSet::new(),
+            GodotVersion::default(),
             BTreeSet::new(),
         );
         assert_eq!(project.dependencies[0].to, "a.gd");

@@ -1,5 +1,6 @@
 //! Turns one `.tscn` or `.tres` file into owned, unresolved facts, and reads
 //! `.uid` files.
+use crate::engine::GodotVersion;
 use crate::model::{
     Connection, Editable, ExtResource, FileKind, Mechanism, NodePathValue, ParseError, Reference,
     ResourcePath, SceneFacts, SceneNode, ScriptValue, SourceFile, Span, SubResource, Target,
@@ -7,9 +8,14 @@ use crate::model::{
 };
 use crate::text::{self, Property, Section, Value};
 
-/// Facts about the scene or resource at project-relative `path`. Reads no
-/// engine version from `format=`, and needs no `load_steps`.
-pub(crate) fn extract(path: &str, bytes: &[u8]) -> SceneFacts {
+/// Facts about the scene or resource at project-relative `path`, read as
+/// the Godot version `godot` reads it. Reads no engine version from
+/// `format=`, and needs no `load_steps`.
+#[expect(
+    unused_variables,
+    reason = "no scene fact differs between the supported versions yet"
+)]
+pub(crate) fn extract(path: &str, bytes: &[u8], godot: GodotVersion) -> SceneFacts {
     let text = text::decode(bytes);
     let mut extractor = Extractor {
         facts: SceneFacts {
@@ -362,7 +368,7 @@ mod tests {
 
     fn fixture(name: &str) -> SceneFacts {
         let path = format!("{}/tests/fixtures/facts/{name}", env!("CARGO_MANIFEST_DIR"));
-        extract(name, &std::fs::read(path).unwrap())
+        extract(name, &std::fs::read(path).unwrap(), GodotVersion::default())
     }
 
     #[test]
@@ -380,7 +386,7 @@ mod tests {
         let text = "[gd_scene format=3]\n\
                     [ext_resource type=\"PackedScene\" path=\"res://base.tscn\" id=\"1\"]\n\
                     [node name=\"Boss\" instance=ExtResource(\"1\")]\n";
-        let facts = extract("boss.tscn", text.as_bytes());
+        let facts = extract("boss.tscn", text.as_bytes(), GodotVersion::default());
         assert!(facts.inherited, "{facts:?}");
         assert_eq!(facts.references[0].mechanism, Mechanism::Instances);
     }
@@ -388,7 +394,7 @@ mod tests {
     #[test]
     fn extract_reports_a_broken_section_and_keeps_the_rest() {
         let text = "[gd_scene format=3]\n\n[node name=\"A\" type=\"Node\"]\nfoo = ]\n\n[node name=\"B\" parent=\".\"]\nscript = ExtResource(\"9\")\n";
-        let facts = extract("a.tscn", text.as_bytes());
+        let facts = extract("a.tscn", text.as_bytes(), GodotVersion::default());
         let error = facts.parse_error.expect("`foo` has no value");
         assert_eq!((error.line, error.column), (4, 1), "{}", error.message);
         assert_eq!(facts.nodes.len(), 2, "B is still read");
@@ -407,7 +413,7 @@ mod tests {
                     [node name=\"A\" type=\"Node\"]\n\
                     script = ExtResource(\"1\")\n\
                     foo = ]\n";
-        let facts = extract("a.tscn", text.as_bytes());
+        let facts = extract("a.tscn", text.as_bytes(), GodotVersion::default());
         let error = facts.parse_error.expect("the entry has no `type`");
         assert_eq!(
             (error.line, error.column, error.message.as_str()),
@@ -426,7 +432,7 @@ mod tests {
                     [node name=\"A\" type=\"Node\"]\n\
                     level = \"res://level.tscn\"\n\
                     levels = [\"uid://next\", \"user://save\", \"see res://x\"]\n";
-        let paths: Vec<String> = extract("a.tscn", text.as_bytes())
+        let paths: Vec<String> = extract("a.tscn", text.as_bytes(), GodotVersion::default())
             .resource_paths
             .iter()
             .map(|path| format!("{} {}", path.path, path.span.line))
@@ -450,6 +456,7 @@ mod tests {
         let facts = extract(
             "a.tscn",
             b"\xEF\xBB\xBF[gd_scene format=3 uid=\"uid://a\"]\n",
+            GodotVersion::default(),
         );
         assert_eq!(facts.uid.as_deref(), Some("uid://a"));
     }

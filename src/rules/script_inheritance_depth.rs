@@ -178,6 +178,8 @@ impl ScriptInheritanceDepth {
 
 #[cfg(test)]
 mod tests {
+    use crate::engine::GodotVersion;
+
     #[test]
     fn a_class_counts_itself_and_its_project_parents_but_no_addon_class() {
         let enemy = "class_name Enemy\nextends Mob\n";
@@ -203,6 +205,7 @@ mod tests {
             },
             &settings,
             &none,
+            GodotVersion::default(),
             std::collections::BTreeSet::default(),
         );
         let depths: Vec<_> = project.scripts["boss.gd"]
@@ -240,6 +243,7 @@ mod tests {
             },
             &settings,
             &none,
+            GodotVersion::default(),
             std::collections::BTreeSet::default(),
         );
         assert_eq!(project.scripts["a.gd"].depths[0].depth, 2);

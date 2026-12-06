@@ -6,20 +6,22 @@ name = "gdarch"
 path = "*"
 depends_on = ["model"]
 
+# The analyzed project records the Godot version it was checked against.
 [[crate.module]]
 path = "model"
-depends_on = []
+depends_on = ["engine"]
 
-# Scenes, resources and project.godot share one text format.
+# Scenes, resources and project.godot share one text format. The scene
+# reader takes the Godot version it reads the file as.
 [[crate.module]]
 path = "scene"
-depends_on = ["model", "text"]
+depends_on = ["model", "text", "engine"]
 
 [[crate.module]]
 path = "project"
 depends_on = ["model", "text"]
 
-# The embedded engine names, which graph and rules read.
+# The Godot versions and their embedded engine names, which graph and rules read.
 [[crate.module]]
 path = "engine"
 depends_on = []
@@ -36,8 +38,8 @@ depends_on = ["model", "config", "engine", "graph"]
 
 [[crate.module]]
 path = "build"
-# Extracts every file's facts and hands them to the graph.
-depends_on = ["model", "graph", "scene", "script"]
+# Extracts every file's facts and hands them to the graph, for one Godot version.
+depends_on = ["model", "engine", "graph", "scene", "script"]
 
 [[crate.module]]
 path = "suppress"
