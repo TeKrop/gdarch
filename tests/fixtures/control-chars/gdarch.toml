@@ -1,0 +1,7 @@
+preset = "only"
+
+[presets.only]
+
+[rules]
+signal-by-name = "error"
+member-by-name = "error"

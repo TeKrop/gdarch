@@ -2,6 +2,7 @@
 //! lines and docs link folded into the message.
 use std::{fmt, iter};
 
+use super::escape::escape_controls;
 use super::style::PLAIN;
 use super::{STALE_ENTRY_FIX, docs_url, note};
 use crate::model::{Position, RuleOrigin, Span, Violation, Warning};
@@ -30,8 +31,10 @@ pub(super) fn write(
     }
     for warning in parse_warnings {
         let file = format!("{root_from_cwd}{}", warning.path.display());
+        let file = escape_controls(&file);
         annotation_start(out, "warning", &file, warning.position.map(At::Start))?;
-        writeln!(out, "::{}", escape_data(&warning.message))?;
+        let message = escape_controls(&warning.message);
+        writeln!(out, "::{}", escape_data(&message))?;
     }
     Ok(())
 }

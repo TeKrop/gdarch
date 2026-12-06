@@ -226,6 +226,34 @@ fn check_format_concise_prints_one_line_per_violation() {
 }
 
 #[test]
+fn check_escapes_control_characters_in_project_text() {
+    // The script names a signal and methods holding ESC, BEL, a C1 CSI and a newline.
+    for format in ["concise", "regular", "full", "github"] {
+        let output = gdarch()
+            .args(["check", "tests/fixtures/control-chars", "--format", format])
+            .env("CLICOLOR_FORCE", "1")
+            .output()
+            .unwrap();
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        for raw in ["\x1b[31mred", "\x1b]0;", "\x07", "\u{9b}", "two\nlines"] {
+            assert!(!stdout.contains(raw), "{format} writes {raw:?}:\n{stdout}");
+        }
+        for escaped in [r"\u{1b}[31mred", r"\u{1b}]0;pwned\u{7}x", r"\u{9b}31mcsi"] {
+            assert!(
+                stdout.contains(escaped),
+                "{format} lacks {escaped}:\n{stdout}"
+            );
+        }
+    }
+    assert_check_snapshot!(gdarch().args([
+        "check",
+        "tests/fixtures/control-chars",
+        "--format",
+        "concise"
+    ]));
+}
+
+#[test]
 fn check_format_full_prints_every_dependency_in_a_tangle() {
     assert_check_snapshot!(gdarch().args([
         "check",
