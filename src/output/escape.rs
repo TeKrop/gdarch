@@ -3,6 +3,7 @@
 //! sequence or start a fake line. `json` and `sarif` keep the text as is,
 //! since serde escapes it.
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 use std::iter;
 
 use crate::model::{Related, Violation};
@@ -11,7 +12,7 @@ use crate::model::{Related, Violation};
 /// or `\n`. `char::is_control` covers C0, DEL and C1, whose U+009B starts a
 /// sequence on some terminals.
 pub(super) fn escape_controls(text: &str) -> Cow<'_, str> {
-    if !text.chars().any(char::is_control) {
+    if !has_control(text) {
         return Cow::Borrowed(text);
     }
     let mut escaped = String::with_capacity(text.len());
@@ -28,12 +29,17 @@ pub(super) fn escape_controls(text: &str) -> Cow<'_, str> {
 /// `violations` with [`escape_controls`] applied to every text the text
 /// formats write, borrowed when none holds a control character.
 // shortcut: `full` looks up a snippet by the escaped path, so a path with a control character loses its snippet; pass the raw path along if one ever needs it.
-pub(super) fn escaped(violations: &[Violation]) -> Cow<'_, [Violation]> {
+pub(super) fn escaped_violations(violations: &[Violation]) -> Cow<'_, [Violation]> {
     let mut texts = violations.iter().flat_map(texts);
-    if !texts.any(|text| text.chars().any(char::is_control)) {
+    if !texts.any(has_control) {
         return Cow::Borrowed(violations);
     }
     Cow::Owned(violations.iter().map(escaped_violation).collect())
+}
+
+/// Whether `text` holds a control character, as `char::is_control` defines it.
+fn has_control(text: &str) -> bool {
+    text.chars().any(char::is_control)
 }
 
 /// Every text of `violation` that [`escaped_violation`] escapes.
@@ -53,32 +59,59 @@ fn texts(violation: &Violation) -> impl Iterator<Item = &str> {
 /// `violation` with its rule, path, message, members and related entries escaped.
 fn escaped_violation(violation: &Violation) -> Violation {
     Violation {
-        rule: escape(&violation.rule).into(),
-        path: escape(&violation.path),
-        message: escape(&violation.message),
+        rule: escaped_string(&violation.rule).into(),
+        level: violation.level,
+        path: escaped_string(&violation.path),
+        span: violation.span,
+        message: escaped_string(&violation.message),
+        key: violation.key.clone(),
+        value: violation.value,
         members: violation
             .members
             .iter()
-            .map(|member| escape(member))
+            .map(|member| escaped_string(member))
             .collect(),
+        member_kind: violation.member_kind,
         related: violation.related.iter().map(escaped_related).collect(),
-        ..violation.clone()
+        origin: violation.origin,
     }
 }
 
 /// `related` with its path, target and note escaped.
 fn escaped_related(related: &Related) -> Related {
     Related {
-        path: escape(&related.path),
+        path: escaped_string(&related.path),
         line: related.line,
-        to: related.to.as_deref().map(escape),
-        note: escape(&related.note),
+        to: related.to.as_deref().map(escaped_string),
+        note: escaped_string(&related.note),
     }
 }
 
 /// [`escape_controls`] as an owned string.
-fn escape(text: &str) -> String {
+fn escaped_string(text: &str) -> String {
     escape_controls(text).into_owned()
+}
+
+/// `file_texts` with each C1 control character replaced by U+FFFD, for the
+/// `full` snippets. annotate-snippets shows C0 and DEL as control pictures
+/// but writes C1 as is. One char for one char keeps every column, which
+/// `full` counts in chars. Borrowed when no text holds a C1 character.
+pub(super) fn without_c1(
+    file_texts: &BTreeMap<String, String>,
+) -> Cow<'_, BTreeMap<String, String>> {
+    if !file_texts.values().any(|text| text.chars().any(is_c1)) {
+        return Cow::Borrowed(file_texts);
+    }
+    let replaced = file_texts
+        .iter()
+        .map(|(path, text)| (path.clone(), text.replace(is_c1, "\u{fffd}")))
+        .collect();
+    Cow::Owned(replaced)
+}
+
+/// Whether `c` is a C1 control character, U+0080 to U+009F.
+const fn is_c1(c: char) -> bool {
+    matches!(c, '\u{80}'..='\u{9f}')
 }
 
 #[cfg(test)]
@@ -101,7 +134,7 @@ mod tests {
             message: "names `x`".into(),
             ..Violation::default()
         }];
-        assert!(matches!(escaped(&clean), Cow::Borrowed(_)));
+        assert!(matches!(escaped_violations(&clean), Cow::Borrowed(_)));
         let related = Related {
             path: "b\x1b.gd".into(),
             line: 3,
@@ -112,7 +145,7 @@ mod tests {
             related: vec![related],
             ..clean[0].clone()
         }];
-        let escaped = escaped(&dirty);
+        let escaped = escaped_violations(&dirty);
         assert!(matches!(escaped, Cow::Owned(_)));
         let related = &escaped[0].related[0];
         assert_eq!(related.path, r"b\u{1b}.gd");

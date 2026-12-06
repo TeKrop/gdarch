@@ -227,7 +227,8 @@ fn check_format_concise_prints_one_line_per_violation() {
 
 #[test]
 fn check_escapes_control_characters_in_project_text() {
-    // The script names a signal and methods holding ESC, BEL, a C1 CSI and a newline.
+    // The script names a signal and methods holding ESC, BEL, a C1 CSI and a
+    // newline, and line 7 ends with a comment holding a raw C1 CSI.
     for format in ["concise", "regular", "full", "github"] {
         let output = gdarch()
             .args(["check", "tests/fixtures/control-chars", "--format", format])
@@ -242,6 +243,13 @@ fn check_escapes_control_characters_in_project_text() {
             assert!(
                 stdout.contains(escaped),
                 "{format} lacks {escaped}:\n{stdout}"
+            );
+        }
+        // `full` shows the raw C1 in the comment of line 7 as U+FFFD.
+        if format == "full" {
+            assert!(
+                stdout.contains("# \u{fffd}"),
+                "full lacks U+FFFD:\n{stdout}"
             );
         }
     }

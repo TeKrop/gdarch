@@ -16,7 +16,7 @@ use std::fmt;
 use std::time::Duration;
 
 use annotate_snippets::renderer::Style;
-use escape::escaped;
+use escape::{escaped_violations, without_c1};
 pub use json::SCHEMA_VERSION;
 pub(crate) use markdown::to_terminal;
 use style::{CAUTION, DIM, VERB};
@@ -144,8 +144,8 @@ fn stale_violations(outcome: &Outcome) -> Vec<Violation> {
 fn violation_text(outcome: &Outcome, format: Format) -> Result<String, fmt::Error> {
     let report = &outcome.report;
     let stale = stale_violations(outcome);
-    let stale = escaped(&stale);
-    let found = escaped(&report.violations);
+    let stale = escaped_violations(&stale);
+    let found = escaped_violations(&report.violations);
     if report.statistics {
         let shown: Vec<&Violation> = found.iter().chain(stale.iter()).collect();
         let from_cwd = report.root_from_cwd.as_str();
@@ -198,7 +198,7 @@ fn violations(
         Format::Regular => regular::write(&mut out, found, from_cwd)
             .and_then(|()| concise::write(&mut out, stale, from_cwd)),
         Format::Full => {
-            let texts = &report.file_texts;
+            let texts = &without_c1(&report.file_texts);
             full::write(&mut out, found, texts, from_cwd)
                 .and_then(|()| full::write(&mut out, stale, texts, from_cwd))
         }
