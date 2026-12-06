@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1](https://github.com/TeKrop/gdarch/compare/v0.2.0...v0.2.1) - 2026-12-06
+
+### Other
+
+- Drop the autoload-invades item from the roadmap
+- Drop the export-preload-default rule
+- Rule out a file-name case rule in SPEC 1
+
 ## [0.2.0](https://github.com/TeKrop/gdarch/compare/v0.1.1...v0.2.0) - 2026-12-06
 
 ### Added
