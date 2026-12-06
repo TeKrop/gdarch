@@ -36,12 +36,12 @@ fn parenthesized(node: &SyntaxNode) -> SyntaxNode {
 }
 
 /// The call that ends the member chain read on the lookup `node`:
-/// `root.add_child(x)` or `root.add_child.call_deferred(x)` for `root`.
-/// `None` when the chain ends without a call, or its last name is missing.
+/// `root.add_child(x)` or `root.add_child.call_deferred(x)` for `root`,
+/// through parentheses as in `(root.add_child).call(x)`. `None` when the chain ends without a call, or its last name is missing.
 fn member_call(node: &SyntaxNode) -> Option<MemberCall> {
     let is_attribute = |node: &SyntaxNode| node.kind() == SyntaxKind::ATTRIBUTE;
     let mut chain = parenthesized(node).parent().filter(is_attribute)?;
-    while let Some(outer) = chain.parent().filter(is_attribute) {
+    while let Some(outer) = parenthesized(&chain).parent().filter(is_attribute) {
         chain = outer;
     }
     let call = ast::CallExpr::cast(chain.parent()?)?;

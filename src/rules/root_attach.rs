@@ -113,9 +113,13 @@ impl Rule for RootAttach {
 /// the root of the scene tree.
 fn violation(file: &str, access: &NodeAccess) -> Option<Violation> {
     let reads_add_child = matches!(&access.used_as, ResultUse::Member(name) if name == "add_child");
-    // `add_child(x)` itself, or its `Callable` called: `add_child.call(x)`.
+    // `add_child(x)` itself, or its `Callable` called: `add_child.call(x)`,
+    // `add_child.call_deferred(x)` or `add_child.callv([x])`.
     let call = access.member_call.as_ref()?;
-    let calls_it = matches!(call.method.as_str(), "add_child" | "call" | "call_deferred");
+    let calls_it = matches!(
+        call.method.as_str(),
+        "add_child" | "call" | "call_deferred" | "callv"
+    );
     (access.kind == NodeAccessKind::TreeRoot && reads_add_child && calls_it).then(|| {
         let message = format!("`{}` adds a node to the root of the scene tree", call.text);
         node_violation(RootAttach::META.id, file, access, message, &call.text)
@@ -173,6 +177,18 @@ mod tests {
                 "get_tree().root.add_child.call_deferred(p)",
             ]
         );
+    }
+
+    #[test]
+    fn calling_the_add_child_callable_with_callv_is_a_violation() {
+        let source = "func f(p):\n\tget_tree().root.add_child.callv([p])\n";
+        assert_eq!(keys_of(source), ["get_tree().root.add_child.callv([p])"]);
+    }
+
+    #[test]
+    fn calling_a_parenthesized_add_child_callable_is_a_violation() {
+        let source = "func f(p):\n\t( get_tree().root.add_child ).call(p)\n";
+        assert_eq!(keys_of(source), ["( get_tree().root.add_child ).call(p)"]);
     }
 
     #[test]
