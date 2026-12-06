@@ -1,0 +1,10 @@
+---
+source: tests/rules.rs
+expression: "regular(\"root-attach\")"
+---
+tests/fixtures/root-attach/main.gd:5:2: error[root-attach] `get_tree().root.add_child(popup)` adds a node to the root of the scene tree
+tests/fixtures/root-attach/main.gd:6:2: error[root-attach] `get_tree().get_root().add_child.call_deferred(popup)` adds a node to the root of the scene tree
+
+Checked 1 file (1 gd) in [TIME]
+Found 2 errors
+Read the rule with gdarch rule root-attach

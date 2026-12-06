@@ -165,6 +165,7 @@ The rules of `recommended`, plus the rules with loose sources, thresholds nobody
 | [`private-member-access`](https://tekrop.github.io/gdarch/rules/private-member-access.html) | A `_member` used on anything but `self` | off | warn |
 | [`protected-use`](https://tekrop.github.io/gdarch/rules/protected-use.html) | A use of protected files from a file outside `allow` | error | error |
 | [`public-interface`](https://tekrop.github.io/gdarch/rules/public-interface.html) | A class with too many public members | off | warn |
+| [`root-attach`](https://tekrop.github.io/gdarch/rules/root-attach.html) | A node added as a child of the scene tree's root | off | warn |
 | [`root-node-access`](https://tekrop.github.io/gdarch/rules/root-node-access.html) | A node lookup from the scene tree's root | error | error |
 | [`scene-inheritance-depth`](https://tekrop.github.io/gdarch/rules/scene-inheritance-depth.html) | An inherited scene more than `max` steps deep | off | warn |
 | [`script-inheritance-depth`](https://tekrop.github.io/gdarch/rules/script-inheritance-depth.html) | A class more than `max` classes deep in its `extends` chain | off | warn |
@@ -276,7 +277,7 @@ level = "warn"
 dependency-cycle = { exclude = ["app/magik"] }
 ```
 
-Built-in rule IDs: [`allowed-autoloads`](https://tekrop.github.io/gdarch/rules/allowed-autoloads.html), [`class-ref-cycle`](https://tekrop.github.io/gdarch/rules/class-ref-cycle.html), [`dependency-cycle`](https://tekrop.github.io/gdarch/rules/dependency-cycle.html), [`dropped-scene-child`](https://tekrop.github.io/gdarch/rules/dropped-scene-child.html), [`editable-children`](https://tekrop.github.io/gdarch/rules/editable-children.html), [`fan-in`](https://tekrop.github.io/gdarch/rules/fan-in.html), [`fan-out`](https://tekrop.github.io/gdarch/rules/fan-out.html), [`folder-cycle`](https://tekrop.github.io/gdarch/rules/folder-cycle.html), [`foreign-node-access`](https://tekrop.github.io/gdarch/rules/foreign-node-access.html), [`layer-dependency`](https://tekrop.github.io/gdarch/rules/layer-dependency.html), [`local-bus-signal`](https://tekrop.github.io/gdarch/rules/local-bus-signal.html), [`long-node-path`](https://tekrop.github.io/gdarch/rules/long-node-path.html), [`member-by-name`](https://tekrop.github.io/gdarch/rules/member-by-name.html), [`missing-resource-path`](https://tekrop.github.io/gdarch/rules/missing-resource-path.html), [`node-path-leaves-scene`](https://tekrop.github.io/gdarch/rules/node-path-leaves-scene.html), [`node-search`](https://tekrop.github.io/gdarch/rules/node-search.html), [`port-only-use`](https://tekrop.github.io/gdarch/rules/port-only-use.html), [`private-member-access`](https://tekrop.github.io/gdarch/rules/private-member-access.html), [`protected-use`](https://tekrop.github.io/gdarch/rules/protected-use.html), [`public-interface`](https://tekrop.github.io/gdarch/rules/public-interface.html), [`root-node-access`](https://tekrop.github.io/gdarch/rules/root-node-access.html), [`scene-inheritance-depth`](https://tekrop.github.io/gdarch/rules/scene-inheritance-depth.html), [`script-inheritance-depth`](https://tekrop.github.io/gdarch/rules/script-inheritance-depth.html), [`signal-bubbling`](https://tekrop.github.io/gdarch/rules/signal-bubbling.html), [`signal-by-name`](https://tekrop.github.io/gdarch/rules/signal-by-name.html), [`static-var`](https://tekrop.github.io/gdarch/rules/static-var.html), [`unused-file`](https://tekrop.github.io/gdarch/rules/unused-file.html), [`upward-node-access`](https://tekrop.github.io/gdarch/rules/upward-node-access.html).
+Built-in rule IDs: [`allowed-autoloads`](https://tekrop.github.io/gdarch/rules/allowed-autoloads.html), [`class-ref-cycle`](https://tekrop.github.io/gdarch/rules/class-ref-cycle.html), [`dependency-cycle`](https://tekrop.github.io/gdarch/rules/dependency-cycle.html), [`dropped-scene-child`](https://tekrop.github.io/gdarch/rules/dropped-scene-child.html), [`editable-children`](https://tekrop.github.io/gdarch/rules/editable-children.html), [`fan-in`](https://tekrop.github.io/gdarch/rules/fan-in.html), [`fan-out`](https://tekrop.github.io/gdarch/rules/fan-out.html), [`folder-cycle`](https://tekrop.github.io/gdarch/rules/folder-cycle.html), [`foreign-node-access`](https://tekrop.github.io/gdarch/rules/foreign-node-access.html), [`layer-dependency`](https://tekrop.github.io/gdarch/rules/layer-dependency.html), [`local-bus-signal`](https://tekrop.github.io/gdarch/rules/local-bus-signal.html), [`long-node-path`](https://tekrop.github.io/gdarch/rules/long-node-path.html), [`member-by-name`](https://tekrop.github.io/gdarch/rules/member-by-name.html), [`missing-resource-path`](https://tekrop.github.io/gdarch/rules/missing-resource-path.html), [`node-path-leaves-scene`](https://tekrop.github.io/gdarch/rules/node-path-leaves-scene.html), [`node-search`](https://tekrop.github.io/gdarch/rules/node-search.html), [`port-only-use`](https://tekrop.github.io/gdarch/rules/port-only-use.html), [`private-member-access`](https://tekrop.github.io/gdarch/rules/private-member-access.html), [`protected-use`](https://tekrop.github.io/gdarch/rules/protected-use.html), [`public-interface`](https://tekrop.github.io/gdarch/rules/public-interface.html), [`root-attach`](https://tekrop.github.io/gdarch/rules/root-attach.html), [`root-node-access`](https://tekrop.github.io/gdarch/rules/root-node-access.html), [`scene-inheritance-depth`](https://tekrop.github.io/gdarch/rules/scene-inheritance-depth.html), [`script-inheritance-depth`](https://tekrop.github.io/gdarch/rules/script-inheritance-depth.html), [`signal-bubbling`](https://tekrop.github.io/gdarch/rules/signal-bubbling.html), [`signal-by-name`](https://tekrop.github.io/gdarch/rules/signal-by-name.html), [`static-var`](https://tekrop.github.io/gdarch/rules/static-var.html), [`unused-file`](https://tekrop.github.io/gdarch/rules/unused-file.html), [`upward-node-access`](https://tekrop.github.io/gdarch/rules/upward-node-access.html).
 
 A later entry wins: the built-in default, then each preset from the root of the `extends` chain to the chosen one, then `[rules]`. For one run, [`gdarch check`](https://tekrop.github.io/gdarch/cli/check.html) `--error`, `--warn` and `--ignore` set a rule's level after all of them.
 
@@ -1432,6 +1433,7 @@ How a script reaches other nodes, and how much of the scene tree's shape it then
 | [`long-node-path`](https://tekrop.github.io/gdarch/rules/long-node-path.html) | A node path with more than `max` segments | `strict` warn | off |
 | [`node-path-leaves-scene`](https://tekrop.github.io/gdarch/rules/node-path-leaves-scene.html) | An exported `NodePath` in a scene that points outside it | `recommended` error, `strict` error | error |
 | [`node-search`](https://tekrop.github.io/gdarch/rules/node-search.html) | A `find_child()` or `find_children()` call | `strict` warn | off |
+| [`root-attach`](https://tekrop.github.io/gdarch/rules/root-attach.html) | A node added as a child of the scene tree's root | `strict` warn | off |
 | [`root-node-access`](https://tekrop.github.io/gdarch/rules/root-node-access.html) | A node lookup from the scene tree's root | `recommended` error, `strict` error | error |
 | [`upward-node-access`](https://tekrop.github.io/gdarch/rules/upward-node-access.html) | A script that reaches up the scene tree | `recommended` error, `strict` error | error |
 
@@ -4260,6 +4262,7 @@ How a script reaches other nodes, and how much of the scene tree's shape it then
 | [`long-node-path`](https://tekrop.github.io/gdarch/rules/long-node-path.html) | A node path with more than `max` segments | `strict` warn | off |
 | [`node-path-leaves-scene`](https://tekrop.github.io/gdarch/rules/node-path-leaves-scene.html) | An exported `NodePath` in a scene that points outside it | `recommended` error, `strict` error | error |
 | [`node-search`](https://tekrop.github.io/gdarch/rules/node-search.html) | A `find_child()` or `find_children()` call | `strict` warn | off |
+| [`root-attach`](https://tekrop.github.io/gdarch/rules/root-attach.html) | A node added as a child of the scene tree's root | `strict` warn | off |
 | [`root-node-access`](https://tekrop.github.io/gdarch/rules/root-node-access.html) | A node lookup from the scene tree's root | `recommended` error, `strict` error | error |
 | [`upward-node-access`](https://tekrop.github.io/gdarch/rules/upward-node-access.html) | A script that reaches up the scene tree | `recommended` error, `strict` error | error |
 
@@ -4954,6 +4957,117 @@ One entry per lookup, keyed by the call as written with whitespace collapsed.
 
   > in a team you'll generally want to avoid this pattern to make the UI easier to replace
 
+Source: https://tekrop.github.io/gdarch/rules/root-attach.html
+
+# `root-attach`
+
+Flags `add_child()` called on `get_tree().root` or
+`get_tree().get_root()`, directly or through its `Callable`, as in
+`get_tree().root.add_child.call_deferred(popup)`. A root stored in a
+variable is not followed.
+
+```gdscript
+get_tree().root.add_child(popup)                 # flagged
+get_tree().root.add_child.call_deferred(popup)   # flagged
+add_child(popup)                                 # passes
+get_tree().root.content_scale_factor = 2.0       # passes
+```
+
+## How to fix
+
+Add the node under a node of your own scene. When it must outlive your scene, emit a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) and let the scene that owns the node's place add it.
+
+Below, `enemy.gd` adds its blast to the root. After the fix, the enemy emits `blast_spawned`, and `level.gd` adds the blast under its `Effects` node.
+
+### Before
+
+`enemy.gd`:
+
+```gdscript
+extends CharacterBody3D
+
+const Blast := preload("res://blast.tscn")
+
+
+func explode() -> void:
+	var blast := Blast.instantiate()
+	blast.position = position
+	get_tree().root.add_child(blast)
+```
+
+### After
+
+`enemy.gd`:
+
+```gdscript
+extends CharacterBody3D
+
+signal blast_spawned(blast: Node3D)
+
+const Blast := preload("res://blast.tscn")
+
+
+func explode() -> void:
+	var blast := Blast.instantiate()
+	blast.position = position
+	blast_spawned.emit(blast)
+```
+
+`level.gd`:
+
+```gdscript
+extends Node3D
+
+
+func _ready() -> void:
+	$Enemy.blast_spawned.connect($Effects.add_child)
+```
+
+## Why
+
+A script that adds a node to the root of the scene tree places it outside its own subtree. The scene then reaches into the running game, so it can't be instanced or tested alone, and no scene owns the node it added. Godot's own scene switching tutorial adds scenes to the root, and its scene organization page lets a GUI go there, so the rule sits in `strict` at `warn`. A script that manages scenes this way, such as an autoload, goes in `exclude` or the baseline.
+
+## Settings
+
+None besides `level`.
+
+```toml
+[rules]
+root-attach = "warn"
+```
+
+## Presets
+
+Family: node access. Added in gdarch 0.2.1.
+
+| Preset | Level |
+|---|---|
+| [`strict`](https://tekrop.github.io/gdarch/presets.html#strict) | warn |
+
+With no config, the rule's level is `off`.
+
+## Baseline
+
+One entry per call, keyed by the call as written with whitespace collapsed.
+
+## Sources
+
+- Loose: [Godot, Scene organization](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html). The same page lets a GUI be "manually added as a direct child of the root".
+
+  > If at all possible, you should design scenes to have no dependencies.
+
+- Loose: [Godot, Scene organization](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html). About relationships between nodes, not where a node is added.
+
+  > Whichever object owns the other objects should manage the relationships between them.
+
+- Loose: [KidsCanCode, Node communication (the right way)](https://kidscancode.org/godot_recipes/4.x/basics/node_communication/index.html). Says nothing of the root.
+
+  > As a general rule, nodes should manage their children, not the other way around.
+
+- Loose: [Godot, Change scenes manually](https://docs.godotengine.org/en/4.7/tutorials/scripting/change_scenes_manually.html). A counterexample: the page adds scenes with `get_tree().root.add_child()`.
+
+  > There are also cases where you may wish to have many scenes present at the same time, such as adding your own singleton at runtime, or preserving a scene's data between scene changes (adding the scene to the root node).
+
 Source: https://tekrop.github.io/gdarch/rules/root-node-access.html
 
 # `root-node-access`
@@ -4962,7 +5076,8 @@ Flags a node lookup that starts at the root of the scene tree:
 `get_node()`, `get_node_or_null()` or `has_node()` called on
 `get_tree().root` or `get_tree().get_root()`, and a node path that
 starts at `/root`. Using the root `Window` without looking a node up,
-as in `get_tree().root.add_child(popup)`, names no node and passes. A
+as in `get_tree().root.add_child(popup)`, names no node and passes
+(`root-attach` flags that one). A
 path to an autoload, `/root/<Name>` or `get_tree().root.get_node("<Name>")`
 with nothing after the name, passes too, because Godot adds each
 autoload as a child of the root.

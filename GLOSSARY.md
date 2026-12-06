@@ -76,7 +76,7 @@ The link from the project file that declares a signal to the project file that h
 The object a signal belongs to in a connection or emit, `$Player` in `$Player.died.connect(h)`, or the object a `call()`, `set()` or `get()` runs on. It is `self` when none is written. gdarch infers what it is from the script, a type hint, a value, a node lookup or an engine getter, then each member read on it. A connection whose receiver gdarch can't infer is unresolved.
 
 **Node access**
-One node lookup in a script: `$Path`, `%Name`, `get_node()`, `get_node_or_null()`, `has_node()`, `get_parent()`, `find_child()`, `find_children()` or `get_tree().root`, with the expression it is called on, the path as written, and how the script uses the node it returns: as a value, only tested for null or compared, or by reading a member on it. A lookup called on an expression other than `self` is a foreign lookup.
+One node lookup in a script: `$Path`, `%Name`, `get_node()`, `get_node_or_null()`, `has_node()`, `get_parent()`, `find_child()`, `find_children()` or `get_tree().root`, with the expression it is called on, the path as written, and how the script uses the node it returns: as a value, only tested for null or compared, or by reading a member on it, with the call that ends that member chain. A lookup called on an expression other than `self` is a foreign lookup.
 
 **Layer**
 A named group of project files, declared by the user as one entry in an ordered stack. Its files may depend on files in the layers below it, never on a layer above it. In an ordinary layer they may also depend on each other. An independent layer splits into layer items, which must not depend on each other. A file in no layer is unrestricted.

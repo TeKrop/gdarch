@@ -48,6 +48,7 @@ Run `gdarch check --format json` for the violations and `gdarch rule <id>` for h
 - [long-node-path](https://tekrop.github.io/gdarch/rules/long-node-path.html): A node path with more than `max` segments
 - [node-path-leaves-scene](https://tekrop.github.io/gdarch/rules/node-path-leaves-scene.html): An exported `NodePath` in a scene that points outside it
 - [node-search](https://tekrop.github.io/gdarch/rules/node-search.html): A `find_child()` or `find_children()` call
+- [root-attach](https://tekrop.github.io/gdarch/rules/root-attach.html): A node added as a child of the scene tree's root
 - [root-node-access](https://tekrop.github.io/gdarch/rules/root-node-access.html): A node lookup from the scene tree's root
 - [upward-node-access](https://tekrop.github.io/gdarch/rules/upward-node-access.html): A script that reaches up the scene tree
 - [Signals](https://tekrop.github.io/gdarch/rules/signals/index.html)

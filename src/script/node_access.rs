@@ -19,11 +19,12 @@ pub(super) fn node_access(tree: &SyntaxTree, node: &SyntaxNode) -> Option<NodeAc
         text: collapsed(node),
         span: node_span(tree, node)?,
         used_as: used_as(node),
+        member_call: member_call(node),
     })
 }
 
-/// What the expression around the lookup `node` does with its result.
-fn used_as(node: &SyntaxNode) -> ResultUse {
+/// `node` with the parentheses around it, if any.
+fn parenthesized(node: &SyntaxNode) -> SyntaxNode {
     let mut outer = node.clone();
     while let Some(paren) = outer
         .parent()
@@ -31,6 +32,24 @@ fn used_as(node: &SyntaxNode) -> ResultUse {
     {
         outer = paren;
     }
+    outer
+}
+
+/// The call that ends the member chain read on the lookup `node`, as written:
+/// `root.add_child(x)` or `root.add_child.call_deferred(x)` for `root`.
+fn member_call(node: &SyntaxNode) -> Option<String> {
+    let is_attribute = |node: &SyntaxNode| node.kind() == SyntaxKind::ATTRIBUTE;
+    let mut chain = parenthesized(node).parent().filter(is_attribute)?;
+    while let Some(outer) = chain.parent().filter(is_attribute) {
+        chain = outer;
+    }
+    let call = ast::CallExpr::cast(chain.parent()?)?;
+    (call.callee()?.syntax() == &chain).then(|| collapsed(call.syntax()))
+}
+
+/// What the expression around the lookup `node` does with its result.
+fn used_as(node: &SyntaxNode) -> ResultUse {
+    let outer = parenthesized(node);
     let Some(parent) = outer.parent() else {
         return ResultUse::Value;
     };

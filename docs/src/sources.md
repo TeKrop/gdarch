@@ -76,6 +76,14 @@ Loose. Cited by [`local-bus-signal`](rules/local-bus-signal.md).
 
 Cited by [`allowed-autoloads`](rules/allowed-autoloads.md) (loose), [`upward-node-access`](rules/upward-node-access.md) (verified).
 
+### Change scenes manually
+
+<https://docs.godotengine.org/en/4.7/tutorials/scripting/change_scenes_manually.html>
+
+> There are also cases where you may wish to have many scenes present at the same time, such as adding your own singleton at runtime, or preserving a scene's data between scene changes (adding the scene to the root node).
+
+Loose. Cited by [`root-attach`](rules/root-attach.md).
+
 ### File system
 
 <https://docs.godotengine.org/en/4.7/tutorials/scripting/filesystem.html>
@@ -146,7 +154,9 @@ Verified. Cited by [`signal-by-name`](rules/signal-by-name.md).
 
 > Nodes which are siblings should only be aware of their own hierarchies while an ancestor mediates their communications and references.
 
-Cited by [`fan-out`](rules/fan-out.md) (loose), [`foreign-node-access`](rules/foreign-node-access.md) (loose), [`member-by-name`](rules/member-by-name.md) (loose), [`node-path-leaves-scene`](rules/node-path-leaves-scene.md) (verified), [`upward-node-access`](rules/upward-node-access.md) (verified).
+> Whichever object owns the other objects should manage the relationships between them.
+
+Cited by [`fan-out`](rules/fan-out.md) (loose), [`foreign-node-access`](rules/foreign-node-access.md) (loose), [`member-by-name`](rules/member-by-name.md) (loose), [`node-path-leaves-scene`](rules/node-path-leaves-scene.md) (verified), [`root-attach`](rules/root-attach.md) (loose), [`upward-node-access`](rules/upward-node-access.md) (verified).
 
 ### Scene unique nodes
 
@@ -236,11 +246,13 @@ Verified. Cited by [`foreign-node-access`](rules/foreign-node-access.md).
 
 <https://kidscancode.org/godot_recipes/4.x/basics/node_communication/index.html>
 
+> As a general rule, nodes should manage their children, not the other way around.
+
 > If you do this, you'll soon find that node references like this break easily.
 
 > If you're using `get_parent()` or `get_node("..")`, then you're probably headed for trouble.
 
-Cited by [`foreign-node-access`](rules/foreign-node-access.md) (loose), [`root-node-access`](rules/root-node-access.md) (loose), [`upward-node-access`](rules/upward-node-access.md) (verified).
+Cited by [`foreign-node-access`](rules/foreign-node-access.md) (loose), [`root-attach`](rules/root-attach.md) (loose), [`root-node-access`](rules/root-node-access.md) (loose), [`upward-node-access`](rules/upward-node-access.md) (verified).
 
 ## Knip
 
