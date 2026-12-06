@@ -213,8 +213,8 @@ impl Extractor {
     fn connection(&mut self, section: &Section<'_>) {
         // Godot rejects the whole scene when a connection lacks one of them,
         // checked in this order (`scene/resources/resource_format_text.cpp`,
-        // 4.7-stable, lines 312-334; 4.8-rc2, lines 313-335, which capitalizes
-        // the message).
+        // 4.7-stable, lines 312-334; 4.8-rc2 build commit 5ba7e0ac, lines
+        // 313-335, which capitalizes the message).
         let missing = ["from", "to", "signal", "method"]
             .into_iter()
             .find(|&key| section.attribute(key).is_none());
