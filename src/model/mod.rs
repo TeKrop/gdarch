@@ -10,7 +10,7 @@ mod signals;
 mod violation;
 
 pub(crate) use analysis::{
-    ClassDepth, Confidence, Dependency, InheritedScene, MissingPath, Project, Scene, Script,
+    ClassDepth, Confidence, Dependency, InheritedScene, MissingPath, Project, Reach, Scene, Script,
     SignalFlow, Tangles, TargetGodot, Unresolved, is_external, is_imported, shortest_cycle,
 };
 pub(crate) use baseline::{Amount, BaselineEntry, STALE_RULE, StaleEntry, allows_found};

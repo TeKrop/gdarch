@@ -33,6 +33,7 @@ Run `gdarch check --format json` for the violations and `gdarch rule <id>` for h
 - [scene-inheritance-depth](https://tekrop.github.io/gdarch/rules/scene-inheritance-depth.html): An inherited scene more than `max` steps deep
 - [script-inheritance-depth](https://tekrop.github.io/gdarch/rules/script-inheritance-depth.html): A class more than `max` classes deep in its `extends` chain
 - [static-var](https://tekrop.github.io/gdarch/rules/static-var.html): A `static var`, which is global state
+- [unused-file](https://tekrop.github.io/gdarch/rules/unused-file.html): A file that no root reaches
 - [Boundaries](https://tekrop.github.io/gdarch/rules/boundaries/index.html)
 - [dropped-scene-child](https://tekrop.github.io/gdarch/rules/dropped-scene-child.html): A node added inside a subscene that Godot drops on save
 - [layer-dependency](https://tekrop.github.io/gdarch/rules/layer-dependency.html): A dependency that goes against the order of `layers`

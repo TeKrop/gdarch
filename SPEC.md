@@ -34,7 +34,7 @@ In v0.1:
 
 - Godot 4.7 and 4.8, GDScript only. This is the one place SPEC lists the supported versions. Cite every supported tag with its own lines, and link to the newest supported version that has a stable release. Godot 4.8 has no tag in godotengine/godot yet, so `4.8-rc2` means build commit `5ba7e0ac`.
 - A CLI with four commands: `check`, `baseline`, `init`, `rule`.
-- 26 built-in rules in two presets, plus `[[forbid]]` project rules.
+- 27 built-in rules in two presets, plus `[[forbid]]` project rules.
 - Inline suppressions, per-rule exclusions and a baseline.
 - Five output formats: `concise`, `regular`, `full`, `json`, `github`.
 - A Zensical site on GitHub Pages, binaries for six targets, and a crates.io package from 0.1.0.
@@ -81,7 +81,7 @@ The project root is the folder holding `project.godot`. gdarch finds it by searc
 - An **external file** is a project file under `addons/`. Rules may count dependencies into it but never flag anything inside it. The engine drops violations whose `path` is an external file after all rules run, and drops unresolved items in an external file before it counts them. A reference from a non-external file into `addons/` still counts.
 - `project.godot` is not a vertex. It provides the autoload table, `[global_group]` and the main scene path.
 - A `.uid` file is not a vertex. Since Godot 4.4, `player.gd.uid` holds the uid of `player.gd`. Discovery reads its bytes, and the `scene` module parses it for the uid table.
-- An `.import` file is not a vertex either. `icon.png.import` holds the uid of `icon.png` as `uid=` in its `[remap]` section, where the editor writes it on every import (`editor/file_system/editor_file_system.cpp`, 4.7-stable, lines 2683-2717; 4.8-rc2, lines 2688-2722). Discovery reads its bytes, and the `scene` module parses it for the uid table. gdarch reads no `source_file=`, which Godot 4.7 writes under `[deps]`, and never reads `.godot/uid_cache.bin`, which is editor state in a folder discovery skips.
+- An `.import` file is not a vertex either. `icon.png.import` holds the uid of `icon.png` as `uid=` in its `[remap]` section, where the editor writes it on every import (`editor/file_system/editor_file_system.cpp`, 4.7-stable, lines 2683-2717; 4.8-rc2, lines 2688-2722). Discovery reads its bytes, and the `scene` module parses it for the uid table. For `unused-file`, the `scene` module also keeps every complete `res://` or `uid://` string of an `.import` file, such as a model's external material in `[params]` `_subresources`. gdarch never reads `.godot/uid_cache.bin`, which is editor state in a folder discovery skips.
 - Other files (`.png`, `.glb` and so on) are not vertices. A path to one still counts as existing for `missing-resource-path`.
 - Users drop test folders from the project with the top-level `exclude`.
 
@@ -148,7 +148,7 @@ The `format=` number doesn't identify the engine version, since most 4.7 files s
 
 ### 3.3 `project.godot` (`project` module)
 
-The `project` module reads `[autoload]` (`Name="*res://x.gd"`, where `*` means global singleton), `[global_group]`, `application/run/main_scene`, `editor/script/templates_search_path` and `application/config/use_hidden_project_data_directory`.
+The `project` module reads `[autoload]` (`Name="*res://x.gd"`, where `*` means global singleton), `[global_group]`, `application/run/main_scene`, `editor/script/templates_search_path` and `application/config/use_hidden_project_data_directory`. For `unused-file` it also keeps every complete `res://` or `uid://` string of any setting, and adds `res://default_bus_layout.tres` when no `audio/buses/default_bus_layout` is set. Godot loads that file then, if it exists (`core/config/project_settings.cpp`, 4.7-stable, line 1753; build commit 5ba7e0ac, line 1801; `servers/audio/audio_server.cpp`, 4.7-stable, lines 1642-1650; build commit 5ba7e0ac, lines 1471-1479).
 
 ## 4. The dependency graph
 
@@ -226,9 +226,9 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 - Rules that do nothing without user data (`layer-dependency`, `port-only-use`, `protected-use`) sit in `recommended` and pass when nothing is declared.
 - Every rule has an `exclude` setting (see [8.2](#82-per-rule-exclude)) and a `level`.
 
-### 5.2 The 26 rules
+### 5.2 The 27 rules
 
-`recommended` has 12 rules at `error`. `strict` adds 14 at `warn`, `allowed-autoloads` among them.
+`recommended` has 12 rules at `error`. `strict` adds 15 at `warn`, `allowed-autoloads` and `unused-file` among them.
 
 | ID | Family | Settings and defaults | Preset |
 |---|---|---|---|
@@ -258,6 +258,7 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 | `editable-children` | node access | none | strict |
 | `local-bus-signal` | signals | none | strict |
 | `allowed-autoloads` | coupling | `allow = []` | strict |
+| `unused-file` | coupling | `entries = []` | strict |
 
 `allowed-autoloads` is in `strict` at `warn`. Its empty default list flags every autoload, which is the point: each autoload warns until the team lists it in `allow`. `static var` is the other global, and `strict` warns on both.
 
@@ -472,6 +473,17 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 - **Flags** an event bus signal whose emit and connect sites all sit in one scene file, or in a scene and a scene it instances directly. A script attached in several scenes counts as being in each. An **event bus** is an autoload whose script declares only signals.
 - **Source:** GDQuest, Events bus singleton (loose).
 - **Baseline:** key is the signal name.
+
+#### `unused-file`
+
+- **Roots:** the main scene, the autoloads, every `res://` or `uid://` path of `project.godot` and of every `.import` file (3.3, 2.3), `res://default_bus_layout.tres` when no setting names the bus layout, every external file, and the project files that `entries` globs match. Godot finds editor plugins, and the export plugins they add, only under `res://addons/` (`editor/plugins/editor_plugin_settings.cpp`, 4.7-stable and build commit 5ba7e0ac, lines 76 and 207), so external files cover them. Scripts run by hand, such as an `EditorScript` or a `godot --script` `SceneTree`, are no roots: users list them in `entries`.
+- **Uses:** every dependency of 4.1, including those the scene factory drop removes, every `ext_resource` of a scene or resource, which Godot loads with it, and every complete `res://` or `uid://` string a script, scene or resource writes, such as a `change_scene_to_file()` argument or an `@export_file` value. These make no dependency.
+- **Flags** each project file that no root reaches through uses. `path` is the file, with no line. A group of files that use only each other gives one violation per file. A non-literal `load` reaches nothing, and the rule says nothing about it: the summary counts it as unresolved.
+- **Passes** when the main scene resolves to no project file and `entries` is empty, as in an addon project.
+- **Message:** ``nothing reaches this file from the main scene, an autoload, `project.godot` or `entries` ``.
+- **Sources:** Knip, How Knip works (verified, about JavaScript): "a file is unused when no entry reaches it". Godot's Orphan Resource Explorer (`editor/file_system/dependency_editor.cpp`, 4.7-stable, lines 1119-1131; build commit 5ba7e0ac, lines 1140-1152) (loose): it lists a file no other file depends on, with no roots.
+- **Corpus:** a prototype with the roots above flagged 0 of 376 files on Pixelorama `dbeabd7`, 2 of 515 on godot-open-rpg `d59f2f7`, both dead, and 4 of 105 on tps-demo `a82f154`. material-maker `842d7e1` gives about 70, mostly scenes its node factory loads by a built path.
+- **Baseline:** key is the rule ID, at the file.
 
 ### 5.4 Practices dropped from v0.1
 

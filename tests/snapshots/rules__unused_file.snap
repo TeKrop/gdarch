@@ -1,0 +1,10 @@
+---
+source: tests/rules.rs
+expression: "regular(\"unused-file\")"
+---
+tests/fixtures/unused-file/old_menu.gd: warning[unused-file] nothing reaches this file from the main scene, an autoload, `project.godot` or `entries`
+tests/fixtures/unused-file/old_menu.tscn: warning[unused-file] nothing reaches this file from the main scene, an autoload, `project.godot` or `entries`
+
+Checked 11 files (7 gd, 4 tscn) in [TIME]
+Found 2 warnings
+Read the rule with gdarch rule unused-file

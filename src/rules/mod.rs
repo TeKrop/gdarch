@@ -39,6 +39,7 @@ mod script_inheritance_depth;
 mod signal_bubbling;
 mod signal_by_name;
 mod static_var;
+mod unused_file;
 mod upward_node_access;
 
 pub(crate) use folder_cycle::tangle_files;
@@ -352,6 +353,7 @@ pub(crate) fn builtins() -> Vec<Registered> {
         registered::<signal_bubbling::SignalBubbling>(),
         registered::<signal_by_name::SignalByName>(),
         registered::<static_var::StaticVar>(),
+        registered::<unused_file::UnusedFile>(),
         registered::<upward_node_access::UpwardNodeAccess>(),
     ]
 }

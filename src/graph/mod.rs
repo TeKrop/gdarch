@@ -1,6 +1,7 @@
 //! Resolves references across files into dependencies, and finds tangles.
 mod missing;
 mod node_paths;
+mod reach;
 mod resolver;
 mod tangles;
 
@@ -42,6 +43,7 @@ pub(crate) fn build(
         mut scripts,
         mut scenes,
         uid_files,
+        import_paths,
     }: Facts,
     settings: &ProjectSettings,
     extension_classes: &BTreeSet<String>,
@@ -66,21 +68,17 @@ pub(crate) fn build(
         extension_classes,
         godot,
     };
-    let Resolved {
-        dependencies,
-        unresolved,
-        signal_flows,
-    } = resolve_all(scripts, scenes, &resolver);
-    let tangles = tangles(&files, &dependencies);
+    let resolved = resolve_all(scripts, scenes, &resolver);
     Project {
-        dependencies,
-        tangles,
-        unresolved,
-        signal_flows,
+        tangles: tangles(&files, &resolved.dependencies),
+        dependencies: resolved.dependencies,
+        unresolved: resolved.unresolved,
+        signal_flows: resolved.signal_flows,
         event_buses: node_paths::event_buses(&resolver),
         wiring_scripts,
         missing_paths: missing::missing_paths(scripts, scenes, settings, &resolver),
         autoloads: settings.autoloads.clone(),
+        reach: reach::reach(&files, settings, &import_paths, resolved.uses, &resolver),
         scripts: analyzed_scripts(scripts, lines, &resolver),
         scenes: node_paths::analyzed_scenes(scenes, texts, &resolver),
         inherited_scenes: inherited_scenes(scenes, &resolver),
@@ -109,6 +107,8 @@ struct Resolved {
     /// Sorted, without self-references, resource-refs to anything but a
     /// scene or resource, and what the scene factory drop removes.
     dependencies: Vec<Dependency>,
+    /// What each file uses, for `unused-file`.
+    uses: BTreeMap<String, BTreeSet<String>>,
     /// Sorted.
     unresolved: Vec<Unresolved>,
     /// Sorted, each once.
@@ -126,8 +126,16 @@ fn resolve_all(
     dependencies.extend(signals.dependencies);
     unresolved.extend(signals.unresolved);
     unresolved.sort();
+    let (dependencies, dropped) = with_node_paths(dependencies, scenes, resolver);
+    let uses = reach::uses(
+        scripts,
+        scenes,
+        dependencies.iter().chain(&dropped),
+        resolver,
+    );
     Resolved {
-        dependencies: with_node_paths(dependencies, scenes, resolver),
+        dependencies,
+        uses,
         unresolved,
         signal_flows: signals.flows,
     }
@@ -181,19 +189,21 @@ fn resolve_references(
 
 /// `dependencies` and the `node-path` dependencies of `scenes`, sorted and
 /// each once, after the scene factory drop: a script may use the scene whose
-/// root it attaches to.
+/// root it attaches to. Then what the drop removed.
 fn with_node_paths(
     mut dependencies: Vec<Dependency>,
     scenes: &[SceneFacts],
     resolver: &Resolver<'_>,
-) -> Vec<Dependency> {
+) -> (Vec<Dependency>, Vec<Dependency>) {
     dependencies.extend(node_paths::node_path_dependencies(scenes, resolver));
     let roots = root_scripts(scenes, resolver);
-    dependencies.retain(|d| roots.get(d.to.as_str()) != Some(&d.from));
+    let (dropped, mut dependencies): (Vec<_>, Vec<_>) = dependencies
+        .into_iter()
+        .partition(|d| roots.get(d.to.as_str()) == Some(&d.from));
     dependencies.sort();
     // A script that runs in several scenes resolves its lookups once per scene.
     dependencies.dedup();
-    dependencies
+    (dependencies, dropped)
 }
 
 /// The path of the script that declares each `class_name`. Godot rejects a
@@ -554,6 +564,7 @@ mod tests {
                 scripts: vec![script],
                 scenes: scenes.into(),
                 uid_files,
+                ..Facts::default()
             },
             &ProjectSettings::default(),
             &BTreeSet::new(),
@@ -818,6 +829,7 @@ mod tests {
                 scripts: vec![by_path, by_uid, game, of_scene],
                 scenes: vec![scene("game.tscn", "uid://scene", &[])],
                 uid_files: vec![uid_file("uid://game", "game.gd")],
+                ..Facts::default()
             },
             &settings,
             &BTreeSet::new(),
@@ -873,6 +885,7 @@ mod tests {
                 ],
                 scenes: Vec::new(),
                 uid_files: vec![uid_file("uid://base", "base.gd")],
+                ..Facts::default()
             },
             &ProjectSettings::default(),
             &BTreeSet::new(),
@@ -971,6 +984,7 @@ mod tests {
                 scripts: vec![a, b],
                 scenes: vec![c],
                 uid_files: vec![uid_file("uid://imported", "icon.png")],
+                ..Facts::default()
             },
             &ProjectSettings::default(),
             &BTreeSet::new(),
@@ -1222,6 +1236,7 @@ mod tests {
                     // A `.import` or `.uid` file left behind by a deleted file names nothing.
                     uid_file("uid://deleted", "deleted.png"),
                 ],
+                ..Facts::default()
             },
             &settings,
             &BTreeSet::new(),
@@ -1258,6 +1273,124 @@ mod tests {
             .map(|unresolved| (unresolved.from.as_str(), unresolved.target.as_deref()))
             .collect();
         assert_eq!(unresolved, [("levels/c.tscn", Some("gone.tres"))]);
+    }
+
+    #[expect(clippy::too_many_lines, reason = "fixture data")]
+    #[test]
+    fn build_finds_the_roots_and_what_each_file_uses() {
+        // The scene factory: dropped from the dependencies, kept as a use.
+        let player = script(
+            "player.gd",
+            None,
+            vec![reference(
+                Mechanism::Preload,
+                Target::Path("res://player.tscn".to_string()),
+            )],
+        );
+        let mut menu = script("menu.gd", None, Vec::new());
+        menu.resource_paths = vec![resource_path("res://menu.tscn", 3)];
+        let scenes = vec![
+            scene(
+                "main.tscn",
+                "uid://main",
+                // A script in a property makes no dependency, but Godot loads it.
+                &[
+                    (Mechanism::ResourceRef, None, "res://helper.gd"),
+                    (Mechanism::Attaches, None, "res://menu.gd"),
+                ],
+            ),
+            scene(
+                "player.tscn",
+                "uid://player",
+                &[(Mechanism::Attaches, None, "res://player.gd")],
+            ),
+            scene("menu.tscn", "uid://menu", &[]),
+            scene(
+                "old.tscn",
+                "uid://old",
+                &[(Mechanism::Attaches, None, "res://old.gd")],
+            ),
+            scene("theme.tres", "uid://theme", &[]),
+            scene("mat.tres", "uid://mat", &[]),
+            scene("default_bus_layout.tres", "uid://bus", &[]),
+        ];
+        let settings = ProjectSettings {
+            main_scene: Some(resource_path("uid://main", 4)),
+            resource_paths: [
+                "uid://main",
+                "res://theme.tres",
+                "res://icon.png",
+                "res://default_bus_layout.tres",
+            ]
+            .map(str::to_string)
+            .to_vec(),
+            autoloads: vec![Autoload {
+                name: "Auto".to_string(),
+                path: "res://auto.gd".to_string(),
+                singleton: true,
+                span: Span::on_line(9),
+            }],
+            ..ProjectSettings::default()
+        };
+        let files = [
+            "addons/x/plugin.gd",
+            "auto.gd",
+            "default_bus_layout.tres",
+            "helper.gd",
+            "main.tscn",
+            "mat.tres",
+            "menu.gd",
+            "menu.tscn",
+            "old.gd",
+            "old.tscn",
+            "player.gd",
+            "player.tscn",
+            "theme.tres",
+        ]
+        .map(str::to_string);
+        let project = build(
+            files.to_vec(),
+            &OnDisk::with_existing(files),
+            Facts {
+                scripts: vec![player, menu],
+                scenes,
+                import_paths: vec!["res://mat.tres".to_string()],
+                ..Facts::default()
+            },
+            &settings,
+            &BTreeSet::new(),
+            GodotVersion::default(),
+            BTreeSet::new(),
+        );
+        let reach = &project.reach;
+        assert_eq!(reach.main_scene.as_deref(), Some("main.tscn"));
+        let roots: Vec<&str> = reach.roots.iter().map(String::as_str).collect();
+        assert_eq!(
+            roots,
+            [
+                "addons/x/plugin.gd",
+                "auto.gd",
+                "default_bus_layout.tres",
+                "main.tscn",
+                "mat.tres",
+                "theme.tres",
+            ]
+        );
+        let uses: Vec<(&str, Vec<&str>)> = reach
+            .uses
+            .iter()
+            .map(|(from, to)| (from.as_str(), to.iter().map(String::as_str).collect()))
+            .collect();
+        assert_eq!(
+            uses,
+            [
+                ("main.tscn", vec!["helper.gd", "menu.gd"]),
+                ("menu.gd", vec!["menu.tscn"]),
+                ("old.tscn", vec!["old.gd"]),
+                ("player.gd", vec!["player.tscn"]),
+                ("player.tscn", vec!["player.gd"]),
+            ]
+        );
     }
 
     /// A file-level declaration.

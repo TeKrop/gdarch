@@ -82,11 +82,13 @@ fn extract_facts(
     // A `.uid` or `.import` file is no vertex: it only feeds the uid tables.
     let (uid_files, files): (Vec<_>, Vec<_>) =
         files.into_iter().partition(|file| file.kind.gives_uid());
+    let import_paths = uid_files.iter().flat_map(scene::import_paths).collect();
     let uid_files = uid_files.iter().filter_map(scene::uid_of).collect();
     let facts = model::Facts {
         scripts,
         scenes,
         uid_files,
+        import_paths,
     };
     (facts, files)
 }

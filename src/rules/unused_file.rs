@@ -1,0 +1,166 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use super::glob::Glob;
+use super::{
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Setting, Source, Strength,
+    declare_rule,
+};
+use crate::model::{Level, Project, Violation};
+
+declare_rule! {
+    /// Flags a project file that nothing reaches from a root. A file that no
+    /// root reaches never runs, but the team still reads it, keeps it working
+    /// and finds it in searches.
+    ///
+    /// The roots are the files Godot loads with no project file using them:
+    /// the main scene, the autoloads, every `res://` or `uid://` path that
+    /// `project.godot` or an `.import` file writes, `default_bus_layout.tres`
+    /// when no setting names the bus layout, and every file under `addons/`,
+    /// where Godot finds editor plugins. The files that `entries` matches are
+    /// roots too. From the roots, gdarch follows every dependency, the scene
+    /// factory's included, every `ext_resource` of a scene or resource, and
+    /// every `res://` or `uid://` path a file writes, such as the argument of
+    /// `change_scene_to_file()` or an `@export_file` value. A group of files
+    /// that use only each other is flagged, file by file.
+    ///
+    /// A path that a script builds at run time, as in `load(folder + name)`,
+    /// reaches nothing, and the summary counts it as unresolved. List the
+    /// files it loads in `entries`, along with scripts you run by hand, such
+    /// as an `EditorScript` or a script for `godot --script`. The rule passes
+    /// when `project.godot` names no main scene and `entries` is empty, as in
+    /// an addon project.
+    ///
+    /// For example, `old_menu.gd`, which no scene attaches and no file loads,
+    /// is flagged. `level.tscn`, which `main.gd` opens with
+    /// `change_scene_to_file("res://level.tscn")`, passes.
+    pub(crate) struct UnusedFile {
+        #[serde(default)]
+        #[cfg_attr(test, schemars(with = "Vec<String>", extend("default" = [])))]
+        entries: Vec<Glob>,
+    }
+    meta: Meta {
+        id: "unused-file",
+        summary: "A file that no root reaches",
+        help: "Delete the file, or add the place that loads it to `entries`",
+        family: Family::Coupling,
+        scope: Scope::File,
+        presets: &[(Preset::Strict, Level::Warn)],
+        settings: &[Setting {
+            name: "entries",
+            default: "[]",
+            doc: "Project-relative globs of more roots, in the gitignore syntax of the \
+                  top-level `exclude`, anchored at the project root. A directory stands \
+                  for every file below it.",
+            fields: &[],
+        }],
+        baseline: "One entry keyed by the rule ID, at the file.",
+        why: "Godot keeps and exports every file in the project, used or not. Its \
+              Orphan Resource Explorer lists a file only when no other file depends on \
+              it, so two dead files that use each other never show up. Knip, which finds \
+              unused files in JavaScript projects, starts from entry files instead and \
+              calls a file unused when no entry reaches it. gdarch does the same from \
+              Godot's roots. A path built at run time reaches nothing, so the rule sits \
+              in `strict` at `warn`.",
+        diagram: None,
+        examples: &[],
+        fix: Fix {
+            prose: "Check that no code builds the file's path at run time, then delete the \
+                     file. If something loads it in a way gdarch can't follow, such as \
+                     `load(folder + name)`, a script you run by hand or a test runner, add \
+                     the file or its folder to `entries`.\n\n\
+                     Below, `old_menu.gd` is a menu script that no scene attaches any more. \
+                     After the fix, it is gone, and `main.gd` still opens the level.",
+            before: &[FixtureFile {
+                path: "old_menu.gd",
+                text: include_str!("../../tests/fixtures/unused-file-fix/before/old_menu.gd"),
+            }],
+            after: &[FixtureFile {
+                path: "main.gd",
+                text: include_str!("../../tests/fixtures/unused-file-fix/after/main.gd"),
+            }],
+        },
+        since: "0.3.0",
+        sources: &[
+            Source {
+                publisher: "Knip",
+                title: "How Knip works",
+                url: "https://knip.dev/explanations/how-knip-works",
+                quote: "a file is unused when no entry reaches it",
+                strength: Strength::Verified,
+                note: Some("About JavaScript and TypeScript projects, not Godot. gdarch's \
+                            roots stand for Knip's entry files."),
+            },
+            Source {
+                publisher: "Godot",
+                title: "Source of the Orphan Resource Explorer",
+                url: "https://github.com/godotengine/godot/blob/4.7-stable/editor/file_system/dependency_editor.cpp#L1119-L1131",
+                quote: "The explorer lists every file whose path no file's dependencies hold.",
+                strength: Strength::Loose,
+                note: Some("It checks incoming references only and has no roots, so it \
+                            misses files that use only each other. At build commit \
+                            5ba7e0ac the same code is at lines 1140-1152."),
+            },
+        ],
+    }
+}
+
+impl UnusedFile {
+    /// Whether an `entries` glob matches the project file `file`.
+    fn is_entry(&self, file: &str) -> bool {
+        self.entries.iter().any(|glob| glob.matches(file))
+    }
+}
+
+/// The files that `starts` and the files they use, through `uses`, reach,
+/// `starts` included.
+fn reached<'p>(
+    starts: impl Iterator<Item = &'p str>,
+    uses: &'p BTreeMap<String, BTreeSet<String>>,
+) -> BTreeSet<&'p str> {
+    let mut stack: Vec<&str> = starts.collect();
+    let mut reached = BTreeSet::new();
+    while let Some(file) = stack.pop() {
+        if reached.insert(file) {
+            let used = uses.get(file).into_iter().flatten();
+            stack.extend(used.map(String::as_str));
+        }
+    }
+    reached
+}
+
+impl Rule for UnusedFile {
+    fn id(&self) -> &str {
+        Self::META.id
+    }
+
+    fn check(&self, project: &Project, out: &mut Vec<Violation>) {
+        // With no main scene and no entries, every file but the autoloads
+        // would be flagged: an addon project has no game to reach them.
+        if project.reach.main_scene.is_none() && self.entries.is_empty() {
+            return;
+        }
+        let entries = project.files.iter().filter(|file| self.is_entry(file));
+        let starts = project
+            .reach
+            .roots
+            .iter()
+            .chain(entries)
+            .map(String::as_str);
+        let reached = reached(starts, &project.reach.uses);
+        let unused = project
+            .files
+            .iter()
+            .filter(|file| !reached.contains(file.as_str()));
+        out.extend(unused.map(|file| {
+            Violation {
+                rule: Self::META.id.into(),
+                path: file.clone(),
+                message: "nothing reaches this file from the main scene, an autoload, \
+                      `project.godot` or `entries`"
+                    .to_string(),
+                key: vec![(file.clone(), Self::META.id.to_string())],
+                ..Violation::default()
+            }
+        }));
+    }
+}

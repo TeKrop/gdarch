@@ -39,6 +39,12 @@ expression: "extract(&std::fs::read(path).unwrap())"
       "end_column": 29
     }
   },
+  "resource_paths": [
+    "uid://level",
+    "res://save/save.gd",
+    "res://missing_tpl",
+    "res://default_bus_layout.tres"
+  ],
   "templates_search_path": "res://missing_tpl",
   "visible_data_folder": true,
   "config_version": 5,

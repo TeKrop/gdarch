@@ -42,6 +42,21 @@ pub(crate) fn uid_of(file: &SourceFile) -> Option<UidFile> {
     }
 }
 
+/// Every complete `res://` or `uid://` path that the `.import` file `file`
+/// writes, such as a model's external material in `_subresources`. Empty for
+/// a `.uid` file.
+pub(crate) fn import_paths(file: &SourceFile) -> Vec<String> {
+    if file.kind != FileKind::Import {
+        return Vec::new();
+    }
+    let text = text::decode(&file.bytes);
+    let sections = text::parse(&text).sections;
+    let properties = sections.iter().flat_map(|section| &section.properties);
+    properties
+        .flat_map(|property| property.value.resource_paths())
+        .collect()
+}
+
 /// The uid a `.uid` file gives. `None` when it holds no `uid://`.
 pub(crate) fn uid_file(path: &str, bytes: &[u8]) -> Option<UidFile> {
     let uid = std::str::from_utf8(bytes).ok()?.trim();
@@ -516,6 +531,28 @@ mod tests {
             ("uid://icon", "art/icon.png")
         );
         assert!(import_uid("a.png.import", b"[deps]\nuid=\"uid://x\"\n").is_none());
+    }
+
+    #[test]
+    fn import_paths_reads_every_resource_path_of_an_import_file() {
+        let file = |path: &str, kind, text: &str| SourceFile {
+            path: path.to_string(),
+            kind,
+            bytes: text.as_bytes().to_vec(),
+        };
+        let import = file(
+            "door.glb.import",
+            FileKind::Import,
+            "[deps]\nsource_file=\"res://door.glb\"\n[params]\n_subresources={\n\
+             \"materials\": {\"Metal\": {\"use_external/path\": \"uid://metal\",\n\
+             \"use_external/fallback_path\": \"res://metal.tres\"}}}\n",
+        );
+        assert_eq!(
+            import_paths(&import),
+            ["res://door.glb", "uid://metal", "res://metal.tres"]
+        );
+        let uid = file("a.gd.uid", FileKind::Uid, "uid://a");
+        assert_eq!(import_paths(&uid), Vec::<String>::new());
     }
 
     #[test]

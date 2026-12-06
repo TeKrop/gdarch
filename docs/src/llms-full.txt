@@ -170,6 +170,7 @@ The rules of `recommended`, plus the rules with loose sources, thresholds nobody
 | [`signal-bubbling`](https://tekrop.github.io/gdarch/rules/signal-bubbling.html) | A signal re-emitted through two or more parents in a row | error | error |
 | [`signal-by-name`](https://tekrop.github.io/gdarch/rules/signal-by-name.html) | A signal connected or emitted by its name as a string | error | error |
 | [`static-var`](https://tekrop.github.io/gdarch/rules/static-var.html) | A `static var`, which is global state | off | warn |
+| [`unused-file`](https://tekrop.github.io/gdarch/rules/unused-file.html) | A file that no root reaches | off | warn |
 | [`upward-node-access`](https://tekrop.github.io/gdarch/rules/upward-node-access.html) | A script that reaches up the scene tree | error | error |
 
 Source: https://tekrop.github.io/gdarch/config.html
@@ -274,7 +275,7 @@ level = "warn"
 dependency-cycle = { exclude = ["app/magik"] }
 ```
 
-Built-in rule IDs: [`allowed-autoloads`](https://tekrop.github.io/gdarch/rules/allowed-autoloads.html), [`class-ref-cycle`](https://tekrop.github.io/gdarch/rules/class-ref-cycle.html), [`dependency-cycle`](https://tekrop.github.io/gdarch/rules/dependency-cycle.html), [`dropped-scene-child`](https://tekrop.github.io/gdarch/rules/dropped-scene-child.html), [`editable-children`](https://tekrop.github.io/gdarch/rules/editable-children.html), [`fan-in`](https://tekrop.github.io/gdarch/rules/fan-in.html), [`fan-out`](https://tekrop.github.io/gdarch/rules/fan-out.html), [`folder-cycle`](https://tekrop.github.io/gdarch/rules/folder-cycle.html), [`foreign-node-access`](https://tekrop.github.io/gdarch/rules/foreign-node-access.html), [`layer-dependency`](https://tekrop.github.io/gdarch/rules/layer-dependency.html), [`local-bus-signal`](https://tekrop.github.io/gdarch/rules/local-bus-signal.html), [`long-node-path`](https://tekrop.github.io/gdarch/rules/long-node-path.html), [`missing-resource-path`](https://tekrop.github.io/gdarch/rules/missing-resource-path.html), [`node-path-leaves-scene`](https://tekrop.github.io/gdarch/rules/node-path-leaves-scene.html), [`node-search`](https://tekrop.github.io/gdarch/rules/node-search.html), [`port-only-use`](https://tekrop.github.io/gdarch/rules/port-only-use.html), [`private-member-access`](https://tekrop.github.io/gdarch/rules/private-member-access.html), [`protected-use`](https://tekrop.github.io/gdarch/rules/protected-use.html), [`public-interface`](https://tekrop.github.io/gdarch/rules/public-interface.html), [`root-node-access`](https://tekrop.github.io/gdarch/rules/root-node-access.html), [`scene-inheritance-depth`](https://tekrop.github.io/gdarch/rules/scene-inheritance-depth.html), [`script-inheritance-depth`](https://tekrop.github.io/gdarch/rules/script-inheritance-depth.html), [`signal-bubbling`](https://tekrop.github.io/gdarch/rules/signal-bubbling.html), [`signal-by-name`](https://tekrop.github.io/gdarch/rules/signal-by-name.html), [`static-var`](https://tekrop.github.io/gdarch/rules/static-var.html), [`upward-node-access`](https://tekrop.github.io/gdarch/rules/upward-node-access.html).
+Built-in rule IDs: [`allowed-autoloads`](https://tekrop.github.io/gdarch/rules/allowed-autoloads.html), [`class-ref-cycle`](https://tekrop.github.io/gdarch/rules/class-ref-cycle.html), [`dependency-cycle`](https://tekrop.github.io/gdarch/rules/dependency-cycle.html), [`dropped-scene-child`](https://tekrop.github.io/gdarch/rules/dropped-scene-child.html), [`editable-children`](https://tekrop.github.io/gdarch/rules/editable-children.html), [`fan-in`](https://tekrop.github.io/gdarch/rules/fan-in.html), [`fan-out`](https://tekrop.github.io/gdarch/rules/fan-out.html), [`folder-cycle`](https://tekrop.github.io/gdarch/rules/folder-cycle.html), [`foreign-node-access`](https://tekrop.github.io/gdarch/rules/foreign-node-access.html), [`layer-dependency`](https://tekrop.github.io/gdarch/rules/layer-dependency.html), [`local-bus-signal`](https://tekrop.github.io/gdarch/rules/local-bus-signal.html), [`long-node-path`](https://tekrop.github.io/gdarch/rules/long-node-path.html), [`missing-resource-path`](https://tekrop.github.io/gdarch/rules/missing-resource-path.html), [`node-path-leaves-scene`](https://tekrop.github.io/gdarch/rules/node-path-leaves-scene.html), [`node-search`](https://tekrop.github.io/gdarch/rules/node-search.html), [`port-only-use`](https://tekrop.github.io/gdarch/rules/port-only-use.html), [`private-member-access`](https://tekrop.github.io/gdarch/rules/private-member-access.html), [`protected-use`](https://tekrop.github.io/gdarch/rules/protected-use.html), [`public-interface`](https://tekrop.github.io/gdarch/rules/public-interface.html), [`root-node-access`](https://tekrop.github.io/gdarch/rules/root-node-access.html), [`scene-inheritance-depth`](https://tekrop.github.io/gdarch/rules/scene-inheritance-depth.html), [`script-inheritance-depth`](https://tekrop.github.io/gdarch/rules/script-inheritance-depth.html), [`signal-bubbling`](https://tekrop.github.io/gdarch/rules/signal-bubbling.html), [`signal-by-name`](https://tekrop.github.io/gdarch/rules/signal-by-name.html), [`static-var`](https://tekrop.github.io/gdarch/rules/static-var.html), [`unused-file`](https://tekrop.github.io/gdarch/rules/unused-file.html), [`upward-node-access`](https://tekrop.github.io/gdarch/rules/upward-node-access.html).
 
 A later entry wins: the built-in default, then each preset from the root of the `extends` chain to the chosen one, then `[rules]`. For one run, [`gdarch check`](https://tekrop.github.io/gdarch/cli/check.html) `--error`, `--warn` and `--ignore` set a rule's level after all of them.
 
@@ -1403,6 +1404,7 @@ How files depend on each other: cycles, files that many others use or that use m
 | [`scene-inheritance-depth`](https://tekrop.github.io/gdarch/rules/scene-inheritance-depth.html) | An inherited scene more than `max` steps deep | `strict` warn | off |
 | [`script-inheritance-depth`](https://tekrop.github.io/gdarch/rules/script-inheritance-depth.html) | A class more than `max` classes deep in its `extends` chain | `strict` warn | off |
 | [`static-var`](https://tekrop.github.io/gdarch/rules/static-var.html) | A `static var`, which is global state | `strict` warn | off |
+| [`unused-file`](https://tekrop.github.io/gdarch/rules/unused-file.html) | A file that no root reaches | `strict` warn | off |
 
 ## [Boundaries](https://tekrop.github.io/gdarch/rules/boundaries/index.html)
 
@@ -1463,6 +1465,7 @@ How files depend on each other: cycles, files that many others use or that use m
 | [`scene-inheritance-depth`](https://tekrop.github.io/gdarch/rules/scene-inheritance-depth.html) | An inherited scene more than `max` steps deep | `strict` warn | off |
 | [`script-inheritance-depth`](https://tekrop.github.io/gdarch/rules/script-inheritance-depth.html) | A class more than `max` classes deep in its `extends` chain | `strict` warn | off |
 | [`static-var`](https://tekrop.github.io/gdarch/rules/static-var.html) | A `static var`, which is global state | `strict` warn | off |
+| [`unused-file`](https://tekrop.github.io/gdarch/rules/unused-file.html) | A file that no root reaches | `strict` warn | off |
 
 Source: https://tekrop.github.io/gdarch/rules/allowed-autoloads.html
 
@@ -2974,6 +2977,108 @@ One entry per static variable, keyed by its name.
 - Verified: [Godot, GDScript reference, Static variables](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_basics.html#static-variables). Backs the fact that the value is shared, not the advice against it.
 
   > This means that static variables share values between multiple instances, unlike regular member variables.
+
+Source: https://tekrop.github.io/gdarch/rules/unused-file.html
+
+# `unused-file`
+
+Flags a project file that nothing reaches from a root. A file that no
+root reaches never runs, but the team still reads it, keeps it working
+and finds it in searches.
+
+The roots are the files Godot loads with no project file using them:
+the main scene, the autoloads, every `res://` or `uid://` path that
+`project.godot` or an `.import` file writes, `default_bus_layout.tres`
+when no setting names the bus layout, and every file under `addons/`,
+where Godot finds editor plugins. The files that `entries` matches are
+roots too. From the roots, gdarch follows every dependency, the scene
+factory's included, every `ext_resource` of a scene or resource, and
+every `res://` or `uid://` path a file writes, such as the argument of
+`change_scene_to_file()` or an `@export_file` value. A group of files
+that use only each other is flagged, file by file.
+
+A path that a script builds at run time, as in `load(folder + name)`,
+reaches nothing, and the summary counts it as unresolved. List the
+files it loads in `entries`, along with scripts you run by hand, such
+as an `EditorScript` or a script for `godot --script`. The rule passes
+when `project.godot` names no main scene and `entries` is empty, as in
+an addon project.
+
+For example, `old_menu.gd`, which no scene attaches and no file loads,
+is flagged. `level.tscn`, which `main.gd` opens with
+`change_scene_to_file("res://level.tscn")`, passes.
+
+## How to fix
+
+Check that no code builds the file's path at run time, then delete the file. If something loads it in a way gdarch can't follow, such as `load(folder + name)`, a script you run by hand or a test runner, add the file or its folder to `entries`.
+
+Below, `old_menu.gd` is a menu script that no scene attaches any more. After the fix, it is gone, and `main.gd` still opens the level.
+
+### Before
+
+`old_menu.gd`:
+
+```gdscript
+extends Control
+
+
+func _on_play_pressed() -> void:
+	get_tree().change_scene_to_file("res://level.tscn")
+```
+
+### After
+
+`main.gd`:
+
+```gdscript
+extends Control
+
+
+func _on_play_pressed() -> void:
+	get_tree().change_scene_to_file("res://level.tscn")
+```
+
+## Why
+
+Godot keeps and exports every file in the project, used or not. Its Orphan Resource Explorer lists a file only when no other file depends on it, so two dead files that use each other never show up. Knip, which finds unused files in JavaScript projects, starts from entry files instead and calls a file unused when no entry reaches it. gdarch does the same from Godot's roots. A path built at run time reaches nothing, so the rule sits in `strict` at `warn`.
+
+## Settings
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `entries` | `[]` | Project-relative globs of more roots, in the gitignore syntax of the top-level `exclude`, anchored at the project root. A directory stands for every file below it. |
+
+In `gdarch.toml`, with each setting at its default:
+
+```toml
+[rules.unused-file]
+level = "warn"
+entries = []
+```
+
+## Presets
+
+Family: coupling. Added in gdarch 0.3.0.
+
+| Preset | Level |
+|---|---|
+| [`strict`](https://tekrop.github.io/gdarch/presets.html#strict) | warn |
+
+With no config, the rule's level is `off`.
+
+## Baseline
+
+One entry keyed by the rule ID, at the file.
+
+## Sources
+
+- Verified: [Knip, How Knip works](https://knip.dev/explanations/how-knip-works). About JavaScript and TypeScript projects, not Godot. gdarch's roots stand for Knip's entry files.
+
+  > a file is unused when no entry reaches it
+
+- Loose: [Godot, Source of the Orphan Resource Explorer](https://github.com/godotengine/godot/blob/4.7-stable/editor/file_system/dependency_editor.cpp#L1119-L1131). It checks incoming references only and has no roots, so it misses files that use only each other. At build commit 5ba7e0ac the same code is at lines 1140-1152.
+
+  > The explorer lists every file whose path no file's dependencies hold.
 
 Source: https://tekrop.github.io/gdarch/rules/boundaries/index.html
 

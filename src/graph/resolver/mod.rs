@@ -284,7 +284,7 @@ impl<'f> Resolver<'f> {
 
     /// A `uid://` path through the uid table, or any other path through
     /// `relative_path`. `None` unless it names a project file.
-    fn resolve_path(&self, from: &str, path: &str) -> Option<String> {
+    pub(super) fn resolve_path(&self, from: &str, path: &str) -> Option<String> {
         let resolved = if path.starts_with("uid://") {
             self.uids.get(path).map(|path| (*path).to_string())
         } else {

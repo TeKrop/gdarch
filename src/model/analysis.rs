@@ -89,6 +89,22 @@ pub(crate) struct Tangles {
     pub(crate) without_class_refs: Vec<Vec<String>>,
 }
 
+/// What `unused-file` walks: the files Godot loads with no project file
+/// using them, and the files each project file uses (SPEC.md §5.3).
+#[derive(Debug, Default)]
+pub(crate) struct Reach {
+    /// The project file `application/run/main_scene` names, if any.
+    pub(crate) main_scene: Option<String>,
+    /// The main scene, the autoloads, every `res://` or `uid://` path that
+    /// `project.godot` or an `.import` file writes, `default_bus_layout.tres`
+    /// and every external file.
+    pub(crate) roots: BTreeSet<String>,
+    /// The project files each project file uses: its dependencies, counted
+    /// before the scene factory drop, every `ext_resource` of a scene or
+    /// resource, and every `res://` or `uid://` path it writes.
+    pub(crate) uses: BTreeMap<String, BTreeSet<String>>,
+}
+
 /// The analyzed project that every rule reads.
 #[derive(Debug, Default)]
 pub(crate) struct Project {
@@ -112,6 +128,8 @@ pub(crate) struct Project {
     pub(crate) missing_paths: Vec<MissingPath>,
     /// Every `[autoload]` entry of `project.godot`, in file order.
     pub(crate) autoloads: Vec<Autoload>,
+    /// The roots and uses that `unused-file` walks.
+    pub(crate) reach: Reach,
     /// What the rules read of each script, by script path.
     pub(crate) scripts: BTreeMap<String, Script>,
     /// What the rules read of each scene and resource, by path.

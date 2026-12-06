@@ -34,6 +34,7 @@ script-inheritance-depth  coupling     strict               off      A class mor
 signal-bubbling           signals      recommended, strict  error    A signal re-emitted through two or more parents in a row
 signal-by-name            signals      recommended, strict  error    A signal connected or emitted by its name as a string
 static-var                coupling     strict               off      A static var, which is global state
+unused-file               coupling     strict               off      A file that no root reaches
 upward-node-access        node access  recommended, strict  error    A script that reaches up the scene tree
 
 ----- stderr -----
