@@ -71,7 +71,7 @@ Godot keeps and exports every file in the project, used or not. Its Orphan Resou
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `entries` | `[]` | Project-relative globs of more roots, in the gitignore syntax of the top-level `exclude`, anchored at the project root. A directory stands for every file below it. |
+| `entries` | `[]` | Project-relative globs of more roots, in the gitignore syntax of the top-level `exclude`, anchored at the project root. A directory stands for every file below it. A glob that matches no project file is a config error. |
 
 In `gdarch.toml`, with each setting at its default:
 

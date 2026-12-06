@@ -50,7 +50,8 @@ declare_rule! {
             default: "[]",
             doc: "Project-relative globs of more roots, in the gitignore syntax of the \
                   top-level `exclude`, anchored at the project root. A directory stands \
-                  for every file below it.",
+                  for every file below it. A glob that matches no project file is a \
+                  config error.",
             fields: &[],
         }],
         baseline: "One entry keyed by the rule ID, at the file.",
@@ -130,6 +131,17 @@ impl Rule for UnusedFile {
         Self::META.id
     }
 
+    fn review(&self, project: &Project) -> Result<Vec<String>, String> {
+        match self
+            .entries
+            .iter()
+            .find(|glob| glob.matches_no_file(project))
+        {
+            Some(glob) => Err(format!("entry `{}` matches no project file", glob.text)),
+            None => Ok(Vec::new()),
+        }
+    }
+
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
         // With no main scene and no entries, every file but the autoloads
         // would be flagged: an addon project has no game to reach them.
@@ -155,5 +167,23 @@ impl Rule for UnusedFile {
             key: vec![(file.clone(), Self::META.id.to_string())],
             ..Violation::default()
         }));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_entry_that_matches_no_project_file_is_a_config_error() {
+        let rule: UnusedFile = toml::from_str(r#"entries = ["tools", "tolls"]"#).unwrap();
+        let project = Project {
+            files: vec!["tools/bake.gd".to_string()],
+            ..Project::default()
+        };
+        assert_eq!(
+            rule.review(&project),
+            Err("entry `tolls` matches no project file".to_string())
+        );
     }
 }
