@@ -403,15 +403,27 @@ pub(crate) enum MemberMethod {
 }
 
 impl MemberMethod {
+    const ALL: [Self; 5] = [
+        Self::Call,
+        Self::Callv,
+        Self::CallDeferred,
+        Self::Set,
+        Self::Get,
+    ];
+
     /// The method called `name`, if it takes a member name first.
     pub(crate) fn of(name: &str) -> Option<Self> {
-        match name {
-            "call" => Some(Self::Call),
-            "callv" => Some(Self::Callv),
-            "call_deferred" => Some(Self::CallDeferred),
-            "set" => Some(Self::Set),
-            "get" => Some(Self::Get),
-            _ => None,
+        Self::ALL.into_iter().find(|method| method.name() == name)
+    }
+
+    /// The method's name as a script writes it.
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Call => "call",
+            Self::Callv => "callv",
+            Self::CallDeferred => "call_deferred",
+            Self::Set => "set",
+            Self::Get => "get",
         }
     }
 
@@ -428,13 +440,7 @@ impl MemberMethod {
 impl std::fmt::Display for MemberMethod {
     /// The method's name as a script writes it.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self {
-            Self::Call => "call",
-            Self::Callv => "callv",
-            Self::CallDeferred => "call_deferred",
-            Self::Set => "set",
-            Self::Get => "get",
-        })
+        f.write_str(self.name())
     }
 }
 

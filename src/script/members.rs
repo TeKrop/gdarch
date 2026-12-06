@@ -4,10 +4,10 @@ use gdsyntax::ast::{self, AstNode};
 use gdsyntax::{SyntaxNode, SyntaxTree};
 
 use super::node_access::collapsed;
-use super::objects::call_receiver;
+use super::objects::{call_receiver, own};
 use super::signals::name_literal;
 use super::token_span;
-use crate::model::{MemberByName, MemberMethod, Object, PrivateAccess, SignalByName, SignalMethod};
+use crate::model::{MemberByName, MemberMethod, PrivateAccess, SignalByName, SignalMethod};
 
 /// The private member `node` reads, when it is `x._name` and `x` isn't `self`.
 /// `super._name()` parses as its own call, so it never gets here.
@@ -48,16 +48,21 @@ pub(super) fn signal_by_name(tree: &SyntaxTree, node: &SyntaxNode) -> Option<Sig
 /// literal first, on an object the script can tell.
 pub(super) fn member_by_name(tree: &SyntaxTree, node: &SyntaxNode) -> Option<MemberByName> {
     let call = ast::CallExpr::cast(node.clone())?;
-    let (name, object) = match call.callee()? {
-        ast::Expr::Name(name) => (name.name()?, Object::default()),
-        ast::Expr::Attribute(attribute) => {
-            (attribute.name()?, call_receiver(tree, &attribute.base()?)?)
-        }
+    let (name, base) = match call.callee()? {
+        ast::Expr::Name(name) => (name.name()?, None),
+        ast::Expr::Attribute(attribute) => (attribute.name()?, Some(attribute.base()?)),
         _ => return None,
     };
+    let method = MemberMethod::of(name.text())?;
+    let member = name_literal(&call.arguments().next()?)?;
+    // Resolve the receiver last: it walks scopes, and most calls are no match.
+    let object = match base {
+        Some(base) => call_receiver(tree, &base)?,
+        None => own(node, Vec::new()),
+    };
     Some(MemberByName {
-        method: MemberMethod::of(name.text())?,
-        member: name_literal(&call.arguments().next()?)?,
+        method,
+        member,
         object,
         span: token_span(tree, &name),
     })

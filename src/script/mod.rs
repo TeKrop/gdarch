@@ -865,10 +865,13 @@ mod tests {
                 "8 get text"
             ]
         );
-        let dictionary = &facts.members_by_name[4].object.start;
+        let hp = facts
+            .members_by_name
+            .iter()
+            .find(|call| call.member == "hp");
         assert_eq!(
-            *dictionary,
-            Start::Held(Origin::Class("Dictionary".to_string()))
+            hp.map(|call| &call.object.start),
+            Some(&Start::Held(Origin::Class("Dictionary".to_string())))
         );
     }
 

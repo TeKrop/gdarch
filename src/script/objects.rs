@@ -28,12 +28,9 @@ pub(super) fn object(tree: &SyntaxTree, expr: &ast::Expr) -> Option<Object> {
 /// it holds. `None` when the script can't tell.
 pub(super) fn call_receiver(tree: &SyntaxTree, expr: &ast::Expr) -> Option<Object> {
     let object = object(tree, expr)?;
-    let [member] = object.members.as_slice() else {
+    let (Start::Own { .. }, [member]) = (&object.start, object.members.as_slice()) else {
         return Some(object);
     };
-    if !matches!(object.start, Start::Own { .. }) {
-        return Some(object);
-    }
     let declaration = class_member(expr.syntax(), member)?;
     Some(held(declared(tree, &declaration)?))
 }
@@ -60,7 +57,7 @@ const fn held(origin: Origin) -> Object {
 }
 
 /// The object of the class that `at` sits in, with `members` read on it.
-fn own(at: &SyntaxNode, members: Vec<String>) -> Object {
+pub(super) fn own(at: &SyntaxNode, members: Vec<String>) -> Object {
     Object {
         start: Start::Own {
             class: class_of(at),
