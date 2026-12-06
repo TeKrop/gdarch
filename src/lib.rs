@@ -19,6 +19,7 @@ mod docs;
 mod engine;
 mod graph;
 mod model;
+mod options;
 mod output;
 mod project;
 mod rules;
@@ -31,6 +32,7 @@ pub use baseline::{BaselineChange, BaselineUpdate};
 pub use config::LevelFlag;
 pub use engine::{GodotVersion, UnknownGodotVersion};
 pub use model::{Error, Level, PathProblem, Position, Summary, Warning};
+pub use options::CheckOptions;
 pub use output::{
     Format, HEADING, LITERAL, PLACEHOLDER, SCHEMA_VERSION, error_line, paint, status_line,
     warning_line,
@@ -160,11 +162,7 @@ impl fmt::Display for Formatted<'_> {
 }
 
 /// Checks the project that holds `root`, reporting only what lies inside
-/// `focus`. Every focus path must belong to that project. The root's
-/// `project.godot` stands for the whole project. `flags` set rule levels
-/// after the config, a later flag winning, and a baseline entry whose rule
-/// only a flag turns off isn't stale. `godot`, when given, is the Godot
-/// version to check as, instead of the one `project.godot` declares.
+/// the focus of `options`. Every focus path must belong to that project.
 ///
 /// # Errors
 ///
@@ -173,19 +171,11 @@ impl fmt::Display for Formatted<'_> {
 /// when the config file is invalid or a rule setting doesn't fit the
 /// project's files, [`Error::UnknownRuleFlag`] when a flag names no rule,
 /// and [`Error::Io`] when the config or a project file can't be read.
-pub fn check(
-    root: &Path,
-    config: Option<&Path>,
-    focus: &[PathBuf],
-    flags: &[LevelFlag],
-    godot: Option<GodotVersion>,
-) -> Result<Outcome, Error> {
+pub fn check(root: &Path, options: &CheckOptions) -> Result<Outcome, Error> {
     let started = Instant::now();
-    let root = discover::find_root(root, focus)?;
-    let focus_paths: Vec<String> = focus
-        .iter()
-        .map(|path| discover::project_path(&root, path).map(root_if_project_godot))
-        .collect::<Result<_, _>>()?;
+    let config = options.config.as_deref();
+    let root = discover::find_root(root, &options.focus)?;
+    let focus_paths = focus_paths(&root, &options.focus)?;
     let entries = baseline::read(&baseline::path(&root, config))?.unwrap_or_default();
     let Analyzed {
         mut project,
@@ -195,7 +185,7 @@ pub fn check(
         parse_warnings,
         flagged_off,
         godot,
-    } = analyze(&root, config, &focus_paths, flags, godot)?;
+    } = analyze(&root, config, &focus_paths, &options.flags, options.godot)?;
     let baseline::Classified {
         verdicts,
         mut stale,
@@ -204,7 +194,7 @@ pub fn check(
     stale.retain(|stale| model::in_focus(&stale.entry.path, &focus_paths));
     stale.retain(|stale| !flagged_off.contains(&stale.entry.rule));
     let (shown, baselined) = split_in_focus(violations, &verdicts, &focus_paths);
-    warnings.extend(not_project_files(&project, focus, &focus_paths));
+    warnings.extend(not_project_files(&project, &options.focus, &focus_paths));
     warnings.extend(no_files(&project, &root));
     warnings.append(&mut project.warnings);
     let mut summary = summary(&project, &shown, parse_warnings.len());
@@ -220,6 +210,15 @@ pub fn check(
         report,
         started,
     })
+}
+
+/// Each `focus` path as a project path of `root`, with the root's
+/// `project.godot` standing for the whole project.
+fn focus_paths(root: &Path, focus: &[PathBuf]) -> Result<Vec<String>, Error> {
+    focus
+        .iter()
+        .map(|path| discover::project_path(root, path).map(root_if_project_godot))
+        .collect()
 }
 
 /// The `violations` that touch `focus`, split into the ones to show and the
@@ -494,7 +493,7 @@ mod tests {
     use std::collections::BTreeSet;
     use std::path::Path;
 
-    use super::{check, model};
+    use super::{CheckOptions, check, model};
     use crate::rules::{Scope, builtins};
 
     /// Every folder under `tests/fixtures` that holds a `project.godot`.
@@ -540,7 +539,7 @@ mod tests {
         // A fixture whose config is broken on purpose shows no violation.
         let outcomes: Vec<_> = fixture_projects()
             .into_iter()
-            .filter_map(|project| Some((check(&project, None, &[], &[], None).ok()?, project)))
+            .filter_map(|project| Some((check(&project, &CheckOptions::default()).ok()?, project)))
             .collect();
         let violations = outcomes.iter().flat_map(|(outcome, project)| {
             outcome

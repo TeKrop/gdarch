@@ -12,11 +12,19 @@ fn fixture(name: &str) -> PathBuf {
         .join(name)
 }
 
+/// `check` on the project that holds `root` with the config file `config`.
+fn check_config(root: &Path, config: PathBuf) -> Result<gdarch::Outcome, gdarch::Error> {
+    let mut options = gdarch::CheckOptions::default();
+    options.config = Some(config);
+    gdarch::check(root, &options)
+}
+
 /// The warnings, then the regular report, of `check` on the fixture with `focus`.
 fn report(focus: &[&str]) -> String {
     let root = fixture("suppress");
-    let focus: Vec<PathBuf> = focus.iter().map(|path| root.join(path)).collect();
-    let outcome = gdarch::check(&root, None, &focus, &[], None).unwrap();
+    let mut options = gdarch::CheckOptions::default();
+    options.focus = focus.iter().map(|path| root.join(path)).collect();
+    let outcome = gdarch::check(&root, &options).unwrap();
     let warnings = outcome.warnings.iter().map(|w| format!("warning: {w}"));
     let lines: Vec<String> = warnings
         .chain([anstream::adapter::strip_str(&outcome.to_string()).to_string()])
@@ -53,7 +61,8 @@ fn unused_suppression_warnings_follow_the_focus() {
 
 #[test]
 fn an_allow_naming_an_unknown_rule_warns_at_the_id_and_the_check_goes_on() {
-    let outcome = gdarch::check(&fixture("suppress-error"), None, &[], &[], None).unwrap();
+    let outcome =
+        gdarch::check(&fixture("suppress-error"), &gdarch::CheckOptions::default()).unwrap();
     let warnings: Vec<String> = outcome.warnings.iter().map(ToString::to_string).collect();
     assert_eq!(
         warnings,
@@ -66,7 +75,7 @@ fn an_allow_naming_an_unknown_rule_warns_at_the_id_and_the_check_goes_on() {
 #[test]
 fn an_off_rule_gives_no_unused_suppression_warning() {
     let config = fixture("config").join("suppress-off.toml");
-    let outcome = gdarch::check(&fixture("suppress"), Some(&config), &[], &[], None).unwrap();
+    let outcome = check_config(&fixture("suppress"), config).unwrap();
     let warnings: Vec<String> = outcome.warnings.iter().map(ToString::to_string).collect();
     let warnings = warnings.join("\n");
     assert!(
