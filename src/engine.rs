@@ -164,8 +164,9 @@ impl GodotVersion {
     /// - 4.7: yes. `resolve_class_inheritance` passes any `extends_path` to
     ///   `get_depended_parser_for`, which loads a `uid://` path
     ///   (`modules/gdscript/gdscript_analyzer.cpp`, 4.7-stable, lines 437-444).
-    /// - 4.8: no. It refuses to compile the script
-    ///   (`modules/gdscript/gdscript_analyzer.cpp`, 4.8-rc2, lines 443-446).
+    /// - 4.8: no. It refuses to compile the script, since a path without the
+    ///   `gd` extension "is not a GDScript"
+    ///   (`modules/gdscript/gdscript_analyzer.cpp`, 4.8-rc2 build commit 5ba7e0ac, lines 443-446).
     pub(crate) const fn extends_takes_uid(self) -> bool {
         match self {
             Self::V4_7 => true,
