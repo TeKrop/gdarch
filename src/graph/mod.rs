@@ -848,6 +848,43 @@ mod tests {
         assert_eq!(project.scripts["by_path.gd"].depths[0].depth, 2);
     }
 
+    #[test]
+    fn build_follows_an_extends_uid_only_where_godot_takes_it() {
+        let files = ["base.gd", "child.gd"];
+        let build_at = |godot| {
+            build(
+                files.map(str::to_string).to_vec(),
+                &OnDisk::with_existing(files.map(str::to_string)),
+                Facts {
+                    scripts: vec![
+                        script("base.gd", None, Vec::new()),
+                        script(
+                            "child.gd",
+                            None,
+                            vec![reference(
+                                Mechanism::Extends,
+                                Target::Path("uid://base".to_string()),
+                            )],
+                        ),
+                    ],
+                    scenes: Vec::new(),
+                    uid_files: vec![uid_file("uid://base", "base.gd")],
+                },
+                &ProjectSettings::default(),
+                &BTreeSet::new(),
+                godot,
+                BTreeSet::new(),
+            )
+        };
+        let old = build_at(GodotVersion::V4_7);
+        assert_eq!(old.dependencies.len(), 1);
+        assert_eq!(old.scripts["child.gd"].depths[0].depth, 2);
+        let new = build_at(GodotVersion::V4_8);
+        assert!(new.dependencies.is_empty());
+        assert!(new.unresolved.is_empty());
+        assert_eq!(new.scripts["child.gd"].depths[0].depth, 1);
+    }
+
     /// A script at `path` declaring `class_name`, if any, with `references`.
     fn script(path: &str, class_name: Option<&str>, references: Vec<Reference>) -> ScriptFacts {
         let declarations = class_name.map(|name| Declaration {

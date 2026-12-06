@@ -70,6 +70,11 @@ impl<'f> Resolver<'f> {
         match &reference.target {
             Target::Class(name) => self.resolve_name(from, reference, name, Position::Type),
             Target::Value(name) => self.resolve_name(from, reference, name, Position::Value),
+            Target::Path(path) | Target::PathClass { path, .. }
+                if mechanism == Mechanism::Extends =>
+            {
+                self.extends_script(from, path)
+            }
             Target::Path(path) | Target::PathClass { path, .. } => {
                 self.resolve_written_path(base, path, mechanism)
             }
@@ -186,8 +191,20 @@ impl<'f> Resolver<'f> {
             Target::PathClass { path, class } => (path, Some(class.as_str())),
             _ => return Parent::Unknown,
         };
-        let found = self.resolve_path(&script.path, written);
-        found.map_or(Parent::Unknown, |path| self.script_class(&path, inner))
+        match self.extends_script(&script.path, written) {
+            Resolution::File(path, _) => self.script_class(&path, inner),
+            Resolution::Ignored | Resolution::Unresolved => Parent::Unknown,
+        }
+    }
+
+    /// The script an `extends` path names. A `uid://` path names none at a
+    /// Godot version that refuses it, which makes no dependency and ends
+    /// the class chain.
+    fn extends_script(&self, from: &str, path: &str) -> Resolution {
+        if path.starts_with("uid://") && !self.godot.extends_takes_uid() {
+            return Resolution::Ignored;
+        }
+        self.resolve_written_path(from, path, Mechanism::Extends)
     }
 
     /// The class `class` of the project script at `path`, `Unknown` when

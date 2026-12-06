@@ -1,0 +1,6 @@
+preset = "only"
+
+[presets.only]
+
+[rules]
+script-inheritance-depth = { level = "warn", max = 1 }
