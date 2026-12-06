@@ -12,6 +12,7 @@ use crate::model::{NodeAccess, NodeAccessKind, ResultUse};
 /// `get_node()`, or `get_tree().root`.
 pub(super) fn node_access(tree: &SyntaxTree, node: &SyntaxNode) -> Option<NodeAccess> {
     let lookup = lookup(node)?;
+    let call = member_call(node);
     Some(NodeAccess {
         kind: lookup.kind,
         receiver: lookup.receiver,
@@ -19,7 +20,8 @@ pub(super) fn node_access(tree: &SyntaxTree, node: &SyntaxNode) -> Option<NodeAc
         text: collapsed(node),
         span: node_span(tree, node)?,
         used_as: used_as(node),
-        member_call: member_call(node),
+        member_call: call.as_ref().map(|call| collapsed(call.syntax())),
+        member_call_method: call.as_ref().and_then(called_method),
     })
 }
 
@@ -35,16 +37,23 @@ fn parenthesized(node: &SyntaxNode) -> SyntaxNode {
     outer
 }
 
-/// The call that ends the member chain read on the lookup `node`, as written:
+/// The call that ends the member chain read on the lookup `node`:
 /// `root.add_child(x)` or `root.add_child.call_deferred(x)` for `root`.
-fn member_call(node: &SyntaxNode) -> Option<String> {
+fn member_call(node: &SyntaxNode) -> Option<ast::CallExpr> {
     let is_attribute = |node: &SyntaxNode| node.kind() == SyntaxKind::ATTRIBUTE;
     let mut chain = parenthesized(node).parent().filter(is_attribute)?;
     while let Some(outer) = chain.parent().filter(is_attribute) {
         chain = outer;
     }
     let call = ast::CallExpr::cast(chain.parent()?)?;
-    (call.callee()?.syntax() == &chain).then(|| collapsed(call.syntax()))
+    (call.callee()?.syntax() == &chain).then_some(call)
+}
+
+/// The method `call` calls on its member chain: `call_deferred` in
+/// `root.add_child.call_deferred(x)`.
+fn called_method(call: &ast::CallExpr) -> Option<String> {
+    let callee = ast::AttributeExpr::cast(call.callee()?.syntax().clone())?;
+    Some(callee.name()?.text().to_string())
 }
 
 /// What the expression around the lookup `node` does with its result.

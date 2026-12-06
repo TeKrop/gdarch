@@ -8,7 +8,10 @@ declare_rule! {
     /// Flags `add_child()` called on `get_tree().root` or
     /// `get_tree().get_root()`, directly or through its `Callable`, as in
     /// `get_tree().root.add_child.call_deferred(popup)`. A root stored in a
-    /// variable is not followed.
+    /// variable is not followed. An `add_child` `Callable` passed on without
+    /// a call, as in `connect(get_tree().root.add_child)`, passes. So does
+    /// `get_tree().root.call_deferred("add_child", popup)`, which
+    /// `member-by-name` flags.
     ///
     /// ```gdscript
     /// get_tree().root.add_child(popup)                 # flagged
@@ -20,7 +23,7 @@ declare_rule! {
     meta: Meta {
         id: "root-attach",
         summary: "A node added as a child of the scene tree's root",
-        help: "Add the node under your own scene, or emit a signal and let its owner add it",
+        help: "Add the node under your own scene, or emit a signal for a scene above to add it",
         family: Family::NodeAccess,
         scope: Scope::Line,
         presets: &[(Preset::Strict, Level::Warn)],
@@ -108,9 +111,14 @@ impl Rule for RootAttach {
 /// The violation of `access` in the script `file`, when it adds a child to
 /// the root of the scene tree.
 fn violation(file: &str, access: &NodeAccess) -> Option<Violation> {
-    let adds_child = matches!(&access.used_as, ResultUse::Member(name) if name == "add_child");
+    let reads_add_child = matches!(&access.used_as, ResultUse::Member(name) if name == "add_child");
+    // `add_child(x)` itself, or its `Callable` called: `add_child.call(x)`.
+    let calls_it = matches!(
+        access.member_call_method.as_deref(),
+        Some("add_child" | "call" | "call_deferred")
+    );
     let call = access.member_call.as_deref()?;
-    (access.kind == NodeAccessKind::TreeRoot && adds_child).then(|| {
+    (access.kind == NodeAccessKind::TreeRoot && reads_add_child && calls_it).then(|| {
         let message = format!("`{call}` adds a node to the root of the scene tree");
         node_violation(RootAttach::META.id, file, access, message, call)
     })
@@ -154,6 +162,24 @@ mod tests {
     #[test]
     fn other_uses_of_the_root_and_add_child_elsewhere_pass() {
         let source = "func f(popup):\n\tadd_child(popup)\n\t$Hud.add_child(popup)\n\tget_tree().root.content_scale_factor = 2.0\n\tget_tree().root.get_child(0)\n\tvar r = get_tree().root\n\tr.add_child(popup)\n";
+        assert_eq!(keys_of(source), Vec::<String>::new());
+    }
+
+    #[test]
+    fn calling_the_add_child_callable_is_a_violation() {
+        let source = "func f(p):\n\tget_tree().root.add_child.call(p)\n\tget_tree().root.add_child.call_deferred(p)\n";
+        assert_eq!(
+            keys_of(source),
+            [
+                "get_tree().root.add_child.call(p)",
+                "get_tree().root.add_child.call_deferred(p)",
+            ]
+        );
+    }
+
+    #[test]
+    fn other_calls_on_the_add_child_callable_pass() {
+        let source = "func f(p):\n\tget_tree().root.add_child.get_method()\n\tget_tree().root.add_child.is_valid()\n\tget_tree().root.add_child.bind(p)\n";
         assert_eq!(keys_of(source), Vec::<String>::new());
     }
 }

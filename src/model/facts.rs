@@ -308,6 +308,10 @@ pub(crate) struct NodeAccess {
     /// chain ends without a call.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) member_call: Option<String>,
+    /// The method `member_call` calls: `add_child`, or `call_deferred` in
+    /// `get_tree().root.add_child.call_deferred(popup)`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) member_call_method: Option<String>,
 }
 
 /// What the script does with the node a lookup returns, read from the

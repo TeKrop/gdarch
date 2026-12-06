@@ -10,7 +10,10 @@ tags:
 Flags `add_child()` called on `get_tree().root` or
 `get_tree().get_root()`, directly or through its `Callable`, as in
 `get_tree().root.add_child.call_deferred(popup)`. A root stored in a
-variable is not followed.
+variable is not followed. An `add_child` `Callable` passed on without
+a call, as in `connect(get_tree().root.add_child)`, passes. So does
+`get_tree().root.call_deferred("add_child", popup)`, which
+`member-by-name` flags.
 
 ```gdscript
 get_tree().root.add_child(popup)                 # flagged
@@ -66,7 +69,11 @@ extends Node3D
 
 
 func _ready() -> void:
-	$Enemy.blast_spawned.connect($Effects.add_child)
+	$Enemy.blast_spawned.connect(_on_enemy_blast_spawned)
+
+
+func _on_enemy_blast_spawned(blast: Node3D) -> void:
+	$Effects.add_child(blast)
 ```
 
 ## Why
