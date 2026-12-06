@@ -384,7 +384,7 @@ fn each_mermaid_diagram_has_alt_text() {
             let diagram = diagram
                 .split_once("```")
                 .map_or(diagram, |(diagram, _)| diagram);
-            // CLAUDE.md puts `accDescr:` right after the diagram type line.
+            // The docs-style skill puts `accDescr:` right after the diagram type line.
             let described = diagram.lines().nth(1).is_some_and(has_alt_text);
             assert!(
                 described,

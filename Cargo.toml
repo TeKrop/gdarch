@@ -17,6 +17,7 @@ exclude = [
     ".gitattributes",
     ".python-version",
     "CLAUDE.md",
+    "/.claude/",
     "_typos.toml",
     "justfile",
     "lychee.toml",
