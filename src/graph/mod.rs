@@ -1040,11 +1040,8 @@ mod tests {
             crate::script::extract("base.gd", base.as_bytes()),
             crate::script::extract("editor.gd", editor.as_bytes()),
         ];
-        assert!(
-            scripts[..2]
-                .iter()
-                .all(|script| script.parse_error.is_some())
-        );
+        assert!(scripts[0].parse_error.is_some());
+        assert!(scripts[1].parse_error.is_some());
         let files = [
             "library.gd",
             "mid.gd",
