@@ -1290,7 +1290,7 @@ The CLI reference shows each help screen as a plain `text` block. The pages hold
 
 ### 16.1 PR checks (`ci.yml`)
 
-Runs on `pull_request` and on `push` to `main`. A `concurrency` group per ref cancels older runs on the same PR.
+Runs on `pull_request` and on `push` to `main`. A `concurrency` group per ref cancels older runs on the same PR. PR edits have a group of their own, so an edit cancels only older edit runs, never the run that a push or open started.
 
 | Job | Runner | Runs |
 |---|---|---|
