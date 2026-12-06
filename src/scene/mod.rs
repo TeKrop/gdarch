@@ -33,24 +33,21 @@ pub(crate) fn extract(path: &str, bytes: &[u8], godot: GodotVersion) -> SceneFac
     extractor.finish()
 }
 
-/// The uid that the `.uid` or `.import` file `file` gives, if it holds one.
-pub(crate) fn uid_of(file: &SourceFile) -> Option<UidFile> {
-    if file.kind == FileKind::Import {
-        import_uid(&file.path, &file.bytes)
-    } else {
-        uid_file(&file.path, &file.bytes)
-    }
-}
-
-/// Every complete `res://` or `uid://` path that the `.import` file `file`
-/// writes, such as a model's external material in `_subresources`. Empty for
-/// a `.uid` file.
-pub(crate) fn import_paths(file: &SourceFile) -> Vec<String> {
+/// The uid that the `.uid` or `.import` file `file` gives, if it holds one,
+/// and every complete `res://` or `uid://` path an `.import` file writes,
+/// such as a model's external material in `_subresources`. Parses the file once.
+pub(crate) fn uid_and_paths(file: &SourceFile) -> (Option<UidFile>, Vec<String>) {
     if file.kind != FileKind::Import {
-        return Vec::new();
+        return (uid_file(&file.path, &file.bytes), Vec::new());
     }
     let text = text::decode(&file.bytes);
     let sections = text::parse(&text).sections;
+    (import_uid(&file.path, &sections), import_paths(&sections))
+}
+
+/// Every complete `res://` or `uid://` path that the `.import` file of
+/// `sections` writes.
+fn import_paths(sections: &[Section<'_>]) -> Vec<String> {
     let properties = sections.iter().flat_map(|section| &section.properties);
     properties
         .flat_map(|property| import_value_paths(&property.value))
@@ -114,14 +111,13 @@ pub(crate) fn uid_file(path: &str, bytes: &[u8]) -> Option<UidFile> {
     })
 }
 
-/// The uid an `.import` file gives its imported file in `[remap]`:
-/// `icon.png.import` holds the uid of `icon.png`. Godot writes it there
+/// The uid that the `.import` file at `path`, whose sections are
+/// `sections`, gives its imported file in `[remap]`: `icon.png.import`
+/// holds the uid of `icon.png`. Godot writes it there
 /// (`core/io/resource_importer.cpp`, 4.7-stable, line 609; 4.8-rc2, line 606). `None` when the
 /// section has no `uid://`.
-pub(crate) fn import_uid(path: &str, bytes: &[u8]) -> Option<UidFile> {
+fn import_uid(path: &str, sections: &[Section<'_>]) -> Option<UidFile> {
     let path = path.strip_suffix(".import")?;
-    let text = text::decode(bytes);
-    let sections = text::parse(&text).sections;
     let remap = sections.iter().find(|section| section.tag == "remap")?;
     let uid = remap
         .properties
@@ -571,13 +567,15 @@ mod tests {
 
     #[test]
     fn import_uid_reads_the_remap_uid_of_the_imported_file() {
-        let text = b"[remap]\nimporter=\"texture\"\nuid=\"uid://icon\"\npath=\"res://.godot/imported/icon.ctex\"\n[deps]\nsource_file=\"res://other.png\"\n";
-        let file = import_uid("art/icon.png.import", text).expect("the remap has a uid");
+        let text = "[remap]\nimporter=\"texture\"\nuid=\"uid://icon\"\npath=\"res://.godot/imported/icon.ctex\"\n[deps]\nsource_file=\"res://other.png\"\n";
+        let sections = text::parse(text).sections;
+        let file = import_uid("art/icon.png.import", &sections).expect("the remap has a uid");
         assert_eq!(
             (file.uid.as_str(), file.path.as_str()),
             ("uid://icon", "art/icon.png")
         );
-        assert!(import_uid("a.png.import", b"[deps]\nuid=\"uid://x\"\n").is_none());
+        let sections = text::parse("[deps]\nuid=\"uid://x\"\n").sections;
+        assert!(import_uid("a.png.import", &sections).is_none());
     }
 
     #[test]
@@ -602,11 +600,11 @@ mod tests {
         );
         // Godot loads no path of an option a dictionary turns off.
         assert_eq!(
-            import_paths(&import),
+            uid_and_paths(&import).1,
             ["res://door.glb", "uid://metal", "res://metal.tres"]
         );
         let uid = file("a.gd.uid", FileKind::Uid, "uid://a");
-        assert_eq!(import_paths(&uid), Vec::<String>::new());
+        assert_eq!(uid_and_paths(&uid).1, Vec::<String>::new());
     }
 
     #[test]

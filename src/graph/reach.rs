@@ -59,7 +59,9 @@ pub(super) fn uses<'d>(
     }
     for scene in scenes {
         let entries = scene.ext_resources.iter();
-        let loaded = entries.filter_map(|entry| resolver.resolve_ext(scene, &entry.id));
+        let loaded = entries.filter_map(|entry| {
+            resolver.resolve_resource(&scene.path, entry.uid.as_deref(), &entry.path)
+        });
         let named = named(&scene.resource_paths, resolver);
         add(&mut uses, &scene.path, loaded.chain(named));
     }
