@@ -211,7 +211,7 @@ fn texts_under(dir: &Path) -> Vec<(String, String)> {
 #[test]
 fn godot_links_point_at_the_link_version() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let link = gdarch::GodotVersion::LINK.as_str();
+    let link = gdarch::GodotVersion::LINK_VERSION.as_str();
     let mut texts = texts_under(&root.join("src"));
     texts.extend(texts_under(&root.join("docs/src")));
     texts.push((
