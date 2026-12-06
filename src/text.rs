@@ -2,7 +2,7 @@
 //! share, Godot's `ResourceLoaderText`, `ConfigFile` and `VariantParser`.
 use std::borrow::Cow;
 
-use crate::model::{ParseError, Position, Span, without_bom};
+use crate::model::{ParseError, Position, Span, is_resource_path, without_bom};
 
 /// The text of a file's `bytes`, without a UTF-8 byte order mark.
 pub(crate) fn decode(bytes: &[u8]) -> Cow<'_, str> {
@@ -62,6 +62,18 @@ impl Value<'_> {
             Self::String(text) => Some(text),
             Self::Word(word) => Some(word),
             Self::Call { .. } | Self::List(_) => None,
+        }
+    }
+
+    /// Every complete `res://` or `uid://` string inside the value, nested
+    /// ones and dictionary keys included, in order.
+    pub(crate) fn resource_paths(&self) -> Vec<String> {
+        match self {
+            Self::String(text) if is_resource_path(text) => vec![text.clone()],
+            Self::String(_) | Self::Word(_) => Vec::new(),
+            Self::Call { args: items, .. } | Self::List(items) => {
+                items.iter().flat_map(Self::resource_paths).collect()
+            }
         }
     }
 

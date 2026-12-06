@@ -62,6 +62,9 @@ pub(crate) struct Facts {
     pub(crate) scenes: Vec<SceneFacts>,
     /// One per `.uid` or `.import` file that names a uid.
     pub(crate) uid_files: Vec<UidFile>,
+    /// Every complete `res://` or `uid://` path an `.import` file writes,
+    /// such as a model's external material.
+    pub(crate) import_paths: Vec<String>,
 }
 
 /// What one `.gd` file declares and references, unresolved.
@@ -516,6 +519,10 @@ pub(crate) struct ProjectSettings {
     pub(crate) global_groups: Vec<String>,
     /// `application/run/main_scene`: a `res://` or `uid://` path.
     pub(crate) main_scene: Option<ResourcePath>,
+    /// Every complete `res://` or `uid://` path in any setting, such as a
+    /// theme or a custom setting that names a scene, then
+    /// `res://default_bus_layout.tres` when no setting names the bus layout.
+    pub(crate) resource_paths: Vec<String>,
     /// `editor/script/templates_search_path`: the script templates folder, as
     /// a `res://` path.
     pub(crate) templates_search_path: Option<String>,

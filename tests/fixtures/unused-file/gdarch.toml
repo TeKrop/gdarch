@@ -1,0 +1,6 @@
+preset = "only"
+
+[presets.only]
+
+[rules]
+unused-file = { level = "warn", entries = ["tools"] }

@@ -88,6 +88,13 @@ fn folder_cycle() {
 }
 
 #[test]
+fn unused_file() {
+    insta::with_settings!({ filters => vec![common::TIME] }, {
+        insta::assert_snapshot!(regular("unused-file"));
+    });
+}
+
+#[test]
 fn missing_resource_path() {
     insta::with_settings!({ filters => vec![common::TIME] }, {
         insta::assert_snapshot!(regular("missing-resource-path"));

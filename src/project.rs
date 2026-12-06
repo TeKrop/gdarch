@@ -10,6 +10,13 @@ use crate::model::{
 };
 use crate::text;
 
+/// The bus layout Godot loads, when it exists, while `project.godot` sets
+/// no `audio/buses/default_bus_layout` (`core/config/project_settings.cpp`,
+/// 4.7-stable, line 1753; build commit 5ba7e0ac, line 1801;
+/// `servers/audio/audio_server.cpp`, 4.7-stable, lines 1642-1650; build
+/// commit 5ba7e0ac, lines 1471-1479).
+const DEFAULT_BUS_LAYOUT: &str = "res://default_bus_layout.tres";
+
 /// What [`read`] finds in `root`'s `project.godot`.
 pub(crate) struct ProjectRead {
     /// What `project.godot` declares.
@@ -64,6 +71,7 @@ pub(crate) fn extract(bytes: &[u8]) -> ProjectSettings {
             .iter()
             .map(move |property| (section.tag, property))
     });
+    settings.resource_paths = resource_paths(properties.clone());
     for (tag, property) in properties {
         match (tag, property.key.as_str()) {
             ("autoload", _) => settings.autoloads.extend(autoload(property)),
@@ -94,6 +102,24 @@ pub(crate) fn extract(bytes: &[u8]) -> ProjectSettings {
         }
     }
     settings
+}
+
+/// Every complete `res://` or `uid://` string of the `(section, property)`
+/// pairs `properties`, then [`DEFAULT_BUS_LAYOUT`] when none of them sets the
+/// bus layout.
+fn resource_paths<'p>(
+    properties: impl Iterator<Item = (&'p str, &'p text::Property<'p>)>,
+) -> Vec<String> {
+    let mut paths = Vec::new();
+    let mut bus_layout_set = false;
+    for (tag, property) in properties {
+        paths.extend(property.value.resource_paths());
+        bus_layout_set |= (tag, property.key.as_str()) == ("audio", "buses/default_bus_layout");
+    }
+    if !bus_layout_set {
+        paths.push(DEFAULT_BUS_LAYOUT.to_string());
+    }
+    paths
 }
 
 /// The first entry of the `config/features` array `value` that is a
@@ -206,6 +232,16 @@ mod tests {
             "/tests/fixtures/facts/project.godot"
         );
         insta::assert_json_snapshot!(extract(&std::fs::read(path).unwrap()));
+    }
+
+    #[test]
+    fn a_set_bus_layout_replaces_the_default_one() {
+        let text = b"[audio]\nbuses/default_bus_layout=\"res://audio/buses.tres\"\n\n\
+                     [gui]\ntheme/custom=\"uid://theme\"\n";
+        assert_eq!(
+            extract(text).resource_paths,
+            ["res://audio/buses.tres", "uid://theme"]
+        );
     }
 
     #[test]

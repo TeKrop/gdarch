@@ -44,6 +44,7 @@ nav = [
             { "scene-inheritance-depth" = "rules/scene-inheritance-depth.md" },
             { "script-inheritance-depth" = "rules/script-inheritance-depth.md" },
             { "static-var" = "rules/static-var.md" },
+            { "unused-file" = "rules/unused-file.md" },
         ] },
         { "Boundaries" = [
             "rules/boundaries/index.md",

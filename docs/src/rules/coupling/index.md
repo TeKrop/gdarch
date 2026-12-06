@@ -20,3 +20,4 @@ How files depend on each other: cycles, files that many others use or that use m
 | [`scene-inheritance-depth`](../scene-inheritance-depth.md) | An inherited scene more than `max` steps deep | `strict` :lucide-triangle-alert:{ .level-warn } warn | :lucide-circle-minus:{ .level-off } off |
 | [`script-inheritance-depth`](../script-inheritance-depth.md) | A class more than `max` classes deep in its `extends` chain | `strict` :lucide-triangle-alert:{ .level-warn } warn | :lucide-circle-minus:{ .level-off } off |
 | [`static-var`](../static-var.md) | A `static var`, which is global state | `strict` :lucide-triangle-alert:{ .level-warn } warn | :lucide-circle-minus:{ .level-off } off |
+| [`unused-file`](../unused-file.md) | A file that no root reaches | `strict` :lucide-triangle-alert:{ .level-warn } warn | :lucide-circle-minus:{ .level-off } off |

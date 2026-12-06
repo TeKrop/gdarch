@@ -727,6 +727,37 @@
             }
           ]
         },
+        "unused-file": {
+          "description": "Flags a project file that nothing reaches from a root. A file that no root reaches never runs, but the team still reads it, keeps it working and finds it in searches.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "entries": {
+                  "type": "array",
+                  "default": [],
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "upward-node-access": {
           "description": "Flags a script that reaches up the scene tree: a `get_parent()` call on the node itself or on `get_viewport()`, and a node path that climbs more than `max` levels with `..`. A sibling path such as `$\"../Hud\"` climbs one level, so siblings count too.",
           "anyOf": [

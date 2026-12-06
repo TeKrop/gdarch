@@ -184,6 +184,14 @@ Verified. Cited by [`class-ref-cycle`](rules/class-ref-cycle.md).
 
 Verified. Cited by [`class-ref-cycle`](rules/class-ref-cycle.md).
 
+### Source of the Orphan Resource Explorer
+
+<https://github.com/godotengine/godot/blob/4.7-stable/editor/file_system/dependency_editor.cpp#L1119-L1131>
+
+> The explorer lists every file whose path no file's dependencies hold.
+
+Loose. Cited by [`unused-file`](rules/unused-file.md).
+
 ### Source of the scene tree dock
 
 <https://github.com/godotengine/godot/blob/4.7-stable/editor/docks/scene_tree_dock.cpp#L345>
@@ -229,6 +237,16 @@ Verified. Cited by [`foreign-node-access`](rules/foreign-node-access.md).
 > If you're using `get_parent()` or `get_node("..")`, then you're probably headed for trouble.
 
 Cited by [`foreign-node-access`](rules/foreign-node-access.md) (loose), [`root-node-access`](rules/root-node-access.md) (loose), [`upward-node-access`](rules/upward-node-access.md) (verified).
+
+## Knip
+
+### How Knip works
+
+<https://knip.dev/explanations/how-knip-works>
+
+> a file is unused when no entry reaches it
+
+Verified. Cited by [`unused-file`](rules/unused-file.md).
 
 ## Mark Seemann
 
