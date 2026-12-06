@@ -848,6 +848,7 @@ mod tests {
         assert_eq!(project.scripts["by_path.gd"].depths[0].depth, 2);
     }
 
+    #[expect(clippy::too_many_lines, reason = "fixture data")]
     #[test]
     fn build_follows_an_extends_uid_only_where_godot_takes_it() {
         let files = ["base.gd", "child.gd"];
