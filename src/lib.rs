@@ -173,9 +173,9 @@ impl fmt::Display for Formatted<'_> {
 /// and [`Error::Io`] when the config or a project file can't be read.
 pub fn check(root: &Path, options: &CheckOptions) -> Result<Outcome, Error> {
     let started = Instant::now();
-    let (focus, config) = (&options.focus, options.config.as_deref());
-    let root = discover::find_root(root, focus)?;
-    let focus_paths = focus_paths(&root, focus)?;
+    let config = options.config.as_deref();
+    let root = discover::find_root(root, &options.focus)?;
+    let focus_paths = focus_paths(&root, &options.focus)?;
     let entries = baseline::read(&baseline::path(&root, config))?.unwrap_or_default();
     let Analyzed {
         mut project,
@@ -194,7 +194,7 @@ pub fn check(root: &Path, options: &CheckOptions) -> Result<Outcome, Error> {
     stale.retain(|stale| model::in_focus(&stale.entry.path, &focus_paths));
     stale.retain(|stale| !flagged_off.contains(&stale.entry.rule));
     let (shown, baselined) = split_in_focus(violations, &verdicts, &focus_paths);
-    warnings.extend(not_project_files(&project, focus, &focus_paths));
+    warnings.extend(not_project_files(&project, &options.focus, &focus_paths));
     warnings.extend(no_files(&project, &root));
     warnings.append(&mut project.warnings);
     let mut summary = summary(&project, &shown, parse_warnings.len());
