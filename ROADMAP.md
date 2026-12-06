@@ -1,6 +1,6 @@
 # Roadmap
 
-Work planned for after gdarch 0.1, grouped by theme. Items have no order and no dates. Each links its issue, where the discussion happens. [#113](https://github.com/TeKrop/gdarch/issues/113) tracks them all.
+Planned work, grouped by theme. Items have no order and no dates. Each links its issue, where the discussion happens. [#113](https://github.com/TeKrop/gdarch/issues/113) tracks them all.
 
 ## Integrations
 
@@ -21,7 +21,3 @@ Work planned for after gdarch 0.1, grouped by theme. Items have no order and no 
 ## Reports
 
 - A spec for an HTML architecture report ([#30](https://github.com/TeKrop/gdarch/issues/30))
-
-## Compatibility
-
-- Godot 4.8, and 4.5 and later if feasible ([#179](https://github.com/TeKrop/gdarch/issues/179))
