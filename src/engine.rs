@@ -129,12 +129,10 @@ impl GodotVersion {
     /// member `name`. `false` for a name that is no engine class.
     pub(crate) fn has_member(self, class: &str, name: &str) -> bool {
         let all = &self.tables().members;
-        let chain = iter::successors(all.get(class), |class| {
-            class.parent.and_then(|parent| all.get(parent))
+        let mut chain = iter::successors(all.get(class), |members| {
+            members.parent.and_then(|parent| all.get(parent))
         });
-        chain
-            .into_iter()
-            .any(|class| class.names.binary_search(&name).is_ok())
+        chain.any(|members| members.names.binary_search(&name).is_ok())
     }
 
     /// Whether `name` is a global constant, global enum value or utility

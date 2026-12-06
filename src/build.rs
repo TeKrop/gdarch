@@ -62,8 +62,9 @@ pub(crate) fn build_project(
     }
 }
 
-/// The facts extracted from `files`, and the files that are vertices, the
-/// same ones [`project_paths`] picks.
+/// The facts extracted from `files`, with scenes read as the Godot version
+/// `godot`, and the files that are vertices, the same ones
+/// [`project_paths`] picks.
 fn extract_facts(
     files: Vec<model::SourceFile>,
     godot: GodotVersion,

@@ -1028,6 +1028,7 @@ mod tests {
     }
 
     #[test]
+    #[expect(clippy::too_many_lines, reason = "fixture data")]
     fn build_counts_a_constant_behind_a_broken_script_as_nothing() {
         let library = "class_name Library\nconst ICON = \"res://icon.tres\"\nfunc broken(:\n";
         let mid = "class_name Mid\nextends Base\nfunc broken(:\n";
@@ -1039,7 +1040,11 @@ mod tests {
             crate::script::extract("base.gd", base.as_bytes()),
             crate::script::extract("editor.gd", editor.as_bytes()),
         ];
-        assert!(scripts[..2].iter().all(|s| s.parse_error.is_some()));
+        assert!(
+            scripts[..2]
+                .iter()
+                .all(|script| script.parse_error.is_some())
+        );
         let files = [
             "library.gd",
             "mid.gd",

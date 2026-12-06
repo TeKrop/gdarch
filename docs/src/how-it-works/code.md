@@ -8,8 +8,8 @@ tags:
 
 gdarch is written in Rust. Each stage is one module under `src/`. The types
 that pass between stages live in `src/model/`, which depends only on
-`src/engine.rs`, for the Godot version the analyzed project records. A stage depends on `model` and on nothing else, with these
-exceptions:
+`src/engine.rs`, for the Godot version the analyzed project records. A stage
+depends on `model` and on nothing else, with these exceptions:
 
 - `scene` and `project` import `src/text.rs`, the parser for the text format
   that scenes, resources and `project.godot` share.
