@@ -6,13 +6,12 @@ use gdsyntax::rowan::NodeOrToken;
 use gdsyntax::{SyntaxNode, SyntaxTree};
 
 use super::node_span;
-use crate::model::{NodeAccess, NodeAccessKind, ResultUse};
+use crate::model::{MemberCall, NodeAccess, NodeAccessKind, ResultUse};
 
 /// The node lookup `node` is: a `$` or `%` path, a lookup call such as
 /// `get_node()`, or `get_tree().root`.
 pub(super) fn node_access(tree: &SyntaxTree, node: &SyntaxNode) -> Option<NodeAccess> {
     let lookup = lookup(node)?;
-    let call = member_call(node);
     Some(NodeAccess {
         kind: lookup.kind,
         receiver: lookup.receiver,
@@ -20,8 +19,7 @@ pub(super) fn node_access(tree: &SyntaxTree, node: &SyntaxNode) -> Option<NodeAc
         text: collapsed(node),
         span: node_span(tree, node)?,
         used_as: used_as(node),
-        member_call: call.as_ref().map(|call| collapsed(call.syntax())),
-        member_call_method: call.as_ref().and_then(called_method),
+        member_call: member_call(node),
     })
 }
 
@@ -39,21 +37,22 @@ fn parenthesized(node: &SyntaxNode) -> SyntaxNode {
 
 /// The call that ends the member chain read on the lookup `node`:
 /// `root.add_child(x)` or `root.add_child.call_deferred(x)` for `root`.
-fn member_call(node: &SyntaxNode) -> Option<ast::CallExpr> {
+/// `None` when the chain ends without a call, or its last name is missing.
+fn member_call(node: &SyntaxNode) -> Option<MemberCall> {
     let is_attribute = |node: &SyntaxNode| node.kind() == SyntaxKind::ATTRIBUTE;
     let mut chain = parenthesized(node).parent().filter(is_attribute)?;
     while let Some(outer) = chain.parent().filter(is_attribute) {
         chain = outer;
     }
     let call = ast::CallExpr::cast(chain.parent()?)?;
-    (call.callee()?.syntax() == &chain).then_some(call)
-}
-
-/// The method `call` calls on its member chain: `call_deferred` in
-/// `root.add_child.call_deferred(x)`.
-fn called_method(call: &ast::CallExpr) -> Option<String> {
-    let callee = ast::AttributeExpr::cast(call.callee()?.syntax().clone())?;
-    Some(callee.name()?.text().to_string())
+    if call.callee()?.syntax() != &chain {
+        return None;
+    }
+    let method = ast::AttributeExpr::cast(chain)?.name()?;
+    Some(MemberCall {
+        text: collapsed(call.syntax()),
+        method: method.text().to_string(),
+    })
 }
 
 /// What the expression around the lookup `node` does with its result.

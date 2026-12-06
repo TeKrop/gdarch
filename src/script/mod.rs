@@ -798,7 +798,7 @@ mod tests {
         let calls: Vec<_> = facts
             .node_accesses
             .iter()
-            .map(|a| a.member_call.as_deref())
+            .map(|a| a.member_call.as_ref().map(|c| c.text.as_str()))
             .collect();
         assert_eq!(
             calls,

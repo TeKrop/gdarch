@@ -11,7 +11,8 @@ declare_rule! {
     /// variable is not followed. An `add_child` `Callable` passed on without
     /// a call, as in `connect(get_tree().root.add_child)`, passes. So does
     /// `get_tree().root.call_deferred("add_child", popup)`, which
-    /// `member-by-name` flags.
+    /// `member-by-name` flags. A `Callable` from `bind()` passes too, as in
+    /// `get_tree().root.add_child.bind(popup).call()`.
     ///
     /// ```gdscript
     /// get_tree().root.add_child(popup)                 # flagged
@@ -113,14 +114,11 @@ impl Rule for RootAttach {
 fn violation(file: &str, access: &NodeAccess) -> Option<Violation> {
     let reads_add_child = matches!(&access.used_as, ResultUse::Member(name) if name == "add_child");
     // `add_child(x)` itself, or its `Callable` called: `add_child.call(x)`.
-    let calls_it = matches!(
-        access.member_call_method.as_deref(),
-        Some("add_child" | "call" | "call_deferred")
-    );
-    let call = access.member_call.as_deref()?;
+    let call = access.member_call.as_ref()?;
+    let calls_it = matches!(call.method.as_str(), "add_child" | "call" | "call_deferred");
     (access.kind == NodeAccessKind::TreeRoot && reads_add_child && calls_it).then(|| {
-        let message = format!("`{call}` adds a node to the root of the scene tree");
-        node_violation(RootAttach::META.id, file, access, message, call)
+        let message = format!("`{}` adds a node to the root of the scene tree", call.text);
+        node_violation(RootAttach::META.id, file, access, message, &call.text)
     })
 }
 
@@ -180,6 +178,12 @@ mod tests {
     #[test]
     fn other_calls_on_the_add_child_callable_pass() {
         let source = "func f(p):\n\tget_tree().root.add_child.get_method()\n\tget_tree().root.add_child.is_valid()\n\tget_tree().root.add_child.bind(p)\n";
+        assert_eq!(keys_of(source), Vec::<String>::new());
+    }
+
+    #[test]
+    fn calling_a_bound_add_child_callable_passes() {
+        let source = "func f(p):\n\tget_tree().root.add_child.bind(p).call()\n";
         assert_eq!(keys_of(source), Vec::<String>::new());
     }
 }

@@ -13,7 +13,8 @@ Flags `add_child()` called on `get_tree().root` or
 variable is not followed. An `add_child` `Callable` passed on without
 a call, as in `connect(get_tree().root.add_child)`, passes. So does
 `get_tree().root.call_deferred("add_child", popup)`, which
-`member-by-name` flags.
+`member-by-name` flags. A `Callable` from `bind()` passes too, as in
+`get_tree().root.add_child.bind(popup).call()`.
 
 ```gdscript
 get_tree().root.add_child(popup)                 # flagged

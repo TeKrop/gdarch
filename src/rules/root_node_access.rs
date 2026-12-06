@@ -191,7 +191,6 @@ mod tests {
             span: Span::on_line(1),
             used_as: ResultUse::Value,
             member_call: None,
-            member_call_method: None,
         }
     }
 
