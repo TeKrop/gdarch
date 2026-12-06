@@ -1,0 +1,15 @@
+---
+source: tests/cli.rs
+assertion_line: 500
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/godot-version/godot-3
+---
+success: false
+exit_code: 2
+----- stdout -----
+
+----- stderr -----
+error: tests/fixtures/godot-version/godot-3/project.godot is a Godot 3 project; gdarch supports 4.7 and later

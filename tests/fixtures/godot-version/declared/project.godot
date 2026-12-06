@@ -1,0 +1,8 @@
+; Engine configuration file.
+
+config_version=5
+
+[application]
+
+config/name="declared"
+config/features=PackedStringArray("GL Compatibility", "4.7")

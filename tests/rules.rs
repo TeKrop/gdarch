@@ -16,7 +16,7 @@ fn output(fixture: &str, format: gdarch::Format) -> String {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures")
         .join(fixture);
-    let outcome = gdarch::check(&root, None, &[], &[]).unwrap();
+    let outcome = gdarch::check(&root, None, &[], &[], None).unwrap();
     let text = outcome.display(format).to_string();
     anstream::adapter::strip_str(&text).to_string()
 }

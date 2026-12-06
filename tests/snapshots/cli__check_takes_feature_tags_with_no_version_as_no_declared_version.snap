@@ -1,0 +1,9 @@
+---
+source: tests/cli.rs
+assertion_line: 470
+expression: "godot_target(\"tags-only\", &[])"
+---
+{
+  "declared": null,
+  "version": "4.7"
+}

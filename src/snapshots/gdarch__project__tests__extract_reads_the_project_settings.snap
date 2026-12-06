@@ -1,5 +1,6 @@
 ---
 source: src/project.rs
+assertion_line: 166
 expression: "extract(&std::fs::read(path).unwrap())"
 ---
 {
@@ -40,5 +41,7 @@ expression: "extract(&std::fs::read(path).unwrap())"
     }
   },
   "templates_search_path": "res://missing_tpl",
-  "visible_data_folder": true
+  "visible_data_folder": true,
+  "config_version": 5,
+  "declared_godot": null
 }

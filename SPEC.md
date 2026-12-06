@@ -85,6 +85,22 @@ The project root is the folder holding `project.godot`. gdarch finds it by searc
 - Other files (`.png`, `.glb` and so on) are not vertices. A path to one still counts as existing for `missing-resource-path`.
 - Users drop test folders from the project with the top-level `exclude`.
 
+### 2.4 The target Godot version
+
+Each `check` and `baseline` run checks the project as one target Godot version. gdarch resolves it once per run, after it finds the root and loads the config, and before discovery. It takes the first of these that gives a version:
+
+1. `gdarch check --godot-version <X.Y>`.
+2. The first entry of `config/features` under `[application]` in `project.godot` that matches `<digits>.<digits>`. The editor writes its own `major.minor` there, among feature tags such as `"Forward Plus"`, on every save (`core/config/project_settings.cpp`, 4.7-stable, lines 1222-1248). gdarch skips the tags, and an entry such as `4.7.2` doesn't match.
+3. The newest supported Godot version.
+
+- A missing key, or an array with no `X.Y` entry, gives the newest version with no message. A `project.godot` that doesn't parse stays silent, and gdarch reads the entries that parse.
+- A `config_version` below 5 is a Godot 3 project, and the run exits 2, with or without the flag. Godot 3 writes `config_version=4` (`core/project_settings.h`, 3.6-stable, line 150), and Godot 4.0 and later write 5 (`core/config/project_settings.h`, 4.7-stable, line 161). A missing `config_version` isn't Godot 3.
+- Versions compare as numbers, so `4.10` is newer than `4.7`.
+- A declared version older than the oldest supported one gives the config warning `project.godot targets Godot 4.6; gdarch supports 4.7 and later, so it checks as 4.7`, and the run checks as the oldest supported version.
+- A declared version newer than the newest gives the config warning `project.godot targets Godot 4.9; this gdarch knows up to 4.7, so it checks as 4.7. A newer gdarch may support it`, and the run checks as the newest.
+- Both warnings name the declared version and the supported versions of the binary. With `--godot-version` neither prints. `baseline` refuses the flag (11).
+- `gdarch.toml` has no key for the version, and `gdarch init` writes none.
+
 ## 3. Extraction
 
 Extraction turns one file into owned facts. It is a pure function of the file's path, its bytes, and the gdarch and parser versions. It reads no config and no other file. Config only decides which files get extracted, and it drives the rules later. rayon runs extraction in parallel (`files.par_iter().map(extract).collect()`), which keeps the input order.
@@ -651,13 +667,15 @@ Config errors: an entry with no `paths`, a `paths` or `allow` entry that matches
 
 ### 7.9 Config warnings
 
-Config warnings print on stderr like parse warnings. They aren't violations, they don't change the exit code, they never go into the baseline, and in `json` they go in the `warnings` list. The first five below always show, even with a focus. Unused allows and unused per-rule `exclude` entries follow the focus (see [11](#11-command-line-interface)).
+Config warnings print on stderr like parse warnings. They aren't violations, they don't change the exit code, they never go into the baseline, and in `json` they go in the `warnings` list. The first seven below always show, even with a focus or `--quiet`. Unused allows and unused per-rule `exclude` entries follow the focus (see [11](#11-command-line-interface)).
 
 - a setting on a rule that resolves to `off`, unless only a `check` level flag turns it off (7.5);
 - a `protected-use` `allow` entry that no dependency into its protected files uses in this run;
 - a port that no script extends;
 - a top-level `exclude` entry that removes nothing;
 - a project rule's `exclude` entry that removes nothing;
+- `project.godot` targets a Godot version older than the oldest supported one (2.4);
+- `project.godot` targets a Godot version newer than the newest supported one (2.4);
 - an unused inline allow or a per-rule `exclude` entry that excludes no violation (see [8.3](#83-unused-allows-and-entries)).
 
 ## 8. Suppressions and exclusions
@@ -842,7 +860,8 @@ Every format prints paths with `/` and no `res://`. `concise`, `regular`, `full`
 
 ```json
 {
-  "tool": "gdarch", "version": "0.1.0", "schema_version": 1,
+  "tool": "gdarch", "version": "0.2.0", "schema_version": 2,
+  "godot": { "version": "4.7", "declared": "4.6" },
   "summary": { "errors": 3, "warnings": 2, "hidden": 0, "baselined": 40, "files": 41, "gd": 30, "tscn": 8, "tres": 3,
                "unparsed": 1, "unresolved": 7 },
   "violations": [
@@ -859,6 +878,7 @@ Every format prints paths with `/` and no `res://`. `concise`, `regular`, `full`
 }
 ```
 
+- `godot.version` is the target Godot version of the run (2.4). `godot.declared` is the `config/features` entry the version came from, as written, or `null` when the key is missing or holds no `X.Y` entry. `--godot-version` doesn't change `declared`.
 - `gd`, `tscn` and `tres` count the files of each kind and add up to `files`. The summary holds no run time, so the document stays deterministic (12.6).
 - `line` and `column` are 1-based and left out, not `null`, when the violation has none.
 - `message` is written per violation and names the real files, layers and members involved.
@@ -872,10 +892,10 @@ Every format prints paths with `/` and no `res://`. `concise`, `regular`, `full`
 - A `related` entry for a dependency has `target` and `mechanism`, any other entry a `note`.
 - The fingerprint is rule, path and key, all readable. There is no hash.
 - Violations are sorted by path, line, column, end line, end column, rule ID, then message. Enum strings are snake_case. Mechanisms are names, like rule IDs, so they keep the kebab-case of section 4 (`class-ref`).
-- `warnings` holds the config warnings, then the focus warnings (11), then the warning that the project holds no file (10.1), then the duplicate `class_name` and uid warnings (4), which stderr prints too. `path` is the config file as given or found, the focus path as given, or the absolute project root. A focus warning and the no-file warning have no `line` or `column`.
+- `warnings` holds the config warnings, then the focus warnings (11), then the warning that the project holds no file (10.1), then the duplicate `class_name` and uid warnings (4), which stderr prints too. `path` is the config file as given or found, `project.godot` for the two Godot version warnings (2.4), the focus path as given, or the absolute project root. A Godot version warning has no `line` or `column`. A focus warning and the no-file warning have no `line` or `column`.
 - `unresolved` lists every unresolved reference (4.4) outside external files (2.3), sorted by path, line, mechanism, then target, with no focus applied. `target` is as the file writes it, as in `Library.ICON`, and is left out for a `load` whose argument is neither a literal nor a constant. The text formats only count them.
-- Adding a field keeps `schema_version`. Removing a field, renaming one or changing its meaning bumps it.
-- A committed `schemars` JSON Schema (`output-v1.json`) describes the document, and a test checks it.
+- Any change to the document's shape bumps `schema_version`: adding, removing or renaming a field, or changing what one means. Version 2 added `godot` and made the schema strict.
+- A committed `schemars` JSON Schema (`output-v2.json`) describes the document, and a test checks it. It rejects unknown fields: each object sets `additionalProperties: false`, or `unevaluatedProperties: false` where it merges the fields of another type. `output-v1.json` stays unchanged for schema 1 documents, and no test reads it.
 
 ### 10.4 Exit codes
 
@@ -883,7 +903,7 @@ Every format prints paths with `/` and no `res://`. `concise`, `regular`, `full`
 |---|---|
 | 0 | no `error`-level violation that isn't baselined, and no stale entry. Warnings are allowed. |
 | 1 | at least one `error`-level violation that isn't baselined, or a stale baseline entry |
-| 2 | a usage or config error found before any rule runs: unknown config keys, a failing project-rule example, no `project.godot`, a malformed baseline. Also a `check -o` file that can't be written, found after the rules ran. |
+| 2 | a usage or config error found before any rule runs: unknown config keys, a failing project-rule example, no `project.godot`, a Godot 3 project (2.4), a malformed baseline. Also a `check -o` file that can't be written, found after the rules ran. |
 | 101 | a panic (Rust's default) |
 
 - A file that fails to parse prints a warning on stderr and is counted as `unparsed`. It never changes the exit code.
@@ -898,7 +918,7 @@ Built with clap. A bare `gdarch` prints help and exits 2. `--version` and `--sch
 
 | Command | Arguments | Flags | Library function |
 |---|---|---|---|
-| `check` | `[PATH]...`, the focus | `--config`, `--format`, `-o`/`--output-file`, `-q`/`--quiet`, `--error`/`--warn`/`--ignore <ID>`, `--min-level <warn\|error>`, `--statistics`, `--color <auto\|always\|never>` | `check(root, config, focus, flags)`, then `Outcome::hide_below(min_level)`, and with `--statistics` `Outcome::show_statistics()` |
+| `check` | `[PATH]...`, the focus | `--config`, `--format`, `-o`/`--output-file`, `-q`/`--quiet`, `--error`/`--warn`/`--ignore <ID>`, `--min-level <warn\|error>`, `--statistics`, `--godot-version <X.Y>`, `--color <auto\|always\|never>` | `check(root, config, focus, flags, godot)`, then `Outcome::hide_below(min_level)`, and with `--statistics` `Outcome::show_statistics()` |
 | `baseline` | `[PATH]`, only locates the project. More than one exits 2. | `--config`, `--add` | `update_baseline(root, config, update)`, where `--add` gives `BaselineUpdate::Add` |
 | `init` | `[PATH]`, only locates the project | none | `init_config` |
 | `rule` | `[ID]` | `--color <auto\|always\|never>` | `rule_docs` |
@@ -908,6 +928,8 @@ Built with clap. A bare `gdarch` prints help and exits 2. `--version` and `--sch
 **Focus.** The files and folders named on `check`'s command line. A focused check still analyzes the whole project. It reports a violation, a stale entry or an unused-suppression warning only when the item's `path` or any related location is inside the focus. Parse warnings, duplicate `class_name` and uid warnings, and unresolved references always cover the whole project. A focus path that `exclude` or `.gdignore` removes gives one warning (`x.gd is not a project file`). With no path, or with the root's `project.godot` among the paths, the focus is the whole project.
 
 **Level flags.** `--error`, `--warn` and `--ignore` repeat, and their command-line order is merge step 5 (7.5). `--min-level` defaults to `warn`. With `error`, every rule still runs and every format leaves the `warn` violations out, the summary's `Found` line adds `, N warnings hidden`, and the exit code stays (10.4). `baseline` takes none of these flags and always works from the full config, so clap rejects them there with exit 2.
+
+**`--godot-version`.** Sets the target Godot version (2.4) and silences the two version warnings. clap takes its possible values from `GodotVersion`, so `--help` and shell completion list them and any other value exits 2. Only `check` has it. `baseline` always works from the version `project.godot` declares, so clap rejects the flag there with exit 2, and a run against another version never rewrites the baseline.
 
 **`init`.** Writes `gdarch.toml` next to `project.godot` with `preset = "recommended"` and a comment linking the config reference. It refuses to overwrite an existing file (exit 2), prints a hint to run `gdarch baseline`, and doesn't write the baseline. There is no `--preset` flag.
 
@@ -927,7 +949,7 @@ One Cargo package with two crates: a library (`src/lib.rs`) that does all the wo
 | `discover` | the walk, `.gdignore`, the script templates folder, top-level `exclude`, reading each file's bytes once |
 | `script` | the gdsyntax adapter and per-file scopes |
 | `scene` | the `.tscn`, `.tres`, `.uid` and `.import` reader |
-| `project` | the `project.godot` reader |
+| `project` | the `project.godot` reader, and the target Godot version it resolves (2.4) |
 | `graph` | cross-file resolution, dependencies, unresolved counts, duplicate warnings, tangles |
 | `engine` | `GodotVersion`, the ordered enum of supported Godot versions, and per version the class, singleton, member, global and virtual method names embedded from its `extension_api.json` (4.4), one folder of tables per version under `src/engine/`. The name lookups are `GodotVersion` methods, and a run parses only the tables of the version it asks. |
 | `config` | `gdarch.toml`, the preset name and custom preset tables, config errors and warnings, writing `init`'s file |
@@ -999,7 +1021,7 @@ Three modules touch the filesystem: `discover` (the walk and reading each file o
 
 ### 13.2 Dependencies named by the decisions
 
-gdsyntax (exact pin), clap, rayon, fancy-regex, annotate-snippets, anstream, serde, serde_json, toml, schemars, and `ignore` for the walk and gitignore patterns. Dev-dependencies: `insta` (features `json`, `redactions`), `insta-cmd`, and `jsonschema` without default features, which validates the `json` snapshots against `output-v1.json`. Licenses must pass `deny.toml` (13.6).
+gdsyntax (exact pin), clap, rayon, fancy-regex, annotate-snippets, anstream, serde, serde_json, toml, schemars, and `ignore` for the walk and gitignore patterns. Dev-dependencies: `insta` (features `json`, `redactions`), `insta-cmd`, and `jsonschema` without default features, which validates the `json` snapshots against `output-v2.json`. Licenses must pass `deny.toml` (13.6).
 
 ### 13.3 Lints
 
@@ -1209,7 +1231,7 @@ No aliases, no `watch` and no `new-rule` scaffold.
 - **Script rules** are tested by their doc-comment examples. A test pulls each `gdscript` block out of `DOCS` and expects at least one violation of that rule for a flagged block and none for a clean one.
 - **Fixture rules.** A rule whose check needs more than one file has `tests/fixtures/<rule-id>/` with a `project.godot`, a `gdarch.toml` that enables only that rule, and the files. An integration test runs `gdarch::check` on each fixture and snapshots the `regular` output. These rules are `dependency-cycle`, `class-ref-cycle`, `folder-cycle`, `layer-dependency`, `fan-in`, `fan-out`, `port-only-use`, `protected-use`, `local-bus-signal`, `node-path-leaves-scene`, `scene-inheritance-depth`, `editable-children`, `signal-bubbling`, `allowed-autoloads`, `missing-resource-path` and `dropped-scene-child`.
 - **Facts.** Extraction of `discover`, `script`, `scene` and `project` is snapshot-tested on a fixture.
-- **Formats.** Each output format has its own snapshot tests, and `json` is checked against `output-v1.json`.
+- **Formats.** Each output format has its own snapshot tests, and `json` is checked against `output-v2.json`.
 - **Baseline.** Snapshot tests on a fixture cover a grown count, a swap, a stale entry and a lowered threshold value.
 - **Determinism.** The same corpus run several times gives byte-identical output.
 - **Registry.** Every rule file is registered, and IDs are unique and kebab-case.
@@ -1239,7 +1261,7 @@ No aliases, no `watch` and no `new-rule` scaffold.
 | CLI reference, from clap: each command's help, with its description and examples, in the terminal palette | generated |
 | Contributor guide: the checklist in 12.4 | hand |
 | How gdarch works: the pipeline, the domains and their models, with Mermaid diagrams | hand |
-| `schema/config-v1.json` and `schema/output-v1.json`, from `schemars` | generated |
+| `schema/config-v1.json` and `schema/output-v2.json`, from `schemars` | generated |
 
 A rule page shows the doc-comment prose, then `## Diagram` with the rule's optional Mermaid diagram (`diagram` in its `Meta`, left out of `gdarch rule <id>`), then `## How to fix` with the `fix` from its `Meta`: prose that names the Godot feature and links its 4.7 docs page, then the files before and after the fix, from the fixture projects `tests/fixtures/<id>-fix/before/` and `tests/fixtures/<id>-fix/after/`. A test checks that the rule flags the first and passes the second. Then comes `## Why` with the `why` from its `Meta` (also in `gdarch rule <id>`), the settings with defaults, the presets and level, the baseline key, and each source as a line like `Verified: KidsCanCode, node communication 4.x`, followed by its note. Each source names its publisher apart from its title. The sources page has one section per publisher and one subsection per title, and lists the rules that cite each one.
 

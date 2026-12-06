@@ -1,5 +1,5 @@
 //! `json`: one pretty-printed document that tools can build on, described by
-//! `schema/output-v1.json`. It holds no run time, so a run prints the same
+//! `schema/output-v2.json`. It holds no run time, so a run prints the same
 //! bytes every time.
 use std::fmt;
 
@@ -9,17 +9,22 @@ use super::{Report, docs_url};
 use crate::Outcome;
 use crate::model::{BaselineEntry, Level, Related, Summary, Unresolved, Violation, Warning};
 
-/// The version of the document's shape. Adding a field keeps it; removing,
-/// renaming or changing the meaning of one bumps it.
-pub const SCHEMA_VERSION: u32 = 1;
+/// The version of the document's shape. Any change to the shape bumps it:
+/// adding, removing or renaming a field, or changing what one means.
+pub const SCHEMA_VERSION: u32 = 2;
 
 /// The whole document.
 #[derive(Serialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema), schemars(title = "gdarch output"))]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(title = "gdarch output", deny_unknown_fields)
+)]
 struct Document<'a> {
     tool: &'static str,
     version: &'static str,
     schema_version: u32,
+    godot: Godot<'a>,
     summary: &'a Summary,
     violations: Vec<JsonViolation<'a>>,
     /// The stale baseline entries inside the focus, as the baseline file
@@ -30,10 +35,23 @@ struct Document<'a> {
     unresolved: Vec<JsonUnresolved<'a>>,
 }
 
+/// The Godot version the run checked as, and the one the project declares.
+#[derive(Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema), schemars(deny_unknown_fields))]
+struct Godot<'a> {
+    /// The target Godot version, such as `4.7`.
+    version: &'static str,
+    /// The first `<digits>.<digits>` entry of `project.godot`'s
+    /// `config/features`, as written. `null` when there is none.
+    /// `--godot-version` doesn't change it.
+    #[cfg_attr(test, schemars(required, extend("type" = ["string", "null"])))]
+    declared: Option<&'a str>,
+}
+
 /// A reference whose target gdarch couldn't find, or a `load()` whose
 /// argument is neither a string literal nor a constant it can follow.
 #[derive(Serialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema))]
+#[cfg_attr(test, derive(schemars::JsonSchema), schemars(deny_unknown_fields))]
 struct JsonUnresolved<'a> {
     path: &'a str,
     line: usize,
@@ -46,7 +64,7 @@ struct JsonUnresolved<'a> {
 
 /// One violation, baselined ones included.
 #[derive(Serialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema))]
+#[cfg_attr(test, derive(schemars::JsonSchema), schemars(deny_unknown_fields))]
 struct JsonViolation<'a> {
     rule: &'a str,
     level: Level,
@@ -77,7 +95,7 @@ struct JsonViolation<'a> {
 
 /// A baseline entry's place: the file and the rule's stable key in it.
 #[derive(Serialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema))]
+#[cfg_attr(test, derive(schemars::JsonSchema), schemars(deny_unknown_fields))]
 struct Key<'a> {
     path: &'a str,
     key: &'a str,
@@ -85,7 +103,7 @@ struct Key<'a> {
 
 /// Another place a violation points to.
 #[derive(Serialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema))]
+#[cfg_attr(test, derive(schemars::JsonSchema), schemars(deny_unknown_fields))]
 struct JsonRelated<'a> {
     path: &'a str,
     line: usize,
@@ -106,7 +124,7 @@ enum Link<'a> {
 /// or uid declared twice, or in `parse_warnings` a file that failed to
 /// parse at its first error. None changes the exit code.
 #[derive(Serialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema))]
+#[cfg_attr(test, derive(schemars::JsonSchema), schemars(deny_unknown_fields))]
 struct JsonWarning<'a> {
     path: String,
     /// 1-based. Left out for a focus path and a duplicate.
@@ -124,6 +142,10 @@ pub(super) fn write(outcome: &Outcome, out: &mut impl fmt::Write) -> fmt::Result
         tool: env!("CARGO_PKG_NAME"),
         version: env!("CARGO_PKG_VERSION"),
         schema_version: SCHEMA_VERSION,
+        godot: Godot {
+            version: outcome.report.godot.version.as_str(),
+            declared: outcome.report.godot.declared.as_deref(),
+        },
         summary: &outcome.summary,
         violations: violations(&outcome.report),
         stale: outcome
@@ -245,7 +267,7 @@ mod tests {
     fn the_committed_schema_matches_the_document_types() {
         let schema = schemars::schema_for!(Document<'static>);
         let schema = format!("{}\n", serde_json::to_string_pretty(&schema).unwrap());
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/schema/output-v1.json");
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/schema/output-v2.json");
         if std::env::var_os("GDARCH_UPDATE_DOCS").is_some() {
             std::fs::write(path, schema).unwrap();
         } else {

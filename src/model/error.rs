@@ -31,6 +31,12 @@ pub enum Error {
         /// Why it locates no single project.
         problem: PathProblem,
     },
+    /// The project's `project.godot` has a `config_version` below 5: a
+    /// Godot 3 project, which gdarch doesn't check.
+    Godot3 {
+        /// The `project.godot` file, as found.
+        path: PathBuf,
+    },
     /// `gdarch rule` got an ID that names no built-in rule.
     UnknownRule {
         /// The ID as given.
@@ -149,6 +155,12 @@ impl fmt::Display for Error {
                 path.display()
             ),
             Self::Path { path, problem } => write!(f, "{} {problem}", path.display()),
+            Self::Godot3 { path } => write!(
+                f,
+                "{} is a Godot 3 project; gdarch supports {} and later",
+                path.display(),
+                crate::GodotVersion::ALL[0]
+            ),
             Self::UnknownRule { id } => {
                 write!(
                     f,
@@ -167,6 +179,7 @@ impl std::error::Error for Error {
         match self {
             Self::Config { .. }
             | Self::Path { .. }
+            | Self::Godot3 { .. }
             | Self::UnknownRule { .. }
             | Self::UnknownRuleFlag { .. } => None,
             Self::Io { source, .. } => Some(source),

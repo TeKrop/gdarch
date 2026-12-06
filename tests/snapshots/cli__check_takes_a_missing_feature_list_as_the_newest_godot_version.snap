@@ -1,0 +1,9 @@
+---
+source: tests/cli.rs
+assertion_line: 475
+expression: "godot_target(\"missing\", &[])"
+---
+{
+  "declared": null,
+  "version": "4.7"
+}

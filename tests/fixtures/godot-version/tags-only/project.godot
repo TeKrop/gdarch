@@ -1,0 +1,8 @@
+; Engine configuration file.
+
+config_version=5
+
+[application]
+
+config/name="tags-only"
+config/features=PackedStringArray("Forward Plus", "C#")

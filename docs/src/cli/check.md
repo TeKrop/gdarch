@@ -64,6 +64,11 @@ Options:
       --statistics
           Count by rule, file, family and level
 
+      --godot-version <X.Y>
+          Check as this Godot version, not the one `project.godot` declares
+
+          [possible values: 4.7]
+
       --color <WHEN>
           When to color the output. `always` and `never` ignore the environment
 
@@ -82,13 +87,14 @@ paths, or every violation with no path. Exits 1 when a violation is an error,
 and 2 when the check can't run.
 
 Examples:
-  gdarch check                    Check the project in the current folder
-  gdarch check scenes/player.gd   Report only what touches one file
-  gdarch check --format github    Write GitHub Actions annotations
-  gdarch check --error all        Fail on warnings too
-  gdarch check --min-level error  Report only the errors
-  gdarch check --statistics       Count by rule, file, family and level
-  gdarch check -o report.txt      Write the violations to a file
+  gdarch check                      Check the project in the current folder
+  gdarch check scenes/player.gd     Report only what touches one file
+  gdarch check --format github      Write GitHub Actions annotations
+  gdarch check --error all          Fail on warnings too
+  gdarch check --min-level error    Report only the errors
+  gdarch check --statistics         Count by rule, file, family and level
+  gdarch check --godot-version 4.7  Check as another Godot version
+  gdarch check -o report.txt        Write the violations to a file
 ```
 
 </div>
@@ -128,6 +134,10 @@ Leaves the violations below this level out of the report. `--min-level error` sh
 ### `--statistics`
 
 Prints the counts of the violations instead of the violations, in four tables: by rule, by file, by family and by level. Each table lists the most frequent first, then by name. A `Total` line with the number of counted items follows the tables. It counts what the report would list. Stale baseline entries count under the `stale-baseline-entry` rule and the `baseline` family. A `[[forbid]]` rule's violations count under the `project rules` family. Baselined violations and the ones `--min-level` hides don't count. The summary lines still follow, and `-q` and `-o` work as they do with the violations. `--format concise`, `regular`, `full` and `github` print the same tables. `github` escapes each path as its annotations do and still writes the parse warning annotations. `--format json` or `sarif` with `--statistics` exits 2. The exit code doesn't change.
+
+### `--godot-version <X.Y>`
+
+Checks the project as this Godot version instead of the one `project.godot` declares in `config/features`. The values are the Godot versions gdarch supports, and any other value exits 2. With the flag, gdarch prints no warning about the declared version. A Godot 3 project still exits 2. `gdarch baseline` doesn't take this flag, so a run against another version never rewrites the baseline.
 
 ### `--color <WHEN>`
 
@@ -190,6 +200,12 @@ Total  15
 Checked 41 files (30 gd, 8 tscn, 3 tres) in 0.12s
 Found 3 errors and 12 warnings
 Read a rule with gdarch rule <id>: fan-in, node-search
+```
+
+Check as Godot 4.7, whatever version the project declares:
+
+```console
+$ gdarch check --godot-version 4.7
 ```
 
 Write the violations to a file, and only the summary to the terminal:

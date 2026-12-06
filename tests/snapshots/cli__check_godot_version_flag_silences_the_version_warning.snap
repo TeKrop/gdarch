@@ -1,0 +1,9 @@
+---
+source: tests/cli.rs
+assertion_line: 495
+expression: "godot_target(\"old\", &[\"--godot-version\", \"4.7\"])"
+---
+{
+  "declared": "4.6",
+  "version": "4.7"
+}

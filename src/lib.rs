@@ -10,7 +10,6 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use build::{Built, build_project, project_paths};
-use engine::GodotVersion;
 
 mod baseline;
 mod build;
@@ -30,6 +29,7 @@ mod text;
 
 pub use baseline::{BaselineChange, BaselineUpdate};
 pub use config::LevelFlag;
+pub use engine::GodotVersion;
 pub use model::{Error, Level, PathProblem, Position, Summary, Warning};
 pub use output::{
     Format, HEADING, LITERAL, PLACEHOLDER, SCHEMA_VERSION, error_line, paint, status_line,
@@ -163,12 +163,13 @@ impl fmt::Display for Formatted<'_> {
 /// `focus`. Every focus path must belong to that project. The root's
 /// `project.godot` stands for the whole project. `flags` set rule levels
 /// after the config, a later flag winning, and a baseline entry whose rule
-/// only a flag turns off isn't stale.
+/// only a flag turns off isn't stale. `godot`, when given, is the Godot
+/// version to check as, instead of the one `project.godot` declares.
 ///
 /// # Errors
 ///
 /// [`Error::Path`] when a path is missing, lies outside any project or in a
-/// second one, [`Error::Config`] when the config file is invalid or a rule
+/// second one, [`Error::Godot3`] for a Godot 3 project, [`Error::Config`] when the config file is invalid or a rule
 /// setting doesn't fit the project's files, [`Error::UnknownRuleFlag`] when
 /// a flag names no rule, and
 /// [`Error::Io`] when the config or a project file can't be read.
@@ -177,6 +178,7 @@ pub fn check(
     config: Option<&Path>,
     focus: &[PathBuf],
     flags: &[LevelFlag],
+    godot: Option<GodotVersion>,
 ) -> Result<Outcome, Error> {
     let started = Instant::now();
     let root = discover::find_root(root, focus)?;
@@ -192,7 +194,8 @@ pub fn check(
         mut warnings,
         parse_warnings,
         flagged_off,
-    } = analyze(&root, config, &focus_paths, flags)?;
+        godot,
+    } = analyze(&root, config, &focus_paths, flags, godot)?;
     let baseline::Classified {
         verdicts,
         mut stale,
@@ -209,6 +212,7 @@ pub fn check(
     let mut report = report(&root, files, shown, project.unresolved);
     report.baselined = baselined;
     report.stale = stale;
+    report.godot = godot;
     Ok(Outcome {
         summary,
         warnings,
@@ -252,19 +256,22 @@ struct Analyzed {
     parse_warnings: Vec<Warning>,
     /// The IDs of the rules that only a level flag turns off.
     flagged_off: BTreeSet<String>,
+    godot: model::TargetGodot,
 }
 
 /// Reads the config and the project in `root`, runs the rules at their
-/// levels after `flags`, and applies the suppressions. `focus` only picks
-/// the unused suppressions that warn.
+/// levels after `flags` at the target Godot version, `godot` when given,
+/// and applies the suppressions. `focus` only picks the unused suppressions
+/// that warn.
 fn analyze(
     root: &Path,
     config: Option<&Path>,
     focus: &[String],
     flags: &[LevelFlag],
+    godot: Option<GodotVersion>,
 ) -> Result<Analyzed, Error> {
     let config = config::load(root, config)?.with_flags(flags);
-    let settings = project::extract(&discover::project_godot(root)?);
+    let (settings, godot, godot_warning) = project::read(root, godot)?;
     let discover::Discovered {
         files,
         used_excludes,
@@ -280,8 +287,7 @@ fn analyze(
         &on_disk,
         &settings,
         config.extension_classes(),
-        // Until the target version is resolved, every run checks as the newest.
-        GodotVersion::default(),
+        godot.version,
         wiring_scripts,
     );
     let vars = rules::variables(&config, &project)?;
@@ -299,9 +305,10 @@ fn analyze(
         project,
         files,
         violations,
-        warnings,
+        warnings: godot_warning.into_iter().chain(warnings).collect(),
         parse_warnings,
         flagged_off,
+        godot,
     })
 }
 
@@ -446,7 +453,7 @@ pub fn update_baseline(
     let root = discover::find_root(root, &[])?;
     let path = baseline::path(&root, config);
     let entries = baseline::read(&path)?;
-    let analyzed = analyze(&root, config, &[], &[])?;
+    let analyzed = analyze(&root, config, &[], &[], None)?;
     let (entries, mut change) = baseline::update(&analyzed.violations, entries, update);
     baseline::write(&path, entries)?;
     change.warnings = analyzed.warnings;
@@ -533,7 +540,7 @@ mod tests {
         // A fixture whose config is broken on purpose shows no violation.
         let outcomes: Vec<_> = fixture_projects()
             .into_iter()
-            .filter_map(|project| Some((check(&project, None, &[], &[]).ok()?, project)))
+            .filter_map(|project| Some((check(&project, None, &[], &[], None).ok()?, project)))
             .collect();
         let violations = outcomes.iter().flat_map(|(outcome, project)| {
             outcome

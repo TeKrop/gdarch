@@ -1,0 +1,450 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "gdarch output",
+  "description": "The whole document.",
+  "type": "object",
+  "properties": {
+    "godot": {
+      "$ref": "#/$defs/Godot"
+    },
+    "parse_warnings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/JsonWarning"
+      }
+    },
+    "schema_version": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "stale": {
+      "description": "The stale baseline entries inside the focus, as the baseline file\nwrites them.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/BaselineEntry"
+      }
+    },
+    "summary": {
+      "$ref": "#/$defs/Summary"
+    },
+    "tool": {
+      "type": "string"
+    },
+    "unresolved": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/JsonUnresolved"
+      }
+    },
+    "version": {
+      "type": "string"
+    },
+    "violations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/JsonViolation"
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/JsonWarning"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "tool",
+    "version",
+    "schema_version",
+    "godot",
+    "summary",
+    "violations",
+    "stale",
+    "warnings",
+    "parse_warnings",
+    "unresolved"
+  ],
+  "$defs": {
+    "BaselineEntry": {
+      "description": "One entry of `gdarch-baseline.json`, also the record of a stale entry in\nthe `json` document.",
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "rule": {
+          "type": "string"
+        }
+      },
+      "oneOf": [
+        {
+          "description": "How many violations hold the key.",
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "count"
+          ]
+        },
+        {
+          "description": "The measured value of a threshold rule (SPEC.md §9.3).",
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "value"
+          ]
+        }
+      ],
+      "required": [
+        "rule",
+        "path",
+        "key"
+      ],
+      "unevaluatedProperties": false
+    },
+    "Godot": {
+      "description": "The Godot version the run checked as, and the one the project declares.",
+      "type": "object",
+      "properties": {
+        "declared": {
+          "description": "The first `<digits>.<digits>` entry of `project.godot`'s\n`config/features`, as written. `null` when there is none.\n`--godot-version` doesn't change it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "description": "The target Godot version, such as `4.7`.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "declared"
+      ]
+    },
+    "JsonRelated": {
+      "description": "Another place a violation points to.",
+      "type": "object",
+      "properties": {
+        "line": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "mechanism": {
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "target",
+            "mechanism"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "note": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "note"
+          ]
+        }
+      ],
+      "required": [
+        "path",
+        "line"
+      ],
+      "unevaluatedProperties": false
+    },
+    "JsonUnresolved": {
+      "description": "A reference whose target gdarch couldn't find, or a `load()` whose\nargument is neither a string literal nor a constant it can follow.",
+      "type": "object",
+      "properties": {
+        "line": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "mechanism": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "target": {
+          "description": "As the file writes it. Left out for a `load()` argument that is\nneither a string literal nor a constant.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "line",
+        "mechanism"
+      ]
+    },
+    "JsonViolation": {
+      "description": "One violation, baselined ones included.",
+      "type": "object",
+      "properties": {
+        "baselined": {
+          "type": "boolean"
+        },
+        "column": {
+          "description": "1-based. Left out when the violation has no column.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint",
+          "minimum": 0
+        },
+        "docs_url": {
+          "description": "The rule's page, which lists its sources. Left out for a project rule,\nwhich has no page.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "help": {
+          "description": "How to fix the violation, in one line. Left out for a project rule.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "keys": {
+          "description": "The baseline entries the violation needs.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Key"
+          }
+        },
+        "level": {
+          "$ref": "#/$defs/Level"
+        },
+        "line": {
+          "description": "1-based. Left out when the violation has no line.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint",
+          "minimum": 0
+        },
+        "members": {
+          "description": "A tangle's member files or folder groups, sorted. Left out for any\nother violation.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "message": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "related": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/JsonRelated"
+          }
+        },
+        "rule": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "rule",
+        "level",
+        "path",
+        "message",
+        "keys",
+        "baselined",
+        "related"
+      ]
+    },
+    "JsonWarning": {
+      "description": "A config problem, a focus path that is no project file, a `class_name`\nor uid declared twice, or in `parse_warnings` a file that failed to\nparse at its first error. None changes the exit code.",
+      "type": "object",
+      "properties": {
+        "column": {
+          "description": "1-based. Left out for a focus path and a duplicate.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint",
+          "minimum": 0
+        },
+        "line": {
+          "description": "1-based. Left out for a focus path and a duplicate.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint",
+          "minimum": 0
+        },
+        "message": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "message"
+      ]
+    },
+    "Key": {
+      "description": "A baseline entry's place: the file and the rule's stable key in it.",
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "key"
+      ]
+    },
+    "Level": {
+      "description": "A violation's level, which a rule runs at. `Warn` sorts below `Error`.",
+      "oneOf": [
+        {
+          "description": "Reported, and never changes the exit code.",
+          "type": "string",
+          "const": "warn"
+        },
+        {
+          "description": "Reported, and fails the run unless the baseline accepts it.",
+          "type": "string",
+          "const": "error"
+        }
+      ]
+    },
+    "Summary": {
+      "description": "The counts the two summary lines of the text output print, and the\n`summary` of the `json` document.",
+      "type": "object",
+      "properties": {
+        "baselined": {
+          "description": "Violations the baseline hides.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "errors": {
+          "description": "Violations at `error` level the baseline doesn't accept.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "files": {
+          "description": "Project files analyzed: the sum of `gd`, `tscn` and `tres`.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "gd": {
+          "description": "`.gd` scripts analyzed.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "hidden": {
+          "description": "Violations the baseline doesn't accept that `--min-level` leaves out\nof the report.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "tres": {
+          "description": "`.tres` resources analyzed.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "tscn": {
+          "description": "`.tscn` scenes analyzed.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "unparsed": {
+          "description": "Scripts, scenes and resources that failed to parse, whose facts are partial.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "unresolved": {
+          "description": "References whose target gdarch couldn't resolve.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "warnings": {
+          "description": "Violations at `warn` level the baseline doesn't accept, hidden ones too.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "errors",
+        "warnings",
+        "hidden",
+        "baselined",
+        "files",
+        "gd",
+        "tscn",
+        "tres",
+        "unparsed",
+        "unresolved"
+      ]
+    }
+  }
+}

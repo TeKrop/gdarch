@@ -220,7 +220,7 @@ impl Related {
 /// The counts the two summary lines of the text output print, and the
 /// `summary` of the `json` document.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema))]
+#[cfg_attr(test, derive(schemars::JsonSchema), schemars(deny_unknown_fields))]
 #[non_exhaustive]
 pub struct Summary {
     /// Violations at `error` level the baseline doesn't accept.

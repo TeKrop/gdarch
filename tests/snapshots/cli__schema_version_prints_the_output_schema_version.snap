@@ -1,5 +1,6 @@
 ---
 source: tests/cli.rs
+assertion_line: 535
 info:
   program: gdarch
   args:
@@ -8,6 +9,6 @@ info:
 success: true
 exit_code: 0
 ----- stdout -----
-1
+2
 
 ----- stderr -----

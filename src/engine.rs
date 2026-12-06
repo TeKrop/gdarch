@@ -3,14 +3,15 @@
 //! `extension_api.json`. `just engine-names` rewrites the lists in
 //! `src/engine/<version>/`, one entry per line in byte order.
 use std::collections::BTreeMap;
-use std::iter;
 use std::sync::LazyLock;
+use std::{fmt, iter};
 
 /// A Godot version gdarch checks a project against. The variant order is
 /// the supported list: the first is the oldest supported version, and the
 /// last, the default, is the newest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
-pub(crate) enum GodotVersion {
+#[non_exhaustive]
+pub enum GodotVersion {
     /// Godot 4.7, with the names of 4.7.2.
     #[default]
     V4_7,
@@ -106,8 +107,7 @@ fn lines(text: &'static str) -> Vec<&'static str> {
 
 impl GodotVersion {
     /// Every supported version, oldest first.
-    #[cfg(test)]
-    const ALL: [Self; 1] = [Self::V4_7];
+    pub const ALL: [Self; 1] = [Self::V4_7];
 
     // A new variant fails to compile here, a reminder to add it to `ALL`,
     // which `all_lists_every_variant` then checks.
@@ -115,6 +115,23 @@ impl GodotVersion {
     const _ALL_IS_COMPLETE: () = match Self::V4_7 {
         Self::V4_7 => (),
     };
+
+    /// The version as `config/features` and `--godot-version` write it,
+    /// such as `4.7`.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::V4_7 => "4.7",
+        }
+    }
+
+    /// The major and minor numbers, which order the version against one a
+    /// project declares.
+    pub(crate) const fn number(self) -> (u32, u32) {
+        match self {
+            Self::V4_7 => (4, 7),
+        }
+    }
 
     /// The engine names of this version.
     fn tables(self) -> &'static Tables {
@@ -155,6 +172,12 @@ impl GodotVersion {
     }
 }
 
+impl fmt::Display for GodotVersion {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -172,6 +195,14 @@ mod tests {
     fn the_newest_version_is_the_default() {
         assert_eq!(GodotVersion::ALL.last(), Some(&GodotVersion::default()));
         assert!(GodotVersion::ALL.is_sorted());
+    }
+
+    #[test]
+    fn a_version_number_matches_its_name() {
+        for godot in GodotVersion::ALL {
+            let (major, minor) = godot.number();
+            assert_eq!(godot.as_str(), format!("{major}.{minor}"));
+        }
     }
 
     #[test]

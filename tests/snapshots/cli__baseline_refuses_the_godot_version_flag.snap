@@ -1,0 +1,23 @@
+---
+source: tests/cli.rs
+assertion_line: 525
+info:
+  program: gdarch
+  args:
+    - baseline
+    - tests/fixtures/godot-version/declared
+    - "--godot-version"
+    - "4.7"
+---
+success: false
+exit_code: 2
+----- stdout -----
+
+----- stderr -----
+error: unexpected argument '--godot-version' found
+
+  tip: to pass '--godot-version' as a value, use '-- --godot-version'
+
+Usage: gdarch baseline <PATH>
+
+For more information, try '--help'.

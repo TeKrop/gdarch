@@ -51,7 +51,7 @@ fn a_rewrite_drops_and_lowers_entries_and_leaves_new_violations_out() {
         (0, 2, 2, 2)
     );
     insta::assert_snapshot!(baseline(&dir));
-    let outcome = gdarch::check(&dir, None, &[], &[]).unwrap();
+    let outcome = gdarch::check(&dir, None, &[], &[], None).unwrap();
     assert!(outcome.failed(), "the new violations still fail");
     assert_eq!(outcome.summary.baselined, 3);
 }
@@ -79,7 +79,7 @@ fn add_records_new_and_grown_violations() {
     let change = update_baseline(&dir, None, BaselineUpdate::Add).unwrap();
     assert_eq!((change.added, change.not_added), (2, 0));
     insta::assert_snapshot!(baseline(&dir));
-    let outcome = gdarch::check(&dir, None, &[], &[]).unwrap();
+    let outcome = gdarch::check(&dir, None, &[], &[], None).unwrap();
     assert!(!outcome.failed(), "{outcome}");
 }
 
@@ -128,7 +128,7 @@ fn a_malformed_baseline_is_a_config_error_and_stays_as_it_is() {
         // `ends_with` fails if serde_json's ` at line N column M` suffix stops being stripped.
         assert!(error.to_string().ends_with(expected), "{error}");
         assert_eq!(baseline(&dir), text, "the file stays as it is");
-        assert!(gdarch::check(&dir, None, &[], &[]).is_err());
+        assert!(gdarch::check(&dir, None, &[], &[], None).is_err());
     }
 }
 
@@ -166,14 +166,14 @@ fn matching_ignores_the_level() {
     let config = fs::read_to_string(dir.join("gdarch.toml")).unwrap();
     let config = config.replace(r#"node-search = "error""#, r#"node-search = "warn""#);
     fs::write(dir.join("gdarch.toml"), config).unwrap();
-    let outcome = gdarch::check(&dir, None, &[], &[]).unwrap();
+    let outcome = gdarch::check(&dir, None, &[], &[], None).unwrap();
     assert_eq!(outcome.summary.baselined, 3);
     assert_eq!(outcome.summary.warnings, 3);
 }
 
 /// The stale entries of `check` on `dir`, one line each.
 fn stale_lines(dir: &Path) -> Vec<String> {
-    let outcome = gdarch::check(dir, None, &[], &[]).unwrap();
+    let outcome = gdarch::check(dir, None, &[], &[], None).unwrap();
     let styled = outcome.display(gdarch::Format::Concise).to_string();
     let text = anstream::adapter::strip_str(&styled).to_string();
     let lines = text

@@ -76,6 +76,9 @@ impl Value<'_> {
 
 /// What [`parse`] read from a file.
 pub(crate) struct Parsed<'s> {
+    /// The properties above the first header, such as `project.godot`'s
+    /// `config_version`.
+    pub(crate) preamble: Vec<Property<'s>>,
     pub(crate) sections: Vec<Section<'s>>,
     /// The first syntax error, at the start of its line.
     pub(crate) error: Option<ParseError>,
@@ -91,16 +94,18 @@ pub(crate) fn parse(text: &str) -> Parsed<'_> {
         line_start: 0,
         depth: 0,
     };
+    let mut preamble = Vec::new();
     let mut sections: Vec<Section<'_>> = Vec::new();
     let mut error_line = None;
     while cursor.skip_blank() {
         let line = cursor.line;
-        if cursor.item(&mut sections).is_none() {
+        if cursor.item(&mut preamble, &mut sections).is_none() {
             error_line.get_or_insert(line);
             cursor.skip_to_next_section();
         }
     }
     Parsed {
+        preamble,
         sections,
         error: error_line.map(|line| ParseError {
             line,
@@ -228,16 +233,21 @@ impl<'s> Cursor<'s> {
     }
 
     /// Reads one section header into `sections`, or one property into its
-    /// last section. `None` on a syntax error.
-    fn item(&mut self, sections: &mut Vec<Section<'s>>) -> Option<()> {
+    /// last section, or into `preamble` above the first header. `None` on a
+    /// syntax error.
+    fn item(
+        &mut self,
+        preamble: &mut Vec<Property<'s>>,
+        sections: &mut Vec<Section<'s>>,
+    ) -> Option<()> {
         if self.peek() == Some(b'[') {
             sections.push(self.section()?);
             return Some(());
         }
         let property = self.property()?;
-        // A property above the first header has no section to join.
-        if let Some(section) = sections.last_mut() {
-            section.properties.push(property);
+        match sections.last_mut() {
+            Some(section) => section.properties.push(property),
+            None => preamble.push(property),
         }
         Some(())
     }
@@ -441,8 +451,9 @@ mod tests {
 
     #[test]
     fn parse_skips_a_broken_section_and_keeps_the_next() {
-        let Parsed { sections, error } =
-            parse("[node name=\"A\" (]\nx = 1\n[node name=\"B\"]\ny = [1,\n");
+        let Parsed {
+            sections, error, ..
+        } = parse("[node name=\"A\" (]\nx = 1\n[node name=\"B\"]\ny = [1,\n");
         assert_eq!(error.map(|error| error.line), Some(1), "A's header");
         let names: Vec<_> = sections.iter().filter_map(|s| s.text("name")).collect();
         assert_eq!(names, ["B"]);
@@ -523,7 +534,9 @@ mod tests {
             "PackedColorArray",
         ] {
             let text = format!("[resource]\nx = {name}(1, 2,\n3)\ny = 1\n");
-            let Parsed { sections, error } = parse(&text);
+            let Parsed {
+                sections, error, ..
+            } = parse(&text);
             assert!(error.is_none(), "{name}");
             assert!(
                 matches!(&sections[0].properties[0].value, Value::Call { args, .. } if args.is_empty()),
@@ -531,7 +544,9 @@ mod tests {
             );
         }
         let text = "[resource]\nx = PackedByteArray(1, 2,\n3)\ny = PackedStringArray(\"a\")\n";
-        let Parsed { sections, error } = parse(text);
+        let Parsed {
+            sections, error, ..
+        } = parse(text);
         assert!(error.is_none());
         let [x, y] = &sections[0].properties[..] else {
             panic!("two properties");
@@ -550,7 +565,9 @@ mod tests {
     #[test]
     fn parse_skips_the_base64_text_of_a_packed_byte_array() {
         let text = "[resource]\nx = PackedByteArray(\"AAEC/w==\")\ny = 1\n";
-        let Parsed { sections, error } = parse(text);
+        let Parsed {
+            sections, error, ..
+        } = parse(text);
         assert!(error.is_none());
         let [x, y] = &sections[0].properties[..] else {
             panic!("two properties");
@@ -574,7 +591,9 @@ mod tests {
     #[test]
     fn parse_stops_a_truncated_packed_number_array_at_the_next_section() {
         let text = "[resource]\nx = PackedByteArray(1, 2\n[node name=\"B\"]\ny = Vector2(1, 2)\n";
-        let Parsed { sections, error } = parse(text);
+        let Parsed {
+            sections, error, ..
+        } = parse(text);
         assert_eq!(error.map(|error| error.line), Some(2));
         // Recovery skips the line it stopped on, as for a sequence.
         assert_eq!(sections.len(), 1);
@@ -582,7 +601,9 @@ mod tests {
 
     #[test]
     fn parse_skips_a_comment_inside_a_packed_number_array() {
-        let Parsed { sections, error } = parse("[resource]\nx = PackedByteArray(1, ; a)\n2)\n");
+        let Parsed {
+            sections, error, ..
+        } = parse("[resource]\nx = PackedByteArray(1, ; a)\n2)\n");
         assert!(error.is_none());
         assert!(
             matches!(&sections[0].properties[0].value, Value::Call { args, .. } if args.is_empty())

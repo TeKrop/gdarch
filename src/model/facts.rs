@@ -3,6 +3,8 @@ use std::collections::BTreeSet;
 
 use serde::Serialize;
 
+use crate::engine::GodotVersion;
+
 use super::{LineViews, MemberType, Relay, SignalByName, SignalUse};
 
 /// A project file as discovery read it.
@@ -522,6 +524,20 @@ pub(crate) struct ProjectSettings {
     /// `application/config/use_hidden_project_data_directory = false`: the
     /// project data folder is `godot/`, not `.godot/`.
     pub(crate) visible_data_folder: bool,
+    /// The `config_version` above the first section: `4` in Godot 3, `5`
+    /// from Godot 4.0. `None` when it is missing or no number.
+    pub(crate) config_version: Option<u32>,
+    /// The first `application/config/features` entry that is `<digits>.<digits>`,
+    /// as written: the Godot version that last saved the project.
+    pub(crate) declared_godot: Option<String>,
+}
+
+/// The Godot version a run checks as, and the one `project.godot` declares.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub(crate) struct TargetGodot {
+    pub(crate) version: GodotVersion,
+    /// [`ProjectSettings::declared_godot`].
+    pub(crate) declared: Option<String>,
 }
 
 /// An `[autoload]` entry: `Name="*res://x.gd"`.

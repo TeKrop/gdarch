@@ -1,0 +1,22 @@
+---
+source: tests/cli.rs
+assertion_line: 515
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/godot-version/declared
+    - "--godot-version"
+    - "4.6"
+---
+success: false
+exit_code: 2
+----- stdout -----
+
+----- stderr -----
+error: invalid value '4.6' for '--godot-version <X.Y>'
+  [possible values: 4.7]
+
+  tip: a similar value exists: '4.7'
+
+For more information, try '--help'.
