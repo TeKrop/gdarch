@@ -1,9 +1,8 @@
 ---
 source: tests/cli.rs
-assertion_line: 490
-expression: "godot_target(\"declared\", &[\"--godot-version\", \"4.7\"])"
+expression: "godot_target(\"declared\", &[\"--godot-version\", \"4.8\"])"
 ---
 {
   "declared": "4.7",
-  "version": "4.7"
+  "version": "4.8"
 }

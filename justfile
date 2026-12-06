@@ -107,7 +107,8 @@ generate:
     # llms-full.txt copies the other pages, so write it again once they are written.
     GDARCH_UPDATE_DOCS=1 cargo test --locked --lib docs::llms
 
-# godot-cpp commit that the engine name tables are generated from.
+# godot-cpp commit that the engine name tables are generated from. Its 4.8 file is 4.8-rc2,
+# build commit 5ba7e0ac from godotengine/godot-builds, until #262.
 godot_cpp_commit := "8f5fd84de8d5f533c5f72bb438e9e5cb8b029137"
 
 # Write the engine names of Godot 4.<minor> into the given folder, from godot-cpp's extension API.
@@ -118,6 +119,7 @@ engine-names-into minor out:
     # SHA-256 of godot-cpp's gdextension/extension_api-4-<minor>.json at the pinned commit.
     case "{{ minor }}" in
         7) want=53d37f85be32b6d10fb2266ca51f6ef0c3a55728acdb7c8301b1458a93c00943 ;;
+        8) want=08ba5f6e0b730a6d21b0eadfb16f4b828ecd8415edc7d868b45a28ce0c70ad48 ;;
         *) echo "engine-names has no pinned godot-cpp file for Godot 4.{{ minor }}." >&2; exit 1 ;;
     esac
     api=$(mktemp)

@@ -1,6 +1,5 @@
 ---
 source: tests/cli.rs
-assertion_line: 515
 info:
   program: gdarch
   args:
@@ -15,8 +14,8 @@ exit_code: 2
 
 ----- stderr -----
 error: invalid value '4.6' for '--godot-version <X.Y>'
-  [possible values: 4.7]
+  [possible values: 4.7, 4.8]
 
-  tip: a similar value exists: '4.7'
+  tip: a similar value exists: '4.8'
 
 For more information, try '--help'.

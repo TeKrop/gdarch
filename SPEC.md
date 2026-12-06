@@ -97,7 +97,7 @@ Each `check` and `baseline` run checks the project as one target Godot version. 
 - A `config_version` below 5 is a Godot 3 project, and the run exits 2, with or without the flag. Godot 3 writes `config_version=4` (`core/project_settings.h`, 3.6-stable, line 150), and Godot 4.0 and later write 5 (`core/config/project_settings.h`, 4.7-stable, line 161). A missing `config_version` isn't Godot 3.
 - Versions compare as numbers, so `4.10` is newer than `4.7`.
 - A declared version older than the oldest supported one gives the config warning `project.godot targets Godot 4.6; gdarch supports 4.7 and later, so it checks as 4.7`, and the run checks as the oldest supported version.
-- A declared version newer than the newest gives the config warning `project.godot targets Godot 4.9; this gdarch knows up to 4.7, so it checks as 4.7. A newer gdarch may support it`, and the run checks as the newest.
+- A declared version newer than the newest gives the config warning `project.godot targets Godot 4.9; this gdarch knows up to 4.8, so it checks as 4.8. A newer gdarch may support it`, and the run checks as the newest.
 - Both warnings name the declared version and the supported versions of the binary. With `--godot-version` neither prints. `baseline` refuses the flag (11).
 - `gdarch.toml` has no key for the version, and `gdarch init` writes none.
 
@@ -216,6 +216,7 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 
 - Every rule has a stable kebab-case ID and a level: `off`, `warn` or `error`. Only `error` fails a check.
 - IDs are flat. Each rule's family (coupling, boundaries, node access, signals) is metadata.
+- Every built-in applies to every supported Godot version. Rules, presets, `forbid` rules and rule pages stay the same at every version; only the engine names a rule resolves against change.
 - Every built-in cites at least one **source**: a published reference with a title, a URL (Godot docs pinned to `/en/4.7/`), a quoted sentence, a **strength** (`verified` or `loose`) and an optional note such as "no number". teklondike, broquel, agent skills and blog posts like dredyson.com are not sources.
 - `recommended` holds rules with a verified source and few false positives, all at `error`. `strict` is `recommended` plus the rules with loose sources, thresholds nobody published, or too many false positives on real projects for an `error`, which it adds at `warn`. There is no "all" preset.
 - One exception: `root-node-access` sits in `recommended` with loose sources only. A lookup from the root names nodes of every scene above it, and it rarely misfires, but no published source found so far says so outright. Godot's best practices pages (checked 2026-11-29) cover `/root` only for autoloads.

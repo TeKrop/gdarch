@@ -1,10 +1,9 @@
 ---
 source: tests/cli.rs
-assertion_line: 485
 expression: "godot_target(\"newer\", &[])"
 ---
 {
   "declared": "4.9",
-  "version": "4.7"
+  "version": "4.8"
 }
-warning: tests/fixtures/godot-version/newer/project.godot targets Godot 4.9; this gdarch knows up to 4.7, so it checks as 4.7. A newer gdarch may support it
+warning: tests/fixtures/godot-version/newer/project.godot targets Godot 4.9; this gdarch knows up to 4.8, so it checks as 4.8. A newer gdarch may support it
