@@ -41,28 +41,31 @@ pub(crate) fn extract(path: &str, bytes: &[u8]) -> ScriptFacts {
     }
     declarations(&tree, file.members(), None, &mut facts.declarations);
     references(&tree, &mut facts.references);
-    let nodes = tree.root().descendants();
-    for node in nodes {
-        facts
-            .node_accesses
-            .extend(node_access::node_access(&tree, &node));
-        facts
-            .private_accesses
-            .extend(members::private_access(&tree, &node));
-        facts
-            .signals_by_name
-            .extend(members::signal_by_name(&tree, &node));
-        facts
-            .members_by_name
-            .extend(members::member_by_name(&tree, &node));
-        facts.signal_uses.extend(signals::signal_use(&tree, &node));
-        facts.relays.extend(signals::relay(&tree, &node));
-        facts
-            .member_types
-            .extend(objects::member_type(&tree, &node));
-        facts.resource_paths.extend(resource_path(&tree, &node));
+    for node in tree.root().descendants() {
+        node_facts(&tree, &node, &mut facts);
     }
     facts
+}
+
+/// Adds what `node` itself holds to `facts`: a node access, a signal use,
+/// a name in a string, a member variable type or a resource path.
+fn node_facts(tree: &SyntaxTree, node: &SyntaxNode, facts: &mut ScriptFacts) {
+    facts
+        .node_accesses
+        .extend(node_access::node_access(tree, node));
+    facts
+        .private_accesses
+        .extend(members::private_access(tree, node));
+    facts
+        .signals_by_name
+        .extend(members::signal_by_name(tree, node));
+    facts
+        .members_by_name
+        .extend(members::member_by_name(tree, node));
+    facts.signal_uses.extend(signals::signal_use(tree, node));
+    facts.relays.extend(signals::relay(tree, node));
+    facts.member_types.extend(objects::member_type(tree, node));
+    facts.resource_paths.extend(resource_path(tree, node));
 }
 
 /// The path `node` writes when it is a complete `res://` or `uid://`
