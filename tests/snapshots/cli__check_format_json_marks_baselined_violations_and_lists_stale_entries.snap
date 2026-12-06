@@ -1,6 +1,5 @@
 ---
 source: tests/cli.rs
-assertion_line: 696
 info:
   program: gdarch
   args:
@@ -17,7 +16,7 @@ exit_code: 1
   "version": "[VERSION]",
   "schema_version": 2,
   "godot": {
-    "version": "4.7",
+    "version": "4.8",
     "declared": null
   },
   "summary": {

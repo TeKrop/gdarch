@@ -880,7 +880,7 @@ Options:
       --godot-version <X.Y>
           Check as this Godot version, not the one `project.godot` declares
 
-          [possible values: 4.7]
+          [possible values: 4.7, 4.8]
 
       --color <WHEN>
           When to color the output. `always` and `never` ignore the environment

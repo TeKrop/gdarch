@@ -14,8 +14,10 @@ use std::{fmt, iter};
 #[non_exhaustive]
 pub enum GodotVersion {
     /// Godot 4.7, with the names of 4.7.2.
-    #[default]
     V4_7,
+    /// Godot 4.8, with the names of 4.8-rc2 until 4.8 is released.
+    #[default]
+    V4_8,
 }
 
 /// The engine names of one Godot version.
@@ -56,6 +58,9 @@ macro_rules! tables {
 
 /// The engine names of Godot 4.7.
 static TABLES_4_7: LazyLock<Tables> = tables!("4.7");
+
+/// The engine names of Godot 4.8.
+static TABLES_4_8: LazyLock<Tables> = tables!("4.8");
 
 /// The constants and functions of `@GDScript`, which `extension_api.json`
 /// leaves out, as `godot --doctool` lists them.
@@ -108,7 +113,7 @@ fn lines(text: &'static str) -> Vec<&'static str> {
 
 impl GodotVersion {
     /// Every supported version, oldest first.
-    pub const ALL: &'static [Self] = &[Self::V4_7];
+    pub const ALL: &'static [Self] = &[Self::V4_7, Self::V4_8];
 
     /// The oldest supported version.
     pub(crate) const fn oldest() -> Self {
@@ -124,7 +129,7 @@ impl GodotVersion {
     // which `all_lists_every_variant` then checks.
     #[cfg(test)]
     const _ALL_IS_COMPLETE: () = match Self::V4_7 {
-        Self::V4_7 => (),
+        Self::V4_7 | Self::V4_8 => (),
     };
 
     /// The version as `config/features` and `--godot-version` write it,
@@ -133,6 +138,7 @@ impl GodotVersion {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::V4_7 => "4.7",
+            Self::V4_8 => "4.8",
         }
     }
 
@@ -141,6 +147,7 @@ impl GodotVersion {
     pub(crate) const fn number(self) -> (u32, u32) {
         match self {
             Self::V4_7 => (4, 7),
+            Self::V4_8 => (4, 8),
         }
     }
 
@@ -148,6 +155,7 @@ impl GodotVersion {
     fn tables(self) -> &'static Tables {
         match self {
             Self::V4_7 => &TABLES_4_7,
+            Self::V4_8 => &TABLES_4_8,
         }
     }
 

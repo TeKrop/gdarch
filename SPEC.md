@@ -216,6 +216,7 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 
 - Every rule has a stable kebab-case ID and a level: `off`, `warn` or `error`. Only `error` fails a check.
 - IDs are flat. Each rule's family (coupling, boundaries, node access, signals) is metadata.
+- Every built-in applies to every supported Godot version. Rules, presets, `forbid` rules and rule pages stay the same at every version; only the engine names a rule resolves against change.
 - Every built-in cites at least one **source**: a published reference with a title, a URL (Godot docs pinned to `/en/4.7/`), a quoted sentence, a **strength** (`verified` or `loose`) and an optional note such as "no number". teklondike, broquel, agent skills and blog posts like dredyson.com are not sources.
 - `recommended` holds rules with a verified source and few false positives, all at `error`. `strict` is `recommended` plus the rules with loose sources, thresholds nobody published, or too many false positives on real projects for an `error`, which it adds at `warn`. There is no "all" preset.
 - One exception: `root-node-access` sits in `recommended` with loose sources only. A lookup from the root names nodes of every scene above it, and it rarely misfires, but no published source found so far says so outright. Godot's best practices pages (checked 2026-11-29) cover `/root` only for autoloads.
