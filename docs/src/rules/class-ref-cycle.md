@@ -23,6 +23,9 @@ the larger tangle.
 For example, `a.gd` and `b.gd` form a tangle when `A` types a variable
 as `B` and `B` extends `A`.
 
+A file matching an `exempt` glob is in no tangle, as in
+`dependency-cycle`. Each rule reads its own `exempt`.
+
 ## Diagram
 
 ```mermaid
@@ -127,11 +130,16 @@ A cycle couples its files, so you can't read, test, reuse or move one of them wi
 
 ## Settings
 
-None besides `level`.
+| Setting | Default | Meaning |
+|---|---|---|
+| `exempt` | `[]` | Project-relative globs of files that are in no tangle, in the gitignore syntax of the top-level `exclude`. A directory stands for every file below it, and a glob with no `/` matches at any depth. |
+
+In `gdarch.toml`, with each setting at its default:
 
 ```toml
-[rules]
-class-ref-cycle = "warn"
+[rules.class-ref-cycle]
+level = "warn"
+exempt = []
 ```
 
 ## Presets

@@ -22,6 +22,12 @@ such as a logger, stays out of every tangle. So does a pair where `A`
 types a variable as `B` and `B` extends `A`, since that cycle needs the
 `class-ref`. `class-ref-cycle` reports it.
 
+A file matching an `exempt` glob is in no tangle, because the rule
+drops its dependencies before it looks for tangles. That suits a hub,
+such as an autoload that every subsystem calls back into, that you
+accept in cycles for good. The other files of the hub's tangle can
+still form smaller tangles, which the rule reports.
+
 ## Diagram
 
 ```mermaid
@@ -127,11 +133,16 @@ A `class-ref` dependency, a type hint or a call to a `class_name`, is left out h
 
 ## Settings
 
-None besides `level`.
+| Setting | Default | Meaning |
+|---|---|---|
+| `exempt` | `[]` | Project-relative globs of files that are in no tangle, in the gitignore syntax of the top-level `exclude`. A directory stands for every file below it, and a glob with no `/` matches at any depth. |
+
+In `gdarch.toml`, with each setting at its default:
 
 ```toml
-[rules]
-dependency-cycle = "error"
+[rules.dependency-cycle]
+level = "error"
+exempt = []
 ```
 
 ## Presets

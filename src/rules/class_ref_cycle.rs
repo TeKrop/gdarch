@@ -1,8 +1,9 @@
 use std::collections::BTreeSet;
 
-use super::dependency_cycle::violation;
+use super::dependency_cycle::{EXEMPT, exempted_tangles, violation};
 use super::{
-    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, declare_rule,
+    Builtin, Exempt, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength,
+    declare_rule,
 };
 use crate::model::{Level, Project, Violation};
 
@@ -44,7 +45,14 @@ declare_rule! {
     ///
     /// For example, `a.gd` and `b.gd` form a tangle when `A` types a variable
     /// as `B` and `B` extends `A`.
-    pub(crate) struct ClassRefCycle {}
+    ///
+    /// A file matching an `exempt` glob is in no tangle, as in
+    /// `dependency-cycle`. Each rule reads its own `exempt`.
+    pub(crate) struct ClassRefCycle {
+        #[serde(default)]
+        #[cfg_attr(test, schemars(with = "Vec<String>", extend("default" = [])))]
+        exempt: Exempt,
+    }
     meta: Meta {
         id: "class-ref-cycle",
         summary: "A dependency cycle between files that needs a class-ref",
@@ -52,7 +60,7 @@ declare_rule! {
         family: Family::Coupling,
         scope: Scope::Tangle,
         presets: &[(Preset::Strict, Level::Warn)],
-        settings: &[],
+        settings: &[EXEMPT],
         baseline: "One entry per distinct file pair inside the tangle. A tangle \
                    passes only when every file pair inside it is baselined.",
         why: "Godot compiles a cycle that needs a `class-ref` dependency, a type hint or a use of a \
@@ -160,10 +168,12 @@ impl Rule for ClassRefCycle {
     }
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
-        let plain: BTreeSet<&Vec<String>> = project.tangles.without_class_refs.iter().collect();
+        // Both sets come from the same exempted graph, or a core left by an exempt hub
+        // would look like a tangle that needs a `class-ref`.
+        let tangles = exempted_tangles(project, &self.exempt);
+        let plain: BTreeSet<&Vec<String>> = tangles.without_class_refs.iter().collect();
         // Every dependency counts here, the `class-ref` ones too, unlike in `DependencyCycle`.
-        let violations = project
-            .tangles
+        let violations = tangles
             .all
             .iter()
             .filter(|members| !plain.contains(members))

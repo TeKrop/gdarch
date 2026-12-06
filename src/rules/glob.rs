@@ -79,6 +79,50 @@ impl Glob {
     }
 }
 
+/// The globs of an `exempt` setting as one matcher rooted at the project root,
+/// in the gitignore syntax of the top-level `exclude`. A directory stands for
+/// every file below it, and a glob with no `/` matches at any depth.
+#[derive(Debug)]
+pub(crate) struct Exempt(Gitignore);
+
+impl Default for Exempt {
+    fn default() -> Self {
+        Self(Gitignore::empty())
+    }
+}
+
+impl<'de> Deserialize<'de> for Exempt {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let globs = Vec::<String>::deserialize(deserializer)?;
+        exempt_matcher(&globs).map(Self)
+    }
+}
+
+impl Exempt {
+    /// Whether the setting lists no glob.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// Whether `path` or a folder holding it matches a glob.
+    pub(crate) fn matches(&self, path: &str) -> bool {
+        self.0.matched_path_or_any_parents(path, false).is_ignore()
+    }
+}
+
+/// The `exempt` globs as one matcher rooted at the project root, or why one of
+/// them isn't a glob, as the deserializer's error `E`.
+fn exempt_matcher<E: serde::de::Error>(globs: &[String]) -> Result<Gitignore, E> {
+    let mut builder = GitignoreBuilder::new("");
+    for glob in globs {
+        if let Some(message) = res_path_error(glob) {
+            return Err(E::custom(message));
+        }
+        builder.add_line(None, glob).map_err(E::custom)?;
+    }
+    builder.build().map_err(E::custom)
+}
+
 /// The project `files` that `glob`, an entry of the setting `setting`, matches,
 /// or the config error when it matches none or a file that is no script.
 fn script_files<'p>(

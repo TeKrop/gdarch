@@ -5,8 +5,14 @@ use crate::model::{Dependency, Tangles};
 
 /// The tangles of the files, over every dependency and over those that aren't
 /// a `class-ref`.
-pub(super) fn tangles(files: &[String], dependencies: &[Dependency]) -> Tangles {
-    let without_class_refs = dependencies.iter().filter(|d| !d.is_class_ref());
+pub(crate) fn tangles<'d>(
+    files: &[String],
+    dependencies: impl IntoIterator<Item = &'d Dependency> + Clone,
+) -> Tangles {
+    let without_class_refs = dependencies
+        .clone()
+        .into_iter()
+        .filter(|d| !d.is_class_ref());
     Tangles {
         all: tangles_over(files, dependencies),
         without_class_refs: tangles_over(files, without_class_refs),

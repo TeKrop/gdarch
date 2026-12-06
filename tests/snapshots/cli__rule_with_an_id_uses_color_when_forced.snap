@@ -27,6 +27,12 @@ logger, stays out of every tangle. So does a pair where [1m[36mA[0m types a
 variable as [1m[36mB[0m and [1m[36mB[0m extends [1m[36mA[0m, since that cycle needs the [1m[36mclass-ref[0m.
 [1m[36mclass-ref-cycle[0m reports it.
 
+A file matching an [1m[36mexempt[0m glob is in no tangle, because the rule drops
+its dependencies before it looks for tangles. That suits a hub, such as
+an autoload that every subsystem calls back into, that you accept in
+cycles for good. The other files of the hub's tangle can still form
+smaller tangles, which the rule reports.
+
 [1m[32mHow to fix[0m
 
 Find a dependency on the cycle that you can cut. When a child node calls
@@ -115,10 +121,14 @@ out here. A tangle that needs one is reported by [1m[36mclass-ref-cycle[0m, i
 
 [1m[32mSettings[0m
 
-None besides [1m[36mlevel[0m.
+Setting  Default  Meaning
+[1m[36mexempt[0m   [1m[36m[][0m       Project-relative globs of files that are in no tangle, in the gitignore syntax of the top-level [1m[36mexclude[0m. A directory stands for every file below it, and a glob with no [1m[36m/[0m matches at any depth.
 
-    [rules]
-    dependency-cycle = "error"
+In [1m[36mgdarch.toml[0m, with each setting at its default:
+
+    [rules.dependency-cycle]
+    level = "error"
+    exempt = []
 
 [1m[32mPresets[0m
 

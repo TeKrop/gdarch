@@ -12,8 +12,7 @@ use std::{iter, mem};
 
 use resolver::constants::constants;
 use resolver::{Resolution, Resolver, declared};
-pub(crate) use tangles::strongly_connected;
-use tangles::tangles;
+pub(crate) use tangles::{strongly_connected, tangles};
 
 use crate::engine::GodotVersion;
 use crate::model::{

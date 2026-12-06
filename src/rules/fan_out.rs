@@ -1,11 +1,7 @@
-use ignore::gitignore::{Gitignore, GitignoreBuilder};
-use serde::{Deserialize, Deserializer};
-
 use super::{
-    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Setting, Source, Strength,
-    declare_rule, distinct_others, fan_violation,
+    Builtin, Exempt, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Setting, Source,
+    Strength, declare_rule, distinct_others, fan_violation,
 };
-use crate::config::res_path_error;
 use crate::model::{Level, Project, Violation};
 
 /// The fixture's two files with `max = 2`. A link's id starts with its
@@ -54,9 +50,9 @@ declare_rule! {
     pub(crate) struct FanOut {
         #[serde(default = "default_max")]
         max: usize,
-        #[serde(default = "Gitignore::empty", deserialize_with = "exempt_matcher")]
+        #[serde(default)]
         #[cfg_attr(test, schemars(with = "Vec<String>", extend("default" = [])))]
-        exempt: Gitignore,
+        exempt: Exempt,
     }
     meta: Meta {
         id: "fan-out",
@@ -147,30 +143,6 @@ declare_rule! {
     }
 }
 
-/// The `exempt` globs as one matcher rooted at the project root.
-fn exempt_matcher<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Gitignore, D::Error> {
-    let globs = Vec::<String>::deserialize(deserializer)?;
-    let mut builder = GitignoreBuilder::new("");
-    for glob in &globs {
-        if let Some(message) = res_path_error(glob) {
-            return Err(serde::de::Error::custom(message));
-        }
-        builder
-            .add_line(None, glob)
-            .map_err(serde::de::Error::custom)?;
-    }
-    builder.build().map_err(serde::de::Error::custom)
-}
-
-impl FanOut {
-    /// Whether the target `path` matches an `exempt` glob, so it doesn't count.
-    fn is_exempt(&self, path: &str) -> bool {
-        self.exempt
-            .matched_path_or_any_parents(path, false)
-            .is_ignore()
-    }
-}
-
 impl Rule for FanOut {
     fn id(&self) -> &str {
         Self::META.id
@@ -180,7 +152,7 @@ impl Rule for FanOut {
         let counted = project
             .dependencies
             .iter()
-            .filter(|d| !self.is_exempt(&d.to))
+            .filter(|d| !self.exempt.matches(&d.to))
             .filter(|d| !project.wiring_scripts.contains(&d.from));
         let targets = distinct_others(counted, |d| (&d.from, &d.to));
         let over = targets
@@ -208,9 +180,9 @@ mod tests {
     #[test]
     fn exempt_matches_a_file_or_everything_below_a_folder() {
         let rule = exempt(r#"["log.gd", "core"]"#).unwrap();
-        assert!(rule.is_exempt("log.gd"));
-        assert!(rule.is_exempt("core/deep/util.gd"));
-        assert!(!rule.is_exempt("game/board.gd"));
+        assert!(rule.exempt.matches("log.gd"));
+        assert!(rule.exempt.matches("core/deep/util.gd"));
+        assert!(!rule.exempt.matches("game/board.gd"));
         assert_eq!(rule.max, 10, "max keeps its default");
     }
 

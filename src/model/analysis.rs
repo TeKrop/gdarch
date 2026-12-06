@@ -80,7 +80,7 @@ pub(crate) struct MissingPath {
 }
 
 /// Each tangle's member files, sorted, and the tangles sorted by first member.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct Tangles {
     /// Over every dependency.
     pub(crate) all: Vec<Vec<String>>,

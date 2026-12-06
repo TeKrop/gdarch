@@ -1,9 +1,14 @@
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use super::{
-    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, declare_rule,
+    Builtin, Exempt, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Setting, Source,
+    Strength, declare_rule,
 };
-use crate::model::{Dependency, Level, Project, Related, Violation, is_external, shortest_cycle};
+use crate::graph;
+use crate::model::{
+    Dependency, Level, Project, Related, Tangles, Violation, is_external, shortest_cycle,
+};
 
 /// The fixture's tangle in `game/`, and `log.gd`, which `game/board.gd` uses but
 /// which uses nothing back. `a.gd` and `b.gd` are no tangle without their
@@ -45,7 +50,17 @@ declare_rule! {
     /// such as a logger, stays out of every tangle. So does a pair where `A`
     /// types a variable as `B` and `B` extends `A`, since that cycle needs the
     /// `class-ref`. `class-ref-cycle` reports it.
-    pub(crate) struct DependencyCycle {}
+    ///
+    /// A file matching an `exempt` glob is in no tangle, because the rule
+    /// drops its dependencies before it looks for tangles. That suits a hub,
+    /// such as an autoload that every subsystem calls back into, that you
+    /// accept in cycles for good. The other files of the hub's tangle can
+    /// still form smaller tangles, which the rule reports.
+    pub(crate) struct DependencyCycle {
+        #[serde(default)]
+        #[cfg_attr(test, schemars(with = "Vec<String>", extend("default" = [])))]
+        exempt: Exempt,
+    }
     meta: Meta {
         id: "dependency-cycle",
         summary: "A dependency cycle between files",
@@ -53,7 +68,7 @@ declare_rule! {
         family: Family::Coupling,
         scope: Scope::Tangle,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],
-        settings: &[],
+        settings: &[EXEMPT],
         baseline: "One entry per distinct file pair inside the tangle. A tangle \
                    passes only when every file pair inside it is baselined.",
         why: "Godot doesn't stop most script cycles. GDScript 2.0 loads two scripts \
@@ -145,14 +160,44 @@ impl Rule for DependencyCycle {
     }
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
+        let tangles = exempted_tangles(project, &self.exempt);
         let dependencies = project.dependencies.iter().filter(|d| !d.is_class_ref());
-        let violations = project
-            .tangles
+        let violations = tangles
             .without_class_refs
             .iter()
             .map(|members| violation(Self::META.id, members, dependencies.clone()));
         out.extend(violations);
     }
+}
+
+/// The `exempt` setting of both cycle rules.
+pub(super) const EXEMPT: Setting = Setting {
+    name: "exempt",
+    default: "[]",
+    doc: "Project-relative globs of files that are in no tangle, in the gitignore \
+          syntax of the top-level `exclude`. A directory stands for every file below \
+          it, and a glob with no `/` matches at any depth.",
+    fields: &[],
+};
+
+/// The tangles of `project` once the dependencies of each `exempt` file are
+/// dropped. A file with no dependency of its own is on no cycle.
+pub(super) fn exempted_tangles<'p>(project: &'p Project, exempt: &Exempt) -> Cow<'p, Tangles> {
+    if exempt.is_empty() {
+        return Cow::Borrowed(&project.tangles);
+    }
+    // Match each file once, not each dependency: a glob match costs far more than a lookup.
+    let exempt_files: BTreeSet<&str> = project
+        .files
+        .iter()
+        .map(String::as_str)
+        .filter(|file| exempt.matches(file))
+        .collect();
+    let kept = project
+        .dependencies
+        .iter()
+        .filter(|d| !exempt_files.contains(d.from.as_str()));
+    Cow::Owned(graph::tangles(&project.files, kept))
 }
 
 /// The violation of `rule` for the tangle `members`, keyed by the `dependencies`
