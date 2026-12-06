@@ -130,7 +130,7 @@ exists. Resolution turns references into dependencies later.
 
 | Mechanism | What the script writes |
 |---|---|
-| `extends` | `extends Board` or `extends "res://game/board.gd"` |
+| `extends` | `extends Board` or `extends "res://game/board.gd"`. At Godot 4.8 an `extends "uid://..."` is recorded but [resolution](graph/resolution.md#uid-paths) refuses it |
 | `class-ref` | A name used as a type or a value that isn't called, as in `var pile: Pile`, `x is Pile`, `Pile.new()` or `position` |
 | `preload` | `preload("...")` with a literal path or a constant |
 | `load` | `load("...")`, with a literal path, a constant or any other argument |
