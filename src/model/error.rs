@@ -159,7 +159,7 @@ impl fmt::Display for Error {
                 f,
                 "{} is a Godot 3 project; gdarch supports {} and later",
                 path.display(),
-                crate::GodotVersion::ALL[0]
+                crate::GodotVersion::oldest()
             ),
             Self::UnknownRule { id } => {
                 write!(

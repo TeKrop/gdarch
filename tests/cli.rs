@@ -487,6 +487,7 @@ fn check_warns_on_a_newer_godot_version_and_checks_as_the_newest() {
 
 #[test]
 fn check_godot_version_flag_wins_over_the_declared_version() {
+    // `declared` declares 4.7, the only version, so this can't tell the flag from it yet.
     insta::assert_snapshot!(godot_target("declared", &["--godot-version", "4.7"]));
 }
 

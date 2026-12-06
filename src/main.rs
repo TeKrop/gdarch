@@ -47,7 +47,7 @@ enum Command {
             ("gdarch check --error all", "Fail on warnings too"),
             ("gdarch check --min-level error", "Report only the errors"),
             ("gdarch check --statistics", "Count by rule, file, family and level"),
-            ("gdarch check --godot-version 4.7", "Check as another Godot version"),
+            ("gdarch check --godot-version 4.7", "Check as a given Godot version"),
             ("gdarch check -o report.txt", "Write the violations to a file"),
         ],
     ))]
@@ -149,7 +149,7 @@ struct CheckArgs {
     statistics: bool,
     /// Check as this Godot version, not the one `project.godot` declares.
     #[arg(long, value_name = "X.Y")]
-    #[arg(value_parser = PossibleValuesParser::new(gdarch::GodotVersion::ALL.map(gdarch::GodotVersion::as_str)).try_map(|name| godot_version(&name)))]
+    #[arg(value_parser = PossibleValuesParser::new(gdarch::GodotVersion::ALL.iter().map(|godot| godot.as_str())).try_map(|name| godot_version(&name)))]
     godot_version: Option<gdarch::GodotVersion>,
     #[command(flatten)]
     color: ColorArg,
@@ -157,7 +157,7 @@ struct CheckArgs {
 
 /// The supported Godot version called `name`, one of the values clap checked.
 fn godot_version(name: &str) -> Result<gdarch::GodotVersion, &'static str> {
-    let mut versions = gdarch::GodotVersion::ALL.into_iter();
+    let mut versions = gdarch::GodotVersion::ALL.iter().copied();
     versions
         .find(|godot| godot.as_str() == name)
         .ok_or("not a supported Godot version")

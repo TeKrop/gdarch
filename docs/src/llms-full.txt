@@ -906,7 +906,7 @@ Examples:
   gdarch check --error all          Fail on warnings too
   gdarch check --min-level error    Report only the errors
   gdarch check --statistics         Count by rule, file, family and level
-  gdarch check --godot-version 4.7  Check as another Godot version
+  gdarch check --godot-version 4.7  Check as a given Godot version
   gdarch check -o report.txt        Write the violations to a file
 ```
 

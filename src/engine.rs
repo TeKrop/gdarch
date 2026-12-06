@@ -107,7 +107,17 @@ fn lines(text: &'static str) -> Vec<&'static str> {
 
 impl GodotVersion {
     /// Every supported version, oldest first.
-    pub const ALL: [Self; 1] = [Self::V4_7];
+    pub const ALL: &'static [Self] = &[Self::V4_7];
+
+    /// The oldest supported version.
+    pub(crate) const fn oldest() -> Self {
+        Self::ALL[0]
+    }
+
+    /// The newest supported version, the default.
+    pub(crate) const fn newest() -> Self {
+        Self::ALL[Self::ALL.len() - 1]
+    }
 
     // A new variant fails to compile here, a reminder to add it to `ALL`,
     // which `all_lists_every_variant` then checks.
@@ -187,13 +197,14 @@ mod tests {
         names: &'static [&'static str],
     ) -> impl Iterator<Item = (GodotVersion, &'static str)> {
         GodotVersion::ALL
-            .into_iter()
-            .flat_map(|godot| names.iter().map(move |&name| (godot, name)))
+            .iter()
+            .flat_map(|&godot| names.iter().map(move |&name| (godot, name)))
     }
 
     #[test]
     fn the_newest_version_is_the_default() {
-        assert_eq!(GodotVersion::ALL.last(), Some(&GodotVersion::default()));
+        assert_eq!(GodotVersion::newest(), GodotVersion::default());
+        assert_eq!(GodotVersion::oldest(), GodotVersion::ALL[0]);
         assert!(GodotVersion::ALL.is_sorted());
     }
 

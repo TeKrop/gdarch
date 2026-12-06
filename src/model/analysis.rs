@@ -125,6 +125,14 @@ pub(crate) struct Project {
     pub(crate) godot: GodotVersion,
 }
 
+/// The Godot version a run checks as, and the one `project.godot` declares.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub(crate) struct TargetGodot {
+    pub(crate) version: GodotVersion,
+    /// [`ProjectSettings::declared_godot`](super::ProjectSettings::declared_godot).
+    pub(crate) declared: Option<String>,
+}
+
 /// What the rules read of one script, each list in file order.
 #[derive(Debug, Default)]
 pub(crate) struct Script {

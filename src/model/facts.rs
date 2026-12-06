@@ -3,8 +3,6 @@ use std::collections::BTreeSet;
 
 use serde::Serialize;
 
-use crate::engine::GodotVersion;
-
 use super::{LineViews, MemberType, Relay, SignalByName, SignalUse};
 
 /// A project file as discovery read it.
@@ -530,14 +528,6 @@ pub(crate) struct ProjectSettings {
     /// The first `application/config/features` entry that is `<digits>.<digits>`,
     /// as written: the Godot version that last saved the project.
     pub(crate) declared_godot: Option<String>,
-}
-
-/// The Godot version a run checks as, and the one `project.godot` declares.
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
-pub(crate) struct TargetGodot {
-    pub(crate) version: GodotVersion,
-    /// [`ProjectSettings::declared_godot`].
-    pub(crate) declared: Option<String>,
 }
 
 /// An `[autoload]` entry: `Name="*res://x.gd"`.

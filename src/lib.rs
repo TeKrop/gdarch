@@ -169,10 +169,10 @@ impl fmt::Display for Formatted<'_> {
 /// # Errors
 ///
 /// [`Error::Path`] when a path is missing, lies outside any project or in a
-/// second one, [`Error::Godot3`] for a Godot 3 project, [`Error::Config`] when the config file is invalid or a rule
-/// setting doesn't fit the project's files, [`Error::UnknownRuleFlag`] when
-/// a flag names no rule, and
-/// [`Error::Io`] when the config or a project file can't be read.
+/// second one, [`Error::Godot3`] for a Godot 3 project, [`Error::Config`]
+/// when the config file is invalid or a rule setting doesn't fit the
+/// project's files, [`Error::UnknownRuleFlag`] when a flag names no rule,
+/// and [`Error::Io`] when the config or a project file can't be read.
 pub fn check(
     root: &Path,
     config: Option<&Path>,
@@ -271,12 +271,12 @@ fn analyze(
     godot: Option<GodotVersion>,
 ) -> Result<Analyzed, Error> {
     let config = config::load(root, config)?.with_flags(flags);
-    let (settings, godot, godot_warning) = project::read(root, godot)?;
+    let project_read = project::read(root, godot)?;
     let discover::Discovered {
         files,
         used_excludes,
         on_disk,
-    } = discover::discover(root, config.exclude(), &settings)?;
+    } = discover::discover(root, config.exclude(), &project_read.settings)?;
     let wiring_scripts = rules::wiring_files(&config, &project_paths(&files))?;
     let Built {
         project,
@@ -285,9 +285,9 @@ fn analyze(
     } = build_project(
         files,
         &on_disk,
-        &settings,
+        &project_read.settings,
         config.extension_classes(),
-        godot.version,
+        project_read.godot.version,
         wiring_scripts,
     );
     let vars = rules::variables(&config, &project)?;
@@ -305,10 +305,10 @@ fn analyze(
         project,
         files,
         violations,
-        warnings: godot_warning.into_iter().chain(warnings).collect(),
+        warnings: project_read.warning.into_iter().chain(warnings).collect(),
         parse_warnings,
         flagged_off,
-        godot,
+        godot: project_read.godot,
     })
 }
 

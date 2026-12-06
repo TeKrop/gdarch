@@ -10,6 +10,16 @@ use crate::model::{
 };
 use crate::text;
 
+/// What [`read`] finds in `root`'s `project.godot`.
+pub(crate) struct ProjectRead {
+    /// What `project.godot` declares.
+    pub(crate) settings: ProjectSettings,
+    /// The Godot version to check as.
+    pub(crate) godot: TargetGodot,
+    /// The warning on a declared version gdarch doesn't support.
+    pub(crate) warning: Option<Warning>,
+}
+
 /// What `root`'s `project.godot` declares, the Godot version to check as,
 /// `godot` when given, and the warning on a declared version gdarch doesn't
 /// support.
@@ -18,10 +28,7 @@ use crate::text;
 ///
 /// [`Error::Io`] when it can't be read, and [`Error::Godot3`] when it is a
 /// Godot 3 project's.
-pub(crate) fn read(
-    root: &Path,
-    godot: Option<GodotVersion>,
-) -> Result<(ProjectSettings, TargetGodot, Option<Warning>), Error> {
+pub(crate) fn read(root: &Path, godot: Option<GodotVersion>) -> Result<ProjectRead, Error> {
     let settings = extract(&discover::project_godot(root)?);
     if is_godot_3(&settings) {
         let from_cwd = discover::root_from_cwd(root);
@@ -29,7 +36,11 @@ pub(crate) fn read(
         return Err(Error::Godot3 { path });
     }
     let (godot, warning) = target_godot(&settings, godot);
-    Ok((settings, godot, warning))
+    Ok(ProjectRead {
+        settings,
+        godot,
+        warning,
+    })
 }
 
 /// What the `project.godot` file holding `bytes` declares.
@@ -121,22 +132,22 @@ fn target_godot(
     flag: Option<GodotVersion>,
 ) -> (TargetGodot, Option<Warning>) {
     let declared = settings.declared_godot.clone();
-    let (version, warning) = match (flag, declared.as_deref()) {
+    let parsed = declared
+        .as_deref()
+        .and_then(|text| version_number(text).map(|number| (text, number)));
+    let (version, warning) = match (flag, parsed) {
         (Some(godot), _) => (godot, None),
-        (None, Some(declared)) => declared_target(declared),
-        (None, None) => (GodotVersion::default(), None),
+        (None, Some((text, number))) => declared_target(text, number),
+        (None, None) => (GodotVersion::newest(), None),
     };
     (TargetGodot { version, declared }, warning)
 }
 
-/// The supported version nearest to `declared`, a `<digits>.<digits>`
-/// version, with a warning when `declared` isn't supported.
-fn declared_target(declared: &str) -> (GodotVersion, Option<Warning>) {
-    let Some(number) = version_number(declared) else {
-        return (GodotVersion::default(), None);
-    };
-    let oldest = GodotVersion::ALL[0];
-    let newest = GodotVersion::default();
+/// The supported version nearest to `declared`, written as `<digits>.<digits>`
+/// and parsed as `number`, with a warning when `declared` isn't supported.
+fn declared_target(declared: &str, number: (u32, u32)) -> (GodotVersion, Option<Warning>) {
+    let oldest = GodotVersion::oldest();
+    let newest = GodotVersion::newest();
     if number < oldest.number() {
         let message = format!(
             "targets Godot {declared}; gdarch supports {oldest} and later, so it checks as {oldest}"
@@ -151,7 +162,8 @@ fn declared_target(declared: &str) -> (GodotVersion, Option<Warning>) {
     }
     // A version between two supported ones checks as the older one.
     let godot = GodotVersion::ALL
-        .into_iter()
+        .iter()
+        .copied()
         .rfind(|godot| godot.number() <= number);
     (godot.unwrap_or(oldest), None)
 }

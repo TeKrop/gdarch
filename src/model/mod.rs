@@ -11,7 +11,7 @@ mod violation;
 
 pub(crate) use analysis::{
     ClassDepth, Confidence, Dependency, InheritedScene, MissingPath, Project, Scene, Script,
-    SignalFlow, Tangles, Unresolved, is_external, is_imported, shortest_cycle,
+    SignalFlow, Tangles, TargetGodot, Unresolved, is_external, is_imported, shortest_cycle,
 };
 pub(crate) use baseline::{Amount, BaselineEntry, STALE_RULE, StaleEntry, allows_found};
 pub use error::{Error, PathProblem, Position, Warning};
@@ -19,8 +19,8 @@ pub(crate) use facts::{
     Autoload, Connection, Declaration, DeclarationKind, Editable, ExtResource, Facts, FileKind,
     Mechanism, NodeAccess, NodeAccessKind, NodePathValue, OnDisk, PROJECT_GODOT, ParseError,
     PrivateAccess, ProjectSettings, Reference, ResourcePath, ResultUse, SceneFacts, SceneNode,
-    ScriptFacts, ScriptValue, SourceFile, Span, SubResource, Target, TargetGodot, UidFile,
-    class_path, is_resource_path, without_bom,
+    ScriptFacts, ScriptValue, SourceFile, Span, SubResource, Target, UidFile, class_path,
+    is_resource_path, without_bom,
 };
 pub(crate) use lines::{LineViews, Scan};
 pub(crate) use node_path::{node_path, walk, without_property};
