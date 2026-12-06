@@ -45,7 +45,7 @@ impl<'f> Resolver<'f> {
     /// The class an `extends` names: a project class or one of its inner
     /// classes, as in `Outer.Inner`, a singleton autoload's script, or an
     /// engine class, in the order `resolve_class_inheritance` tries them
-    /// (`modules/gdscript/gdscript_analyzer.cpp`, 4.7-stable, lines 495-520).
+    /// (`modules/gdscript/gdscript_analyzer.cpp`, 4.7-stable, lines 495-520; 4.8-rc2, lines 504-529).
     pub(super) fn class_parent(&self, name: &'f str) -> Parent<'f> {
         let (outer, inner) = split_outer(name);
         if let Some(path) = self.classes.get(outer) {

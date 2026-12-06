@@ -1,6 +1,6 @@
 # gdarch
 
-> gdarch checks the architecture of a Godot 4.7+ project. It reads the project's `.gd`, `.tscn` and `.tres` files and `project.godot`, builds the graph of which files depend on which, and flags the structure that published Godot advice warns against. It never runs the game.
+> gdarch checks the architecture of a project made with Godot 4.7 and 4.8. It reads the project's `.gd`, `.tscn` and `.tres` files and `project.godot`, builds the graph of which files depend on which, and flags the structure that published Godot advice warns against. It never runs the game.
 
 Run `gdarch check --format json` for the violations and `gdarch rule <id>` for how to fix one. [AI agents](https://tekrop.github.io/gdarch/agents.html) says how to act on the output. [llms-full.txt](https://tekrop.github.io/gdarch/llms-full.txt) holds every page listed here outside `Optional`, in one file.
 
@@ -9,6 +9,10 @@ Source: https://tekrop.github.io/gdarch/getting-started.html
 # Getting started
 
 This page installs gdarch and walks through a first run on a project that already exists.
+
+<!-- godot-versions -->
+gdarch checks projects made with Godot 4.7 and 4.8.
+<!-- /godot-versions -->
 
 ## Install
 
@@ -1490,7 +1494,7 @@ Instead of a global:
 | A service (audio, saves) | Created in a script listed in `wiring-scripts` and passed in, as [`port-only-use`](https://tekrop.github.io/gdarch/rules/port-only-use.html) describes |
 | Global on purpose | An autoload in `allow`, or a `static var` file in `exclude` |
 
-Loads of one path share an instance because Godot's `ResourceLoader` returns the cached instance for a path it has loaded (`core/io/resource_loader.cpp`, 4.7-stable, lines 800-808).
+Loads of one path share an instance because Godot's `ResourceLoader` returns the cached instance for a path it has loaded (`core/io/resource_loader.cpp`, 4.7-stable and 4.8-rc2, lines 800-808).
 
 Below, `player.gd` plays its jump sound through the `Sound` autoload. After the fix, `project.godot` declares no autoload, `level.tscn` holds a `Sound` node, and the `Player` node gets it through its exported `sound` property.
 
@@ -1732,7 +1736,7 @@ func _on_player_coin_collected() -> void:
 
 ## Why
 
-Godot compiles a cycle that needs a `class-ref` dependency, a type hint or a use of a `class_name`, so it is no defect. It is still coupling: each script knows the other's type, and a change to one means checking the other. What the engine does, in source order (in the GDScript module, tag 4.7-stable):
+Godot compiles a cycle that needs a `class-ref` dependency, a type hint or a use of a `class_name`, so it is no defect. It is still coupling: each script knows the other's type, and a change to one means checking the other. What the engine does, in source order (in the GDScript module):
 
 - To resolve a type hint, the analyzer takes the other script only as far as its name and base class, the first of the cache's three solved stages.
 - A cyclic reference is an error only when a class, type, member or function is still resolving when something needs it.
@@ -2886,7 +2890,7 @@ Instead of a global:
 | A service (audio, saves) | Created in a script listed in `wiring-scripts` and passed in, as [`port-only-use`](https://tekrop.github.io/gdarch/rules/port-only-use.html) describes |
 | Global on purpose | An autoload in `allow`, or a `static var` file in `exclude` |
 
-Loads of one path share an instance because Godot's `ResourceLoader` returns the cached instance for a path it has loaded (`core/io/resource_loader.cpp`, 4.7-stable, lines 800-808). The first row follows the [autoloads versus regular nodes](https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html) page: "Store the data in an object to which each node has access, for example using the owner property to access the scene's root node."
+Loads of one path share an instance because Godot's `ResourceLoader` returns the cached instance for a path it has loaded (`core/io/resource_loader.cpp`, 4.7-stable and 4.8-rc2, lines 800-808). The first row follows the [autoloads versus regular nodes](https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html) page: "Store the data in an object to which each node has access, for example using the owner property to access the scene's root node."
 
 Below, `game.gd` writes the best score to a static variable of `Score`. After the fix, `Score` is a resource with an exported `best`, and `game.gd` exports the `Score` it writes to.
 
@@ -3094,7 +3098,7 @@ One entry per subscene, keyed by the instance's node path in the scene.
 
 ## Sources
 
-- Verified: [Godot, scene/resources/packed_scene.cpp, 4.7-stable, SceneState::_parse_node](https://github.com/godotengine/godot/blob/4.7-stable/scene/resources/packed_scene.cpp#L798-L801). The engine source, read at the 4.7-stable tag. The comment sits on line 798, above the check that returns for a node whose owner is neither the packed scene nor an editable instance of it (lines 799-801). The editor packs a scene with it on every save, and an export packs each scene again (`editor/export/editor_export_platform.cpp`, lines 1086-1094).
+- Verified: [Godot, scene/resources/packed_scene.cpp, 4.7-stable, SceneState::_parse_node](https://github.com/godotengine/godot/blob/4.7-stable/scene/resources/packed_scene.cpp#L798-L801). The engine source, read at the 4.7-stable tag and the 4.8-rc2 build commit. The comment sits on line 798 (882 at 4.8-rc2), above the check that returns for a node whose owner is neither the packed scene nor an editable instance of it (lines 799-801, and 883-885 at 4.8-rc2). The editor packs a scene with it on every save, and an export packs each scene again (`editor/export/editor_export_platform.cpp`, lines 1086-1094, and 1090-1098 at 4.8-rc2).
 
   > discard nodes that do not belong to be processed
 

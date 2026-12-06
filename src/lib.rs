@@ -1,4 +1,4 @@
-//! gdarch checks the architecture of a Godot 4.7+ project: dependency
+//! gdarch checks the architecture of a Godot 4.7 and 4.8 project: dependency
 //! cycles, layers and node access, each rule backed by a published source.
 //! `main.rs` and the tests call the four functions below, and `main.rs`
 //! styles its own lines with [`error_line`], [`warning_line`],

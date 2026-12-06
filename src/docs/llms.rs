@@ -16,7 +16,7 @@ fn header() -> String {
     format!(
         concat!(
             "# gdarch\n\n",
-            "> gdarch checks the architecture of a Godot 4.7+ project. It reads the project's ",
+            "> gdarch checks the architecture of a project made with Godot {versions}. It reads the project's ",
             "`.gd`, `.tscn` and `.tres` files and `project.godot`, builds the graph of which files ",
             "depend on which, and flags the structure that published Godot advice warns against. ",
             "It never runs the game.\n\n",
@@ -27,6 +27,7 @@ fn header() -> String {
         ),
         agents = url("agents.md"),
         site = SITE,
+        versions = crate::GodotVersion::supported(),
     )
 }
 

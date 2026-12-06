@@ -14,7 +14,7 @@ Before you run `/implement` for Rust code, load the `implement-workflow` skill a
 
 When you are unsure how Godot behaves (how it resolves a node path, owns nodes, instances or inherits a scene, loads a resource), read the engine source before you write code, a test, SPEC text or an issue that depends on it. Don't rely on memory or a reviewer's recollection.
 
-- Read the `4.7-stable` tag, the version gdarch targets, for example `https://raw.githubusercontent.com/godotengine/godot/4.7-stable/scene/main/node.cpp`. Download files to the session scratchpad.
+- Read the stable tag of every supported Godot version, which SPEC 1 lists: `4.7-stable`, and build commit `5ba7e0ac` for 4.8 until it is released (`4.8-rc2` is no tag in godotengine/godot). An example is `https://raw.githubusercontent.com/godotengine/godot/4.7-stable/scene/main/node.cpp`. Cite each version with its own lines, as SPEC 1 says. Download files to the session scratchpad.
 - Cite the file, tag and line numbers in the commit, PR or issue that relies on the behaviour.
 - If the source and the docs disagree, the source wins. Say so where you cite it.
 

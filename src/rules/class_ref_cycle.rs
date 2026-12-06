@@ -59,7 +59,7 @@ declare_rule! {
               `class_name`, so it is no defect. It is still coupling: each script \
               knows the other's type, and a change to one means checking the other. \
               What the engine does, in source order (in the \
-              GDScript module, tag 4.7-stable):\n\n\
+              GDScript module):\n\n\
               - To resolve a type hint, the analyzer \
               takes the other script only as far as its name and base class, the \
               first of the cache's three solved stages.\n\

@@ -1,6 +1,6 @@
 # gdarch
 
-> gdarch checks the architecture of a Godot 4.7+ project. It reads the project's `.gd`, `.tscn` and `.tres` files and `project.godot`, builds the graph of which files depend on which, and flags the structure that published Godot advice warns against. It never runs the game.
+> gdarch checks the architecture of a project made with Godot 4.7 and 4.8. It reads the project's `.gd`, `.tscn` and `.tres` files and `project.godot`, builds the graph of which files depend on which, and flags the structure that published Godot advice warns against. It never runs the game.
 
 Run `gdarch check --format json` for the violations and `gdarch rule <id>` for how to fix one. [AI agents](https://tekrop.github.io/gdarch/agents.html) says how to act on the output. [llms-full.txt](https://tekrop.github.io/gdarch/llms-full.txt) holds every page listed here outside `Optional`, in one file.
 

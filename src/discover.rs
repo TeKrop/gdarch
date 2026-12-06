@@ -253,7 +253,7 @@ fn is_hidden_folder(path: &Path) -> bool {
 /// The folders below `root` that `settings` make the walk skip: the script
 /// templates folder and a visible project data folder. Godot skips only
 /// the data folder at the root (`editor/file_system/editor_file_system.cpp`,
-/// 4.7-stable, lines 3477-3480), and the hidden `.godot` falls to the dot rule.
+/// 4.7-stable, lines 3477-3480; 4.8-rc2, lines 3476-3479), and the hidden `.godot` falls to the dot rule.
 fn skipped_folders(root: &Path, settings: &ProjectSettings) -> Vec<PathBuf> {
     let templates = templates_folder(root, settings.templates_search_path.as_deref());
     let data = settings.visible_data_folder.then(|| root.join("godot"));

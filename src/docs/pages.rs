@@ -264,6 +264,27 @@ fn citations(citers: &[Citer<'_>]) -> String {
     format!("Cited by {}.", rules.join(", "))
 }
 
+/// The sentence between the `godot-versions` markers of Getting started.
+const VERSIONS_MARKERS: (&str, &str) = ("<!-- godot-versions -->\n", "<!-- /godot-versions -->");
+
+#[test]
+fn getting_started_names_the_supported_versions() {
+    let path = "docs/src/getting-started.md";
+    let page = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(path)).unwrap();
+    let (open, close) = VERSIONS_MARKERS;
+    let opened = page
+        .find(open)
+        .expect("the page has a godot-versions marker");
+    let start = opened + open.len();
+    let closed = page[start..].find(close);
+    let end = start + closed.expect("the page closes the marker");
+    let line = format!(
+        "gdarch checks projects made with Godot {}.\n",
+        crate::GodotVersion::supported()
+    );
+    assert_generated(path, &format!("{}{line}{}", &page[..start], &page[end..]));
+}
+
 #[test]
 fn the_committed_rule_pages_match_the_rules() {
     let builtins = builtins();

@@ -185,3 +185,80 @@ fn the_readme_shows_the_agents_snippet_of_the_ai_agents_page() {
         "copy the AGENTS.md snippet of docs/src/agents.md into README.md"
     );
 }
+
+/// Whether `c` ends a version token: a path separator, a fragment, or the
+/// character that closes the link in Markdown, Rust or a quoted string.
+fn is_link_end(c: char) -> bool {
+    matches!(c, '/' | '#' | '?' | ')' | '>' | '"' | '`') || c.is_whitespace()
+}
+
+/// Each version token in `text` after `marker`, up to the next `/`: the `4.7`
+/// of `docs.godotengine.org/en/4.7/`, or the `4.7-stable` of a source link.
+fn link_versions<'text>(text: &'text str, marker: &str) -> Vec<&'text str> {
+    text.match_indices(marker)
+        .filter_map(|(at, _)| text[at + marker.len()..].split(is_link_end).next())
+        .collect()
+}
+
+/// The text files under `dir` and its subfolders, as path and contents.
+fn texts_under(dir: &Path) -> Vec<(String, String)> {
+    let mut texts = Vec::new();
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            texts.extend(texts_under(&path));
+        } else if let Ok(text) = std::fs::read_to_string(&path) {
+            texts.push((path.display().to_string(), text));
+        }
+    }
+    texts
+}
+
+#[test]
+fn godot_links_point_at_the_link_version() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let link = gdarch::GodotVersion::LINK_VERSION.as_str();
+    let mut texts = texts_under(&root.join("src"));
+    texts.extend(texts_under(&root.join("docs/src")));
+    texts.push((
+        "SPEC.md".to_string(),
+        std::fs::read_to_string(root.join("SPEC.md")).unwrap(),
+    ));
+    let stable = format!("{link}-stable");
+    let mut wrong = Vec::new();
+    for (path, text) in &texts {
+        let docs = link_versions(text, "docs.godotengine.org/en/");
+        let tags = link_versions(text, "godotengine/godot/blob/");
+        wrong.extend(
+            docs.iter()
+                .filter(|&&version| version != link)
+                .map(|version| format!("{path}: docs link at {version}, not {link}")),
+        );
+        wrong.extend(
+            tags.iter()
+                .filter(|&&tag| tag != stable)
+                .map(|tag| format!("{path}: source link at {tag}, not {stable}")),
+        );
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn link_versions_reads_the_version_after_the_marker() {
+    let text = "[a](https://docs.godotengine.org/en/stable/x.html) \
+                https://docs.godotengine.org/en/4.7/y https://github.com/godotengine/godot/blob/4.8-rc2/z.cpp#L1";
+    assert_eq!(
+        link_versions(text, "docs.godotengine.org/en/"),
+        ["stable", "4.7"]
+    );
+    assert_eq!(link_versions(text, "godotengine/godot/blob/"), ["4.8-rc2"]);
+    let ends = "(https://docs.godotengine.org/en/4.7) godotengine/godot/blob/4.7-stable#L1 docs.godotengine.org/en/4.7?a=b";
+    assert_eq!(
+        link_versions(ends, "docs.godotengine.org/en/"),
+        ["4.7", "4.7"]
+    );
+    assert_eq!(
+        link_versions(ends, "godotengine/godot/blob/"),
+        ["4.7-stable"]
+    );
+}

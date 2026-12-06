@@ -115,6 +115,22 @@ impl GodotVersion {
     /// Every supported version, oldest first.
     pub const ALL: &'static [Self] = &[Self::V4_7, Self::V4_8];
 
+    /// The version that Godot docs and source links point to: the newest
+    /// supported version with a stable Godot release. Move it to the next
+    /// variant when that version is released.
+    pub const LINK_VERSION: Self = Self::V4_7;
+
+    /// The supported versions in prose, such as `4.7 and 4.8`.
+    #[must_use]
+    pub fn supported() -> String {
+        let names: Vec<&str> = Self::ALL.iter().copied().map(Self::as_str).collect();
+        match names.split_last() {
+            Some((last, [])) => (*last).to_string(),
+            Some((last, rest)) => format!("{} and {last}", rest.join(", ")),
+            None => String::new(),
+        }
+    }
+
     /// The oldest supported version.
     pub(crate) const fn oldest() -> Self {
         Self::ALL[0]

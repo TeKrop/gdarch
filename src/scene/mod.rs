@@ -54,7 +54,7 @@ pub(crate) fn uid_file(path: &str, bytes: &[u8]) -> Option<UidFile> {
 
 /// The uid an `.import` file gives its imported file in `[remap]`:
 /// `icon.png.import` holds the uid of `icon.png`. Godot writes it there
-/// (`core/io/resource_importer.cpp`, 4.7-stable, line 609). `None` when the
+/// (`core/io/resource_importer.cpp`, 4.7-stable, line 609; 4.8-rc2, line 606). `None` when the
 /// section has no `uid://`.
 pub(crate) fn import_uid(path: &str, bytes: &[u8]) -> Option<UidFile> {
     let path = path.strip_suffix(".import")?;
@@ -104,7 +104,8 @@ impl Extractor {
 
     fn ext_resource(&mut self, section: &Section<'_>) {
         // Godot rejects the whole file when an entry lacks one of them
-        // (`scene/resources/resource_format_text.cpp`, 4.7-stable, lines 466-485).
+        // (`scene/resources/resource_format_text.cpp`, 4.7-stable, lines 466-485;
+        // 4.8-rc2, lines 457-473).
         let missing = ["path", "type", "id"]
             .into_iter()
             .find(|&key| section.attribute(key).is_none());
