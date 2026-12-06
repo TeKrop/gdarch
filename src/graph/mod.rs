@@ -186,6 +186,7 @@ fn resolve_references(
 struct Dropped {
     /// Sorted, each once.
     kept: Vec<Dependency>,
+    /// Unsorted, and may repeat: only the uses of `unused-file` read it.
     dropped: Vec<Dependency>,
 }
 

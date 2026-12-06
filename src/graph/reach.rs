@@ -85,7 +85,11 @@ fn named<'p>(
 
 /// Adds each of `targets` but `from` itself to the uses of `from`.
 fn add(uses: &mut Uses, from: &str, targets: impl IntoIterator<Item = String>) {
-    for target in targets.into_iter().filter(|target| target != from) {
-        uses.entry(from.to_string()).or_default().insert(target);
+    let mut targets = targets
+        .into_iter()
+        .filter(|target| target != from)
+        .peekable();
+    if targets.peek().is_some() {
+        uses.entry(from.to_string()).or_default().extend(targets);
     }
 }
