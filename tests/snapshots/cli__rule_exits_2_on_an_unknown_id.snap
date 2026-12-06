@@ -12,7 +12,7 @@ exit_code: 2
 
 ----- stderr -----
 error: invalid value 'no-such-rule' for '[ID]'
-  [possible values: allowed-autoloads, class-ref-cycle, dependency-cycle, dropped-scene-child, editable-children, fan-in, fan-out, folder-cycle, foreign-node-access, layer-dependency, local-bus-signal, long-node-path, missing-resource-path, node-path-leaves-scene, node-search, port-only-use, private-member-access, protected-use, public-interface, root-node-access, scene-inheritance-depth, script-inheritance-depth, signal-bubbling, signal-by-name, static-var, unused-file, upward-node-access]
+  [possible values: allowed-autoloads, class-ref-cycle, dependency-cycle, dropped-scene-child, editable-children, fan-in, fan-out, folder-cycle, foreign-node-access, layer-dependency, local-bus-signal, long-node-path, member-by-name, missing-resource-path, node-path-leaves-scene, node-search, port-only-use, private-member-access, protected-use, public-interface, root-node-access, scene-inheritance-depth, script-inheritance-depth, signal-bubbling, signal-by-name, static-var, unused-file, upward-node-access]
 
   tip: a similar value exists: 'node-search'
 

@@ -1,0 +1,98 @@
+---
+tags:
+  - Reference
+  - Coupling
+  - strict
+---
+
+# `member-by-name`
+
+Flags `call()`, `callv()`, `call_deferred()`, `set()` and `get()`
+called with a string or `StringName` literal as the member name, on
+an object the script can tell. Godot only looks the name up when the
+line runs, so a renamed method or property fails at that point.
+
+```gdscript
+call_deferred("spawn")            # flagged
+$Child.set("visible", false)      # flagged
+spawn.call_deferred()             # passes
+$Child.visible = false            # passes
+stats.get("hp")                   # passes, stats is a Dictionary
+set_deferred("visible", true)     # passes, no typed form
+$Tree.get("parameters/playback")  # passes, a property path
+```
+
+## How to fix
+
+Call the method or use the property directly. For a deferred call, use the method's [Callable](https://docs.godotengine.org/en/4.7/classes/class_callable.html): `spawn.call_deferred()` instead of `call_deferred("spawn")`.
+
+Below, `spawner.gd` names a method and a property by strings. After the fix, it uses the method's `Callable` and the property.
+
+### :lucide-circle-x:{ .fix-before } Before
+
+`spawner.gd`:
+
+```gdscript
+extends Node2D
+
+
+func _ready() -> void:
+	call_deferred("spawn")
+
+
+func spawn() -> void:
+	$Enemy.set("visible", true)
+```
+
+### :lucide-circle-check:{ .fix-after } After
+
+`spawner.gd`:
+
+```gdscript
+extends Node2D
+
+
+func _ready() -> void:
+	spawn.call_deferred()
+
+
+func spawn() -> void:
+	$Enemy.visible = true
+```
+
+## Why
+
+A call such as `call("spawn")` hides the use of `spawn` from Godot and from gdarch. Godot looks the name up only when the line runs, so a renamed method or property fails there and not when the script loads, and the editor can't complete it. Every method has a typed form: `spawn()`, `spawn.call_deferred()` or `spawn.callv(args)`, and every property can be read and written directly. A receiver typed as a `Dictionary` or a `Callable` passes, since its `get()` takes a key and its `call()` an argument. So does a `Variant`, an untyped receiver, a member chain such as `hud.label` and a member a parent script declares, since gdarch can't tell what they hold, and a property path such as `parameters/playback`, which has no typed form.
+
+## Settings
+
+None besides `level`.
+
+```toml
+[rules]
+member-by-name = "warn"
+```
+
+## Presets
+
+Family: coupling. Added in gdarch 0.2.1.
+
+| Preset | Level |
+|---|---|
+| [`strict`](../presets.md#strict) | :lucide-triangle-alert:{ .level-warn } warn |
+
+With no config, the rule's level is `off`.
+
+## Baseline
+
+One entry per call, keyed by the member name.
+
+## Sources
+
+- Loose: [Godot, Scene organization](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html). It ranks a `Callable` above a method call and says nothing of names in strings.
+
+  > Initialize a Callable property. Safer than a method as ownership of the method is unnecessary.
+
+- Loose: [Godot, Godot interfaces](https://docs.godotengine.org/en/4.7/tutorials/best_practices/godot_interfaces.html). Its example labels `child.call("set_visible", false)` a dynamic lookup, next to `child.set_visible(false)`, and judges neither.
+
+  > In the case of CanvasItem.visible, one can access the methods, set_visible and is_visible like any other method.

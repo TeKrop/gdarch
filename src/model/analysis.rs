@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use crate::engine::GodotVersion;
 
 use super::{
-    Autoload, Declaration, Editable, LineViews, Mechanism, NodeAccess, NodePathValue,
+    Autoload, Declaration, Editable, LineViews, Mechanism, MemberByName, NodeAccess, NodePathValue,
     PrivateAccess, SceneFacts, SceneNode, ScriptFacts, SignalByName, SignalUse, Span, Warning,
 };
 
@@ -163,6 +163,8 @@ pub(crate) struct Script {
     pub(crate) private_accesses: Vec<PrivateAccess>,
     /// Signals named by a string.
     pub(crate) signals_by_name: Vec<SignalByName>,
+    /// Methods and properties named by a string.
+    pub(crate) members_by_name: Vec<MemberByName>,
     /// Every signal connection and emit.
     pub(crate) signal_uses: Vec<SignalUse>,
     /// How many project classes deep each class is, the file's class first.
@@ -250,6 +252,7 @@ impl From<&ScriptFacts> for Script {
             node_accesses: facts.node_accesses.clone(),
             private_accesses: facts.private_accesses.clone(),
             signals_by_name: facts.signals_by_name.clone(),
+            members_by_name: facts.members_by_name.clone(),
             signal_uses: facts.signal_uses.clone(),
             depths: Vec::new(),
             lines: LineViews::default(),

@@ -41,25 +41,31 @@ pub(crate) fn extract(path: &str, bytes: &[u8]) -> ScriptFacts {
     }
     declarations(&tree, file.members(), None, &mut facts.declarations);
     references(&tree, &mut facts.references);
-    let nodes = tree.root().descendants();
-    for node in nodes {
-        facts
-            .node_accesses
-            .extend(node_access::node_access(&tree, &node));
-        facts
-            .private_accesses
-            .extend(members::private_access(&tree, &node));
-        facts
-            .signals_by_name
-            .extend(members::signal_by_name(&tree, &node));
-        facts.signal_uses.extend(signals::signal_use(&tree, &node));
-        facts.relays.extend(signals::relay(&tree, &node));
-        facts
-            .member_types
-            .extend(objects::member_type(&tree, &node));
-        facts.resource_paths.extend(resource_path(&tree, &node));
+    for node in tree.root().descendants() {
+        node_facts(&tree, &node, &mut facts);
     }
     facts
+}
+
+/// Adds what `node` itself holds to `facts`: a node access, a signal use,
+/// a name in a string, a member variable type or a resource path.
+fn node_facts(tree: &SyntaxTree, node: &SyntaxNode, facts: &mut ScriptFacts) {
+    facts
+        .node_accesses
+        .extend(node_access::node_access(tree, node));
+    facts
+        .private_accesses
+        .extend(members::private_access(tree, node));
+    facts
+        .signals_by_name
+        .extend(members::signal_by_name(tree, node));
+    facts
+        .members_by_name
+        .extend(members::member_by_name(tree, node));
+    facts.signal_uses.extend(signals::signal_use(tree, node));
+    facts.relays.extend(signals::relay(tree, node));
+    facts.member_types.extend(objects::member_type(tree, node));
+    facts.resource_paths.extend(resource_path(tree, node));
 }
 
 /// The path `node` writes when it is a complete `res://` or `uid://`
@@ -480,6 +486,7 @@ mod tests {
     #![expect(clippy::disallowed_methods, reason = "the test reads its fixture")]
 
     use super::*;
+    use crate::model::{Origin, Start};
 
     #[test]
     fn a_byte_order_mark_takes_no_column() {
@@ -835,6 +842,36 @@ mod tests {
         assert_eq!(
             found,
             ["2 connect died", "3 connect pressed", "4 emit_signal died"]
+        );
+    }
+
+    #[test]
+    fn extract_records_members_named_by_a_literal_on_an_object_it_can_tell() {
+        let source = "var hud: Node\nfunc f(b, n: Node, d: Dictionary[String, int]):\n\tcall(\"spawn\")\n\tself.set(&\"visible\", false)\n\t$Child.call_deferred(\"hide\")\n\tn.callv(\"show\", [])\n\td.get(\"hp\")\n\thud.get(\"text\")\n\tb.call(\"spawn\")\n\tcall(name)\n\tset_deferred(\"visible\", true)\n";
+        let facts = extract("a.gd", source.as_bytes());
+        let found: Vec<_> = facts
+            .members_by_name
+            .iter()
+            .map(|call| format!("{} {} {}", call.span.line, call.method, call.member))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                "3 call spawn",
+                "4 set visible",
+                "5 call_deferred hide",
+                "6 callv show",
+                "7 get hp",
+                "8 get text"
+            ]
+        );
+        let hp = facts
+            .members_by_name
+            .iter()
+            .find(|call| call.member == "hp");
+        assert_eq!(
+            hp.map(|call| &call.object.start),
+            Some(&Start::Held(Origin::Class("Dictionary".to_string())))
         );
     }
 

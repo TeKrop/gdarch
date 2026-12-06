@@ -106,7 +106,9 @@ Loose. Cited by [`private-member-access`](rules/private-member-access.md).
 
 > Fastest. Doesn't break if node is moved in the Scene tree dock.
 
-Loose. Cited by [`long-node-path`](rules/long-node-path.md).
+> In the case of CanvasItem.visible, one can access the methods, set_visible and is_visible like any other method.
+
+Loose. Cited by [`long-node-path`](rules/long-node-path.md), [`member-by-name`](rules/member-by-name.md).
 
 ### Import configuration
 
@@ -140,9 +142,11 @@ Verified. Cited by [`signal-by-name`](rules/signal-by-name.md).
 
 > If at all possible, you should design scenes to have no dependencies. That is, you should create scenes that keep everything they need within themselves.
 
+> Initialize a Callable property. Safer than a method as ownership of the method is unnecessary.
+
 > Nodes which are siblings should only be aware of their own hierarchies while an ancestor mediates their communications and references.
 
-Cited by [`fan-out`](rules/fan-out.md) (loose), [`foreign-node-access`](rules/foreign-node-access.md) (loose), [`node-path-leaves-scene`](rules/node-path-leaves-scene.md) (verified), [`upward-node-access`](rules/upward-node-access.md) (verified).
+Cited by [`fan-out`](rules/fan-out.md) (loose), [`foreign-node-access`](rules/foreign-node-access.md) (loose), [`member-by-name`](rules/member-by-name.md) (loose), [`node-path-leaves-scene`](rules/node-path-leaves-scene.md) (verified), [`upward-node-access`](rules/upward-node-access.md) (verified).
 
 ### Scene unique nodes
 

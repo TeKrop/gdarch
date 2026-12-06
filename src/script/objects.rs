@@ -23,6 +23,18 @@ pub(super) fn object(tree: &SyntaxTree, expr: &ast::Expr) -> Option<Object> {
     }
 }
 
+/// What `expr` is as the receiver of a call. A member of the class the
+/// code sits in, `hud` or `self.hud`, counts as what its declaration says
+/// it holds. `None` when the script can't tell.
+pub(super) fn call_receiver(tree: &SyntaxTree, expr: &ast::Expr) -> Option<Object> {
+    let object = object(tree, expr)?;
+    let (Start::Own { .. }, [member]) = (&object.start, object.members.as_slice()) else {
+        return Some(object);
+    };
+    let declaration = class_member(expr.syntax(), member)?;
+    Some(held(declared(tree, &declaration)?))
+}
+
 /// The class member variable `node` declares, with what it holds, when its
 /// declaration says.
 pub(super) fn member_type(tree: &SyntaxTree, node: &SyntaxNode) -> Option<MemberType> {
@@ -45,7 +57,7 @@ const fn held(origin: Origin) -> Object {
 }
 
 /// The object of the class that `at` sits in, with `members` read on it.
-fn own(at: &SyntaxNode, members: Vec<String>) -> Object {
+pub(super) fn own(at: &SyntaxNode, members: Vec<String>) -> Object {
     Object {
         start: Start::Own {
             class: class_of(at),

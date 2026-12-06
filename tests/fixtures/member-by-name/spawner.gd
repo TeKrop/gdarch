@@ -1,0 +1,48 @@
+extends Node
+
+var hud: Label
+var stats: Dictionary
+var on_done: Callable
+var target
+
+
+func _ready() -> void:
+	call("spawn")
+	self.set(&"visible", false)
+	$Child.call_deferred("hide")
+	get_tree().call_deferred("quit")
+	hud.get("text")
+
+
+func aim(enemy: Node2D, data: Dictionary[String, int], done: Callable, other) -> void:
+	enemy.callv("look_at", [Vector2.ZERO])
+	data.get("hp")
+	data.set("hp", 1)
+	done.call("ok")
+	stats.get("hp")
+	on_done.call("ok")
+	other.call("spawn")
+	target.set("visible", true)
+	call(name)
+	set_deferred("visible", true)
+	enemy.set("position", Vector2.ZERO)
+	$Tree.get("parameters/playback")
+	self.hud.get("text")
+	get_tree().current_scene.call("spawn")
+	var anything: Variant = hud
+	anything.get("text")
+	var copy = hud
+	copy.get("text")
+	var stats := {}
+	stats.get("hp")
+
+
+func spawn() -> void:
+	pass
+
+
+class Inner:
+	var label: Label
+
+	func show_it() -> void:
+		label.set("text", "hi")

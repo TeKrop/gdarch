@@ -29,6 +29,7 @@ Run `gdarch check --format json` for the violations and `gdarch rule <id>` for h
 - [fan-in](https://tekrop.github.io/gdarch/rules/fan-in.html): A file that more than `max` files depend on
 - [fan-out](https://tekrop.github.io/gdarch/rules/fan-out.html): A file that depends on more than `max` files
 - [folder-cycle](https://tekrop.github.io/gdarch/rules/folder-cycle.html): A dependency cycle between folder groups
+- [member-by-name](https://tekrop.github.io/gdarch/rules/member-by-name.html): A method or property named by a string in a call
 - [public-interface](https://tekrop.github.io/gdarch/rules/public-interface.html): A class with too many public members
 - [scene-inheritance-depth](https://tekrop.github.io/gdarch/rules/scene-inheritance-depth.html): An inherited scene more than `max` steps deep
 - [script-inheritance-depth](https://tekrop.github.io/gdarch/rules/script-inheritance-depth.html): A class more than `max` classes deep in its `extends` chain

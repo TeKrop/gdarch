@@ -371,6 +371,30 @@
             }
           ]
         },
+        "member-by-name": {
+          "description": "Flags `call()`, `callv()`, `call_deferred()`, `set()` and `get()` called with a string or `StringName` literal as the member name, on an object the script can tell. Godot only looks the name up when the line runs, so a renamed method or property fails at that point.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "missing-resource-path": {
           "description": "Flags a `res://` or `uid://` path that names no file or folder on disk, as happens when a file moves outside the Godot editor.",
           "anyOf": [

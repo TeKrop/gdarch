@@ -34,7 +34,7 @@ In v0.1:
 
 - Godot 4.7 and 4.8, GDScript only. This is the one place SPEC lists the supported versions. Cite every supported tag with its own lines, and link to the newest supported version that has a stable release. Godot 4.8 has no tag in godotengine/godot yet, so `4.8-rc2` means build commit `5ba7e0ac`.
 - A CLI with four commands: `check`, `baseline`, `init`, `rule`.
-- 27 built-in rules in two presets, plus `[[forbid]]` project rules.
+- 28 built-in rules in two presets, plus `[[forbid]]` project rules.
 - Inline suppressions, per-rule exclusions and a baseline.
 - Five output formats: `concise`, `regular`, `full`, `json`, `github`.
 - A Zensical site on GitHub Pages, binaries for six targets, and a crates.io package from 0.1.0.
@@ -121,6 +121,7 @@ The parser is **gdsyntax**, pinned to an exact version. The `script` module is t
 - signal connections and emits: `connect()` and `emit()` calls, `emit_signal()`, `connect` with a string first argument, and handler bodies that consist of one `emit`, each with what its receiver is as far as the script tells (4.2);
 - member variable types: what each class member variable holds, from its type hint, a `Foo.new()` or `as Foo` value, a node lookup or an engine getter;
 - private member accesses `x._name` with the receiver;
+- members named by a string: `call()`, `callv()`, `call_deferred()`, `set()` and `get()` with a string or `StringName` literal first, with what the receiver is when the script tells: the own object, a typed local or parameter, a node lookup, an engine getter, or a member variable of the class whose declaration says what it holds;
 - comment and `##` doc-comment spans, which suppressions read;
 - the three line views that project rules match: `raw`, `code` and `identifiers` (see [6.1](#61-matching));
 - parse errors, which turn into parse warnings.
@@ -226,9 +227,9 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 - Rules that do nothing without user data (`layer-dependency`, `port-only-use`, `protected-use`) sit in `recommended` and pass when nothing is declared.
 - Every rule has an `exclude` setting (see [8.2](#82-per-rule-exclude)) and a `level`.
 
-### 5.2 The 27 rules
+### 5.2 The 28 rules
 
-`recommended` has 12 rules at `error`. `strict` adds 15 at `warn`, `allowed-autoloads` and `unused-file` among them.
+`recommended` has 12 rules at `error`. `strict` adds 16 at `warn`, `allowed-autoloads`, `unused-file` and `member-by-name` among them.
 
 | ID | Family | Settings and defaults | Preset |
 |---|---|---|---|
@@ -250,6 +251,7 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 | `script-inheritance-depth` | coupling | `max = 3` | strict |
 | `scene-inheritance-depth` | coupling | `max = 1` | strict |
 | `static-var` | coupling | none | strict |
+| `member-by-name` | coupling | none | strict |
 | `public-interface` | coupling | `max-methods = 20`, `max-properties = 20`, `max-signals = 10` | strict |
 | `private-member-access` | boundaries | none | strict |
 | `foreign-node-access` | node access | none | strict |
@@ -443,6 +445,15 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 - **Sources:** Nystrom, Game Programming Patterns, Singleton (verified); Godot docs, GDScript basics, static variables (verified for the fact that they are shared).
 - **Framing.** Godot's autoloads versus regular nodes page offers `static var` as a way to share variables "without having to create a separate autoload". gdarch counts both as global state, and the rule page says so. Hevery, Root cause of singletons, is left out: its site no longer resolves.
 - **Baseline:** key is the variable name.
+
+#### `member-by-name`
+
+- **Flags** `call()`, `callv()`, `call_deferred()`, `set()` and `get()` with a string or `StringName` literal first argument, on a receiver the script tells: the own object, as a bare call or through `self`, a node lookup, an engine getter's object, a local or parameter whose type hint or value names a class or one of these objects, or a member variable of the class the code sits in whose declaration says what it holds. A member read on an engine getter's object stays the engine's (4.2), so `get_tree().current_scene.call("x")` is flagged. Every method has a typed form, `Callable.call_deferred()` included (`doc/classes/Callable.xml`, 4.7-stable and build commit 5ba7e0ac, line 114).
+- **Passes** a receiver typed `Dictionary`, `Callable` or `Variant`: among the builtin types, only `Dictionary.get()` and `set()` and `Callable.call()`, `callv()` and `call_deferred()` take a first argument that isn't an int index, and it names no member. `Dictionary.get()` and `set()` take a `Variant` key (`doc/classes/Dictionary.xml`, 4.7-stable lines 253-256 and 514; build commit 5ba7e0ac, the same lines), `Callable.call()`, `call_deferred()` and `callv()` take the call's arguments (`doc/classes/Callable.xml`, 4.7-stable lines 108, 114 and 134; 5ba7e0ac, the same lines), and `Array.get()` and `set()` take an int index (`doc/classes/Array.xml`, 4.7-stable lines 450-452 and 728-730; 5ba7e0ac, the same lines), as the packed arrays do in `extension_api.json` 4.7 and 4.8. An untyped receiver, a member chain `a.b` and a member a parent script declares pass, since gdarch can't tell what they hold. A name with a `/`, such as `parameters/playback`, is a property path with no typed form and passes. `set_deferred()`, `tween_property()` and `has_method()` take names with no typed form and are not checked.
+- **Message:** `` `set()` names the property `visible` by a string ``, or `the method` for the three calls.
+- **Sources:** Godot docs, Scene organization (loose: ranks a `Callable` above a method call); Godot interfaces (loose: labels `call("set_visible", false)` a dynamic lookup without judging it).
+- **Corpus:** 27 calls on the 7 public corpora, 15 of them on material-maker, mostly `call_deferred()`.
+- **Baseline:** key is the member name.
 
 #### `public-interface`
 

@@ -32,6 +32,7 @@ The rules of `recommended`, plus the rules with loose sources, thresholds nobody
 | [`layer-dependency`](rules/layer-dependency.md) | A dependency that goes against the order of `layers` | :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |
 | [`local-bus-signal`](rules/local-bus-signal.md) | An event bus signal that only one scene and its child use | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |
 | [`long-node-path`](rules/long-node-path.md) | A node path with more than `max` segments | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |
+| [`member-by-name`](rules/member-by-name.md) | A method or property named by a string in a call | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |
 | [`missing-resource-path`](rules/missing-resource-path.md) | A `res://` or `uid://` path that names nothing | :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |
 | [`node-path-leaves-scene`](rules/node-path-leaves-scene.md) | An exported `NodePath` in a scene that points outside it | :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |
 | [`node-search`](rules/node-search.md) | A `find_child()` or `find_children()` call | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |
