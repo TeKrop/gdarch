@@ -44,6 +44,11 @@ path = "build"
 depends_on = ["model", "engine", "graph", "scene", "script"]
 
 [[crate.module]]
+path = "options"
+# A run's options hold the level flags and the Godot version to check as.
+depends_on = ["config", "engine"]
+
+[[crate.module]]
 path = "suppress"
 # Allows and per-rule exclude filter what the enabled rules found, and an
 # allow's error and an exclude entry's warning point into the config.

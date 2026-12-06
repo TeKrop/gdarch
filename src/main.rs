@@ -353,7 +353,7 @@ fn main() -> ExitCode {
             let flags = matches
                 .subcommand_matches("check")
                 .map_or_else(Vec::new, level_flags);
-            check(&args, &flags)
+            check(&args, flags)
         }
         Command::Baseline { path, config, add } => {
             let update = if add {
@@ -391,13 +391,17 @@ fn completions(shell: Shell) -> ExitCode {
 /// Runs `gdarch check` on its paths, the first locating the project, or on
 /// the current folder, with the level `flags` in command-line order. Exits
 /// 2 through clap when `--statistics` comes with `--format json` or `sarif`.
-fn check(args: &CheckArgs, flags: &[gdarch::LevelFlag]) -> ExitCode {
+fn check(args: &CheckArgs, flags: Vec<gdarch::LevelFlag>) -> ExitCode {
     if args.statistics && matches!(args.format, Format::Json | Format::Sarif) {
         document_statistics_error().exit();
     }
     let root = args.paths.first().map_or(Path::new("."), PathBuf::as_path);
-    let config = args.config.as_deref();
-    match gdarch::check(root, config, &args.paths, flags, args.godot_version) {
+    let mut options = gdarch::CheckOptions::default();
+    options.config.clone_from(&args.config);
+    options.focus.clone_from(&args.paths);
+    options.flags = flags;
+    options.godot = args.godot_version;
+    match gdarch::check(root, &options) {
         Ok(mut outcome) => {
             outcome.hide_below(args.min_level.into());
             if args.statistics {
