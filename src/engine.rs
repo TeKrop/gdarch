@@ -1,6 +1,6 @@
 //! The Godot versions gdarch checks against, and the class, singleton,
-//! member, global and virtual method names of each, from its
-//! `extension_api.json`. `just engine-names` rewrites the lists in
+//! member, global and virtual method names of each, from godot-cpp's
+//! `extension_api.json`. `just engine-names <minor>` rewrites the lists in
 //! `src/engine/<version>/`, one entry per line in byte order.
 use std::collections::BTreeMap;
 use std::str::FromStr;

@@ -107,24 +107,55 @@ generate:
     # llms-full.txt copies the other pages, so write it again once they are written.
     GDARCH_UPDATE_DOCS=1 cargo test --locked --lib docs::llms
 
-# Rewrite the Godot 4.7 engine names in src/engine/4.7/ from the given Godot binary's extension API.
-engine-names godot="godot":
+# godot-cpp commit that the engine name tables are generated from.
+godot_cpp_commit := "8f5fd84de8d5f533c5f72bb438e9e5cb8b029137"
+
+# Write the engine names of Godot 4.<minor> into the given folder, from godot-cpp's extension API.
+[private]
+engine-names-into minor out:
     #!/usr/bin/env bash
     set -euo pipefail
-    dir=$(mktemp -d)
-    trap 'rm -rf "$dir"' EXIT
-    (cd "$dir" && {{ godot }} --headless --dump-extension-api >/dev/null 2>&1)
-    api="$dir/extension_api.json"
-    jq -r '.header.version_full_name' "$api"
-    jq -e '.header | .version_major == 4 and .version_minor == 7' "$api" >/dev/null \
-        || { echo "engine-names needs a Godot 4.7 binary, got $(jq -r '.header.version_full_name' "$api")" >&2; exit 1; }
+    # SHA-256 of godot-cpp's gdextension/extension_api-4-<minor>.json at the pinned commit.
+    case "{{ minor }}" in
+        7) want=53d37f85be32b6d10fb2266ca51f6ef0c3a55728acdb7c8301b1458a93c00943 ;;
+        *) echo "engine-names has no pinned godot-cpp file for Godot 4.{{ minor }}." >&2; exit 1 ;;
+    esac
+    api=$(mktemp)
+    trap 'rm -f "$api"' EXIT
+    curl -sSfL "https://raw.githubusercontent.com/godotengine/godot-cpp/{{ godot_cpp_commit }}/gdextension/extension_api-4-{{ minor }}.json" -o "$api"
+    got=$(sha256sum "$api" | cut -d' ' -f1)
+    [ "$got" = "$want" ] || { echo "extension_api-4-{{ minor }}.json has SHA-256 $got, expected $want." >&2; exit 1; }
+    out="{{ out }}"
+    mkdir -p "$out"
     # `Variant` is a GDScript type that the extension API never names.
-    jq -r '(.classes, .builtin_classes, .global_enums, .native_structures)[].name, "Variant" | select(contains(".") | not)' "$api" | LC_ALL=C sort -u > src/engine/4.7/classes.txt
-    jq -r '.singletons[].name' "$api" | LC_ALL=C sort -u > src/engine/4.7/singletons.txt
-    jq -r '.classes[].methods[]? | select(.is_virtual) | .name' "$api" | LC_ALL=C sort -u > src/engine/4.7/virtual_methods.txt
+    jq -r '(.classes, .builtin_classes, .global_enums, .native_structures)[].name, "Variant" | select(contains(".") | not)' "$api" | LC_ALL=C sort -u > "$out/classes.txt"
+    jq -r '.singletons[].name' "$api" | LC_ALL=C sort -u > "$out/singletons.txt"
+    jq -r '.classes[].methods[]? | select(.is_virtual) | .name' "$api" | LC_ALL=C sort -u > "$out/virtual_methods.txt"
     # One line per class: its name, its parent or `-`, then its members in byte order.
-    jq -r '.classes[] | [.name, (.inherits // "-"), ([.methods[]?.name, .properties[]?.name, .signals[]?.name, .constants[]?.name, .enums[]?.name, .enums[]?.values[].name] | unique[])] | join(" ")' "$api" | LC_ALL=C sort > src/engine/4.7/members.txt
-    jq -r '.global_constants[].name, .global_enums[].values[].name, .utility_functions[].name' "$api" | LC_ALL=C sort -u > src/engine/4.7/globals.txt
+    jq -r '.classes[] | [.name, (.inherits // "-"), ([.methods[]?.name, .properties[]?.name, .signals[]?.name, .constants[]?.name, .enums[]?.name, .enums[]?.values[].name] | unique[])] | join(" ")' "$api" | LC_ALL=C sort > "$out/members.txt"
+    jq -r '.global_constants[].name, .global_enums[].values[].name, .utility_functions[].name' "$api" | LC_ALL=C sort -u > "$out/globals.txt"
+
+# Rewrite src/engine/4.<minor>/ from godot-cpp's extension API, after checking the file's SHA-256.
+engine-names minor:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    just engine-names-into "{{ minor }}" "$tmp"
+    mkdir -p "src/engine/4.{{ minor }}"
+    cp "$tmp"/*.txt "src/engine/4.{{ minor }}/"
+
+# Fail when a table in src/engine/ differs from what `just engine-names` generates. Needs the network.
+engine-names-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    for dir in src/engine/4.*/; do
+        minor=$(basename "$dir"); minor=${minor#4.}
+        just engine-names-into "$minor" "$tmp/4.$minor"
+        diff -r "$tmp/4.$minor" "$dir" || { echo "src/engine/4.$minor is stale or edited by hand. Run: just engine-names $minor" >&2; exit 1; }
+    done
 
 # Look for typos in the whole repo.
 typos:
