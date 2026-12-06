@@ -34,7 +34,7 @@ In v0.1:
 
 - Godot 4.7 and 4.8, GDScript only. This is the one place SPEC lists the supported versions. Cite every supported tag with its own lines, and link to the newest supported version that has a stable release. Godot 4.8 has no tag in godotengine/godot yet, so `4.8-rc2` means build commit `5ba7e0ac`.
 - A CLI with four commands: `check`, `baseline`, `init`, `rule`.
-- 28 built-in rules in two presets, plus `[[forbid]]` project rules.
+- 29 built-in rules in two presets, plus `[[forbid]]` project rules.
 - Inline suppressions, per-rule exclusions and a baseline.
 - Five output formats: `concise`, `regular`, `full`, `json`, `github`.
 - A Zensical site on GitHub Pages, binaries for six targets, and a crates.io package from 0.1.0.
@@ -116,7 +116,7 @@ The parser is **gdsyntax**, pinned to an exact version. The `script` module is t
 
 - declarations: `class_name`, inner classes, functions (`func`, `static func`), variables (`var`, `@export var`, `static var`), constants, enums, signals, each with line and whether it is public (no leading `_`);
 - references with file and line: the `extends` target, by path or class name (a reference, never a declaration), type hints, `is`, `as`, `.new()`, static calls, constant uses, `preload`, `load`, `ResourceLoader.load` and `ResourceLoader.load_threaded_request` arguments, autoload-looking names, string literals that are complete `res://` or `uid://` paths;
-- node accesses: every `$Path`, `%Name`, `get_node()`, `get_node_or_null()`, `has_node()`, `get_parent()`, `find_child()`, `find_children()`, `get_tree().root` and `/root/` path, with the receiver expression and the path as written;
+- node accesses: every `$Path`, `%Name`, `get_node()`, `get_node_or_null()`, `has_node()`, `get_parent()`, `find_child()`, `find_children()`, `get_tree().root` and `/root/` path, with the receiver expression, the path as written, how the script uses the node it returns, and the call that ends a member chain read on it (`get_tree().root.add_child(popup)`);
 - signal connections and emits: `connect()` and `emit()` calls, `emit_signal()`, `connect` with a string first argument, and handler bodies that consist of one `emit`, each with what its receiver is as far as the script tells (4.2);
 - member variable types: what each class member variable holds, from its type hint, a `Foo.new()` or `as Foo` value, a node lookup or an engine getter;
 - private member accesses `x._name` with the receiver;
@@ -226,9 +226,9 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 - Rules that do nothing without user data (`layer-dependency`, `port-only-use`, `protected-use`) sit in `recommended` and pass when nothing is declared.
 - Every rule has an `exclude` setting (see [8.2](#82-per-rule-exclude)) and a `level`.
 
-### 5.2 The 28 rules
+### 5.2 The 29 rules
 
-`recommended` has 12 rules at `error`. `strict` adds 16 at `warn`, `allowed-autoloads`, `unused-file` and `member-by-name` among them.
+`recommended` has 12 rules at `error`. `strict` adds 17 at `warn`, `allowed-autoloads`, `unused-file`, `member-by-name` and `root-attach` among them.
 
 | ID | Family | Settings and defaults | Preset |
 |---|---|---|---|
@@ -257,6 +257,7 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 | `long-node-path` | node access | `max = 2` | strict |
 | `node-search` | node access | none | strict |
 | `editable-children` | node access | none | strict |
+| `root-attach` | node access | none | strict |
 | `local-bus-signal` | signals | none | strict |
 | `allowed-autoloads` | coupling | `allow = []` | strict |
 | `unused-file` | coupling | `entries = []` | strict |
@@ -385,10 +386,19 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 #### `root-node-access`
 
-- **Flags** `get_node()`, `get_node_or_null()` and `has_node()` called on `get_tree().root` or `get_tree().get_root()`, and `/root/` paths, except `/root/<AutoloadName>`. Other uses of the root `Window`, such as `get_tree().root.add_child(popup)` or `get_tree().root.content_scale_factor`, name no node and pass. `find_child()` on the root is `node-search`'s.
+- **Flags** `get_node()`, `get_node_or_null()` and `has_node()` called on `get_tree().root` or `get_tree().get_root()`, and `/root/` paths, except `/root/<AutoloadName>`. Other uses of the root `Window`, such as `get_tree().root.add_child(popup)` or `get_tree().root.content_scale_factor`, name no node and pass. `find_child()` on the root is `node-search`'s, and `add_child()` on it is `root-attach`'s.
   A root stored in a variable is not followed.
 - **Sources:** KidsCanCode, node communication 4.x (loose); abmarnie (loose). The autoloads page uses `/root/<Autoload>`, hence the exemption.
 - **Baseline:** key is the call as written.
+
+#### `root-attach`
+
+- **Flags** `add_child()` called on `get_tree().root` or `get_tree().get_root()`, directly or through its `Callable` (`get_tree().root.add_child.call_deferred(popup)`). A root stored in a variable is not followed, as in `root-node-access`. An `add_child` `Callable` passed on without a call, as in `connect(get_tree().root.add_child)`, passes, and so does `get_tree().root.call_deferred("add_child", popup)`, which `member-by-name` flags. A `Callable` from `bind()` passes too, as in `get_tree().root.add_child.bind(popup).call()`. Other calls on the root, such as `move_child()` or `reparent()`, aren't checked: the 7 public corpora use none of them.
+- **Why `strict`:** the node lands outside the script's own subtree, so the scene can't be instanced or tested alone and no scene owns the node. But Godot's change scenes manually page adds scenes to the root with `get_tree().root.add_child()`, and its scene organization page lets a GUI be "manually added as a direct child of the root". The rule has no exemption, autoloads included: a scene manager goes in `exclude` or the baseline.
+- **Message:** `` `get_tree().root.add_child(popup)` adds a node to the root of the scene tree ``.
+- **Sources:** Godot docs, Scene organization (loose): "If at all possible, you should design scenes to have no dependencies." and "Whichever object owns the other objects should manage the relationships between them."; KidsCanCode, node communication 4.x (loose): "As a general rule, nodes should manage their children, not the other way around."; Godot docs, change scenes manually (loose, a counterexample).
+- **Corpus:** 10 calls on 4 of the 7 public corpora, 6 of them in autoload scripts (GodSVG `HandlerGUI`, gozen `PopupManager`).
+- **Baseline:** key is the call as written, whitespace collapsed.
 
 #### `node-path-leaves-scene`
 

@@ -63,6 +63,7 @@ nav = [
             { "long-node-path" = "rules/long-node-path.md" },
             { "node-path-leaves-scene" = "rules/node-path-leaves-scene.md" },
             { "node-search" = "rules/node-search.md" },
+            { "root-attach" = "rules/root-attach.md" },
             { "root-node-access" = "rules/root-node-access.md" },
             { "upward-node-access" = "rules/upward-node-access.md" },
         ] },

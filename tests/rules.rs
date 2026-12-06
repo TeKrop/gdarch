@@ -169,6 +169,13 @@ fn member_by_name() {
 }
 
 #[test]
+fn root_attach() {
+    insta::with_settings!({ filters => vec![common::TIME] }, {
+        insta::assert_snapshot!(regular("root-attach"));
+    });
+}
+
+#[test]
 fn local_bus_signal() {
     insta::with_settings!({ filters => vec![common::TIME] }, {
         insta::assert_snapshot!(regular("local-bus-signal"));

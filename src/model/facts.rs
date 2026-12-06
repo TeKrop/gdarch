@@ -302,6 +302,21 @@ pub(crate) struct NodeAccess {
     pub(crate) span: Span,
     #[serde(skip_serializing_if = "ResultUse::is_value")]
     pub(crate) used_as: ResultUse,
+    /// The call that ends the member chain read on the result. `None` when
+    /// the chain ends without a call.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) member_call: Option<MemberCall>,
+}
+
+/// The call that ends the member chain read on a lookup's result.
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct MemberCall {
+    /// The call as written, whitespace collapsed:
+    /// `get_tree().root.add_child(popup)`.
+    pub(crate) text: String,
+    /// The method the call calls, the last name of the chain: `add_child`,
+    /// or `call_deferred` in `get_tree().root.add_child.call_deferred(popup)`.
+    pub(crate) method: String,
 }
 
 /// What the script does with the node a lookup returns, read from the

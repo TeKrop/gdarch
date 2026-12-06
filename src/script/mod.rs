@@ -792,6 +792,26 @@ mod tests {
     }
 
     #[test]
+    fn extract_records_the_call_made_on_a_lookup_result() {
+        let source = "func f(a, popup):\n\tget_tree().root.add_child( popup )\n\t(get_tree().get_root()).add_child(popup)\n\tget_tree().root.content_scale_factor = 2.0\n\ta.get_parent().add_child.call_deferred(popup)\n";
+        let facts = extract("a.gd", source.as_bytes());
+        let calls: Vec<_> = facts
+            .node_accesses
+            .iter()
+            .map(|a| a.member_call.as_ref().map(|c| c.text.as_str()))
+            .collect();
+        assert_eq!(
+            calls,
+            [
+                Some("get_tree().root.add_child( popup )"),
+                Some("(get_tree().get_root()).add_child(popup)"),
+                None,
+                Some("a.get_parent().add_child.call_deferred(popup)"),
+            ]
+        );
+    }
+
+    #[test]
     fn extract_records_no_lookup_for_a_node_path_string_or_owner() {
         let source =
             "func f():\n\t$Child.target_path = \"..\"\n\towner.hide()\n\tvar p := ^\"../A\"\n";

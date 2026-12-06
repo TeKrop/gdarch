@@ -6,7 +6,7 @@ use gdsyntax::rowan::NodeOrToken;
 use gdsyntax::{SyntaxNode, SyntaxTree};
 
 use super::node_span;
-use crate::model::{NodeAccess, NodeAccessKind, ResultUse};
+use crate::model::{MemberCall, NodeAccess, NodeAccessKind, ResultUse};
 
 /// The node lookup `node` is: a `$` or `%` path, a lookup call such as
 /// `get_node()`, or `get_tree().root`.
@@ -19,11 +19,12 @@ pub(super) fn node_access(tree: &SyntaxTree, node: &SyntaxNode) -> Option<NodeAc
         text: collapsed(node),
         span: node_span(tree, node)?,
         used_as: used_as(node),
+        member_call: member_call(node),
     })
 }
 
-/// What the expression around the lookup `node` does with its result.
-fn used_as(node: &SyntaxNode) -> ResultUse {
+/// `node` with the parentheses around it, if any.
+fn parenthesized(node: &SyntaxNode) -> SyntaxNode {
     let mut outer = node.clone();
     while let Some(paren) = outer
         .parent()
@@ -31,6 +32,32 @@ fn used_as(node: &SyntaxNode) -> ResultUse {
     {
         outer = paren;
     }
+    outer
+}
+
+/// The call that ends the member chain read on the lookup `node`:
+/// `root.add_child(x)` or `root.add_child.call_deferred(x)` for `root`,
+/// through parentheses as in `(root.add_child).call(x)`. `None` when the chain ends without a call, or its last name is missing.
+fn member_call(node: &SyntaxNode) -> Option<MemberCall> {
+    let is_attribute = |node: &SyntaxNode| node.kind() == SyntaxKind::ATTRIBUTE;
+    let mut chain = parenthesized(node).parent().filter(is_attribute)?;
+    while let Some(outer) = parenthesized(&chain).parent().filter(is_attribute) {
+        chain = outer;
+    }
+    let call = ast::CallExpr::cast(chain.parent()?)?;
+    if call.callee()?.syntax() != &chain {
+        return None;
+    }
+    let method = ast::AttributeExpr::cast(chain)?.name()?;
+    Some(MemberCall {
+        text: collapsed(call.syntax()),
+        method: method.text().to_string(),
+    })
+}
+
+/// What the expression around the lookup `node` does with its result.
+fn used_as(node: &SyntaxNode) -> ResultUse {
+    let outer = parenthesized(node);
     let Some(parent) = outer.parent() else {
         return ResultUse::Value;
     };

@@ -34,6 +34,7 @@ mod port_only_use;
 mod private_member_access;
 mod protected_use;
 mod public_interface;
+mod root_attach;
 mod root_node_access;
 mod scene_inheritance_depth;
 mod script_inheritance_depth;
@@ -349,6 +350,7 @@ pub(crate) fn builtins() -> Vec<Registered> {
         registered::<private_member_access::PrivateMemberAccess>(),
         registered::<protected_use::ProtectedUse>(),
         registered::<public_interface::PublicInterface>(),
+        registered::<root_attach::RootAttach>(),
         registered::<root_node_access::RootNodeAccess>(),
         registered::<scene_inheritance_depth::SceneInheritanceDepth>(),
         registered::<script_inheritance_depth::ScriptInheritanceDepth>(),

@@ -40,6 +40,7 @@ The rules of `recommended`, plus the rules with loose sources, thresholds nobody
 | [`private-member-access`](rules/private-member-access.md) | A `_member` used on anything but `self` | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |
 | [`protected-use`](rules/protected-use.md) | A use of protected files from a file outside `allow` | :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |
 | [`public-interface`](rules/public-interface.md) | A class with too many public members | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |
+| [`root-attach`](rules/root-attach.md) | A node added as a child of the scene tree's root | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |
 | [`root-node-access`](rules/root-node-access.md) | A node lookup from the scene tree's root | :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |
 | [`scene-inheritance-depth`](rules/scene-inheritance-depth.md) | An inherited scene more than `max` steps deep | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |
 | [`script-inheritance-depth`](rules/script-inheritance-depth.md) | A class more than `max` classes deep in its `extends` chain | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |

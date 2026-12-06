@@ -369,6 +369,10 @@ expression: facts
       },
       "used_as": {
         "member": "show"
+      },
+      "member_call": {
+        "text": "$Gun/Muzzle.show()",
+        "method": "show"
       }
     },
     {
@@ -384,6 +388,10 @@ expression: facts
       },
       "used_as": {
         "member": "show"
+      },
+      "member_call": {
+        "text": "owner.get_node(\"Hud\").show()",
+        "method": "show"
       }
     }
   ],

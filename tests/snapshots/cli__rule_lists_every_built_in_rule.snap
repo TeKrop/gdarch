@@ -29,6 +29,7 @@ port-only-use             boundaries   recommended, strict  error    Code that n
 private-member-access     boundaries   strict               off      A _member used on anything but self
 protected-use             boundaries   recommended, strict  error    A use of protected files from a file outside allow
 public-interface          coupling     strict               off      A class with too many public members
+root-attach               node access  strict               off      A node added as a child of the scene tree's root
 root-node-access          node access  recommended, strict  error    A node lookup from the scene tree's root
 scene-inheritance-depth   coupling     strict               off      An inherited scene more than max steps deep
 script-inheritance-depth  coupling     strict               off      A class more than max classes deep in its extends chain

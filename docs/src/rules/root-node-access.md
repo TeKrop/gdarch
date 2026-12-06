@@ -12,7 +12,8 @@ Flags a node lookup that starts at the root of the scene tree:
 `get_node()`, `get_node_or_null()` or `has_node()` called on
 `get_tree().root` or `get_tree().get_root()`, and a node path that
 starts at `/root`. Using the root `Window` without looking a node up,
-as in `get_tree().root.add_child(popup)`, names no node and passes. A
+as in `get_tree().root.add_child(popup)`, names no node and passes
+(`root-attach` flags that one). A
 path to an autoload, `/root/<Name>` or `get_tree().root.get_node("<Name>")`
 with nothing after the name, passes too, because Godot adds each
 autoload as a child of the root.
