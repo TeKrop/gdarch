@@ -83,7 +83,7 @@ entries = []
 
 ## Presets
 
-Family: coupling. Added in gdarch 0.3.0.
+Family: coupling. Added in gdarch 0.2.1.
 
 | Preset | Level |
 |---|---|

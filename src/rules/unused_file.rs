@@ -80,7 +80,7 @@ declare_rule! {
                 text: include_str!("../../tests/fixtures/unused-file-fix/after/main.gd"),
             }],
         },
-        since: "0.3.0",
+        since: "0.2.1",
         sources: &[
             Source {
                 publisher: "Knip",
