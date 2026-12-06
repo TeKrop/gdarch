@@ -1,8 +1,10 @@
 //! Finds the roots and uses that `unused-file` walks (SPEC.md §5.3).
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use super::resolver::Resolver;
-use crate::model::{Dependency, ProjectSettings, Reach, SceneFacts, ScriptFacts, is_external};
+use crate::model::{
+    Dependency, ProjectSettings, Reach, ResourcePath, SceneFacts, ScriptFacts, Uses, is_external,
+};
 
 /// What `unused-file` walks in the project of `files`, whose files use
 /// what `uses` holds.
@@ -10,7 +12,7 @@ pub(super) fn reach(
     files: &[String],
     settings: &ProjectSettings,
     import_paths: &[String],
-    uses: BTreeMap<String, BTreeSet<String>>,
+    uses: Uses,
     resolver: &Resolver<'_>,
 ) -> Reach {
     let main_scene = settings.main_scene.as_ref();
@@ -50,32 +52,39 @@ pub(super) fn uses<'d>(
     scenes: &[SceneFacts],
     dependencies: impl IntoIterator<Item = &'d Dependency>,
     resolver: &Resolver<'_>,
-) -> BTreeMap<String, BTreeSet<String>> {
-    let mut uses: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+) -> Uses {
+    let mut uses = Uses::new();
     for dependency in dependencies {
         add(&mut uses, &dependency.from, [dependency.to.clone()]);
     }
     for scene in scenes {
         let entries = scene.ext_resources.iter();
         let loaded = entries.filter_map(|entry| resolver.resolve_ext(scene, &entry.id));
-        let written = scene.resource_paths.iter();
-        let named = written.filter_map(|path| resolver.resolve_path("", &path.path));
+        let named = named(&scene.resource_paths, resolver);
         add(&mut uses, &scene.path, loaded.chain(named));
     }
     for script in scripts {
-        let written = script.resource_paths.iter();
-        let named = written.filter_map(|path| resolver.resolve_path("", &path.path));
-        add(&mut uses, &script.path, named);
+        add(
+            &mut uses,
+            &script.path,
+            named(&script.resource_paths, resolver),
+        );
     }
     uses
 }
 
+/// The project files that the `res://` or `uid://` paths of `paths` name.
+fn named<'p>(
+    paths: &'p [ResourcePath],
+    resolver: &'p Resolver<'_>,
+) -> impl Iterator<Item = String> + 'p {
+    paths
+        .iter()
+        .filter_map(|path| resolver.resolve_path("", &path.path))
+}
+
 /// Adds each of `targets` but `from` itself to the uses of `from`.
-fn add(
-    uses: &mut BTreeMap<String, BTreeSet<String>>,
-    from: &str,
-    targets: impl IntoIterator<Item = String>,
-) {
+fn add(uses: &mut Uses, from: &str, targets: impl IntoIterator<Item = String>) {
     for target in targets.into_iter().filter(|target| target != from) {
         uses.entry(from.to_string()).or_default().insert(target);
     }

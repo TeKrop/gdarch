@@ -1,11 +1,11 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use super::glob::Glob;
 use super::{
     Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Setting, Source, Strength,
     declare_rule,
 };
-use crate::model::{Level, Project, Violation};
+use crate::model::{Level, Project, Uses, Violation};
 
 declare_rule! {
     /// Flags a project file that nothing reaches from a root. A file that no
@@ -27,8 +27,8 @@ declare_rule! {
     /// reaches nothing, and the summary counts it as unresolved. List the
     /// files it loads in `entries`, along with scripts you run by hand, such
     /// as an `EditorScript` or a script for `godot --script`. The rule passes
-    /// when `project.godot` names no main scene and `entries` is empty, as in
-    /// an addon project.
+    /// when the main scene names no project file and `entries` is empty, as
+    /// in an addon project.
     ///
     /// For example, `old_menu.gd`, which no scene attaches and no file loads,
     /// is flagged. `level.tscn`, which `main.gd` opens with
@@ -113,10 +113,7 @@ impl UnusedFile {
 
 /// The files that `starts` and the files they use, through `uses`, reach,
 /// `starts` included.
-fn reached<'p>(
-    starts: impl Iterator<Item = &'p str>,
-    uses: &'p BTreeMap<String, BTreeSet<String>>,
-) -> BTreeSet<&'p str> {
+fn reached<'p>(starts: impl Iterator<Item = &'p str>, uses: &'p Uses) -> BTreeSet<&'p str> {
     let mut stack: Vec<&str> = starts.collect();
     let mut reached = BTreeSet::new();
     while let Some(file) = stack.pop() {
@@ -151,16 +148,12 @@ impl Rule for UnusedFile {
             .files
             .iter()
             .filter(|file| !reached.contains(file.as_str()));
-        out.extend(unused.map(|file| {
-            Violation {
-                rule: Self::META.id.into(),
-                path: file.clone(),
-                message: "nothing reaches this file from the main scene, an autoload, \
-                      `project.godot` or `entries`"
-                    .to_string(),
-                key: vec![(file.clone(), Self::META.id.to_string())],
-                ..Violation::default()
-            }
+        out.extend(unused.map(|file| Violation {
+            rule: Self::META.id.into(),
+            path: file.clone(),
+            message: "no root reaches this file".to_string(),
+            key: vec![(file.clone(), Self::META.id.to_string())],
+            ..Violation::default()
         }));
     }
 }

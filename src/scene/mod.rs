@@ -52,6 +52,8 @@ pub(crate) fn import_paths(file: &SourceFile) -> Vec<String> {
     let text = text::decode(&file.bytes);
     let sections = text::parse(&text).sections;
     let properties = sections.iter().flat_map(|section| &section.properties);
+    // shortcut: a `use_external/path` under a disabled `use_external/enabled`
+    // still counts as a root; read the flag if a dead material goes unflagged.
     properties
         .flat_map(|property| property.value.resource_paths())
         .collect()

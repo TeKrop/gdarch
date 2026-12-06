@@ -102,8 +102,11 @@ pub(crate) struct Reach {
     /// The project files each project file uses: its dependencies, counted
     /// before the scene factory drop, every `ext_resource` of a scene or
     /// resource, and every `res://` or `uid://` path it writes.
-    pub(crate) uses: BTreeMap<String, BTreeSet<String>>,
+    pub(crate) uses: Uses,
 }
+
+/// The paths of the project files each project file uses, keyed by its path.
+pub(crate) type Uses = BTreeMap<String, BTreeSet<String>>;
 
 /// The analyzed project that every rule reads.
 #[derive(Debug, Default)]

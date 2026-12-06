@@ -3001,8 +3001,8 @@ A path that a script builds at run time, as in `load(folder + name)`,
 reaches nothing, and the summary counts it as unresolved. List the
 files it loads in `entries`, along with scripts you run by hand, such
 as an `EditorScript` or a script for `godot --script`. The rule passes
-when `project.godot` names no main scene and `entries` is empty, as in
-an addon project.
+when the main scene names no project file and `entries` is empty, as
+in an addon project.
 
 For example, `old_menu.gd`, which no scene attaches and no file loads,
 is flagged. `level.tscn`, which `main.gd` opens with

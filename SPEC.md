@@ -480,7 +480,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 - **Uses:** every dependency of 4.1, including those the scene factory drop removes, every `ext_resource` of a scene or resource, which Godot loads with it, and every complete `res://` or `uid://` string a script, scene or resource writes, such as a `change_scene_to_file()` argument or an `@export_file` value. These make no dependency.
 - **Flags** each project file that no root reaches through uses. `path` is the file, with no line. A group of files that use only each other gives one violation per file. A non-literal `load` reaches nothing, and the rule says nothing about it: the summary counts it as unresolved.
 - **Passes** when the main scene resolves to no project file and `entries` is empty, as in an addon project.
-- **Message:** ``nothing reaches this file from the main scene, an autoload, `project.godot` or `entries` ``.
+- **Message:** `no root reaches this file`.
 - **Sources:** Knip, How Knip works (verified, about JavaScript): "a file is unused when no entry reaches it". Godot's Orphan Resource Explorer (`editor/file_system/dependency_editor.cpp`, 4.7-stable, lines 1119-1131; build commit 5ba7e0ac, lines 1140-1152) (loose): it lists a file no other file depends on, with no roots.
 - **Corpus:** a prototype with the roots above flagged 0 of 376 files on Pixelorama `dbeabd7`, 2 of 515 on godot-open-rpg `d59f2f7`, both dead, and 4 of 105 on tps-demo `a82f154`. material-maker `842d7e1` gives about 70, mostly scenes its node factory loads by a built path.
 - **Baseline:** key is the rule ID, at the file.

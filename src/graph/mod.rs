@@ -19,7 +19,7 @@ use crate::engine::GodotVersion;
 use crate::model::{
     ClassDepth, Confidence, DeclarationKind, Dependency, ExtResource, Facts, FileKind,
     InheritedScene, LineViews, Mechanism, OnDisk, Project, ProjectSettings, SceneFacts, SceneNode,
-    Script, ScriptFacts, ScriptValue, SignalFlow, UidFile, Unresolved, Warning, class_path,
+    Script, ScriptFacts, ScriptValue, SignalFlow, UidFile, Unresolved, Uses, Warning, class_path,
 };
 
 /// Every script's facts, by path.
@@ -108,7 +108,7 @@ struct Resolved {
     /// scene or resource, and what the scene factory drop removes.
     dependencies: Vec<Dependency>,
     /// What each file uses, for `unused-file`.
-    uses: BTreeMap<String, BTreeSet<String>>,
+    uses: Uses,
     /// Sorted.
     unresolved: Vec<Unresolved>,
     /// Sorted, each once.
@@ -126,15 +126,10 @@ fn resolve_all(
     dependencies.extend(signals.dependencies);
     unresolved.extend(signals.unresolved);
     unresolved.sort();
-    let (dependencies, dropped) = with_node_paths(dependencies, scenes, resolver);
-    let uses = reach::uses(
-        scripts,
-        scenes,
-        dependencies.iter().chain(&dropped),
-        resolver,
-    );
+    let Dropped { kept, dropped } = with_node_paths(dependencies, scenes, resolver);
+    let uses = reach::uses(scripts, scenes, kept.iter().chain(&dropped), resolver);
     Resolved {
-        dependencies,
+        dependencies: kept,
         uses,
         unresolved,
         signal_flows: signals.flows,
@@ -187,23 +182,29 @@ fn resolve_references(
     (dependencies, unresolved)
 }
 
-/// `dependencies` and the `node-path` dependencies of `scenes`, sorted and
-/// each once, after the scene factory drop: a script may use the scene whose
-/// root it attaches to. Then what the drop removed.
+/// The dependencies the scene factory drop keeps, and the ones it removes.
+struct Dropped {
+    /// Sorted, each once.
+    kept: Vec<Dependency>,
+    dropped: Vec<Dependency>,
+}
+
+/// `dependencies` and the `node-path` dependencies of `scenes`, split by the
+/// scene factory drop: a script may use the scene whose root it attaches to.
 fn with_node_paths(
     mut dependencies: Vec<Dependency>,
     scenes: &[SceneFacts],
     resolver: &Resolver<'_>,
-) -> (Vec<Dependency>, Vec<Dependency>) {
+) -> Dropped {
     dependencies.extend(node_paths::node_path_dependencies(scenes, resolver));
     let roots = root_scripts(scenes, resolver);
-    let (dropped, mut dependencies): (Vec<_>, Vec<_>) = dependencies
+    let (dropped, mut kept): (Vec<_>, Vec<_>) = dependencies
         .into_iter()
         .partition(|d| roots.get(d.to.as_str()) == Some(&d.from));
-    dependencies.sort();
+    kept.sort();
     // A script that runs in several scenes resolves its lookups once per scene.
-    dependencies.dedup();
-    (dependencies, dropped)
+    kept.dedup();
+    Dropped { kept, dropped }
 }
 
 /// The path of the script that declares each `class_name`. Godot rejects a
