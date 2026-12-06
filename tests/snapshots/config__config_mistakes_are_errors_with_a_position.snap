@@ -9,7 +9,7 @@ expression: config_errors(&names)
 [CONFIG]/res-path.toml:1:21: `res://same` is a res:// path, write it relative to the project root
 [CONFIG]/bad-level.toml:2:20: level: unknown variant `loud`, expected one of `off`, `warn`, `error`
 [CONFIG]/unknown-rule.toml:2:1: unknown rule `no-such-rule`
-[CONFIG]/rule-setting.toml:2:20: dependency-cycle: unknown field `max`, there are no fields
+[CONFIG]/rule-setting.toml:2:20: dependency-cycle: unknown field `max`, expected `exempt`
 [CONFIG]/preset-reserved.toml:1:10: `strict` is a built-in preset, pick another name
 [CONFIG]/preset-unknown-parent.toml:4:11: unknown preset `nope`, expected one of `recommended`, `strict`, `mine`
 [CONFIG]/preset-cycle.toml:7:11: preset `a` extends itself through its `extends` chain

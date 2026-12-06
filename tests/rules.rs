@@ -35,6 +35,16 @@ fn class_ref_cycle() {
     });
 }
 
+/// `hub.gd` is exempt from both cycle rules. Its tangle with `a.gd` to `d.gd`
+/// shrinks to `c.gd` and `d.gd`, and `class-ref-cycle` keeps only `e.gd` and
+/// `f.gd`, never the `dependency-cycle` core that the hub joined.
+#[test]
+fn cycle_exempt() {
+    insta::with_settings!({ filters => vec![common::TIME] }, {
+        insta::assert_snapshot!(regular("cycle-exempt"));
+    });
+}
+
 #[test]
 fn fan_out() {
     insta::with_settings!({ filters => vec![common::TIME] }, {

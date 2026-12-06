@@ -1649,6 +1649,9 @@ the larger tangle.
 For example, `a.gd` and `b.gd` form a tangle when `A` types a variable
 as `B` and `B` extends `A`.
 
+A file matching an `exempt` glob sits in no tangle, as in
+`dependency-cycle`. Each rule reads its own `exempt`.
+
 ## Diagram
 
 ```mermaid
@@ -1753,11 +1756,16 @@ A cycle couples its files, so you can't read, test, reuse or move one of them wi
 
 ## Settings
 
-None besides `level`.
+| Setting | Default | Meaning |
+|---|---|---|
+| `exempt` | `[]` | Project-relative globs of files that sit in no tangle, in the gitignore syntax of the top-level `exclude`. A directory stands for every file below it, and a glob with no `/` matches at any depth. |
+
+In `gdarch.toml`, with each setting at its default:
 
 ```toml
-[rules]
-class-ref-cycle = "warn"
+[rules.class-ref-cycle]
+level = "warn"
+exempt = []
 ```
 
 ## Presets
@@ -1813,6 +1821,12 @@ For example, `a.gd` and `b.gd` form a tangle when `A` preloads `B` and
 such as a logger, stays out of every tangle. So does a pair where `A`
 types a variable as `B` and `B` extends `A`, since that cycle needs the
 `class-ref`. `class-ref-cycle` reports it.
+
+A file matching an `exempt` glob sits in no tangle, because the rule
+drops its dependencies before it looks for tangles. That suits a hub, such as an
+autoload that every subsystem calls back into, which the team accepts
+in cycles for good. The files left of the hub's tangle can still form
+smaller tangles, which the rule reports.
 
 ## Diagram
 
@@ -1919,11 +1933,16 @@ A `class-ref` dependency, a type hint or a call to a `class_name`, is left out h
 
 ## Settings
 
-None besides `level`.
+| Setting | Default | Meaning |
+|---|---|---|
+| `exempt` | `[]` | Project-relative globs of files that sit in no tangle, in the gitignore syntax of the top-level `exclude`. A directory stands for every file below it, and a glob with no `/` matches at any depth. |
+
+In `gdarch.toml`, with each setting at its default:
 
 ```toml
-[rules]
-dependency-cycle = "error"
+[rules.dependency-cycle]
+level = "error"
+exempt = []
 ```
 
 ## Presets

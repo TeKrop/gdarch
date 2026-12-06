@@ -10,7 +10,6 @@ Planned work, grouped by theme. Items have no order and no dates. Each links its
 
 - A strict rule for attaching nodes to the root ([#202](https://github.com/TeKrop/gdarch/issues/202))
 - Tree-sitter `query` matching and a `[[require]]` kind for project rules ([#219](https://github.com/TeKrop/gdarch/issues/219))
-- An `exempt` setting on `dependency-cycle`, if users ask ([#220](https://github.com/TeKrop/gdarch/issues/220))
 
 ## Reports
 

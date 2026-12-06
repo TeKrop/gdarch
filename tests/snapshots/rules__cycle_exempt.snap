@@ -1,0 +1,14 @@
+---
+source: tests/rules.rs
+expression: "regular(\"cycle-exempt\")"
+---
+tests/fixtures/cycle-exempt/c.gd: error[dependency-cycle] 2 files depend on each other through 2 dependencies: c.gd -> d.gd -> c.gd
+    tests/fixtures/cycle-exempt/c.gd:2 -> tests/fixtures/cycle-exempt/d.gd (preload)
+    tests/fixtures/cycle-exempt/d.gd:2 -> tests/fixtures/cycle-exempt/c.gd (preload)
+tests/fixtures/cycle-exempt/e.gd: error[class-ref-cycle] 2 files depend on each other through 2 dependencies: e.gd -> f.gd -> e.gd
+    tests/fixtures/cycle-exempt/e.gd:4 -> tests/fixtures/cycle-exempt/f.gd (class-ref)
+    tests/fixtures/cycle-exempt/f.gd:3 -> tests/fixtures/cycle-exempt/e.gd (class-ref)
+
+Checked 7 files (7 gd) in [TIME]
+Found 2 errors
+Read a rule with gdarch rule <id>: class-ref-cycle, dependency-cycle

@@ -1,0 +1,3 @@
+[rules]
+dependency-cycle = { exempt = ["hub.gd"] }
+class-ref-cycle = { level = "error", exempt = ["hub.gd"] }

@@ -91,6 +91,13 @@
                     "type": "string"
                   }
                 },
+                "exempt": {
+                  "type": "array",
+                  "default": [],
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "level": {
                   "$ref": "#/$defs/RuleLevel"
                 }
@@ -111,6 +118,13 @@
                 "exclude": {
                   "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
                   "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "exempt": {
+                  "type": "array",
+                  "default": [],
                   "items": {
                     "type": "string"
                   }

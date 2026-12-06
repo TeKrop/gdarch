@@ -53,7 +53,6 @@ Out of v0.1:
 - A fact cache (planned for after v0.1, see [12.6](#126-speed-determinism-and-cache-readiness)).
 - Tree-sitter `query` matching and a `[[require]]` kind for project rules (after v0.1).
 - An HTML architecture report (after v0.1, its own map, [issue 30](https://github.com/TeKrop/gdarch/issues/30)).
-- An `exempt` setting on `dependency-cycle` (after v0.1 if users ask).
 - A `--verbose` flag, `--format json` on `rule`, filtering for `baseline`, and listing project rules in `rule`.
 - Versioned docs, rule redirects, a changelog page and a playground on the site.
 - macOS in CI, musl targets, SHA-pinned actions, a tag ruleset on `v*`, and Dependabot for the dev tool table.
@@ -233,7 +232,7 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 
 | ID | Family | Settings and defaults | Preset |
 |---|---|---|---|
-| `dependency-cycle` | coupling | none | recommended |
+| `dependency-cycle` | coupling | `exempt = []` | recommended |
 | `folder-cycle` | coupling | none | recommended |
 | `layer-dependency` | boundaries | `layers = []` | recommended |
 | `port-only-use` | boundaries | `ports = []` | recommended |
@@ -245,7 +244,7 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 | `node-path-leaves-scene` | node access | none | recommended |
 | `signal-bubbling` | signals | none | recommended |
 | `signal-by-name` | signals | none | recommended |
-| `class-ref-cycle` | coupling | none | strict |
+| `class-ref-cycle` | coupling | `exempt = []` | strict |
 | `fan-out` | coupling | `max = 10`, `exempt = []` | strict |
 | `fan-in` | coupling | `max = 8` | strict |
 | `script-inheritance-depth` | coupling | `max = 3` | strict |
@@ -273,13 +272,13 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 - **Flags** one tangle of project files per violation, over the dependencies that aren't a `class-ref`. `path` is the first member in sort order that isn't an external file, with no line or column. The named paths are all member files. `related` holds the dependencies inside the tangle. A tangle made only of external files isn't reported.
 - **Message:** `N files depend on each other through M dependencies: a.gd -> b.gd -> a.gd`, where M counts distinct file pairs and the chain is one shortest cycle from `path` back to it, ties going to the first path in sort order.
 - **regular:** the summary line, one shortest cycle through `path` (breadth-first search over sorted successors, ties broken by sort order), then `... X more dependencies between Y more files, see --format full`. X counts the distinct file pairs off the shown cycle, and Y the member files off it. When every member is on the cycle, the line ends `between the same files`. A count of 1 takes the singular (`1 more dependency`, `1 more file`). With nothing left out, the line is omitted.
-- **No `exempt`.** Accepted debt goes in the baseline. Per-rule `exclude` doesn't break a tangle, but top-level `exclude` does.
+- **`exempt`.** Project-relative globs, in the syntax of `fan-out`'s `exempt`. The rule drops every dependency of a matching file before it finds tangles, so that file sits in no tangle. A hub that the team accepts in cycles for good, such as an autoload every subsystem calls back into, goes here. The files left of the hub's tangle can still form smaller tangles, and the rule reports them. Per-rule `exclude` accepts a whole tangle or nothing (8.2), and top-level `exclude` stops every rule from checking the file and every reference to its `class_name` or autoload from resolving. Accepted debt goes in the baseline. [Issue 220](https://github.com/TeKrop/gdarch/issues/220) has the corpus data behind this choice.
 - **Sources:** Martin, acyclic dependencies principle; import-linter acyclic siblings (verified for packages).
 - **Baseline:** one entry per distinct file pair inside the tangle. A tangle passes only when every inner file pair is baselined. New pairs come first in `related`.
 
 #### `class-ref-cycle`
 
-- **Flags** one tangle of project files per violation, where the files reach each other through all dependencies but not without the `class-ref` ones. A tangle of all dependencies whose members are also a tangle without the `class-ref` ones belongs to `dependency-cycle` alone. When a `class-ref` joins more files to such a tangle, `dependency-cycle` reports the core and this rule the larger tangle. `path`, the named paths, `related`, the message, the `regular` output, `exclude` and the baseline are those of `dependency-cycle`, over every dependency inside the tangle.
+- **Flags** one tangle of project files per violation, where the files reach each other through all dependencies but not without the `class-ref` ones. A tangle of all dependencies whose members are also a tangle without the `class-ref` ones belongs to `dependency-cycle` alone. When a `class-ref` joins more files to such a tangle, `dependency-cycle` reports the core and this rule the larger tangle. `path`, the named paths, `related`, the message, the `regular` output, `exclude`, `exempt` and the baseline are those of `dependency-cycle`, over every dependency inside the tangle. The rule reads its own `exempt`, and finds both sets of tangles with the exempt files' dependencies dropped.
 - **Why `strict`:** Godot compiles a cycle of `class-ref` dependencies. The rule's page cites the analyzer source (tag, file and lines).
 - **Sources:** the same as `dependency-cycle`, plus the Godot analyzer lines on its page (verified).
 
@@ -738,7 +737,7 @@ dependency-cycle = { exclude = ["app/magik"] }
 - A violation is excluded only when every path it names matches. Related locations aren't named paths. A `dependency-cycle` or `class-ref-cycle` violation names all member files, and a `folder-cycle` violation names all member folder groups, where a group matches when every project file in it matches. So `exclude` accepts a whole tangle or nothing, and `dependency-cycle = { exclude = ["app/magik"] }` accepts cycles that stay inside `magik` while one reaching outside still fails.
 - There is no reason field. A TOML comment does that job.
 - `exclude` is permanent acceptance. The baseline is for existing debt that should shrink.
-- `fan-out`'s `exempt` is different: it means matching targets aren't counted.
+- `exempt` is different. On `fan-out`, matching targets aren't counted. On `dependency-cycle` and `class-ref-cycle`, the rule drops the dependencies of matching files before it finds tangles (5.3).
 
 ### 8.3 Unused allows and entries
 
