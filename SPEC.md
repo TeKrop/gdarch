@@ -176,6 +176,8 @@ These make no dependency: a `load` whose argument is neither a literal nor a con
 
 A relative path resolves the way Godot resolves it. `load()` resolves it against `res://` at run time (`ResourceLoader::_validate_local_path`). `preload()` and `extends "..."` resolve it against the script's own folder at compile time (`GDScriptAnalyzer::reduce_preload` and `resolve_class_inheritance`). A `..` that climbs above the project root is unresolved.
 
+An `extends` path may be a `uid://` path at Godot 4.7: `resolve_class_inheritance` hands any `extends_path` to `get_depended_parser_for` (`modules/gdscript/gdscript_analyzer.cpp`, 4.7-stable, lines 437-444). At 4.8 it may not: `resolve_class_inheritance` rejects a path without the `gd` extension as "not a GDScript" and refuses to compile the script (`modules/gdscript/gdscript_analyzer.cpp`, 4.8-rc2 build commit 5ba7e0ac, lines 443-446). There is no `4.8-rc2` tag in godotengine/godot, so the commit stands for it. At 4.8 such an `extends` makes no dependency and ends the class chain, so `script-inheritance-depth` and inherited member lookup stop there. At 4.7 it resolves like any path.
+
 A dependency from a file to itself is dropped. The **scene factory drop**: a script's dependency on a scene whose root attaches that same script is dropped too, so the scene factory idiom makes no cycle. An inherited scene whose root sets no `script` runs its base scene's root script, up the chain, and the drop follows it.
 
 Counting rules count distinct pairs of project files.

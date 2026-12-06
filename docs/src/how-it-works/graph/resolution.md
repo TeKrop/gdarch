@@ -161,6 +161,9 @@ flowchart TD
   and resource's own `uid`, and each `.uid` file whose file is a project file.
   The first in path order wins. A uid that two files share gets the same
   warning as a duplicate `class_name`.
+- At Godot 4.8, an `extends "uid://..."` isn't resolved, since the engine
+  refuses it. The script has no dependency on the base, and its chain of parents
+  ends there, so a name it uses isn't reported as unresolved. At 4.7 the uid resolves like any other.
 - The uid of a file that isn't a project file, from its `.import` file or its
   `.uid` file, names a file on disk but makes no dependency. A texture's uid
   lives in `icon.png.import`, and a shader's in `water.gdshader.uid`.

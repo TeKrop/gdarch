@@ -1,0 +1,17 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/godot-version/behaviors
+    - "--godot-version"
+    - "4.8"
+---
+success: true
+exit_code: 0
+----- stdout -----
+Checked 2 files (2 gd) in [TIME]
+All checks passed
+
+----- stderr -----
