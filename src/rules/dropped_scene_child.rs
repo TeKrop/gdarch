@@ -83,7 +83,7 @@ declare_rule! {
             url: "https://github.com/godotengine/godot/blob/4.7-stable/scene/resources/packed_scene.cpp#L798-L801",
             quote: "discard nodes that do not belong to be processed",
             strength: Strength::Verified,
-            note: Some("The engine source, read at the 4.7-stable and 4.8-rc2 tags. The comment sits on line 798 (882 at 4.8-rc2), above the check that returns for a node whose owner is neither the packed scene nor an editable instance of it (lines 799-801, and 883-885 at 4.8-rc2). The editor packs a scene with it on every save, and an export packs each scene again (`editor/export/editor_export_platform.cpp`, lines 1086-1094, and 1090-1098 at 4.8-rc2)."),
+            note: Some("The engine source, read at the 4.7-stable tag and the 4.8-rc2 build commit. The comment sits on line 798 (882 at 4.8-rc2), above the check that returns for a node whose owner is neither the packed scene nor an editable instance of it (lines 799-801, and 883-885 at 4.8-rc2). The editor packs a scene with it on every save, and an export packs each scene again (`editor/export/editor_export_platform.cpp`, lines 1086-1094, and 1090-1098 at 4.8-rc2)."),
         }],
     }
 }

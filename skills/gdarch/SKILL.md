@@ -1,6 +1,6 @@
 ---
 name: gdarch
-description: Check and fix the architecture of a Godot 4.7+ project with the gdarch linter. Use after changing .gd, .tscn, .tres or project.godot files in a project that has project.godot, when the user asks to run gdarch or fix its violations, or when a gdarch check fails in CI.
+description: Check and fix the architecture of a Godot 4.7 or 4.8 project with the gdarch linter. Use after changing .gd, .tscn, .tres or project.godot files in a project that has project.godot, when the user asks to run gdarch or fix its violations, or when a gdarch check fails in CI.
 ---
 
 # gdarch

@@ -272,14 +272,12 @@ fn getting_started_names_the_supported_versions() {
     let path = "docs/src/getting-started.md";
     let page = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(path)).unwrap();
     let (open, close) = VERSIONS_MARKERS;
-    let start = page
+    let opened = page
         .find(open)
-        .expect("the page has a godot-versions marker")
-        + open.len();
-    let end = start
-        + page[start..]
-            .find(close)
-            .expect("the page closes the marker");
+        .expect("the page has a godot-versions marker");
+    let start = opened + open.len();
+    let closed = page[start..].find(close);
+    let end = start + closed.expect("the page closes the marker");
     let line = format!(
         "gdarch checks projects made with Godot {}.\n",
         crate::GodotVersion::supported()
