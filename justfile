@@ -142,6 +142,7 @@ engine-names minor:
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
     just engine-names-into "{{ minor }}" "$tmp"
+    rm -rf "src/engine/4.{{ minor }}"
     mkdir -p "src/engine/4.{{ minor }}"
     cp "$tmp"/*.txt "src/engine/4.{{ minor }}/"
 
