@@ -52,7 +52,8 @@ macro_rules! tables {
     };
 }
 
-static V4_7: LazyLock<Tables> = tables!("4.7");
+/// The engine names of Godot 4.7.
+static TABLES_4_7: LazyLock<Tables> = tables!("4.7");
 
 /// The constants and functions of `@GDScript`, which `extension_api.json`
 /// leaves out, as `godot --doctool` lists them.
@@ -108,10 +109,16 @@ impl GodotVersion {
     #[cfg(test)]
     const ALL: [Self; 1] = [Self::V4_7];
 
+    // A new variant fails to compile here until `ALL` lists it.
+    #[cfg(test)]
+    const _ALL_IS_COMPLETE: () = match Self::V4_7 {
+        Self::V4_7 => (),
+    };
+
     /// The engine names of this version.
     fn tables(self) -> &'static Tables {
         match self {
-            Self::V4_7 => &V4_7,
+            Self::V4_7 => &TABLES_4_7,
         }
     }
 
