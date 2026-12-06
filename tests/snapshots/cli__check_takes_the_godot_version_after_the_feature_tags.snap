@@ -1,0 +1,9 @@
+---
+source: tests/cli.rs
+assertion_line: 465
+expression: "godot_target(\"declared\", &[])"
+---
+{
+  "declared": "4.7",
+  "version": "4.7"
+}

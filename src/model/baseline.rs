@@ -9,7 +9,7 @@ pub(crate) const STALE_RULE: &str = "stale-baseline-entry";
 /// One entry of `gdarch-baseline.json`, also the record of a stale entry in
 /// the `json` document.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema))]
+#[cfg_attr(test, derive(schemars::JsonSchema), schemars(deny_unknown_fields))]
 pub(crate) struct BaselineEntry {
     pub(crate) rule: String,
     pub(crate) path: String,

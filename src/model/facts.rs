@@ -522,6 +522,15 @@ pub(crate) struct ProjectSettings {
     /// `application/config/use_hidden_project_data_directory = false`: the
     /// project data folder is `godot/`, not `.godot/`.
     pub(crate) visible_data_folder: bool,
+    /// The `config_version` above the first section: `4` in Godot 3, `5`
+    /// from Godot 4.0. `None` when it is missing or no number.
+    pub(crate) config_version: Option<u32>,
+    /// The first `application/config/features` entry that is `<digits>.<digits>`,
+    /// as written: the Godot version that last saved the project.
+    pub(crate) declared_godot: Option<String>,
+    /// The major and minor numbers of `declared_godot`.
+    #[serde(skip)]
+    pub(crate) declared_godot_number: Option<(u32, u32)>,
 }
 
 /// An `[autoload]` entry: `Name="*res://x.gd"`.

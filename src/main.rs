@@ -5,7 +5,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use clap::builder::{PossibleValuesParser, Styles};
+use clap::builder::{PossibleValuesParser, Styles, TypedValueParser};
 use clap::error::ErrorKind;
 use clap::{
     ArgMatches, Args, CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum, ValueHint,
@@ -47,6 +47,7 @@ enum Command {
             ("gdarch check --error all", "Fail on warnings too"),
             ("gdarch check --min-level error", "Report only the errors"),
             ("gdarch check --statistics", "Count by rule, file, family and level"),
+            ("gdarch check --godot-version 4.7", "Check as a given Godot version"),
             ("gdarch check -o report.txt", "Write the violations to a file"),
         ],
     ))]
@@ -146,8 +147,19 @@ struct CheckArgs {
     /// Count by rule, file, family and level.
     #[arg(long)]
     statistics: bool,
+    /// Check as this Godot version, not the one `project.godot` declares.
+    #[arg(long, value_name = "X.Y")]
+    #[arg(value_parser = godot_version_parser())]
+    godot_version: Option<gdarch::GodotVersion>,
     #[command(flatten)]
     color: ColorArg,
+}
+
+/// The `--godot-version` parser: clap lists and checks the supported
+/// versions, so its errors and `--help` name them.
+fn godot_version_parser() -> impl TypedValueParser<Value = gdarch::GodotVersion> {
+    let names = gdarch::GodotVersion::ALL.iter().map(|godot| godot.as_str());
+    PossibleValuesParser::new(names).try_map(|name| name.parse::<gdarch::GodotVersion>())
 }
 
 /// The `--color` flag that `check` and `rule` share.
@@ -384,7 +396,8 @@ fn check(args: &CheckArgs, flags: &[gdarch::LevelFlag]) -> ExitCode {
         document_statistics_error().exit();
     }
     let root = args.paths.first().map_or(Path::new("."), PathBuf::as_path);
-    match gdarch::check(root, args.config.as_deref(), &args.paths, flags) {
+    let config = args.config.as_deref();
+    match gdarch::check(root, config, &args.paths, flags, args.godot_version) {
         Ok(mut outcome) => {
             outcome.hide_below(args.min_level.into());
             if args.statistics {

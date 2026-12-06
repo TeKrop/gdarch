@@ -13,8 +13,12 @@ use std::process::Command;
 use insta_cmd::{assert_cmd_snapshot, get_cargo_bin};
 
 /// The insta filter that masks gdarch's version in the `json` document, so a
-/// release doesn't rewrite every snapshot.
-const VERSION: (&str, &str) = (r#""version": "[^"]+""#, r#""version": "[VERSION]""#);
+/// release doesn't rewrite every snapshot. It leaves `godot.version`, whose
+/// `X.Y` has no patch number.
+const VERSION: (&str, &str) = (
+    r#""version": "\d+\.\d+\.\d+[^"]*""#,
+    r#""version": "[VERSION]""#,
+);
 
 /// The insta filters that mask the absolute paths of the no-project error
 /// and the no-file warning, with either separator, and `\\` in `json`.
@@ -381,7 +385,7 @@ fn check_json(args: &[&str]) -> Command {
     cmd.arg("check").args(args).args(["--format", "json"]);
     let output = cmd.output().unwrap();
     let document: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    let schema = include_str!("../schema/output-v1.json");
+    let schema = include_str!("../schema/output-v2.json");
     let validator = jsonschema::validator_for(&serde_json::from_str(schema).unwrap()).unwrap();
     let errors: Vec<String> = validator
         .iter_errors(&document)
@@ -442,6 +446,89 @@ fn check_format_json_is_the_same_bytes_on_every_run() {
             assert_eq!(run().stdout, first.stdout, "{fixture} changed between runs");
         }
     }
+}
+
+/// The `godot` object of `check` on the `godot-version` fixture `fixture`
+/// with `args` in `json`, then what it printed on stderr.
+fn godot_target(fixture: &str, args: &[&str]) -> String {
+    let path = format!("tests/fixtures/godot-version/{fixture}");
+    let output = check_json(&[&[path.as_str()], args].concat())
+        .output()
+        .unwrap();
+    let document: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    format!("{:#}\n{stderr}", document["godot"])
+}
+
+#[test]
+fn check_takes_the_godot_version_after_the_feature_tags() {
+    insta::assert_snapshot!(godot_target("declared", &[]));
+}
+
+#[test]
+fn check_takes_feature_tags_with_no_version_as_no_declared_version() {
+    insta::assert_snapshot!(godot_target("tags-only", &[]));
+}
+
+#[test]
+fn check_takes_a_missing_feature_list_as_the_newest_godot_version() {
+    insta::assert_snapshot!(godot_target("missing", &[]));
+}
+
+#[test]
+fn check_warns_on_an_older_godot_version_and_checks_as_the_oldest() {
+    insta::assert_snapshot!(godot_target("old", &[]));
+}
+
+#[test]
+fn check_warns_on_a_newer_godot_version_and_checks_as_the_newest() {
+    insta::assert_snapshot!(godot_target("newer", &[]));
+}
+
+#[test]
+fn check_godot_version_flag_wins_over_the_declared_version() {
+    // `declared` declares 4.7, the only version, so this can't tell the flag from it yet.
+    insta::assert_snapshot!(godot_target("declared", &["--godot-version", "4.7"]));
+}
+
+#[test]
+fn check_godot_version_flag_silences_the_version_warning() {
+    insta::assert_snapshot!(godot_target("old", &["--godot-version", "4.7"]));
+}
+
+#[test]
+fn check_on_a_godot_3_project_exits_2() {
+    assert_cmd_snapshot!(gdarch().args(["check", "tests/fixtures/godot-version/godot-3"]));
+}
+
+#[test]
+fn check_on_a_godot_3_project_exits_2_with_the_godot_version_flag() {
+    assert_cmd_snapshot!(gdarch().args([
+        "check",
+        "tests/fixtures/godot-version/godot-3",
+        "--godot-version",
+        "4.7"
+    ]));
+}
+
+#[test]
+fn check_godot_version_refuses_an_unsupported_version() {
+    assert_cmd_snapshot!(gdarch().args([
+        "check",
+        "tests/fixtures/godot-version/declared",
+        "--godot-version",
+        "4.6"
+    ]));
+}
+
+#[test]
+fn baseline_refuses_the_godot_version_flag() {
+    assert_cmd_snapshot!(gdarch().args([
+        "baseline",
+        "tests/fixtures/godot-version/declared",
+        "--godot-version",
+        "4.7"
+    ]));
 }
 
 #[test]

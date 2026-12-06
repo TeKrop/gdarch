@@ -1,0 +1,8 @@
+; Engine configuration file.
+
+config_version=5
+
+[application]
+
+config/name="old"
+config/features=PackedStringArray("4.6", "Forward Plus")

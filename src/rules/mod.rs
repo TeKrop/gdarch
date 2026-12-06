@@ -1251,8 +1251,8 @@ mod tests {
         let root = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests/fixtures")
             .join(dir);
-        let outcome =
-            crate::check(&root, None, &[], &[]).unwrap_or_else(|error| panic!("{dir}: {error}"));
+        let outcome = crate::check(&root, None, &[], &[], None)
+            .unwrap_or_else(|error| panic!("{dir}: {error}"));
         let violations = outcome.report.violations.iter();
         violations.filter(|violation| violation.rule == id).count()
     }

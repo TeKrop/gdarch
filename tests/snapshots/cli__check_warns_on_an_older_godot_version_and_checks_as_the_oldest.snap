@@ -1,0 +1,10 @@
+---
+source: tests/cli.rs
+assertion_line: 480
+expression: "godot_target(\"old\", &[])"
+---
+{
+  "declared": "4.6",
+  "version": "4.7"
+}
+warning: tests/fixtures/godot-version/old/project.godot targets Godot 4.6; gdarch supports 4.7 and later, so it checks as 4.7

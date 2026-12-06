@@ -17,9 +17,11 @@ depends_on = ["engine"]
 path = "scene"
 depends_on = ["model", "text", "engine"]
 
+# project.godot shares the scene text format. Reading it from the root
+# resolves the target Godot version.
 [[crate.module]]
 path = "project"
-depends_on = ["model", "text"]
+depends_on = ["model", "text", "engine", "discover"]
 
 # The Godot versions and their embedded engine names, which graph and rules read.
 [[crate.module]]

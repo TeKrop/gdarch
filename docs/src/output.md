@@ -96,13 +96,17 @@ A violation with no snippet, such as a cycle or a stale baseline entry, keeps th
 
 ## `json`
 
-One pretty-printed document. [`schema/output-v1.json`](https://github.com/TeKrop/gdarch/blob/main/schema/output-v1.json) is its JSON Schema, and `gdarch --schema-version` prints the schema version the binary writes.
+One pretty-printed document. [`schema/output-v2.json`](https://github.com/TeKrop/gdarch/blob/main/schema/output-v2.json) is its JSON Schema, and `gdarch --schema-version` prints the schema version the binary writes.
 
 ```json
 {
   "tool": "gdarch",
   "version": "0.1.1",
-  "schema_version": 1,
+  "schema_version": 2,
+  "godot": {
+    "version": "4.7",
+    "declared": "4.7"
+  },
   "summary": {
     "errors": 0,
     "warnings": 0,
@@ -145,6 +149,8 @@ One pretty-printed document. [`schema/output-v1.json`](https://github.com/TeKrop
 | `tool` | Always `gdarch` |
 | `version` | The gdarch version that wrote the document |
 | `schema_version` | The version of the document's shape, the number `gdarch --schema-version` prints |
+| `godot.version` | The Godot version gdarch checked the project as: the `--godot-version` value, else the version `project.godot` declares, else the newest version gdarch supports |
+| `godot.declared` | The first `X.Y` entry of `config/features` in `project.godot`, as written, or `null` when there is none. `--godot-version` doesn't change it. |
 | `violations` | The violations, each with the fields below |
 | `violations[].rule` | The rule ID |
 | `violations[].level` | `error` fails the run, `warn` doesn't |
@@ -158,7 +164,7 @@ One pretty-printed document. [`schema/output-v1.json`](https://github.com/TeKrop
 | `violations[].baselined` | `true` when the baseline accepts the violation |
 | `summary` | The counts of the summary lines |
 | `stale` | Baseline entries that match nothing or allow more than the check finds |
-| `warnings` | Warnings that never change the exit code: config warnings, a focus path that is no project file, a project with no `.gd`, `.tscn` or `.tres` file, and a `class_name` or uid that an earlier file already declares |
+| `warnings` | Warnings that never change the exit code: config warnings, a declared Godot version that gdarch doesn't support, a focus path that is no project file, a project with no `.gd`, `.tscn` or `.tres` file, and a `class_name` or uid that an earlier file already declares |
 | `parse_warnings` | Files gdarch couldn't parse |
 | `unresolved` | References gdarch couldn't follow to a file |
 
@@ -176,7 +182,7 @@ What sets `json` apart from the text formats:
 - A violation with no line or column has no `line` or `column` field, rather than `null`. A project rule has no page and no help, so its violations have no `docs_url` or `help`.
 - The summary holds no run time, so two runs on the same project print the same bytes.
 
-A new field keeps `schema_version`. Removing a field, renaming one or changing its meaning raises it.
+Any change to the document's shape raises `schema_version`: a new field, a removed or renamed one, or a field whose meaning changes. The schema rejects fields it doesn't list, so a validator catches a document newer than it knows. [`schema/output-v1.json`](https://github.com/TeKrop/gdarch/blob/main/schema/output-v1.json) stays in the repo for documents with `schema_version` 1.
 
 ## `github`
 
@@ -223,7 +229,7 @@ There are no summary lines, and `-q` keeps the whole log.
 |---|---|
 | 0 | No `error` violation outside the baseline, and no stale baseline entry. Warnings don't fail the run. |
 | 1 | At least one `error` violation outside the baseline, or a stale baseline entry. |
-| 2 | The check couldn't run, for example because of no `project.godot` above the path, an unknown key in `gdarch.toml`, a failing project-rule example, or a malformed baseline. It also exits 2 when it can't write the `-o` file, after the rules ran. |
+| 2 | The check couldn't run, for example because of no `project.godot` above the path, an unknown key in `gdarch.toml`, a failing project-rule example, a Godot 3 project, or a malformed baseline. It also exits 2 when it can't write the `-o` file, after the rules ran. |
 | 101 | gdarch crashed. [Open an issue](https://github.com/TeKrop/gdarch/issues/new) with the output. |
 
 - A file that fails to parse prints a warning and counts as `unparsed`. It never changes the exit code, so a check can pass while gdarch skipped part of a file.

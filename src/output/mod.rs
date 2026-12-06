@@ -22,7 +22,7 @@ pub use style::{HEADING, LITERAL, PLACEHOLDER, error_line, paint, status_line, w
 
 use crate::Outcome;
 use crate::model::{
-    Level, Related, RuleOrigin, STALE_RULE, StaleEntry, Summary, Unresolved, Violation,
+    Level, Related, RuleOrigin, STALE_RULE, StaleEntry, Summary, TargetGodot, Unresolved, Violation,
 };
 
 /// How `check` writes its outcome.
@@ -64,6 +64,8 @@ pub(crate) struct Report {
     /// Whether the text formats print the counts of `statistics::statistics`
     /// instead of the violations and stale entries.
     pub(crate) statistics: bool,
+    /// The Godot version the run checked as, and the one `project.godot` declares.
+    pub(crate) godot: TargetGodot,
 }
 
 /// Writes `outcome` in `format`: the violations, then the two summary lines
