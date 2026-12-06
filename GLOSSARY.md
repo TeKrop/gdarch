@@ -32,6 +32,9 @@ A note in a script, next to a violation, that tells the tool to ignore that one 
 A list of files in the config on which one rule reports no violations. The rule still sees the files and counts their dependencies.
 _Avoid_: ignore, exemption
 
+**Exempt file**
+A file that matches a rule's `exempt` globs. On a cycle rule, the rule drops the file's dependencies, so the file is in no tangle, and on `fan-out` the file isn't counted as a target.
+
 **Focus**
 The files and folders named on the command line for one check. A focused check still analyzes the whole project, and reports only the violations that touch the focus.
 _Avoid_: filter, scope, target

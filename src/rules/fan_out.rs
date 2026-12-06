@@ -51,7 +51,6 @@ declare_rule! {
         #[serde(default = "default_max")]
         max: usize,
         #[serde(default)]
-        #[cfg_attr(test, schemars(with = "Vec<String>", extend("default" = [])))]
         exempt: Exempt,
     }
     meta: Meta {

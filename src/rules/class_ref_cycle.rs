@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use super::dependency_cycle::{EXEMPT, tangles, violation};
+use super::dependency_cycle::{EXEMPT, exempted_tangles, violation};
 use super::{
     Builtin, Exempt, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength,
     declare_rule,
@@ -46,11 +46,10 @@ declare_rule! {
     /// For example, `a.gd` and `b.gd` form a tangle when `A` types a variable
     /// as `B` and `B` extends `A`.
     ///
-    /// A file matching an `exempt` glob sits in no tangle, as in
+    /// A file matching an `exempt` glob is in no tangle, as in
     /// `dependency-cycle`. Each rule reads its own `exempt`.
     pub(crate) struct ClassRefCycle {
         #[serde(default)]
-        #[cfg_attr(test, schemars(with = "Vec<String>", extend("default" = [])))]
         exempt: Exempt,
     }
     meta: Meta {
@@ -170,7 +169,7 @@ impl Rule for ClassRefCycle {
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
         // Both sets come from the same exempted graph, or a core left by an exempt hub
         // would look like a tangle that needs a `class-ref`.
-        let tangles = tangles(project, &self.exempt);
+        let tangles = exempted_tangles(project, &self.exempt);
         let plain: BTreeSet<&Vec<String>> = tangles.without_class_refs.iter().collect();
         // Every dependency counts here, the `class-ref` ones too, unlike in `DependencyCycle`.
         let violations = tangles

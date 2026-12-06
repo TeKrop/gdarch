@@ -51,14 +51,13 @@ declare_rule! {
     /// types a variable as `B` and `B` extends `A`, since that cycle needs the
     /// `class-ref`. `class-ref-cycle` reports it.
     ///
-    /// A file matching an `exempt` glob sits in no tangle, because the rule
-    /// drops its dependencies before it looks for tangles. That suits a hub, such as an
-    /// autoload that every subsystem calls back into, which the team accepts
-    /// in cycles for good. The files left of the hub's tangle can still form
-    /// smaller tangles, which the rule reports.
+    /// A file matching an `exempt` glob is in no tangle, because the rule
+    /// drops its dependencies before it looks for tangles. That suits a hub,
+    /// such as an autoload that every subsystem calls back into, that you
+    /// accept in cycles for good. The other files of the hub's tangle can
+    /// still form smaller tangles, which the rule reports.
     pub(crate) struct DependencyCycle {
         #[serde(default)]
-        #[cfg_attr(test, schemars(with = "Vec<String>", extend("default" = [])))]
         exempt: Exempt,
     }
     meta: Meta {
@@ -160,7 +159,7 @@ impl Rule for DependencyCycle {
     }
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
-        let tangles = tangles(project, &self.exempt);
+        let tangles = exempted_tangles(project, &self.exempt);
         let dependencies = project.dependencies.iter().filter(|d| !d.is_class_ref());
         let violations = tangles
             .without_class_refs
@@ -174,15 +173,15 @@ impl Rule for DependencyCycle {
 pub(super) const EXEMPT: Setting = Setting {
     name: "exempt",
     default: "[]",
-    doc: "Project-relative globs of files that sit in no tangle, in the gitignore \
+    doc: "Project-relative globs of files that are in no tangle, in the gitignore \
           syntax of the top-level `exclude`. A directory stands for every file below \
           it, and a glob with no `/` matches at any depth.",
     fields: &[],
 };
 
 /// The tangles of `project` once the dependencies of each `exempt` file are
-/// dropped. A file with no dependency of its own sits on no cycle.
-pub(super) fn tangles<'p>(project: &'p Project, exempt: &Exempt) -> Cow<'p, Tangles> {
+/// dropped. A file with no dependency of its own is on no cycle.
+pub(super) fn exempted_tangles<'p>(project: &'p Project, exempt: &Exempt) -> Cow<'p, Tangles> {
     if exempt.is_empty() {
         return Cow::Borrowed(&project.tangles);
     }

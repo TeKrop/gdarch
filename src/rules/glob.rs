@@ -100,6 +100,24 @@ impl<'de> Deserialize<'de> for Exempt {
     }
 }
 
+/// The schema of a list of globs that defaults to none.
+#[cfg(test)]
+impl schemars::JsonSchema for Exempt {
+    fn inline_schema() -> bool {
+        true
+    }
+
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        Vec::<String>::schema_name()
+    }
+
+    fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        let mut schema = Vec::<String>::json_schema(generator);
+        schema.insert("default".into(), serde_json::json!([]));
+        schema
+    }
+}
+
 impl Exempt {
     /// Whether the setting lists no glob.
     pub(crate) fn is_empty(&self) -> bool {
