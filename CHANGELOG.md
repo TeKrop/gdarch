@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0](https://github.com/TeKrop/gdarch/compare/v0.1.1...v0.2.0) - 2026-12-06
+
+### Added
+
+- Report a node without a name as unparsed at Godot 4.8 ([#279](https://github.com/TeKrop/gdarch/pull/279))
+- Refuse an extends uid path at Godot 4.8 ([#278](https://github.com/TeKrop/gdarch/pull/278))
+- Add Godot 4.8 at 4.8-rc2 ([#277](https://github.com/TeKrop/gdarch/pull/277))
+- Generate the engine name tables from godot-cpp ([#276](https://github.com/TeKrop/gdarch/pull/276))
+- [**breaking**] Resolve the target Godot version and report it in JSON ([#272](https://github.com/TeKrop/gdarch/pull/272))
+
+### Fixed
+
+- Report a scene connection that lacks one of its four fields ([#282](https://github.com/TeKrop/gdarch/pull/282))
+
+### Other
+
+- Drop the closed fact cache item from the roadmap
+- Drop the closed Godot 4.8 item and the version from the roadmap
+- Cite every supported Godot version and pin the link version ([#280](https://github.com/TeKrop/gdarch/pull/280))
+- Build release binaries with fat LTO and stripped symbols ([#275](https://github.com/TeKrop/gdarch/pull/275))
+- [**breaking**] Pass check's run options as one CheckOptions struct ([#274](https://github.com/TeKrop/gdarch/pull/274))
+- Move the docs style and /implement rules into project skills
+- Add GodotVersion with Godot 4.7 as its only variant ([#271](https://github.com/TeKrop/gdarch/pull/271))
+- Add the itch.io badge and pin gdarch 0.1.1 in the docs
+
 ## [0.1.1](https://github.com/TeKrop/gdarch/compare/v0.1.0...v0.1.1) - 2026-12-05
 
 ### Added
