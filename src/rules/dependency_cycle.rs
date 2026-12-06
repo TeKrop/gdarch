@@ -186,10 +186,17 @@ pub(super) fn exempted_tangles<'p>(project: &'p Project, exempt: &Exempt) -> Cow
     if exempt.is_empty() {
         return Cow::Borrowed(&project.tangles);
     }
+    // Match each file once, not each dependency: a glob match costs far more than a lookup.
+    let exempt_files: BTreeSet<&str> = project
+        .files
+        .iter()
+        .map(String::as_str)
+        .filter(|file| exempt.matches(file))
+        .collect();
     let kept = project
         .dependencies
         .iter()
-        .filter(|d| !exempt.matches(&d.from));
+        .filter(|d| !exempt_files.contains(d.from.as_str()));
     Cow::Owned(graph::tangles(&project.files, kept))
 }
 
