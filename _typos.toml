@@ -3,6 +3,10 @@
 # Generated from godot-cpp's extension API by `just engine-names`.
 extend-exclude = ["docs/src/mermaid.min.js", "docs/src/termynal.js", "docs/src/termynal.css", "src/engine/*/*.txt"]
 
+[default]
+# The godot-builds commit of 4.8-rc2, cited in the justfile.
+extend-ignore-re = ["5ba7e0ac"]
+
 [default.extend-words]
 # abmarnie's spelling, quoted as written by scene-inheritance-depth.
 inherting = "inherting"
