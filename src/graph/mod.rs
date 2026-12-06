@@ -848,44 +848,42 @@ mod tests {
         assert_eq!(project.scripts["by_path.gd"].depths[0].depth, 2);
     }
 
-    #[expect(clippy::too_many_lines, reason = "fixture data")]
+    /// Builds `base.gd` and a `child.gd` that extends it by uid, for `godot`.
+    fn build_with_uid_extends(godot: GodotVersion) -> Project {
+        let files = ["base.gd", "child.gd"];
+        let mut base = script("base.gd", None, Vec::new());
+        base.declarations.push(declared(DeclarationKind::Var, "hp"));
+        build(
+            files.map(str::to_string).to_vec(),
+            &OnDisk::with_existing(files.map(str::to_string)),
+            Facts {
+                scripts: vec![
+                    base,
+                    script(
+                        "child.gd",
+                        None,
+                        vec![
+                            reference(Mechanism::Extends, Target::Path("uid://base".to_string())),
+                            reference(Mechanism::ClassRef, value("hp")),
+                            // Where the extends holds, the chain ends at `RefCounted`
+                            // and names `nope`. Where it doesn't, the parent is unknown.
+                            reference(Mechanism::ClassRef, value("nope")),
+                        ],
+                    ),
+                ],
+                scenes: Vec::new(),
+                uid_files: vec![uid_file("uid://base", "base.gd")],
+            },
+            &ProjectSettings::default(),
+            &BTreeSet::new(),
+            godot,
+            BTreeSet::new(),
+        )
+    }
+
     #[test]
     fn build_follows_an_extends_uid_only_where_godot_takes_it() {
-        let files = ["base.gd", "child.gd"];
-        let build_at = |godot| {
-            let mut base = script("base.gd", None, Vec::new());
-            base.declarations.push(declared(DeclarationKind::Var, "hp"));
-            build(
-                files.map(str::to_string).to_vec(),
-                &OnDisk::with_existing(files.map(str::to_string)),
-                Facts {
-                    scripts: vec![
-                        base,
-                        script(
-                            "child.gd",
-                            None,
-                            vec![
-                                reference(
-                                    Mechanism::Extends,
-                                    Target::Path("uid://base".to_string()),
-                                ),
-                                reference(Mechanism::ClassRef, value("hp")),
-                                // Where the extends holds, the chain ends at `RefCounted`
-                                // and names `nope`. Where it doesn't, the parent is unknown.
-                                reference(Mechanism::ClassRef, value("nope")),
-                            ],
-                        ),
-                    ],
-                    scenes: Vec::new(),
-                    uid_files: vec![uid_file("uid://base", "base.gd")],
-                },
-                &ProjectSettings::default(),
-                &BTreeSet::new(),
-                godot,
-                BTreeSet::new(),
-            )
-        };
-        let old = build_at(GodotVersion::V4_7);
+        let old = build_with_uid_extends(GodotVersion::V4_7);
         assert_eq!(old.dependencies.len(), 1);
         let missing = |project: &Project| -> Vec<Option<String>> {
             project
@@ -896,7 +894,7 @@ mod tests {
         };
         assert_eq!(missing(&old), [Some("nope".to_string())]);
         assert_eq!(old.scripts["child.gd"].depths[0].depth, 2);
-        let new = build_at(GodotVersion::V4_8);
+        let new = build_with_uid_extends(GodotVersion::V4_8);
         assert_eq!(new.dependencies.len(), 0);
         assert_eq!(new.unresolved.len(), 0);
         assert_eq!(new.scripts["child.gd"].depths[0].depth, 1);
