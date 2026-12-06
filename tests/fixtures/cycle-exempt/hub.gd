@@ -3,4 +3,4 @@ extends Node
 const A = preload("res://a.gd")
 const B = preload("res://b.gd")
 const C = preload("res://c.gd")
-var e: E
+const EScript = preload("res://e.gd")

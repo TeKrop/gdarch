@@ -12,6 +12,6 @@ tests/fixtures/cycle-exempt/g.gd: error[dependency-cycle] 2 files depend on each
     tests/fixtures/cycle-exempt/g.gd:2 -> tests/fixtures/cycle-exempt/h.gd (preload)
     tests/fixtures/cycle-exempt/h.gd:2 -> tests/fixtures/cycle-exempt/g.gd (preload)
 
-Checked 10 files (10 gd) in [TIME]
+Checked 12 files (12 gd) in [TIME]
 Found 3 errors
 Read a rule with gdarch rule <id>: class-ref-cycle, dependency-cycle

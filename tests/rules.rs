@@ -36,11 +36,14 @@ fn class_ref_cycle() {
 }
 
 /// `hub.gd` is exempt from both cycle rules. Its tangle with `a.gd` to `d.gd`
-/// shrinks to `c.gd` and `d.gd`, and `class-ref-cycle` keeps only `e.gd` and
-/// `f.gd`, never the `dependency-cycle` core that the hub joined. The folder
-/// glob `core` exempts `core/root.gd` from `dependency-cycle` alone, so that
-/// rule reports only `g.gd` and `h.gd`. `class-ref-cycle` leaves the tangle of
-/// `core/root.gd`, `g.gd` and `h.gd` alone, as it needs no `class-ref`.
+/// shrinks to `c.gd` and `d.gd`. The hub preloads `e.gd`, which names `Hub`
+/// back, so `class-ref-cycle` keeps only `e.gd` and `f.gd` because it drops
+/// every dependency of an exempt file, not only its `class-ref` ones. The
+/// folder glob `core` exempts `core/root.gd` from `dependency-cycle` alone, so
+/// that rule reports only `g.gd` and `h.gd`. `class-ref-cycle` leaves the
+/// tangle of `core/root.gd`, `g.gd` and `h.gd` alone, as it needs no
+/// `class-ref`. Only `class-ref-cycle` exempts `k.gd`, so nobody reports its
+/// `class-ref` tangle with `m.gd`, which proves each rule reads its own list.
 #[test]
 fn cycle_exempt() {
     insta::with_settings!({ filters => vec![common::TIME] }, {

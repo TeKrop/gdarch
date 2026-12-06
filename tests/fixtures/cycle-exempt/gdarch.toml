@@ -1,4 +1,4 @@
 [rules]
 folder-cycle = "off"
 dependency-cycle = { exempt = ["hub.gd", "core"] }
-class-ref-cycle = { level = "error", exempt = ["hub.gd"] }
+class-ref-cycle = { level = "error", exempt = ["hub.gd", "k.gd"] }
