@@ -498,7 +498,7 @@ fn check_godot_version_flag_silences_the_version_warning() {
 
 #[test]
 fn check_follows_an_extends_uid_at_godot_4_7() {
-    assert_cmd_snapshot!(gdarch().args([
+    assert_check_snapshot!(gdarch().args([
         "check",
         "tests/fixtures/godot-version/behaviors",
         "--godot-version",
@@ -508,7 +508,7 @@ fn check_follows_an_extends_uid_at_godot_4_7() {
 
 #[test]
 fn check_ignores_an_extends_uid_at_godot_4_8() {
-    assert_cmd_snapshot!(gdarch().args([
+    assert_check_snapshot!(gdarch().args([
         "check",
         "tests/fixtures/godot-version/behaviors",
         "--godot-version",

@@ -11,7 +11,7 @@ info:
 success: true
 exit_code: 0
 ----- stdout -----
-Checked 2 files (2 gd) in 0.01s
+Checked 2 files (2 gd) in [TIME]
 All checks passed
 
 ----- stderr -----

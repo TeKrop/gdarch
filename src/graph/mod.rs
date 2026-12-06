@@ -880,8 +880,8 @@ mod tests {
         assert_eq!(old.dependencies.len(), 1);
         assert_eq!(old.scripts["child.gd"].depths[0].depth, 2);
         let new = build_at(GodotVersion::V4_8);
-        assert!(new.dependencies.is_empty());
-        assert!(new.unresolved.is_empty());
+        assert_eq!(new.dependencies.len(), 0);
+        assert_eq!(new.unresolved.len(), 0);
         assert_eq!(new.scripts["child.gd"].depths[0].depth, 1);
     }
 
