@@ -5,7 +5,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use clap::builder::{PossibleValuesParser, Styles, TypedValueParser as _};
+use clap::builder::{PossibleValuesParser, Styles, TypedValueParser};
 use clap::error::ErrorKind;
 use clap::{
     ArgMatches, Args, CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum, ValueHint,
@@ -149,18 +149,17 @@ struct CheckArgs {
     statistics: bool,
     /// Check as this Godot version, not the one `project.godot` declares.
     #[arg(long, value_name = "X.Y")]
-    #[arg(value_parser = PossibleValuesParser::new(gdarch::GodotVersion::ALL.iter().map(|godot| godot.as_str())).try_map(|name| godot_version(&name)))]
+    #[arg(value_parser = godot_version_parser())]
     godot_version: Option<gdarch::GodotVersion>,
     #[command(flatten)]
     color: ColorArg,
 }
 
-/// The supported Godot version called `name`, one of the values clap checked.
-fn godot_version(name: &str) -> Result<gdarch::GodotVersion, &'static str> {
-    let mut versions = gdarch::GodotVersion::ALL.iter().copied();
-    versions
-        .find(|godot| godot.as_str() == name)
-        .ok_or("not a supported Godot version")
+/// The `--godot-version` parser: clap lists and checks the supported
+/// versions, so its errors and `--help` name them.
+fn godot_version_parser() -> impl TypedValueParser<Value = gdarch::GodotVersion> {
+    let names = gdarch::GodotVersion::ALL.iter().map(|godot| godot.as_str());
+    PossibleValuesParser::new(names).try_map(|name| name.parse::<gdarch::GodotVersion>())
 }
 
 /// The `--color` flag that `check` and `rule` share.

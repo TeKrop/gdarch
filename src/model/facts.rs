@@ -528,6 +528,9 @@ pub(crate) struct ProjectSettings {
     /// The first `application/config/features` entry that is `<digits>.<digits>`,
     /// as written: the Godot version that last saved the project.
     pub(crate) declared_godot: Option<String>,
+    /// The major and minor numbers of `declared_godot`.
+    #[serde(skip)]
+    pub(crate) declared_godot_number: Option<(u32, u32)>,
 }
 
 /// An `[autoload]` entry: `Name="*res://x.gd"`.

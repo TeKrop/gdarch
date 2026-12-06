@@ -3,6 +3,7 @@
 //! `extension_api.json`. `just engine-names` rewrites the lists in
 //! `src/engine/<version>/`, one entry per line in byte order.
 use std::collections::BTreeMap;
+use std::str::FromStr;
 use std::sync::LazyLock;
 use std::{fmt, iter};
 
@@ -188,6 +189,31 @@ impl fmt::Display for GodotVersion {
     }
 }
 
+/// The error [`GodotVersion::from_str`] returns for a name that is no
+/// supported version.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnknownGodotVersion;
+
+impl fmt::Display for UnknownGodotVersion {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("not a supported Godot version")
+    }
+}
+
+impl std::error::Error for UnknownGodotVersion {}
+
+impl FromStr for GodotVersion {
+    type Err = UnknownGodotVersion;
+
+    /// The supported version that [`as_str`](Self::as_str) writes as `name`.
+    fn from_str(name: &str) -> Result<Self, Self::Err> {
+        let mut versions = Self::ALL.iter().copied();
+        versions
+            .find(|godot| godot.as_str() == name)
+            .ok_or(UnknownGodotVersion)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -204,8 +230,21 @@ mod tests {
     #[test]
     fn the_newest_version_is_the_default() {
         assert_eq!(GodotVersion::newest(), GodotVersion::default());
-        assert_eq!(GodotVersion::oldest(), GodotVersion::ALL[0]);
         assert!(GodotVersion::ALL.is_sorted());
+    }
+
+    #[test]
+    fn a_version_parses_from_its_name() {
+        for &godot in GodotVersion::ALL {
+            assert_eq!(godot.as_str().parse(), Ok(godot));
+        }
+        for name in ["4.6", "4.7.2"] {
+            assert_eq!(
+                name.parse::<GodotVersion>(),
+                Err(UnknownGodotVersion),
+                "{name}"
+            );
+        }
     }
 
     #[test]

@@ -64,6 +64,7 @@ pub(crate) struct Report {
     /// Whether the text formats print the counts of `statistics::statistics`
     /// instead of the violations and stale entries.
     pub(crate) statistics: bool,
+    /// The Godot version the run checked as, and the one `project.godot` declares.
     pub(crate) godot: TargetGodot,
 }
 

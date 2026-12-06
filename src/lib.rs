@@ -29,7 +29,7 @@ mod text;
 
 pub use baseline::{BaselineChange, BaselineUpdate};
 pub use config::LevelFlag;
-pub use engine::GodotVersion;
+pub use engine::{GodotVersion, UnknownGodotVersion};
 pub use model::{Error, Level, PathProblem, Position, Summary, Warning};
 pub use output::{
     Format, HEADING, LITERAL, PLACEHOLDER, SCHEMA_VERSION, error_line, paint, status_line,

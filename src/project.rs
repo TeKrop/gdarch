@@ -83,7 +83,8 @@ pub(crate) fn extract(bytes: &[u8]) -> ProjectSettings {
             // on every save (`core/config/project_settings.cpp`, 4.7-stable,
             // lines 1222-1248).
             ("application", "config/features") => {
-                settings.declared_godot = declared_godot(&property.value);
+                (settings.declared_godot, settings.declared_godot_number) =
+                    declared_godot(&property.value).unzip();
             }
             ("editor", "script/templates_search_path") => {
                 settings.templates_search_path = property.value.text().map(str::to_string);
@@ -95,15 +96,14 @@ pub(crate) fn extract(bytes: &[u8]) -> ProjectSettings {
 }
 
 /// The first entry of the `config/features` array `value` that is a
-/// `<digits>.<digits>` version, skipping tags such as `"Forward Plus"`.
-fn declared_godot(value: &text::Value<'_>) -> Option<String> {
+/// `<digits>.<digits>` version, skipping tags such as `"Forward Plus"`, as
+/// written and parsed.
+fn declared_godot(value: &text::Value<'_>) -> Option<(String, (u32, u32))> {
     let (text::Value::Call { args, .. } | text::Value::List(args)) = value else {
         return None;
     };
     let mut entries = args.iter().filter_map(text::Value::text);
-    entries
-        .find(|entry| version_number(entry).is_some())
-        .map(str::to_string)
+    entries.find_map(|entry| Some((entry.to_string(), version_number(entry)?)))
 }
 
 /// The major and minor numbers of `<digits>.<digits>`. `None` for any other
@@ -132,9 +132,7 @@ fn target_godot(
     flag: Option<GodotVersion>,
 ) -> (TargetGodot, Option<Warning>) {
     let declared = settings.declared_godot.clone();
-    let parsed = declared
-        .as_deref()
-        .and_then(|text| version_number(text).map(|number| (text, number)));
+    let parsed = declared.as_deref().zip(settings.declared_godot_number);
     let (version, warning) = match (flag, parsed) {
         (Some(godot), _) => (godot, None),
         (None, Some((text, number))) => declared_target(text, number),
