@@ -10,7 +10,6 @@ Planned work, grouped by theme. Items have no order and no dates. Each links its
 
 - An `unused-file` rule ([#112](https://github.com/TeKrop/gdarch/issues/112))
 - A `call-by-name` rule ([#185](https://github.com/TeKrop/gdarch/issues/185))
-- An `autoload-invades` rule ([#186](https://github.com/TeKrop/gdarch/issues/186))
 - A strict rule for attaching nodes to the root ([#202](https://github.com/TeKrop/gdarch/issues/202))
 - Tree-sitter `query` matching and a `[[require]]` kind for project rules ([#219](https://github.com/TeKrop/gdarch/issues/219))
 - An `exempt` setting on `dependency-cycle`, if users ask ([#220](https://github.com/TeKrop/gdarch/issues/220))
