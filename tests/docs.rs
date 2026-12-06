@@ -252,7 +252,7 @@ fn link_versions_reads_the_version_after_the_marker() {
         ["stable", "4.7"]
     );
     assert_eq!(link_versions(text, "godotengine/godot/blob/"), ["4.8-rc2"]);
-    let ends = "(https://docs.godotengine.org/en/4.7) blob/4.7-stable#L1";
+    let ends = "(https://docs.godotengine.org/en/4.7) godotengine/godot/blob/4.7-stable#L1";
     assert_eq!(link_versions(ends, "docs.godotengine.org/en/"), ["4.7"]);
     assert_eq!(
         link_versions(ends, "godotengine/godot/blob/"),
