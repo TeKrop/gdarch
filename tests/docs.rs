@@ -186,11 +186,17 @@ fn the_readme_shows_the_agents_snippet_of_the_ai_agents_page() {
     );
 }
 
+/// Whether `c` ends a version token: a path separator, a fragment, or the
+/// character that closes the link in Markdown, Rust or a quoted string.
+fn is_link_end(c: char) -> bool {
+    matches!(c, '/' | '#' | ')' | '>' | '"' | '`') || c.is_whitespace()
+}
+
 /// Each version token in `text` after `marker`, up to the next `/`: the `4.7`
 /// of `docs.godotengine.org/en/4.7/`, or the `4.7-stable` of a source link.
 fn link_versions<'text>(text: &'text str, marker: &str) -> Vec<&'text str> {
     text.match_indices(marker)
-        .filter_map(|(at, _)| text[at + marker.len()..].split('/').next())
+        .filter_map(|(at, _)| text[at + marker.len()..].split(is_link_end).next())
         .collect()
 }
 
@@ -246,4 +252,10 @@ fn link_versions_reads_the_version_after_the_marker() {
         ["stable", "4.7"]
     );
     assert_eq!(link_versions(text, "godotengine/godot/blob/"), ["4.8-rc2"]);
+    let ends = "(https://docs.godotengine.org/en/4.7) blob/4.7-stable#L1";
+    assert_eq!(link_versions(ends, "docs.godotengine.org/en/"), ["4.7"]);
+    assert_eq!(
+        link_versions(ends, "godotengine/godot/blob/"),
+        ["4.7-stable"]
+    );
 }

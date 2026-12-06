@@ -123,7 +123,7 @@ impl GodotVersion {
     /// The supported versions in prose, such as `4.7 and 4.8`.
     #[must_use]
     pub fn supported() -> String {
-        let names: Vec<&str> = Self::ALL.iter().map(|version| version.as_str()).collect();
+        let names: Vec<&str> = Self::ALL.iter().copied().map(Self::as_str).collect();
         match names.split_last() {
             Some((last, [])) => (*last).to_string(),
             Some((last, rest)) => format!("{} and {last}", rest.join(", ")),

@@ -276,7 +276,10 @@ fn getting_started_names_the_supported_versions() {
         .find(open)
         .expect("the page has a godot-versions marker")
         + open.len();
-    let end = page.find(close).expect("the page closes the marker");
+    let end = start
+        + page[start..]
+            .find(close)
+            .expect("the page closes the marker");
     let line = format!(
         "gdarch checks projects made with Godot {}.\n",
         crate::GodotVersion::supported()
