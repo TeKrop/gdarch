@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use build::{Built, build_project, project_paths};
+use engine::GodotVersion;
 
 mod baseline;
 mod build;
@@ -279,6 +280,8 @@ fn analyze(
         &on_disk,
         &settings,
         config.extension_classes(),
+        // Until the target version is resolved, every run checks as the newest.
+        GodotVersion::default(),
         wiring_scripts,
     );
     let vars = rules::variables(&config, &project)?;

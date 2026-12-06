@@ -2,6 +2,8 @@
 //! references.
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
+use crate::engine::GodotVersion;
+
 use super::{
     Autoload, Declaration, Editable, LineViews, Mechanism, NodeAccess, NodePathValue,
     PrivateAccess, SceneFacts, SceneNode, ScriptFacts, SignalByName, SignalUse, Span, Warning,
@@ -119,6 +121,8 @@ pub(crate) struct Project {
     /// One per `class_name` or uid that an earlier file in path order
     /// already declares.
     pub(crate) warnings: Vec<Warning>,
+    /// The Godot version whose engine names the project was checked against.
+    pub(crate) godot: GodotVersion,
 }
 
 /// What the rules read of one script, each list in file order.

@@ -834,6 +834,7 @@ mod tests {
     use std::path::Path;
 
     use super::*;
+    use crate::engine::GodotVersion;
 
     /// A stand-in for `fan-out`, which `strict` sets to `warn` (SPEC.md §7.5).
     const FAN_OUT: Meta = Meta {
@@ -1344,6 +1345,7 @@ mod tests {
             },
             &example_settings(),
             &std::collections::BTreeSet::new(),
+            GodotVersion::default(),
             BTreeSet::new(),
         );
         let rule = (builtin.build)(toml::Table::new()).expect("the defaults build the rule");

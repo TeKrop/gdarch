@@ -261,7 +261,13 @@ fn instanced(scene: &SceneFacts, node: &SceneNode, resolver: &Resolver<'_>) -> O
 mod tests {
     use std::collections::{BTreeMap, BTreeSet, HashMap};
 
+    use crate::engine::GodotVersion;
     use crate::model::{Facts, FileKind, Mechanism, OnDisk, ProjectSettings};
+
+    /// The facts of the scene `text` at `path`, read as the newest version.
+    fn scene(path: &str, text: &str) -> crate::model::SceneFacts {
+        crate::scene::extract(path, text.as_bytes(), GodotVersion::default())
+    }
 
     const LEVEL: &str = r#"[gd_scene format=3]
 
@@ -291,10 +297,10 @@ script = ExtResource("3")
             crate::script::extract("hud.gd", hud_gd.as_bytes()),
         ];
         let scenes = [
-            crate::scene::extract("level.tscn", LEVEL.as_bytes()),
-            crate::scene::extract(
+            scene("level.tscn", LEVEL),
+            scene(
                 "player.tscn",
-                b"[gd_scene format=3]\n\n[node name=\"Player\" type=\"Node2D\"]\n",
+                "[gd_scene format=3]\n\n[node name=\"Player\" type=\"Node2D\"]\n",
             ),
         ];
         let project = super::super::build(
@@ -307,6 +313,7 @@ script = ExtResource("3")
             },
             &ProjectSettings::default(),
             &BTreeSet::new(),
+            GodotVersion::default(),
             BTreeSet::new(),
         );
         let node_paths = project
@@ -367,18 +374,16 @@ script = ExtResource("3")
                     [ext_resource type=\"PackedScene\" path=\"res://gun.tscn\" id=\"2\"]\n\n\
                     [node name=\"Boss\" instance=ExtResource(\"1\")]\n\n\
                     [node name=\"Gun\" parent=\".\" instance=ExtResource(\"2\")]\n";
+        let gun = "[gd_scene format=3]\n\n[node name=\"Gun\" type=\"Node2D\"]\n";
         let files = ["boss.tscn", "enemy.gd", "enemy.tscn", "gun.tscn"].map(String::from);
         let scripts = [crate::script::extract(
             "enemy.gd",
             b"extends Node2D\n\n\nfunc _ready() -> void:\n\t$Gun.show()\n",
         )];
         let scenes = [
-            crate::scene::extract("boss.tscn", boss.as_bytes()),
-            crate::scene::extract("enemy.tscn", enemy.as_bytes()),
-            crate::scene::extract(
-                "gun.tscn",
-                b"[gd_scene format=3]\n\n[node name=\"Gun\" type=\"Node2D\"]\n",
-            ),
+            scene("boss.tscn", boss),
+            scene("enemy.tscn", enemy),
+            scene("gun.tscn", gun),
         ];
         let project = super::super::build(
             files.to_vec(),
@@ -390,6 +395,7 @@ script = ExtResource("3")
             },
             &ProjectSettings::default(),
             &BTreeSet::new(),
+            GodotVersion::default(),
             BTreeSet::new(),
         );
         let found: Vec<(&str, &str)> = project
@@ -425,10 +431,7 @@ target = NodePath("..")
             crate::script::extract("boss.gd", b"extends \"res://enemy.gd\"\n"),
             crate::script::extract("enemy.gd", b"extends Node2D\n\n@export var target: Node\n"),
         ];
-        let scenes = [
-            crate::scene::extract("enemy.tscn", enemy.as_bytes()),
-            crate::scene::extract("level.tscn", level.as_bytes()),
-        ];
+        let scenes = [scene("enemy.tscn", enemy), scene("level.tscn", level)];
         let project = super::super::build(
             files.to_vec(),
             &OnDisk::default(),
@@ -439,6 +442,7 @@ target = NodePath("..")
             },
             &ProjectSettings::default(),
             &BTreeSet::new(),
+            GodotVersion::default(),
             BTreeSet::new(),
         );
         let kept: Vec<(&str, &str)> = project.scenes["level.tscn"]
@@ -460,7 +464,7 @@ target = NodePath("..")
         let scenes: Vec<_> = files
             .iter()
             .filter(|(path, _)| FileKind::of(path) == Some(FileKind::Scene))
-            .map(|(path, text)| crate::scene::extract(path, text.as_bytes()))
+            .map(|(path, text)| scene(path, text))
             .collect();
         let mut paths = paths;
         paths.sort();
@@ -474,6 +478,7 @@ target = NodePath("..")
             },
             &ProjectSettings::default(),
             &BTreeSet::new(),
+            GodotVersion::default(),
             BTreeSet::new(),
         )
     }
@@ -741,7 +746,7 @@ script = ExtResource("2")
     ) -> Vec<super::composed::ComposedTree> {
         let scenes: Vec<_> = scenes
             .iter()
-            .map(|(path, text)| crate::scene::extract(path, text.as_bytes()))
+            .map(|(path, text)| scene(path, text))
             .collect();
         let (existing, hidden, extension_classes) =
             (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
@@ -757,6 +762,7 @@ script = ExtResource("2")
             existing: &existing,
             hidden: &hidden,
             extension_classes: &extension_classes,
+            godot: GodotVersion::default(),
         };
         let by_path = super::scenes_by_path(&scenes);
         let composer = super::Composer::new(&by_path, &resolver);

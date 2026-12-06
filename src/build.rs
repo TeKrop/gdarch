@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use rayon::prelude::*;
 
+use crate::engine::GodotVersion;
 use crate::model::{self, Position, Warning};
 use crate::{graph, scene, script};
 
@@ -19,15 +20,17 @@ pub(crate) struct Built {
 /// The project graph built from every file in `files`, without the
 /// unresolved items of external files. `on_disk` holds
 /// every file on disk, and `extension_classes` the `GDExtension` class names
-/// the config lists. `wiring_scripts` are the files its `wiring-scripts` match.
+/// the config lists. `godot` is the Godot version to check against.
+/// `wiring_scripts` are the files its `wiring-scripts` match.
 pub(crate) fn build_project(
     files: Vec<model::SourceFile>,
     on_disk: &model::OnDisk,
     settings: &model::ProjectSettings,
     extension_classes: &BTreeSet<String>,
+    godot: GodotVersion,
     wiring_scripts: BTreeSet<String>,
 ) -> Built {
-    let (facts, files) = extract_facts(files);
+    let (facts, files) = extract_facts(files, godot);
     let script_errors = facts
         .scripts
         .iter()
@@ -45,6 +48,7 @@ pub(crate) fn build_project(
         facts,
         settings,
         extension_classes,
+        godot,
         wiring_scripts,
     );
     // The user can't fix an addon's code, so its unresolved items don't count (§2.3).
@@ -58,9 +62,13 @@ pub(crate) fn build_project(
     }
 }
 
-/// The facts extracted from `files`, and the files that are vertices, the
-/// same ones [`project_paths`] picks.
-fn extract_facts(files: Vec<model::SourceFile>) -> (model::Facts, Vec<model::SourceFile>) {
+/// The facts extracted from `files`, with scenes read as the Godot version
+/// `godot`, and the files that are vertices, the same ones
+/// [`project_paths`] picks.
+fn extract_facts(
+    files: Vec<model::SourceFile>,
+    godot: GodotVersion,
+) -> (model::Facts, Vec<model::SourceFile>) {
     let scripts: Vec<model::ScriptFacts> = files
         .par_iter()
         .filter(|file| file.kind == model::FileKind::Script)
@@ -69,7 +77,7 @@ fn extract_facts(files: Vec<model::SourceFile>) -> (model::Facts, Vec<model::Sou
     let scenes: Vec<model::SceneFacts> = files
         .par_iter()
         .filter(|file| file.kind == model::FileKind::Scene)
-        .map(|file| scene::extract(&file.path, &file.bytes))
+        .map(|file| scene::extract(&file.path, &file.bytes, godot))
         .collect();
     // A `.uid` or `.import` file is no vertex: it only feeds the uid tables.
     let (uid_files, files): (Vec<_>, Vec<_>) =

@@ -121,10 +121,11 @@ fn violation(file: &str, subscene: &str, reach: &Reach) -> Violation {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::engine::GodotVersion;
     use crate::model::Scene;
 
     fn check(text: &str) -> Vec<(Option<usize>, String)> {
-        let facts = crate::scene::extract("level.tscn", text.as_bytes());
+        let facts = crate::scene::extract("level.tscn", text.as_bytes(), GodotVersion::default());
         let project = Project {
             scenes: [("level.tscn".to_string(), Scene::from(&facts))].into(),
             ..Project::default()
