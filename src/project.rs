@@ -106,15 +106,18 @@ fn declared_godot(value: &text::Value<'_>) -> Option<(String, (u32, u32))> {
     entries.find_map(|entry| Some((entry.to_string(), version_number(entry)?)))
 }
 
-/// The major and minor numbers of `<digits>.<digits>`. `None` for any other
-/// text, such as `4.7.2`.
+/// The major and minor numbers of `<digits>.<digits>`, where a number too
+/// big for `u32` saturates to `u32::MAX`. `None` for any other text, such
+/// as `4.7.2`.
 fn version_number(text: &str) -> Option<(u32, u32)> {
     let (major, minor) = text.split_once('.')?;
     let is_number = |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
     if !is_number(major) || !is_number(minor) {
         return None;
     }
-    Some((major.parse().ok()?, minor.parse().ok()?))
+    // All digits, so parsing fails only on overflow.
+    let number = |part: &str| part.parse().unwrap_or(u32::MAX);
+    Some((number(major), number(minor)))
 }
 
 /// Whether `settings` come from a Godot 3 project, whose `config_version`
@@ -208,6 +211,8 @@ mod tests {
     fn a_declared_version_is_digits_dot_digits_compared_as_numbers() {
         assert_eq!(version_number("4.10"), Some((4, 10)));
         assert!(version_number("4.10") > version_number("4.7"));
+        assert_eq!(version_number("4.99999999999"), Some((4, u32::MAX)));
+        assert_eq!(version_number("99999999999.0"), Some((u32::MAX, 0)));
         for not_a_version in ["4.7.2", "4", "4.", ".7", "v4.7", "4.7-rc2", "Forward Plus"] {
             assert_eq!(version_number(not_a_version), None, "{not_a_version}");
         }

@@ -949,7 +949,7 @@ Prints the counts of the violations instead of the violations, in four tables: b
 
 ### `--godot-version <X.Y>`
 
-Checks the project as this Godot version instead of the one `project.godot` declares in `config/features`. The values are the Godot versions gdarch supports, and any other value exits 2. With the flag, gdarch prints no warning about the declared version. A Godot 3 project still exits 2. `gdarch baseline` doesn't take this flag, so a run against another version never rewrites the baseline.
+Use this flag to check the project as another Godot version than the one `project.godot` declares in `config/features`. You can pass any Godot version gdarch supports, and any other value exits 2. When you pass the flag, gdarch prints no warning about the declared version. A Godot 3 project still exits 2. `gdarch baseline` doesn't take this flag, so a run against another version never rewrites your baseline.
 
 ### `--color <WHEN>`
 

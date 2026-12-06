@@ -103,7 +103,11 @@ struct Key<'a> {
 
 /// Another place a violation points to.
 #[derive(Serialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema), schemars(deny_unknown_fields))]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(deny_unknown_fields, transform = one_link)
+)]
 struct JsonRelated<'a> {
     path: &'a str,
     line: usize,
@@ -118,6 +122,16 @@ struct JsonRelated<'a> {
 enum Link<'a> {
     Dependency { target: &'a str, mechanism: &'a str },
     Note { note: &'a str },
+}
+
+/// Makes the `schema` of a related entry match exactly one [`Link`], so an
+/// entry with both a note and a target fails. schemars writes `anyOf` for an
+/// untagged enum.
+#[cfg(test)]
+fn one_link(schema: &mut schemars::Schema) {
+    if let Some(link) = schema.remove("anyOf") {
+        schema.insert("oneOf".into(), link);
+    }
 }
 
 /// A config problem, a focus path that is no project file, a `class_name`
@@ -261,6 +275,19 @@ mod tests {
         };
         let record = serde_json::to_value(violation(&project)).unwrap();
         assert!(record.get("help").is_none(), "{record}");
+    }
+
+    #[test]
+    fn a_related_entry_is_either_a_dependency_or_a_note() {
+        let schema = serde_json::to_value(schemars::schema_for!(JsonRelated<'static>)).unwrap();
+        let validator = jsonschema::validator_for(&schema).unwrap();
+        let dependency = r#"{"path": "a.gd", "line": 1, "target": "b.gd", "mechanism": "preload"}"#;
+        let note = r#"{"path": "a.gd", "line": 1, "note": "here"}"#;
+        let both = r#"{"path": "a.gd", "line": 1, "target": "b.gd", "mechanism": "preload", "note": "here"}"#;
+        let is_valid = |entry: &str| validator.is_valid(&serde_json::from_str(entry).unwrap());
+        assert!(is_valid(dependency));
+        assert!(is_valid(note));
+        assert!(!is_valid(both));
     }
 
     #[test]

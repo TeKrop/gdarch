@@ -153,7 +153,7 @@
           "type": "string"
         }
       },
-      "anyOf": [
+      "oneOf": [
         {
           "type": "object",
           "properties": {
