@@ -113,7 +113,10 @@ cognitive_complexity = "warn"
 # The profile dist builds release artifacts with (SPEC.md 16.4).
 [profile.dist]
 inherits = "release"
-lto = "thin"
+lto = "fat"
+codegen-units = 1
+strip = true
+# No `panic = "abort"`: a crash must exit 101, as docs/src/output.md says.
 
 [package.metadata.bin]
 cargo-binstall = { version = "1.27.0" }
