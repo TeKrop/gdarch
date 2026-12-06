@@ -163,7 +163,7 @@ fn violation_text(outcome: &Outcome, format: Format) -> Result<String, fmt::Erro
         text.truncate(text.trim_end_matches('\n').len());
         return Ok(text);
     }
-    let mut text = violations(outcome, format, &found[..], &stale[..])?;
+    let mut text = violations(outcome, format, &found, &stale)?;
     // Trim the blank line `full` leaves after its last snippet.
     text.truncate(text.trim_end_matches('\n').len());
     Ok(text)

@@ -26,6 +26,16 @@ pub(super) fn escape_controls(text: &str) -> Cow<'_, str> {
     Cow::Owned(escaped)
 }
 
+/// `text` with [`escape_controls`] applied to each line, joined with `\n`,
+/// so a multi-line error keeps its line breaks. `str::lines` also drops the
+/// `\r` of a `\r\n`, which would otherwise show as `\r`.
+pub(super) fn escape_lines(text: &str) -> String {
+    text.lines()
+        .map(escape_controls)
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 /// `violations` with [`escape_controls`] applied to every text the text
 /// formats write, borrowed when none holds a control character.
 // shortcut: `full` looks up a snippet by the escaped path, so a path with a control character loses its snippet; pass the raw path along if one ever needs it.
@@ -69,7 +79,8 @@ fn escaped_violation(violation: &Violation) -> Violation {
         members: violation
             .members
             .iter()
-            .map(|member| escaped_string(member))
+            .map(String::as_str)
+            .map(escaped_string)
             .collect(),
         member_kind: violation.member_kind,
         related: violation.related.iter().map(escaped_related).collect(),
@@ -125,6 +136,14 @@ mod tests {
             r"\u{1b}]0;pwned\u{7} \u{9b}31m\ttwo\nlines\u{7f} é"
         );
         assert!(matches!(escape_controls("plain `text`"), Cow::Borrowed(_)));
+    }
+
+    #[test]
+    fn lines_escape_their_control_characters_and_keep_their_breaks() {
+        assert_eq!(
+            escape_lines("bad key `a\x1bb`\r\n  | snippet\n"),
+            "bad key `a\\u{1b}b`\n  | snippet"
+        );
     }
 
     #[test]

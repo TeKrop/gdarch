@@ -4,7 +4,7 @@ use std::fmt;
 
 use annotate_snippets::renderer::{AnsiColor, Effects, Style};
 
-use super::escape::escape_controls;
+use super::escape::{escape_controls, escape_lines};
 use crate::model::{Error, Level, Warning};
 
 /// A violation's path in its header.
@@ -47,9 +47,11 @@ pub(super) fn colon() -> String {
     paint(COLON, ":")
 }
 
-/// `error: {error}` for stderr, with `error:` in bold bright red.
+/// `error: {error}` for stderr, with `error:` in bold bright red and
+/// control characters escaped in each line, since a config key or a walked
+/// path quotes project text. Line breaks stay, for multi-line errors.
 pub fn error_line(error: &Error) -> String {
-    prefixed(Level::Error, error)
+    prefixed(Level::Error, &escape_lines(&error.to_string()))
 }
 
 /// `warning: {warning}` for stderr, with `warning:` in bold bright yellow
