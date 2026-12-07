@@ -1,2 +1,4 @@
 # The 404 page links to the root-relative site_url, which lychee can't resolve in local files.
 exclude_path = ["docs/site/404.html"]
+# llms-full.txt is plain text, so lychee reads URLs inside shell examples, such as v${GDARCH_VERSION}.
+exclude = ['\$%7B']
