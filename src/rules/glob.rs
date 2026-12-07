@@ -1,8 +1,10 @@
-//! The glob type of rule settings that list project folders and files.
+//! The glob types of rule settings that list project folders and files.
 use std::collections::BTreeSet;
 
+use ignore::Match;
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use serde::{Deserialize, Deserializer};
+use toml::Spanned;
 
 use crate::config::res_path_error;
 use crate::model::{FileKind, Project};
@@ -158,4 +160,63 @@ pub(crate) fn all_script_files<'p>(
         matched.extend(script_files(setting, glob, files).map_err(|message| (index, message))?);
     }
     Ok(matched)
+}
+
+/// The `exclude` list of a project rule: gitignore patterns for files it
+/// leaves out, as one matcher and as written.
+#[derive(Debug)]
+pub(super) struct ExcludeEntries {
+    matcher: Gitignore,
+    /// As written, for the warning on one that removes nothing.
+    entries: Vec<String>,
+}
+
+impl ExcludeEntries {
+    /// The matcher of `entries`, the `exclude` list of the project rule whose
+    /// ID is `id`, or the entry that is no gitignore pattern and why. A
+    /// failure with no entry to blame falls on `id`.
+    pub(super) fn new<'t>(
+        entries: &'t [Spanned<String>],
+        id: &'t Spanned<String>,
+    ) -> Result<Self, (&'t Spanned<String>, String)> {
+        let mut builder = GitignoreBuilder::new("");
+        for entry in entries {
+            builder
+                .add_line(None, entry.get_ref())
+                .map_err(|source| (entry, source.to_string()))?;
+        }
+        Ok(Self {
+            matcher: builder.build().map_err(|source| (id, source.to_string()))?,
+            entries: entries
+                .iter()
+                .map(|entry| entry.get_ref().clone())
+                .collect(),
+        })
+    }
+
+    /// Whether an entry removes the project file `file`.
+    pub(super) fn removes(&self, file: &str) -> bool {
+        self.matcher
+            .matched_path_or_any_parents(file, false)
+            .is_ignore()
+    }
+
+    /// The last entry, as written, that matches `file` or a folder holding
+    /// it: a pattern that removes it, or a `!` pattern that keeps it.
+    fn entry(&self, file: &str) -> Option<&str> {
+        match self.matcher.matched_path_or_any_parents(file, false) {
+            Match::Ignore(glob) | Match::Whitelist(glob) => Some(glob.original()),
+            Match::None => None,
+        }
+    }
+
+    /// One config warning per entry that matches none of `files`.
+    pub(super) fn unused<'p>(&self, files: impl Iterator<Item = &'p String>) -> Vec<String> {
+        let used: BTreeSet<&str> = files.filter_map(|file| self.entry(file)).collect();
+        let unused = self.entries.iter();
+        let unused = unused.filter(|entry| !used.contains(entry.as_str()));
+        unused
+            .map(|entry| format!("`exclude` entry `{entry}` removes no file"))
+            .collect()
+    }
 }

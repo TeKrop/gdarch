@@ -18,10 +18,11 @@ pub(crate) struct Built {
 }
 
 /// The project graph built from every file in `files`, without the
-/// unresolved items of external files. `on_disk` holds
-/// every file on disk, which the project keeps for `[[require]]` rules, and `extension_classes` the `GDExtension` class names
-/// the config lists. `godot` is the Godot version to check against.
-/// `wiring_scripts` are the files its `wiring-scripts` match.
+/// unresolved items of external files. `on_disk` holds every file on disk,
+/// which the project keeps for `[[require]]` rules, and `extension_classes`
+/// the `GDExtension` class names the config lists. `godot` is the Godot
+/// version to check against. `wiring_scripts` are the files its
+/// `wiring-scripts` match.
 pub(crate) fn build_project(
     files: Vec<model::SourceFile>,
     on_disk: model::OnDisk,

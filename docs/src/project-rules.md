@@ -174,7 +174,7 @@ The sources are project files, so `glob` never matches a file that the top-level
 
 ## Levels and the baseline
 
-A project rule starts at `error` whatever the preset, and a project rule's table has no `level` field. Its ID works in `[rules]` and in custom presets like a built-in ID:
+A project rule starts at `error` whatever the preset, and its table has no `level` field. Its ID works in `[rules]` and in custom presets like a built-in ID:
 
 ```toml
 preset = "recommended"

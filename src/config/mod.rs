@@ -256,6 +256,12 @@ impl Config {
         &self.require
     }
 
+    /// The IDs of the `[[forbid]]` then the `[[require]]` tables, in file order.
+    pub(crate) fn project_ids(&self) -> impl Iterator<Item = &Spanned<String>> {
+        let forbid = self.forbid.iter().map(|table| &table.id);
+        forbid.chain(self.require.iter().map(|table| &table.id))
+    }
+
     /// The top-level `exclude` patterns, rooted at the project root.
     pub(crate) const fn exclude(&self) -> &Gitignore {
         &self.exclude
@@ -517,6 +523,52 @@ pub(crate) fn res_path_error(pattern: &str) -> Option<String> {
     pattern
         .contains("res://")
         .then(|| format!("`{pattern}` is a res:// path, write it relative to the project root"))
+}
+
+/// The config error when `message`, the message of the project rule `id`,
+/// isn't one line of text.
+fn validate_message(
+    file: &ConfigFile,
+    id: &Spanned<String>,
+    message: &Spanned<String>,
+) -> Result<(), Error> {
+    let text = message.get_ref();
+    if text.trim().is_empty() || text.contains('\n') {
+        let text = format!("{}: `message` must be one line of text", id.get_ref());
+        return Err(file.error(&message.span(), text));
+    }
+    Ok(())
+}
+
+/// The config error of the first of `paths`, paths of the project rule `id`,
+/// that can't name project files.
+fn validate_paths<'a>(
+    file: &ConfigFile,
+    id: &Spanned<String>,
+    paths: impl IntoIterator<Item = &'a Spanned<String>>,
+) -> Result<(), Error> {
+    for entry in paths {
+        if let Some(message) = path_error(entry.get_ref()) {
+            let message = format!("{}: {message}", id.get_ref());
+            return Err(file.error(&entry.span(), message));
+        }
+    }
+    Ok(())
+}
+
+/// Why the project rule glob `pattern` can't name project files, if it can't.
+fn path_error(pattern: &str) -> Option<String> {
+    if pattern.is_empty() {
+        Some("a path can't be empty".to_string())
+    } else if pattern.starts_with('/') || Path::new(pattern).is_absolute() {
+        Some(format!(
+            "`{pattern}` is absolute, write it relative to the project root"
+        ))
+    } else if pattern.split('/').any(|segment| segment == "..") {
+        Some(format!("`{pattern}` leaves the project with `..`"))
+    } else {
+        res_path_error(pattern)
+    }
 }
 
 /// The matcher for the top-level `exclude` patterns.

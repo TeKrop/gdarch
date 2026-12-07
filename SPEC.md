@@ -619,7 +619,7 @@ Unknown keys are config errors. There is no `match`, `no_match` or `scan`.
 | `exclude` | no | as in `[[forbid]]` | as in `[[forbid]]` |
 | `companion` | yes | the path each source needs. `{n}` is the text the n-th wildcard of `glob` matched, from 1. A trailing `/` means a folder. | names `{0}` or an `{n}` past the last wildcard, or is absolute, `res://` or has `..` |
 
-- Sources are project files: `glob` matches only files the top-level `exclude` keeps, since excluded files get no violations (8.2), and never an external file.
+- Sources are project files: `glob` matches only files the top-level `exclude` keeps, since excluded files get no violations (7.2), and never an external file.
 - A companion with no `{n}` is allowed. `{` around anything but digits is text.
 - An empty `**` match removes its slash: `app/**/*.gd` on `app/x.gd` gives `{1}` = `""`, and `tests/{1}/test_{2}.gd` becomes `tests/test_x.gd`.
 

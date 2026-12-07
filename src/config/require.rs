@@ -2,8 +2,7 @@
 use serde::Deserialize;
 use toml::Spanned;
 
-use super::ConfigFile;
-use super::forbid::{validate_message, validate_paths};
+use super::{ConfigFile, validate_message, validate_paths};
 use crate::model::Error;
 
 /// One `[[require]]` table: a project rule that gives each source file a

@@ -6,8 +6,7 @@ use std::ops::Bound;
 use fancy_regex::Regex;
 use toml::Spanned;
 
-use super::Rule;
-use super::forbid::ExcludeEntries;
+use super::{ExcludeEntries, Rule};
 use crate::config::{Config, Require};
 use crate::model::{Error, Project, Violation, is_external};
 
@@ -75,16 +74,15 @@ const fn out_of_range(piece: &Piece, wildcards: usize) -> Option<usize> {
 
 /// Why `{index}` names no wildcard of a glob that has `wildcards` of them.
 fn placeholder_error(index: usize, wildcards: usize) -> String {
+    if index == 0 {
+        return "`companion` names `{0}`, but wildcards count from `{1}`".to_string();
+    }
     let has = match wildcards {
         0 => "no wildcard".to_string(),
         1 => "1 wildcard".to_string(),
         count => format!("{count} wildcards"),
     };
-    if index == 0 {
-        "`companion` names `{0}`, but wildcards count from `{1}`".to_string()
-    } else {
-        format!("`companion` names `{{{index}}}`, but `glob` has {has}")
-    }
+    format!("`companion` names `{{{index}}}`, but `glob` has {has}")
 }
 
 /// The anchored regex of the `[[require]]` glob `glob`, with one group per

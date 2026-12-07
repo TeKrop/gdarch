@@ -47,6 +47,7 @@ mod upward_node_access;
 
 pub(crate) use folder_cycle::tangle_files;
 pub(crate) use forbid::{Mask, Vars, variables};
+use glob::ExcludeEntries;
 pub(crate) use glob::{Exempt, Glob, all_script_files};
 
 pub(crate) trait Rule {
@@ -631,10 +632,8 @@ fn project_rules(
     vars: &Vars,
     mask: Mask,
 ) -> Result<Vec<BuiltProject>, Error> {
-    let forbid_ids = config.forbid().iter().map(|table| &table.id);
-    let ids = forbid_ids.chain(config.require().iter().map(|table| &table.id));
     let mut seen = BTreeSet::new();
-    for id in ids {
+    for id in config.project_ids() {
         if let Some(message) = id_error(builtins, &seen, id.get_ref()) {
             return Err(config.error(&id.span(), message));
         }
@@ -688,11 +687,8 @@ pub(crate) fn known_ids(config: &Config) -> BTreeSet<String> {
     let builtins = builtins()
         .into_iter()
         .map(|builtin| builtin.meta.id.to_string());
-    let forbid = config.forbid().iter().map(|table| &table.id);
-    let projects = forbid.chain(config.require().iter().map(|table| &table.id));
-    builtins
-        .chain(projects.map(|id| id.get_ref().clone()))
-        .collect()
+    let projects = config.project_ids().map(|id| id.get_ref().clone());
+    builtins.chain(projects).collect()
 }
 
 /// Whether `id` is the ID of one of `builtins`.

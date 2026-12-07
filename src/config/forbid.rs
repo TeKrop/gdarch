@@ -1,11 +1,10 @@
 //! The `[[forbid]]` tables of project rules (SPEC.md §6.4).
 use std::collections::BTreeMap;
-use std::path::Path;
 
 use serde::Deserialize;
 use toml::Spanned;
 
-use super::{ConfigFile, res_path_error};
+use super::{ConfigFile, path_error, validate_message, validate_paths};
 use crate::model::{Error, Scan};
 
 /// One `[[forbid]]` table: a project rule.
@@ -92,50 +91,4 @@ fn validate_forbid(file: &ConfigFile, forbid: &Forbid) -> Result<(), Error> {
     }
     let paths = forbid.paths.iter().flat_map(Spanned::get_ref);
     validate_paths(file, &forbid.id, paths.chain(&forbid.exclude))
-}
-
-/// The config error when `message`, the message of the project rule `id`,
-/// isn't one line of text.
-pub(super) fn validate_message(
-    file: &ConfigFile,
-    id: &Spanned<String>,
-    message: &Spanned<String>,
-) -> Result<(), Error> {
-    let text = message.get_ref();
-    if text.trim().is_empty() || text.contains('\n') {
-        let text = format!("{}: `message` must be one line of text", id.get_ref());
-        return Err(file.error(&message.span(), text));
-    }
-    Ok(())
-}
-
-/// The config error of the first of `paths`, paths of the project rule `id`,
-/// that can't name project files.
-pub(super) fn validate_paths<'a>(
-    file: &ConfigFile,
-    id: &Spanned<String>,
-    paths: impl IntoIterator<Item = &'a Spanned<String>>,
-) -> Result<(), Error> {
-    for entry in paths {
-        if let Some(message) = path_error(entry.get_ref()) {
-            let message = format!("{}: {message}", id.get_ref());
-            return Err(file.error(&entry.span(), message));
-        }
-    }
-    Ok(())
-}
-
-/// Why the project rule glob `pattern` can't name project files, if it can't.
-fn path_error(pattern: &str) -> Option<String> {
-    if pattern.is_empty() {
-        Some("a path can't be empty".to_string())
-    } else if pattern.starts_with('/') || Path::new(pattern).is_absolute() {
-        Some(format!(
-            "`{pattern}` is absolute, write it relative to the project root"
-        ))
-    } else if pattern.split('/').any(|segment| segment == "..") {
-        Some(format!("`{pattern}` leaves the project with `..`"))
-    } else {
-        res_path_error(pattern)
-    }
 }
