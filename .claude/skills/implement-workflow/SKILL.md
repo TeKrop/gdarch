@@ -10,13 +10,15 @@ When you write Rust code through `/implement`:
 3. Run `/beautiful-rust:rust-review` on the branch's changes.
 4. Fix every finding from that review and put the fixes in a new commit.
 5. Compare `just bench` on the PR's base commit and on the branch. Run them once every code change is committed, back to back, in the foreground. Run nothing else at the same time: no subagent, build or test, since load makes the numbers noisy. Check out the base in a git worktree in the scratchpad, with its own `CARGO_TARGET_DIR` and a symlink to `.corpora`. `just bench` overwrites `bench.md`, so copy each run's table to the session scratchpad. A slowdown counts when a corpus's mean time grows by more than 10%, beyond the ± ranges of both runs. Ignore speedups. If you find a slowdown, look for its root cause: profile it, or bisect the branch's commits. If the fix is obvious, commit it and compare again. If it isn't, stop before you open the PR, report what you found with the options, and wait for the user to decide.
-6. Open a PR. Put the before and after bench tables in its description.
+6. Open a PR. Put one bench table in its description, with one row per corpus and the columns `Corpus`, `Before [ms]`, `After [ms]` and `Change`. Before and After hold each run's mean ± range. Change is the after mean against the before mean, in percent. Drop the `Change` and `Factor` columns from `bench.md`: hyperfine compares each corpus there with the first one, and corpora mustn't be compared with each other.
 7. Wait for the Sourcery AI review on the PR. Poll with `gh pr view` and `gh api repos/{owner}/{repo}/pulls/<n>/comments` until Sourcery has posted. Don't stop at the PR.
 8. Assess each Sourcery comment against the code and put it in one of three groups:
     - Relevant: it names a real bug, a rule from CLAUDE.md or this skill, or a clear improvement. Fix it, then reply on the comment thread with `gh api` saying what changed and the commit.
     - Not relevant: it is wrong, already handled, or out of scope for the PR. Don't change the code. Reply on the thread with the reason.
     - Unsure: ask the user which group it belongs in. Don't fix it or reply until they decide.
 9. Push the fixes in a new commit. Never force-push or resolve threads for the reviewer.
+
+`.cargo/config.toml` makes Cargo skip crate versions published less than 7 days ago. When a dependency must move to a newer version for a security fix, run the update with `CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow`, for example `CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow cargo update -p <crate> --precise <version>`. Use it for security fixes only, and name the advisory in the commit and the PR.
 
 Keep the main context small:
 
