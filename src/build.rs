@@ -18,13 +18,14 @@ pub(crate) struct Built {
 }
 
 /// The project graph built from every file in `files`, without the
-/// unresolved items of external files. `on_disk` holds
-/// every file on disk, and `extension_classes` the `GDExtension` class names
-/// the config lists. `godot` is the Godot version to check against.
-/// `wiring_scripts` are the files its `wiring-scripts` match.
+/// unresolved items of external files. `on_disk` holds every file on disk,
+/// which the project keeps for `[[require]]` rules, and `extension_classes`
+/// the `GDExtension` class names the config lists. `godot` is the Godot
+/// version to check against. `wiring_scripts` are the files its
+/// `wiring-scripts` match.
 pub(crate) fn build_project(
     files: Vec<model::SourceFile>,
-    on_disk: &model::OnDisk,
+    on_disk: model::OnDisk,
     settings: &model::ProjectSettings,
     extension_classes: &BTreeSet<String>,
     godot: GodotVersion,
@@ -44,13 +45,14 @@ pub(crate) fn build_project(
     let parse_warnings = errors.into_iter().filter_map(parse_warning).collect();
     let mut project = graph::build(
         files.iter().map(|file| file.path.clone()).collect(),
-        on_disk,
+        &on_disk,
         facts,
         settings,
         extension_classes,
         godot,
         wiring_scripts,
     );
+    project.disk_files = on_disk.files;
     // The user can't fix an addon's code, so its unresolved items don't count (§2.3).
     project
         .unresolved

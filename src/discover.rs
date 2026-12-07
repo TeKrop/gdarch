@@ -133,19 +133,22 @@ pub(crate) fn discover(
         .build();
     let mut found = Vec::new();
     let mut used_excludes = BTreeSet::new();
-    let mut existing = BTreeSet::new();
-    let mut hidden = BTreeSet::new();
-    let mut hidden_root: Option<PathBuf> = None;
+    let mut on_disk = OnDisk::default();
+    let mut hidden_root: Option<HiddenRoot> = None;
     for entry in walk {
         let entry = entry.map_err(|error| walk_error(root, error))?;
         let path = entry.path();
         let relative_path = relative(root, path);
-        if enters_hidden(&mut hidden_root, &entry) {
-            hidden.insert(relative_path);
+        let is_hidden = enters_hidden(&mut hidden_root, &entry);
+        if can_be_companion(&entry, hidden_root.as_ref()) {
+            on_disk.files.insert(relative_path.clone());
+        }
+        if is_hidden {
+            on_disk.hidden.insert(relative_path);
             continue;
         }
         // A path to a folder counts as existing too (SPEC.md §5.3).
-        existing.insert(relative_path.clone());
+        on_disk.existing.insert(relative_path.clone());
         let Some(kind) = kept_kind(&entry, &relative_path, exclude, &mut used_excludes) else {
             continue;
         };
@@ -159,7 +162,7 @@ pub(crate) fn discover(
     Ok(Discovered {
         files,
         used_excludes,
-        on_disk: OnDisk { existing, hidden },
+        on_disk,
     })
 }
 
@@ -226,20 +229,39 @@ fn is_walked(entry: &ignore::DirEntry, skipped: &[PathBuf]) -> bool {
     !entry.file_name().as_encoded_bytes().starts_with(b".")
 }
 
+/// Whether `entry` is a file a `[[require]]` companion can be: a file outside
+/// `hidden_root`, or below it when it is a `.gdignore` folder.
+fn can_be_companion(entry: &ignore::DirEntry, hidden_root: Option<&HiddenRoot>) -> bool {
+    let is_file = entry.file_type().is_some_and(|kind| kind.is_file());
+    is_file && !hidden_root.is_some_and(|root| root.nested_project)
+}
+
+/// A folder Godot's editor scan skips, with everything below it.
+struct HiddenRoot {
+    path: PathBuf,
+    /// Whether it holds a `project.godot`, rather than only a `.gdignore`.
+    // shortcut: a nested project below a `.gdignore` folder counts as part of
+    // that folder. Classify each folder inside a hidden root if a user hits it.
+    nested_project: bool,
+}
+
 /// Whether `entry` is a hidden folder or below one, recording a hidden folder
 /// as `hidden_root`. The walk is sorted, so a folder comes before what it
 /// holds, and nothing after a hidden root is outside it until the walk leaves.
-fn enters_hidden(hidden_root: &mut Option<PathBuf>, entry: &ignore::DirEntry) -> bool {
+fn enters_hidden(hidden_root: &mut Option<HiddenRoot>, entry: &ignore::DirEntry) -> bool {
     let path = entry.path();
     if hidden_root
         .as_ref()
-        .is_some_and(|root| path.starts_with(root))
+        .is_some_and(|root| path.starts_with(&root.path))
     {
         return true;
     }
     let is_dir = entry.file_type().is_some_and(|kind| kind.is_dir());
     let hides = entry.depth() > 0 && is_dir && is_hidden_folder(path);
-    *hidden_root = hides.then(|| path.to_path_buf());
+    *hidden_root = hides.then(|| HiddenRoot {
+        path: path.to_path_buf(),
+        nested_project: path.join("project.godot").exists(),
+    });
     hides
 }
 

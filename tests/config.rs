@@ -140,7 +140,6 @@ fn config_errors(names: &[&str]) -> String {
 #[test]
 fn project_rule_mistakes_are_errors_with_a_position() {
     let names = [
-        "forbid-query",
         "forbid-unknown-key",
         "forbid-builtin-id",
         "forbid-stale-id",
@@ -155,6 +154,24 @@ fn project_rule_mistakes_are_errors_with_a_position() {
         "forbid-unknown-var",
         "forbid-empty-var",
         "forbid-backtrack-example",
+    ];
+    insta::assert_snapshot!(config_errors(&names));
+}
+
+#[test]
+fn require_rule_mistakes_are_errors_with_a_position() {
+    let names = [
+        "require-unknown-key",
+        "require-glob-class",
+        "require-glob-partial-double-star",
+        "require-placeholder-zero",
+        "require-placeholder-past-last",
+        "require-glob-no-file",
+        "require-companion-parent-path",
+        "require-res-glob",
+        "require-duplicate-id",
+        "require-rule-setting",
+        "require-multi-line-message",
     ];
     insta::assert_snapshot!(config_errors(&names));
 }
@@ -208,6 +225,21 @@ fn a_dependency_that_breaks_layers_and_protected_files_fails_both_rules() {
 fn project_rules_flag_each_line_their_pattern_matches_in_their_scan_mode() {
     let config = fixture("config").join("forbid.toml");
     let outcome = check_config(&fixture("forbid"), config).unwrap();
+    let root = fixture("config").display().to_string();
+    insta::with_settings!({ filters => vec![TIME] }, {
+        insta::assert_snapshot!(redact(&report(&outcome), &root));
+    });
+}
+
+/// Require rules: one violation per missing companion at the first source
+/// that needs it, companions under the excluded `tests/` and a `.gdignore`
+/// folder count, one inside a nested project doesn't, an excluded source
+/// needs none, an empty `**` match drops its slash, and a header allow
+/// covers the file.
+#[test]
+fn require_rules_flag_each_missing_companion_once() {
+    let config = fixture("config").join("require.toml");
+    let outcome = check_config(&fixture("require"), config).unwrap();
     let root = fixture("config").display().to_string();
     insta::with_settings!({ filters => vec![TIME] }, {
         insta::assert_snapshot!(redact(&report(&outcome), &root));

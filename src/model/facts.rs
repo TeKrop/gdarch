@@ -643,6 +643,10 @@ pub(crate) struct OnDisk {
     /// `.gdignore` folder or a nested project, and what is below it. They are
     /// on disk, but not in `existing`.
     pub(crate) hidden: BTreeSet<String>,
+    /// The path of every file the walk reached, excluded or below a
+    /// `.gdignore` folder, but not inside a nested project: what a
+    /// `[[require]]` companion can be.
+    pub(crate) files: BTreeSet<String>,
 }
 
 #[cfg(test)]
@@ -651,7 +655,7 @@ impl OnDisk {
     pub(crate) fn with_existing(paths: impl IntoIterator<Item = String>) -> Self {
         Self {
             existing: paths.into_iter().collect(),
-            hidden: BTreeSet::new(),
+            ..Self::default()
         }
     }
 }

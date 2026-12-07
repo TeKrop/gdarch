@@ -10,7 +10,7 @@ The published reference a built-in rule is based on, such as a GDQuest guide or 
 How strongly a source backs a rule. A verified source states the practice the rule checks. A loose source only points in its direction, for example without giving a number.
 
 **Family**
-The group a built-in rule belongs to: coupling, boundaries, node access or signals. It changes no result of a check. The docs group the rules index and the sidebar by family, and `check --statistics` counts the violations by family. There a `[[forbid]]` project rule's violations count under `project rules`, and stale baseline entries under `baseline`.
+The group a built-in rule belongs to: coupling, boundaries, node access or signals. It changes no result of a check. The docs group the rules index and the sidebar by family, and `check --statistics` counts the violations by family. There a project rule's violations count under `project rules`, and stale baseline entries under `baseline`.
 
 **Preset**
 A named bundle of rules, with default settings, that a user can enable in one line.
@@ -49,7 +49,7 @@ A baseline entry that accepts more violations than the project now has, or that 
 A rule that ships with the tool and cites at least one source.
 
 **Project rule**
-A rule a user writes for their own project. It may carry examples of code it must and must not flag, and the tool checks them on every run. It cites no source.
+A rule a user writes for their own project, as a `[[forbid]]` or a `[[require]]` table. A forbid rule is a regex over lines, and may carry examples of code it must and must not flag, which the tool checks on every run. A require rule gives each source file a companion file or folder, such as a test suite. A project rule cites no source.
 
 **Project file**
 A `.gd`, `.tscn` or `.tres` file the tool analyzes. It is one vertex of the dependency graph.

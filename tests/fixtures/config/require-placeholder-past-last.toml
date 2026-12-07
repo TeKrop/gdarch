@@ -1,0 +1,5 @@
+[[require]]
+id = "suite-per-script"
+message = "One suite per script."
+glob = "scenes/*.gd"
+companion = "tests/{1}/test_{2}.gd"

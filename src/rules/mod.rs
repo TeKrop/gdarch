@@ -34,6 +34,7 @@ mod port_only_use;
 mod private_member_access;
 mod protected_use;
 mod public_interface;
+mod require;
 mod root_attach;
 mod root_node_access;
 mod scene_inheritance_depth;
@@ -46,6 +47,7 @@ mod upward_node_access;
 
 pub(crate) use folder_cycle::tangle_files;
 pub(crate) use forbid::{Mask, Vars, variables};
+use glob::ExcludeEntries;
 pub(crate) use glob::{Exempt, Glob, all_script_files};
 
 pub(crate) trait Rule {
@@ -493,8 +495,8 @@ fn enable(
         });
         registry.add(meta.id, enabled, &resolved, config);
     }
-    for (rule, span) in projects {
-        enable_project_rule(rule, span, config, &mut registry)?;
+    for project in projects {
+        enable_project_rule(project, config, &mut registry)?;
     }
     Ok(registry)
 }
@@ -503,11 +505,12 @@ fn enable(
 /// ID is none of `builtins` and `projects`.
 fn check_ids(
     builtins: &[Registered],
-    projects: &[(forbid::ProjectRule, Range<usize>)],
+    projects: &[BuiltProject],
     config: &Config,
 ) -> Result<(), Error> {
-    let is_known =
-        |id: &str| is_builtin(builtins, id) || projects.iter().any(|(rule, _)| rule.id() == id);
+    let is_known = |id: &str| {
+        is_builtin(builtins, id) || projects.iter().any(|project| project.rule.id() == id)
+    };
     for entry in config.all_entries() {
         let id = entry.id.get_ref();
         if !is_known(id) {
@@ -526,13 +529,12 @@ fn check_ids(
     }
 }
 
-/// Adds the project rule `rule` to `registry` at the level `config` resolves
-/// for it. `span` is where its ID sits. A project rule starts at `error`
-/// whatever the preset (SPEC.md §6.5), and its `[rules]` and preset entries
-/// set only its level and `exclude`.
+/// Adds the project rule `project` to `registry` at the level `config`
+/// resolves for it. A project rule starts at `error` whatever the preset
+/// (SPEC.md §6.5), and its `[rules]` and preset entries set only its level
+/// and `exclude`.
 fn enable_project_rule(
-    rule: forbid::ProjectRule,
-    span: Range<usize>,
+    BuiltProject { rule, span, kind }: BuiltProject,
     config: &Config,
     registry: &mut Registry,
 ) -> Result<(), Error> {
@@ -544,17 +546,18 @@ fn enable_project_rule(
         .last()
         .filter(|_| !resolved.settings.is_empty())
     {
+        let table = kind.table();
         let message = format!(
-            "{id}: a project rule takes only a level here, set the rest in its `[[forbid]]` table"
+            "{id}: a project rule takes only a level here, set the rest in its `{table}` table"
         );
         return Err(config.error(setting, message));
     }
     let enabled = resolved.level.map(|level| Enabled {
-        rule: Box::new(rule),
+        rule,
         level,
         span,
         exclude,
-        scope: Scope::Line,
+        scope: kind.scope(),
         origin: RuleOrigin::Project,
     });
     registry.add(&id, enabled, &resolved, config);
@@ -587,23 +590,69 @@ fn take_exclude(id: &str, resolved: &mut Resolved, config: &Config) -> Result<Ex
     Ok(Exclude { globs, span })
 }
 
-/// The project rules of `config`, each with where its ID sits, after their
-/// examples pass. An ID must be kebab-case, unique and no built-in's.
+/// The kind of table a project rule comes from.
+#[derive(Debug, Clone, Copy)]
+enum ProjectKind {
+    Forbid,
+    Require,
+}
+
+impl ProjectKind {
+    /// The table as `gdarch.toml` writes it.
+    const fn table(self) -> &'static str {
+        match self {
+            Self::Forbid => "[[forbid]]",
+            Self::Require => "[[require]]",
+        }
+    }
+
+    /// Where the rule's violations sit: a `[[require]]` rule flags a whole file.
+    const fn scope(self) -> Scope {
+        match self {
+            Self::Forbid => Scope::Line,
+            Self::Require => Scope::File,
+        }
+    }
+}
+
+/// A project rule built from its table.
+struct BuiltProject {
+    rule: Box<dyn Rule>,
+    /// Where its ID sits.
+    span: Range<usize>,
+    kind: ProjectKind,
+}
+
+/// The project rules of `config`, `[[forbid]]` then `[[require]]`, after
+/// their examples pass. An ID must be kebab-case, unique across both kinds
+/// and no built-in's.
 fn project_rules(
     builtins: &[Registered],
     config: &Config,
     vars: &Vars,
     mask: Mask,
-) -> Result<Vec<(forbid::ProjectRule, Range<usize>)>, Error> {
+) -> Result<Vec<BuiltProject>, Error> {
     let mut seen = BTreeSet::new();
+    for id in config.project_ids() {
+        if let Some(message) = id_error(builtins, &seen, id.get_ref()) {
+            return Err(config.error(&id.span(), message));
+        }
+        seen.insert(id.get_ref().as_str());
+    }
     let mut rules = Vec::new();
     for table in config.forbid() {
-        let id = table.id.get_ref();
-        if let Some(message) = id_error(builtins, &seen, id) {
-            return Err(config.error(&table.id.span(), message));
-        }
-        seen.insert(id.as_str());
-        rules.push((forbid::build(config, table, vars, mask)?, table.id.span()));
+        rules.push(BuiltProject {
+            rule: Box::new(forbid::build(config, table, vars, mask)?),
+            span: table.id.span(),
+            kind: ProjectKind::Forbid,
+        });
+    }
+    for table in config.require() {
+        rules.push(BuiltProject {
+            rule: Box::new(require::build(config, table)?),
+            span: table.id.span(),
+            kind: ProjectKind::Require,
+        });
     }
     Ok(rules)
 }
@@ -638,10 +687,7 @@ pub(crate) fn known_ids(config: &Config) -> BTreeSet<String> {
     let builtins = builtins()
         .into_iter()
         .map(|builtin| builtin.meta.id.to_string());
-    let projects = config
-        .forbid()
-        .iter()
-        .map(|table| table.id.get_ref().clone());
+    let projects = config.project_ids().map(|id| id.get_ref().clone());
     builtins.chain(projects).collect()
 }
 
@@ -1186,10 +1232,12 @@ mod tests {
         let entries = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/src/rules")).unwrap();
         // A rule is a file `x.rs`, or a folder `x` when it has submodules.
         // `glob.rs` holds the glob type that rule settings share, and
-        // `forbid.rs` the project rules.
+        // `forbid.rs` and `require.rs` the project rules.
         let mut files: Vec<String> = entries
             .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-            .filter(|name| !["mod.rs", "glob.rs", "forbid.rs"].contains(&name.as_str()))
+            .filter(|name| {
+                !["mod.rs", "glob.rs", "forbid.rs", "require.rs"].contains(&name.as_str())
+            })
             .map(|name| name.trim_end_matches(".rs").to_string())
             .collect();
         files.sort();

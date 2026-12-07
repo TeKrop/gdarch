@@ -1,0 +1,23 @@
+# `tests/` is excluded, yet its files count as companions: under a
+# `.gdignore` folder too, but not inside a nested project.
+exclude = ["tests/"]
+
+[[require]]
+id = "tests-mirror-app"
+message = "tests/ mirrors app/."
+glob = "app/*/*.gd"
+companion = "tests/{1}/"
+
+[[require]]
+id = "suite-per-game-script"
+message = "One suite per script in app/game/."
+glob = "app/game/*.gd"
+exclude = ["app/game/rule.gd"]
+companion = "tests/game/test_{1}.gd"
+
+# An empty `**` match takes its slash with it: `app/main.tscn` needs `app/main.gd`.
+[[require]]
+id = "scene-with-script"
+message = "Each scene has a script of the same name."
+glob = "app/**/*.tscn"
+companion = "app/{1}/{2}.gd"

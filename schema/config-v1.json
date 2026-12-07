@@ -40,6 +40,13 @@
       },
       "default": {}
     },
+    "require": {
+      "description": "Project rules: a companion file or folder each source file needs.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Require"
+      }
+    },
     "rules": {
       "description": "Rule entries keyed by rule ID.",
       "type": "object",
@@ -1025,6 +1032,43 @@
       "required": [
         "paths",
         "allow"
+      ]
+    },
+    "Require": {
+      "description": "One `[[require]]` table: a project rule that gives each source file a\ncompanion file or folder.",
+      "type": "object",
+      "properties": {
+        "companion": {
+          "description": "The path each source needs. `{n}` is the text the n-th wildcard of\n`glob` matched, and a trailing `/` means a folder.",
+          "type": "string"
+        },
+        "exclude": {
+          "description": "Gitignore patterns for files of `glob` that need no companion.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "glob": {
+          "description": "The source files, as one glob relative to the project root: `*`\nmatches within a path segment and `**` at any depth.",
+          "type": "string"
+        },
+        "id": {
+          "description": "The rule's kebab-case ID, which `[rules]` and custom presets name.",
+          "type": "string"
+        },
+        "message": {
+          "description": "What the violation says, on one line, before ``Missing `<companion>`.``",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "message",
+        "glob",
+        "companion"
       ]
     },
     "RuleEntry": {

@@ -144,6 +144,9 @@ pub(crate) struct Project {
     pub(crate) warnings: Vec<Warning>,
     /// The Godot version whose engine names the project was checked against.
     pub(crate) godot: GodotVersion,
+    /// [`OnDisk::files`](super::OnDisk::files): every file a `[[require]]`
+    /// companion can be, sorted.
+    pub(crate) disk_files: BTreeSet<String>,
 }
 
 /// The Godot version a run checks as, and the one `project.godot` declares.

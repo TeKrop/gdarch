@@ -83,6 +83,21 @@ extends = "strict"
 dependency-cycle = "warn"
 ```
 
+## `require`
+
+Project rules: a companion file or folder each source file needs.
+
+```toml
+[[require]]
+id = "suite-per-game-script"
+message = "One suite per script in app/game/."
+glob = "app/game/*.gd"
+exclude = ["app/game/rule.gd"]
+companion = "tests/game/test_{1}.gd"
+```
+
+[Project rules](project-rules.md) explains how to write one and lists its fields.
+
 ## `rules`
 
 Rule entries keyed by rule ID.
@@ -157,6 +172,11 @@ A built-in preset, or the name of a custom one.
 ### `Protected`
 
 One `[[rules.protected-use.protected]]` table.
+
+### `Require`
+
+One `[[require]]` table: a project rule that gives each source file a
+companion file or folder.
 
 ### `RuleEntry`
 

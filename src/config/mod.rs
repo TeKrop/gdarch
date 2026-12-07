@@ -17,11 +17,13 @@ use crate::model::{Error, Level, Position, Warning};
 
 mod forbid;
 mod init;
+mod require;
 
 pub(crate) use forbid::{Forbid, Var};
 #[cfg(test)]
 pub(crate) use init::STARTER;
 pub(crate) use init::init;
+pub(crate) use require::Require;
 
 const FILE_NAME: &str = "gdarch.toml";
 
@@ -63,6 +65,9 @@ struct Raw {
     /// Project rules: a regex each line of the files they cover must not match.
     #[serde(default)]
     forbid: Vec<Forbid>,
+    /// Project rules: a companion file or folder each source file needs.
+    #[serde(default)]
+    require: Vec<Require>,
     /// Variables a `[[forbid]]` pattern names as `<<name>>`.
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "BTreeMap<String, Var>"))]
@@ -229,6 +234,7 @@ pub(crate) struct Config {
     extension_classes: BTreeSet<String>,
     wiring_scripts: Vec<Spanned<String>>,
     forbid: Vec<Forbid>,
+    require: Vec<Require>,
     vars: BTreeMap<Spanned<String>, Var>,
     /// The level flags of the command line, in their order. A later one wins.
     flags: Vec<LevelFlag>,
@@ -243,6 +249,17 @@ impl Config {
     /// The `[[forbid]]` tables, in file order.
     pub(crate) fn forbid(&self) -> &[Forbid] {
         &self.forbid
+    }
+
+    /// The `[[require]]` tables, in file order.
+    pub(crate) fn require(&self) -> &[Require] {
+        &self.require
+    }
+
+    /// The IDs of the `[[forbid]]` then the `[[require]]` tables, in file order.
+    pub(crate) fn project_ids(&self) -> impl Iterator<Item = &Spanned<String>> {
+        let forbid = self.forbid.iter().map(|table| &table.id);
+        forbid.chain(self.require.iter().map(|table| &table.id))
     }
 
     /// The top-level `exclude` patterns, rooted at the project root.
@@ -331,14 +348,7 @@ fn parse(root: &Path, file: ConfigFile) -> Result<Config, Error> {
     let raw: Raw = toml::from_str(&file.text)
         .map_err(|error| file.error(&error.span().unwrap_or_default(), error.message()))?;
     let rules = rule_entries(&file, raw.rules)?;
-    let mut presets: BTreeMap<String, CustomPreset> = raw
-        .presets
-        .into_iter()
-        .map(|(name, table)| custom_preset(&file, name, table))
-        .collect::<Result<_, _>>()?;
-    for preset in presets.values() {
-        ancestry(&file, &preset.name, &presets)?;
-    }
+    let mut presets = custom_presets(&file, raw.presets)?;
     let (chain, built_in) = match &raw.preset {
         Some(chosen) => ancestry(&file, chosen, &presets)?,
         None => (Vec::new(), Some(Preset::Recommended)),
@@ -353,6 +363,7 @@ fn parse(root: &Path, file: ConfigFile) -> Result<Config, Error> {
     let exclude = exclude_matcher(&file, root, &raw.exclude)?;
     let extension_classes = extension_classes(&file, raw.extension_classes)?;
     forbid::validate(&file, &raw.forbid, &raw.vars)?;
+    require::validate(&file, &raw.require)?;
     let unchosen_entries = presets.into_values().flat_map(|preset| preset.rules);
     Ok(Config {
         wiring_scripts: raw.wiring_scripts,
@@ -364,9 +375,26 @@ fn parse(root: &Path, file: ConfigFile) -> Result<Config, Error> {
         exclude,
         extension_classes,
         forbid: raw.forbid,
+        require: raw.require,
         vars: raw.vars,
         flags: Vec::new(),
     })
+}
+
+/// The `[presets.<name>]` tables, keyed by name, once each one's `extends`
+/// chain checks out.
+fn custom_presets(
+    file: &ConfigFile,
+    tables: BTreeMap<Spanned<String>, RuleTable>,
+) -> Result<BTreeMap<String, CustomPreset>, Error> {
+    let presets: BTreeMap<String, CustomPreset> = tables
+        .into_iter()
+        .map(|(name, table)| custom_preset(file, name, table))
+        .collect::<Result<_, _>>()?;
+    for preset in presets.values() {
+        ancestry(file, &preset.name, &presets)?;
+    }
+    Ok(presets)
 }
 
 fn rule_entries(file: &ConfigFile, table: RuleTable) -> Result<Vec<RuleEntry>, Error> {
@@ -495,6 +523,52 @@ pub(crate) fn res_path_error(pattern: &str) -> Option<String> {
     pattern
         .contains("res://")
         .then(|| format!("`{pattern}` is a res:// path, write it relative to the project root"))
+}
+
+/// The config error when `message`, the message of the project rule `id`,
+/// isn't one line of text.
+fn validate_message(
+    file: &ConfigFile,
+    id: &Spanned<String>,
+    message: &Spanned<String>,
+) -> Result<(), Error> {
+    let text = message.get_ref();
+    if text.trim().is_empty() || text.contains('\n') {
+        let text = format!("{}: `message` must be one line of text", id.get_ref());
+        return Err(file.error(&message.span(), text));
+    }
+    Ok(())
+}
+
+/// The config error of the first of `paths`, paths of the project rule `id`,
+/// that can't name project files.
+fn validate_paths<'a>(
+    file: &ConfigFile,
+    id: &Spanned<String>,
+    paths: impl IntoIterator<Item = &'a Spanned<String>>,
+) -> Result<(), Error> {
+    for entry in paths {
+        if let Some(message) = path_error(entry.get_ref()) {
+            let message = format!("{}: {message}", id.get_ref());
+            return Err(file.error(&entry.span(), message));
+        }
+    }
+    Ok(())
+}
+
+/// Why the project rule glob `pattern` can't name project files, if it can't.
+fn path_error(pattern: &str) -> Option<String> {
+    if pattern.is_empty() {
+        Some("a path can't be empty".to_string())
+    } else if pattern.starts_with('/') || Path::new(pattern).is_absolute() {
+        Some(format!(
+            "`{pattern}` is absolute, write it relative to the project root"
+        ))
+    } else if pattern.split('/').any(|segment| segment == "..") {
+        Some(format!("`{pattern}` leaves the project with `..`"))
+    } else {
+        res_path_error(pattern)
+    }
 }
 
 /// The matcher for the top-level `exclude` patterns.

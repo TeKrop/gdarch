@@ -1,11 +1,10 @@
 //! The `[[forbid]]` tables of project rules (SPEC.md §6.4).
 use std::collections::BTreeMap;
-use std::path::Path;
 
 use serde::Deserialize;
 use toml::Spanned;
 
-use super::{ConfigFile, res_path_error};
+use super::{ConfigFile, path_error, validate_message, validate_paths};
 use crate::model::{Error, Scan};
 
 /// One `[[forbid]]` table: a project rule.
@@ -43,10 +42,6 @@ pub(crate) struct Forbid {
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "Vec<String>"))]
     pub(crate) no_match: Vec<Spanned<String>>,
-    /// Reserved for tree-sitter queries.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(skip))]
-    query: Option<Spanned<toml::Value>>,
 }
 
 /// One `[vars.<name>]` table: what `<<name>>` stands for in a pattern.
@@ -87,15 +82,7 @@ pub(super) fn validate(
 /// without reading the project.
 fn validate_forbid(file: &ConfigFile, forbid: &Forbid) -> Result<(), Error> {
     let id = forbid.id.get_ref();
-    if let Some(query) = &forbid.query {
-        let message = format!("{id}: `query` arrives in a later release, use `pattern`");
-        return Err(file.error(&query.span(), message));
-    }
-    let message = forbid.message.get_ref();
-    if message.trim().is_empty() || message.contains('\n') {
-        let message = format!("{id}: `message` must be one line of text");
-        return Err(file.error(&forbid.message.span(), message));
-    }
+    validate_message(file, &forbid.id, &forbid.message)?;
     if let Some(paths) = &forbid.paths
         && paths.get_ref().is_empty()
     {
@@ -103,25 +90,5 @@ fn validate_forbid(file: &ConfigFile, forbid: &Forbid) -> Result<(), Error> {
         return Err(file.error(&paths.span(), message));
     }
     let paths = forbid.paths.iter().flat_map(Spanned::get_ref);
-    for entry in paths.chain(&forbid.exclude) {
-        if let Some(message) = path_error(entry.get_ref()) {
-            return Err(file.error(&entry.span(), format!("{id}: {message}")));
-        }
-    }
-    Ok(())
-}
-
-/// Why the project rule glob `pattern` can't name project files, if it can't.
-fn path_error(pattern: &str) -> Option<String> {
-    if pattern.is_empty() {
-        Some("a path can't be empty".to_string())
-    } else if pattern.starts_with('/') || Path::new(pattern).is_absolute() {
-        Some(format!(
-            "`{pattern}` is absolute, write it relative to the project root"
-        ))
-    } else if pattern.split('/').any(|segment| segment == "..") {
-        Some(format!("`{pattern}` leaves the project with `..`"))
-    } else {
-        res_path_error(pattern)
-    }
+    validate_paths(file, &forbid.id, paths.chain(&forbid.exclude))
 }
