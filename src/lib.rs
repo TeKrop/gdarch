@@ -283,7 +283,7 @@ fn analyze(
         parse_warnings,
     } = build_project(
         files,
-        &on_disk,
+        on_disk,
         &project_read.settings,
         config.extension_classes(),
         project_read.godot.version,

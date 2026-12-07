@@ -1,0 +1,11 @@
+---
+source: tests/config.rs
+expression: "redact(&report(&outcome), &root)"
+---
+tests/fixtures/require/app/card/ace.gd: error[tests-mirror-app] tests/ mirrors app/. Missing `tests/card/`.
+tests/fixtures/require/app/game/hand.gd: error[suite-per-game-script] One suite per script in app/game/. Missing `tests/game/test_hand.gd`.
+tests/fixtures/require/app/main.tscn: error[scene-with-script] Each scene has a script of the same name. Missing `app/main.gd`.
+tests/fixtures/require/app/net/peer.gd: error[tests-mirror-app] tests/ mirrors app/. Missing `tests/net/`.
+
+Checked 15 files (12 gd, 3 tscn) in [TIME]
+Found 4 errors

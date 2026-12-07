@@ -17,11 +17,13 @@ use crate::model::{Error, Level, Position, Warning};
 
 mod forbid;
 mod init;
+mod require;
 
 pub(crate) use forbid::{Forbid, Var};
 #[cfg(test)]
 pub(crate) use init::STARTER;
 pub(crate) use init::init;
+pub(crate) use require::Require;
 
 const FILE_NAME: &str = "gdarch.toml";
 
@@ -63,6 +65,9 @@ struct Raw {
     /// Project rules: a regex each line of the files they cover must not match.
     #[serde(default)]
     forbid: Vec<Forbid>,
+    /// Project rules: a companion file or folder each source file needs.
+    #[serde(default)]
+    require: Vec<Require>,
     /// Variables a `[[forbid]]` pattern names as `<<name>>`.
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "BTreeMap<String, Var>"))]
@@ -229,6 +234,7 @@ pub(crate) struct Config {
     extension_classes: BTreeSet<String>,
     wiring_scripts: Vec<Spanned<String>>,
     forbid: Vec<Forbid>,
+    require: Vec<Require>,
     vars: BTreeMap<Spanned<String>, Var>,
     /// The level flags of the command line, in their order. A later one wins.
     flags: Vec<LevelFlag>,
@@ -243,6 +249,11 @@ impl Config {
     /// The `[[forbid]]` tables, in file order.
     pub(crate) fn forbid(&self) -> &[Forbid] {
         &self.forbid
+    }
+
+    /// The `[[require]]` tables, in file order.
+    pub(crate) fn require(&self) -> &[Require] {
+        &self.require
     }
 
     /// The top-level `exclude` patterns, rooted at the project root.
@@ -331,14 +342,7 @@ fn parse(root: &Path, file: ConfigFile) -> Result<Config, Error> {
     let raw: Raw = toml::from_str(&file.text)
         .map_err(|error| file.error(&error.span().unwrap_or_default(), error.message()))?;
     let rules = rule_entries(&file, raw.rules)?;
-    let mut presets: BTreeMap<String, CustomPreset> = raw
-        .presets
-        .into_iter()
-        .map(|(name, table)| custom_preset(&file, name, table))
-        .collect::<Result<_, _>>()?;
-    for preset in presets.values() {
-        ancestry(&file, &preset.name, &presets)?;
-    }
+    let mut presets = custom_presets(&file, raw.presets)?;
     let (chain, built_in) = match &raw.preset {
         Some(chosen) => ancestry(&file, chosen, &presets)?,
         None => (Vec::new(), Some(Preset::Recommended)),
@@ -353,6 +357,7 @@ fn parse(root: &Path, file: ConfigFile) -> Result<Config, Error> {
     let exclude = exclude_matcher(&file, root, &raw.exclude)?;
     let extension_classes = extension_classes(&file, raw.extension_classes)?;
     forbid::validate(&file, &raw.forbid, &raw.vars)?;
+    require::validate(&file, &raw.require)?;
     let unchosen_entries = presets.into_values().flat_map(|preset| preset.rules);
     Ok(Config {
         wiring_scripts: raw.wiring_scripts,
@@ -364,9 +369,26 @@ fn parse(root: &Path, file: ConfigFile) -> Result<Config, Error> {
         exclude,
         extension_classes,
         forbid: raw.forbid,
+        require: raw.require,
         vars: raw.vars,
         flags: Vec::new(),
     })
+}
+
+/// The `[presets.<name>]` tables, keyed by name, once each one's `extends`
+/// chain checks out.
+fn custom_presets(
+    file: &ConfigFile,
+    tables: BTreeMap<Spanned<String>, RuleTable>,
+) -> Result<BTreeMap<String, CustomPreset>, Error> {
+    let presets: BTreeMap<String, CustomPreset> = tables
+        .into_iter()
+        .map(|(name, table)| custom_preset(file, name, table))
+        .collect::<Result<_, _>>()?;
+    for preset in presets.values() {
+        ancestry(file, &preset.name, &presets)?;
+    }
+    Ok(presets)
 }
 
 fn rule_entries(file: &ConfigFile, table: RuleTable) -> Result<Vec<RuleEntry>, Error> {

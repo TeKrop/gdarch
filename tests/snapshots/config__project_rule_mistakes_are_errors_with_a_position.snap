@@ -2,8 +2,7 @@
 source: tests/config.rs
 expression: config_errors(&names)
 ---
-[CONFIG]/forbid-query.toml:7:9: no-print: `query` arrives in a later release, use `pattern`
-[CONFIG]/forbid-unknown-key.toml:7:1: unknown field `level`, expected one of `id`, `message`, `paths`, `exclude`, `scan`, `pattern`, `match`, `no_match`, `query`
+[CONFIG]/forbid-unknown-key.toml:7:1: unknown field `level`, expected one of `id`, `message`, `paths`, `exclude`, `scan`, `pattern`, `match`, `no_match`
 [CONFIG]/forbid-builtin-id.toml:2:6: `fan-in` is a built-in rule, give the project rule another ID
 [CONFIG]/forbid-stale-id.toml:2:6: `stale-baseline-entry` names stale baseline entries, give the project rule another ID
 [CONFIG]/forbid-duplicate-id.toml:9:6: another project rule already has the ID `no-print`

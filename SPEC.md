@@ -34,7 +34,7 @@ In v0.1:
 
 - Godot 4.7 and 4.8, GDScript only. This is the one place SPEC lists the supported versions. Cite every supported tag with its own lines, and link to the newest supported version that has a stable release. Godot 4.8 has no tag in godotengine/godot yet, so `4.8-rc2` means build commit `5ba7e0ac`.
 - A CLI with four commands: `check`, `baseline`, `init`, `rule`.
-- 29 built-in rules in two presets, plus `[[forbid]]` project rules.
+- 29 built-in rules in two presets, plus `[[forbid]]` and `[[require]]` project rules.
 - Inline suppressions, per-rule exclusions and a baseline.
 - Five output formats: `concise`, `regular`, `full`, `json`, `github`.
 - A Zensical site on GitHub Pages, binaries for six targets, and a crates.io package from 0.1.0.
@@ -46,12 +46,11 @@ Out of v0.1:
 - Integration with gdsuite. gdarch is standalone with its own `gdarch.toml`.
 - Style and naming rules, which gdlint covers.
 - Complexity metrics that measure code inside a file (cognitive and cyclomatic complexity, function and file length). Interface width is a coupling rule (`public-interface`), not a complexity metric, because it counts what other files can depend on.
-- Repo-structure checks, such as tests mirroring the app folder.
+- Repo-structure checks other than companion files (6.7), such as lists that must match across `.md` and `.txt` files.
 - Performance rules, such as `get_node()` inside `_process()`.
 - Signal chain length and signal loops, which have no published source.
 - Checks that only guard export correctness, such as requiring the `[editable]` tag, or snake_case file and folder names. `missing-resource-path` already flags a `res://` path whose case differs from the file ([issue 184](https://github.com/TeKrop/gdarch/issues/184)).
 - A fact cache (planned for after v0.1, see [12.6](#126-speed-determinism-and-cache-readiness)).
-- Tree-sitter `query` matching and a `[[require]]` kind for project rules (after v0.1).
 - An HTML architecture report (after v0.1, its own map, [issue 30](https://github.com/TeKrop/gdarch/issues/30)).
 - A `--verbose` flag, `--format json` on `rule`, filtering for `baseline`, and listing project rules in `rule`.
 - Versioned docs, rule redirects, a changelog page and a playground on the site.
@@ -523,7 +522,12 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 ## 6. Project rules
 
-A project rule is a `[[forbid]]` table in `gdarch.toml`. It is a regex matched against each line of the files it covers, after gdarch masks comments and strings using the parse tree. It cites no source. Its examples run on every run.
+A project rule is a table in `gdarch.toml`, of one of two kinds. It cites no source.
+
+- `[[forbid]]` (6.1 to 6.4, 6.6): a regex matched against each line of the files it covers, after gdarch masks comments and strings using the parse tree. Its examples run on every run.
+- `[[require]]` (6.7): a companion file or folder each source file needs.
+
+Both kinds share `id`, `message` and `exclude`, with the same config errors, and the machinery of 6.5. An ID is unique across both kinds. A project rule reads only project files and never flags an external file.
 
 ### 6.1 Matching
 
@@ -534,7 +538,7 @@ A project rule is a `[[forbid]]` table in `gdarch.toml`. It is a regex matched a
   - `identifiers`: comments removed, and the contents of string, `&"StringName"` and `^"NodePath"` literals blanked, with the quotes kept. `$Path` and `%Name` stay.
 - `.tscn` and `.tres` lines are always read raw, whatever the mode.
 - One violation per line, at the column of the first match.
-- `pattern` is the only matcher. `query` is reserved: setting it gives a config error saying the field arrives in a later release.
+- `pattern` is the only matcher.
 
 ### 6.2 Examples
 
@@ -560,13 +564,12 @@ Unknown keys are config errors.
 | `pattern` | yes | | doesn't compile, names an unknown or empty variable, or hits the backtrack limit |
 | `match` | no | `[]` | an example not flagged |
 | `no_match` | no | `[]` | an example flagged |
-| `query` | reserved | | set at all |
 
 Paths are globs relative to the project root, and a directory stands for every file below it. `exclude` follows gitignore rules, so a bare `log.gd` matches that name in any folder. Project rules read only project files and never flag external files.
 
 ### 6.5 Shared machinery
 
-A project rule's ID works in `[rules]` level overrides and custom presets, like a built-in ID. It starts at `error` whatever the preset, and there is no `level` field in `[[forbid]]`. Suppressions and the baseline work on it unchanged (baseline key: the matched text). If a later release adds a built-in with the same ID, the user renames their rule.
+A project rule's ID works in `[rules]` level overrides and custom presets, like a built-in ID. It starts at `error` whatever the preset, and neither table has a `level` field. Suppressions and the baseline work on it unchanged: a `[[forbid]]` violation sits on a line, keyed by the matched text, and a `[[require]]` violation covers a file, keyed by the missing companion. `--statistics` counts both kinds under `project rules`. If a later release adds a built-in with the same ID, the user renames their rule.
 
 ### 6.6 Example
 
@@ -586,6 +589,47 @@ no_match = ['blueprint()', 'Log.info("hi")  # print(x)']
 ```
 
 teklondike's 31 forbid rules in `scripts/archlint.toml` are a test corpus, not a spec.
+
+### 6.7 `[[require]]`
+
+A `[[require]]` rule says that each source file has a companion file or folder. It doesn't check what a file contains.
+
+```toml
+[[require]]
+id = "tests-mirror-app"
+message = "tests/ mirrors app/."
+glob = "app/*/*.gd"
+companion = "tests/{1}/"
+
+[[require]]
+id = "suite-per-game-script"
+message = "One suite per script in app/game/."
+glob = "app/game/*.gd"
+exclude = ["app/game/rule.gd"]
+companion = "tests/game/test_{1}.gd"
+```
+
+Unknown keys are config errors. There is no `match`, `no_match` or `scan`.
+
+| Field | Required | Meaning | Config error when |
+|---|---|---|---|
+| `id` | yes | as in `[[forbid]]` | as in `[[forbid]]` |
+| `message` | yes | as in `[[forbid]]` | as in `[[forbid]]` |
+| `glob` | yes | the source files: one glob, `*` matches within a segment and `**` at any depth | matches no project file, uses `?` or `[...]`, has a `**` that isn't a whole segment, or is absolute, `res://` or has `..` |
+| `exclude` | no | as in `[[forbid]]` | as in `[[forbid]]` |
+| `companion` | yes | the path each source needs. `{n}` is the text the n-th wildcard of `glob` matched, from 1. A trailing `/` means a folder. | names `{0}` or an `{n}` past the last wildcard, or is absolute, `res://` or has `..` |
+
+- Sources are project files: `glob` matches only files the top-level `exclude` keeps, since excluded files get no violations (8.2), and never an external file.
+- A companion with no `{n}` is allowed. `{` around anything but digits is text.
+- An empty `**` match removes its slash: `app/**/*.gd` on `app/x.gd` gives `{1}` = `""`, and `tests/{1}/test_{2}.gd` becomes `tests/test_x.gd`.
+
+A companion is any file, of any type, at that path inside the project folder, as the discovery walk from the project root finds it. The top-level `exclude` and `.gdignore` don't hide a companion: teklondike excludes `tests/` and must still pass. Files inside a nested project (a subfolder with its own `project.godot`) and dot-named entries don't count. A folder companion needs at least one file below it, because git doesn't track an empty folder. `companion` can't leave the project, and the `{n}` values come from project paths.
+
+There is one file-level violation per missing companion, at the first source in sort order that needs it: ten files in `app/card/` with no `tests/card/` give one violation. The message is the rule's `message`, then ``Missing `<companion>`.``:
+
+```text
+app/ui/hud.gd: error[tests-mirror-app] tests/ mirrors app/. Missing `tests/ui/`.
+```
 
 ## 7. Configuration
 
@@ -608,6 +652,7 @@ teklondike's 31 forbid rules in `scripts/archlint.toml` are a test corpus, not a
 | `[presets.<name>]` | a custom preset, see 7.3 |
 | `[rules]` | rule entries keyed by rule ID, built-in or project |
 | `[[forbid]]` | a project rule, see 6 |
+| `[[require]]` | a project rule that needs a companion file, see 6.7 |
 | `[vars.<name>]` | a project-rule variable, see 6.3 |
 
 ### 7.3 Presets
@@ -795,6 +840,7 @@ An entry is `rule` + `path` + `key` + `count`, or `value` for threshold rules. T
 - node-access rules: the call as written, whitespace collapsed;
 - signal rules: the signal name;
 - `[[forbid]]`: the matched text;
+- `[[require]]`: the missing companion;
 - `dependency-cycle`, `class-ref-cycle` and `folder-cycle`: one entry per inner file pair, `path` the from-file and `key` the to-file.
 
 A run groups its violations by rule, path and key. If it finds more than the count allows, every occurrence of that key fails, and its message ends with `(baseline allows 2, found 3)`, or `(baseline allows 50, measured 53)` for a threshold rule. A stale entry uses the same wording. A violation with several keys, like a tangle, is baselined only when every key is.
@@ -834,7 +880,7 @@ Accepted cost: moving or renaming a file churns its entries.
 
 `-q` (`--quiet`) leaves the summary lines out of stdout, as ruff's `-q` does. The rule line and the stale entry line go with them. Every violation and stale entry still prints, `warn` level included, unlike eslint's `--quiet`. stderr keeps every warning, since a warning says gdarch couldn't read something. `json` keeps its whole document, `summary` included, and `sarif` its whole log. With `-o`, stdout gets nothing and the file still ends with the summary lines. In the text formats, a run with nothing to report prints nothing on stdout. The exit code doesn't change.
 
-`--statistics` replaces the violations and stale entries with their counts, as ruff's `--statistics` does, in four tables: `Rules`, `Files`, `Families` and `Levels`, separated by a blank line, then after another blank line a `Total` line: the word `Total`, two spaces and the number of counted items. Each line is a count right-aligned to the width of the total, two spaces, and the rule ID, the path from the cwd, the family name or the level as the text formats print it. Each table lists the highest count first, then by name. It counts what the report would list: the violations `--min-level` shows, then each stale entry under the rule `stale-baseline-entry` and the family `baseline`. A `[[forbid]]` rule's violations fall under the family `project rules`. Baselined violations don't count. The summary lines, the rule line and the stale entry line follow as usual, `-q` drops them, and `-o` writes the tables to the file. `concise`, `regular` and `full` print the same tables, and `github` prints them without color, escapes each path as its annotations do, and still writes the parse warning annotations after the tables. `json` and `sarif` have no statistics form, so `--format json --statistics` and `--format sarif --statistics` exit 2. The exit code doesn't change.
+`--statistics` replaces the violations and stale entries with their counts, as ruff's `--statistics` does, in four tables: `Rules`, `Files`, `Families` and `Levels`, separated by a blank line, then after another blank line a `Total` line: the word `Total`, two spaces and the number of counted items. Each line is a count right-aligned to the width of the total, two spaces, and the rule ID, the path from the cwd, the family name or the level as the text formats print it. Each table lists the highest count first, then by name. It counts what the report would list: the violations `--min-level` shows, then each stale entry under the rule `stale-baseline-entry` and the family `baseline`. A project rule's violations fall under the family `project rules`. Baselined violations don't count. The summary lines, the rule line and the stale entry line follow as usual, `-q` drops them, and `-o` writes the tables to the file. `concise`, `regular` and `full` print the same tables, and `github` prints them without color, escapes each path as its annotations do, and still writes the parse warning annotations after the tables. `json` and `sarif` have no statistics form, so `--format json --statistics` and `--format sarif --statistics` exit 2. The exit code doesn't change.
 
 A message describes the problem at its location and never restates the path the header opens with, since every format prints that path next to it. A cycle's chain is the exception, since it starts and ends at that path.
 

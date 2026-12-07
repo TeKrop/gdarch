@@ -130,6 +130,10 @@ const EXAMPLES: &[(&str, &str)] = &[
         "[[forbid]]\nid = \"print-through-log\"\nmessage = \"Every print() in app/ goes through Log.\"\npaths = [\"app/\"]\nexclude = [\"log.gd\"]\npattern = '\\bprint(_rich)?\\('\nmatch = ['print_rich(\"[b]hi[/b]\")']\nno_match = ['blueprint()', 'Log.info(\"hi\")  # print(x)']\n",
     ),
     (
+        "require",
+        "[[require]]\nid = \"suite-per-game-script\"\nmessage = \"One suite per script in app/game/.\"\nglob = \"app/game/*.gd\"\nexclude = [\"app/game/rule.gd\"]\ncompanion = \"tests/game/test_{1}.gd\"\n",
+    ),
+    (
         "vars",
         "[vars.spell_ids]\nglob = \"app/magik/spells/*.tres\"\nregex = '^id = &\"(\\w+)\"'\n",
     ),
@@ -176,7 +180,7 @@ pub(super) fn config_page(schema: &Value) -> String {
         if key == "rules" {
             page.push_str("\nA later entry wins: the built-in default, then each preset from the root of the `extends` chain to the chosen one, then `[rules]`. For one run, [`gdarch check`](cli/check.md) `--error`, `--warn` and `--ignore` set a rule's level after all of them.\n");
         }
-        if key == "forbid" {
+        if key == "forbid" || key == "require" {
             page.push_str("\n[Project rules](project-rules.md) explains how to write one and lists its fields.\n");
         }
     }

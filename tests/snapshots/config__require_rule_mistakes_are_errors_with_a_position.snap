@@ -1,0 +1,15 @@
+---
+source: tests/config.rs
+expression: config_errors(&names)
+---
+[CONFIG]/require-unknown-key.toml:6:1: unknown field `pattern`, expected one of `id`, `message`, `glob`, `exclude`, `companion`
+[CONFIG]/require-glob-class.toml:4:8: suite-per-script: `[ab].gd` uses `?` or `[...]`, write `*` or `**`
+[CONFIG]/require-glob-partial-double-star.toml:4:8: suite-per-script: `scenes**/*.gd` has a `**` that isn't a whole segment
+[CONFIG]/require-placeholder-zero.toml:5:13: suite-per-script: `companion` names `{0}`, but wildcards count from `{1}`
+[CONFIG]/require-placeholder-past-last.toml:5:13: suite-per-script: `companion` names `{2}`, but `glob` has 1 wildcard
+[CONFIG]/require-glob-no-file.toml:2:6: suite-per-script: `glob` `app/*.gd` matches no project file
+[CONFIG]/require-companion-parent-path.toml:5:13: suite-per-script: `../tests/test_{1}.gd` leaves the project with `..`
+[CONFIG]/require-res-glob.toml:4:8: suite-per-script: `res://scenes/*.gd` is a res:// path, write it relative to the project root
+[CONFIG]/require-duplicate-id.toml:7:6: another project rule already has the ID `suite-per-script`
+[CONFIG]/require-rule-setting.toml:2:20: suite-per-script: a project rule takes only a level here, set the rest in its `[[require]]` table
+[CONFIG]/require-multi-line-message.toml:3:11: suite-per-script: `message` must be one line of text

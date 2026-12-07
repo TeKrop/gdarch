@@ -21,9 +21,7 @@ pub(super) struct ProjectRule {
     message: String,
     /// `None` reads every project file.
     paths: Option<Vec<Glob>>,
-    exclude: Gitignore,
-    /// The `exclude` entries as written, for the warning on one that removes nothing.
-    exclude_entries: Vec<String>,
+    exclude: ExcludeEntries,
     scan: Scan,
     regex: Regex,
 }
@@ -148,20 +146,13 @@ pub(super) fn build(
         globs.map(|glob| Glob::new(glob.get_ref()).map_err(|message| error(glob, message)))
     });
     let paths = paths.map(Iterator::collect).transpose()?;
-    let mut exclude = GitignoreBuilder::new("");
-    for entry in &forbid.exclude {
-        exclude
-            .add_line(None, entry.get_ref())
-            .map_err(|source| error(entry, source.to_string()))?;
-    }
+    let exclude = ExcludeEntries::new(&forbid.exclude, &forbid.id)
+        .map_err(|(span, message)| error(span, message))?;
     let rule = ProjectRule {
         id: forbid.id.get_ref().clone(),
         message: forbid.message.get_ref().clone(),
         paths,
-        exclude: exclude
-            .build()
-            .map_err(|source| error(&forbid.id, source.to_string()))?,
-        exclude_entries: forbid.exclude.iter().map(|e| e.get_ref().clone()).collect(),
+        exclude,
         scan: forbid.scan,
         regex,
     };
@@ -324,22 +315,9 @@ impl ProjectRule {
         in_paths && !is_external(file)
     }
 
-    /// The last `exclude` entry, as written, that matches `file` or a folder
-    /// holding it: a pattern that removes it, or a `!` pattern that keeps it.
-    fn exclude_entry(&self, file: &str) -> Option<&str> {
-        match self.exclude.matched_path_or_any_parents(file, false) {
-            Match::Ignore(glob) | Match::Whitelist(glob) => Some(glob.original()),
-            Match::None => None,
-        }
-    }
-
     /// Whether the rule reads the project file `file`.
     fn reads(&self, file: &str) -> bool {
-        self.covers(file)
-            && !self
-                .exclude
-                .matched_path_or_any_parents(file, false)
-                .is_ignore()
+        self.covers(file) && !self.exclude.removes(file)
     }
 
     /// The violation at `flagged` in `file`: over the first match, by
@@ -389,16 +367,66 @@ impl Rule for ProjectRule {
             return Err(message);
         }
         let covered = project.files.iter().filter(|file| self.covers(file));
-        let used: BTreeSet<&str> = covered
-            .filter_map(|file| self.exclude_entry(file))
-            .collect();
-        let unused = self
-            .exclude_entries
-            .iter()
-            .filter(|entry| !used.contains(entry.as_str()));
-        Ok(unused
+        Ok(self.exclude.unused(covered))
+    }
+}
+
+/// The `exclude` list of a project rule: gitignore patterns for files it
+/// leaves out, as one matcher and as written.
+#[derive(Debug)]
+pub(super) struct ExcludeEntries {
+    matcher: Gitignore,
+    /// As written, for the warning on one that removes nothing.
+    entries: Vec<String>,
+}
+
+impl ExcludeEntries {
+    /// The matcher of `entries`, the `exclude` list of the project rule whose
+    /// ID is `id`, or the entry that is no gitignore pattern and why. A
+    /// failure with no entry to blame falls on `id`.
+    pub(super) fn new<'t>(
+        entries: &'t [Spanned<String>],
+        id: &'t Spanned<String>,
+    ) -> Result<Self, (&'t Spanned<String>, String)> {
+        let mut builder = GitignoreBuilder::new("");
+        for entry in entries {
+            builder
+                .add_line(None, entry.get_ref())
+                .map_err(|source| (entry, source.to_string()))?;
+        }
+        Ok(Self {
+            matcher: builder.build().map_err(|source| (id, source.to_string()))?,
+            entries: entries
+                .iter()
+                .map(|entry| entry.get_ref().clone())
+                .collect(),
+        })
+    }
+
+    /// Whether an entry removes the project file `file`.
+    pub(super) fn removes(&self, file: &str) -> bool {
+        self.matcher
+            .matched_path_or_any_parents(file, false)
+            .is_ignore()
+    }
+
+    /// The last entry, as written, that matches `file` or a folder holding
+    /// it: a pattern that removes it, or a `!` pattern that keeps it.
+    fn entry(&self, file: &str) -> Option<&str> {
+        match self.matcher.matched_path_or_any_parents(file, false) {
+            Match::Ignore(glob) | Match::Whitelist(glob) => Some(glob.original()),
+            Match::None => None,
+        }
+    }
+
+    /// One config warning per entry that matches none of `files`.
+    pub(super) fn unused<'p>(&self, files: impl Iterator<Item = &'p String>) -> Vec<String> {
+        let used: BTreeSet<&str> = files.filter_map(|file| self.entry(file)).collect();
+        let unused = self.entries.iter();
+        let unused = unused.filter(|entry| !used.contains(entry.as_str()));
+        unused
             .map(|entry| format!("`exclude` entry `{entry}` removes no file"))
-            .collect())
+            .collect()
     }
 }
 

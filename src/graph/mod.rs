@@ -37,7 +37,9 @@ fn scripts_by_path(scripts: &[ScriptFacts]) -> BTreeMap<&str, &ScriptFacts> {
 /// so nothing in `build` may read them.
 pub(crate) fn build(
     files: Vec<String>,
-    OnDisk { existing, hidden }: &OnDisk,
+    OnDisk {
+        existing, hidden, ..
+    }: &OnDisk,
     Facts {
         mut scripts,
         mut scenes,
@@ -83,6 +85,8 @@ pub(crate) fn build(
         inherited_scenes: inherited_scenes(scenes, &resolver),
         warnings,
         godot,
+        // `analyze` moves the walk's files in, since the graph never reads them.
+        disk_files: BTreeSet::new(),
         // Last, since the resolver borrows it.
         files,
     }

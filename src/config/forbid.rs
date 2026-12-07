@@ -43,10 +43,6 @@ pub(crate) struct Forbid {
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "Vec<String>"))]
     pub(crate) no_match: Vec<Spanned<String>>,
-    /// Reserved for tree-sitter queries.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(skip))]
-    query: Option<Spanned<toml::Value>>,
 }
 
 /// One `[vars.<name>]` table: what `<<name>>` stands for in a pattern.
@@ -87,15 +83,7 @@ pub(super) fn validate(
 /// without reading the project.
 fn validate_forbid(file: &ConfigFile, forbid: &Forbid) -> Result<(), Error> {
     let id = forbid.id.get_ref();
-    if let Some(query) = &forbid.query {
-        let message = format!("{id}: `query` arrives in a later release, use `pattern`");
-        return Err(file.error(&query.span(), message));
-    }
-    let message = forbid.message.get_ref();
-    if message.trim().is_empty() || message.contains('\n') {
-        let message = format!("{id}: `message` must be one line of text");
-        return Err(file.error(&forbid.message.span(), message));
-    }
+    validate_message(file, &forbid.id, &forbid.message)?;
     if let Some(paths) = &forbid.paths
         && paths.get_ref().is_empty()
     {
@@ -103,9 +91,35 @@ fn validate_forbid(file: &ConfigFile, forbid: &Forbid) -> Result<(), Error> {
         return Err(file.error(&paths.span(), message));
     }
     let paths = forbid.paths.iter().flat_map(Spanned::get_ref);
-    for entry in paths.chain(&forbid.exclude) {
+    validate_paths(file, &forbid.id, paths.chain(&forbid.exclude))
+}
+
+/// The config error when `message`, the message of the project rule `id`,
+/// isn't one line of text.
+pub(super) fn validate_message(
+    file: &ConfigFile,
+    id: &Spanned<String>,
+    message: &Spanned<String>,
+) -> Result<(), Error> {
+    let text = message.get_ref();
+    if text.trim().is_empty() || text.contains('\n') {
+        let text = format!("{}: `message` must be one line of text", id.get_ref());
+        return Err(file.error(&message.span(), text));
+    }
+    Ok(())
+}
+
+/// The config error of the first of `paths`, paths of the project rule `id`,
+/// that can't name project files.
+pub(super) fn validate_paths<'a>(
+    file: &ConfigFile,
+    id: &Spanned<String>,
+    paths: impl IntoIterator<Item = &'a Spanned<String>>,
+) -> Result<(), Error> {
+    for entry in paths {
         if let Some(message) = path_error(entry.get_ref()) {
-            return Err(file.error(&entry.span(), format!("{id}: {message}")));
+            let message = format!("{}: {message}", id.get_ref());
+            return Err(file.error(&entry.span(), message));
         }
     }
     Ok(())

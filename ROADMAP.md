@@ -6,10 +6,6 @@ Planned work, grouped by theme. Items have no order and no dates. Each links its
 
 - Godot editor integration and an Asset Library listing ([#175](https://github.com/TeKrop/gdarch/issues/175))
 
-## Rules and engine
-
-- Tree-sitter `query` matching and a `[[require]]` kind for project rules ([#219](https://github.com/TeKrop/gdarch/issues/219))
-
 ## Reports
 
 - A spec for an HTML architecture report ([#30](https://github.com/TeKrop/gdarch/issues/30))
