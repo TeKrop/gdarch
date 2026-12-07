@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1](https://github.com/TeKrop/gdarch/compare/v0.2.0...v0.2.1) - 2026-12-07
+
+### Added
+
+- Add a [[require]] kind for project rules ([#293](https://github.com/TeKrop/gdarch/pull/293))
+- Add the root-attach rule ([#291](https://github.com/TeKrop/gdarch/pull/291))
+- Add an exempt setting to the cycle rules ([#289](https://github.com/TeKrop/gdarch/pull/289))
+- Add the member-by-name rule ([#287](https://github.com/TeKrop/gdarch/pull/287))
+- Add the unused-file rule ([#286](https://github.com/TeKrop/gdarch/pull/286))
+
+### Fixed
+
+- Escape control characters from project text in terminal output ([#290](https://github.com/TeKrop/gdarch/pull/290))
+
+### Other
+
+- Drop the autoload-invades item from the roadmap
+- Drop the export-preload-default rule
+- Rule out a file-name case rule in SPEC 1
+
 ## [0.2.0](https://github.com/TeKrop/gdarch/compare/v0.1.1...v0.2.0) - 2026-12-06
 
 ### Added
