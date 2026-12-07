@@ -1,5 +1,5 @@
-//! Every fact type, and the library's `Error`. This module imports nothing
-//! from the crate.
+//! Every fact type, and the library's `Error`. This module imports only
+//! `GodotVersion` from `engine`.
 mod analysis;
 mod baseline;
 mod error;
