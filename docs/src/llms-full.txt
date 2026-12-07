@@ -6002,7 +6002,7 @@ The fields of a `[[require]]` table follow. gdarch rejects unknown keys.
 |---|---|---|---|
 | `id` | yes | | the same errors as in `[[forbid]]`. IDs are unique across both kinds. |
 | `message` | yes | | empty or several lines |
-| `glob` | yes | | absolute, `res://`, `..`, uses `?` or `[...]`, has a `**` that isn't a whole folder name, or matches no project file |
+| `glob` | yes | | absolute, `res://`, `..`, uses `?`, `[...]` or `{...}`, has a `**` that isn't a whole folder name, or matches no project file |
 | `exclude` | no | `[]` | the same errors as in `[[forbid]]` |
 | `companion` | yes | | absolute, `res://`, `..`, or names `{0}` or a wildcard past the last one of `glob` |
 

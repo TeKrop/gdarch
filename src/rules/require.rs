@@ -89,8 +89,10 @@ fn placeholder_error(index: usize, wildcards: usize) -> String {
 /// wildcard, or why it isn't one. `*` matches within a segment, and a `**`
 /// segment matches any number of folders, none included.
 fn glob_regex(glob: &str) -> Result<String, String> {
-    if glob.contains(['?', '[']) {
-        return Err(format!("`{glob}` uses `?` or `[...]`, write `*` or `**`"));
+    if glob.contains(['?', '[', '{']) {
+        return Err(format!(
+            "`{glob}` uses `?`, `[...]` or `{{...}}`, write `*` or `**`"
+        ));
     }
     let segments: Vec<&str> = glob.split('/').collect();
     let (last, folders) = segments.split_last().unwrap_or((&"", &[]));
@@ -149,7 +151,8 @@ fn pieces(template: &str) -> Vec<Piece> {
 
 /// The companion path `companion` gives with `wildcards`, the text each
 /// wildcard matched, 0-based, without the empty segments an empty `**`
-/// match leaves. It ends with `/` when `companion` does, for a folder.
+/// match leaves. It ends with `/` when `companion` does, for a folder,
+/// unless the path is empty: the project root.
 fn fill(companion: &[Piece], wildcards: &[&str]) -> String {
     let filled: String = companion
         .iter()
@@ -164,7 +167,11 @@ fn fill(companion: &[Piece], wildcards: &[&str]) -> String {
         .collect();
     let path = segments.join("/");
     let folder = matches!(companion.last(), Some(Piece::Text(text)) if text.ends_with('/'));
-    if folder { format!("{path}/") } else { path }
+    if folder && !path.is_empty() {
+        format!("{path}/")
+    } else {
+        path
+    }
 }
 
 /// The text each wildcard of `glob` matched in `file`, empty for a `**`
@@ -181,8 +188,12 @@ fn wildcards<'f>(glob: &Regex, file: &'f str) -> Option<Vec<&'f str>> {
 }
 
 /// Whether `companion`, a path from [`fill`], is on disk among `files`: the
-/// file itself, or a file below the folder.
+/// file itself, or a file below the folder. An empty path is the project
+/// root, which always exists.
 fn exists(files: &BTreeSet<String>, companion: &str) -> bool {
+    if companion.is_empty() {
+        return true;
+    }
     if !companion.ends_with('/') {
         return files.contains(companion);
     }
@@ -222,9 +233,10 @@ impl Rule for RequireRule {
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
         let mut first_source: BTreeMap<String, &str> = BTreeMap::new();
-        let sources = self
-            .matched(project)
-            .filter(|file| !self.exclude.removes(file));
+        let sources = project
+            .files
+            .iter()
+            .filter(|file| !is_external(file) && !self.exclude.removes(file));
         let needs = sources.filter_map(|source| Some((self.companion(source)?, source)));
         for (companion, source) in needs {
             first_source.entry(companion).or_insert(source);
@@ -291,6 +303,7 @@ mod tests {
                 "app/a/x.gd",
                 Some("docs/a/x.gd.md"),
             ),
+            ("app/**/*.gd", "{1}/", "app/x.gd", Some("")),
             ("app/*.gd", "README.md", "app/x.gd", Some("README.md")),
             ("app/*.gd", "{a}/{1}", "app/x.gd", Some("{a}/x")),
             ("app/*.gd", "x", "app/ui/hud.gd", None),
@@ -304,8 +317,8 @@ mod tests {
     }
 
     #[test]
-    fn a_glob_with_a_question_mark_a_class_or_a_partial_double_star_is_no_glob() {
-        for glob in ["app/?.gd", "app/[ab].gd", "app/a**.gd"] {
+    fn a_glob_with_a_question_mark_a_class_braces_or_a_partial_double_star_is_no_glob() {
+        for glob in ["app/?.gd", "app/[ab].gd", "app/{a,b}.gd", "app/a**.gd"] {
             assert!(glob_regex(glob).is_err(), "{glob}");
         }
     }

@@ -3,7 +3,7 @@ source: tests/config.rs
 expression: config_errors(&names)
 ---
 [CONFIG]/require-unknown-key.toml:6:1: unknown field `pattern`, expected one of `id`, `message`, `glob`, `exclude`, `companion`
-[CONFIG]/require-glob-class.toml:4:8: suite-per-script: `[ab].gd` uses `?` or `[...]`, write `*` or `**`
+[CONFIG]/require-glob-class.toml:4:8: suite-per-script: `[ab].gd` uses `?`, `[...]` or `{...}`, write `*` or `**`
 [CONFIG]/require-glob-partial-double-star.toml:4:8: suite-per-script: `scenes**/*.gd` has a `**` that isn't a whole segment
 [CONFIG]/require-placeholder-zero.toml:5:13: suite-per-script: `companion` names `{0}`, but wildcards count from `{1}`
 [CONFIG]/require-placeholder-past-last.toml:5:13: suite-per-script: `companion` names `{2}`, but `glob` has 1 wildcard

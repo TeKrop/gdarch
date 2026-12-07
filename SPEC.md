@@ -615,7 +615,7 @@ Unknown keys are config errors. There is no `match`, `no_match` or `scan`.
 |---|---|---|---|
 | `id` | yes | as in `[[forbid]]` | as in `[[forbid]]` |
 | `message` | yes | as in `[[forbid]]` | as in `[[forbid]]` |
-| `glob` | yes | the source files: one glob, `*` matches within a segment and `**` at any depth | matches no project file, uses `?` or `[...]`, has a `**` that isn't a whole segment, or is absolute, `res://` or has `..` |
+| `glob` | yes | the source files: one glob, `*` matches within a segment and `**` at any depth | matches no project file, uses `?`, `[...]` or `{...}`, has a `**` that isn't a whole segment, or is absolute, `res://` or has `..` |
 | `exclude` | no | as in `[[forbid]]` | as in `[[forbid]]` |
 | `companion` | yes | the path each source needs. `{n}` is the text the n-th wildcard of `glob` matched, from 1. A trailing `/` means a folder. | names `{0}` or an `{n}` past the last wildcard, or is absolute, `res://` or has `..` |
 
