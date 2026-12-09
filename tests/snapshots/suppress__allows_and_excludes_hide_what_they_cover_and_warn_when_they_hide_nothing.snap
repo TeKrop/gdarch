@@ -1,9 +1,10 @@
 ---
 source: tests/suppress.rs
+assertion_line: 47
 expression: "report(&[])"
 ---
-warning: [ROOT]/gdarch.toml:7:20: dependency-cycle: exclude entry `nothing` excludes no violation
-warning: [ROOT]/gdarch.toml:11:16: folder-cycle: exclude entry `other.gd` excludes no violation
+warning: [ROOT]/gdarch.toml:7:42: dependency-cycle: exclude entry `nothing` excludes no violation
+warning: [ROOT]/gdarch.toml:11:38: folder-cycle: exclude entry `other.gd` excludes no violation
 warning: excluded/e.gd:5:29: `gdarch:allow no-print` covers no violation
 warning: loud.gd:3:55: `gdarch:allow fan-out` covers no violation
 warning: wiring.gd:17:34: `gdarch:allow no-print` covers no violation

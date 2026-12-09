@@ -60,8 +60,37 @@ pub(crate) trait Rule {
     /// The config warnings the rule's settings give on `project`, or the
     /// config error when they don't fit its files. `check` runs only after
     /// this passes.
-    fn review(&self, _project: &Project) -> Result<Vec<String>, String> {
+    fn review(&self, _project: &Project) -> Result<Vec<Note>, Note> {
         Ok(Vec::new())
+    }
+}
+
+/// A config warning or error from a rule's `review`, at the setting it names.
+#[derive(Debug)]
+pub(crate) struct Note {
+    message: String,
+    /// Where the setting sits in the config. `None` puts the note at the
+    /// rule's entry.
+    span: Option<Range<usize>>,
+}
+
+impl Note {
+    /// The note `message` at `span` in the config.
+    pub(crate) const fn at(span: Range<usize>, message: String) -> Self {
+        Self {
+            message,
+            span: Some(span),
+        }
+    }
+}
+
+impl From<String> for Note {
+    /// The note `message` at the rule's entry, for one that names no setting.
+    fn from(message: String) -> Self {
+        Self {
+            message,
+            span: None,
+        }
     }
 }
 
@@ -385,16 +414,10 @@ pub(crate) struct Enabled {
 #[derive(Debug, Default)]
 pub(crate) struct Exclude {
     pub(crate) globs: Vec<Glob>,
-    /// Where the entry that set the list sits, for the warning on a glob that
-    /// excludes nothing. Empty when no entry did, so there is no glob.
-    pub(crate) span: Range<usize>,
 }
 
-/// The config warnings every rule's `review` gives on `project`, each at its
-/// rule's settings in `config`.
-// shortcut: a warning or error points at the rule entry, not at the setting it
-// names, because settings deserialize from a plain table. Keep spans in the
-// settings if users can't find the entry.
+/// The config warnings every rule's `review` gives on `project`, each at the
+/// setting it names in `config`, else at its rule's settings.
 pub(crate) fn review(
     rules: &[Enabled],
     project: &Project,
@@ -403,13 +426,15 @@ pub(crate) fn review(
     let mut warnings = Vec::new();
     for enabled in rules {
         let id = enabled.rule.id();
+        let span = |note: &Note| note.span.clone().unwrap_or_else(|| enabled.span.clone());
         let found = enabled
             .rule
             .review(project)
-            .map_err(|message| config.error(&enabled.span, format!("{id}: {message}")))?;
+            .map_err(|note| config.error(&span(&note), format!("{id}: {}", note.message)))?;
         let found = found.into_iter();
-        warnings
-            .extend(found.map(|message| config.warning(&enabled.span, format!("{id}: {message}"))));
+        warnings.extend(
+            found.map(|note| config.warning(&span(&note), format!("{id}: {}", note.message))),
+        );
     }
     Ok(warnings)
 }
@@ -421,7 +446,7 @@ pub(crate) fn wiring_files(config: &Config, files: &[String]) -> Result<BTreeSet
     let entries = config.wiring_scripts();
     let error = |index: usize, message| config.error(&entries[index].span(), message);
     let globs = (entries.iter().enumerate())
-        .map(|(index, entry)| Glob::new(entry.get_ref()).map_err(|message| error(index, message)))
+        .map(|(index, entry)| Glob::new(entry).map_err(|message| error(index, message)))
         .collect::<Result<Vec<_>, _>>()?;
     let matched = all_script_files("wiring-scripts", &globs, files)
         .map_err(|(index, message)| error(index, message))?;
@@ -475,7 +500,7 @@ fn enable(
 ) -> Result<Registry, Error> {
     let projects = project_rules(builtins, config, vars, mask)?;
     check_ids(builtins, &projects, config)?;
-    let document = config.document();
+    let document = config.document()?;
     let mut registry = Registry {
         enabled: Vec::new(),
         warnings: Vec::new(),
@@ -599,7 +624,7 @@ fn take_exclude(id: &str, resolved: &mut Resolved<'_>, config: &Config) -> Resul
     let span = resolved.exclude_span.clone().unwrap_or_default();
     let globs = Vec::deserialize(ValueDeserializer::from(exclude))
         .map_err(|error| config.error(&span, format!("{id}: exclude: {}", error.message())))?;
-    Ok(Exclude { globs, span })
+    Ok(Exclude { globs })
 }
 
 /// The kind of table a project rule comes from.
@@ -943,7 +968,7 @@ mod tests {
     /// settings as a plain table.
     fn fan_out(text: &str) -> (Option<Level>, toml::Table) {
         let config = crate::config::from_text(text).unwrap();
-        let resolved = resolve(FAN_OUT.id, None, &config, &config.document());
+        let resolved = resolve(FAN_OUT.id, None, &config, &config.document().unwrap());
         let settings = Spanned::new(0..0, DeValue::Table(resolved.settings));
         let settings = toml::Table::deserialize(ValueDeserializer::from(settings)).unwrap();
         (resolved.level, settings)
@@ -1106,7 +1131,7 @@ mod tests {
     }
 
     fn glob(text: &str) -> Glob {
-        toml::Value::String(text.to_string()).try_into().unwrap()
+        Glob::new(&Spanned::new(0..0, text.to_string())).unwrap()
     }
 
     #[test]
@@ -1192,8 +1217,8 @@ mod tests {
 
     #[test]
     fn a_glob_rejects_a_res_path() {
-        let glob: Result<Glob, _> = toml::Value::String("res://a.gd".into()).try_into();
-        assert!(glob.err().unwrap().message().contains("res:// path"));
+        let glob = Glob::new(&Spanned::new(0..0, "res://a.gd".to_string()));
+        assert!(glob.err().unwrap().contains("res:// path"));
     }
 
     #[test]
@@ -1229,7 +1254,7 @@ mod tests {
             .unwrap()
             .meta;
         let config = crate::config::from_text(config).unwrap();
-        resolve(id, preset_level(meta, &config), &config, &config.document()).level
+        resolve(id, preset_level(meta, &config), &config, &config.document().unwrap()).level
     }
 
     #[test]

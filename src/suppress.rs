@@ -322,7 +322,7 @@ fn unused_excludes(
         });
         warnings.extend(shown.map(|(_, glob)| {
             let message = format!("{id}: exclude entry `{}` excludes no violation", glob.text);
-            config.warning(&enabled.exclude.span, message)
+            config.warning(&glob.span, message)
         }));
     }
     warnings

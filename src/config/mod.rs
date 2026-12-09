@@ -330,10 +330,12 @@ impl Config {
 
     /// The file parsed again with the span of every value, for rule settings
     /// to keep the spans of their entries.
-    pub(crate) fn document(&self) -> DeTable<'_> {
-        DeTable::parse(&self.file.text)
-            .expect("the config parsed when it loaded")
-            .into_inner()
+    pub(crate) fn document(&self) -> Result<DeTable<'_>, Error> {
+        let document = DeTable::parse(&self.file.text).map_err(|error| {
+            let span = error.span().unwrap_or_default();
+            self.file.error(&span, error.message())
+        })?;
+        Ok(document.into_inner())
     }
 
     /// A config error at `span` in the file.

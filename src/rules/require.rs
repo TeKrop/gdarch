@@ -6,7 +6,7 @@ use std::ops::Bound;
 use fancy_regex::Regex;
 use toml::Spanned;
 
-use super::{ExcludeEntries, Rule, unread_reason};
+use super::{ExcludeEntries, Note, Rule, unread_reason};
 use crate::config::{Config, Require};
 use crate::model::{Error, Project, Violation, is_external};
 
@@ -15,9 +15,9 @@ use crate::model::{Error, Project, Violation, is_external};
 pub(super) struct RequireRule {
     id: String,
     message: String,
-    /// `glob` as written, for the error when it matches no project file
-    /// and for the reason it reads nothing.
-    glob_text: String,
+    /// `glob` as written and where, for the error when it matches no
+    /// project file and for the reason it reads nothing.
+    glob_text: Spanned<String>,
     /// `glob` as an anchored regex with one group per wildcard.
     glob: Regex,
     exclude: ExcludeEntries,
@@ -57,7 +57,7 @@ pub(super) fn build(config: &Config, require: &Require) -> Result<RequireRule, E
     Ok(RequireRule {
         id: require.id.get_ref().clone(),
         message: require.message.get_ref().clone(),
-        glob_text: require.glob.get_ref().clone(),
+        glob_text: require.glob.clone(),
         glob,
         exclude,
         companion,
@@ -248,11 +248,12 @@ impl Rule for RequireRule {
         out.extend(missing.map(|(companion, source)| self.violation(source, companion)));
     }
 
-    fn review(&self, project: &Project) -> Result<Vec<String>, String> {
+    fn review(&self, project: &Project) -> Result<Vec<Note>, Note> {
         if self.matched(project).next().is_none() {
-            let text = &self.glob_text;
+            let text = self.glob_text.get_ref();
             let reason = unread_reason(project, |file| wildcards(&self.glob, file).is_some());
-            return Err(format!("`glob` `{text}` {reason}"));
+            let message = format!("`glob` `{text}` {reason}");
+            return Err(Note::at(self.glob_text.span(), message));
         }
         Ok(self.exclude.unused(self.matched(project)))
     }

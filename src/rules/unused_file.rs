@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use super::glob::Glob;
 use super::{
-    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Setting, Source, Strength,
+    Builtin, Family, Fix, FixtureFile, Meta, Note, Preset, Rule, Scope, Setting, Source, Strength,
     declare_rule,
 };
 use crate::model::{Level, Project, Uses, Violation};
@@ -131,13 +131,16 @@ impl Rule for UnusedFile {
         Self::META.id
     }
 
-    fn review(&self, project: &Project) -> Result<Vec<String>, String> {
+    fn review(&self, project: &Project) -> Result<Vec<Note>, Note> {
         match self
             .entries
             .iter()
             .find(|glob| glob.matches_no_file(project))
         {
-            Some(glob) => Err(format!("entry `{}` matches no project file", glob.text)),
+            Some(glob) => Err(Note::at(
+                glob.span.clone(),
+                format!("entry `{}` matches no project file", glob.text),
+            )),
             None => Ok(Vec::new()),
         }
     }
@@ -176,14 +179,15 @@ mod tests {
 
     #[test]
     fn an_entry_that_matches_no_project_file_is_a_config_error() {
-        let rule: UnusedFile = toml::from_str(r#"entries = ["tools", "tolls"]"#).unwrap();
+        let text = r#"entries = ["tools", "tolls"]"#;
+        let rule: UnusedFile = toml::from_str(text).unwrap();
         let project = Project {
             files: vec!["tools/bake.gd".to_string()],
             ..Project::default()
         };
-        assert_eq!(
-            rule.review(&project),
-            Err("entry `tolls` matches no project file".to_string())
-        );
+        let note = rule.review(&project).unwrap_err();
+        assert_eq!(note.message, "entry `tolls` matches no project file");
+        let at = text.find("\"tolls\"").unwrap();
+        assert_eq!(note.span, Some(at..at + "\"tolls\"".len()));
     }
 }

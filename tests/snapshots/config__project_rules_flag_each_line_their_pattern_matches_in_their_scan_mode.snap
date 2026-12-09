@@ -1,8 +1,9 @@
 ---
 source: tests/config.rs
+assertion_line: 261
 expression: "redact(&report(&outcome), &root)"
 ---
-warning: [CONFIG]/forbid.toml:36:6: print-through-log: `exclude` entry `nothing.gd` removes no file
+warning: [CONFIG]/forbid.toml:39:22: print-through-log: `exclude` entry `nothing.gd` removes no file
 tests/fixtures/forbid/app/game.gd:3:3: warning[raw-game] Game is named, even in a comment.
 tests/fixtures/forbid/app/game.gd:6:2: error[game-outside-rules] Reach Game only through Game.Rules.
 tests/fixtures/forbid/app/game.gd:6:2: warning[identifier-game] Game is named outside a string.

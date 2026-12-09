@@ -1,8 +1,8 @@
 use serde::{Deserialize, Deserializer};
 
 use super::{
-    Builtin, Example, Family, Field, Fix, FixtureFile, Glob, Meta, Preset, Rule, Scope, Setting,
-    Source, Strength, declare_rule,
+    Builtin, Example, Family, Field, Fix, FixtureFile, Glob, Meta, Note, Preset, Rule, Scope,
+    Setting, Source, Strength, declare_rule,
 };
 use crate::model::{Dependency, Level, Project, Violation};
 
@@ -241,21 +241,21 @@ impl Protected {
 
     /// The config error for the first `paths` or `allow` entry that matches
     /// no project file, or an `allow` entry inside the entry's paths.
-    fn error(&self, project: &Project) -> Option<String> {
+    fn error(&self, project: &Project) -> Option<Note> {
         if let Some(glob) = self.paths.iter().find(|glob| glob.matches_no_file(project)) {
-            return Some(format!("path `{}` matches no project file", glob.text));
+            let message = format!("path `{}` matches no project file", glob.text);
+            return Some(Note::at(glob.span.clone(), message));
         }
         if let Some(glob) = self.allow.iter().find(|glob| glob.matches_no_file(project)) {
-            return Some(format!("allow `{}` matches no project file", glob.text));
+            let message = format!("allow `{}` matches no project file", glob.text);
+            return Some(Note::at(glob.span.clone(), message));
         }
         let inside = self
             .allow
             .iter()
             .find(|glob| self.holds_inside(glob, project))?;
-        Some(format!(
-            "allow `{}` sits inside its own entry's paths",
-            inside.text
-        ))
+        let message = format!("allow `{}` sits inside its own entry's paths", inside.text);
+        Some(Note::at(inside.span.clone(), message))
     }
 
     /// Whether `allow` sits inside the entry's paths: at each file it
@@ -323,7 +323,7 @@ impl Rule for ProtectedUse {
         }));
     }
 
-    fn review(&self, project: &Project) -> Result<Vec<String>, String> {
+    fn review(&self, project: &Project) -> Result<Vec<Note>, Note> {
         if let Some(error) = self.protected.iter().find_map(|entry| entry.error(project)) {
             return Err(error);
         }
@@ -334,10 +334,11 @@ impl Rule for ProtectedUse {
         let unused = allows.filter(|&(entry, allow)| !entry.is_used(allow, project));
         Ok(unused
             .map(|(_, allow)| {
-                format!(
+                let message = format!(
                     "no dependency into its protected files uses allow `{}`",
                     allow.text
-                )
+                );
+                Note::at(allow.span.clone(), message)
             })
             .collect())
     }
