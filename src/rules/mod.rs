@@ -964,18 +964,18 @@ mod tests {
 
     /// A resolved `fan-out` entry, with its settings as a plain table.
     #[derive(Debug, PartialEq)]
-    struct Resolved {
+    struct Merged {
         level: Option<Level>,
         settings: toml::Table,
     }
 
     /// The `fan-out` entries of the config `text`, resolved.
-    fn fan_out(text: &str) -> Resolved {
+    fn fan_out(text: &str) -> Merged {
         let config = crate::config::from_text(text).unwrap();
         let resolved = resolve(FAN_OUT.id, None, &config, &config.document().unwrap());
         let settings = Spanned::new(0..0, DeValue::Table(resolved.settings));
         let settings = toml::Table::deserialize(ValueDeserializer::from(settings)).unwrap();
-        Resolved {
+        Merged {
             level: resolved.level,
             settings,
         }
@@ -1011,7 +1011,7 @@ mod tests {
             fan-out = "error"
             "#,
         );
-        let expected = Resolved {
+        let expected = Merged {
             level: Some(Level::Error),
             settings: toml::toml! { max = 12 },
         };
@@ -1031,7 +1031,7 @@ mod tests {
             fan-out = { level = "error", max = 3, exclude = ["a", "b"] }
             "#,
         );
-        let expected = Resolved {
+        let expected = Merged {
             level: Some(Level::Error),
             settings: toml::toml! { max = 3 exclude = ["c"] },
         };
