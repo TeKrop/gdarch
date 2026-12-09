@@ -204,16 +204,18 @@ fn each_unused_allow_warns_at_its_own_entry() {
         .filter(|w| w.message.ends_with("uses allow `log.gd`"))
         .filter_map(|w| w.position.as_ref().map(|at| (at.line, at.column)))
         .collect();
-    // Each `"log.gd"` in the file, as a 1-based line and column.
     let expected: Vec<(usize, usize)> = text
         .match_indices("\"log.gd\"")
-        .map(|(at, _)| {
-            let before = &text[..at];
-            let line_start = before.rfind('\n').map_or(0, |newline| newline + 1);
-            (before.matches('\n').count() + 1, at - line_start + 1)
-        })
+        .map(|(at, _)| line_column(&text, at))
         .collect();
     assert_eq!(warned, expected, "{:?}", outcome.warnings);
+}
+
+/// The 1-based line and column of the byte `at` in `text`.
+fn line_column(text: &str, at: usize) -> (usize, usize) {
+    let before = &text[..at];
+    let line_start = before.rfind('\n').map_or(0, |newline| newline + 1);
+    (before.matches('\n').count() + 1, at - line_start + 1)
 }
 
 #[test]
