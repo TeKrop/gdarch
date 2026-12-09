@@ -1254,7 +1254,8 @@ mod tests {
             .unwrap()
             .meta;
         let config = crate::config::from_text(config).unwrap();
-        resolve(id, preset_level(meta, &config), &config, &config.document().unwrap()).level
+        let document = config.document().unwrap();
+        resolve(id, preset_level(meta, &config), &config, &document).level
     }
 
     #[test]
