@@ -47,7 +47,7 @@ mod upward_node_access;
 
 pub(crate) use folder_cycle::tangle_files;
 pub(crate) use forbid::{Mask, Vars, variables};
-use glob::ExcludeEntries;
+use glob::{ExcludeEntries, unread_reason};
 pub(crate) use glob::{Exempt, Glob, all_script_files};
 
 pub(crate) trait Rule {
