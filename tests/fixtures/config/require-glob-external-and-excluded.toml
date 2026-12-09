@@ -1,0 +1,7 @@
+exclude = ["/*.gd", "game", "same", "scenes"]
+
+[[require]]
+id = "suite-per-script"
+message = "One suite per script."
+glob = "**/*.gd"
+companion = "tests/{1}/test_{2}.gd"

@@ -168,7 +168,7 @@ The fields of a `[[require]]` table follow. gdarch rejects unknown keys.
 |---|---|---|---|
 | `id` | yes | | the same errors as in `[[forbid]]`. IDs are unique across both kinds. |
 | `message` | yes | | empty or several lines |
-| `glob` | yes | | absolute, `res://`, `..`, uses `?`, `[...]` or `{...}`, has a `**` that isn't a whole folder name, or matches no project file |
+| `glob` | yes | | absolute, `res://`, `..`, uses `?`, `[...]` or `{...}`, has a `**` that isn't a whole folder name, or matches no project file. When `glob` matches files that the top-level `exclude` or a `.gdignore` removes, the error says so. When it matches only files of other types, the error says it matches no `.gd`, `.tscn` or `.tres` file. When it matches only external files, the error says gdarch never flags them, and when it also matches removed files, the error names those instead. |
 | `exclude` | no | `[]` | the same errors as in `[[forbid]]` |
 | `companion` | yes | | absolute, `res://`, `..`, or names `{0}` or a wildcard past the last one of `glob` |
 

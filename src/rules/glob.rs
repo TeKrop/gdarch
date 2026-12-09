@@ -81,6 +81,33 @@ impl Glob {
     }
 }
 
+/// Why a project rule's glob, which matches no project file, reads nothing,
+/// given whether it matches a file on disk. Project rules read only project
+/// files, and never flag an external file (SPEC.md §6.4). A removed script or
+/// scene wins over an external file, since the user can bring it back.
+pub(crate) fn unread_reason(project: &Project, matches: impl Fn(&str) -> bool) -> &'static str {
+    let on_disk: Vec<&String> = project
+        .disk_files
+        .iter()
+        .filter(|file| matches(file))
+        .collect();
+    let is_project_file = |file: &&String| project.files.binary_search(file).is_ok();
+    let is_read_type =
+        |file: &&String| matches!(FileKind::of(file), Some(FileKind::Script | FileKind::Scene));
+    let mut removed = on_disk.iter().filter(|file| !is_project_file(file));
+    if on_disk.is_empty() {
+        "matches no project file"
+    } else if removed.any(is_read_type) {
+        "matches files the top-level `exclude` or a `.gdignore` removes, and no project file"
+    } else if on_disk.iter().any(is_project_file) {
+        // Only `[[require]]` gets here: a `[[forbid]]` glob that matches an
+        // external file matches a project file.
+        "matches only files under `addons/`, which gdarch never flags"
+    } else {
+        "matches no `.gd`, `.tscn` or `.tres` file"
+    }
+}
+
 /// The globs of an `exempt` setting as one matcher rooted at the project root,
 /// in the gitignore syntax of the top-level `exclude`. A directory stands for
 /// every file below it, and a glob with no `/` matches at any depth.

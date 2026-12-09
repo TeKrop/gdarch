@@ -81,7 +81,7 @@ The project root is the folder holding `project.godot`. gdarch finds it by searc
 - A `.uid` file is not a vertex. Since Godot 4.4, `player.gd.uid` holds the uid of `player.gd`. Discovery reads its bytes, and the `scene` module parses it for the uid table.
 - An `.import` file is not a vertex either. `icon.png.import` holds the uid of `icon.png` as `uid=` in its `[remap]` section, where the editor writes it on every import (`editor/file_system/editor_file_system.cpp`, 4.7-stable, lines 2683-2717; 4.8-rc2, lines 2688-2722). Discovery reads its bytes, and the `scene` module parses it for the uid table. For `unused-file`, the `scene` module also keeps every complete `res://` or `uid://` string of an `.import` file, such as a model's external material in `[params]` `_subresources`, but not the paths of an option that the same dictionary turns off with `<option>/enabled = false`. Godot loads an external material only while `use_external/enabled` is true (`editor/import/3d/resource_importer_scene.cpp`, 4.7-stable, line 1650; build commit 5ba7e0ac, lines 1638-1643 and 1687). gdarch never reads `.godot/uid_cache.bin`, which is editor state in a folder discovery skips.
 - Other files (`.png`, `.glb` and so on) are not vertices. A path to one still counts as existing for `missing-resource-path`.
-- Users drop test folders from the project with the top-level `exclude`. A `[[forbid]]` rule then doesn't read them either (6.4).
+- Users drop test folders from the project with the top-level `exclude`. A `[[forbid]]` rule then doesn't read them, and a `[[require]]` `glob` doesn't take them as sources (6.4).
 
 ### 2.4 The target Godot version
 
@@ -617,7 +617,7 @@ Unknown keys are config errors. There is no `match`, `no_match` or `scan`.
 |---|---|---|---|
 | `id` | yes | as in `[[forbid]]` | as in `[[forbid]]` |
 | `message` | yes | as in `[[forbid]]` | as in `[[forbid]]` |
-| `glob` | yes | the source files: one glob, `*` matches within a segment and `**` at any depth | matches no project file, uses `?`, `[...]` or `{...}`, has a `**` that isn't a whole segment, or is absolute, `res://` or has `..` |
+| `glob` | yes | the source files: one glob, `*` matches within a segment and `**` at any depth | matches no project file, uses `?`, `[...]` or `{...}`, has a `**` that isn't a whole segment, or is absolute, `res://` or has `..`. When `glob` matches files that the top-level `exclude` or a `.gdignore` removes, the error says so. When it matches only files of other types, the error says it matches no `.gd`, `.tscn` or `.tres` file. When it matches only external files, the error says gdarch never flags them, and when it also matches removed files, the error names those instead. |
 | `exclude` | no | as in `[[forbid]]` | as in `[[forbid]]` |
 | `companion` | yes | the path each source needs. `{n}` is the text the n-th wildcard of `glob` matched, from 1. A trailing `/` means a folder. | names `{0}` or an `{n}` past the last wildcard, or is absolute, `res://` or has `..` |
 

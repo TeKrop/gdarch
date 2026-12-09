@@ -145,8 +145,8 @@ pub(crate) struct Project {
     /// The Godot version whose engine names the project was checked against.
     pub(crate) godot: GodotVersion,
     /// [`OnDisk::files`](super::OnDisk::files): every file a `[[require]]`
-    /// companion can be, sorted. It also tells why a `[[forbid]]` `paths`
-    /// entry reads nothing.
+    /// companion can be, sorted. It also tells why a project rule's glob
+    /// reads nothing.
     pub(crate) disk_files: BTreeSet<String>,
 }
 

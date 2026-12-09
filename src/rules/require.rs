@@ -6,7 +6,7 @@ use std::ops::Bound;
 use fancy_regex::Regex;
 use toml::Spanned;
 
-use super::{ExcludeEntries, Rule};
+use super::{ExcludeEntries, Rule, unread_reason};
 use crate::config::{Config, Require};
 use crate::model::{Error, Project, Violation, is_external};
 
@@ -15,7 +15,8 @@ use crate::model::{Error, Project, Violation, is_external};
 pub(super) struct RequireRule {
     id: String,
     message: String,
-    /// `glob` as written, for the error when it matches no project file.
+    /// `glob` as written, for the error when it matches no project file
+    /// and for the reason it reads nothing.
     glob_text: String,
     /// `glob` as an anchored regex with one group per wildcard.
     glob: Regex,
@@ -249,10 +250,9 @@ impl Rule for RequireRule {
 
     fn review(&self, project: &Project) -> Result<Vec<String>, String> {
         if self.matched(project).next().is_none() {
-            return Err(format!(
-                "`glob` `{}` matches no project file",
-                self.glob_text
-            ));
+            let text = &self.glob_text;
+            let reason = unread_reason(project, |file| wildcards(&self.glob, file).is_some());
+            return Err(format!("`glob` `{text}` {reason}"));
         }
         Ok(self.exclude.unused(self.matched(project)))
     }
