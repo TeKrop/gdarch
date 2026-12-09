@@ -558,7 +558,7 @@ Unknown keys are config errors.
 |---|---|---|---|
 | `id` | yes | | not kebab-case, duplicates another project rule, or equals a built-in ID, `all` or `stale-baseline-entry` |
 | `message` | yes | | empty or multi-line. No placeholders. |
-| `paths` | no | every project file | empty, absolute, `res://`, `..`, or an entry matching no project file |
+| `paths` | no | every project file | empty, absolute, `res://`, `..`, or an entry matching no project file. The error says when the entry matches only files that the top-level `exclude` or a `.gdignore` removes, or only files of other types. |
 | `exclude` | no | `[]` | same path errors as `paths`. An entry that removes nothing is a config warning. |
 | `scan` | no | `"code"` | not `raw`, `code` or `identifiers` |
 | `pattern` | yes | | doesn't compile, names an unknown or empty variable, or hits the backtrack limit |
@@ -566,6 +566,8 @@ Unknown keys are config errors.
 | `no_match` | no | `[]` | an example flagged |
 
 Paths are globs relative to the project root, and a directory stands for every file below it. `exclude` follows gitignore rules, so a bare `log.gd` matches that name in any folder. Project rules read only project files and never flag external files.
+
+A `[[forbid]]` rule reads the same files as the built-in rules: the `.gd`, `.tscn` and `.tres` files that discovery keeps (2.3). It never reads a file that the top-level `exclude` removes, nor another text type such as `.po` or `project.godot`. A rule that reached past them would give project rules a second notion of the project, and checks across other text files are out of scope (1). A project that keeps conventions for its tests either leaves `tests/` in the project and excludes it per rule (8.2), or checks those files with another tool. A `[[require]]` companion differs because gdarch only checks that it exists and never reads it (6.7).
 
 ### 6.5 Shared machinery
 

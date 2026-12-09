@@ -13,6 +13,8 @@ var s := "     "
 [CONFIG]/forbid-bad-pattern.toml:4:11: no-print: `pattern` doesn't compile: Parsing error at position 6: Opening parenthesis without closing parenthesis
 [CONFIG]/forbid-rule-setting.toml:2:12: no-print: a project rule takes only a level here, set the rest in its `[[forbid]]` table
 [CONFIG]/forbid-paths-no-file.toml:2:6: no-print: `paths` entry `nowhere` matches no project file
+[CONFIG]/forbid-paths-excluded.toml:4:6: no-print: `paths` entry `game/*.gd` matches only files the top-level `exclude` or a `.gdignore` removes from the project
+[CONFIG]/forbid-paths-other-type.toml:2:6: no-print: `paths` entry `icon.png` matches no file gdarch reads (.gd, .tscn, .tres)
 [CONFIG]/forbid-multi-line-message.toml:3:11: no-print: `message` must be one line of text
 [CONFIG]/forbid-parent-path.toml:5:10: no-print: `../other` leaves the project with `..`
 [CONFIG]/forbid-unknown-var.toml:4:11: no-spell: `pattern` names `<<spell_ids>>`, an unknown variable

@@ -120,7 +120,7 @@ gdarch rejects unknown keys.
 |---|---|---|---|
 | `id` | yes | | not kebab-case, the ID of another project rule, a built-in ID, `all` or `stale-baseline-entry` |
 | `message` | yes | | empty or several lines. It has no placeholders. |
-| `paths` | no | every project file | empty, absolute, `res://`, `..`, or an entry that matches no project file |
+| `paths` | no | every project file | empty, absolute, `res://`, `..`, or an entry that matches no project file. The error says when the entry matches only files that the top-level `exclude` or a `.gdignore` removes, or only files of other types. |
 | `exclude` | no | `[]` | the same path errors as `paths`. An entry that removes nothing gives a config warning. |
 | `scan` | no | `"code"` | not `raw`, `code` or `identifiers` |
 | `pattern` | yes | | doesn't compile, names an unknown variable, or hits the backtrack limit on an example or a line. The error names the file and line. |
@@ -128,6 +128,8 @@ gdarch rejects unknown keys.
 | `no_match` | no | `[]` | an example gdarch flags |
 
 Paths are globs relative to the project root, and a directory stands for every file below it. `exclude` follows gitignore rules, so a bare `log.gd` matches that name in any folder. A project rule reads only project files and never flags an external file, such as one under `addons/`.
+
+A `[[forbid]]` rule reads the same files as the built-in rules: the `.gd`, `.tscn` and `.tres` files of the project. It doesn't read a file that the top-level `exclude` removes, or another text type such as `.po` or `project.godot`. When you want a forbid rule on your tests, keep `tests/` in the project and add it to the `exclude` of each built-in rule that flags it. Or leave `tests/` out and check its files with another tool.
 
 ## Companion files
 

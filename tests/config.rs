@@ -149,6 +149,8 @@ fn project_rule_mistakes_are_errors_with_a_position() {
         "forbid-bad-pattern",
         "forbid-rule-setting",
         "forbid-paths-no-file",
+        "forbid-paths-excluded",
+        "forbid-paths-other-type",
         "forbid-multi-line-message",
         "forbid-parent-path",
         "forbid-unknown-var",
