@@ -1,6 +1,5 @@
 ---
 source: tests/config.rs
-assertion_line: 183
 expression: config_errors(&names)
 ---
 [CONFIG]/require-unknown-key.toml:6:1: unknown field `pattern`, expected one of `id`, `message`, `glob`, `exclude`, `companion`
@@ -13,6 +12,7 @@ expression: config_errors(&names)
 [CONFIG]/require-glob-other-type.toml:2:6: suite-per-script: `glob` `*.png` matches no `.gd`, `.tscn` or `.tres` file
 [CONFIG]/require-glob-mixed.toml:4:6: suite-per-script: `glob` `scenes/*` matches files the top-level `exclude` or a `.gdignore` removes, and no project file
 [CONFIG]/require-glob-external.toml:2:6: suite-per-script: `glob` `addons/*/*.gd` matches only files under `addons/`, which gdarch never flags
+[CONFIG]/require-glob-external-and-excluded.toml:4:6: suite-per-script: `glob` `**/*.gd` matches files the top-level `exclude` or a `.gdignore` removes, and no project file
 [CONFIG]/require-companion-parent-path.toml:5:13: suite-per-script: `../tests/test_{1}.gd` leaves the project with `..`
 [CONFIG]/require-res-glob.toml:4:8: suite-per-script: `res://scenes/*.gd` is a res:// path, write it relative to the project root
 [CONFIG]/require-duplicate-id.toml:7:6: another project rule already has the ID `suite-per-script`

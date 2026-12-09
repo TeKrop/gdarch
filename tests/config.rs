@@ -174,6 +174,7 @@ fn require_rule_mistakes_are_errors_with_a_position() {
         "require-glob-other-type",
         "require-glob-mixed",
         "require-glob-external",
+        "require-glob-external-and-excluded",
         "require-companion-parent-path",
         "require-res-glob",
         "require-duplicate-id",
