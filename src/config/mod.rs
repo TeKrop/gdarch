@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use serde::Deserialize;
 use toml::Spanned;
+use toml::de::DeTable;
 
 use crate::model::{Error, Level, Position, Warning};
 
@@ -172,10 +173,30 @@ impl LevelFlag {
 pub(crate) struct RuleEntry {
     pub(crate) id: Spanned<String>,
     pub(crate) level: Option<RuleLevel>,
-    /// The table without `level`, for the rule to deserialize.
-    pub(crate) settings: toml::Table,
+    /// The custom preset that holds the entry, or `None` in `[rules]`.
+    preset: Option<String>,
     /// Where the entry's value sits, for errors about its settings.
     pub(crate) span: Range<usize>,
+}
+
+impl RuleEntry {
+    /// The entry's settings in `document`, the config's spanned table, without `level`.
+    pub(crate) fn settings<'d>(&self, document: &DeTable<'d>) -> DeTable<'d> {
+        let id = self.id.get_ref().as_str();
+        let value = match &self.preset {
+            Some(preset) => document
+                .get("presets")
+                .and_then(|presets| presets.get_ref().get(preset.as_str())),
+            None => document.get("rules"),
+        };
+        let entry = value.and_then(|table| table.get_ref().get(id));
+        let mut settings = entry
+            .and_then(|entry| entry.get_ref().as_table())
+            .cloned()
+            .unwrap_or_default();
+        settings.remove("level");
+        settings
+    }
 }
 
 /// The config file's path and text, which turn byte spans into positions.
@@ -307,6 +328,14 @@ impl Config {
         self.entries.iter().chain(&self.unchosen_entries)
     }
 
+    /// The file parsed again with the span of every value, for rule settings
+    /// to keep the spans of their entries.
+    pub(crate) fn document(&self) -> DeTable<'_> {
+        DeTable::parse(&self.file.text)
+            .expect("the config parsed when it loaded")
+            .into_inner()
+    }
+
     /// A config error at `span` in the file.
     pub(crate) fn error(&self, span: &Range<usize>, message: impl Into<String>) -> Error {
         self.file.error(span, message)
@@ -347,7 +376,7 @@ pub(crate) fn load(root: &Path, explicit: Option<&Path>) -> Result<Config, Error
 fn parse(root: &Path, file: ConfigFile) -> Result<Config, Error> {
     let raw: Raw = toml::from_str(&file.text)
         .map_err(|error| file.error(&error.span().unwrap_or_default(), error.message()))?;
-    let rules = rule_entries(&file, raw.rules)?;
+    let rules = rule_entries(&file, raw.rules, None)?;
     let mut presets = custom_presets(&file, raw.presets)?;
     let (chain, built_in) = match &raw.preset {
         Some(chosen) => ancestry(&file, chosen, &presets)?,
@@ -397,10 +426,15 @@ fn custom_presets(
     Ok(presets)
 }
 
-fn rule_entries(file: &ConfigFile, table: RuleTable) -> Result<Vec<RuleEntry>, Error> {
+/// The entries of `table`, the `[rules]` table or the custom preset `preset`'s.
+fn rule_entries(
+    file: &ConfigFile,
+    table: RuleTable,
+    preset: Option<&str>,
+) -> Result<Vec<RuleEntry>, Error> {
     table
         .into_iter()
-        .map(|(id, value)| rule_entry(file, id, value))
+        .map(|(id, value)| rule_entry(file, id, value, preset))
         .collect()
 }
 
@@ -424,7 +458,7 @@ fn custom_preset(
     let preset = CustomPreset {
         name: name.clone(),
         extends: extends.transpose()?,
-        rules: rule_entries(file, table)?,
+        rules: rule_entries(file, table, Some(name.get_ref()))?,
     };
     Ok((name.into_inner(), preset))
 }
@@ -490,20 +524,22 @@ fn rule_entry(
     file: &ConfigFile,
     id: Spanned<String>,
     value: Spanned<toml::Value>,
+    preset: Option<&str>,
 ) -> Result<RuleEntry, Error> {
     let span = value.span();
-    let (level, settings) = match value.into_inner() {
+    let level = match value.into_inner() {
         toml::Value::Table(mut table) => {
             let level = table.remove("level");
-            let level = level.map(|level| rule_level(file, level, &span));
-            (level.transpose()?, table)
+            level
+                .map(|level| rule_level(file, level, &span))
+                .transpose()?
         }
-        level => (Some(rule_level(file, level, &span)?), toml::Table::new()),
+        level => Some(rule_level(file, level, &span)?),
     };
     Ok(RuleEntry {
         id,
         level,
-        settings,
+        preset: preset.map(str::to_owned),
         span,
     })
 }
