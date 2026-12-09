@@ -58,6 +58,11 @@ impl Glob {
         })
     }
 
+    /// The note `message` at the glob in the config.
+    pub(crate) fn note(&self, message: String) -> Note {
+        Note::at(self.span.clone(), message)
+    }
+
     /// The deepest of the project file `file` and its folders that the glob
     /// matches: `app/ui` for `app/ui/hud.gd` and the glob `app/ui`.
     pub(crate) fn matched_prefix<'p>(&self, file: &'p str) -> Option<&'p str> {

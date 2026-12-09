@@ -1,6 +1,5 @@
 ---
 source: tests/config.rs
-assertion_line: 192
 expression: "redact(&report, &root)"
 ---
 warning: [CONFIG]/boundary-warnings.toml:3:10: port-only-use: no script extends the port `log.gd`

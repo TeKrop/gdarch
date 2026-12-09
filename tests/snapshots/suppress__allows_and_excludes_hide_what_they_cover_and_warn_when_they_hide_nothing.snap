@@ -1,6 +1,5 @@
 ---
 source: tests/suppress.rs
-assertion_line: 47
 expression: "report(&[])"
 ---
 warning: [ROOT]/gdarch.toml:7:42: dependency-cycle: exclude entry `nothing` excludes no violation

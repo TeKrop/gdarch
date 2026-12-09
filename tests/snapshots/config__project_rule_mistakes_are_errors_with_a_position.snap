@@ -1,6 +1,5 @@
 ---
 source: tests/config.rs
-assertion_line: 161
 expression: config_errors(&names)
 ---
 [CONFIG]/forbid-unknown-key.toml:7:1: unknown field `level`, expected one of `id`, `message`, `paths`, `exclude`, `scan`, `pattern`, `match`, `no_match`

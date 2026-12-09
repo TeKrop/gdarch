@@ -247,8 +247,8 @@ impl PortOnlyUse {
     fn unextended(&self, port: &str) -> Note {
         let message = format!("no script extends the port `{port}`");
         match self.ports.iter().find(|glob| glob.matches(port)) {
-            Some(glob) => Note::at(glob.span.clone(), message),
-            None => message.into(),
+            Some(glob) => glob.note(message),
+            None => Note::at_entry(message),
         }
     }
 }
@@ -270,7 +270,7 @@ impl Rule for PortOnlyUse {
 
     fn review(&self, project: &Project) -> Result<Vec<Note>, Note> {
         let ports = all_script_files("port", &self.ports, &project.files)
-            .map_err(|(index, message)| Note::at(self.ports[index].span.clone(), message))?;
+            .map_err(|(index, message)| self.ports[index].note(message))?;
         let adapters = adapters(project, &ports);
         let extended: BTreeSet<&str> = adapters.into_values().collect();
         let unextended = ports.into_iter().filter(|port| !extended.contains(port));

@@ -15,9 +15,9 @@ use crate::model::{Error, Project, Violation, is_external};
 pub(super) struct RequireRule {
     id: String,
     message: String,
-    /// `glob` as written and where, for the error when it matches no
-    /// project file and for the reason it reads nothing.
-    glob_text: Spanned<String>,
+    /// The `glob` entry as the config writes it, with its span, for the
+    /// error when it matches no project file and the reason it reads nothing.
+    glob_entry: Spanned<String>,
     /// `glob` as an anchored regex with one group per wildcard.
     glob: Regex,
     exclude: ExcludeEntries,
@@ -57,7 +57,7 @@ pub(super) fn build(config: &Config, require: &Require) -> Result<RequireRule, E
     Ok(RequireRule {
         id: require.id.get_ref().clone(),
         message: require.message.get_ref().clone(),
-        glob_text: require.glob.clone(),
+        glob_entry: require.glob.clone(),
         glob,
         exclude,
         companion,
@@ -250,10 +250,10 @@ impl Rule for RequireRule {
 
     fn review(&self, project: &Project) -> Result<Vec<Note>, Note> {
         if self.matched(project).next().is_none() {
-            let text = self.glob_text.get_ref();
+            let text = self.glob_entry.get_ref();
             let reason = unread_reason(project, |file| wildcards(&self.glob, file).is_some());
             let message = format!("`glob` `{text}` {reason}");
-            return Err(Note::at(self.glob_text.span(), message));
+            return Err(Note::at(self.glob_entry.span(), message));
         }
         Ok(self.exclude.unused(self.matched(project)))
     }

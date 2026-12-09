@@ -1,6 +1,5 @@
 ---
 source: tests/config.rs
-assertion_line: 184
 expression: config_errors(&names)
 ---
 [CONFIG]/require-unknown-key.toml:6:1: unknown field `pattern`, expected one of `id`, `message`, `glob`, `exclude`, `companion`

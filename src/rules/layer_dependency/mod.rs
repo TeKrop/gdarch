@@ -320,7 +320,8 @@ impl LayerDependency {
             .files
             .iter()
             .map(|file| self.place(file))
-            .collect::<Result<_, String>>()?;
+            .collect::<Result<_, String>>()
+            .map_err(Note::at_entry)?;
         let files = project.files.iter().map(String::as_str);
         let places: BTreeMap<&str, Place<'p>> = files
             .zip(found)
@@ -330,11 +331,10 @@ impl LayerDependency {
         let lone =
             layers.find(|&(index, layer)| layer.independent && item_count(&places, index) < 2);
         match lone {
-            Some((_, layer)) => Err(format!(
+            Some((_, layer)) => Err(Note::at_entry(format!(
                 "independent layer `{}` has fewer than two items",
                 layer.name
-            )
-            .into()),
+            ))),
             None => Ok(places),
         }
     }
@@ -348,7 +348,7 @@ impl LayerDependency {
             "layer `{}` path `{}` matches no project file",
             self.layers[layer].name, entry.text
         );
-        Some(Note::at(entry.span.clone(), message))
+        Some(entry.note(message))
     }
 
     /// Every dependency between two layered files that goes up or between

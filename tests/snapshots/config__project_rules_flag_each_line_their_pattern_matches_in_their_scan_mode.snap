@@ -1,6 +1,5 @@
 ---
 source: tests/config.rs
-assertion_line: 261
 expression: "redact(&report(&outcome), &root)"
 ---
 warning: [CONFIG]/forbid.toml:39:22: print-through-log: `exclude` entry `nothing.gd` removes no file

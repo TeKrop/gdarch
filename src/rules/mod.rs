@@ -82,11 +82,9 @@ impl Note {
             span: Some(span),
         }
     }
-}
 
-impl From<String> for Note {
     /// The note `message` at the rule's entry, for one that names no setting.
-    fn from(message: String) -> Self {
+    pub(crate) const fn at_entry(message: String) -> Self {
         Self {
             message,
             span: None,
@@ -964,14 +962,23 @@ mod tests {
         }
     }
 
-    /// The `fan-out` entries of the config `text`, resolved, with their
-    /// settings as a plain table.
-    fn fan_out(text: &str) -> (Option<Level>, toml::Table) {
+    /// A resolved `fan-out` entry, with its settings as a plain table.
+    #[derive(Debug, PartialEq)]
+    struct Resolved {
+        level: Option<Level>,
+        settings: toml::Table,
+    }
+
+    /// The `fan-out` entries of the config `text`, resolved.
+    fn fan_out(text: &str) -> Resolved {
         let config = crate::config::from_text(text).unwrap();
         let resolved = resolve(FAN_OUT.id, None, &config, &config.document().unwrap());
         let settings = Spanned::new(0..0, DeValue::Table(resolved.settings));
         let settings = toml::Table::deserialize(ValueDeserializer::from(settings)).unwrap();
-        (resolved.level, settings)
+        Resolved {
+            level: resolved.level,
+            settings,
+        }
     }
 
     #[test]
@@ -1004,7 +1011,11 @@ mod tests {
             fan-out = "error"
             "#,
         );
-        assert_eq!(resolved, (Some(Level::Error), toml::toml! { max = 12 }));
+        let expected = Resolved {
+            level: Some(Level::Error),
+            settings: toml::toml! { max = 12 },
+        };
+        assert_eq!(resolved, expected);
     }
 
     #[test]
@@ -1020,14 +1031,17 @@ mod tests {
             fan-out = { level = "error", max = 3, exclude = ["a", "b"] }
             "#,
         );
-        let settings = toml::toml! { max = 3 exclude = ["c"] };
-        assert_eq!(resolved, (Some(Level::Error), settings));
+        let expected = Resolved {
+            level: Some(Level::Error),
+            settings: toml::toml! { max = 3 exclude = ["c"] },
+        };
+        assert_eq!(resolved, expected);
     }
 
     #[test]
     fn a_custom_preset_that_extends_nothing_leaves_unlisted_rules_off() {
         let resolved = fan_out("preset = \"mine\"\n[presets.mine]\n");
-        assert_eq!(resolved.0, None);
+        assert_eq!(resolved.level, None);
     }
 
     /// The settings `FAN_OUT` takes.

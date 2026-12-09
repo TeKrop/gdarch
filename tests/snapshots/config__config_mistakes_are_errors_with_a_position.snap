@@ -1,6 +1,5 @@
 ---
 source: tests/config.rs
-assertion_line: 124
 expression: config_errors(&names)
 ---
 [CONFIG]/bad-toml.toml:1:17: invalid basic string, expected `"`

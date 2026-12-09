@@ -244,18 +244,18 @@ impl Protected {
     fn error(&self, project: &Project) -> Option<Note> {
         if let Some(glob) = self.paths.iter().find(|glob| glob.matches_no_file(project)) {
             let message = format!("path `{}` matches no project file", glob.text);
-            return Some(Note::at(glob.span.clone(), message));
+            return Some(glob.note(message));
         }
         if let Some(glob) = self.allow.iter().find(|glob| glob.matches_no_file(project)) {
             let message = format!("allow `{}` matches no project file", glob.text);
-            return Some(Note::at(glob.span.clone(), message));
+            return Some(glob.note(message));
         }
         let inside = self
             .allow
             .iter()
             .find(|glob| self.holds_inside(glob, project))?;
         let message = format!("allow `{}` sits inside its own entry's paths", inside.text);
-        Some(Note::at(inside.span.clone(), message))
+        Some(inside.note(message))
     }
 
     /// Whether `allow` sits inside the entry's paths: at each file it
@@ -338,7 +338,7 @@ impl Rule for ProtectedUse {
                     "no dependency into its protected files uses allow `{}`",
                     allow.text
                 );
-                Note::at(allow.span.clone(), message)
+                allow.note(message)
             })
             .collect())
     }

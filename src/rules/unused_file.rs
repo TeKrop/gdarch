@@ -137,10 +137,7 @@ impl Rule for UnusedFile {
             .iter()
             .find(|glob| glob.matches_no_file(project))
         {
-            Some(glob) => Err(Note::at(
-                glob.span.clone(),
-                format!("entry `{}` matches no project file", glob.text),
-            )),
+            Some(glob) => Err(glob.note(format!("entry `{}` matches no project file", glob.text))),
             None => Ok(Vec::new()),
         }
     }

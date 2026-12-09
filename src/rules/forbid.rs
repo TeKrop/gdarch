@@ -358,15 +358,12 @@ impl Rule for ProjectRule {
         if let Some(glob) = paths.find(|glob| glob.matches_no_file(project)) {
             let text = &glob.text;
             let reason = unread_reason(project, |file| glob.matches(file));
-            return Err(Note::at(
-                glob.span.clone(),
-                format!("`paths` entry `{text}` {reason}"),
-            ));
+            return Err(glob.note(format!("`paths` entry `{text}` {reason}")));
         }
         // shortcut: this scans every file once more than `check` does. Keep the
         // violations found here if project rules show up in profiles.
         if let Some(message) = self.first_runtime_error(project) {
-            return Err(message.into());
+            return Err(Note::at_entry(message));
         }
         let covered = project.files.iter().filter(|file| self.covers(file));
         Ok(self.exclude.unused(covered))
