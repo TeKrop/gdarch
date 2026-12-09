@@ -46,7 +46,7 @@ Out of v0.1:
 - Integration with gdsuite. gdarch is standalone with its own `gdarch.toml`.
 - Style and naming rules, which gdlint covers.
 - Complexity metrics that measure code inside a file (cognitive and cyclomatic complexity, function and file length). Interface width is a coupling rule (`public-interface`), not a complexity metric, because it counts what other files can depend on.
-- Repo-structure checks other than companion files (6.7), such as lists that must match across `.md` and `.txt` files.
+- Repo-structure checks other than companion files (6.7), such as lists that must match across `.md` and `.txt` files. Project rules don't read files outside the project either, such as files the top-level `exclude` removes or text types other than `.gd`, `.tscn` and `.tres` (6.4).
 - Performance rules, such as `get_node()` inside `_process()`.
 - Signal chain length and signal loops, which have no published source.
 - Checks that only guard export correctness, such as requiring the `[editable]` tag, or snake_case file and folder names. `missing-resource-path` already flags a `res://` path whose case differs from the file ([issue 184](https://github.com/TeKrop/gdarch/issues/184)).
@@ -81,7 +81,7 @@ The project root is the folder holding `project.godot`. gdarch finds it by searc
 - A `.uid` file is not a vertex. Since Godot 4.4, `player.gd.uid` holds the uid of `player.gd`. Discovery reads its bytes, and the `scene` module parses it for the uid table.
 - An `.import` file is not a vertex either. `icon.png.import` holds the uid of `icon.png` as `uid=` in its `[remap]` section, where the editor writes it on every import (`editor/file_system/editor_file_system.cpp`, 4.7-stable, lines 2683-2717; 4.8-rc2, lines 2688-2722). Discovery reads its bytes, and the `scene` module parses it for the uid table. For `unused-file`, the `scene` module also keeps every complete `res://` or `uid://` string of an `.import` file, such as a model's external material in `[params]` `_subresources`, but not the paths of an option that the same dictionary turns off with `<option>/enabled = false`. Godot loads an external material only while `use_external/enabled` is true (`editor/import/3d/resource_importer_scene.cpp`, 4.7-stable, line 1650; build commit 5ba7e0ac, lines 1638-1643 and 1687). gdarch never reads `.godot/uid_cache.bin`, which is editor state in a folder discovery skips.
 - Other files (`.png`, `.glb` and so on) are not vertices. A path to one still counts as existing for `missing-resource-path`.
-- Users drop test folders from the project with the top-level `exclude`.
+- Users drop test folders from the project with the top-level `exclude`. A `[[forbid]]` rule then doesn't read them either (6.4).
 
 ### 2.4 The target Godot version
 
@@ -558,7 +558,7 @@ Unknown keys are config errors.
 |---|---|---|---|
 | `id` | yes | | not kebab-case, duplicates another project rule, or equals a built-in ID, `all` or `stale-baseline-entry` |
 | `message` | yes | | empty or multi-line. No placeholders. |
-| `paths` | no | every project file | empty, absolute, `res://`, `..`, or an entry matching no project file |
+| `paths` | no | every project file | empty, absolute, `res://`, `..`, or an entry matching no project file. When the entry matches files that the top-level `exclude` or a `.gdignore` removes, the error says so. When it matches only files of other types, the error says it matches no `.gd`, `.tscn` or `.tres` file. |
 | `exclude` | no | `[]` | same path errors as `paths`. An entry that removes nothing is a config warning. |
 | `scan` | no | `"code"` | not `raw`, `code` or `identifiers` |
 | `pattern` | yes | | doesn't compile, names an unknown or empty variable, or hits the backtrack limit |
@@ -566,6 +566,8 @@ Unknown keys are config errors.
 | `no_match` | no | `[]` | an example flagged |
 
 Paths are globs relative to the project root, and a directory stands for every file below it. `exclude` follows gitignore rules, so a bare `log.gd` matches that name in any folder. Project rules read only project files and never flag external files.
+
+A `[[forbid]]` rule reads the same files as the built-in rules: the `.gd`, `.tscn` and `.tres` files that discovery keeps (2.3). It never reads a file that the top-level `exclude` removes, nor another text type such as `.po` or `project.godot`. If a rule read past them, the project would mean one set of files for the built-in rules and another for project rules, and `exclude` would no longer mean that gdarch leaves these files out. Checks across other text files are out of scope (1). A project that keeps conventions for its tests either leaves `tests/` in the project and excludes it per rule (8.2), or checks those files with another tool. A `[[require]]` companion differs because gdarch only checks that it exists and never reads it (6.7).
 
 ### 6.5 Shared machinery
 
@@ -646,7 +648,7 @@ app/ui/hud.gd: error[tests-mirror-app] tests/ mirrors app/. Missing `tests/ui/`.
 | Key | Meaning |
 |---|---|
 | `preset` | one preset name: `recommended`, `strict` or a custom one. Not a list. |
-| `exclude` | gitignore patterns that remove files from the project. They aren't vertices, get no violations, and dependencies into them aren't counted. Applies on top of `.gdignore`. `addons/` stays external without it. |
+| `exclude` | gitignore patterns that remove files from the project. They aren't vertices, get no violations, and dependencies into them aren't counted. Applies on top of `.gdignore`. `addons/` stays external without it. Project rules don't read these files either (6.4). |
 | `extension-classes` | the class names a GDExtension library registers, which gdarch can't read from the compiled library. A listed name resolves like an engine class with no known members (4.4). An entry that isn't a GDScript identifier is a config error. A dump made in the project fills the list: `jq -r '.classes[] \| select(.api_type == "extension") \| .name' extension_api.json`. |
 | `wiring-scripts` | project-relative globs of the scripts that create the project's objects and pass them to the code that uses them, such as `["main.gd"]`, anchored at the project root. `port-only-use` lets them name adapters, and `fan-out` doesn't flag them. A glob that matches no file, or a file that isn't `.gd`, is a config error. A wiring script still counts as a user of each file it depends on, in `fan-in`. |
 | `[presets.<name>]` | a custom preset, see 7.3 |

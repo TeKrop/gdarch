@@ -1,0 +1,7 @@
+exclude = ["game"]
+
+[[forbid]]
+id = "no-print"
+message = "No print."
+pattern = '\bprint\('
+paths = ["game/*.gd"]

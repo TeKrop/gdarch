@@ -7,7 +7,7 @@ use toml::Spanned;
 
 use super::{ExcludeEntries, Glob, Rule};
 use crate::config::{Config, Forbid, Var};
-use crate::model::{Error, LineViews, Project, Scan, Span, Violation, is_external};
+use crate::model::{Error, FileKind, LineViews, Project, Scan, Span, Violation, is_external};
 
 /// Masks a `GDScript` source the way extraction does, for the examples.
 pub(crate) type Mask = fn(&str) -> LineViews;
@@ -357,7 +357,8 @@ impl Rule for ProjectRule {
         let mut paths = self.paths.iter().flatten();
         if let Some(glob) = paths.find(|glob| glob.matches_no_file(project)) {
             let text = &glob.text;
-            return Err(format!("`paths` entry `{text}` matches no project file"));
+            let reason = unread_reason(glob, project);
+            return Err(format!("`paths` entry `{text}` {reason}"));
         }
         // shortcut: this scans every file once more than `check` does. Keep the
         // violations found here if project rules show up in profiles.
@@ -366,6 +367,20 @@ impl Rule for ProjectRule {
         }
         let covered = project.files.iter().filter(|file| self.covers(file));
         Ok(self.exclude.unused(covered))
+    }
+}
+
+/// Why the `paths` entry `glob`, which matches no project file, reads
+/// nothing: project rules read only project files (SPEC.md §6.4).
+fn unread_reason(glob: &Glob, project: &Project) -> &'static str {
+    let on_disk = project.disk_files.iter().filter(|file| glob.matches(file));
+    let mut kinds = on_disk.map(|file| FileKind::of(file)).peekable();
+    if kinds.peek().is_none() {
+        "matches no project file"
+    } else if kinds.any(|kind| matches!(kind, Some(FileKind::Script | FileKind::Scene))) {
+        "matches files the top-level `exclude` or a `.gdignore` removes, and no project file"
+    } else {
+        "matches no `.gd`, `.tscn` or `.tres` file"
     }
 }
 
