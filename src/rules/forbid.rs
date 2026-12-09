@@ -374,16 +374,13 @@ impl Rule for ProjectRule {
 /// nothing: project rules read only project files (SPEC.md §6.4).
 fn unread_reason(glob: &Glob, project: &Project) -> &'static str {
     let on_disk = project.disk_files.iter().filter(|file| glob.matches(file));
-    let kinds: Vec<_> = on_disk.map(|file| FileKind::of(file)).collect();
-    if kinds.is_empty() {
+    let mut kinds = on_disk.map(|file| FileKind::of(file)).peekable();
+    if kinds.peek().is_none() {
         "matches no project file"
-    } else if kinds
-        .iter()
-        .any(|kind| matches!(kind, Some(FileKind::Script | FileKind::Scene)))
-    {
-        "matches only files the top-level `exclude` or a `.gdignore` removes from the project"
+    } else if kinds.any(|kind| matches!(kind, Some(FileKind::Script | FileKind::Scene))) {
+        "matches files the top-level `exclude` or a `.gdignore` removes, and no project file"
     } else {
-        "matches no file gdarch reads (.gd, .tscn, .tres)"
+        "matches no `.gd`, `.tscn` or `.tres` file"
     }
 }
 
