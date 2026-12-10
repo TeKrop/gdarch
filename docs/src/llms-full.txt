@@ -3413,6 +3413,33 @@ flowchart TB
     score runtime1@-.->|"autoload (flagged)"| hud
 ```
 
+### Two bans with no link
+
+`app/rules` may not use `app/ui`, and `app/audio` may not use `app/net`. Each entry bans only its own pair, so `app/rules` may still use `app/net`, and `app/audio` may still use `app/ui`. A `layer-dependency` stack can't say this. With `app/ui` and `app/net` in the layer above `app/rules` and `app/audio`, it bans all four of these uses.
+
+```toml
+[[rules.forbidden-use.forbidden]]
+from = ["app/rules"]
+to = ["app/ui"]
+
+[[rules.forbidden-use.forbidden]]
+from = ["app/audio"]
+to = ["app/net"]
+```
+
+```mermaid
+flowchart TB
+    accDescr: app/rules/score.gd naming app/ui/hud.gd is flagged, and app/audio/mixer.gd naming app/net/sync.gd is flagged. score.gd naming sync.gd passes, and mixer.gd naming hud.gd passes.
+    hud["app/ui/hud.gd"]:::script
+    sync["app/net/sync.gd"]:::script
+    score["app/rules/score.gd"]:::script
+    mixer["app/audio/mixer.gd"]:::script
+    score compile1@-.->|"class-ref (flagged)"| hud
+    mixer compile2@-.->|"class-ref (flagged)"| sync
+    score compile3@-->|class-ref| sync
+    mixer compile4@-->|class-ref| hud
+```
+
 ## How to fix
 
 Move the code that needs the forbidden file out of the `from` files, or turn the dependency around. A `from` file can emit a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) that the other file connects to.
@@ -3482,13 +3509,13 @@ func show_points(points: int) -> void:
 
 ## Why
 
-Godot lets any script name any `class_name`, preload any path and call any autoload, so nothing stops one folder from using another. import-linter's forbidden contract keeps one set of Python modules from importing another, and gdarch applies it to Godot files. `protected-use` names the files that may use a target, and this rule names the files that may not, so a new folder is unrestricted until an entry names it. A `layer-dependency` stack orders its folders, and this rule doesn't, so two bans never clash.
+Godot lets any script name any `class_name`, preload any path and call any autoload, so nothing stops one folder from using another. import-linter's forbidden contract keeps one set of Python modules from importing another, and gdarch applies it to Godot files. `protected-use` names the files that may use a target, and this rule names the files that may not, so a new folder is unrestricted until an entry names it. A `layer-dependency` stack puts each file in one layer of one order, so banning `app/rules` from `app/ui` and `app/audio` from `app/net` also bans `app/rules` from `app/net` and `app/audio` from `app/ui`. Each entry of this rule bans only its own pair.
 
 ## Settings
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `forbidden` | `[]` | The forbidden entries, each a `[[rules.forbidden-use.forbidden]]` table with the fields below. An entry with no `from` or no `to`, a `from` or `to` entry that matches no project file, and a file that both the `from` and the `to` of one entry match are config errors. |
+| `forbidden` | `[]` | The forbidden entries, each a `[[rules.forbidden-use.forbidden]]` table with the fields below. An entry with no `from` or no `to`, a `from` or `to` entry that matches no project file, and a file that both the `from` and the `to` of one entry match are config errors. So `from = ["app"]` with `to = ["app/ui"]` is an error. To keep the rest of a folder from using a subfolder, use `layer-dependency`, where a file sits in the layer of its deepest match. |
 
 In `gdarch.toml`, with each setting at its default:
 

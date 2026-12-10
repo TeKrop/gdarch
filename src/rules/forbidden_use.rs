@@ -38,6 +38,27 @@ const RULES_UI_DIAGRAM: &str = r#"flowchart TB
     score runtime1@-.->|"autoload (flagged)"| hud
 "#;
 
+const TWO_BANS: &str = r#"[[rules.forbidden-use.forbidden]]
+from = ["app/rules"]
+to = ["app/ui"]
+
+[[rules.forbidden-use.forbidden]]
+from = ["app/audio"]
+to = ["app/net"]
+"#;
+
+const TWO_BANS_DIAGRAM: &str = r#"flowchart TB
+    accDescr: app/rules/score.gd naming app/ui/hud.gd is flagged, and app/audio/mixer.gd naming app/net/sync.gd is flagged. score.gd naming sync.gd passes, and mixer.gd naming hud.gd passes.
+    hud["app/ui/hud.gd"]:::script
+    sync["app/net/sync.gd"]:::script
+    score["app/rules/score.gd"]:::script
+    mixer["app/audio/mixer.gd"]:::script
+    score compile1@-.->|"class-ref (flagged)"| hud
+    mixer compile2@-.->|"class-ref (flagged)"| sync
+    score compile3@-->|class-ref| sync
+    mixer compile4@-->|class-ref| hud
+"#;
+
 declare_rule! {
     /// Flags a direct dependency from files that may not use other files.
     /// Each entry of `forbidden` lists the files that depend in `from` and
@@ -72,7 +93,10 @@ declare_rule! {
             doc: "The forbidden entries, each a `[[rules.forbidden-use.forbidden]]` table \
                   with the fields below. An entry with no `from` or no `to`, a `from` or \
                   `to` entry that matches no project file, and a file that both the \
-                  `from` and the `to` of one entry match are config errors.",
+                  `from` and the `to` of one entry match are config errors. So \
+                  `from = [\"app\"]` with `to = [\"app/ui\"]` is an error. To keep \
+                  the rest of a folder from using a subfolder, use `layer-dependency`, \
+                  where a file sits in the layer of its deepest match.",
             fields: &[
                 Field {
                     name: "from",
@@ -87,14 +111,27 @@ declare_rule! {
                 },
             ],
         }],
-        examples: &[Example {
-            title: "Game rules that don't know the UI",
-            prose: "The files of `app/rules` may not use the files of `app/ui`, so the \
-                    rules run without a screen, and the UI may still read the rules. \
-                    Folders that the entry names in neither list stay unrestricted.",
-            config: RULES_UI,
-            diagram: RULES_UI_DIAGRAM,
-        }],
+        examples: &[
+            Example {
+                title: "Game rules that don't know the UI",
+                prose: "The files of `app/rules` may not use the files of `app/ui`, so the \
+                        rules run without a screen, and the UI may still read the rules. \
+                        Folders that the entry names in neither list stay unrestricted.",
+                config: RULES_UI,
+                diagram: RULES_UI_DIAGRAM,
+            },
+            Example {
+                title: "Two bans with no link",
+                prose: "`app/rules` may not use `app/ui`, and `app/audio` may not use \
+                        `app/net`. Each entry bans only its own pair, so `app/rules` may \
+                        still use `app/net`, and `app/audio` may still use `app/ui`. A \
+                        `layer-dependency` stack can't say this. With `app/ui` and \
+                        `app/net` in the layer above `app/rules` and `app/audio`, it \
+                        bans all four of these uses.",
+                config: TWO_BANS,
+                diagram: TWO_BANS_DIAGRAM,
+            },
+        ],
         baseline: "One entry per dependency, keyed by its target's path, at the file \
                    that depends.",
         why: "Godot lets any script name any `class_name`, preload any path and call \
@@ -103,7 +140,10 @@ declare_rule! {
               and gdarch applies it to Godot files. `protected-use` names the files that \
               may use a target, and this rule names the files that may not, so a new \
               folder is unrestricted until an entry names it. A `layer-dependency` stack \
-              orders its folders, and this rule doesn't, so two bans never clash.",
+              puts each file in one layer of one order, so banning `app/rules` from \
+              `app/ui` and `app/audio` from `app/net` also bans `app/rules` from \
+              `app/net` and `app/audio` from `app/ui`. Each entry of this rule bans \
+              only its own pair.",
         diagram: Some(DIAGRAM),
         fix: Fix {
             prose: "Move the code that needs the forbidden file out of the `from` files, \
