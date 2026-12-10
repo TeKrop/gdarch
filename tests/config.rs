@@ -247,7 +247,7 @@ fn init_writes_a_starter_file_once() {
 
 #[test]
 fn a_dependency_that_breaks_layers_protected_and_forbidden_files_fails_each_rule() {
-    let report = report(&check_with("protected-and-layers").unwrap());
+    let report = report(&check_with("boundary-rules").unwrap());
     for rule in ["layer-dependency", "protected-use", "forbidden-use"] {
         assert!(
             report.contains(&format!("a.gd:2:8: error[{rule}]")),

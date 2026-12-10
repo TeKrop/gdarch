@@ -356,7 +356,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 - **Direct dependencies only**, like `layer-dependency`: a file in `from` may use a file in `to` through another file.
 - A dependency that also breaks `layer-dependency` or `protected-use` gives one violation in each rule.
 - **Message:** `depends on app/ui/hud.gd, which files in app/rules must not use`, naming the `from` of the first entry that forbids the dependency.
-- **Source:** import-linter forbidden contract (verified, 2.17): "Forbidden contracts check that one set of modules is not imported by another set of modules." Note: the contract also checks indirect imports, and gdarch checks direct dependencies only. gdarch has none of its `allow_indirect_imports`, `as_packages` or `ignore_imports` options, and a file in both `from` and `to` is a config error, where the contract lets a package import its own descendants.
+- **Source:** import-linter forbidden contract (verified, 2.17): "Forbidden contracts check that one set of modules is not imported by another set of modules." Note: the contract also checks indirect imports, and gdarch checks direct dependencies only. gdarch has none of the `allow_indirect_imports`, `as_packages`, `ignore_imports`, `unmatched_ignore_imports_alerting` or `broken_contract_guidance` options. A file in both `from` and `to` is a config error. The contract instead lets a package import a forbidden module inside it.
 - **Baseline:** key is the target file.
 
 #### `missing-resource-path`

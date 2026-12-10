@@ -46,7 +46,8 @@ declare_rule! {
     /// Every mechanism counts, `autoload` included, and each dependency is
     /// one violation. A dependency that also goes against `layer-dependency`
     /// or `protected-use` is flagged by each rule. Only direct dependencies
-    /// count: a file in `from` may use a file in `to` through another file.
+    /// count, so a file in `from` may still use a file in `to` through
+    /// another file.
     ///
     /// For example, with `from = ["app/rules"]` and `to = ["app/ui"]`,
     /// `app/rules/score.gd` preloading `app/ui/hud.gd` is flagged, and
@@ -99,10 +100,10 @@ declare_rule! {
         why: "Godot lets any script name any `class_name`, preload any path and call \
               any autoload, so nothing stops one folder from using another. import-linter's \
               forbidden contract keeps one set of Python modules from importing another, \
-              and gdarch applies it to Godot files. Unlike `protected-use`, which names \
-              the files that may use a target, it names the files that may not, so a new \
-              folder is unrestricted until an entry names it. Unlike a `layer-dependency` \
-              stack, it puts no order on the folders, so two bans never clash.",
+              and gdarch applies it to Godot files. `protected-use` names the files that \
+              may use a target, and this rule names the files that may not, so a new \
+              folder is unrestricted until an entry names it. A `layer-dependency` stack \
+              orders its folders, and this rule doesn't, so two bans never clash.",
         diagram: Some(DIAGRAM),
         fix: Fix {
             prose: "Move the code that needs the forbidden file out of the `from` files, \
@@ -142,10 +143,11 @@ declare_rule! {
                     another set of modules.",
             strength: Strength::Verified,
             note: Some("About Python packages. The contract also checks indirect imports, \
-                        and gdarch checks direct dependencies only. gdarch has none of its \
-                        `allow_indirect_imports`, `as_packages` or `ignore_imports` options, \
-                        and makes a file in both `from` and `to` a config error, where the \
-                        contract lets a package import its own descendants."),
+                        and gdarch checks direct dependencies only. gdarch has none of the \
+                        `allow_indirect_imports`, `as_packages`, `ignore_imports`, \
+                        `unmatched_ignore_imports_alerting` or `broken_contract_guidance` \
+                        options. A file in both `from` and `to` is a config error. The \
+                        contract instead lets a package import a forbidden module inside it."),
         }],
     }
 }
@@ -167,7 +169,11 @@ struct Forbidden {
 /// no `to`.
 fn entries<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<Forbidden>, D::Error> {
     let entries = Vec::<Forbidden>::deserialize(deserializer)?;
-    match entries.iter().enumerate().find_map(empty_field) {
+    let empty = entries
+        .iter()
+        .enumerate()
+        .find_map(|(index, entry)| Some((index, empty_field(entry)?)));
+    match empty {
         Some((index, field)) => Err(serde::de::Error::custom(format!(
             "forbidden entry {} has no {field}",
             index + 1
@@ -176,12 +182,12 @@ fn entries<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<Forbidden>,
     }
 }
 
-/// The index of `entry` and the name of its first empty field, if any.
-const fn empty_field((index, entry): (usize, &Forbidden)) -> Option<(usize, &'static str)> {
+/// The name of the first empty field of `entry`, if any.
+const fn empty_field(entry: &Forbidden) -> Option<&'static str> {
     if entry.from.is_empty() {
-        Some((index, "from"))
+        Some("from")
     } else if entry.to.is_empty() {
-        Some((index, "to"))
+        Some("to")
     } else {
         None
     }
@@ -192,25 +198,24 @@ fn first_match<'g>(globs: &'g [Glob], file: &str) -> Option<&'g Glob> {
     globs.iter().find(|glob| glob.matches(file))
 }
 
-/// The first glob of `globs` that matches no file of `project`.
-fn unmatched<'g>(globs: &'g [Glob], project: &Project) -> Option<&'g Glob> {
-    globs.iter().find(|glob| glob.matches_no_file(project))
-}
-
 impl Forbidden {
     /// Whether the entry forbids `d`: it goes from a `from` file to a `to` file.
     fn forbids(&self, d: &Dependency) -> bool {
-        first_match(&self.from, &d.from).is_some() && first_match(&self.to, &d.to).is_some()
+        let from = self.from.iter().any(|glob| glob.matches(&d.from));
+        from && self.to.iter().any(|glob| glob.matches(&d.to))
     }
 
     /// The config error for the first `from` or `to` entry that matches no
     /// project file, or for the first file both a `from` and a `to` entry match.
     fn error(&self, project: &Project) -> Option<Note> {
         let lists = [("from", &self.from), ("to", &self.to)];
-        let unmatched = lists
-            .into_iter()
-            .find_map(|(name, globs)| Some((name, unmatched(globs, project)?)));
-        if let Some((name, glob)) = unmatched {
+        let no_file = lists.into_iter().find_map(|(name, globs)| {
+            Some((
+                name,
+                globs.iter().find(|glob| glob.matches_no_file(project))?,
+            ))
+        });
+        if let Some((name, glob)) = no_file {
             let message = format!("{name} `{}` matches no project file", glob.text);
             return Some(glob.note(message));
         }
