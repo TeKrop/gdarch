@@ -194,6 +194,31 @@ fn boundary_rules_warn_on_an_unextended_port_and_an_unused_allow() {
 }
 
 #[test]
+fn each_unused_allow_warns_at_its_own_entry() {
+    let name = "protected-repeated-allow";
+    let text = std::fs::read_to_string(fixture("config").join(format!("{name}.toml"))).unwrap();
+    let outcome = check_with(name).unwrap();
+    let warned: Vec<(usize, usize)> = outcome
+        .warnings
+        .iter()
+        .filter(|w| w.message.ends_with("uses allow `log.gd`"))
+        .filter_map(|w| w.position.as_ref().map(|at| (at.line, at.column)))
+        .collect();
+    let expected: Vec<(usize, usize)> = text
+        .match_indices("\"log.gd\"")
+        .map(|(at, _)| line_column(&text, at))
+        .collect();
+    assert_eq!(warned, expected, "{:?}", outcome.warnings);
+}
+
+/// The 1-based line and column of the byte `at` in `text`.
+fn line_column(text: &str, at: usize) -> (usize, usize) {
+    let before = &text[..at];
+    let line_start = before.rfind('\n').map_or(0, |newline| newline + 1);
+    (before.matches('\n').count() + 1, at - line_start + 1)
+}
+
+#[test]
 fn a_missing_config_path_is_an_error() {
     let error = check_with("missing").unwrap_err();
     assert!(matches!(error, gdarch::Error::Io { .. }), "{error}");

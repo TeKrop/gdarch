@@ -16,15 +16,15 @@ expression: config_errors(&names)
 [CONFIG]/preset-extends-list.toml:2:11: extends: expected one preset name
 [CONFIG]/extension-class.toml:1:31: `Audio Stream` is no GDScript identifier
 [CONFIG]/layer-name.toml:1:9: layer-dependency: layer name `Game` isn't kebab-case
-[CONFIG]/layer-no-file.toml:1:9: layer-dependency: layer `game` path `nothing` matches no project file
+[CONFIG]/layer-no-file.toml:3:18: layer-dependency: layer `game` path `nothing` matches no project file
 [CONFIG]/layer-tie.toml:2:9: layer-dependency: layers `game` and `board` both match `game/board.gd` at the same depth
 [CONFIG]/layer-one-item.toml:1:9: layer-dependency: independent layer `game` has fewer than two items
-[CONFIG]/port-no-file.toml:2:17: port-only-use: port `storage.gd` matches no project file
-[CONFIG]/port-not-script.toml:2:17: port-only-use: port `scenes` matches `scenes/bullet.tscn`, which is no script
+[CONFIG]/port-no-file.toml:2:28: port-only-use: port `storage.gd` matches no project file
+[CONFIG]/port-not-script.toml:2:28: port-only-use: port `scenes` matches `scenes/bullet.tscn`, which is no script
 [CONFIG]/wiring-res.toml:1:19: `res://main.gd` is a res:// path, write it relative to the project root
 [CONFIG]/wiring-no-file.toml:1:19: wiring-scripts `main.gd` matches no project file
 [CONFIG]/wiring-not-script.toml:1:19: wiring-scripts `scenes` matches `scenes/bullet.tscn`, which is no script
 [CONFIG]/protected-no-paths.toml:1:9: protected-use: protected entry 1 has no paths
-[CONFIG]/protected-no-file.toml:1:9: protected-use: path `nothing` matches no project file
-[CONFIG]/protected-allow-no-file.toml:1:9: protected-use: allow `nothing` matches no project file
-[CONFIG]/protected-allow-inside.toml:1:9: protected-use: allow `game/board.gd` sits inside its own entry's paths
+[CONFIG]/protected-no-file.toml:2:18: protected-use: path `nothing` matches no project file
+[CONFIG]/protected-allow-no-file.toml:3:10: protected-use: allow `nothing` matches no project file
+[CONFIG]/protected-allow-inside.toml:3:10: protected-use: allow `game/board.gd` sits inside its own entry's paths

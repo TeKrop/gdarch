@@ -1,11 +1,13 @@
 //! The glob types of rule settings that list project folders and files.
 use std::collections::BTreeSet;
+use std::ops::Range;
 
 use ignore::Match;
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use serde::{Deserialize, Deserializer};
 use toml::Spanned;
 
+use super::Note;
 use crate::config::res_path_error;
 use crate::model::{FileKind, Project};
 
@@ -16,12 +18,14 @@ use crate::model::{FileKind, Project};
 pub(crate) struct Glob {
     /// The glob as the config writes it.
     pub(crate) text: String,
+    /// Where the config writes it, for the warnings and errors about it.
+    pub(crate) span: Range<usize>,
     matcher: Gitignore,
 }
 
 impl<'de> Deserialize<'de> for Glob {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        Self::new(&String::deserialize(deserializer)?).map_err(serde::de::Error::custom)
+        Self::new(&Spanned::<String>::deserialize(deserializer)?).map_err(serde::de::Error::custom)
     }
 }
 
@@ -36,8 +40,9 @@ fn anchored(glob: &str) -> String {
 }
 
 impl Glob {
-    /// The glob `text`, or why it isn't one.
-    pub(crate) fn new(text: &str) -> Result<Self, String> {
+    /// The glob the config writes as `entry`, or why it isn't one.
+    pub(crate) fn new(entry: &Spanned<String>) -> Result<Self, String> {
+        let text = entry.get_ref();
         if let Some(message) = res_path_error(text) {
             return Err(message);
         }
@@ -47,9 +52,15 @@ impl Glob {
             .map_err(|error| error.to_string())?;
         let matcher = builder.build().map_err(|error| error.to_string())?;
         Ok(Self {
-            text: text.to_string(),
+            text: text.clone(),
+            span: entry.span(),
             matcher,
         })
+    }
+
+    /// The note `message` at the glob in the config.
+    pub(crate) fn note(&self, message: String) -> Note {
+        Note::at(self.span.clone(), message)
     }
 
     /// The deepest of the project file `file` and its folders that the glob
@@ -195,7 +206,7 @@ pub(crate) fn all_script_files<'p>(
 pub(super) struct ExcludeEntries {
     matcher: Gitignore,
     /// As written, for the warning on one that removes nothing.
-    entries: Vec<String>,
+    entries: Vec<Spanned<String>>,
 }
 
 impl ExcludeEntries {
@@ -214,10 +225,7 @@ impl ExcludeEntries {
         }
         Ok(Self {
             matcher: builder.build().map_err(|source| (id, source.to_string()))?,
-            entries: entries
-                .iter()
-                .map(|entry| entry.get_ref().clone())
-                .collect(),
+            entries: entries.to_vec(),
         })
     }
 
@@ -238,12 +246,15 @@ impl ExcludeEntries {
     }
 
     /// One config warning per entry that matches none of `files`.
-    pub(super) fn unused<'p>(&self, files: impl Iterator<Item = &'p String>) -> Vec<String> {
+    pub(super) fn unused<'p>(&self, files: impl Iterator<Item = &'p String>) -> Vec<Note> {
         let used: BTreeSet<&str> = files.filter_map(|file| self.entry(file)).collect();
         let unused = self.entries.iter();
-        let unused = unused.filter(|entry| !used.contains(entry.as_str()));
+        let unused = unused.filter(|entry| !used.contains(entry.get_ref().as_str()));
         unused
-            .map(|entry| format!("`exclude` entry `{entry}` removes no file"))
+            .map(|entry| {
+                let message = format!("`exclude` entry `{}` removes no file", entry.get_ref());
+                Note::at(entry.span(), message)
+            })
             .collect()
     }
 }

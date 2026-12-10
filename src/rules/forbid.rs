@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use fancy_regex::{Regex, RuntimeError};
 use toml::Spanned;
 
-use super::{ExcludeEntries, Glob, Rule, unread_reason};
+use super::{ExcludeEntries, Glob, Note, Rule, unread_reason};
 use crate::config::{Config, Forbid, Var};
 use crate::model::{Error, LineViews, Project, Scan, Span, Violation, is_external};
 
@@ -47,7 +47,7 @@ fn variable(
     let error = |span: &Spanned<String>, message: String| {
         config.error(&span.span(), format!("vars.{}: {message}", name.get_ref()))
     };
-    let glob = Glob::new(var.glob.get_ref()).map_err(|message| error(&var.glob, message))?;
+    let glob = Glob::new(&var.glob).map_err(|message| error(&var.glob, message))?;
     let regex = Regex::new(var.regex.get_ref())
         .map_err(|source| error(&var.regex, format!("`regex` doesn't compile: {source}")))?;
     if regex.captures_len() < 2 {
@@ -141,7 +141,7 @@ pub(super) fn build(
     })?;
     let paths = forbid.paths.as_ref().map(|paths| {
         let globs = paths.get_ref().iter();
-        globs.map(|glob| Glob::new(glob.get_ref()).map_err(|message| error(glob, message)))
+        globs.map(|glob| Glob::new(glob).map_err(|message| error(glob, message)))
     });
     let paths = paths.map(Iterator::collect).transpose()?;
     let exclude = ExcludeEntries::new(&forbid.exclude, &forbid.id)
@@ -353,17 +353,17 @@ impl Rule for ProjectRule {
         }
     }
 
-    fn review(&self, project: &Project) -> Result<Vec<String>, String> {
+    fn review(&self, project: &Project) -> Result<Vec<Note>, Note> {
         let mut paths = self.paths.iter().flatten();
         if let Some(glob) = paths.find(|glob| glob.matches_no_file(project)) {
             let text = &glob.text;
             let reason = unread_reason(project, |file| glob.matches(file));
-            return Err(format!("`paths` entry `{text}` {reason}"));
+            return Err(glob.note(format!("`paths` entry `{text}` {reason}")));
         }
         // shortcut: this scans every file once more than `check` does. Keep the
         // violations found here if project rules show up in profiles.
         if let Some(message) = self.first_runtime_error(project) {
-            return Err(message);
+            return Err(Note::at_entry(message));
         }
         let covered = project.files.iter().filter(|file| self.covers(file));
         Ok(self.exclude.unused(covered))

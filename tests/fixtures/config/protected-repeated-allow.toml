@@ -1,0 +1,17 @@
+preset = "mine"
+
+[presets.mine]
+extends = "recommended"
+
+# No dependency into either entry's files comes from log.gd.
+[[presets.mine.protected-use.protected]]
+paths = ["addons/dialog"]
+allow = ["quest.gd", "log.gd"]
+
+[[presets.mine.protected-use.protected]]
+paths = ["game"]
+allow = ["log.gd"]
+
+# Merges with the preset's entries, which keep their own positions.
+[rules.protected-use]
+exclude = ["same"]

@@ -3,8 +3,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Deserializer};
 
 use super::{
-    Builtin, Example, Family, Field, Fix, FixtureFile, Glob, Meta, Preset, Rule, Scope, Setting,
-    Source, Strength, declare_rule, is_kebab_case,
+    Builtin, Example, Family, Field, Fix, FixtureFile, Glob, Meta, Note, Preset, Rule, Scope,
+    Setting, Source, Strength, declare_rule, is_kebab_case,
 };
 use crate::model::{Dependency, Level, Project, Violation};
 
@@ -312,7 +312,7 @@ impl LayerDependency {
 
     /// The place of every project file in a layer, or the first config error
     /// the project's files show.
-    fn places<'p>(&'p self, project: &'p Project) -> Result<BTreeMap<&'p str, Place<'p>>, String> {
+    fn places<'p>(&'p self, project: &'p Project) -> Result<BTreeMap<&'p str, Place<'p>>, Note> {
         if let Some(error) = self.unmatched(project) {
             return Err(error);
         }
@@ -320,7 +320,8 @@ impl LayerDependency {
             .files
             .iter()
             .map(|file| self.place(file))
-            .collect::<Result<_, _>>()?;
+            .collect::<Result<_, String>>()
+            .map_err(Note::at_entry)?;
         let files = project.files.iter().map(String::as_str);
         let places: BTreeMap<&str, Place<'p>> = files
             .zip(found)
@@ -330,23 +331,24 @@ impl LayerDependency {
         let lone =
             layers.find(|&(index, layer)| layer.independent && item_count(&places, index) < 2);
         match lone {
-            Some((_, layer)) => Err(format!(
+            Some((_, layer)) => Err(Note::at_entry(format!(
                 "independent layer `{}` has fewer than two items",
                 layer.name
-            )),
+            ))),
             None => Ok(places),
         }
     }
 
     /// The error for the first `paths` entry that matches no project file.
-    fn unmatched(&self, project: &Project) -> Option<String> {
+    fn unmatched(&self, project: &Project) -> Option<Note> {
         let (layer, entry) = self
             .entries()
             .find(|(_, entry)| entry.matches_no_file(project))?;
-        Some(format!(
+        let message = format!(
             "layer `{}` path `{}` matches no project file",
             self.layers[layer].name, entry.text
-        ))
+        );
+        Some(entry.note(message))
     }
 
     /// Every dependency between two layered files that goes up or between
@@ -421,7 +423,7 @@ impl Rule for LayerDependency {
     }
 
     /// Reports the config errors that need the project's files, and no warning.
-    fn review(&self, project: &Project) -> Result<Vec<String>, String> {
+    fn review(&self, project: &Project) -> Result<Vec<Note>, Note> {
         self.places(project).map(|_| Vec::new())
     }
 }
@@ -501,12 +503,13 @@ paths = ["app/ui"]"#,
                 .layers
                 .into_iter()
                 .map(|mut layer| {
-                    layer.paths = vec![toml::Value::String("*.gd".into()).try_into().unwrap()];
+                    layer.paths =
+                        vec![Glob::new(&toml::Spanned::new(0..0, "*.gd".into())).unwrap()];
                     layer
                 })
                 .collect(),
         };
-        let error = tie.places(&project(&["a.gd"])).unwrap_err();
+        let error = tie.places(&project(&["a.gd"])).unwrap_err().message;
         assert!(
             error.contains("both match `a.gd` at the same depth"),
             "{error}"
@@ -522,11 +525,12 @@ paths = ["app/features/*/"]
 independent = true"#,
         )
         .unwrap();
-        let none = rule.places(&project(&["app/x.gd"])).unwrap_err();
+        let none = rule.places(&project(&["app/x.gd"])).unwrap_err().message;
         assert!(none.contains("matches no project file"), "{none}");
         let one = rule
             .places(&project(&["app/features/map/map.gd"]))
-            .unwrap_err();
+            .unwrap_err()
+            .message;
         assert!(one.contains("fewer than two items"), "{one}");
         let two = project(&["app/features/a/a.gd", "app/features/b/b.gd"]);
         let places = rule.places(&two).unwrap();

@@ -1,8 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
-    Builtin, Example, Family, Fix, FixtureFile, Glob, Meta, Preset, Rule, Scope, Setting, Source,
-    Strength, all_script_files, declare_rule,
+    Builtin, Example, Family, Fix, FixtureFile, Glob, Meta, Note, Preset, Rule, Scope, Setting,
+    Source, Strength, all_script_files, declare_rule,
 };
 use crate::model::{Dependency, FileKind, Level, Mechanism, Project, Violation};
 
@@ -241,6 +241,18 @@ fn names_in_code(d: &Dependency) -> bool {
     mechanism && FileKind::of(&d.from) == Some(FileKind::Script)
 }
 
+impl PortOnlyUse {
+    /// The warning on `port`, a port file no script extends, at the first
+    /// `ports` entry that matches it.
+    fn unextended(&self, port: &str) -> Note {
+        let message = format!("no script extends the port `{port}`");
+        match self.ports.iter().find(|glob| glob.matches(port)) {
+            Some(glob) => glob.note(message),
+            None => Note::at_entry(message),
+        }
+    }
+}
+
 impl Rule for PortOnlyUse {
     fn id(&self) -> &str {
         Self::META.id
@@ -256,15 +268,13 @@ impl Rule for PortOnlyUse {
         out.extend(found.map(|(d, port)| violation(d, port)));
     }
 
-    fn review(&self, project: &Project) -> Result<Vec<String>, String> {
+    fn review(&self, project: &Project) -> Result<Vec<Note>, Note> {
         let ports = all_script_files("port", &self.ports, &project.files)
-            .map_err(|(_, message)| message)?;
+            .map_err(|(index, message)| self.ports[index].note(message))?;
         let adapters = adapters(project, &ports);
         let extended: BTreeSet<&str> = adapters.into_values().collect();
         let unextended = ports.into_iter().filter(|port| !extended.contains(port));
-        Ok(unextended
-            .map(|port| format!("no script extends the port `{port}`"))
-            .collect())
+        Ok(unextended.map(|port| self.unextended(port)).collect())
     }
 }
 

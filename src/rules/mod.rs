@@ -3,7 +3,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::mem;
 use std::ops::Range;
 
+use serde::Deserialize;
 use serde::de::DeserializeOwned;
+use toml::Spanned;
+use toml::de::{DeTable, DeValue, ValueDeserializer};
 
 use crate::config::{Config, LevelFlag, Preset};
 pub(crate) use crate::model::Family;
@@ -57,8 +60,35 @@ pub(crate) trait Rule {
     /// The config warnings the rule's settings give on `project`, or the
     /// config error when they don't fit its files. `check` runs only after
     /// this passes.
-    fn review(&self, _project: &Project) -> Result<Vec<String>, String> {
+    fn review(&self, _project: &Project) -> Result<Vec<Note>, Note> {
         Ok(Vec::new())
+    }
+}
+
+/// A config warning or error from a rule's `review`, at the setting it names.
+#[derive(Debug)]
+pub(crate) struct Note {
+    message: String,
+    /// Where the setting sits in the config. `None` puts the note at the
+    /// rule's entry.
+    span: Option<Range<usize>>,
+}
+
+impl Note {
+    /// The note `message` at `span` in the config.
+    pub(crate) const fn at(span: Range<usize>, message: String) -> Self {
+        Self {
+            message,
+            span: Some(span),
+        }
+    }
+
+    /// The note `message` at the rule's entry, for one that names no setting.
+    pub(crate) const fn at_entry(message: String) -> Self {
+        Self {
+            message,
+            span: None,
+        }
     }
 }
 
@@ -301,13 +331,14 @@ macro_rules! declare_rule {
 }
 use declare_rule;
 
-/// Builds a built-in from the settings in its `[rules]` entry.
-type Build = fn(toml::Table) -> Result<Box<dyn Rule>, toml::de::Error>;
+/// Builds a built-in from the settings its config entries merge to, with
+/// the span of each value.
+type Build = fn(Spanned<DeValue<'_>>) -> Result<Box<dyn Rule>, toml::de::Error>;
 
 fn build<R: Rule + DeserializeOwned + 'static>(
-    settings: toml::Table,
+    settings: Spanned<DeValue<'_>>,
 ) -> Result<Box<dyn Rule>, toml::de::Error> {
-    Ok(Box::new(toml::Value::Table(settings).try_into::<R>()?))
+    Ok(Box::new(R::deserialize(ValueDeserializer::from(settings))?))
 }
 
 /// One built-in in the registry: its `META`, its docs and its builder.
@@ -381,16 +412,10 @@ pub(crate) struct Enabled {
 #[derive(Debug, Default)]
 pub(crate) struct Exclude {
     pub(crate) globs: Vec<Glob>,
-    /// Where the entry that set the list sits, for the warning on a glob that
-    /// excludes nothing. Empty when no entry did, so there is no glob.
-    pub(crate) span: Range<usize>,
 }
 
-/// The config warnings every rule's `review` gives on `project`, each at its
-/// rule's settings in `config`.
-// shortcut: a warning or error points at the rule entry, not at the setting it
-// names, because settings deserialize from a plain table. Keep spans in the
-// settings if users can't find the entry.
+/// The config warnings every rule's `review` gives on `project`, each at the
+/// setting it names in `config`, else at its rule's settings.
 pub(crate) fn review(
     rules: &[Enabled],
     project: &Project,
@@ -399,13 +424,15 @@ pub(crate) fn review(
     let mut warnings = Vec::new();
     for enabled in rules {
         let id = enabled.rule.id();
+        let span = |note: &Note| note.span.clone().unwrap_or_else(|| enabled.span.clone());
         let found = enabled
             .rule
             .review(project)
-            .map_err(|message| config.error(&enabled.span, format!("{id}: {message}")))?;
+            .map_err(|note| config.error(&span(&note), format!("{id}: {}", note.message)))?;
         let found = found.into_iter();
-        warnings
-            .extend(found.map(|message| config.warning(&enabled.span, format!("{id}: {message}"))));
+        warnings.extend(
+            found.map(|note| config.warning(&span(&note), format!("{id}: {}", note.message))),
+        );
     }
     Ok(warnings)
 }
@@ -417,7 +444,7 @@ pub(crate) fn wiring_files(config: &Config, files: &[String]) -> Result<BTreeSet
     let entries = config.wiring_scripts();
     let error = |index: usize, message| config.error(&entries[index].span(), message);
     let globs = (entries.iter().enumerate())
-        .map(|(index, entry)| Glob::new(entry.get_ref()).map_err(|message| error(index, message)))
+        .map(|(index, entry)| Glob::new(entry).map_err(|message| error(index, message)))
         .collect::<Result<Vec<_>, _>>()?;
     let matched = all_script_files("wiring-scripts", &globs, files)
         .map_err(|(index, message)| error(index, message))?;
@@ -438,7 +465,13 @@ impl Registry {
     /// Adds the rule `id`, `enabled` when it runs, else the warnings on its
     /// settings. Records `id` in [`Registry::flagged_off`] when only a level
     /// flag turned it off.
-    fn add(&mut self, id: &str, enabled: Option<Enabled>, resolved: &Resolved, config: &Config) {
+    fn add(
+        &mut self,
+        id: &str,
+        enabled: Option<Enabled>,
+        resolved: &Resolved<'_>,
+        config: &Config,
+    ) {
         if resolved.off_by_flag {
             self.flagged_off.insert(id.to_string());
         }
@@ -465,13 +498,14 @@ fn enable(
 ) -> Result<Registry, Error> {
     let projects = project_rules(builtins, config, vars, mask)?;
     check_ids(builtins, &projects, config)?;
+    let document = config.document()?;
     let mut registry = Registry {
         enabled: Vec::new(),
         warnings: Vec::new(),
         flagged_off: BTreeSet::new(),
     };
     for Registered { meta, build, .. } in builtins {
-        let mut resolved = resolve(meta.id, preset_level(meta, config), config);
+        let mut resolved = resolve(meta.id, preset_level(meta, config), config, &document);
         let exclude = take_exclude(meta.id, &mut resolved, config)?;
         // The last entry with settings is the likeliest culprit, else the rule's last entry.
         let culprit = resolved
@@ -479,7 +513,8 @@ fn enable(
             .last()
             .or(resolved.last_entry.as_ref());
         let span = culprit.cloned().unwrap_or_default();
-        let rule = build(mem::take(&mut resolved.settings))
+        let settings = DeValue::Table(mem::take(&mut resolved.settings));
+        let rule = build(Spanned::new(span.clone(), settings))
             .map_err(|error| config.error(&span, format!("{}: {}", meta.id, error.message())))?;
         let enabled = resolved.level.map(|level| Enabled {
             rule,
@@ -496,7 +531,7 @@ fn enable(
         registry.add(meta.id, enabled, &resolved, config);
     }
     for project in projects {
-        enable_project_rule(project, config, &mut registry)?;
+        enable_project_rule(project, config, &document, &mut registry)?;
     }
     Ok(registry)
 }
@@ -536,10 +571,11 @@ fn check_ids(
 fn enable_project_rule(
     BuiltProject { rule, span, kind }: BuiltProject,
     config: &Config,
+    document: &DeTable<'_>,
     registry: &mut Registry,
 ) -> Result<(), Error> {
     let id = rule.id().to_string();
-    let mut resolved = resolve(&id, Some(Level::Error), config);
+    let mut resolved = resolve(&id, Some(Level::Error), config, document);
     let exclude = take_exclude(&id, &mut resolved, config)?;
     if let Some(setting) = resolved
         .setting_spans
@@ -566,7 +602,7 @@ fn enable_project_rule(
 
 /// A warning at each entry that sets settings on the rule `id`, which is
 /// off, unless only a level flag turned it off for this run.
-fn off_warnings(id: &str, resolved: &Resolved, config: &Config) -> Vec<Warning> {
+fn off_warnings(id: &str, resolved: &Resolved<'_>, config: &Config) -> Vec<Warning> {
     if resolved.off_by_flag {
         return Vec::new();
     }
@@ -579,15 +615,14 @@ fn off_warnings(id: &str, resolved: &Resolved, config: &Config) -> Vec<Warning> 
 
 /// Takes the `exclude` list out of `resolved`'s settings, every rule's own
 /// setting (SPEC.md §8.2), so the rule's struct never sees it.
-fn take_exclude(id: &str, resolved: &mut Resolved, config: &Config) -> Result<Exclude, Error> {
+fn take_exclude(id: &str, resolved: &mut Resolved<'_>, config: &Config) -> Result<Exclude, Error> {
     let Some(exclude) = resolved.settings.remove("exclude") else {
         return Ok(Exclude::default());
     };
     let span = resolved.exclude_span.clone().unwrap_or_default();
-    let globs = exclude.try_into().map_err(|error: toml::de::Error| {
-        config.error(&span, format!("{id}: exclude: {}", error.message()))
-    })?;
-    Ok(Exclude { globs, span })
+    let globs = Vec::deserialize(ValueDeserializer::from(exclude))
+        .map_err(|error| config.error(&span, format!("{id}: exclude: {}", error.message())))?;
+    Ok(Exclude { globs })
 }
 
 /// The kind of table a project rule comes from.
@@ -704,10 +739,11 @@ fn preset_level(meta: &Meta, config: &Config) -> Option<Level> {
 
 /// One rule's level and settings after every config entry applied.
 #[derive(Debug)]
-struct Resolved {
+struct Resolved<'d> {
     /// `None` when the rule is off.
     level: Option<Level>,
-    settings: toml::Table,
+    /// The settings, with the spans of the config's document.
+    settings: DeTable<'d>,
     /// Where each entry that set settings sits, in the order they applied.
     setting_spans: Vec<Range<usize>>,
     /// Where the rule's last entry sits, if config has one.
@@ -721,11 +757,16 @@ struct Resolved {
 /// Resolves each field of the rule `id` on its own: the `start` level and the
 /// rule's defaults, then each entry of `config` in merge order, then the last
 /// level flag for the rule. An entry's setting replaces the earlier value,
-/// lists included.
-fn resolve(id: &str, start: Option<Level>, config: &Config) -> Resolved {
+/// lists included. The settings come from `document`, the config's spanned table.
+fn resolve<'d>(
+    id: &str,
+    start: Option<Level>,
+    config: &Config,
+    document: &DeTable<'d>,
+) -> Resolved<'d> {
     let mut resolved = Resolved {
         level: start,
-        settings: toml::Table::new(),
+        settings: DeTable::new(),
         setting_spans: Vec::new(),
         last_entry: None,
         exclude_span: None,
@@ -737,11 +778,12 @@ fn resolve(id: &str, start: Option<Level>, config: &Config) -> Resolved {
         if let Some(level) = entry.level {
             resolved.level = level.to_level();
         }
-        if entry.settings.contains_key("exclude") {
+        let settings = entry.settings(document);
+        if settings.contains_key("exclude") {
             resolved.exclude_span = Some(entry.span.clone());
         }
-        if !entry.settings.is_empty() {
-            resolved.settings.extend(entry.settings.clone());
+        if !settings.is_empty() {
+            resolved.settings.extend(settings);
             resolved.setting_spans.push(entry.span.clone());
         }
     }
@@ -920,8 +962,23 @@ mod tests {
         }
     }
 
-    fn fan_out(text: &str) -> Resolved {
-        resolve(FAN_OUT.id, None, &crate::config::from_text(text).unwrap())
+    /// A resolved `fan-out` entry, with its settings as a plain table.
+    #[derive(Debug, PartialEq)]
+    struct Merged {
+        level: Option<Level>,
+        settings: toml::Table,
+    }
+
+    /// The `fan-out` entries of the config `text`, resolved.
+    fn fan_out(text: &str) -> Merged {
+        let config = crate::config::from_text(text).unwrap();
+        let resolved = resolve(FAN_OUT.id, None, &config, &config.document().unwrap());
+        let settings = Spanned::new(0..0, DeValue::Table(resolved.settings));
+        let settings = toml::Table::deserialize(ValueDeserializer::from(settings)).unwrap();
+        Merged {
+            level: resolved.level,
+            settings,
+        }
     }
 
     #[test]
@@ -954,8 +1011,11 @@ mod tests {
             fan-out = "error"
             "#,
         );
-        assert_eq!(resolved.level, Some(Level::Error));
-        assert_eq!(resolved.settings, toml::toml! { max = 12 });
+        let expected = Merged {
+            level: Some(Level::Error),
+            settings: toml::toml! { max = 12 },
+        };
+        assert_eq!(resolved, expected);
     }
 
     #[test]
@@ -971,8 +1031,11 @@ mod tests {
             fan-out = { level = "error", max = 3, exclude = ["a", "b"] }
             "#,
         );
-        assert_eq!(resolved.level, Some(Level::Error));
-        assert_eq!(resolved.settings, toml::toml! { max = 3 exclude = ["c"] });
+        let expected = Merged {
+            level: Some(Level::Error),
+            settings: toml::toml! { max = 3 exclude = ["c"] },
+        };
+        assert_eq!(resolved, expected);
     }
 
     #[test]
@@ -1082,7 +1145,7 @@ mod tests {
     }
 
     fn glob(text: &str) -> Glob {
-        toml::Value::String(text.to_string()).try_into().unwrap()
+        Glob::new(&Spanned::new(0..0, text.to_string())).unwrap()
     }
 
     #[test]
@@ -1168,8 +1231,8 @@ mod tests {
 
     #[test]
     fn a_glob_rejects_a_res_path() {
-        let glob: Result<Glob, _> = toml::Value::String("res://a.gd".into()).try_into();
-        assert!(glob.err().unwrap().message().contains("res:// path"));
+        let glob = Glob::new(&Spanned::new(0..0, "res://a.gd".to_string()));
+        assert!(glob.err().unwrap().contains("res:// path"));
     }
 
     #[test]
@@ -1205,7 +1268,8 @@ mod tests {
             .unwrap()
             .meta;
         let config = crate::config::from_text(config).unwrap();
-        resolve(id, preset_level(meta, &config), &config).level
+        let document = config.document().unwrap();
+        resolve(id, preset_level(meta, &config), &config, &document).level
     }
 
     #[test]
@@ -1402,7 +1466,8 @@ mod tests {
             GodotVersion::default(),
             BTreeSet::new(),
         );
-        let rule = (builtin.build)(toml::Table::new()).expect("the defaults build the rule");
+        let rule = (builtin.build)(Spanned::new(0..0, DeValue::Table(DeTable::new())))
+            .expect("the defaults build the rule");
         let mut violations = Vec::new();
         rule.check(&project, &mut violations);
         violations.len()
