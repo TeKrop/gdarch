@@ -24,6 +24,7 @@ mod fan_in;
 mod fan_out;
 mod folder_cycle;
 mod forbid;
+mod forbidden_use;
 mod foreign_node_access;
 mod glob;
 mod layer_dependency;
@@ -185,7 +186,7 @@ impl Family {
                 "How files depend on each other: cycles, files that many others use or that use many others, global state and deep inheritance."
             }
             Self::Boundaries => {
-                "Which files may use which: layers, ports and their adapters, protected files and private members."
+                "Which files may use which: layers, ports and their adapters, protected files, forbidden uses and private members."
             }
             Self::NodeAccess => {
                 "How a script reaches other nodes, and how much of the scene tree's shape it then depends on."
@@ -371,6 +372,7 @@ pub(crate) fn builtins() -> Vec<Registered> {
         registered::<fan_in::FanIn>(),
         registered::<fan_out::FanOut>(),
         registered::<folder_cycle::FolderCycle>(),
+        registered::<forbidden_use::ForbiddenUse>(),
         registered::<foreign_node_access::ForeignNodeAccess>(),
         registered::<layer_dependency::LayerDependency>(),
         registered::<local_bus_signal::LocalBusSignal>(),

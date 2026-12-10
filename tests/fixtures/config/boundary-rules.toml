@@ -1,4 +1,4 @@
-# a.gd uses b.gd, which sits in the layer above and is private.
+# a.gd uses b.gd, which sits in the layer above, is private and is forbidden to a.gd.
 [[rules.layer-dependency.layers]]
 name = "top"
 paths = ["b.gd"]
@@ -10,3 +10,7 @@ paths = ["a.gd"]
 [[rules.protected-use.protected]]
 paths = ["b.gd"]
 allow = []
+
+[[rules.forbidden-use.forbidden]]
+from = ["a.gd"]
+to = ["b.gd"]

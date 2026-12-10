@@ -17,6 +17,7 @@ editable-children         node access  strict               off      A scene tha
 fan-in                    coupling     strict               off      A file that more than max files depend on
 fan-out                   coupling     strict               off      A file that depends on more than max files
 folder-cycle              coupling     recommended, strict  error    A dependency cycle between folder groups
+forbidden-use             boundaries   recommended, strict  error    A dependency that a forbidden entry rules out
 foreign-node-access       node access  strict               off      get_node() or get_parent() called on another node
 layer-dependency          boundaries   recommended, strict  error    A dependency that goes against the order of layers
 local-bus-signal          signals      strict               off      An event bus signal that only one scene and its child use

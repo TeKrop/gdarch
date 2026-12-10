@@ -25,6 +25,10 @@ For example, with `paths = ["addons/fmod"]` and `allow = ["app/audio"]`,
 
 The rule passes when `protected` is empty.
 
+To say that some files may not use others, with every other file
+free to use them, write a `forbidden-use` entry instead of listing
+every other folder in `allow`.
+
 ## Diagram
 
 ```mermaid

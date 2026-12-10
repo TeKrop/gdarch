@@ -96,6 +96,13 @@ fn protected_use() {
 }
 
 #[test]
+fn forbidden_use() {
+    insta::with_settings!({ filters => vec![common::TIME] }, {
+        insta::assert_snapshot!(regular("forbidden-use"));
+    });
+}
+
+#[test]
 fn folder_cycle() {
     insta::with_settings!({ filters => vec![common::TIME] }, {
         insta::assert_snapshot!(regular("folder-cycle"));

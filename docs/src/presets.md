@@ -28,6 +28,7 @@ The rules of `recommended`, plus the rules with loose sources, thresholds nobody
 | [`fan-in`](rules/fan-in.md) | A file that more than `max` files depend on | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |
 | [`fan-out`](rules/fan-out.md) | A file that depends on more than `max` files | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |
 | [`folder-cycle`](rules/folder-cycle.md) | A dependency cycle between folder groups | :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |
+| [`forbidden-use`](rules/forbidden-use.md) | A dependency that a `forbidden` entry rules out | :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |
 | [`foreign-node-access`](rules/foreign-node-access.md) | `get_node()` or `get_parent()` called on another node | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |
 | [`layer-dependency`](rules/layer-dependency.md) | A dependency that goes against the order of `layers` | :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |
 | [`local-bus-signal`](rules/local-bus-signal.md) | An event bus signal that only one scene and its child use | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |

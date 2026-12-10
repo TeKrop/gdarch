@@ -1,0 +1,10 @@
+---
+source: tests/rules.rs
+expression: "regular(\"forbidden-use\")"
+---
+tests/fixtures/forbidden-use/app/rules/score.gd:3:28: error[forbidden-use] depends on `app/ui/hud.gd`, which files in `app/rules` must not use
+tests/fixtures/forbidden-use/app/rules/turn.gd:5:2: error[forbidden-use] depends on `app/ui/hud.gd`, which files in `app/rules` must not use
+
+Checked 5 files (5 gd) in [TIME]
+Found 2 errors
+Read the rule with gdarch rule forbidden-use

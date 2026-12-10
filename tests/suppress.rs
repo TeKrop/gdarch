@@ -71,7 +71,7 @@ fn an_allow_naming_an_unknown_rule_warns_at_the_id_and_the_check_goes_on() {
 }
 
 /// An off rule's allows and `exclude` hide nothing, and only the `exclude`
-/// setting warns, as any setting on an off rule does (SPEC.md §7.9, §8.3).
+/// setting warns, as any setting on an off rule does (SPEC.md §7.10, §8.3).
 #[test]
 fn an_off_rule_gives_no_unused_suppression_warning() {
     let config = fixture("config").join("suppress-off.toml");

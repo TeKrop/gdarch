@@ -283,6 +283,37 @@
             }
           ]
         },
+        "forbidden-use": {
+          "description": "Flags a direct dependency from files that may not use other files. Each entry of `forbidden` lists the files that depend in `from` and the files they may not use in `to`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "forbidden": {
+                  "type": "array",
+                  "default": [],
+                  "items": {
+                    "$ref": "#/$defs/Forbidden"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "foreign-node-access": {
           "description": "Flags `get_node()`, `get_node_or_null()`, `has_node()` and `get_parent()` called on another node, your own children included, so `$Hud.get_node(\"Label\")` is flagged. The script then depends on how that node arranges its children or where it sits in the tree.",
           "anyOf": [
@@ -961,6 +992,31 @@
         "id",
         "message",
         "pattern"
+      ]
+    },
+    "Forbidden": {
+      "description": "One `[[rules.forbidden-use.forbidden]]` table.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "description": "Project-relative globs of the files that depend.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "to": {
+          "description": "Project-relative globs of the files they may not use.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to"
       ]
     },
     "Layer": {
