@@ -1,6 +1,6 @@
 ---
 name: implement-workflow
-description: The gdarch steps around /implement for Rust code (branch, reviews, benchmark, PR, Sourcery replies). Load before you run /implement on Rust work in this repo.
+description: The gdarch steps around /implement for Rust code (branch, reviews, benchmark, PR, CodeRabbit replies). Load before you run /implement on Rust work in this repo.
 ---
 
 When you write Rust code through `/implement`:
@@ -10,9 +10,9 @@ When you write Rust code through `/implement`:
 3. Run `/beautiful-rust:rust-review` on the branch's changes.
 4. Fix every finding from that review and put the fixes in a new commit.
 5. Compare `just bench` on the PR's base commit and on the branch. Run them once every code change is committed, back to back, in the foreground. Run nothing else at the same time: no subagent, build or test, since load makes the numbers noisy. Check out the base in a git worktree in the scratchpad, with its own `CARGO_TARGET_DIR` and a symlink to `.corpora`. `just bench` overwrites `bench.md`, so copy each run's table to the session scratchpad. A slowdown counts when a corpus's mean time grows by more than 10%, beyond the ± ranges of both runs. Ignore speedups. If you find a slowdown, look for its root cause: profile it, or bisect the branch's commits. If the fix is obvious, commit it and compare again. If it isn't, stop before you open the PR, report what you found with the options, and wait for the user to decide.
-6. Open a PR. Put one bench table in its description, with one row per corpus and the columns `Corpus`, `Before [ms]`, `After [ms]` and `Change`. Before and After hold each run's mean ± range. Change is the after mean against the before mean, in percent. Drop the `Change` and `Factor` columns from `bench.md`: hyperfine compares each corpus there with the first one, and corpora mustn't be compared with each other.
-7. Wait for the Sourcery AI review on the PR. Poll with `gh pr view` and `gh api repos/{owner}/{repo}/pulls/<n>/comments` until Sourcery has posted. Don't stop at the PR.
-8. Assess each Sourcery comment against the code and put it in one of three groups:
+6. Open a PR with its labels (see CLAUDE.md). Put one bench table in its description, with one row per corpus and the columns `Corpus`, `Before [ms]`, `After [ms]` and `Change`. Before and After hold each run's mean ± range. Change is the after mean against the before mean, in percent. Drop the `Change` and `Factor` columns from `bench.md`: hyperfine compares each corpus there with the first one, and corpora mustn't be compared with each other.
+7. Wait for the CodeRabbit review on the PR. Poll with `gh pr view` and `gh api repos/{owner}/{repo}/pulls/<n>/comments` until CodeRabbit has posted. Don't stop at the PR.
+8. Assess each CodeRabbit comment against the code and put it in one of three groups:
     - Relevant: it names a real bug, a rule from CLAUDE.md or this skill, or a clear improvement. Fix it, then reply on the comment thread with `gh api` saying what changed and the commit.
     - Not relevant: it is wrong, already handled, or out of scope for the PR. Don't change the code. Reply on the thread with the reason.
     - Unsure: ask the user which group it belongs in. Don't fix it or reply until they decide.

@@ -21,3 +21,7 @@ When you are unsure how Godot behaves (how it resolves a node path, owns nodes, 
 ## Docs style
 
 Before you edit `docs/src`, `docs/zensical.toml`, `src/docs/` or `tests/docs.rs`, load the `docs-style` skill and follow its rules.
+
+## Pull request labels
+
+Give every PR you open one or more of these existing labels, by what it changes: `bug`, `enhancement`, `documentation`, `dependencies`. Pass them with `gh pr create --label`, or add them with `gh pr edit --add-label`.
