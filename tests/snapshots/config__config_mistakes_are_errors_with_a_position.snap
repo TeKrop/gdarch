@@ -28,3 +28,8 @@ expression: config_errors(&names)
 [CONFIG]/protected-no-file.toml:2:18: protected-use: path `nothing` matches no project file
 [CONFIG]/protected-allow-no-file.toml:3:10: protected-use: allow `nothing` matches no project file
 [CONFIG]/protected-allow-inside.toml:3:10: protected-use: allow `game/board.gd` sits inside its own entry's paths
+[CONFIG]/forbidden-no-from.toml:1:9: forbidden-use: forbidden entry 1 has no from
+[CONFIG]/forbidden-no-to.toml:1:9: forbidden-use: forbidden entry 1 has no to
+[CONFIG]/forbidden-from-no-file.toml:2:9: forbidden-use: from `nothing` matches no project file
+[CONFIG]/forbidden-to-no-file.toml:3:7: forbidden-use: to `nothing` matches no project file
+[CONFIG]/forbidden-overlap.toml:3:17: forbidden-use: from `game` and to `game/board.gd` both match `game/board.gd`

@@ -120,6 +120,11 @@ fn config_mistakes_are_errors_with_a_position() {
         "protected-no-file",
         "protected-allow-no-file",
         "protected-allow-inside",
+        "forbidden-no-from",
+        "forbidden-no-to",
+        "forbidden-from-no-file",
+        "forbidden-to-no-file",
+        "forbidden-overlap",
     ];
     insta::assert_snapshot!(config_errors(&names));
 }
@@ -241,9 +246,9 @@ fn init_writes_a_starter_file_once() {
 }
 
 #[test]
-fn a_dependency_that_breaks_layers_and_protected_files_fails_both_rules() {
+fn a_dependency_that_breaks_layers_protected_and_forbidden_files_fails_each_rule() {
     let report = report(&check_with("protected-and-layers").unwrap());
-    for rule in ["layer-dependency", "protected-use"] {
+    for rule in ["layer-dependency", "protected-use", "forbidden-use"] {
         assert!(
             report.contains(&format!("a.gd:2:8: error[{rule}]")),
             "{rule} misses a.gd:2:8: {report}"

@@ -384,6 +384,14 @@ Loose. Cited by [`public-interface`](rules/public-interface.md).
 
 Verified. Cited by [`class-ref-cycle`](rules/class-ref-cycle.md), [`dependency-cycle`](rules/dependency-cycle.md), [`folder-cycle`](rules/folder-cycle.md).
 
+### Forbidden contract
+
+<https://import-linter.readthedocs.io/en/stable/contract_types/forbidden/>
+
+> Forbidden contracts check that one set of modules is not imported by another set of modules.
+
+Verified. Cited by [`forbidden-use`](rules/forbidden-use.md).
+
 ### Independence contract
 
 <https://import-linter.readthedocs.io/en/stable/contract_types/independence/>

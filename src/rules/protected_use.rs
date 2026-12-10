@@ -76,6 +76,10 @@ declare_rule! {
     /// `app/audio/music.gd` doing the same passes.
     ///
     /// The rule passes when `protected` is empty.
+    ///
+    /// To say that some files may not use others, with every other file
+    /// free to use them, write a `forbidden-use` entry instead of listing
+    /// every other folder in `allow`.
     pub(crate) struct ProtectedUse {
         #[serde(default, deserialize_with = "entries")]
         #[cfg_attr(test, schemars(extend("default" = [])))]

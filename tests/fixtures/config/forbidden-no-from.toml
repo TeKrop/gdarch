@@ -1,0 +1,3 @@
+[[rules.forbidden-use.forbidden]]
+from = []
+to = ["game"]

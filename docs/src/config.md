@@ -119,7 +119,7 @@ level = "warn"
 dependency-cycle = { exclude = ["app/magik"] }
 ```
 
-Built-in rule IDs: [`allowed-autoloads`](rules/allowed-autoloads.md), [`class-ref-cycle`](rules/class-ref-cycle.md), [`dependency-cycle`](rules/dependency-cycle.md), [`dropped-scene-child`](rules/dropped-scene-child.md), [`editable-children`](rules/editable-children.md), [`fan-in`](rules/fan-in.md), [`fan-out`](rules/fan-out.md), [`folder-cycle`](rules/folder-cycle.md), [`foreign-node-access`](rules/foreign-node-access.md), [`layer-dependency`](rules/layer-dependency.md), [`local-bus-signal`](rules/local-bus-signal.md), [`long-node-path`](rules/long-node-path.md), [`member-by-name`](rules/member-by-name.md), [`missing-resource-path`](rules/missing-resource-path.md), [`node-path-leaves-scene`](rules/node-path-leaves-scene.md), [`node-search`](rules/node-search.md), [`port-only-use`](rules/port-only-use.md), [`private-member-access`](rules/private-member-access.md), [`protected-use`](rules/protected-use.md), [`public-interface`](rules/public-interface.md), [`root-attach`](rules/root-attach.md), [`root-node-access`](rules/root-node-access.md), [`scene-inheritance-depth`](rules/scene-inheritance-depth.md), [`script-inheritance-depth`](rules/script-inheritance-depth.md), [`signal-bubbling`](rules/signal-bubbling.md), [`signal-by-name`](rules/signal-by-name.md), [`static-var`](rules/static-var.md), [`unused-file`](rules/unused-file.md), [`upward-node-access`](rules/upward-node-access.md).
+Built-in rule IDs: [`allowed-autoloads`](rules/allowed-autoloads.md), [`class-ref-cycle`](rules/class-ref-cycle.md), [`dependency-cycle`](rules/dependency-cycle.md), [`dropped-scene-child`](rules/dropped-scene-child.md), [`editable-children`](rules/editable-children.md), [`fan-in`](rules/fan-in.md), [`fan-out`](rules/fan-out.md), [`folder-cycle`](rules/folder-cycle.md), [`forbidden-use`](rules/forbidden-use.md), [`foreign-node-access`](rules/foreign-node-access.md), [`layer-dependency`](rules/layer-dependency.md), [`local-bus-signal`](rules/local-bus-signal.md), [`long-node-path`](rules/long-node-path.md), [`member-by-name`](rules/member-by-name.md), [`missing-resource-path`](rules/missing-resource-path.md), [`node-path-leaves-scene`](rules/node-path-leaves-scene.md), [`node-search`](rules/node-search.md), [`port-only-use`](rules/port-only-use.md), [`private-member-access`](rules/private-member-access.md), [`protected-use`](rules/protected-use.md), [`public-interface`](rules/public-interface.md), [`root-attach`](rules/root-attach.md), [`root-node-access`](rules/root-node-access.md), [`scene-inheritance-depth`](rules/scene-inheritance-depth.md), [`script-inheritance-depth`](rules/script-inheritance-depth.md), [`signal-bubbling`](rules/signal-bubbling.md), [`signal-by-name`](rules/signal-by-name.md), [`static-var`](rules/static-var.md), [`unused-file`](rules/unused-file.md), [`upward-node-access`](rules/upward-node-access.md).
 
 A later entry wins: the built-in default, then each preset from the root of the `extends` chain to the chosen one, then `[rules]`. For one run, [`gdarch check`](cli/check.md) `--error`, `--warn` and `--ignore` set a rule's level after all of them.
 
@@ -154,6 +154,10 @@ A custom preset: the preset it extends, and rule entries keyed by rule ID.
 ### `Forbid`
 
 One `[[forbid]]` table: a project rule.
+
+### `Forbidden`
+
+One `[[rules.forbidden-use.forbidden]]` table.
 
 ### `Layer`
 

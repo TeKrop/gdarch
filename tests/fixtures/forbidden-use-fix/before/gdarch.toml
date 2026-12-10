@@ -1,0 +1,10 @@
+preset = "only"
+
+[presets.only]
+
+[rules.forbidden-use]
+level = "error"
+
+[[rules.forbidden-use.forbidden]]
+from = ["app/rules"]
+to = ["app/ui"]

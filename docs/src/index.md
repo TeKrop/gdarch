@@ -42,7 +42,7 @@ The shape of that graph decides how far a change reaches. A change to a file tha
 The built-in rules come in four families:
 
 - [Coupling](rules/coupling/index.md) covers how files depend on each other. It flags cycles, files that many others use or that use many others, global state and deep inheritance.
-- [Boundaries](rules/boundaries/index.md) covers which files may use which. It checks the layers, ports and protected files that you declare in the rules' settings, uses of private members, and `res://` or `uid://` paths that name nothing.
+- [Boundaries](rules/boundaries/index.md) covers which files may use which. It checks the layers, ports, protected files and forbidden uses that you declare in the rules' settings, uses of private members, and `res://` or `uid://` paths that name nothing.
 - [Node access](rules/node-access/index.md) covers how a script reaches other nodes, and how much of the scene tree's shape it then depends on. Godot's docs warn that a node whose script refers to its parent can't easily move to another place in the scene tree.
 - [Signals](rules/signals/index.md) covers how scripts connect and emit signals: by name instead of by the signal itself, re-emitted through two or more parents in a row, or declared on an event bus when only one scene and its child use it.
 

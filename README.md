@@ -73,7 +73,7 @@ If a rule is wrong, a source is misread, or Godot has a better idiom, please [op
 The rules come in four families:
 
 - [Coupling](https://tekrop.github.io/gdarch/rules/coupling/): cycles, files that many others use or that use many others, global state and deep inheritance.
-- [Boundaries](https://tekrop.github.io/gdarch/rules/boundaries/): layers, ports and protected files you declare, private members, and `res://` paths that name nothing.
+- [Boundaries](https://tekrop.github.io/gdarch/rules/boundaries/): layers, ports, protected files and forbidden uses you declare, private members, and `res://` paths that name nothing.
 - [Node access](https://tekrop.github.io/gdarch/rules/node-access/): scripts that reach up or across the scene tree.
 - [Signals](https://tekrop.github.io/gdarch/rules/signals/): signals connected by name, bubbled through parents, or put on an event bus for one scene.
 
