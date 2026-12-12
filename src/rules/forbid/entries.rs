@@ -27,6 +27,8 @@ impl<T> Default for Entries<T> {
 pub(super) struct Entry<T> {
     pub(super) matcher: T,
     pub(super) text: String,
+    /// Where the config writes it.
+    pub(super) span: Range<usize>,
 }
 
 /// The entries of the matcher list `field`, parsed with `parse`, or the
@@ -62,6 +64,7 @@ pub(super) fn entries<T>(
         entries.parsed.push(Entry {
             matcher,
             text: text.clone(),
+            span: entry.span(),
         });
     }
     Ok(entries)

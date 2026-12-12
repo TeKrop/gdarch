@@ -147,7 +147,7 @@ impl EntrySegment {
 }
 
 /// Whether `text` matches `pattern`, where `*` stands for zero or more characters.
-fn glob(pattern: &str, text: &str) -> bool {
+pub(super) fn glob(pattern: &str, text: &str) -> bool {
     let parts: Vec<&str> = pattern.split('*').collect();
     let [first, middle @ .., last] = parts.as_slice() else {
         return pattern == text;

@@ -64,3 +64,13 @@ id = "tweens-finish-in-motion"
 message = "Only Motion emits a tween's finished."
 paths = ["app/"]
 emit = ["*.finished"]
+
+# A declaration is never flagged: `class_name GameLog`, `enum Kind` and
+# `class Entry` pass, while `extends GameLog` and `GameLog.new()` don't.
+# `GameLog.Kind.MOVE` names the enum, and the bare `Kind` inside `GameLog`
+# doesn't match `GameLog.Kind`. The short name `Entry` gets no warning.
+[[forbid]]
+id = "no-timers-or-logs"
+message = "Time and log through the game clock."
+paths = ["app/"]
+class = ["Timer", "GameLog.Kind", "GameLog.Entry", "GameLog", "Entry"]

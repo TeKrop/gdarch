@@ -187,6 +187,15 @@ fn call_entry_mistakes_are_errors_with_a_position() {
         "forbid-call-paths-other-type",
         "forbid-emit-ends-emit",
         "forbid-emit-mixed-model",
+        "forbid-class-string",
+        "forbid-class-empty",
+        "forbid-class-empty-entry",
+        "forbid-class-star",
+        "forbid-class-empty-segment",
+        "forbid-class-bad-character",
+        "forbid-class-parentheses",
+        "forbid-class-any-receiver",
+        "forbid-class-mixed-model",
     ];
     insta::assert_snapshot!(config_errors(&names));
 }
@@ -197,6 +206,28 @@ fn a_duplicate_call_entry_warns_at_the_repeat() {
     let warnings: Vec<String> = outcome.warnings.iter().map(ToString::to_string).collect();
     let root = fixture("config").display().to_string();
     insta::assert_snapshot!(redact(&warnings.join("\n"), &root));
+}
+
+/// The warnings of `forbid-class-warnings.toml` when checked as `godot`.
+fn class_warnings(godot: gdarch::GodotVersion) -> String {
+    let mut options = gdarch::CheckOptions::default();
+    options.config = Some(fixture("config").join("forbid-class-warnings.toml"));
+    options.godot = Some(godot);
+    let outcome = gdarch::check(&fixture("dependency-cycle"), &options).unwrap();
+    let warnings: Vec<String> = outcome.warnings.iter().map(ToString::to_string).collect();
+    redact(&warnings.join("\n"), &fixture("config").display().to_string())
+}
+
+/// A `class` entry warns when it names an autoload, names no class of the
+/// checked Godot version and no project class, or matches none with `*`.
+/// `FuzzySearch` exists only in Godot 4.8.
+#[test]
+fn class_entries_that_flag_nothing_warn() {
+    let on_4_7 = class_warnings(gdarch::GodotVersion::V4_7);
+    let on_4_8 = class_warnings(gdarch::GodotVersion::V4_8);
+    assert!(on_4_7.contains("`FuzzySearch` names no class of Godot 4.7"), "{on_4_7}");
+    assert!(!on_4_8.contains("FuzzySearch"), "{on_4_8}");
+    insta::assert_snapshot!(on_4_7);
 }
 
 #[test]
@@ -321,6 +352,8 @@ fn require_rules_flag_each_missing_companion_once() {
 /// matches it, so `get_node("A").play()` and `get_node("B").play()` share one
 /// entry with a count of 2. Its `emit` rule keys both ways to emit by the
 /// signal, so `tween.finished.emit()` and `tween.emit_signal("finished")` do too.
+/// Its `class` rule keys `var timer: Timer` and `Timer.new()` as `Timer`, and
+/// `GameLog.Kind.MOVE` as `GameLog.Kind`.
 #[test]
 fn calls_that_differ_in_their_arguments_share_one_baseline_entry() {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("forbid-call-keys");
@@ -336,6 +369,10 @@ fn calls_that_differ_in_their_arguments_share_one_baseline_entry() {
     .unwrap();
     let baseline = std::fs::read_to_string(dir.join("gdarch-baseline.json")).unwrap();
     let entry = "\"rule\": \"calls-through-helpers\",\n      \"path\": \"app/calls.gd\",\n      \"key\": \"get_node().play\",\n      \"count\": 2";
+    assert!(baseline.contains(entry), "{baseline}");
+    let entry = "\"rule\": \"no-timers-or-logs\",\n      \"path\": \"app/classes.gd\",\n      \"key\": \"Timer\",\n      \"count\": 2";
+    assert!(baseline.contains(entry), "{baseline}");
+    let entry = "\"rule\": \"no-timers-or-logs\",\n      \"path\": \"app/classes.gd\",\n      \"key\": \"GameLog.Kind\",\n      \"count\": 1";
     assert!(baseline.contains(entry), "{baseline}");
     let entry = "\"rule\": \"tweens-finish-in-motion\",\n      \"path\": \"app/emits.gd\",\n      \"key\": \"tween.finished\",\n      \"count\": 2";
     assert!(baseline.contains(entry), "{baseline}");

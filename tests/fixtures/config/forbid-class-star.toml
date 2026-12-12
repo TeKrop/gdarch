@@ -1,0 +1,4 @@
+[[forbid]]
+id = "no-timer"
+message = "No timer."
+class = ["*"]

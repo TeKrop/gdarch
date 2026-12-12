@@ -1,22 +1,25 @@
 //! `[[forbid]]` project rules: calls the files they cover must not make,
-//! signals they must not emit, or a regex each of their lines must not
-//! match (SPEC.md §6).
+//! class names they must not write, signals they must not emit, or a regex
+//! each of their lines must not match (SPEC.md §6).
 use std::ops::Range;
 
 use toml::Spanned;
 
 use call_entry::CallEntry;
-use entries::{Entries, entries};
+use class_entry::{ClassEntry, Classes};
+use entries::{Entries, Entry, entries};
 use pattern::{Flagged, Pattern};
 pub(crate) use pattern::{Vars, variables};
 
 use super::{ALL_READ_TYPES, ExcludeEntries, Glob, Note, Rule, unread_reason};
 use crate::config::{Config, Forbid};
 use crate::model::{
-    Call, Error, FileKind, LineViews, Project, Scan, Script, Span, Violation, is_external,
+    Call, Error, FileKind, LineViews, Project, Scan, Script, Span, Violation, WrittenName,
+    is_external,
 };
 
 mod call_entry;
+mod class_entry;
 mod entries;
 mod pattern;
 
@@ -43,6 +46,8 @@ enum Model {
     Matchers {
         /// The `call` entries, in config order. Empty when left out.
         calls: Entries<CallEntry>,
+        /// The `class` entries, in config order. Empty when left out.
+        classes: Entries<ClassEntry>,
         /// The `emit` entries, in config order. Empty when left out.
         emits: Entries<CallEntry>,
     },
@@ -81,26 +86,28 @@ pub(super) fn build(
 /// once its examples pass. Fails with the span and message of the config
 /// error, such as a table that names neither.
 fn model(forbid: &Forbid, vars: &Vars, mask: Mask) -> Result<Model, (Range<usize>, String)> {
-    if forbid.call.is_none() && forbid.emit.is_none() {
+    if forbid.call.is_none() && forbid.class.is_none() && forbid.emit.is_none() {
         let Some(pattern) = &forbid.pattern else {
-            let message = "the table names no matcher, add `call`, `emit` or `pattern`".to_string();
+            let message =
+                "the table names no matcher, add `call`, `class`, `emit` or `pattern`".to_string();
             return Err((forbid.id.span(), message));
         };
         return Pattern::build(forbid, pattern, vars, mask).map(Model::Pattern);
     }
     Ok(Model::Matchers {
         calls: optional_entries("call", forbid.call.as_ref(), CallEntry::parse)?,
+        classes: optional_entries("class", forbid.class.as_ref(), ClassEntry::parse)?,
         emits: optional_entries("emit", forbid.emit.as_ref(), CallEntry::parse_emit)?,
     })
 }
 
 /// The entries of the matcher list `field`, as [`entries`] parses them, or
 /// none when the table leaves it out.
-fn optional_entries(
+fn optional_entries<T>(
     field: &str,
     list: Option<&Spanned<Vec<Spanned<String>>>>,
-    parse: fn(&str) -> Result<CallEntry, String>,
-) -> Result<Entries<CallEntry>, (Range<usize>, String)> {
+    parse: fn(&str) -> Result<T, String>,
+) -> Result<Entries<T>, (Range<usize>, String)> {
     list.map_or_else(
         || Ok(Entries::default()),
         |list| entries(field, list, parse),
@@ -210,13 +217,38 @@ impl ProjectRule {
         }
     }
 
-    /// Each call or emit that `of` picks in a script the rule reads, with
-    /// the script's path.
-    fn read_picked<'p>(
+    /// Adds a violation for each class name a script the rule reads writes
+    /// that one of `entries` matches, naming the first in config order:
+    /// over the class name, keyed by it (SPEC.md §6.3).
+    fn check_classes(
+        &self,
+        project: &Project,
+        entries: &Entries<ClassEntry>,
+        out: &mut Vec<Violation>,
+    ) {
+        let classes = Classes::of(project);
+        for (file, written) in self.read_picked(project, class_names) {
+            let Some((class, span)) = classes.class_in(written) else {
+                continue;
+            };
+            let entry = entries
+                .parsed
+                .iter()
+                .find(|entry| entry.matcher.matches(class));
+            out.extend(entry.map(|entry| {
+                let message = format!("{} Matches `{}`.", self.message, entry.text);
+                self.violation_at(file, span, message, class.to_string())
+            }));
+        }
+    }
+
+    /// Each fact that `of` picks in a script the rule reads, with the
+    /// script's path.
+    fn read_picked<'p, T: 'p>(
         &self,
         project: &'p Project,
-        of: fn(&Script) -> &[Call],
-    ) -> impl Iterator<Item = (&'p String, &'p Call)> {
+        of: fn(&Script) -> &[T],
+    ) -> impl Iterator<Item = (&'p String, &'p T)> {
         let scripts = self.read_files(project);
         let scripts = scripts.filter_map(|file| Some((file, project.scripts.get(file)?)));
         scripts.flat_map(move |(file, script)| of(script).iter().map(move |call| (file, call)))
@@ -233,12 +265,23 @@ impl ProjectRule {
                 Some(message) => Err(Note::at_entry(message)),
                 None => Ok(Vec::new()),
             },
-            Model::Matchers { calls, emits } => Ok(calls
-                .duplicates
-                .iter()
-                .chain(&emits.duplicates)
-                .map(|(span, message)| Note::at(span.clone(), message.clone()))
-                .collect()),
+            Model::Matchers {
+                calls,
+                classes,
+                emits,
+            } => {
+                let duplicates = calls
+                    .duplicates
+                    .iter()
+                    .chain(&classes.duplicates)
+                    .chain(&emits.duplicates);
+                let duplicates =
+                    duplicates.map(|(span, message)| Note::at(span.clone(), message.clone()));
+                let known = Classes::of(project);
+                let names = classes.parsed.iter();
+                let names = names.filter_map(|entry| class_note(project, &known, entry));
+                Ok(duplicates.chain(names).collect())
+            }
         }
     }
 
@@ -288,8 +331,13 @@ impl Rule for ProjectRule {
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
         match &self.model {
             Model::Pattern(pattern) => self.check_pattern(project, pattern, out),
-            Model::Matchers { calls, emits } => {
+            Model::Matchers {
+                calls,
+                classes,
+                emits,
+            } => {
                 self.check_entries(project, calls, |script| &script.calls, out);
+                self.check_classes(project, classes, out);
                 self.check_entries(project, emits, |script| &script.emits, out);
             }
         }
@@ -310,6 +358,46 @@ impl Rule for ProjectRule {
         notes.extend(self.exclude.unused(covered));
         Ok(notes)
     }
+}
+
+/// The class names `script` writes.
+fn class_names(script: &Script) -> &[WrittenName] {
+    &script.class_names
+}
+
+/// The config warning at the `class` entry `entry` when it names an
+/// autoload, names no class code can write, or matches none (SPEC.md §6.2).
+fn class_note(project: &Project, known: &Classes, entry: &Entry<ClassEntry>) -> Option<Note> {
+    let text = &entry.text;
+    let message = if project
+        .autoloads
+        .iter()
+        .any(|autoload| autoload.name == *text)
+    {
+        format!(
+            "`class` entry `{text}` names an autoload, which is no class: \
+             forbid its use with `forbidden-use`"
+        )
+    } else if entry.matcher.is_glob() {
+        if known.any_matches(&entry.matcher) {
+            return None;
+        }
+        let godot = project.godot;
+        format!(
+            "`class` entry `{text}` matches no class of Godot {godot} and no `class_name`, \
+             inner class or enum of the project, so it flags nothing"
+        )
+    } else {
+        if known.contains(text) {
+            return None;
+        }
+        let godot = project.godot;
+        format!(
+            "`class` entry `{text}` names no class of Godot {godot} and no `class_name`, \
+             inner class or enum of the project, so it flags nothing"
+        )
+    };
+    Some(Note::at(entry.span.clone(), message))
 }
 
 /// The text of the project file `file` in the mode `scan`. Scenes and

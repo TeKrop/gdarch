@@ -1,0 +1,10 @@
+---
+source: tests/config.rs
+expression: on_4_7
+---
+[CONFIG]/forbid-class-warnings.toml:4:108: no-timer: `class` lists `Timer` twice
+[CONFIG]/forbid-class-warnings.toml:4:19: no-timer: `class` entry `Events` names an autoload, which is no class: forbid its use with `forbidden-use`
+[CONFIG]/forbid-class-warnings.toml:4:29: no-timer: `class` entry `NoSuchClass` names no class of Godot 4.7 and no `class_name`, inner class or enum of the project, so it flags nothing
+[CONFIG]/forbid-class-warnings.toml:4:44: no-timer: `class` entry `Nope*` matches no class of Godot 4.7 and no `class_name`, inner class or enum of the project, so it flags nothing
+[CONFIG]/forbid-class-warnings.toml:4:66: no-timer: `class` entry `FuzzySearch` names no class of Godot 4.7 and no `class_name`, inner class or enum of the project, so it flags nothing
+[CONFIG]/forbid-class-warnings.toml:4:81: no-timer: `class` entry `Node.ProcessMode` names no class of Godot 4.7 and no `class_name`, inner class or enum of the project, so it flags nothing

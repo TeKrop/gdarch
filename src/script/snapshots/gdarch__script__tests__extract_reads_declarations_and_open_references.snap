@@ -568,5 +568,156 @@ expression: facts
       }
     }
   ],
+  "class_names": [
+    {
+      "text": "Actor",
+      "spans": [
+        {
+          "line": 2,
+          "column": 9,
+          "end_line": 2,
+          "end_column": 14
+        }
+      ]
+    },
+    {
+      "text": "Health",
+      "spans": [
+        {
+          "line": 9,
+          "column": 14,
+          "end_line": 9,
+          "end_column": 20
+        }
+      ]
+    },
+    {
+      "text": "Enemy",
+      "spans": [
+        {
+          "line": 13,
+          "column": 20,
+          "end_line": 13,
+          "end_column": 25
+        }
+      ]
+    },
+    {
+      "text": "Projectile",
+      "spans": [
+        {
+          "line": 13,
+          "column": 30,
+          "end_line": 13,
+          "end_column": 40
+        }
+      ]
+    },
+    {
+      "text": "Boss",
+      "spans": [
+        {
+          "line": 14,
+          "column": 15,
+          "end_line": 14,
+          "end_column": 19
+        }
+      ]
+    },
+    {
+      "text": "Bullet",
+      "spans": [
+        {
+          "line": 15,
+          "column": 10,
+          "end_line": 15,
+          "end_column": 16
+        }
+      ]
+    },
+    {
+      "text": "Rocket",
+      "spans": [
+        {
+          "line": 16,
+          "column": 9,
+          "end_line": 16,
+          "end_column": 15
+        }
+      ]
+    },
+    {
+      "text": "Projectile",
+      "spans": [
+        {
+          "line": 16,
+          "column": 25,
+          "end_line": 16,
+          "end_column": 35
+        }
+      ]
+    },
+    {
+      "text": "Player",
+      "spans": [
+        {
+          "line": 19,
+          "column": 23,
+          "end_line": 19,
+          "end_column": 29
+        }
+      ]
+    },
+    {
+      "text": "Player",
+      "spans": [
+        {
+          "line": 20,
+          "column": 9,
+          "end_line": 20,
+          "end_column": 15
+        }
+      ]
+    },
+    {
+      "text": "State.IDLE",
+      "spans": [
+        {
+          "line": 25,
+          "column": 16,
+          "end_line": 25,
+          "end_column": 21
+        },
+        {
+          "line": 25,
+          "column": 22,
+          "end_line": 25,
+          "end_column": 26
+        }
+      ]
+    },
+    {
+      "text": "owner",
+      "spans": [
+        {
+          "line": 29,
+          "column": 2,
+          "end_line": 29,
+          "end_column": 7
+        }
+      ]
+    },
+    {
+      "text": "Item",
+      "spans": [
+        {
+          "line": 33,
+          "column": 12,
+          "end_line": 33,
+          "end_column": 16
+        }
+      ]
+    }
+  ],
   "parse_error": null
 }
