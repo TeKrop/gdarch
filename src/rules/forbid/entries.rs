@@ -40,10 +40,7 @@ pub(super) fn entries<T>(
     if list.get_ref().is_empty() {
         return Err((list.span(), format!("`{field}` is empty, leave it out")));
     }
-    let mut entries = Entries {
-        parsed: Vec::new(),
-        duplicates: Vec::new(),
-    };
+    let mut entries = Entries::default();
     for entry in list.get_ref() {
         let text = entry.get_ref();
         let error = |message: String| (entry.span(), format!("`{field}` entry `{text}` {message}"));

@@ -3,6 +3,8 @@
 //! match (SPEC.md §6).
 use std::ops::Range;
 
+use toml::Spanned;
+
 use call_entry::CallEntry;
 use entries::{Entries, entries};
 use pattern::{Flagged, Pattern};
@@ -10,8 +12,6 @@ pub(crate) use pattern::{Vars, variables};
 
 use super::{ALL_READ_TYPES, ExcludeEntries, Glob, Note, Rule, unread_reason};
 use crate::config::{Config, Forbid};
-use toml::Spanned;
-
 use crate::model::{
     Call, Error, FileKind, LineViews, Project, Scan, Script, Span, Violation, is_external,
 };
@@ -41,9 +41,9 @@ enum Model {
     Pattern(Pattern),
     /// The matchers, against the facts of the `.gd` files.
     Matchers {
-        /// The `call` entries, in config order. None when left out.
+        /// The `call` entries, in config order. Empty when left out.
         calls: Entries<CallEntry>,
-        /// The `emit` entries, in config order. None when left out.
+        /// The `emit` entries, in config order. Empty when left out.
         emits: Entries<CallEntry>,
     },
 }
@@ -191,17 +191,17 @@ impl ProjectRule {
         }
     }
 
-    /// Adds a violation for each call of a script the rule reads, among the
-    /// calls or emits `of` picks, that one of `entries` matches, naming the
-    /// first in config order.
-    fn check_calls(
+    /// Adds a violation for each call or emit that `of` picks in a script
+    /// the rule reads and one of `entries` matches, naming the first in
+    /// config order.
+    fn check_entries(
         &self,
         project: &Project,
         entries: &Entries<CallEntry>,
         of: fn(&Script) -> &[Call],
         out: &mut Vec<Violation>,
     ) {
-        for (file, call) in self.read_calls(project, of) {
+        for (file, call) in self.read_picked(project, of) {
             let entry = entries
                 .parsed
                 .iter()
@@ -210,9 +210,9 @@ impl ProjectRule {
         }
     }
 
-    /// Each call that `of` picks in a script the rule reads, with the
-    /// script's path.
-    fn read_calls<'p>(
+    /// Each call or emit that `of` picks in a script the rule reads, with
+    /// the script's path.
+    fn read_picked<'p>(
         &self,
         project: &'p Project,
         of: fn(&Script) -> &[Call],
@@ -289,8 +289,8 @@ impl Rule for ProjectRule {
         match &self.model {
             Model::Pattern(pattern) => self.check_pattern(project, pattern, out),
             Model::Matchers { calls, emits } => {
-                self.check_calls(project, calls, |script| &script.calls, out);
-                self.check_calls(project, emits, |script| &script.emits, out);
+                self.check_entries(project, calls, |script| &script.calls, out);
+                self.check_entries(project, emits, |script| &script.emits, out);
             }
         }
     }

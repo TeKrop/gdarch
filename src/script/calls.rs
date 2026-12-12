@@ -63,7 +63,7 @@ fn named_emit(node: &SyntaxNode, call: &Call) -> Option<Call> {
     let first = ast::CallExpr::cast(node.clone())?.arguments().next()?;
     let signal = name_literal(&first)?;
     // The key keeps the receiver chain and its `.`, and drops the callee.
-    let mut key = call.key[..call.key.len() - "emit_signal".len()].to_string();
+    let mut key = call.key.strip_suffix("emit_signal")?.to_string();
     key.push_str(&signal);
     Some(Call {
         key,

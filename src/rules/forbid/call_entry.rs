@@ -59,10 +59,12 @@ impl CallEntry {
     /// signal, or why it isn't one.
     pub(super) fn parse_emit(text: &str) -> Result<Self, String> {
         let chain = text.strip_suffix("()").unwrap_or(text);
-        if let Some(signal) = chain.strip_suffix(".emit") {
-            return Err(format!("ends with `.emit`, write the signal: `{signal}`"));
+        match chain.strip_suffix(".emit") {
+            // `*.emit` and `.emit` leave no signal to suggest.
+            Some("" | "*") => Err("ends with `.emit`, write the signal instead".to_string()),
+            Some(signal) => Err(format!("ends with `.emit`, write the signal: `{signal}`")),
+            None => Self::parse(text),
         }
-        Self::parse(text)
     }
 
     /// Whether the entry matches `call`: the callee and the whole receiver
@@ -317,6 +319,9 @@ mod tests {
             let message = CallEntry::parse_emit(entry).unwrap_err();
             assert!(message.contains("write the signal"), "{entry}: {message}");
         }
+        let message = CallEntry::parse_emit("*.emit").unwrap_err();
+        assert!(message.contains("write the signal"), "{message}");
+        assert!(!message.contains("`*`"), "{message}");
         assert!(CallEntry::parse_emit("self.finished").is_err());
     }
 
