@@ -82,20 +82,6 @@ impl Value<'_> {
         }
     }
 
-    /// The id of every `SubResource(...)` inside the value, nested ones
-    /// included, in order.
-    pub(crate) fn sub_resource_ids(&self) -> Vec<&str> {
-        if let Some(id) = self.call_argument("SubResource") {
-            return vec![id];
-        }
-        match self {
-            Self::String(_) | Self::Word(_) => Vec::new(),
-            Self::Call { args: items, .. } | Self::List(items) => {
-                items.iter().flat_map(Self::sub_resource_ids).collect()
-            }
-        }
-    }
-
     /// The first argument of a `name(...)` call.
     pub(crate) fn call_argument(&self, name: &str) -> Option<&str> {
         match self {
