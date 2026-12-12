@@ -41,7 +41,7 @@ declare_rule! {
         examples: &[],
         fix: Fix {
             prose: "Add the node under a node of your own scene. When it must outlive \
-                     your scene, emit a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) \
+                     your scene, emit a [signal](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html) \
                      and let the scene that owns the node's place add it.\n\n\
                      Below, `enemy.gd` adds its blast to the root. After the fix, the \
                      enemy emits `blast_spawned`, and `level.gd` adds the blast under \
@@ -66,7 +66,7 @@ declare_rule! {
             Source {
                 publisher: "Godot",
                 title: "Scene organization",
-                url: "https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html",
+                url: "https://docs.godotengine.org/en/4.8/tutorials/best_practices/scene_organization.html",
                 quote: "If at all possible, you should design scenes to have no dependencies.",
                 strength: Strength::Loose,
                 note: Some("The same page lets a GUI be \"manually added as a direct child of the root\"."),
@@ -74,7 +74,7 @@ declare_rule! {
             Source {
                 publisher: "Godot",
                 title: "Scene organization",
-                url: "https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html",
+                url: "https://docs.godotengine.org/en/4.8/tutorials/best_practices/scene_organization.html",
                 quote: "Whichever object owns the other objects should manage the relationships between them.",
                 strength: Strength::Loose,
                 note: Some("About relationships between nodes, not where a node is added."),
@@ -90,7 +90,7 @@ declare_rule! {
             Source {
                 publisher: "Godot",
                 title: "Change scenes manually",
-                url: "https://docs.godotengine.org/en/4.7/tutorials/scripting/change_scenes_manually.html",
+                url: "https://docs.godotengine.org/en/4.8/tutorials/scripting/change_scenes_manually.html",
                 quote: "There are also cases where you may wish to have many scenes present at the same time, such as adding your own singleton at runtime, or preserving a scene's data between scene changes (adding the scene to the root node).",
                 strength: Strength::Loose,
                 note: Some("A counterexample: the page adds scenes with `get_tree().root.add_child()`."),

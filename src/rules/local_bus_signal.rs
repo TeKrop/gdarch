@@ -84,14 +84,14 @@ declare_rule! {
         examples: &[],
         fix: Fix {
             prose: "Declare the signal on the node that emits it, and connect it in the \
-                     scene that holds both ends, with a [signal connection](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) \
+                     scene that holds both ends, with a [signal connection](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html) \
                      in the editor or in the scene's script.\n\n\
                      Below, `door.gd` emits `door_opened` on the `Events` bus and \
                      `level.gd` connects to it, though `level.tscn` instances the door. \
                      After the fix, `door.gd` declares `opened`, and `level.gd` connects \
                      to `$Door.opened`.\n\n\
                      When the emitter sits deeper in the scene, the scene root connects \
-                     to it by its [scene unique name](https://docs.godotengine.org/en/4.7/tutorials/scripting/scene_unique_nodes.html), \
+                     to it by its [scene unique name](https://docs.godotengine.org/en/4.8/tutorials/scripting/scene_unique_nodes.html), \
                      as in `%Door.opened.connect(_on_door_opened)`, or through an \
                      `@export var door: Door` set in the scene. That is one segment for \
                      [`long-node-path`](long-node-path.md), and not a lookup \

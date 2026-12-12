@@ -24,7 +24,7 @@ connect(signal_name, _on_died)                  # passes, no literal
 
 ## How to fix
 
-Use the [signal's property](https://docs.godotengine.org/en/4.7/classes/class_signal.html): `pressed.connect(handler)` instead of `connect("pressed", handler)`, and `closed.emit()` instead of `emit_signal("closed")`.
+Use the [signal's property](https://docs.godotengine.org/en/4.8/classes/class_signal.html): `pressed.connect(handler)` instead of `connect("pressed", handler)`, and `closed.emit()` instead of `emit_signal("closed")`.
 
 Below, `pause_menu.gd` connects its button and emits its own signal by name. After the fix, it uses both signal properties.
 
@@ -94,6 +94,6 @@ One entry per call, keyed by the signal name.
 
 ## Sources
 
-- Verified: [Godot, Object.connect](https://docs.godotengine.org/en/4.7/classes/class_object.html#class-object-method-connect). The `emit_signal()` reference makes no such recommendation.
+- Verified: [Godot, Object.connect](https://docs.godotengine.org/en/4.8/classes/class_object.html#class-object-method-connect). The `emit_signal()` reference makes no such recommendation.
 
   > In GDScript, it is generally recommended to connect signals with Signal.connect() instead.

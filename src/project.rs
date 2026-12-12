@@ -12,9 +12,8 @@ use crate::text;
 
 /// The bus layout Godot loads, when it exists, while `project.godot` sets
 /// no `audio/buses/default_bus_layout` (`core/config/project_settings.cpp`,
-/// 4.7-stable, line 1753; build commit 5ba7e0ac, line 1801;
-/// `servers/audio/audio_server.cpp`, 4.7-stable, lines 1642-1650; build
-/// commit 5ba7e0ac, lines 1471-1479).
+/// 4.7-stable, line 1753; 4.8-stable, line 1801;
+/// `servers/audio/audio_server.cpp`, 4.7-stable, lines 1642-1650; 4.8-stable, lines 1471-1479).
 const DEFAULT_BUS_LAYOUT: &str = "res://default_bus_layout.tres";
 
 /// What [`read`] finds in `root`'s `project.godot`.
@@ -58,7 +57,7 @@ pub(crate) fn extract(bytes: &[u8]) -> ProjectSettings {
     // counts project files. Warn on it if a broken autoload goes unnoticed.
     let parsed = text::parse(&text);
     // Godot 3 writes 4, Godot 4.0 and later 5 (`core/project_settings.h`,
-    // 3.6-stable, line 150; `core/config/project_settings.h`, 4.7-stable, line 161; 4.8-rc2, line 164).
+    // 3.6-stable, line 150; `core/config/project_settings.h`, 4.7-stable, line 161; 4.8-stable, line 164).
     settings.config_version = parsed
         .preamble
         .iter()
@@ -83,14 +82,14 @@ pub(crate) fn extract(bytes: &[u8]) -> ProjectSettings {
                 });
             }
             // Godot names the folder `godot` only for `false`
-            // (`core/config/project_settings.cpp`, 4.7-stable, lines 885-886; 4.8-rc2,
+            // (`core/config/project_settings.cpp`, 4.7-stable, lines 885-886; 4.8-stable,
             // lines 901-902).
             ("application", "config/use_hidden_project_data_directory") => {
                 settings.visible_data_folder = property.value.text() == Some("false");
             }
             // The editor writes its own `major.minor` among the feature tags
             // on every save (`core/config/project_settings.cpp`, 4.7-stable,
-            // lines 1222-1248; 4.8-rc2, lines 1238-1264).
+            // lines 1222-1248; 4.8-stable, lines 1238-1264).
             ("application", "config/features") => {
                 (settings.declared_godot, settings.declared_godot_number) =
                     declared_godot(&property.value).unzip();

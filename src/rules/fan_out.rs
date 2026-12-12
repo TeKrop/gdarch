@@ -91,9 +91,9 @@ declare_rule! {
         fix: Fix {
             prose: "Split the file so each part uses fewer files. In a scene, give each \
                      part its own node and script, as the \
-                     [scene organization guide](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html) \
+                     [scene organization guide](https://docs.godotengine.org/en/4.8/tutorials/best_practices/scene_organization.html) \
                      suggests. Passing dependencies in through \
-                     [exported node references](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_exports.html#nodes) \
+                     [exported node references](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_exports.html#nodes) \
                      also takes them off the file, but the scene that wires the nodes then \
                      depends on each node's script.\n\n\
                      Below, with `max = 2`, `hud.gd` uses three files. After the fix, \
@@ -125,7 +125,7 @@ declare_rule! {
             Source {
                 publisher: "Godot",
                 title: "Scene organization",
-                url: "https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html",
+                url: "https://docs.godotengine.org/en/4.8/tutorials/best_practices/scene_organization.html",
                 quote: "If at all possible, you should design scenes to have no dependencies.",
                 strength: Strength::Loose,
                 note: Some("About scenes, not every file. No number."),

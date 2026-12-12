@@ -130,7 +130,7 @@ flowchart TB
 
 ## How to fix
 
-Type the variable, parameter or return value with the port's `class_name`, and create the adapter in a script listed in `wiring-scripts` or set it in a scene. The [GDScript reference](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_basics.html#inheritance) shows how a script extends another, and how a value of the child class fits a variable typed with the parent.
+Type the variable, parameter or return value with the port's `class_name`, and create the adapter in a script listed in `wiring-scripts` or set it in a scene. The [GDScript reference](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_basics.html#inheritance) shows how a script extends another, and how a value of the child class fits a variable typed with the parent.
 
 This is dependency injection, since `game.gd` gets its storage from outside instead of creating it. Constructor injection passes the adapter to `_init()`, and setter injection sets a variable after `new()`.
 

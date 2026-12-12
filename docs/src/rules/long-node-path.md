@@ -38,7 +38,7 @@ flowchart TB
 
 ## How to fix
 
-Mark the node as a [scene unique node](https://docs.godotengine.org/en/4.7/tutorials/scripting/scene_unique_nodes.html) in the editor and reach it with `%Name`, which keeps working when the node moves inside the scene.
+Mark the node as a [scene unique node](https://docs.godotengine.org/en/4.8/tutorials/scripting/scene_unique_nodes.html) in the editor and reach it with `%Name`, which keeps working when the node moves inside the scene.
 
 Below, `hud.gd` reaches the score label through two containers. After the fix, `hud.tscn` marks `Score` as unique, and `hud.gd` uses `%Score`.
 
@@ -135,11 +135,11 @@ One entry per lookup, keyed by the node path.
 
 ## Sources
 
-- Loose: [Godot, Scene unique nodes](https://docs.godotengine.org/en/4.7/tutorials/scripting/scene_unique_nodes.html). Calls paths fragile, gives no length.
+- Loose: [Godot, Scene unique nodes](https://docs.godotengine.org/en/4.8/tutorials/scripting/scene_unique_nodes.html). Calls paths fragile, gives no length.
 
   > Using `get_node()` to reference nodes from a script can sometimes be fragile.
 
-- Loose: [Godot, Godot interfaces](https://docs.godotengine.org/en/4.7/tutorials/best_practices/godot_interfaces.html). A code comment on `@export var child: Node`. Prefers an export to a path, gives no length.
+- Loose: [Godot, Godot interfaces](https://docs.godotengine.org/en/4.8/tutorials/best_practices/godot_interfaces.html). A code comment on `@export var child: Node`. Prefers an export to a path, gives no length.
 
   > Fastest. Doesn't break if node is moved in the Scene tree dock.
 

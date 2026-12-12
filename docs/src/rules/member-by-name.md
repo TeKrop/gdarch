@@ -24,7 +24,7 @@ $Tree.get("parameters/playback")  # passes, a property path
 
 ## How to fix
 
-Call the method or use the property directly. For a deferred call, use the method's [Callable](https://docs.godotengine.org/en/4.7/classes/class_callable.html): `spawn.call_deferred()` instead of `call_deferred("spawn")`.
+Call the method or use the property directly. For a deferred call, use the method's [Callable](https://docs.godotengine.org/en/4.8/classes/class_callable.html): `spawn.call_deferred()` instead of `call_deferred("spawn")`.
 
 Below, `spawner.gd` names a method and a property by strings. After the fix, it uses the method's `Callable` and the property.
 
@@ -89,10 +89,10 @@ One entry per call, keyed by the member name.
 
 ## Sources
 
-- Loose: [Godot, Scene organization](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html). It ranks a `Callable` above a method call and says nothing of names in strings.
+- Loose: [Godot, Scene organization](https://docs.godotengine.org/en/4.8/tutorials/best_practices/scene_organization.html). It ranks a `Callable` above a method call and says nothing of names in strings.
 
   > Initialize a Callable property. Safer than a method as ownership of the method is unnecessary.
 
-- Loose: [Godot, Godot interfaces](https://docs.godotengine.org/en/4.7/tutorials/best_practices/godot_interfaces.html). Its example labels `child.call("set_visible", false)` a dynamic lookup, next to `child.set_visible(false)`, and judges neither.
+- Loose: [Godot, Godot interfaces](https://docs.godotengine.org/en/4.8/tutorials/best_practices/godot_interfaces.html). Its example labels `child.call("set_visible", false)` a dynamic lookup, next to `child.set_visible(false)`, and judges neither.
 
   > In the case of CanvasItem.visible, one can access the methods, set_visible and is_visible like any other method.

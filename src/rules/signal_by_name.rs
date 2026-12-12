@@ -37,7 +37,7 @@ declare_rule! {
         diagram: None,
         examples: &[],
         fix: Fix {
-            prose: "Use the [signal's property](https://docs.godotengine.org/en/4.7/classes/class_signal.html): \
+            prose: "Use the [signal's property](https://docs.godotengine.org/en/4.8/classes/class_signal.html): \
                      `pressed.connect(handler)` instead of `connect(\"pressed\", handler)`, \
                      and `closed.emit()` instead of `emit_signal(\"closed\")`.\n\n\
                      Below, `pause_menu.gd` connects its button and emits its own \
@@ -55,7 +55,7 @@ declare_rule! {
         sources: &[Source {
             publisher: "Godot",
             title: "Object.connect",
-            url: "https://docs.godotengine.org/en/4.7/classes/class_object.html#class-object-method-connect",
+            url: "https://docs.godotengine.org/en/4.8/classes/class_object.html#class-object-method-connect",
             quote: "In GDScript, it is generally recommended to connect signals with Signal.connect() instead.",
             strength: Strength::Verified,
             note: Some("The `emit_signal()` reference makes no such recommendation."),

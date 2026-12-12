@@ -55,10 +55,10 @@ fn written<'p>(from: &'p str, paths: &'p [ResourcePath]) -> impl Iterator<Item =
 /// nothing, named by its `uid` when it has one. Godot loads by a known uid
 /// whatever the path says, and warns on an unknown uid before it falls back
 /// to the path (`scene/resources/resource_format_text.cpp`, 4.7-stable,
-/// lines 491-504; 4.8-rc2, lines 479-492). It skips the warning in the editor when the file at the
+/// lines 491-504; 4.8-stable, lines 479-492). It skips the warning in the editor when the file at the
 /// path has that uid, which gdarch can't tell for a binary resource, whose
 /// header holds the uid (`core/io/resource_format_binary.cpp`, 4.7-stable,
-/// lines 978-986; 4.8-rc2, lines 969-977). So such a file passes.
+/// lines 978-986; 4.8-stable, lines 969-977). So such a file passes.
 fn missing_entry(from: &str, entry: &ExtResource, resolver: &Resolver<'_>) -> Option<MissingPath> {
     let (path, missing) = match &entry.uid {
         Some(uid) => (uid, uid_missing(from, uid, &entry.path, resolver)),

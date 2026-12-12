@@ -94,7 +94,7 @@ flowchart TB
 
 ## How to fix
 
-Move the code that needs the forbidden file out of the `from` files, or turn the dependency around. A `from` file can emit a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) that the other file connects to.
+Move the code that needs the forbidden file out of the `from` files, or turn the dependency around. A `from` file can emit a [signal](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html) that the other file connects to.
 
 Below, `app/rules/score.gd` calls the `Hud` autoload to show the points. After the fix, `score.gd` emits `changed`, and `app/ui/hud.gd` connects to it.
 

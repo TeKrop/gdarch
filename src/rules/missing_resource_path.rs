@@ -70,7 +70,7 @@ declare_rule! {
         examples: &[],
         fix: Fix {
             prose: "Do every move, rename and delete in Godot's \
-                     [FileSystem dock](https://docs.godotengine.org/en/4.7/tutorials/scripting/filesystem.html), \
+                     [FileSystem dock](https://docs.godotengine.org/en/4.8/tutorials/scripting/filesystem.html), \
                      which updates the references to the file. When a file already moved \
                      outside the editor, point each reference at its new path, or at its \
                      `uid://`, which keeps working after the next move.\n\n\
@@ -91,7 +91,7 @@ declare_rule! {
             Source {
                 publisher: "Godot",
                 title: "File system",
-                url: "https://docs.godotengine.org/en/4.7/tutorials/scripting/filesystem.html",
+                url: "https://docs.godotengine.org/en/4.8/tutorials/scripting/filesystem.html",
                 quote: "Never move assets from outside Godot, or dependencies will have to be fixed manually",
                 strength: Strength::Verified,
                 note: None,

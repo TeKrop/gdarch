@@ -27,7 +27,7 @@ pub(super) fn reach(
 /// autoloads, every path `project.godot` or an `.import` file writes, which
 /// covers the main scene, and every external file, since Godot finds editor
 /// plugins only under `res://addons/` (`editor/plugins/editor_plugin_settings.cpp`,
-/// 4.7-stable and build commit 5ba7e0ac, lines 76 and 207).
+/// 4.7-stable and 4.8-stable, lines 76 and 207).
 fn roots(
     files: &[String],
     settings: &ProjectSettings,

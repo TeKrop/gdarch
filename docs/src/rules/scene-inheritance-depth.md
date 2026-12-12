@@ -37,7 +37,7 @@ flowchart LR
 
 ## How to fix
 
-Instance the base scene as a child of a new scene instead of inheriting it. [Instancing](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/instancing.html) keeps the base whole, and the new scene adds its own nodes next to it. Keep [scene inheritance](https://docs.godotengine.org/en/4.7/tutorials/assets_pipeline/importing_3d_scenes/import_configuration.html) for the step from an imported file.
+Instance the base scene as a child of a new scene instead of inheriting it. [Instancing](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/instancing.html) keeps the base whole, and the new scene adds its own nodes next to it. Keep [scene inheritance](https://docs.godotengine.org/en/4.8/tutorials/assets_pipeline/importing_3d_scenes/import_configuration.html) for the step from an imported file.
 
 Below, `robot.tscn` inherits `robot.glb` and `boss.tscn` inherits `robot.tscn`, so `boss.tscn` is 2 deep. After the fix, `boss.tscn` has a `Node3D` root with `robot.tscn` instanced under it.
 
@@ -115,6 +115,6 @@ A threshold entry with key `depth` that stores the measured depth. The scene pas
 
   > Limit inheritance to one layer if it's too convenient to pass up. It is most useful and necessary when inherting from an imported scene (from a `.blend` or a `.gltf` file).
 
-- Loose: [Godot, Import configuration](https://docs.godotengine.org/en/4.7/tutorials/assets_pipeline/importing_3d_scenes/import_configuration.html). Backs the step from an imported file. No number.
+- Loose: [Godot, Import configuration](https://docs.godotengine.org/en/4.8/tutorials/assets_pipeline/importing_3d_scenes/import_configuration.html). Backs the step from an imported file. No number.
 
   > However, it is possible to make local modifications by using *scene inheritance*.

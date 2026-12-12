@@ -45,7 +45,7 @@ flowchart LR
 
 First decide whether the file is a utility that rarely changes, such as a constants file. Many users are then fine, as the Why section explains, so keep the warning or raise `max`. Otherwise split the file so each part serves fewer files.
 
-Below, with `max = 2`, `hud.gd`, `menu.gd` and `level.gd` all preload `game_state.gd`, which holds the score and the high score in [static variables](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_basics.html#static-variables). After the fix, `score.gd` and `high_score.gd` hold one each. `hud.gd` preloads only `score.gd`, `menu.gd` only `high_score.gd`, and `level.gd` both, so each file has two users.
+Below, with `max = 2`, `hud.gd`, `menu.gd` and `level.gd` all preload `game_state.gd`, which holds the score and the high score in [static variables](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_basics.html#static-variables). After the fix, `score.gd` and `high_score.gd` hold one each. `hud.gd` preloads only `score.gd`, `menu.gd` only `high_score.gd`, and `level.gd` both, so each file has two users.
 
 ### :lucide-circle-x:{ .fix-before } Before
 

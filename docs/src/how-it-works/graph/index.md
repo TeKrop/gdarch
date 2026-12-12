@@ -37,7 +37,7 @@ lines has three dependencies on `pile.gd`. Two uses on one line, as in
 
 A type check counts as a use: `if body is Coin` makes a `class-ref`
 dependency on `coin.gd`. Godot's
-[interfaces page](https://docs.godotengine.org/en/4.7/tutorials/best_practices/godot_interfaces.html)
+[interfaces page](https://docs.godotengine.org/en/4.8/tutorials/best_practices/godot_interfaces.html)
 says the same of a cast check: "Tricky if one executes a cast check for a
 user-defined type as it forces more dependencies."
 

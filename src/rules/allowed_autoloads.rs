@@ -46,8 +46,8 @@ declare_rule! {
             prose: "If the team agrees that the autoload stays, add its name to `allow`. \
                      Otherwise make it a node that the scene owns, and pass it to the nodes \
                      that use it through an \
-                     [exported node reference](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_exports.html#nodes). \
-                     The [autoloads versus regular nodes](https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html) \
+                     [exported node reference](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_exports.html#nodes). \
+                     The [autoloads versus regular nodes](https://docs.godotengine.org/en/4.8/tutorials/best_practices/autoloads_versus_regular_nodes.html) \
                      page explains when a node is the better choice.\n\n\
                      Instead of a global:\n\
                      \n\
@@ -58,7 +58,7 @@ declare_rule! {
                      | A service (audio, saves) | Created in a script listed in `wiring-scripts` and passed in, as [`port-only-use`](port-only-use.md) describes |\n\
                      | Global on purpose | An autoload in `allow`, or a `static var` file in `exclude` |\n\
                      \n\
-                     Loads of one path share an instance because Godot's `ResourceLoader` returns the cached instance for a path it has loaded (`core/io/resource_loader.cpp`, 4.7-stable and 4.8-rc2, lines 800-808).\n\n\
+                     Loads of one path share an instance because Godot's `ResourceLoader` returns the cached instance for a path it has loaded (`core/io/resource_loader.cpp`, 4.7-stable and 4.8-stable, lines 800-808).\n\n\
                      Below, `player.gd` plays its jump sound through the `Sound` autoload. \
                      After the fix, `project.godot` declares no autoload, `level.tscn` holds \
                      a `Sound` node, and the `Player` node gets it through its exported \
@@ -96,7 +96,7 @@ declare_rule! {
         sources: &[Source {
             publisher: "Godot",
             title: "Autoloads versus regular nodes",
-            url: "https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html",
+            url: "https://docs.godotengine.org/en/4.8/tutorials/best_practices/autoloads_versus_regular_nodes.html",
             quote: "Global access: now that any object can call Sound.play(sound_path) from anywhere, there's no longer an easy way to find the source of a bug.",
             strength: Strength::Loose,
             note: Some("Verified on avoiding global state: the page lists global state, global access and global resource allocation as the costs of an autoload. It approves an autoload that manages its own data and proposes no allow list."),

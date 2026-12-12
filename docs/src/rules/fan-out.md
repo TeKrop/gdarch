@@ -47,7 +47,7 @@ flowchart LR
 
 ## How to fix
 
-Split the file so each part uses fewer files. In a scene, give each part its own node and script, as the [scene organization guide](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html) suggests. Passing dependencies in through [exported node references](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_exports.html#nodes) also takes them off the file, but the scene that wires the nodes then depends on each node's script.
+Split the file so each part uses fewer files. In a scene, give each part its own node and script, as the [scene organization guide](https://docs.godotengine.org/en/4.8/tutorials/best_practices/scene_organization.html) suggests. Passing dependencies in through [exported node references](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_exports.html#nodes) also takes them off the file, but the scene that wires the nodes then depends on each node's script.
 
 Below, with `max = 2`, `hud.gd` uses three files. After the fix, `stats_label.gd` uses `score.gd` and `lives.gd`, `clock_label.gd` uses `clock.gd`, and `hud.tscn` puts each script on its own `Label`.
 
@@ -148,7 +148,7 @@ A threshold entry with key `fan-out` that stores the measured count. The file pa
 
 ## Sources
 
-- Loose: [Godot, Scene organization](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html). About scenes, not every file. No number.
+- Loose: [Godot, Scene organization](https://docs.godotengine.org/en/4.8/tutorials/best_practices/scene_organization.html). About scenes, not every file. No number.
 
   > If at all possible, you should design scenes to have no dependencies.
 

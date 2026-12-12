@@ -173,7 +173,7 @@ declare_rule! {
         fix: Fix {
             prose: "Type the variable, parameter or return value with the port's \
                      `class_name`, and create the adapter in a script listed in `wiring-scripts` or set it \
-                     in a scene. The [GDScript reference](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_basics.html#inheritance) \
+                     in a scene. The [GDScript reference](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_basics.html#inheritance) \
                      shows how a script extends another, and how a value of the child \
                      class fits a variable typed with the parent.\n\n\
                      This is dependency injection, since `game.gd` gets its storage \

@@ -57,7 +57,7 @@ class Hud:
 
 ## How to fix
 
-Split the class by what its callers use. Move a group of members that one kind of caller needs to its own script, and give it a [`class_name`](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_basics.html#registering-named-classes) or keep it as a node of its own. Make members that only the class uses private with a leading `_`.
+Split the class by what its callers use. Move a group of members that one kind of caller needs to its own script, and give it a [`class_name`](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_basics.html#registering-named-classes) or keep it as a node of its own. Make members that only the class uses private with a leading `_`.
 
 Below, with `max-methods = 3`, `inventory.gd` both holds the items and writes them to disk. After the fix, `inventory_file.gd` saves and loads an inventory, and `inventory.gd` keeps two methods.
 

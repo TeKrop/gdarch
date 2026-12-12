@@ -83,8 +83,8 @@ declare_rule! {
             prose: "Move what the deepest class adds into a node of its own, and add \
                      that node as a child of the scene that needs it. The child reaches \
                      its owner through an \
-                     [exported property](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_exports.html). \
-                     Keep [inheritance](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_basics.html#inheritance) \
+                     [exported property](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_exports.html). \
+                     Keep [inheritance](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_basics.html#inheritance) \
                      for what every subclass shares.\n\n\
                      Below, `Boss` extends `Enemy`, which extends `Mob` and then \
                      `Actor`, so `Boss` is 4 deep. After the fix, `BossPhases` is a \

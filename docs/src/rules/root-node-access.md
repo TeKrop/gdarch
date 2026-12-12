@@ -45,7 +45,7 @@ flowchart TB
 
 ## How to fix
 
-Emit a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) and let the scene that holds both nodes connect it.
+Emit a [signal](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html) and let the scene that holds both nodes connect it.
 
 Below, `player.gd` finds the HUD from the root. After the fix, the player emits `health_changed`, and `main.gd` connects it to the HUD.
 
@@ -129,6 +129,6 @@ One entry per lookup, keyed by the call as written with whitespace collapsed.
 
   > The controller script attached to the root node should only directly reference their children (or descendants); otherwise dependencies need to be externally injected
 
-- Loose: [Godot, Singletons (Autoload)](https://docs.godotengine.org/en/4.7/tutorials/scripting/singletons_autoload.html). Its C# sample reaches an autoload at `/root/Global`, hence the exemption.
+- Loose: [Godot, Singletons (Autoload)](https://docs.godotengine.org/en/4.8/tutorials/scripting/singletons_autoload.html). Its C# sample reaches an autoload at `/root/Global`, hence the exemption.
 
   > Note that autoload objects (scripts and/or scenes) are accessed just like any other node in the scene tree.

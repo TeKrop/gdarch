@@ -65,7 +65,7 @@ declare_rule! {
         examples: &[],
         fix: Fix {
             prose: "Reach the node yourself. Mark the container in your own scene as a \
-                     [scene unique node](https://docs.godotengine.org/en/4.7/tutorials/scripting/scene_unique_nodes.html) \
+                     [scene unique node](https://docs.godotengine.org/en/4.8/tutorials/scripting/scene_unique_nodes.html) \
                      and keep it in a `%` field. To delete a node, call `free()` or \
                      `queue_free()` on it without the `remove_child()`: the node leaves \
                      its parent on its own. For a position, use the node's own transform \
@@ -101,7 +101,7 @@ declare_rule! {
             Source {
                 publisher: "Godot",
                 title: "Scene unique nodes",
-                url: "https://docs.godotengine.org/en/4.7/tutorials/scripting/scene_unique_nodes.html",
+                url: "https://docs.godotengine.org/en/4.8/tutorials/scripting/scene_unique_nodes.html",
                 quote: "Using `get_node()` to reference nodes from a script can sometimes be fragile.",
                 strength: Strength::Loose,
                 note: None,
@@ -109,7 +109,7 @@ declare_rule! {
             Source {
                 publisher: "Godot",
                 title: "Scene organization",
-                url: "https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html",
+                url: "https://docs.godotengine.org/en/4.8/tutorials/best_practices/scene_organization.html",
                 quote: "If at all possible, you should design scenes to have no dependencies.",
                 strength: Strength::Loose,
                 note: Some("Backs an ancestor that mediates between siblings, but the page's own example, `$Left.target = $Right.get_node(\"Receiver\")`, reaches into a sibling's child. `Right` could expose `receiver` as a property instead."),

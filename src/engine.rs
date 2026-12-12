@@ -15,7 +15,7 @@ use std::{fmt, iter};
 pub enum GodotVersion {
     /// Godot 4.7, with the names of 4.7.2.
     V4_7,
-    /// Godot 4.8, with the names of 4.8-rc2 until 4.8 is released.
+    /// Godot 4.8, with the names of 4.8-stable.
     #[default]
     V4_8,
 }
@@ -118,7 +118,7 @@ impl GodotVersion {
     /// The version that Godot docs and source links point to: the newest
     /// supported version with a stable Godot release. Move it to the next
     /// variant when that version is released.
-    pub const LINK_VERSION: Self = Self::V4_7;
+    pub const LINK_VERSION: Self = Self::V4_8;
 
     /// The supported versions in prose, such as `4.7 and 4.8`.
     #[must_use]
@@ -182,7 +182,7 @@ impl GodotVersion {
     ///   (`modules/gdscript/gdscript_analyzer.cpp`, 4.7-stable, lines 437-444).
     /// - 4.8: no. It refuses to compile the script, since a path without the
     ///   `gd` extension "is not a `GDScript`"
-    ///   (`modules/gdscript/gdscript_analyzer.cpp`, 4.8-rc2 build commit 5ba7e0ac, lines 443-446).
+    ///   (`modules/gdscript/gdscript_analyzer.cpp`, 4.8-stable, lines 443-446).
     pub(crate) const fn extends_takes_uid(self) -> bool {
         match self {
             Self::V4_7 => true,
@@ -195,8 +195,8 @@ impl GodotVersion {
     /// - 4.7: no. `_parse_node_tag` skips the missing name and reads on
     ///   (`scene/resources/resource_format_text.cpp`, 4.7-stable, lines 202-204).
     /// - 4.8: yes. It fails with `ERR_FILE_CORRUPT` and "Missing 'name' field
-    ///   from node tag" (`scene/resources/resource_format_text.cpp`, 4.8-rc2
-    ///   build commit 5ba7e0ac, lines 201-207).
+    ///   from node tag" (`scene/resources/resource_format_text.cpp`, 4.8-stable,
+    ///   lines 201-207).
     pub(crate) const fn node_needs_name(self) -> bool {
         match self {
             Self::V4_7 => false,

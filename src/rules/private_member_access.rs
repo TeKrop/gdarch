@@ -42,7 +42,7 @@ declare_rule! {
         examples: &[],
         fix: Fix {
             prose: "Give the owner a public member for what others need: a method, a \
-                     [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html), \
+                     [signal](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html), \
                      or a property without the `_`.\n\n\
                      Below, `hud.gd` reads the player's private `_health` each frame. \
                      After the fix, `player.gd` emits `health_changed` when its health \
@@ -73,8 +73,8 @@ declare_rule! {
             Source {
                 publisher: "Godot",
                 title: "GDScript style guide",
-                url: "https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_styleguide.html#functions-and-variables",
-                quote: "Prepend a single underscore (_) to virtual methods functions the user must override, private functions, and private variables:",
+                url: "https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_styleguide.html#functions-and-variables",
+                quote: "Prepend a single underscore (_) to virtual methods/functions the user must override, private functions, and private variables:",
                 strength: Strength::Loose,
                 note: Some("Defines the convention only. It says nothing about other scripts."),
             },

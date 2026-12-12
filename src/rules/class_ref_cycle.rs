@@ -86,7 +86,7 @@ declare_rule! {
         examples: &[],
         fix: Fix {
             prose: "Find a dependency on the cycle that you can cut. When a child node calls its parent, \
-                     give the child a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) \
+                     give the child a [signal](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html) \
                      to emit instead, and let the parent connect to it. The child then no \
                      longer refers to the parent's script. When two scripts share code, \
                      move that code into a third script that both use.\n\n\
@@ -137,7 +137,7 @@ declare_rule! {
             Source {
                 publisher: "Godot",
                 title: "Source of the GDScript analyzer",
-                url: "https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_analyzer.cpp#L613",
+                url: "https://github.com/godotengine/godot/blob/4.8-stable/modules/gdscript/gdscript_analyzer.cpp#L645",
                 quote: "Cyclic inheritance.",
                 strength: Strength::Verified,
                 note: Some("The only cycle GDScript rejects is an `extends` chain that loops back."),
@@ -145,7 +145,7 @@ declare_rule! {
             Source {
                 publisher: "Godot",
                 title: "Source of the GDScript analyzer, preload",
-                url: "https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_analyzer.cpp#L4755-L4756",
+                url: "https://github.com/godotengine/godot/blob/4.8-stable/modules/gdscript/gdscript_analyzer.cpp#L4822-L4823",
                 quote: "A comment says the loader for a preload is separate on purpose: the regular resource loader detects and rejects cyclic references.",
                 strength: Strength::Verified,
                 note: Some("A `preload` cycle works only through this special loader."),
@@ -153,7 +153,7 @@ declare_rule! {
             Source {
                 publisher: "Godot",
                 title: "Source of the GDScript cache",
-                url: "https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_cache.h#L47-L53",
+                url: "https://github.com/godotengine/godot/blob/4.8-stable/modules/gdscript/gdscript_cache.h#L47-L53",
                 quote: "A parsed script goes through three solved stages in turn: inheritance, interface, then fully solved.",
                 strength: Strength::Verified,
                 note: Some("The stages a script goes through. A type hint raises the other script only to `INHERITANCE_SOLVED`."),

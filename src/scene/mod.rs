@@ -59,7 +59,7 @@ fn import_paths(sections: &[Section<'_>]) -> Vec<String> {
 /// `use_external/path` next to `"use_external/enabled": false`. Godot loads
 /// an external material only while its `use_external/enabled` is true
 /// (`editor/import/3d/resource_importer_scene.cpp`, 4.7-stable, line 1650;
-/// build commit 5ba7e0ac, lines 1638-1643 and 1687), and `save_to_file`
+/// 4.8-stable, lines 1638-1643 and 1687), and `save_to_file`
 /// works the same way.
 fn import_value_paths(value: &Value<'_>) -> Vec<String> {
     let Value::List(items) = value else {
@@ -114,7 +114,7 @@ pub(crate) fn uid_file(path: &str, bytes: &[u8]) -> Option<UidFile> {
 /// The uid that the `.import` file at `path`, whose sections are
 /// `sections`, gives its imported file in `[remap]`: `icon.png.import`
 /// holds the uid of `icon.png`. Godot writes it there
-/// (`core/io/resource_importer.cpp`, 4.7-stable, line 609; 4.8-rc2, line 606). `None` when the
+/// (`core/io/resource_importer.cpp`, 4.7-stable, line 609; 4.8-stable, line 606). `None` when the
 /// section has no `uid://`.
 fn import_uid(path: &str, sections: &[Section<'_>]) -> Option<UidFile> {
     let path = path.strip_suffix(".import")?;
@@ -163,7 +163,7 @@ impl Extractor {
     fn ext_resource(&mut self, section: &Section<'_>) {
         // Godot rejects the whole file when an entry lacks one of them
         // (`scene/resources/resource_format_text.cpp`, 4.7-stable, lines 466-485;
-        // 4.8-rc2, lines 457-473).
+        // 4.8-stable, lines 457-473).
         let missing = ["path", "type", "id"]
             .into_iter()
             .find(|&key| section.attribute(key).is_none());
@@ -271,7 +271,7 @@ impl Extractor {
     fn connection(&mut self, section: &Section<'_>) {
         // Godot rejects the whole scene when a connection lacks one of them,
         // checked in this order (`scene/resources/resource_format_text.cpp`,
-        // 4.7-stable, lines 312-334; 4.8-rc2 build commit 5ba7e0ac, lines
+        // 4.7-stable, lines 312-334; 4.8-stable, lines
         // 313-335, which capitalizes the message).
         let missing = ["from", "to", "signal", "method"]
             .into_iter()

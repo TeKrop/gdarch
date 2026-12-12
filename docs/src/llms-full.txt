@@ -1517,7 +1517,7 @@ and a `Sound` autoload is flagged.
 
 ## How to fix
 
-If the team agrees that the autoload stays, add its name to `allow`. Otherwise make it a node that the scene owns, and pass it to the nodes that use it through an [exported node reference](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_exports.html#nodes). The [autoloads versus regular nodes](https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html) page explains when a node is the better choice.
+If the team agrees that the autoload stays, add its name to `allow`. Otherwise make it a node that the scene owns, and pass it to the nodes that use it through an [exported node reference](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_exports.html#nodes). The [autoloads versus regular nodes](https://docs.godotengine.org/en/4.8/tutorials/best_practices/autoloads_versus_regular_nodes.html) page explains when a node is the better choice.
 
 Instead of a global:
 
@@ -1528,7 +1528,7 @@ Instead of a global:
 | A service (audio, saves) | Created in a script listed in `wiring-scripts` and passed in, as [`port-only-use`](https://tekrop.github.io/gdarch/rules/port-only-use.html) describes |
 | Global on purpose | An autoload in `allow`, or a `static var` file in `exclude` |
 
-Loads of one path share an instance because Godot's `ResourceLoader` returns the cached instance for a path it has loaded (`core/io/resource_loader.cpp`, 4.7-stable and 4.8-rc2, lines 800-808).
+Loads of one path share an instance because Godot's `ResourceLoader` returns the cached instance for a path it has loaded (`core/io/resource_loader.cpp`, 4.7-stable and 4.8-stable, lines 800-808).
 
 Below, `player.gd` plays its jump sound through the `Sound` autoload. After the fix, `project.godot` declares no autoload, `level.tscn` holds a `Sound` node, and the `Player` node gets it through its exported `sound` property.
 
@@ -1653,7 +1653,7 @@ One entry keyed by the autoload name, at `project.godot`.
 
 ## Sources
 
-- Loose: [Godot, Autoloads versus regular nodes](https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html). Verified on avoiding global state: the page lists global state, global access and global resource allocation as the costs of an autoload. It approves an autoload that manages its own data and proposes no allow list.
+- Loose: [Godot, Autoloads versus regular nodes](https://docs.godotengine.org/en/4.8/tutorials/best_practices/autoloads_versus_regular_nodes.html). Verified on avoiding global state: the page lists global state, global access and global resource allocation as the costs of an autoload. It approves an autoload that manages its own data and proposes no allow list.
 
   > Global access: now that any object can call Sound.play(sound_path) from anywhere, there's no longer an easy way to find the source of a bug.
 
@@ -1704,7 +1704,7 @@ flowchart LR
 
 ## How to fix
 
-Find a dependency on the cycle that you can cut. When a child node calls its parent, give the child a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) to emit instead, and let the parent connect to it. The child then no longer refers to the parent's script. When two scripts share code, move that code into a third script that both use.
+Find a dependency on the cycle that you can cut. When a child node calls its parent, give the child a [signal](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html) to emit instead, and let the parent connect to it. The child then no longer refers to the parent's script. When two scripts share code, move that code into a third script that both use.
 
 Below, `Player` casts its parent to `Level` to add a point, and `Level` types its child as `Player`. After the fix, `Player` emits `coin_collected` and `Level` connects to it, so only `Level` depends on `Player`.
 
@@ -1820,15 +1820,15 @@ One entry per distinct file pair inside the tangle. A tangle passes only when ev
 
   > An acyclic siblings contract forbids dependency cycles between siblings.
 
-- Verified: [Godot, Source of the GDScript analyzer](https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_analyzer.cpp#L613). The only cycle GDScript rejects is an `extends` chain that loops back.
+- Verified: [Godot, Source of the GDScript analyzer](https://github.com/godotengine/godot/blob/4.8-stable/modules/gdscript/gdscript_analyzer.cpp#L645). The only cycle GDScript rejects is an `extends` chain that loops back.
 
   > Cyclic inheritance.
 
-- Verified: [Godot, Source of the GDScript analyzer, preload](https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_analyzer.cpp#L4755-L4756). A `preload` cycle works only through this special loader.
+- Verified: [Godot, Source of the GDScript analyzer, preload](https://github.com/godotengine/godot/blob/4.8-stable/modules/gdscript/gdscript_analyzer.cpp#L4822-L4823). A `preload` cycle works only through this special loader.
 
   > A comment says the loader for a preload is separate on purpose: the regular resource loader detects and rejects cyclic references.
 
-- Verified: [Godot, Source of the GDScript cache](https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_cache.h#L47-L53). The stages a script goes through. A type hint raises the other script only to `INHERITANCE_SOLVED`.
+- Verified: [Godot, Source of the GDScript cache](https://github.com/godotengine/godot/blob/4.8-stable/modules/gdscript/gdscript_cache.h#L47-L53). The stages a script goes through. A type hint raises the other script only to `INHERITANCE_SOLVED`.
 
   > A parsed script goes through three solved stages in turn: inheritance, interface, then fully solved.
 
@@ -1883,7 +1883,7 @@ flowchart LR
 
 ## How to fix
 
-Find a dependency on the cycle that you can cut. When a child node calls its parent, give the child a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) to emit instead, and let the parent connect to it. The child then no longer refers to the parent's script. When two scripts share code, move that code into a third script that both use.
+Find a dependency on the cycle that you can cut. When a child node calls its parent, give the child a [signal](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html) to emit instead, and let the parent connect to it. The child then no longer refers to the parent's script. When two scripts share code, move that code into a third script that both use.
 
 Below, `item.gd` preloads `shop.gd` to call `earn`, and `shop.gd` preloads `item.gd` to create items. After the fix, `item.gd` emits `sold` and `shop.gd` connects to it, so only `shop.gd` depends on `item.gd`.
 
@@ -1998,11 +1998,11 @@ One entry per distinct file pair inside the tangle. A tangle passes only when ev
 
   > An acyclic siblings contract forbids dependency cycles between siblings.
 
-- Verified: [Godot, Source of the GDScript analyzer](https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_analyzer.cpp#L613). The only cycle GDScript rejects is an `extends` chain that loops back.
+- Verified: [Godot, Source of the GDScript analyzer](https://github.com/godotengine/godot/blob/4.8-stable/modules/gdscript/gdscript_analyzer.cpp#L645). The only cycle GDScript rejects is an `extends` chain that loops back.
 
   > Cyclic inheritance.
 
-- Verified: [Godot, Source of the scene tree dock](https://github.com/godotengine/godot/blob/4.7-stable/editor/docks/scene_tree_dock.cpp#L345). The editor refuses to instance a scene inside itself.
+- Verified: [Godot, Source of the scene tree dock](https://github.com/godotengine/godot/blob/4.8-stable/editor/docks/scene_tree_dock.cpp#L395). The editor refuses to instance a scene inside itself.
 
   > Cannot instantiate the scene '%s' because the current scene exists within one of its nodes.
 
@@ -2048,7 +2048,7 @@ flowchart LR
 
 First decide whether the file is a utility that rarely changes, such as a constants file. Many users are then fine, as the Why section explains, so keep the warning or raise `max`. Otherwise split the file so each part serves fewer files.
 
-Below, with `max = 2`, `hud.gd`, `menu.gd` and `level.gd` all preload `game_state.gd`, which holds the score and the high score in [static variables](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_basics.html#static-variables). After the fix, `score.gd` and `high_score.gd` hold one each. `hud.gd` preloads only `score.gd`, `menu.gd` only `high_score.gd`, and `level.gd` both, so each file has two users.
+Below, with `max = 2`, `hud.gd`, `menu.gd` and `level.gd` all preload `game_state.gd`, which holds the score and the high score in [static variables](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_basics.html#static-variables). After the fix, `score.gd` and `high_score.gd` hold one each. `hud.gd` preloads only `score.gd`, `menu.gd` only `high_score.gd`, and `level.gd` both, so each file has two users.
 
 ### Before
 
@@ -2200,7 +2200,7 @@ flowchart LR
 
 ## How to fix
 
-Split the file so each part uses fewer files. In a scene, give each part its own node and script, as the [scene organization guide](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html) suggests. Passing dependencies in through [exported node references](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_exports.html#nodes) also takes them off the file, but the scene that wires the nodes then depends on each node's script.
+Split the file so each part uses fewer files. In a scene, give each part its own node and script, as the [scene organization guide](https://docs.godotengine.org/en/4.8/tutorials/best_practices/scene_organization.html) suggests. Passing dependencies in through [exported node references](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_exports.html#nodes) also takes them off the file, but the scene that wires the nodes then depends on each node's script.
 
 Below, with `max = 2`, `hud.gd` uses three files. After the fix, `stats_label.gd` uses `score.gd` and `lives.gd`, `clock_label.gd` uses `clock.gd`, and `hud.tscn` puts each script on its own `Label`.
 
@@ -2301,7 +2301,7 @@ A threshold entry with key `fan-out` that stores the measured count. The file pa
 
 ## Sources
 
-- Loose: [Godot, Scene organization](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html). About scenes, not every file. No number.
+- Loose: [Godot, Scene organization](https://docs.godotengine.org/en/4.8/tutorials/best_practices/scene_organization.html). About scenes, not every file. No number.
 
   > If at all possible, you should design scenes to have no dependencies.
 
@@ -2357,7 +2357,7 @@ flowchart LR
 
 ## How to fix
 
-Find the dependency that points the wrong way, and move the file it points to into a folder that both sides may use. A script with a [`class_name`](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_basics.html#registering-named-classes) keeps its name when it moves, so the scripts that use it by name don't change.
+Find the dependency that points the wrong way, and move the file it points to into a folder that both sides may use. A script with a [`class_name`](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_basics.html#registering-named-classes) keeps its name when it moves, so the scripts that use it by name don't change.
 
 Below, `ui/health_bar.gd` uses `Damage` from `combat`, and `Damage` uses `Palette` from `ui`, so `combat` and `ui` depend on each other. After the fix, `palette.gd` sits in `theme`, and `ui` depends on `combat`, which depends on `theme`.
 
@@ -2488,7 +2488,7 @@ $Tree.get("parameters/playback")  # passes, a property path
 
 ## How to fix
 
-Call the method or use the property directly. For a deferred call, use the method's [Callable](https://docs.godotengine.org/en/4.7/classes/class_callable.html): `spawn.call_deferred()` instead of `call_deferred("spawn")`.
+Call the method or use the property directly. For a deferred call, use the method's [Callable](https://docs.godotengine.org/en/4.8/classes/class_callable.html): `spawn.call_deferred()` instead of `call_deferred("spawn")`.
 
 Below, `spawner.gd` names a method and a property by strings. After the fix, it uses the method's `Callable` and the property.
 
@@ -2553,11 +2553,11 @@ One entry per call, keyed by the member name.
 
 ## Sources
 
-- Loose: [Godot, Scene organization](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html). It ranks a `Callable` above a method call and says nothing of names in strings.
+- Loose: [Godot, Scene organization](https://docs.godotengine.org/en/4.8/tutorials/best_practices/scene_organization.html). It ranks a `Callable` above a method call and says nothing of names in strings.
 
   > Initialize a Callable property. Safer than a method as ownership of the method is unnecessary.
 
-- Loose: [Godot, Godot interfaces](https://docs.godotengine.org/en/4.7/tutorials/best_practices/godot_interfaces.html). Its example labels `child.call("set_visible", false)` a dynamic lookup, next to `child.set_visible(false)`, and judges neither.
+- Loose: [Godot, Godot interfaces](https://docs.godotengine.org/en/4.8/tutorials/best_practices/godot_interfaces.html). Its example labels `child.call("set_visible", false)` a dynamic lookup, next to `child.set_visible(false)`, and judges neither.
 
   > In the case of CanvasItem.visible, one can access the methods, set_visible and is_visible like any other method.
 
@@ -2615,7 +2615,7 @@ class Hud:
 
 ## How to fix
 
-Split the class by what its callers use. Move a group of members that one kind of caller needs to its own script, and give it a [`class_name`](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_basics.html#registering-named-classes) or keep it as a node of its own. Make members that only the class uses private with a leading `_`.
+Split the class by what its callers use. Move a group of members that one kind of caller needs to its own script, and give it a [`class_name`](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_basics.html#registering-named-classes) or keep it as a node of its own. Make members that only the class uses private with a leading `_`.
 
 Below, with `max-methods = 3`, `inventory.gd` both holds the items and writes them to disk. After the fix, `inventory_file.gd` saves and loads an inventory, and `inventory.gd` keeps two methods.
 
@@ -2764,7 +2764,7 @@ flowchart LR
 
 ## How to fix
 
-Instance the base scene as a child of a new scene instead of inheriting it. [Instancing](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/instancing.html) keeps the base whole, and the new scene adds its own nodes next to it. Keep [scene inheritance](https://docs.godotengine.org/en/4.7/tutorials/assets_pipeline/importing_3d_scenes/import_configuration.html) for the step from an imported file.
+Instance the base scene as a child of a new scene instead of inheriting it. [Instancing](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/instancing.html) keeps the base whole, and the new scene adds its own nodes next to it. Keep [scene inheritance](https://docs.godotengine.org/en/4.8/tutorials/assets_pipeline/importing_3d_scenes/import_configuration.html) for the step from an imported file.
 
 Below, `robot.tscn` inherits `robot.glb` and `boss.tscn` inherits `robot.tscn`, so `boss.tscn` is 2 deep. After the fix, `boss.tscn` has a `Node3D` root with `robot.tscn` instanced under it.
 
@@ -2842,7 +2842,7 @@ A threshold entry with key `depth` that stores the measured depth. The scene pas
 
   > Limit inheritance to one layer if it's too convenient to pass up. It is most useful and necessary when inherting from an imported scene (from a `.blend` or a `.gltf` file).
 
-- Loose: [Godot, Import configuration](https://docs.godotengine.org/en/4.7/tutorials/assets_pipeline/importing_3d_scenes/import_configuration.html). Backs the step from an imported file. No number.
+- Loose: [Godot, Import configuration](https://docs.godotengine.org/en/4.8/tutorials/assets_pipeline/importing_3d_scenes/import_configuration.html). Backs the step from an imported file. No number.
 
   > However, it is possible to make local modifications by using *scene inheritance*.
 
@@ -2891,7 +2891,7 @@ class Enemy extends Mob:
 
 ## How to fix
 
-Move what the deepest class adds into a node of its own, and add that node as a child of the scene that needs it. The child reaches its owner through an [exported property](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_exports.html). Keep [inheritance](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_basics.html#inheritance) for what every subclass shares.
+Move what the deepest class adds into a node of its own, and add that node as a child of the scene that needs it. The child reaches its owner through an [exported property](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_exports.html). Keep [inheritance](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_basics.html#inheritance) for what every subclass shares.
 
 Below, `Boss` extends `Enemy`, which extends `Mob` and then `Actor`, so `Boss` is 4 deep. After the fix, `BossPhases` is a node that changes the `Enemy` it exports, and no class is more than 3 deep.
 
@@ -3000,7 +3000,7 @@ such as `_cache` are flagged too. `static func` and `const` pass.
 
 Files that may keep static state go in the rule's `exclude`.
 
-The [autoloads versus regular nodes](https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html)
+The [autoloads versus regular nodes](https://docs.godotengine.org/en/4.8/tutorials/best_practices/autoloads_versus_regular_nodes.html)
 page offers `static var` as a way to share variables without an
 autoload. gdarch counts both as global state, so the fix below uses a
 custom resource, which that page also suggests for shared data.
@@ -3026,7 +3026,7 @@ static func clamp_score(score: int) -> int:
 
 ## How to fix
 
-Keep the state on an object that a scene owns, and hand it to the scripts that need it, through an [exported property](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_exports.html) or a method argument. A [custom resource](https://docs.godotengine.org/en/4.7/tutorials/scripting/resources.html#creating-your-own-resources) suits data that several scenes share.
+Keep the state on an object that a scene owns, and hand it to the scripts that need it, through an [exported property](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_exports.html) or a method argument. A [custom resource](https://docs.godotengine.org/en/4.8/tutorials/scripting/resources.html#creating-your-own-resources) suits data that several scenes share.
 
 Instead of a global:
 
@@ -3037,7 +3037,7 @@ Instead of a global:
 | A service (audio, saves) | Created in a script listed in `wiring-scripts` and passed in, as [`port-only-use`](https://tekrop.github.io/gdarch/rules/port-only-use.html) describes |
 | Global on purpose | An autoload in `allow`, or a `static var` file in `exclude` |
 
-Loads of one path share an instance because Godot's `ResourceLoader` returns the cached instance for a path it has loaded (`core/io/resource_loader.cpp`, 4.7-stable and 4.8-rc2, lines 800-808). The first row follows the [autoloads versus regular nodes](https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html) page: "Store the data in an object to which each node has access, for example using the owner property to access the scene's root node."
+Loads of one path share an instance because Godot's `ResourceLoader` returns the cached instance for a path it has loaded (`core/io/resource_loader.cpp`, 4.7-stable and 4.8-stable, lines 800-808). The first row follows the [autoloads versus regular nodes](https://docs.godotengine.org/en/4.8/tutorials/best_practices/autoloads_versus_regular_nodes.html) page: "Store the data in an object to which each node has access, for example using the owner property to access the scene's root node."
 
 Below, `game.gd` writes the best score to a static variable of `Score`. After the fix, `Score` is a resource with an exported `best`, and `game.gd` exports the `Score` it writes to.
 
@@ -3118,7 +3118,7 @@ One entry per static variable, keyed by its name.
 
   > One lesson we learned is that global variables are bad for a variety of reasons:
 
-- Verified: [Godot, GDScript reference, Static variables](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_basics.html#static-variables). Backs the fact that the value is shared, not the advice against it.
+- Verified: [Godot, GDScript reference, Static variables](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_basics.html#static-variables). Backs the fact that the value is shared, not the advice against it.
 
   > This means that static variables share values between multiple instances, unlike regular member variables.
 
@@ -3220,7 +3220,7 @@ One entry keyed by the rule ID, at the file.
 
   > a file is unused when no entry reaches it
 
-- Loose: [Godot, Source of the Orphan Resource Explorer](https://github.com/godotengine/godot/blob/4.7-stable/editor/file_system/dependency_editor.cpp#L1119-L1131). It checks incoming references only and has no roots, so it misses files that use only each other. At build commit 5ba7e0ac the same code is at lines 1140-1152.
+- Loose: [Godot, Source of the Orphan Resource Explorer](https://github.com/godotengine/godot/blob/4.8-stable/editor/file_system/dependency_editor.cpp#L1140-L1152). It checks incoming references only and has no roots, so it misses files that use only each other. At 4.7-stable the same code is at lines 1119-1131.
 
   > The explorer lists every file whose path no file's dependencies hold.
 
@@ -3348,7 +3348,7 @@ One entry per subscene, keyed by the instance's node path in the scene.
 
 ## Sources
 
-- Verified: [Godot, scene/resources/packed_scene.cpp, 4.7-stable, SceneState::_parse_node](https://github.com/godotengine/godot/blob/4.7-stable/scene/resources/packed_scene.cpp#L798-L801). The engine source, read at the 4.7-stable tag and the 4.8-rc2 build commit. The comment sits on line 798 (882 at 4.8-rc2), above the check that returns for a node whose owner is neither the packed scene nor an editable instance of it (lines 799-801, and 883-885 at 4.8-rc2). The editor packs a scene with it on every save, and an export packs each scene again (`editor/export/editor_export_platform.cpp`, lines 1086-1094, and 1090-1098 at 4.8-rc2).
+- Verified: [Godot, scene/resources/packed_scene.cpp, 4.8-stable, SceneState::_parse_node](https://github.com/godotengine/godot/blob/4.8-stable/scene/resources/packed_scene.cpp#L882-L885). The engine source, read at the 4.7-stable and 4.8-stable tags. The comment sits on line 882 (798 at 4.7-stable), above the check that returns for a node whose owner is neither the packed scene nor an editable instance of it (lines 883-885, and 799-801 at 4.7-stable). The editor packs a scene with it on every save, and an export packs each scene again (`editor/export/editor_export_platform.cpp`, lines 1090-1098, and 1086-1094 at 4.7-stable).
 
   > discard nodes that do not belong to be processed
 
@@ -3442,7 +3442,7 @@ flowchart TB
 
 ## How to fix
 
-Move the code that needs the forbidden file out of the `from` files, or turn the dependency around. A `from` file can emit a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) that the other file connects to.
+Move the code that needs the forbidden file out of the `from` files, or turn the dependency around. A `from` file can emit a [signal](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html) that the other file connects to.
 
 Below, `app/rules/score.gd` calls the `Hud` autoload to show the points. After the fix, `score.gd` emits `changed`, and `app/ui/hud.gd` connects to it.
 
@@ -3693,7 +3693,7 @@ flowchart TB
 
 ## How to fix
 
-When the upper layer never uses the lower one, swap their order. Otherwise move the code the lower layer needs down into it, or let the upper layer pass it in, which is dependency injection. A [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) lets a lower file announce an event without naming the file that handles it.
+When the upper layer never uses the lower one, swap their order. Otherwise move the code the lower layer needs down into it, or let the upper layer pass it in, which is dependency injection. A [signal](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html) lets a lower file announce an event without naming the file that handles it.
 
 Below, `base/card.gd` in the bottom layer types a variable with `Hud` from the top layer to refresh it. After the fix, `card.gd` emits a `flipped` signal, and `hud.gd` connects to it.
 
@@ -3865,7 +3865,7 @@ load("res://Office.tscn")            # flagged, the file is office.tscn
 
 ## How to fix
 
-Do every move, rename and delete in Godot's [FileSystem dock](https://docs.godotengine.org/en/4.7/tutorials/scripting/filesystem.html), which updates the references to the file. When a file already moved outside the editor, point each reference at its new path, or at its `uid://`, which keeps working after the next move.
+Do every move, rename and delete in Godot's [FileSystem dock](https://docs.godotengine.org/en/4.8/tutorials/scripting/filesystem.html), which updates the references to the file. When a file already moved outside the editor, point each reference at its new path, or at its `uid://`, which keeps working after the next move.
 
 Below, `player.png` moved from `sprites/` to `art/` in a file manager, and `player.gd` still preloads the old path. After the fix, it preloads the new one.
 
@@ -3923,7 +3923,7 @@ One entry per path, keyed by the path as written: an `ext_resource`'s `uid` when
 
 ## Sources
 
-- Verified: [Godot, File system](https://docs.godotengine.org/en/4.7/tutorials/scripting/filesystem.html)
+- Verified: [Godot, File system](https://docs.godotengine.org/en/4.8/tutorials/scripting/filesystem.html)
 
   > Never move assets from outside Godot, or dependencies will have to be fixed manually
 
@@ -4057,7 +4057,7 @@ flowchart TB
 
 ## How to fix
 
-Type the variable, parameter or return value with the port's `class_name`, and create the adapter in a script listed in `wiring-scripts` or set it in a scene. The [GDScript reference](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_basics.html#inheritance) shows how a script extends another, and how a value of the child class fits a variable typed with the parent.
+Type the variable, parameter or return value with the port's `class_name`, and create the adapter in a script listed in `wiring-scripts` or set it in a scene. The [GDScript reference](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_basics.html#inheritance) shows how a script extends another, and how a value of the child class fits a variable typed with the parent.
 
 This is dependency injection, since `game.gd` gets its storage from outside instead of creating it. Constructor injection passes the adapter to `_init()`, and setter injection sets a variable after `new()`.
 
@@ -4188,7 +4188,7 @@ $Child._ready()                # passes, an engine virtual method
 
 ## How to fix
 
-Give the owner a public member for what others need: a method, a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html), or a property without the `_`.
+Give the owner a public member for what others need: a method, a [signal](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html), or a property without the `_`.
 
 Below, `hud.gd` reads the player's private `_health` each frame. After the fix, `player.gd` emits `health_changed` when its health changes, and `hud.gd` connects to it.
 
@@ -4278,9 +4278,9 @@ One entry per access, keyed by the access as written with whitespace collapsed.
 
 ## Sources
 
-- Loose: [Godot, GDScript style guide](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_styleguide.html#functions-and-variables). Defines the convention only. It says nothing about other scripts.
+- Loose: [Godot, GDScript style guide](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_styleguide.html#functions-and-variables). Defines the convention only. It says nothing about other scripts.
 
-  > Prepend a single underscore (_) to virtual methods functions the user must override, private functions, and private variables:
+  > Prepend a single underscore (_) to virtual methods/functions the user must override, private functions, and private variables:
 
 - Loose: [abmarnie, Game Project Architecture and Organization Advice for Godot 4.0+](https://github.com/abmarnie/godot-architecture-organization-advice). One of its dependency injection techniques, not a rule against private access.
 
@@ -4381,7 +4381,7 @@ flowchart TB
 
 ## How to fix
 
-Use what an allowed file offers instead of the protected file. When no allowed file offers it yet, add a function there that does the work, or emit a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) that an allowed file handles.
+Use what an allowed file offers instead of the protected file. When no allowed file offers it yet, add a function there that does the work, or emit a [signal](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html) that an allowed file handles.
 
 Below, `app/game.gd` calls the `fmod` addon's `FmodApi` to play a sound. After the fix, `app/audio/audio.gd`, which `allow` lists, wraps the addon, and `game.gd` calls it.
 
@@ -4545,7 +4545,7 @@ flowchart TB
 
 ## How to fix
 
-Have the subscene's root script export what the parent needs to change, and set it on the [instance](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/instancing.html) with Editable Children off. The subscene's script applies the value to its own inner nodes.
+Have the subscene's root script export what the parent needs to change, and set it on the [instance](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/instancing.html) with Editable Children off. The subscene's script applies the value to its own inner nodes.
 
 Below, `level.tscn` turns on Editable Children to tint the enemy's sprite. After the fix, `enemy.gd` exports a `tint` and applies it to `$Sprite`, and `level.tscn` sets `tint` on its `Enemy` instance.
 
@@ -4679,7 +4679,7 @@ flowchart TB
 
 ## How to fix
 
-Reach the node yourself. Mark the container in your own scene as a [scene unique node](https://docs.godotengine.org/en/4.7/tutorials/scripting/scene_unique_nodes.html) and keep it in a `%` field. To delete a node, call `free()` or `queue_free()` on it without the `remove_child()`: the node leaves its parent on its own. For a position, use the node's own transform instead of its parent's.
+Reach the node yourself. Mark the container in your own scene as a [scene unique node](https://docs.godotengine.org/en/4.8/tutorials/scripting/scene_unique_nodes.html) and keep it in a `%` field. To delete a node, call `free()` or `queue_free()` on it without the `remove_child()`: the node leaves its parent on its own. For a position, use the node's own transform instead of its parent's.
 
 Below, `hud.gd` shows the panel around its score label through the label's parent. After the fix, `hud.tscn` marks `Panel` and `Score` as unique, and `hud.gd` keeps both in `%` fields.
 
@@ -4764,11 +4764,11 @@ One entry per lookup, keyed by the call as written with whitespace collapsed.
 
   > Each unit should only talk to its friends; Don't talk to strangers.
 
-- Loose: [Godot, Scene unique nodes](https://docs.godotengine.org/en/4.7/tutorials/scripting/scene_unique_nodes.html)
+- Loose: [Godot, Scene unique nodes](https://docs.godotengine.org/en/4.8/tutorials/scripting/scene_unique_nodes.html)
 
   > Using `get_node()` to reference nodes from a script can sometimes be fragile.
 
-- Loose: [Godot, Scene organization](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html). Backs an ancestor that mediates between siblings, but the page's own example, `$Left.target = $Right.get_node("Receiver")`, reaches into a sibling's child. `Right` could expose `receiver` as a property instead.
+- Loose: [Godot, Scene organization](https://docs.godotengine.org/en/4.8/tutorials/best_practices/scene_organization.html). Backs an ancestor that mediates between siblings, but the page's own example, `$Left.target = $Right.get_node("Receiver")`, reaches into a sibling's child. `Right` could expose `receiver` as a property instead.
 
   > If at all possible, you should design scenes to have no dependencies.
 
@@ -4815,7 +4815,7 @@ flowchart TB
 
 ## How to fix
 
-Mark the node as a [scene unique node](https://docs.godotengine.org/en/4.7/tutorials/scripting/scene_unique_nodes.html) in the editor and reach it with `%Name`, which keeps working when the node moves inside the scene.
+Mark the node as a [scene unique node](https://docs.godotengine.org/en/4.8/tutorials/scripting/scene_unique_nodes.html) in the editor and reach it with `%Name`, which keeps working when the node moves inside the scene.
 
 Below, `hud.gd` reaches the score label through two containers. After the fix, `hud.tscn` marks `Score` as unique, and `hud.gd` uses `%Score`.
 
@@ -4912,11 +4912,11 @@ One entry per lookup, keyed by the node path.
 
 ## Sources
 
-- Loose: [Godot, Scene unique nodes](https://docs.godotengine.org/en/4.7/tutorials/scripting/scene_unique_nodes.html). Calls paths fragile, gives no length.
+- Loose: [Godot, Scene unique nodes](https://docs.godotengine.org/en/4.8/tutorials/scripting/scene_unique_nodes.html). Calls paths fragile, gives no length.
 
   > Using `get_node()` to reference nodes from a script can sometimes be fragile.
 
-- Loose: [Godot, Godot interfaces](https://docs.godotengine.org/en/4.7/tutorials/best_practices/godot_interfaces.html). A code comment on `@export var child: Node`. Prefers an export to a path, gives no length.
+- Loose: [Godot, Godot interfaces](https://docs.godotengine.org/en/4.8/tutorials/best_practices/godot_interfaces.html). A code comment on `@export var child: Node`. Prefers an export to a path, gives no length.
 
   > Fastest. Doesn't break if node is moved in the Scene tree dock.
 
@@ -4976,7 +4976,7 @@ flowchart TB
 
 ## How to fix
 
-Leave the export empty in the scene, and set it on the instance in the parent scene, which holds both nodes. This is the `NodePath` form of the dependency injection that [scene organization](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html) describes.
+Leave the export empty in the scene, and set it on the instance in the parent scene, which holds both nodes. This is the `NodePath` form of the dependency injection that [scene organization](https://docs.godotengine.org/en/4.8/tutorials/best_practices/scene_organization.html) describes.
 
 Below, `enemy.tscn` points its `target` at a `Player` beside it in some parent. After the fix, `level.tscn` sets `target` on its `Enemy` instance, where `../Player` is a node of its own.
 
@@ -5066,11 +5066,11 @@ One entry per value, keyed by the node, the property and the value, as in `.:tar
 
 ## Sources
 
-- Loose: [Godot, Instancing with signals](https://docs.godotengine.org/en/4.7/tutorials/scripting/instancing_with_signals.html). About code that reaches for its parent. A saved `NodePath` above the root does the same.
+- Loose: [Godot, Instancing with signals](https://docs.godotengine.org/en/4.8/tutorials/scripting/instancing_with_signals.html). About code that reaches for its parent. A saved `NodePath` above the root does the same.
 
   > Referring directly to a node's parent means that you can't easily move that node to another location in the scene tree.
 
-- Verified: [Godot, Scene organization](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html). Then says "you must expose data and then rely on a parent context to initialize it", with "Initialize a NodePath" among the ways, which is the rule's fix.
+- Verified: [Godot, Scene organization](https://docs.godotengine.org/en/4.8/tutorials/best_practices/scene_organization.html). Then says "you must expose data and then rely on a parent context to initialize it", with "Initialize a NodePath" among the ways, which is the rule's fix.
 
   > If at all possible, you should design scenes to have no dependencies. That is, you should create scenes that keep everything they need within themselves.
 
@@ -5108,7 +5108,7 @@ flowchart TB
 
 ## How to fix
 
-Give the script an [exported node property](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_exports.html#nodes) and assign the node in the scene that holds both.
+Give the script an [exported node property](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_exports.html#nodes) and assign the node in the scene that holds both.
 
 Below, `game_over.gd` searches the current scene for the player. After the fix, it exports `player`, and `level.tscn` assigns the `Player` node.
 
@@ -5212,7 +5212,7 @@ get_tree().root.content_scale_factor = 2.0       # passes
 
 ## How to fix
 
-Add the node under a node of your own scene. When it must outlive your scene, emit a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) and let the scene that owns the node's place add it.
+Add the node under a node of your own scene. When it must outlive your scene, emit a [signal](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html) and let the scene that owns the node's place add it.
 
 Below, `enemy.gd` adds its blast to the root. After the fix, the enemy emits `blast_spawned`, and `level.gd` adds the blast under its `Effects` node.
 
@@ -5293,11 +5293,11 @@ One entry per call, keyed by the call as written with whitespace collapsed.
 
 ## Sources
 
-- Loose: [Godot, Scene organization](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html). The same page lets a GUI be "manually added as a direct child of the root".
+- Loose: [Godot, Scene organization](https://docs.godotengine.org/en/4.8/tutorials/best_practices/scene_organization.html). The same page lets a GUI be "manually added as a direct child of the root".
 
   > If at all possible, you should design scenes to have no dependencies.
 
-- Loose: [Godot, Scene organization](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html). About relationships between nodes, not where a node is added.
+- Loose: [Godot, Scene organization](https://docs.godotengine.org/en/4.8/tutorials/best_practices/scene_organization.html). About relationships between nodes, not where a node is added.
 
   > Whichever object owns the other objects should manage the relationships between them.
 
@@ -5305,7 +5305,7 @@ One entry per call, keyed by the call as written with whitespace collapsed.
 
   > As a general rule, nodes should manage their children, not the other way around.
 
-- Loose: [Godot, Change scenes manually](https://docs.godotengine.org/en/4.7/tutorials/scripting/change_scenes_manually.html). A counterexample: the page adds scenes with `get_tree().root.add_child()`.
+- Loose: [Godot, Change scenes manually](https://docs.godotengine.org/en/4.8/tutorials/scripting/change_scenes_manually.html). A counterexample: the page adds scenes with `get_tree().root.add_child()`.
 
   > There are also cases where you may wish to have many scenes present at the same time, such as adding your own singleton at runtime, or preserving a scene's data between scene changes (adding the scene to the root node).
 
@@ -5350,7 +5350,7 @@ flowchart TB
 
 ## How to fix
 
-Emit a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) and let the scene that holds both nodes connect it.
+Emit a [signal](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html) and let the scene that holds both nodes connect it.
 
 Below, `player.gd` finds the HUD from the root. After the fix, the player emits `health_changed`, and `main.gd` connects it to the HUD.
 
@@ -5434,7 +5434,7 @@ One entry per lookup, keyed by the call as written with whitespace collapsed.
 
   > The controller script attached to the root node should only directly reference their children (or descendants); otherwise dependencies need to be externally injected
 
-- Loose: [Godot, Singletons (Autoload)](https://docs.godotengine.org/en/4.7/tutorials/scripting/singletons_autoload.html). Its C# sample reaches an autoload at `/root/Global`, hence the exemption.
+- Loose: [Godot, Singletons (Autoload)](https://docs.godotengine.org/en/4.8/tutorials/scripting/singletons_autoload.html). Its C# sample reaches an autoload at `/root/Global`, hence the exemption.
 
   > Note that autoload objects (scripts and/or scenes) are accessed just like any other node in the scene tree.
 
@@ -5462,7 +5462,7 @@ $Body.get_parent()              # passes, another node's parent
 $Arrow.target_path = ".."       # passes, no lookup
 ```
 
-The [Godot notifications](https://docs.godotengine.org/en/4.7/tutorials/best_practices/godot_notifications.html)
+The [Godot notifications](https://docs.godotengine.org/en/4.8/tutorials/best_practices/godot_notifications.html)
 page shows a child that caches `get_parent()` on
 `NOTIFICATION_PARENTED` and connects to the parent's signal. The rule
 flags it. Let the node that adds the child connect the signal
@@ -5482,7 +5482,7 @@ flowchart TB
 
 ## How to fix
 
-Emit a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) and let the parent connect it, so the child calls nothing above it.
+Emit a [signal](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html) and let the parent connect it, so the child calls nothing above it.
 
 Below, `coin.gd` adds to the score through its parent. After the fix, the coin emits `collected`, and `level.gd` connects it to `add_score`.
 
@@ -5581,15 +5581,15 @@ One entry per lookup, keyed by the call as written with whitespace collapsed.
 
   > If you're using `get_parent()` or `get_node("..")`, then you're probably headed for trouble.
 
-- Verified: [Godot, Instancing with signals](https://docs.godotengine.org/en/4.7/tutorials/scripting/instancing_with_signals.html)
+- Verified: [Godot, Instancing with signals](https://docs.godotengine.org/en/4.8/tutorials/scripting/instancing_with_signals.html)
 
   > Referring directly to a node's parent means that you can't easily move that node to another location in the scene tree.
 
-- Verified: [Godot, Scene organization](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html). Backs counting a sibling path such as `$"../Hud"`.
+- Verified: [Godot, Scene organization](https://docs.godotengine.org/en/4.8/tutorials/best_practices/scene_organization.html). Backs counting a sibling path such as `$"../Hud"`.
 
   > Nodes which are siblings should only be aware of their own hierarchies while an ancestor mediates their communications and references.
 
-- Verified: [Godot, Autoloads versus regular nodes](https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html). Backs letting `owner` pass.
+- Verified: [Godot, Autoloads versus regular nodes](https://docs.godotengine.org/en/4.8/tutorials/best_practices/autoloads_versus_regular_nodes.html). Backs letting `owner` pass.
 
   > Store the data in an object to which each node has access, for example using the owner property to access the scene's root node.
 
@@ -5667,11 +5667,11 @@ flowchart TB
 
 ## How to fix
 
-Declare the signal on the node that emits it, and connect it in the scene that holds both ends, with a [signal connection](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) in the editor or in the scene's script.
+Declare the signal on the node that emits it, and connect it in the scene that holds both ends, with a [signal connection](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html) in the editor or in the scene's script.
 
 Below, `door.gd` emits `door_opened` on the `Events` bus and `level.gd` connects to it, though `level.tscn` instances the door. After the fix, `door.gd` declares `opened`, and `level.gd` connects to `$Door.opened`.
 
-When the emitter sits deeper in the scene, the scene root connects to it by its [scene unique name](https://docs.godotengine.org/en/4.7/tutorials/scripting/scene_unique_nodes.html), as in `%Door.opened.connect(_on_door_opened)`, or through an `@export var door: Door` set in the scene. That is one segment for [`long-node-path`](https://tekrop.github.io/gdarch/rules/long-node-path.html), and not a lookup [`foreign-node-access`](https://tekrop.github.io/gdarch/rules/foreign-node-access.html) flags.
+When the emitter sits deeper in the scene, the scene root connects to it by its [scene unique name](https://docs.godotengine.org/en/4.8/tutorials/scripting/scene_unique_nodes.html), as in `%Door.opened.connect(_on_door_opened)`, or through an `@export var door: Door` set in the scene. That is one segment for [`long-node-path`](https://tekrop.github.io/gdarch/rules/long-node-path.html), and not a lookup [`foreign-node-access`](https://tekrop.github.io/gdarch/rules/foreign-node-access.html) flags.
 
 ### Before
 
@@ -5837,9 +5837,9 @@ func _ready() -> void:
 	$Level/Player.died.connect(game_over.emit)
 ```
 
-A deep path reads better as a [scene unique name](https://docs.godotengine.org/en/4.7/tutorials/scripting/scene_unique_nodes.html): `%Player.died.connect(game_over.emit)` counts as one segment for [`long-node-path`](https://tekrop.github.io/gdarch/rules/long-node-path.html), and the scene root looking up its own descendant isn't flagged by [`foreign-node-access`](https://tekrop.github.io/gdarch/rules/foreign-node-access.html). An `@export var player: Player` set in the scene works too.
+A deep path reads better as a [scene unique name](https://docs.godotengine.org/en/4.8/tutorials/scripting/scene_unique_nodes.html): `%Player.died.connect(game_over.emit)` counts as one segment for [`long-node-path`](https://tekrop.github.io/gdarch/rules/long-node-path.html), and the scene root looking up its own descendant isn't flagged by [`foreign-node-access`](https://tekrop.github.io/gdarch/rules/foreign-node-access.html). An `@export var player: Player` set in the scene works too.
 
-When they sit further apart, declare the signal in an event bus [autoload](https://docs.godotengine.org/en/4.7/tutorials/scripting/singletons_autoload.html) that both reach. Below, `player.tscn` sits in `level.tscn`, which sits in `main.tscn`, so `main.tscn` doesn't instance the player directly. `level.gd` re-emits the player's `died`, and `main.gd` re-emits it again. After the fix, `player.gd` emits `player_died` on the `Events` autoload, and `main.gd` connects to it there.
+When they sit further apart, declare the signal in an event bus [autoload](https://docs.godotengine.org/en/4.8/tutorials/scripting/singletons_autoload.html) that both reach. Below, `player.tscn` sits in `level.tscn`, which sits in `main.tscn`, so `main.tscn` doesn't instance the player directly. `level.gd` re-emits the player's `died`, and `main.gd` re-emits it again. After the fix, `player.gd` emits `player_died` on the `Events` autoload, and `main.gd` connects to it there.
 
 ### Before
 
@@ -5977,7 +5977,7 @@ connect(signal_name, _on_died)                  # passes, no literal
 
 ## How to fix
 
-Use the [signal's property](https://docs.godotengine.org/en/4.7/classes/class_signal.html): `pressed.connect(handler)` instead of `connect("pressed", handler)`, and `closed.emit()` instead of `emit_signal("closed")`.
+Use the [signal's property](https://docs.godotengine.org/en/4.8/classes/class_signal.html): `pressed.connect(handler)` instead of `connect("pressed", handler)`, and `closed.emit()` instead of `emit_signal("closed")`.
 
 Below, `pause_menu.gd` connects its button and emits its own signal by name. After the fix, it uses both signal properties.
 
@@ -6047,7 +6047,7 @@ One entry per call, keyed by the signal name.
 
 ## Sources
 
-- Verified: [Godot, Object.connect](https://docs.godotengine.org/en/4.7/classes/class_object.html#class-object-method-connect). The `emit_signal()` reference makes no such recommendation.
+- Verified: [Godot, Object.connect](https://docs.godotengine.org/en/4.8/classes/class_object.html#class-object-method-connect). The `emit_signal()` reference makes no such recommendation.
 
   > In GDScript, it is generally recommended to connect signals with Signal.connect() instead.
 
@@ -6771,7 +6771,7 @@ lines has three dependencies on `pile.gd`. Two uses on one line, as in
 
 A type check counts as a use: `if body is Coin` makes a `class-ref`
 dependency on `coin.gd`. Godot's
-[interfaces page](https://docs.godotengine.org/en/4.7/tutorials/best_practices/godot_interfaces.html)
+[interfaces page](https://docs.godotengine.org/en/4.8/tutorials/best_practices/godot_interfaces.html)
 says the same of a cast check: "Tricky if one executes a cast check for a
 user-defined type as it forces more dependencies."
 

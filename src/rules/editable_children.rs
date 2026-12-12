@@ -68,7 +68,7 @@ declare_rule! {
         examples: &[],
         fix: Fix {
             prose: "Have the subscene's root script export what the parent needs to \
-                     change, and set it on the [instance](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/instancing.html) \
+                     change, and set it on the [instance](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/instancing.html) \
                      with Editable Children off. The subscene's script applies the value \
                      to its own inner nodes.\n\n\
                      Below, `level.tscn` turns on Editable Children to tint the enemy's \

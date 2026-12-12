@@ -28,7 +28,7 @@ $Body.get_parent()              # passes, another node's parent
 $Arrow.target_path = ".."       # passes, no lookup
 ```
 
-The [Godot notifications](https://docs.godotengine.org/en/4.7/tutorials/best_practices/godot_notifications.html)
+The [Godot notifications](https://docs.godotengine.org/en/4.8/tutorials/best_practices/godot_notifications.html)
 page shows a child that caches `get_parent()` on
 `NOTIFICATION_PARENTED` and connects to the parent's signal. The rule
 flags it. Let the node that adds the child connect the signal
@@ -48,7 +48,7 @@ flowchart TB
 
 ## How to fix
 
-Emit a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) and let the parent connect it, so the child calls nothing above it.
+Emit a [signal](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html) and let the parent connect it, so the child calls nothing above it.
 
 Below, `coin.gd` adds to the score through its parent. After the fix, the coin emits `collected`, and `level.gd` connects it to `add_score`.
 
@@ -147,15 +147,15 @@ One entry per lookup, keyed by the call as written with whitespace collapsed.
 
   > If you're using `get_parent()` or `get_node("..")`, then you're probably headed for trouble.
 
-- Verified: [Godot, Instancing with signals](https://docs.godotengine.org/en/4.7/tutorials/scripting/instancing_with_signals.html)
+- Verified: [Godot, Instancing with signals](https://docs.godotengine.org/en/4.8/tutorials/scripting/instancing_with_signals.html)
 
   > Referring directly to a node's parent means that you can't easily move that node to another location in the scene tree.
 
-- Verified: [Godot, Scene organization](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html). Backs counting a sibling path such as `$"../Hud"`.
+- Verified: [Godot, Scene organization](https://docs.godotengine.org/en/4.8/tutorials/best_practices/scene_organization.html). Backs counting a sibling path such as `$"../Hud"`.
 
   > Nodes which are siblings should only be aware of their own hierarchies while an ancestor mediates their communications and references.
 
-- Verified: [Godot, Autoloads versus regular nodes](https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html). Backs letting `owner` pass.
+- Verified: [Godot, Autoloads versus regular nodes](https://docs.godotengine.org/en/4.8/tutorials/best_practices/autoloads_versus_regular_nodes.html). Backs letting `owner` pass.
 
   > Store the data in an object to which each node has access, for example using the owner property to access the scene's root node.
 

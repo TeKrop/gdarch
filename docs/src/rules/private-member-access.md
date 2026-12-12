@@ -28,7 +28,7 @@ $Child._ready()                # passes, an engine virtual method
 
 ## How to fix
 
-Give the owner a public member for what others need: a method, a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html), or a property without the `_`.
+Give the owner a public member for what others need: a method, a [signal](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html), or a property without the `_`.
 
 Below, `hud.gd` reads the player's private `_health` each frame. After the fix, `player.gd` emits `health_changed` when its health changes, and `hud.gd` connects to it.
 
@@ -118,9 +118,9 @@ One entry per access, keyed by the access as written with whitespace collapsed.
 
 ## Sources
 
-- Loose: [Godot, GDScript style guide](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_styleguide.html#functions-and-variables). Defines the convention only. It says nothing about other scripts.
+- Loose: [Godot, GDScript style guide](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_styleguide.html#functions-and-variables). Defines the convention only. It says nothing about other scripts.
 
-  > Prepend a single underscore (_) to virtual methods functions the user must override, private functions, and private variables:
+  > Prepend a single underscore (_) to virtual methods/functions the user must override, private functions, and private variables:
 
 - Loose: [abmarnie, Game Project Architecture and Organization Advice for Godot 4.0+](https://github.com/abmarnie/godot-architecture-organization-advice). One of its dependency injection techniques, not a rule against private access.
 
