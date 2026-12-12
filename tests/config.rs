@@ -215,7 +215,10 @@ fn class_warnings(godot: gdarch::GodotVersion) -> String {
     options.godot = Some(godot);
     let outcome = gdarch::check(&fixture("dependency-cycle"), &options).unwrap();
     let warnings: Vec<String> = outcome.warnings.iter().map(ToString::to_string).collect();
-    redact(&warnings.join("\n"), &fixture("config").display().to_string())
+    redact(
+        &warnings.join("\n"),
+        &fixture("config").display().to_string(),
+    )
 }
 
 /// A `class` entry warns when it names an autoload, names no class of the
@@ -225,7 +228,10 @@ fn class_warnings(godot: gdarch::GodotVersion) -> String {
 fn class_entries_that_flag_nothing_warn() {
     let on_4_7 = class_warnings(gdarch::GodotVersion::V4_7);
     let on_4_8 = class_warnings(gdarch::GodotVersion::V4_8);
-    assert!(on_4_7.contains("`FuzzySearch` names no class of Godot 4.7"), "{on_4_7}");
+    assert!(
+        on_4_7.contains("`FuzzySearch` names no class of Godot 4.7"),
+        "{on_4_7}"
+    );
     assert!(!on_4_8.contains("FuzzySearch"), "{on_4_8}");
     insta::assert_snapshot!(on_4_7);
 }

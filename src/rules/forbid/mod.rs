@@ -227,19 +227,28 @@ impl ProjectRule {
         out: &mut Vec<Violation>,
     ) {
         let classes = Classes::of(project);
-        for (file, written) in self.read_picked(project, class_names) {
-            let Some((class, span)) = classes.class_in(written) else {
-                continue;
-            };
-            let entry = entries
-                .parsed
-                .iter()
-                .find(|entry| entry.matcher.matches(class));
-            out.extend(entry.map(|entry| {
-                let message = format!("{} Matches `{}`.", self.message, entry.text);
-                self.violation_at(file, span, message, class.to_string())
-            }));
-        }
+        let names = self.read_picked(project, class_names);
+        out.extend(
+            names.filter_map(|(file, written)| {
+                self.class_violation(file, written, &classes, entries)
+            }),
+        );
+    }
+
+    /// The violation at the class `written` names in `file`, when one of
+    /// `entries` matches it, naming the first in config order.
+    fn class_violation(
+        &self,
+        file: &str,
+        written: &WrittenName,
+        classes: &Classes,
+        entries: &Entries<ClassEntry>,
+    ) -> Option<Violation> {
+        let (class, span) = classes.class_in(written)?;
+        let mut parsed = entries.parsed.iter();
+        let entry = parsed.find(|entry| entry.matcher.matches(class))?;
+        let message = format!("{} Matches `{}`.", self.message, entry.text);
+        Some(self.violation_at(file, span, message, class.to_string()))
     }
 
     /// Each fact that `of` picks in a script the rule reads, with the

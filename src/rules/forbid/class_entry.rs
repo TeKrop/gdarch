@@ -4,7 +4,9 @@ use std::collections::HashSet;
 
 use super::call_entry::glob;
 use crate::engine::GodotVersion;
-use crate::model::{DeclarationKind, Project, Span, WrittenName, class_path, is_name_char};
+use crate::model::{
+    Declaration, DeclarationKind, Project, Script, Span, WrittenName, class_path, is_name_char,
+};
 
 /// One `class` entry: a dotted class name, each segment a glob.
 #[derive(Debug)]
@@ -69,25 +71,7 @@ impl Classes {
     pub(super) fn of(project: &Project) -> Self {
         let mut names = HashSet::new();
         for script in project.scripts.values() {
-            let declarations = script.declarations.iter();
-            let class_name = declarations
-                .clone()
-                .find(|declaration| declaration.kind == DeclarationKind::ClassName)
-                .map(|declaration| declaration.name.as_str());
-            names.extend(class_name.map(str::to_string));
-            let inner = declarations.filter(|declaration| {
-                matches!(
-                    declaration.kind,
-                    DeclarationKind::Class | DeclarationKind::Enum
-                )
-            });
-            for declaration in inner {
-                let path = class_path(declaration.class.as_deref(), &declaration.name);
-                names.extend(class_name.map(|class_name| format!("{class_name}.{path}")));
-                let starts = path.match_indices('.').map(|(at, _)| at + 1);
-                names.extend(starts.map(|start| path[start..].to_string()));
-                names.insert(path);
-            }
+            add_script_classes(script, &mut names);
         }
         Self {
             godot: project.godot,
@@ -126,6 +110,33 @@ impl Classes {
         };
         Some((class, span))
     }
+}
+
+/// Adds to `names` the `class_name` of `script`, and each of its inner
+/// classes and enums under every name code can write for it: `GameLog.Entry`
+/// through the `class_name`, and `Entry` inside the file.
+fn add_script_classes(script: &Script, names: &mut HashSet<String>) {
+    let declarations = script.declarations.iter();
+    let class_name = declarations
+        .clone()
+        .find(|declaration| declaration.kind == DeclarationKind::ClassName)
+        .map(|declaration| declaration.name.as_str());
+    names.extend(class_name.map(str::to_string));
+    for declaration in declarations.filter(|declaration| is_inner_class(declaration)) {
+        let path = class_path(declaration.class.as_deref(), &declaration.name);
+        names.extend(class_name.map(|class_name| format!("{class_name}.{path}")));
+        let starts = path.match_indices('.').map(|(at, _)| at + 1);
+        names.extend(starts.map(|start| path[start..].to_string()));
+        names.insert(path);
+    }
+}
+
+/// Whether `declaration` declares an inner class or an enum.
+const fn is_inner_class(declaration: &Declaration) -> bool {
+    matches!(
+        declaration.kind,
+        DeclarationKind::Class | DeclarationKind::Enum
+    )
 }
 
 #[cfg(test)]
