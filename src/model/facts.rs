@@ -98,6 +98,10 @@ pub(crate) struct ScriptFacts {
     /// `call` matcher reads (SPEC.md §6.1).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) calls: Vec<Call>,
+    /// Every emit of a named signal, as a call whose callee is the signal,
+    /// which the `emit` matcher reads (SPEC.md §6.1).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) emits: Vec<Call>,
     /// The first error gdsyntax found. The facts above are what it recovered.
     pub(crate) parse_error: Option<ParseError>,
     /// The text project rules match, left out of the facts snapshots.

@@ -16,3 +16,5 @@ expression: config_errors(&names)
 [CONFIG]/forbid-call-star-mid-chain.toml:4:9: no-print: `call` entry `a.*.print` holds a lone `*` mid-chain, only a leading `*.` stands for a receiver
 [CONFIG]/forbid-call-paths-scene.toml:5:10: no-print: `paths` entry `scenes/level.tscn` matches no `.gd` file, the only type the rule's matchers read
 [CONFIG]/forbid-call-paths-other-type.toml:5:10: no-print: `paths` entry `icon.png` matches no `.gd` file
+[CONFIG]/forbid-emit-ends-emit.toml:4:9: tweens-finish-in-motion: `emit` entry `*.finished.emit()` ends with `.emit`, write the signal: `*.finished`
+[CONFIG]/forbid-emit-mixed-model.toml:4:8: tweens-finish-in-motion: `emit` and `pattern` can't share a table, one table uses one model: move the regex to its own table

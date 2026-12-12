@@ -6,6 +6,7 @@ use gdsyntax::rowan::NodeOrToken;
 use gdsyntax::{SyntaxNode, SyntaxTree};
 
 use super::node_span;
+use super::signals::name_literal;
 use crate::model::{Call, Segment, SegmentKind, is_name_char};
 
 /// The call `node` is, with its receiver chain as written. `None` for a
@@ -30,6 +31,46 @@ pub(super) fn call(tree: &SyntaxTree, node: &SyntaxNode) -> Option<Call> {
         key: chain.key,
         receiver: chain.segments.into_boxed_slice(),
         span: node_span(tree, node)?,
+    })
+}
+
+/// The emit `call` makes of a named signal, as a call whose callee is the
+/// signal: `x.sig` for `x.sig.emit()`, and for `x.emit_signal("sig")` with a
+/// literal name (SPEC.md §6.3). `node` is the call's syntax node.
+pub(super) fn emit(node: &SyntaxNode, call: &Call) -> Option<Call> {
+    match call.callee() {
+        "emit" => signal_emit(call),
+        "emit_signal" => named_emit(node, call),
+        _ => None,
+    }
+}
+
+/// The `x.sig.emit()` call `call` as an emit of `x.sig`, when the signal is
+/// a name: `$Anim.emit()` and `get_signal().emit()` name no signal.
+fn signal_emit(call: &Call) -> Option<Call> {
+    let (signal, receiver) = call.receiver.split_last()?;
+    if signal.kind != SegmentKind::Name {
+        return None;
+    }
+    Some(Call {
+        key: call.key[..signal.end].to_string(),
+        receiver: receiver.into(),
+        span: call.span,
+    })
+}
+
+/// The `x.emit_signal("sig")` call `call` as an emit of `x.sig`, when its
+/// first argument is a string or `StringName` literal.
+fn named_emit(node: &SyntaxNode, call: &Call) -> Option<Call> {
+    let first = ast::CallExpr::cast(node.clone())?.arguments().next()?;
+    let signal = name_literal(&first)?;
+    // The key keeps the receiver chain and its `.`, and drops the callee.
+    let mut key = call.key.strip_suffix("emit_signal")?.to_string();
+    key.push_str(&signal);
+    Some(Call {
+        key,
+        receiver: call.receiver.clone(),
+        span: call.span,
     })
 }
 

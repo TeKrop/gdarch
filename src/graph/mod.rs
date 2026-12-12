@@ -33,7 +33,7 @@ fn scripts_by_path(scripts: &[ScriptFacts]) -> BTreeMap<&str, &ScriptFacts> {
 /// them and `project.godot`.
 /// `on_disk` holds every file and folder on disk, project file or not.
 /// The project takes the text of each script and scene from `facts`: after
-/// the move, the script facts' `lines` and `calls` and the scene facts' `text` are empty,
+/// the move, the script facts' `lines`, `calls` and `emits` and the scene facts' `text` are empty,
 /// so nothing in `build` may read them.
 pub(crate) fn build(
     files: Vec<String>,
@@ -96,14 +96,16 @@ pub(crate) fn build(
 struct Moved {
     lines: LineViews,
     calls: Vec<Call>,
+    emits: Vec<Call>,
 }
 
-/// The line views and calls of each script and the text of each scene, in
+/// The line views, calls and emits of each script and the text of each scene, in
 /// order, moved out of the facts so the analyzed project takes them without a copy.
 fn take_texts(scripts: &mut [ScriptFacts], scenes: &mut [SceneFacts]) -> (Vec<Moved>, Vec<String>) {
     let lines = scripts.iter_mut().map(|script| Moved {
         lines: mem::take(&mut script.lines),
         calls: mem::take(&mut script.calls),
+        emits: mem::take(&mut script.emits),
     });
     let texts = scenes.iter_mut().map(|scene| mem::take(&mut scene.text));
     (lines.collect(), texts.collect())
@@ -347,6 +349,7 @@ fn analyzed_script(script: &ScriptFacts, moved: Moved, resolver: &Resolver<'_>) 
         depths: depths.collect(),
         lines: moved.lines,
         calls: moved.calls,
+        emits: moved.emits,
         ..Script::from(script)
     }
 }

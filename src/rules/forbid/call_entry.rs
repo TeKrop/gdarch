@@ -55,6 +55,21 @@ impl CallEntry {
         })
     }
 
+    /// The `emit` entry `text`: a `call` entry whose last segment is the
+    /// signal, or why it isn't one.
+    pub(super) fn parse_emit(text: &str) -> Result<Self, String> {
+        let chain = text.strip_suffix("()").unwrap_or(text);
+        match chain.strip_suffix(".emit") {
+            // `*.emit` and `.emit` leave no signal to suggest.
+            Some("" | "*") => Err("ends with `.emit`, write the signal instead".to_string()),
+            Some(signal) => Err(format!("ends with `.emit`, write the signal: `{signal}`")),
+            None if text.ends_with("()") => {
+                Err(format!("ends with `()`, write the signal: `{chain}`"))
+            }
+            None => Self::parse(text),
+        }
+    }
+
     /// Whether the entry matches `call`: the callee and the whole receiver
     /// chain, with a leading `*.` for one or more segments of any form.
     pub(super) fn matches(&self, call: &Call) -> bool {
@@ -256,6 +271,64 @@ mod tests {
             assert_eq!(entry.matches(call), want, "{entry:?} on {code}");
             assert_eq!(call.key, key, "{code}");
         }
+    }
+
+    /// The `emit` rows of SPEC.md §6.2 and §6.3, and more: an entry, the
+    /// first emit of a line of code, whether the entry matches it, its key.
+    const EMIT_ROWS: [(&str, &str, bool, &str); 6] = [
+        (
+            "*.finished",
+            "tween.emit_signal(\"finished\")",
+            true,
+            "tween.finished",
+        ),
+        ("*.finished", "finished.emit()", false, "finished"),
+        (
+            "*.finished",
+            "tween.finished.emit()",
+            true,
+            "tween.finished",
+        ),
+        ("finished", "self.finished.emit()", true, "finished"),
+        (
+            "finished",
+            "emit_signal(&\"finished\", 1)",
+            true,
+            "finished",
+        ),
+        (
+            "tween.fin*",
+            "self.tween.finished.emit()",
+            true,
+            "tween.finished",
+        ),
+    ];
+
+    #[test]
+    fn emit_entries_match_the_spec_rows() {
+        for (entry, code, want, key) in EMIT_ROWS {
+            let source = format!("func f():\n\t{code}\n");
+            let facts = crate::script::extract("a.gd", source.as_bytes());
+            let emit = &facts.emits[0];
+            let entry = CallEntry::parse_emit(entry).unwrap();
+            assert_eq!(entry.matches(emit), want, "{entry:?} on {code}");
+            assert_eq!(emit.key, key, "{code}");
+        }
+    }
+
+    #[test]
+    fn an_emit_entry_that_ends_with_emit_names_the_signal_to_write() {
+        for entry in ["*.finished.emit", "tween.finished.emit()"] {
+            let message = CallEntry::parse_emit(entry).unwrap_err();
+            assert!(message.contains("write the signal"), "{entry}: {message}");
+        }
+        let message = CallEntry::parse_emit("*.finished()").unwrap_err();
+        assert!(message.contains("write the signal"), "{message}");
+        assert!(!message.contains("callee"), "{message}");
+        let message = CallEntry::parse_emit("*.emit").unwrap_err();
+        assert!(message.contains("write the signal"), "{message}");
+        assert!(!message.contains("`*`"), "{message}");
+        assert!(CallEntry::parse_emit("self.finished").is_err());
     }
 
     #[test]
