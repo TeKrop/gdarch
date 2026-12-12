@@ -4,15 +4,13 @@ expression: calls
 ---
 [
   {
+    "key": "get_tree().create_timer",
     "receiver": [
       {
-        "Name": {
-          "name": "get_tree",
-          "called": true
-        }
+        "kind": "Called",
+        "end": 10
       }
     ],
-    "callee": "create_timer",
     "span": {
       "line": 2,
       "column": 2,
@@ -21,7 +19,7 @@ expression: calls
     }
   },
   {
-    "callee": "get_tree",
+    "key": "get_tree",
     "span": {
       "line": 2,
       "column": 2,
@@ -30,12 +28,13 @@ expression: calls
     }
   },
   {
+    "key": "$Anim.play",
     "receiver": [
       {
-        "Written": "$Anim"
+        "kind": "Written",
+        "end": 5
       }
     ],
-    "callee": "play",
     "span": {
       "line": 3,
       "column": 2,
@@ -44,15 +43,13 @@ expression: calls
     }
   },
   {
+    "key": "get_node().play",
     "receiver": [
       {
-        "Name": {
-          "name": "get_node",
-          "called": true
-        }
+        "kind": "Called",
+        "end": 10
       }
     ],
-    "callee": "play",
     "span": {
       "line": 4,
       "column": 2,
@@ -61,7 +58,7 @@ expression: calls
     }
   },
   {
-    "callee": "get_node",
+    "key": "get_node",
     "span": {
       "line": 4,
       "column": 2,
@@ -70,15 +67,13 @@ expression: calls
     }
   },
   {
+    "key": "timeout.connect",
     "receiver": [
       {
-        "Name": {
-          "name": "timeout",
-          "called": false
-        }
+        "kind": "Name",
+        "end": 7
       }
     ],
-    "callee": "connect",
     "span": {
       "line": 7,
       "column": 2,
@@ -87,12 +82,13 @@ expression: calls
     }
   },
   {
+    "key": "a[0].play",
     "receiver": [
       {
-        "Written": "a[0]"
+        "kind": "Written",
+        "end": 4
       }
     ],
-    "callee": "play",
     "span": {
       "line": 8,
       "column": 2,
@@ -101,12 +97,13 @@ expression: calls
     }
   },
   {
+    "key": "super.f",
     "receiver": [
       {
-        "Written": "super"
+        "kind": "Written",
+        "end": 5
       }
     ],
-    "callee": "f",
     "span": {
       "line": 9,
       "column": 2,

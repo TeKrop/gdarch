@@ -1,6 +1,6 @@
 //! The grammar of a `call` entry of `[[forbid]]`, and how it matches a
 //! call (SPEC.md §6.2).
-use crate::model::{Call, Segment, is_name_char};
+use crate::model::{Call, SegmentKind, is_name_char};
 
 /// One `call` entry: a dotted chain written the way the code is.
 #[derive(Debug)]
@@ -58,7 +58,7 @@ impl CallEntry {
     /// Whether the entry matches `call`: the callee and the whole receiver
     /// chain, with a leading `*.` for one or more segments of any form.
     pub(super) fn matches(&self, call: &Call) -> bool {
-        if !glob(&self.callee, &call.callee) {
+        if !glob(&self.callee, call.callee()) {
             return false;
         }
         let Some(extra) = call.receiver.len().checked_sub(self.receiver.len()) else {
@@ -69,11 +69,10 @@ impl CallEntry {
         } else {
             extra == 0
         };
-        let tail = &call.receiver[extra..];
+        let tail = call.segments().skip(extra);
         fits && tail
-            .iter()
             .zip(&self.receiver)
-            .all(|(segment, entry)| entry.matches(segment))
+            .all(|((kind, text), entry)| entry.matches(kind, text))
     }
 }
 
@@ -119,14 +118,16 @@ fn receiver_segment(segment: &str) -> Result<EntrySegment, String> {
 }
 
 impl EntrySegment {
-    /// Whether the receiver segment `segment` is a name the glob matches,
-    /// called when `()` follows the glob. A segment no entry can write never
-    /// matches.
-    fn matches(&self, segment: &Segment) -> bool {
-        match segment {
-            Segment::Name { name, called } => *called == self.called && glob(&self.glob, name),
-            Segment::Written(_) => false,
-        }
+    /// Whether a receiver segment of `kind` and `text` is a name the glob
+    /// matches, called when `()` follows the glob. A segment no entry can
+    /// write never matches.
+    fn matches(&self, kind: SegmentKind, text: &str) -> bool {
+        let called = match kind {
+            SegmentKind::Name => false,
+            SegmentKind::Called => true,
+            SegmentKind::Written => return false,
+        };
+        called == self.called && glob(&self.glob, text)
     }
 }
 
@@ -245,7 +246,7 @@ mod tests {
             let call = &facts.calls[0];
             let entry = CallEntry::parse(entry).unwrap();
             assert_eq!(entry.matches(call), want, "{entry:?} on {code}");
-            assert_eq!(call.key(), key, "{code}");
+            assert_eq!(call.key, key, "{code}");
         }
     }
 

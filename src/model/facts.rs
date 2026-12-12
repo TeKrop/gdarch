@@ -1,5 +1,6 @@
 //! The facts discovery and the parsers read from each file, unresolved.
 use std::collections::BTreeSet;
+use std::iter;
 
 use serde::Serialize;
 
@@ -115,51 +116,64 @@ pub(crate) struct ResourcePath {
 /// A call expression as the script writes it (SPEC.md §3.1).
 #[derive(Debug, Clone, Serialize)]
 pub(crate) struct Call {
-    /// The receiver chain before the callee, outermost first, without a
-    /// leading `self.`: `get_tree()` in `self.get_tree().create_timer(1)`.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub(crate) receiver: Vec<Segment>,
-    /// The name the call ends with: `create_timer`.
-    pub(crate) callee: String,
+    /// The call rewritten as the narrowest `call` entry that matches it, its
+    /// baseline key (SPEC.md §6.3): the receiver chain without a leading
+    /// `self.`, then the callee. `get_node().play` for `self.get_node("A").play()`.
+    pub(crate) key: String,
+    /// Each segment of the receiver chain in `key`, outermost first.
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    pub(crate) receiver: Box<[Segment]>,
     /// The whole call, from the receiver to the closing parenthesis.
     pub(crate) span: Span,
 }
 
-/// One segment of a call's receiver chain.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub(crate) enum Segment {
-    /// A name, and whether the code calls it: `get_tree` in `get_tree().x()`.
-    Name { name: String, called: bool },
+/// One segment of a call's receiver chain: what it is and where it ends in
+/// the call's key. One string per call, not per segment, keeps the facts small.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub(crate) struct Segment {
+    pub(crate) kind: SegmentKind,
+    /// The byte just past the segment in the key, its `()` included.
+    pub(crate) end: usize,
+}
+
+/// What a receiver segment is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub(crate) enum SegmentKind {
+    /// A name the code doesn't call: `tween` in `tween.play()`.
+    Name,
+    /// A name the code calls, written with `()` in the key: `get_tree()`.
+    Called,
     /// A receiver no entry can write, such as `$Anim`, `%Name`, `a[0]` or
     /// `super`, as written with comments, arguments and the whitespace
     /// between symbols dropped: `get_node()[0]` for `get_node("A") [0]`.
-    Written(String),
+    Written,
 }
 
 impl Call {
-    /// The call rewritten as the narrowest `call` entry that matches it,
-    /// its baseline key (SPEC.md §6.3): `get_node().play` for
-    /// `get_node("A").play()`.
-    pub(crate) fn key(&self) -> String {
-        let mut key = String::new();
-        for segment in &self.receiver {
-            segment.push_key(&mut key);
-            key.push('.');
-        }
-        key.push_str(&self.callee);
-        key
+    /// The name the call ends with: `play` in `get_node().play`.
+    pub(crate) fn callee(&self) -> &str {
+        let start = self.receiver.last().map_or(0, |segment| segment.end + 1);
+        &self.key[start..]
+    }
+
+    /// Each receiver segment with its text, outermost first: a name without
+    /// its `()`, or the written text.
+    pub(crate) fn segments(&self) -> impl Iterator<Item = (SegmentKind, &str)> {
+        let ends = self.receiver.iter().map(|segment| segment.end + 1);
+        let starts = iter::once(0).chain(ends);
+        let segments = self.receiver.iter().zip(starts);
+        segments.map(|(segment, start)| (segment.kind, segment.text(&self.key, start)))
     }
 }
 
 impl Segment {
-    /// Appends the segment as a key writes it: `get_tree()`, `$Anim`.
-    fn push_key(&self, key: &mut String) {
-        match self {
-            Self::Name { name, called: true } => {
-                key.push_str(name);
-                key.push_str("()");
-            }
-            Self::Name { name, .. } | Self::Written(name) => key.push_str(name),
+    /// The segment's text in `key`, where it starts at `start`: a name
+    /// without its `()`, or the written text.
+    fn text<'k>(&self, key: &'k str, start: usize) -> &'k str {
+        let text = &key[start..self.end];
+        match self.kind {
+            SegmentKind::Called => text.strip_suffix("()").unwrap_or(text),
+            SegmentKind::Name | SegmentKind::Written => text,
         }
     }
 }

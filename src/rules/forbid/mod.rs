@@ -132,7 +132,7 @@ impl ProjectRule {
     /// whole call, keyed by the call rewritten as an entry (SPEC.md §6.3).
     fn call_violation(&self, file: &str, call: &Call, entry: &str) -> Violation {
         let message = format!("{} Matches `{entry}`.", self.message);
-        self.violation_at(file, call.span, message, call.key())
+        self.violation_at(file, call.span, message, call.key.clone())
     }
 
     /// The violation at `flagged` in `file`: over the first match, by

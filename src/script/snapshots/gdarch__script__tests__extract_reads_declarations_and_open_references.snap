@@ -432,7 +432,7 @@ expression: facts
   ],
   "calls": [
     {
-      "callee": "load",
+      "key": "load",
       "span": {
         "line": 10,
         "column": 11,
@@ -441,15 +441,13 @@ expression: facts
       }
     },
     {
+      "key": "Bullet.new",
       "receiver": [
         {
-          "Name": {
-            "name": "Bullet",
-            "called": false
-          }
+          "kind": "Name",
+          "end": 6
         }
       ],
-      "callee": "new",
       "span": {
         "line": 15,
         "column": 10,
@@ -458,15 +456,13 @@ expression: facts
       }
     },
     {
+      "key": "Rocket.new",
       "receiver": [
         {
-          "Name": {
-            "name": "Rocket",
-            "called": false
-          }
+          "kind": "Name",
+          "end": 6
         }
       ],
-      "callee": "new",
       "span": {
         "line": 16,
         "column": 9,
@@ -475,15 +471,13 @@ expression: facts
       }
     },
     {
+      "key": "Player.new",
       "receiver": [
         {
-          "Name": {
-            "name": "Player",
-            "called": false
-          }
+          "kind": "Name",
+          "end": 6
         }
       ],
-      "callee": "new",
       "span": {
         "line": 20,
         "column": 9,
@@ -492,7 +486,7 @@ expression: facts
       }
     },
     {
-      "callee": "print",
+      "key": "print",
       "span": {
         "line": 25,
         "column": 2,
@@ -501,7 +495,7 @@ expression: facts
       }
     },
     {
-      "callee": "load",
+      "key": "load",
       "span": {
         "line": 27,
         "column": 2,
@@ -510,12 +504,13 @@ expression: facts
       }
     },
     {
+      "key": "$Gun/Muzzle.show",
       "receiver": [
         {
-          "Written": "$Gun/Muzzle"
+          "kind": "Written",
+          "end": 11
         }
       ],
-      "callee": "show",
       "span": {
         "line": 28,
         "column": 2,
@@ -524,21 +519,17 @@ expression: facts
       }
     },
     {
+      "key": "owner.get_node().show",
       "receiver": [
         {
-          "Name": {
-            "name": "owner",
-            "called": false
-          }
+          "kind": "Name",
+          "end": 5
         },
         {
-          "Name": {
-            "name": "get_node",
-            "called": true
-          }
+          "kind": "Called",
+          "end": 16
         }
       ],
-      "callee": "show",
       "span": {
         "line": 29,
         "column": 2,
@@ -547,15 +538,13 @@ expression: facts
       }
     },
     {
+      "key": "owner.get_node",
       "receiver": [
         {
-          "Name": {
-            "name": "owner",
-            "called": false
-          }
+          "kind": "Name",
+          "end": 5
         }
       ],
-      "callee": "get_node",
       "span": {
         "line": 29,
         "column": 2,
@@ -564,15 +553,13 @@ expression: facts
       }
     },
     {
+      "key": "Item.call",
       "receiver": [
         {
-          "Name": {
-            "name": "Item",
-            "called": false
-          }
+          "kind": "Name",
+          "end": 4
         }
       ],
-      "callee": "call",
       "span": {
         "line": 36,
         "column": 3,
