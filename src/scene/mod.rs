@@ -1,6 +1,7 @@
 //! Turns one `.tscn` or `.tres` file into owned, unresolved facts, and reads
 //! `.uid` files.
 use std::collections::BTreeSet;
+use std::fmt;
 
 use crate::engine::GodotVersion;
 use crate::model::{
@@ -205,9 +206,10 @@ impl Extractor {
             .into_iter()
             .find(|&key| section.attribute(key).is_none());
         if let Some(key) = missing {
-            self.report(section.span, || {
-                format!("Missing '{key}' in external resource tag")
-            });
+            self.report(
+                section.span,
+                format_args!("Missing '{key}' in external resource tag"),
+            );
         }
         // gdarch still reads an entry with an id and a path.
         let (Some(id), Some(path)) = (section.text("id"), section.text("path")) else {
@@ -249,9 +251,10 @@ impl Extractor {
     fn node_name(&mut self, section: &Section<'_>) -> Option<String> {
         let name = section.text("name");
         if name.is_none() && self.godot.node_needs_name() {
-            self.report(section.span, || {
-                "Missing 'name' field from node tag".to_string()
-            });
+            self.report(
+                section.span,
+                format_args!("Missing 'name' field from node tag"),
+            );
         }
         name
     }
@@ -314,9 +317,10 @@ impl Extractor {
             .into_iter()
             .find(|&key| section.attribute(key).is_none());
         if let Some(key) = missing {
-            self.report(section.span, || {
-                format!("missing '{key}' field from connection tag")
-            });
+            self.report(
+                section.span,
+                format_args!("missing '{key}' field from connection tag"),
+            );
         }
         let (Some(signal), Some(from), Some(to), Some(method)) = (
             section.text("signal"),
@@ -384,17 +388,17 @@ impl Extractor {
     /// line 114; 4.8-stable, line 115).
     fn check_sub_resource(&mut self, id: &str, span: Span) {
         if !self.sub_resource_ids.contains(id) {
-            self.report(span, || format!("Unknown sub-resource id: {id}"));
+            self.report(span, format_args!("Unknown sub-resource id: {id}"));
         }
     }
 
     /// Records a parse error at `span`, unless the file already has one: the
-    /// first error in the file wins. `message` runs only for the first.
-    fn report(&mut self, span: Span, message: impl FnOnce() -> String) {
+    /// first error in the file wins. Only the first `message` is formatted.
+    fn report(&mut self, span: Span, message: fmt::Arguments<'_>) {
         self.error.get_or_insert_with(|| ParseError {
             line: span.line,
             column: span.column,
-            message: message(),
+            message: message.to_string(),
         });
     }
 
