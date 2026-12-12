@@ -222,7 +222,7 @@ mod tests {
             ("a*b*c", "abc", true),
             ("a*b*c", "aXbYbc", true),
             ("a*b*c", "acb", false),
-            ("ab*ba", "aba", false),
+            ("xy*yx", "xyx", false),
         ];
         for (pattern, text, want) in cases {
             assert_eq!(glob(pattern, text), want, "{pattern} on {text}");
