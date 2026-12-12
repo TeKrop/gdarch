@@ -27,6 +27,7 @@ tests/fixtures/forbid/app/game.gd:7:12: warning[raw-game] Game is named, even in
 tests/fixtures/forbid/app/game.gd:8:2: error[print-through-log] Every print() goes through Log.
 tests/fixtures/forbid/app/game.gd:8:2: error[calls-through-helpers] Call through the helpers. Matches `print`.
 tests/fixtures/forbid/app/game_log.gd:7:21: error[no-timers-or-logs] Time and log through the game clock. Matches `GameLog`.
+tests/fixtures/forbid/app/game_log.gd:8:14: error[no-timers-or-logs] Time and log through the game clock. Matches `Kind`.
 tests/fixtures/forbid/app/game_log.gd:11:23: error[no-timers-or-logs] Time and log through the game clock. Matches `GameLog`.
 tests/fixtures/forbid/app/game_log.gd:12:9: error[no-timers-or-logs] Time and log through the game clock. Matches `GameLog`.
 tests/fixtures/forbid/app/hud.tscn:4:9: error[game-outside-rules] Reach Game only through Game.Rules.
@@ -35,5 +36,5 @@ tests/fixtures/forbid/app/log.gd:5:2: error[calls-through-helpers] Call through 
 tests/fixtures/forbid/app/rules.tres:4:9: error[game-outside-rules] Reach Game only through Game.Rules.
 tests/fixtures/forbid/app/rules.tres:4:9: warning[raw-game] Game is named, even in a comment.
 
-Checked 9 files (7 gd, 1 tscn, 1 tres) in [TIME], 3 references not resolved, listed in --format json
-Found 25 errors and 6 warnings
+Checked 10 files (8 gd, 1 tscn, 1 tres) in [TIME], 3 references not resolved, listed in --format json
+Found 26 errors and 6 warnings

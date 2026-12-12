@@ -226,8 +226,11 @@ impl ProjectRule {
         entries: &Entries<ClassEntry>,
         out: &mut Vec<Violation>,
     ) {
+        if entries.parsed.is_empty() {
+            return;
+        }
         let classes = Classes::of(project);
-        let names = self.read_picked(project, class_names);
+        let names = self.read_picked(project, |script| &script.class_names);
         out.extend(
             names.filter_map(|(file, written)| {
                 self.class_violation(file, written, &classes, entries)
@@ -236,7 +239,8 @@ impl ProjectRule {
     }
 
     /// The violation at the class `written` names in `file`, when one of
-    /// `entries` matches it, naming the first in config order.
+    /// `entries` matches it, naming the first in config order: over the
+    /// class name, keyed by it (SPEC.md §6.3).
     fn class_violation(
         &self,
         file: &str,
@@ -244,7 +248,7 @@ impl ProjectRule {
         classes: &Classes,
         entries: &Entries<ClassEntry>,
     ) -> Option<Violation> {
-        let (class, span) = classes.class_in(written)?;
+        let (class, span) = classes.class_in(file, written)?;
         let mut parsed = entries.parsed.iter();
         let entry = parsed.find(|entry| entry.matcher.matches(class))?;
         let message = format!("{} Matches `{}`.", self.message, entry.text);
@@ -286,10 +290,7 @@ impl ProjectRule {
                     .chain(&emits.duplicates);
                 let duplicates =
                     duplicates.map(|(span, message)| Note::at(span.clone(), message.clone()));
-                let known = Classes::of(project);
-                let names = classes.parsed.iter();
-                let names = names.filter_map(|entry| class_note(project, &known, entry));
-                Ok(duplicates.chain(names).collect())
+                Ok(duplicates.chain(class_notes(project, classes)).collect())
             }
         }
     }
@@ -369,44 +370,48 @@ impl Rule for ProjectRule {
     }
 }
 
-/// The class names `script` writes.
-fn class_names(script: &Script) -> &[WrittenName] {
-    &script.class_names
+/// The config warnings at the `class` entries `entries` (SPEC.md §6.2).
+/// Reads the project's classes only when there is an entry.
+fn class_notes(project: &Project, entries: &Entries<ClassEntry>) -> Vec<Note> {
+    if entries.parsed.is_empty() {
+        return Vec::new();
+    }
+    let known = Classes::of(project);
+    let notes = entries.parsed.iter();
+    let notes = notes.filter_map(|entry| Some((entry, class_message(project, &known, entry)?)));
+    notes
+        .map(|(entry, message)| Note::at(entry.span.clone(), message))
+        .collect()
 }
 
-/// The config warning at the `class` entry `entry` when it names an
-/// autoload, names no class code can write, or matches none (SPEC.md §6.2).
-fn class_note(project: &Project, known: &Classes, entry: &Entry<ClassEntry>) -> Option<Note> {
+/// The config warning message for the `class` entry `entry` when it names
+/// an autoload, names no class code can write, or matches none with `*`
+/// (SPEC.md §6.2). `None` when it names or matches a class.
+fn class_message(project: &Project, known: &Classes, entry: &Entry<ClassEntry>) -> Option<String> {
     let text = &entry.text;
-    let message = if project
+    if project
         .autoloads
         .iter()
         .any(|autoload| autoload.name == *text)
     {
-        format!(
+        return Some(format!(
             "`class` entry `{text}` names an autoload, which is no class: \
              forbid its use with `forbidden-use`"
-        )
-    } else if entry.matcher.is_glob() {
-        if known.any_matches(&entry.matcher) {
-            return None;
-        }
-        let godot = project.godot;
-        format!(
-            "`class` entry `{text}` matches no class of Godot {godot} and no `class_name`, \
-             inner class or enum of the project, so it flags nothing"
-        )
+        ));
+    }
+    if known.any_matches(&entry.matcher) {
+        return None;
+    }
+    let verb = if entry.matcher.is_glob() {
+        "matches"
     } else {
-        if known.contains(text) {
-            return None;
-        }
-        let godot = project.godot;
-        format!(
-            "`class` entry `{text}` names no class of Godot {godot} and no `class_name`, \
-             inner class or enum of the project, so it flags nothing"
-        )
+        "names"
     };
-    Some(Note::at(entry.span.clone(), message))
+    let godot = project.godot;
+    Some(format!(
+        "`class` entry `{text}` {verb} no class of Godot {godot} and no `class_name`, \
+         inner class or enum of the project, so it flags nothing"
+    ))
 }
 
 /// The text of the project file `file` in the mode `scan`. Scenes and

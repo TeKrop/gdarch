@@ -129,7 +129,8 @@ pub(crate) struct ResourcePath {
 pub(crate) struct WrittenName {
     /// The names joined by `.`, as `GameLog.Kind.MOVE`.
     pub(crate) text: String,
-    /// Where each name sits, in order.
+    /// Where each name sits, in order: one span per `.`-separated name of
+    /// `text`.
     pub(crate) spans: Box<[Span]>,
 }
 

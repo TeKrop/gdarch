@@ -1,6 +1,6 @@
 //! The grammar of a `class` entry of `[[forbid]]`, and how a written name
 //! is told to be a class (SPEC.md §6.1, §6.2).
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use super::call_entry::glob;
 use crate::engine::GodotVersion;
@@ -59,48 +59,65 @@ impl ClassEntry {
 }
 
 /// The class names code can write: the engine classes of one Godot version,
-/// and each `class_name`, inner class and enum of the project, with every
-/// shorter name the declaring file writes for it (`Entry`, `Kind`).
+/// each `class_name` of the project with `GameLog.Entry` for its inner
+/// classes and enums, and the shorter names (`Entry`, `Kind`) that count
+/// only in the file that declares them (SPEC.md §6.1).
 pub(super) struct Classes {
     godot: GodotVersion,
-    project: HashSet<String>,
+    /// The names any file can write.
+    global: HashSet<String>,
+    /// The short names each script writes for its own inner classes and
+    /// enums, by script path.
+    local: HashMap<String, HashSet<String>>,
 }
 
 impl Classes {
     /// The class names of `project`, as it is checked.
     pub(super) fn of(project: &Project) -> Self {
-        let mut names = HashSet::new();
-        for script in project.scripts.values() {
-            add_script_classes(script, &mut names);
+        let mut global = HashSet::new();
+        let mut local = HashMap::new();
+        for (path, script) in &project.scripts {
+            let short = add_script_classes(script, &mut global);
+            local.insert(path.clone(), short);
         }
         Self {
             godot: project.godot,
-            project: names,
+            global,
+            local,
         }
     }
 
-    /// Whether `name` is a class name code can write.
-    pub(super) fn contains(&self, name: &str) -> bool {
-        self.project.contains(name) || self.godot.is_class(name)
+    /// Each project name: the global ones, then every file's short names.
+    fn project_names(&self) -> impl Iterator<Item = &str> {
+        let local = self.local.values().flatten();
+        self.global.iter().chain(local).map(String::as_str)
     }
 
-    /// Whether `entry` names or matches a class name code can write.
+    /// Whether `entry` names or matches a class name some file can write.
     pub(super) fn any_matches(&self, entry: &ClassEntry) -> bool {
-        let mut project = self.project.iter().map(String::as_str);
         let mut engine = self.godot.classes().iter().copied();
-        project.any(|name| entry.matches(name)) || engine.any(|name| entry.matches(name))
+        self.project_names().any(|name| entry.matches(name))
+            || engine.any(|name| entry.matches(name))
     }
 
-    /// The class `written` names, and where: the longest leading part of
-    /// it that is a class name. `GameLog.Kind` in `GameLog.Kind.MOVE`.
-    /// `None` when it starts with no class name.
-    pub(super) fn class_in<'w>(&self, written: &'w WrittenName) -> Option<(&'w str, Span)> {
+    /// The class `written` names in the script at `file`, and where: the
+    /// longest leading part of it that is a class name there. `GameLog.Kind`
+    /// in `GameLog.Kind.MOVE`. `None` when it starts with no class name.
+    pub(super) fn class_in<'w>(
+        &self,
+        file: &str,
+        written: &'w WrittenName,
+    ) -> Option<(&'w str, Span)> {
+        let local = self.local.get(file);
         let ends = written.text.match_indices('.').map(|(at, _)| at);
         let ends = ends.chain([written.text.len()]);
         let prefixes: Vec<&str> = ends.map(|end| &written.text[..end]).collect();
+        let is_project = |prefix: &str| {
+            self.global.contains(prefix) || local.is_some_and(|local| local.contains(prefix))
+        };
         // Only the first name can be an engine class: the engine has no inner classes.
         let (index, class) = prefixes.iter().enumerate().rev().find(|&(index, prefix)| {
-            self.project.contains(*prefix) || (index == 0 && self.godot.is_class(prefix))
+            is_project(prefix) || (index == 0 && self.godot.is_class(prefix))
         })?;
         let (first, last) = (written.spans[0], written.spans[index]);
         let span = Span {
@@ -112,23 +129,26 @@ impl Classes {
     }
 }
 
-/// Adds to `names` the `class_name` of `script`, and each of its inner
-/// classes and enums under every name code can write for it: `GameLog.Entry`
-/// through the `class_name`, and `Entry` inside the file.
-fn add_script_classes(script: &Script, names: &mut HashSet<String>) {
+/// Adds to `global` the `class_name` of `script`, and `GameLog.Entry` for
+/// each of its inner classes and enums. Returns the short names the file
+/// writes for them, which count only inside it: the path from the file's
+/// top (`Entry`, `Outer.Inner`) and every dotted suffix of it (`Inner`).
+fn add_script_classes(script: &Script, global: &mut HashSet<String>) -> HashSet<String> {
     let declarations = script.declarations.iter();
     let class_name = declarations
         .clone()
         .find(|declaration| declaration.kind == DeclarationKind::ClassName)
         .map(|declaration| declaration.name.as_str());
-    names.extend(class_name.map(str::to_string));
+    global.extend(class_name.map(str::to_string));
+    let mut short = HashSet::new();
     for declaration in declarations.filter(|declaration| is_inner_class(declaration)) {
         let path = class_path(declaration.class.as_deref(), &declaration.name);
-        names.extend(class_name.map(|class_name| format!("{class_name}.{path}")));
+        global.extend(class_name.map(|class_name| format!("{class_name}.{path}")));
         let starts = path.match_indices('.').map(|(at, _)| at + 1);
-        names.extend(starts.map(|start| path[start..].to_string()));
-        names.insert(path);
+        short.extend(starts.map(|start| path[start..].to_string()));
+        short.insert(path);
     }
+    short
 }
 
 /// Whether `declaration` declares an inner class or an enum.
@@ -199,28 +219,48 @@ mod tests {
         }
     }
 
+    /// A set of the names `names`.
+    fn set(names: &[&str]) -> HashSet<String> {
+        names.iter().copied().map(str::to_string).collect()
+    }
+
     #[test]
     fn the_longest_leading_class_name_is_the_class() {
         let classes = Classes {
             godot: GodotVersion::V4_8,
-            project: ["GameLog", "GameLog.Kind", "GameLog.Entry", "Kind", "Entry"]
-                .map(str::to_string)
-                .into(),
+            global: set(&["GameLog", "GameLog.Kind", "GameLog.Entry"]),
+            local: HashMap::from([
+                ("game_log.gd".to_string(), set(&["Kind", "Entry"])),
+                ("other.gd".to_string(), HashSet::new()),
+            ]),
         };
         let cases = [
-            ("GameLog.Kind.MOVE", Some(("GameLog.Kind", 13))),
-            ("GameLog.new", Some(("GameLog", 8))),
-            ("Entry", Some(("Entry", 6))),
-            ("Node.ProcessMode.PROCESS_MODE_ALWAYS", Some(("Node", 5))),
-            ("position.x", None),
-            ("x.Timer", None),
+            (
+                "game_log.gd",
+                "GameLog.Kind.MOVE",
+                Some(("GameLog.Kind", 13)),
+            ),
+            ("other.gd", "GameLog.Kind.MOVE", Some(("GameLog.Kind", 13))),
+            ("game_log.gd", "GameLog.new", Some(("GameLog", 8))),
+            ("game_log.gd", "Entry", Some(("Entry", 6))),
+            ("game_log.gd", "Kind.MOVE", Some(("Kind", 5))),
+            // A short name counts only in the file that declares it.
+            ("other.gd", "Kind.MOVE", None),
+            ("other.gd", "Entry", None),
+            (
+                "other.gd",
+                "Node.ProcessMode.PROCESS_MODE_ALWAYS",
+                Some(("Node", 5)),
+            ),
+            ("other.gd", "position.x", None),
+            ("other.gd", "x.Timer", None),
         ];
-        for (text, want) in cases {
+        for (file, text, want) in cases {
             let name = written(text);
             let got = classes
-                .class_in(&name)
+                .class_in(file, &name)
                 .map(|(class, span)| (class, span.end_column));
-            assert_eq!(got, want, "{text}");
+            assert_eq!(got, want, "{text} in {file}");
         }
     }
 }

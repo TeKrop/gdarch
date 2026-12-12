@@ -58,7 +58,8 @@ fn expression_names(node: &SyntaxNode, scopes: &[Scope]) -> Option<Vec<SyntaxTok
     let mut names = vec![first];
     let mut base = node.clone();
     while let Some(attribute) = base.parent().filter(|parent| is_base_of(parent, &base)) {
-        let Some(name) = ast::AttributeExpr::cast(attribute.clone()).and_then(|a| a.name()) else {
+        let read = ast::AttributeExpr::cast(attribute.clone());
+        let Some(name) = read.and_then(|read| read.name()) else {
             break;
         };
         if is_callee(&attribute) {

@@ -217,10 +217,10 @@ fn is_export(annotation: &ast::Annotation) -> bool {
         .is_some_and(|name| name.text().starts_with("@export"))
 }
 
-/// `extends`, class names that no enclosing scope declares, and
-/// `preload`/`load` with a literal path or a constant.
-/// Adds the references of `tree` to `out`, and each name it writes where
-/// code can name a class to `class_names`.
+/// Adds the references of `tree` to `out`: `extends`, class names that no
+/// enclosing scope declares, and `preload`/`load` with a literal path or a
+/// constant. Adds each name it writes where code can name a class to
+/// `class_names`.
 fn references(tree: &SyntaxTree, out: &mut Vec<Reference>, class_names: &mut Vec<WrittenName>) {
     // The names each enclosing class or function declares.
     let mut scopes: Vec<Scope> = Vec::new();

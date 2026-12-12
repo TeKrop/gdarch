@@ -384,6 +384,22 @@ fn calls_that_differ_in_their_arguments_share_one_baseline_entry() {
     assert!(baseline.contains(entry), "{baseline}");
 }
 
+/// The short names `Entry` and `Kind` of `forbid.toml`'s `class` rule name
+/// an inner class and an enum of `app/game_log.gd`, so neither warns
+/// (SPEC.md §6.2).
+#[test]
+fn a_short_class_name_gets_no_warning() {
+    let config = fixture("config").join("forbid.toml");
+    let outcome = check_config(&fixture("forbid"), config).unwrap();
+    let warnings: Vec<String> = outcome.warnings.iter().map(ToString::to_string).collect();
+    for name in ["`Entry`", "`Kind`"] {
+        assert!(
+            !warnings.iter().any(|warning| warning.contains(name)),
+            "{warnings:?}"
+        );
+    }
+}
+
 #[test]
 fn a_project_rule_violation_has_no_docs_url() {
     let config = fixture("config").join("forbid.toml");

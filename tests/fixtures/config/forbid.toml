@@ -67,10 +67,12 @@ emit = ["*.finished"]
 
 # A declaration is never flagged: `class_name GameLog`, `enum Kind` and
 # `class Entry` pass, while `extends GameLog` and `GameLog.new()` don't.
-# `GameLog.Kind.MOVE` names the enum, and the bare `Kind` inside `GameLog`
-# doesn't match `GameLog.Kind`. The short name `Entry` gets no warning.
+# `GameLog.Kind.MOVE` names the enum. The bare `Kind` inside `GameLog`
+# doesn't match `GameLog.Kind` but matches `Kind`, a short name that counts
+# only there: the `Kind` member of `app/kinds.gd` passes. The short names
+# `Entry` and `Kind` get no warning.
 [[forbid]]
 id = "no-timers-or-logs"
 message = "Time and log through the game clock."
 paths = ["app/"]
-class = ["Timer", "GameLog.Kind", "GameLog.Entry", "GameLog", "Entry"]
+class = ["Timer", "GameLog.Kind", "GameLog.Entry", "GameLog", "Entry", "Kind"]
