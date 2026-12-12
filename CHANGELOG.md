@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.2](https://github.com/TeKrop/gdarch/compare/v0.2.1...v0.2.2) - 2026-12-12
+
+### Added
+
+- Add the forbidden-use rule ([#308](https://github.com/TeKrop/gdarch/pull/308))
+
+### Fixed
+
+- Read scene values as Godot's VariantParser does ([#323](https://github.com/TeKrop/gdarch/pull/323))
+- *(deps)* Bump gdsyntax to 0.3.0 for Godot 4.8 identifiers ([#322](https://github.com/TeKrop/gdarch/pull/322))
+- Re-pin Godot 4.8 at 4.8-stable ([#320](https://github.com/TeKrop/gdarch/pull/320))
+- Point each config warning at the setting it names ([#307](https://github.com/TeKrop/gdarch/pull/307))
+- Say why a [[require]] glob reads nothing ([#306](https://github.com/TeKrop/gdarch/pull/306))
+- *(deps)* Bump serde to 1.0.230, since 1.0.229 is yanked
+- Say why a [[forbid]] paths entry reads nothing ([#305](https://github.com/TeKrop/gdarch/pull/305))
+
+### Other
+
+- *(deps)* bump the cargo group with 3 updates ([#319](https://github.com/TeKrop/gdarch/pull/319))
+- Say what forbidden-use covers that layers don't
+- Say that model imports GodotVersion from engine
+
 ## [0.2.1](https://github.com/TeKrop/gdarch/compare/v0.2.0...v0.2.1) - 2026-12-07
 
 ### Added
