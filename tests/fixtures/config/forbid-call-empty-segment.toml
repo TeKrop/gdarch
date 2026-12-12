@@ -1,0 +1,4 @@
+[[forbid]]
+id = "no-print"
+message = "No print."
+call = ["Time..get"]

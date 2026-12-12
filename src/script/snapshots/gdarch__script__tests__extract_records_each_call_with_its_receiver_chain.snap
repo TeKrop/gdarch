@@ -1,0 +1,117 @@
+---
+source: src/script/mod.rs
+expression: calls
+---
+[
+  {
+    "receiver": [
+      {
+        "Name": {
+          "name": "get_tree",
+          "called": true
+        }
+      }
+    ],
+    "callee": "create_timer",
+    "span": {
+      "line": 2,
+      "column": 2,
+      "end_line": 2,
+      "end_column": 35
+    }
+  },
+  {
+    "callee": "get_tree",
+    "span": {
+      "line": 2,
+      "column": 2,
+      "end_line": 2,
+      "end_column": 17
+    }
+  },
+  {
+    "receiver": [
+      {
+        "Written": "$Anim"
+      }
+    ],
+    "callee": "play",
+    "span": {
+      "line": 3,
+      "column": 2,
+      "end_line": 3,
+      "end_column": 14
+    }
+  },
+  {
+    "receiver": [
+      {
+        "Name": {
+          "name": "get_node",
+          "called": true
+        }
+      }
+    ],
+    "callee": "play",
+    "span": {
+      "line": 4,
+      "column": 2,
+      "end_line": 6,
+      "end_column": 3
+    }
+  },
+  {
+    "callee": "get_node",
+    "span": {
+      "line": 4,
+      "column": 2,
+      "end_line": 4,
+      "end_column": 15
+    }
+  },
+  {
+    "receiver": [
+      {
+        "Name": {
+          "name": "timeout",
+          "called": false
+        }
+      }
+    ],
+    "callee": "connect",
+    "span": {
+      "line": 7,
+      "column": 2,
+      "end_line": 7,
+      "end_column": 24
+    }
+  },
+  {
+    "receiver": [
+      {
+        "Written": "a [0]"
+      }
+    ],
+    "callee": "play",
+    "span": {
+      "line": 8,
+      "column": 2,
+      "end_line": 8,
+      "end_column": 14
+    }
+  },
+  {
+    "receiver": [
+      {
+        "Written": "super"
+      }
+    ],
+    "callee": "f",
+    "span": {
+      "line": 9,
+      "column": 2,
+      "end_line": 9,
+      "end_column": 11
+    }
+  }
+]

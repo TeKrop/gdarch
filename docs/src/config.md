@@ -6,7 +6,7 @@ tags:
 
 # :lucide-settings: Configuration
 
-gdarch reads `gdarch.toml` next to `project.godot`, and `--config` names another file. `gdarch init` writes a starter file whose first line links to this page. `schema/config-v1.json` describes the same keys for editors.
+gdarch reads `gdarch.toml` next to `project.godot`, and `--config` names another file. `gdarch init` writes a starter file whose first line links to this page. `schema/config-v2.json` describes the same keys for editors.
 
 This file holds every default, so gdarch runs the same with it as with no file:
 

@@ -93,6 +93,10 @@ pub(crate) struct ScriptFacts {
     /// `missing-resource-path` checks.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) resource_paths: Vec<ResourcePath>,
+    /// Every call expression with a callee an entry can name, which the
+    /// `call` matcher reads (SPEC.md §6.1).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) calls: Vec<Call>,
     /// The first error gdsyntax found. The facts above are what it recovered.
     pub(crate) parse_error: Option<ParseError>,
     /// The text project rules match, left out of the facts snapshots.
@@ -106,6 +110,43 @@ pub(crate) struct ScriptFacts {
 pub(crate) struct ResourcePath {
     pub(crate) path: String,
     pub(crate) span: Span,
+}
+
+/// A call expression as the script writes it (SPEC.md §3.1).
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct Call {
+    /// The receiver chain before the callee, outermost first, without a
+    /// leading `self.`: `get_tree()` in `self.get_tree().create_timer(1)`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) receiver: Vec<Segment>,
+    /// The name the call ends with: `create_timer`.
+    pub(crate) callee: String,
+    /// The whole call, from the receiver to the closing parenthesis.
+    pub(crate) span: Span,
+}
+
+/// One segment of a call's receiver chain.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub(crate) enum Segment {
+    /// A name, and whether the code calls it: `get_tree` in `get_tree().x()`.
+    Name { name: String, called: bool },
+    /// A receiver no entry can write, such as `$Anim`, `%Name`, `a[0]` or
+    /// `super`, as written with whitespace collapsed and comments dropped.
+    Written(String),
+}
+
+impl Call {
+    /// The call rewritten as the narrowest `call` entry that matches it,
+    /// its baseline key (SPEC.md §6.3): `get_node().play` for
+    /// `get_node("A").play()`.
+    pub(crate) fn key(&self) -> String {
+        let receiver = self.receiver.iter().map(|segment| match segment {
+            Segment::Name { name, called: true } => format!("{name}()"),
+            Segment::Name { name, .. } | Segment::Written(name) => name.clone(),
+        });
+        let chain: Vec<String> = receiver.chain([self.callee.clone()]).collect();
+        chain.join(".")
+    }
 }
 
 /// `bytes` without a leading UTF-8 byte order mark, which Godot skips

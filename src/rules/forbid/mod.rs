@@ -1,13 +1,17 @@
-//! `[[forbid]]` project rules: a regex each line of the files they cover
-//! must not match (SPEC.md §6).
+//! `[[forbid]]` project rules: calls the files they cover must not make, or
+//! a regex each of their lines must not match (SPEC.md §6).
 use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
 
+use call_entry::{CallEntry, entries};
 use fancy_regex::{Regex, RuntimeError};
 use toml::Spanned;
 
 use super::{ExcludeEntries, Glob, Note, Rule, unread_reason};
 use crate::config::{Config, Forbid, Var};
-use crate::model::{Error, LineViews, Project, Scan, Span, Violation, is_external};
+use crate::model::{Call, Error, FileKind, LineViews, Project, Scan, Span, Violation, is_external};
+
+mod call_entry;
 
 /// Masks a `GDScript` source the way extraction does, for the examples.
 pub(crate) type Mask = fn(&str) -> LineViews;
@@ -20,6 +24,26 @@ pub(super) struct ProjectRule {
     /// `None` reads every project file.
     paths: Option<Vec<Glob>>,
     exclude: ExcludeEntries,
+    model: Model,
+}
+
+/// What a project rule matches: one table uses one model.
+#[derive(Debug)]
+enum Model {
+    /// `pattern`, against each line of the files.
+    Pattern(Pattern),
+    /// The matchers, against the facts of the `.gd` files.
+    Matchers {
+        /// The `call` entries, in config order, each with its text.
+        calls: Vec<(CallEntry, String)>,
+        /// A config warning at each entry that repeats an earlier one.
+        duplicates: Vec<(Range<usize>, String)>,
+    },
+}
+
+/// A rule's regex and what it sees of each line.
+#[derive(Debug)]
+struct Pattern {
     scan: Scan,
     regex: Regex,
 }
@@ -120,44 +144,77 @@ fn is_word(name: &str) -> bool {
 }
 
 /// Builds the project rule of `forbid`, with `vars` in its pattern, after its
-/// examples pass. Fails on what [`Config`] can't check alone: the pattern,
-/// the examples and the glob syntax.
+/// examples pass. Fails on what [`Config`] can't check alone: the entries,
+/// the pattern, the examples and the glob syntax.
 pub(super) fn build(
     config: &Config,
     forbid: &Forbid,
     vars: &Vars,
     mask: Mask,
 ) -> Result<ProjectRule, Error> {
-    let error = |span: &Spanned<String>, message: String| {
-        config.error(&span.span(), format!("{}: {message}", forbid.id.get_ref()))
+    let error = |span: &Range<usize>, message: String| {
+        config.error(span, format!("{}: {message}", forbid.id.get_ref()))
     };
-    let pattern = expand(forbid.pattern.get_ref(), vars)
-        .map_err(|message| error(&forbid.pattern, message))?;
-    let regex = Regex::new(&pattern).map_err(|source| {
-        error(
-            &forbid.pattern,
-            format!("`pattern` doesn't compile: {source}"),
-        )
-    })?;
+    let model = model(forbid, vars, mask).map_err(|(span, message)| error(&span, message))?;
     let paths = forbid.paths.as_ref().map(|paths| {
         let globs = paths.get_ref().iter();
-        globs.map(|glob| Glob::new(glob).map_err(|message| error(glob, message)))
+        globs.map(|glob| Glob::new(glob).map_err(|message| error(&glob.span(), message)))
     });
     let paths = paths.map(Iterator::collect).transpose()?;
     let exclude = ExcludeEntries::new(&forbid.exclude, &forbid.id)
-        .map_err(|(span, message)| error(span, message))?;
-    let rule = ProjectRule {
+        .map_err(|(span, message)| error(&span.span(), message))?;
+    Ok(ProjectRule {
         id: forbid.id.get_ref().clone(),
         message: forbid.message.get_ref().clone(),
         paths,
         exclude,
-        scan: forbid.scan,
-        regex,
-    };
-    if let Some((example, message)) = rule.failed_example(forbid, mask) {
-        return Err(error(example, message));
+        model,
+    })
+}
+
+/// The model of `forbid`: its matchers, or its `pattern` with `vars` in it
+/// once its examples pass. Fails with the span and message of the config
+/// error, such as a table that names neither.
+fn model(forbid: &Forbid, vars: &Vars, mask: Mask) -> Result<Model, (Range<usize>, String)> {
+    match (&forbid.call, &forbid.pattern) {
+        (Some(call), _) => {
+            let calls = entries("call", call, CallEntry::parse)?;
+            Ok(Model::Matchers {
+                calls: calls.parsed,
+                duplicates: calls.duplicates,
+            })
+        }
+        (None, Some(pattern)) => Pattern::build(forbid, pattern, vars, mask).map(Model::Pattern),
+        (None, None) => {
+            let message = "the table names no matcher, add `call`".to_string();
+            Err((forbid.id.span(), message))
+        }
     }
-    Ok(rule)
+}
+
+impl Pattern {
+    /// The regex `pattern` of `forbid`, with `vars` in it, after its examples pass, or
+    /// the span and message of the config error.
+    fn build(
+        forbid: &Forbid,
+        pattern: &Spanned<String>,
+        vars: &Vars,
+        mask: Mask,
+    ) -> Result<Self, (Range<usize>, String)> {
+        let error = |message: String| (pattern.span(), message);
+        let expanded = expand(pattern.get_ref(), vars).map_err(error)?;
+        let regex = Regex::new(&expanded)
+            .map_err(|source| error(format!("`pattern` doesn't compile: {source}")))?;
+        let scan = forbid
+            .scan
+            .as_ref()
+            .map_or(Scan::Code, |scan| *scan.get_ref());
+        let pattern = Self { scan, regex };
+        match pattern.failed_example(forbid, mask) {
+            Some((example, message)) => Err((example.span(), message)),
+            None => Ok(pattern),
+        }
+    }
 }
 
 /// Which list of a `[[forbid]]` table an example sits in.
@@ -229,7 +286,7 @@ struct Flagged<'t> {
     found: fancy_regex::Match<'t>,
 }
 
-impl ProjectRule {
+impl Pattern {
     /// The first example of `forbid` the rule judges wrong once `mask` masks
     /// it in the rule's mode, with why: `match` examples first, then `no_match`.
     fn failed_example<'f>(
@@ -240,10 +297,12 @@ impl ProjectRule {
         let matching = forbid
             .matches
             .iter()
+            .flatten()
             .map(|example| (example, Example::Match));
         let near_misses = forbid
             .no_match
             .iter()
+            .flatten()
             .map(|example| (example, Example::NoMatch));
         matching
             .chain(near_misses)
@@ -286,36 +345,55 @@ impl ProjectRule {
             .transpose()
             .map(|flagged| flagged.is_some())
     }
+}
 
-    /// Each project file the rule reads, with its text in the rule's mode.
-    fn texts<'p>(&self, project: &'p Project) -> impl Iterator<Item = (&'p String, &'p str)> {
+impl ProjectRule {
+    /// Each project file the rule reads, with its text in the mode `scan`.
+    fn texts<'p>(
+        &self,
+        project: &'p Project,
+        scan: Scan,
+    ) -> impl Iterator<Item = (&'p String, &'p str)> {
         let read = project.files.iter().filter(|file| self.reads(file));
-        read.filter_map(|file| Some((file, text(project, file, self.scan)?)))
+        read.filter_map(move |file| Some((file, text(project, file, scan)?)))
     }
 
-    /// The first line of a file the rule reads that the pattern fails on, as
+    /// The first line of a file the rule reads that `pattern` fails on, as
     /// a config error message.
-    fn first_runtime_error(&self, project: &Project) -> Option<String> {
-        let mut texts = self.texts(project);
+    fn first_runtime_error(&self, project: &Project, pattern: &Pattern) -> Option<String> {
+        let mut texts = self.texts(project, pattern.scan);
         texts.find_map(|(file, text)| {
-            let failed = self.matches(text).find_map(Result::err);
+            let failed = pattern.matches(text).find_map(Result::err);
             failed.map(|failed| failed.message("`pattern`", file))
         })
     }
 
-    /// Whether the project file `file` is one of `paths` and isn't external,
-    /// before `exclude` applies.
+    /// Whether the project file `file` is one of `paths`, isn't external and
+    /// has a type the rule reads, before `exclude` applies.
     fn covers(&self, file: &str) -> bool {
         let in_paths = self
             .paths
             .as_ref()
             .is_none_or(|paths| paths.iter().any(|glob| glob.matches(file)));
-        in_paths && !is_external(file)
+        in_paths && !is_external(file) && self.model.reads_type(file)
     }
 
     /// Whether the rule reads the project file `file`.
     fn reads(&self, file: &str) -> bool {
         self.covers(file) && !self.exclude.removes(file)
+    }
+
+    /// The violation at `call` in `file`, which `entry` matches: over the
+    /// whole call, keyed by the call rewritten as an entry (SPEC.md §6.3).
+    fn call_violation(&self, file: &str, call: &Call, entry: &str) -> Violation {
+        Violation {
+            rule: self.id.clone().into(),
+            path: file.to_string(),
+            span: Some(call.span),
+            message: format!("{} Matches `{entry}`.", self.message),
+            key: vec![(file.to_string(), call.key())],
+            ..Violation::default()
+        }
     }
 
     /// The violation at `flagged` in `file`: over the first match, by
@@ -340,16 +418,58 @@ impl ProjectRule {
     }
 }
 
+impl ProjectRule {
+    /// Adds a violation for each line of a file the rule reads that `pattern` flags.
+    fn check_pattern(&self, project: &Project, pattern: &Pattern, out: &mut Vec<Violation>) {
+        for (file, text) in self.texts(project, pattern.scan) {
+            // `review` already turned a line the pattern fails on into a config error.
+            let flagged = pattern.matches(text).filter_map(Result::ok);
+            out.extend(flagged.map(|flagged| self.violation(file, &flagged)));
+        }
+    }
+
+    /// Adds a violation for each call of a script the rule reads that one of
+    /// `calls` matches, naming the first in config order.
+    fn check_calls(
+        &self,
+        project: &Project,
+        calls: &[(CallEntry, String)],
+        out: &mut Vec<Violation>,
+    ) {
+        let read = project.files.iter().filter(|file| self.reads(file));
+        let scripts = read.filter_map(|file| Some((file, project.scripts.get(file)?)));
+        for (file, call) in
+            scripts.flat_map(|(file, script)| script.calls.iter().map(move |call| (file, call)))
+        {
+            let entry = calls.iter().find(|(entry, _)| entry.matches(call));
+            out.extend(entry.map(|(_, text)| self.call_violation(file, call, text)));
+        }
+    }
+
+    /// Whether `glob` matches a project file of a type the rule reads.
+    fn reads_a_type_of(&self, glob: &Glob, project: &Project) -> bool {
+        glob.files(&project.files)
+            .any(|file| self.model.reads_type(file))
+    }
+}
+
+impl Model {
+    /// Whether the rule reads the project file `file` by its type: the
+    /// matchers read only `.gd` files (SPEC.md §6.1).
+    fn reads_type(&self, file: &str) -> bool {
+        matches!(self, Self::Pattern(_)) || FileKind::of(file) == Some(FileKind::Script)
+    }
+}
+
 impl Rule for ProjectRule {
     fn id(&self) -> &str {
         &self.id
     }
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
-        for (file, text) in self.texts(project) {
-            // `review` already turned a line the pattern fails on into a config error.
-            let flagged = self.matches(text).filter_map(Result::ok);
-            out.extend(flagged.map(|flagged| self.violation(file, &flagged)));
+        match &self.model {
+            Model::Pattern(pattern) => self.check_pattern(project, pattern, out),
+            Model::Matchers { calls, .. } => self.check_calls(project, calls, out),
         }
     }
 
@@ -360,13 +480,29 @@ impl Rule for ProjectRule {
             let reason = unread_reason(project, |file| glob.matches(file));
             return Err(glob.note(format!("`paths` entry `{text}` {reason}")));
         }
-        // shortcut: this scans every file once more than `check` does. Keep the
-        // violations found here if project rules show up in profiles.
-        if let Some(message) = self.first_runtime_error(project) {
-            return Err(Note::at_entry(message));
+        let mut paths = self.paths.iter().flatten();
+        if let Some(glob) = paths.find(|glob| !self.reads_a_type_of(glob, project)) {
+            let text = &glob.text;
+            let message = format!(
+                "`paths` entry `{text}` matches no `.gd` file, the only type the rule's matchers read"
+            );
+            return Err(glob.note(message));
         }
+        let mut notes = match &self.model {
+            // shortcut: this scans every file once more than `check` does. Keep the
+            // violations found here if project rules show up in profiles.
+            Model::Pattern(pattern) => match self.first_runtime_error(project, pattern) {
+                Some(message) => return Err(Note::at_entry(message)),
+                None => Vec::new(),
+            },
+            Model::Matchers { duplicates, .. } => duplicates
+                .iter()
+                .map(|(span, message)| Note::at(span.clone(), message.clone()))
+                .collect(),
+        };
         let covered = project.files.iter().filter(|file| self.covers(file));
-        Ok(self.exclude.unused(covered))
+        notes.extend(self.exclude.unused(covered));
+        Ok(notes)
     }
 }
 

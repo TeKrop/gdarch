@@ -3,6 +3,14 @@ source: tests/config.rs
 expression: "redact(&report(&outcome), &root)"
 ---
 warning: [CONFIG]/forbid.toml:39:22: print-through-log: `exclude` entry `nothing.gd` removes no file
+tests/fixtures/forbid/app/calls.gd:5:2: error[calls-through-helpers] Call through the helpers. Matches `get_tree().create_timer`.
+tests/fixtures/forbid/app/calls.gd:8:12: error[print-through-log] Every print() goes through Log.
+tests/fixtures/forbid/app/calls.gd:9:2: error[calls-through-helpers] Call through the helpers. Matches `get_node().play`.
+tests/fixtures/forbid/app/calls.gd:10:2: error[calls-through-helpers] Call through the helpers. Matches `get_node().play`.
+tests/fixtures/forbid/app/calls.gd:11:2: error[calls-through-helpers] Call through the helpers. Matches `*.play`.
+tests/fixtures/forbid/app/calls.gd:12:2: error[print-through-log] Every print() goes through Log.
+tests/fixtures/forbid/app/calls.gd:12:2: error[calls-through-helpers] Call through the helpers. Matches `print`.
+tests/fixtures/forbid/app/calls.gd:13:2: error[calls-through-helpers] Call through the helpers. Matches `print_*`.
 tests/fixtures/forbid/app/game.gd:3:3: warning[raw-game] Game is named, even in a comment.
 tests/fixtures/forbid/app/game.gd:6:2: error[game-outside-rules] Reach Game only through Game.Rules.
 tests/fixtures/forbid/app/game.gd:6:2: warning[identifier-game] Game is named outside a string.
@@ -10,10 +18,12 @@ tests/fixtures/forbid/app/game.gd:6:2: warning[raw-game] Game is named, even in 
 tests/fixtures/forbid/app/game.gd:7:12: error[game-outside-rules] Reach Game only through Game.Rules.
 tests/fixtures/forbid/app/game.gd:7:12: warning[raw-game] Game is named, even in a comment.
 tests/fixtures/forbid/app/game.gd:8:2: error[print-through-log] Every print() goes through Log.
+tests/fixtures/forbid/app/game.gd:8:2: error[calls-through-helpers] Call through the helpers. Matches `print`.
 tests/fixtures/forbid/app/hud.tscn:4:9: error[game-outside-rules] Reach Game only through Game.Rules.
 tests/fixtures/forbid/app/hud.tscn:4:9: warning[raw-game] Game is named, even in a comment.
+tests/fixtures/forbid/app/log.gd:5:2: error[calls-through-helpers] Call through the helpers. Matches `print`.
 tests/fixtures/forbid/app/rules.tres:4:9: error[game-outside-rules] Reach Game only through Game.Rules.
 tests/fixtures/forbid/app/rules.tres:4:9: warning[raw-game] Game is named, even in a comment.
 
-Checked 5 files (3 gd, 1 tscn, 1 tres) in [TIME], 2 references not resolved, listed in --format json
-Found 5 errors and 6 warnings
+Checked 6 files (4 gd, 1 tscn, 1 tres) in [TIME], 3 references not resolved, listed in --format json
+Found 15 errors and 6 warnings

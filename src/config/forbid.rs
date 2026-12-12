@@ -27,21 +27,29 @@ pub(crate) struct Forbid {
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "Vec<String>"))]
     pub(crate) exclude: Vec<Spanned<String>>,
+    /// Calls the files must not make, each a dotted chain written the way
+    /// the code is: `print`, `Time.get_*`, `get_tree().create_timer`,
+    /// `*.change_scene_to_file`.
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "Option<Vec<String>>"))]
+    pub(crate) call: Option<Spanned<Vec<Spanned<String>>>>,
     /// What the pattern sees of each line.
     #[serde(default)]
-    pub(crate) scan: Scan,
+    #[cfg_attr(test, schemars(with = "Scan"))]
+    pub(crate) scan: Option<Spanned<Scan>>,
     /// A `fancy-regex` pattern, flags inline, matched against each line.
-    #[cfg_attr(test, schemars(with = "String"))]
-    pub(crate) pattern: Spanned<String>,
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "Option<String>"))]
+    pub(crate) pattern: Option<Spanned<String>>,
     /// `GDScript` sources the pattern must flag, each judged as a small file.
     /// None when left out.
     #[serde(rename = "match", default)]
-    #[cfg_attr(test, schemars(with = "Vec<String>"))]
-    pub(crate) matches: Vec<Spanned<String>>,
+    #[cfg_attr(test, schemars(with = "Vec<String>", extend("default" = [])))]
+    pub(crate) matches: Option<Vec<Spanned<String>>>,
     /// Near-miss `GDScript` sources the pattern must pass. None when left out.
     #[serde(default)]
-    #[cfg_attr(test, schemars(with = "Vec<String>"))]
-    pub(crate) no_match: Vec<Spanned<String>>,
+    #[cfg_attr(test, schemars(with = "Vec<String>", extend("default" = [])))]
+    pub(crate) no_match: Option<Vec<Spanned<String>>>,
 }
 
 /// One `[vars.<name>]` table: what `<<name>>` stands for in a pattern.
@@ -90,5 +98,31 @@ fn validate_forbid(file: &ConfigFile, forbid: &Forbid) -> Result<(), Error> {
         return Err(file.error(&paths.span(), message));
     }
     let paths = forbid.paths.iter().flat_map(Spanned::get_ref);
-    validate_paths(file, &forbid.id, paths.chain(&forbid.exclude))
+    validate_paths(file, &forbid.id, paths.chain(&forbid.exclude))?;
+    validate_model(file, forbid)
+}
+
+/// The config error when `forbid` mixes a matcher with the regex keys: one
+/// table uses one model.
+fn validate_model(file: &ConfigFile, forbid: &Forbid) -> Result<(), Error> {
+    let id = forbid.id.get_ref();
+    let regex_key = [
+        ("pattern", forbid.pattern.is_some()),
+        ("scan", forbid.scan.is_some()),
+        ("match", forbid.matches.is_some()),
+        ("no_match", forbid.no_match.is_some()),
+    ];
+    let regex_key = regex_key
+        .into_iter()
+        .find_map(|(key, set)| set.then_some(key));
+    match (&forbid.call, regex_key) {
+        (Some(call), Some(key)) => {
+            let message = format!(
+                "{id}: `call` and `{key}` can't share a table, one table uses one model: \
+                 move the regex to its own table"
+            );
+            Err(file.error(&call.span(), message))
+        }
+        _ => Ok(()),
+    }
 }

@@ -1,0 +1,17 @@
+---
+source: tests/config.rs
+expression: config_errors(&names)
+---
+[CONFIG]/forbid-call-string.toml:4:8: invalid type: string "print", expected a sequence
+[CONFIG]/forbid-call-empty.toml:4:8: no-print: `call` is empty, leave it out
+[CONFIG]/forbid-call-empty-entry.toml:4:18: no-print: `call` holds an empty entry
+[CONFIG]/forbid-call-star.toml:4:9: no-print: `call` entry `*` matches everything, list what the rule forbids
+[CONFIG]/forbid-call-empty-segment.toml:4:9: no-print: `call` entry `Time..get` has an empty segment
+[CONFIG]/forbid-call-bad-character.toml:4:9: no-print: `call` entry `Time.get-ticks` holds `-`, which no name in a call chain holds
+[CONFIG]/forbid-call-arguments.toml:4:9: no-print: `call` entry `get_node("A").play` writes arguments inside `()`, write `()` alone
+[CONFIG]/forbid-call-callee-parentheses.toml:4:9: no-print: `call` entry `print()` ends with `()`, write the callee alone: `print`
+[CONFIG]/forbid-call-self.toml:4:9: no-print: `call` entry `self.print` starts with `self.`, which the code never keeps: leave it out
+[CONFIG]/forbid-call-any-any.toml:4:9: no-print: `call` entry `*.*` matches every call with a receiver, list what the rule forbids
+[CONFIG]/forbid-call-double-star.toml:4:9: no-print: `call` entry `Time.**` holds `**`, write one `*`
+[CONFIG]/forbid-call-star-mid-chain.toml:4:9: no-print: `call` entry `a.*.print` holds a lone `*` mid-chain, only a leading `*.` stands for a receiver
+[CONFIG]/forbid-call-paths-scene.toml:5:10: no-print: `paths` entry `scenes/level.tscn` matches no `.gd` file, the only type the rule's matchers read

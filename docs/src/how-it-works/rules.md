@@ -107,4 +107,4 @@ then `[rules]`. A list replaces the earlier list. A setting on a rule that
 resolves to `off` gives a config warning. An excluded file isn't a project file.
 An `exclude` entry that removes no file gives a config warning on stderr,
 and the warning doesn't change the exit code. `gdarch init` writes a starter
-file. `schema/config-v1.json` describes the file's keys.
+file. `schema/config-v2.json` describes the file's keys.

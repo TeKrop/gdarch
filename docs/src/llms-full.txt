@@ -180,7 +180,7 @@ Source: https://tekrop.github.io/gdarch/config.html
 
 # Configuration
 
-gdarch reads `gdarch.toml` next to `project.godot`, and `--config` names another file. `gdarch init` writes a starter file whose first line links to this page. `schema/config-v1.json` describes the same keys for editors.
+gdarch reads `gdarch.toml` next to `project.godot`, and `--config` names another file. `gdarch init` writes a starter file whose first line links to this page. `schema/config-v2.json` describes the same keys for editors.
 
 This file holds every default, so gdarch runs the same with it as with no file:
 
@@ -7377,7 +7377,7 @@ then `[rules]`. A list replaces the earlier list. A setting on a rule that
 resolves to `off` gives a config warning. An excluded file isn't a project file.
 An `exclude` entry that removes no file gives a config warning on stderr,
 and the warning doesn't change the exit code. `gdarch init` writes a starter
-file. `schema/config-v1.json` describes the file's keys.
+file. `schema/config-v2.json` describes the file's keys.
 
 Source: https://tekrop.github.io/gdarch/how-it-works/results.html
 

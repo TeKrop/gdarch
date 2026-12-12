@@ -12,6 +12,7 @@ use crate::model::{
     Span, Target, class_path, is_resource_path, without_bom,
 };
 
+mod calls;
 mod lines;
 mod members;
 mod node_access;
@@ -48,7 +49,7 @@ pub(crate) fn extract(path: &str, bytes: &[u8]) -> ScriptFacts {
 }
 
 /// Adds what `node` itself holds to `facts`: a node access, a signal use,
-/// a name in a string, a member variable type or a resource path.
+/// a name in a string, a member variable type, a resource path or a call.
 fn node_facts(tree: &SyntaxTree, node: &SyntaxNode, facts: &mut ScriptFacts) {
     facts
         .node_accesses
@@ -66,6 +67,7 @@ fn node_facts(tree: &SyntaxTree, node: &SyntaxNode, facts: &mut ScriptFacts) {
     facts.relays.extend(signals::relay(tree, node));
     facts.member_types.extend(objects::member_type(tree, node));
     facts.resource_paths.extend(resource_path(tree, node));
+    facts.calls.extend(calls::call(tree, node));
 }
 
 /// The path `node` writes when it is a complete `res://` or `uid://`
@@ -1109,6 +1111,13 @@ func f():
             .map(|relay| format!("{} {}", relay.function, relay.signal))
             .collect();
         assert_eq!(found, ["_a hit", "_b hit"]);
+    }
+
+    #[test]
+    fn extract_records_each_call_with_its_receiver_chain() {
+        let source = "func f(timeout, a):\n\tself.get_tree().create_timer(1.0)\n\t$Anim.play()\n\tget_node(\"A\").play(\n\t\t1, # c\n\t)\n\ttimeout.connect(print)\n\ta [0].play()\n\tsuper.f()\n\tsuper()\n";
+        let calls = extract("a.gd", source.as_bytes()).calls;
+        insta::assert_json_snapshot!(calls);
     }
 
     #[test]
