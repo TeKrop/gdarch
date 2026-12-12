@@ -1,5 +1,7 @@
 //! Turns one `.tscn` or `.tres` file into owned, unresolved facts, and reads
 //! `.uid` files.
+use std::collections::BTreeSet;
+
 use crate::engine::GodotVersion;
 use crate::model::{
     Connection, Editable, ExtResource, FileKind, Mechanism, NodePathValue, ParseError, Reference,
@@ -20,6 +22,7 @@ pub(crate) fn extract(path: &str, bytes: &[u8], godot: GodotVersion) -> SceneFac
             ..SceneFacts::default()
         },
         uses: Vec::new(),
+        sub_resource_ids: BTreeSet::new(),
         error: None,
         godot,
     };
@@ -135,6 +138,8 @@ fn import_uid(path: &str, sections: &[Section<'_>]) -> Option<UidFile> {
 struct Extractor {
     facts: SceneFacts,
     uses: Vec<Use>,
+    /// The ids of the `[sub_resource]` entries read so far.
+    sub_resource_ids: BTreeSet<String>,
     error: Option<ParseError>,
     godot: GodotVersion,
 }
@@ -189,6 +194,10 @@ impl Extractor {
 
     fn sub_resource(&mut self, section: &Section<'_>) {
         let Some(id) = section.text("id") else { return };
+        // Godot registers the entry before its properties, which may use it
+        // (`scene/resources/resource_format_text.cpp`, 4.7-stable, line 630;
+        // 4.8-stable, line 610).
+        self.sub_resource_ids.insert(id.clone());
         let script = self.properties(section, None);
         let source = section
             .properties
@@ -332,17 +341,35 @@ impl Extractor {
             self.walk(&property.value, property, node);
             return;
         }
-        if let Some(ScriptValue::Ext(id)) = script_value(&property.value) {
-            self.uses.push(Use {
+        match script_value(&property.value) {
+            Some(ScriptValue::Ext(id)) => self.uses.push(Use {
                 mechanism: Mechanism::Attaches,
                 id,
                 span: property.span,
-            });
+            }),
+            Some(ScriptValue::Sub(id)) => self.sub_resource_use(&id, property),
+            Some(ScriptValue::Null) | None => {}
         }
     }
 
+    /// Records the parse error for a `SubResource(id)` in `property` when no
+    /// `[sub_resource]` above declares `id`. Godot rejects the file without a
+    /// message (`scene/resources/resource_format_text.cpp`, 4.7-stable,
+    /// line 114; 4.8-stable, line 115).
+    fn sub_resource_use(&mut self, id: &str, property: &Property<'_>) {
+        if self.sub_resource_ids.contains(id) {
+            return;
+        }
+        self.error.get_or_insert_with(|| ParseError {
+            line: property.span.line,
+            column: property.span.column,
+            message: format!("Unknown sub-resource id: {id}"),
+        });
+    }
+
     /// Every `ExtResource(...)`, node's `NodePath(...)` and complete
-    /// `res://` or `uid://` string inside `value`.
+    /// `res://` or `uid://` string inside `value`, and the parse error for a
+    /// `SubResource(...)` no entry above declares.
     fn walk(&mut self, value: &Value<'_>, property: &Property<'_>, node: Option<&str>) {
         if let Value::String(text) = value
             && is_resource_path(text)
@@ -359,6 +386,10 @@ impl Extractor {
                 id: id.to_string(),
                 span: property.span,
             });
+            return;
+        }
+        if let Some(id) = value.call_argument("SubResource") {
+            self.sub_resource_use(id, property);
             return;
         }
         if let (Some(path), Some(node)) = (value.call_argument("NodePath"), node) {
@@ -540,6 +571,63 @@ mod tests {
             (3, 1, "Missing 'name' field from node tag")
         );
         assert_eq!(facts.nodes.len(), 1, "the rest is still read");
+    }
+
+    #[test]
+    fn extract_reports_a_caret_node_path_as_a_syntax_error() {
+        let text = "[gd_scene format=3]\n\n[node name=\"A\" type=\"Node\"]\ntarget = ^\"../B\"\n";
+        let facts = extract("a.tscn", text.as_bytes(), GodotVersion::default());
+        let error = facts
+            .parse_error
+            .expect("Godot's scene format has no `^` literal");
+        assert_eq!((error.line, error.column), (4, 1), "{}", error.message);
+        assert!(facts.node_paths.is_empty(), "{:?}", facts.node_paths);
+    }
+
+    #[test]
+    fn extract_reads_a_godot_3_string_name() {
+        let text = "[gd_scene format=3]\n\n[node name=\"A\" type=\"Node\"]\nlevel = @\"res://level.tscn\"\n";
+        let facts = extract("a.tscn", text.as_bytes(), GodotVersion::default());
+        assert!(facts.parse_error.is_none(), "{:?}", facts.parse_error);
+        let paths: Vec<&str> = facts
+            .resource_paths
+            .iter()
+            .map(|p| p.path.as_str())
+            .collect();
+        assert_eq!(paths, ["res://level.tscn"]);
+    }
+
+    #[test]
+    fn extract_reports_a_sub_resource_id_no_entry_above_declares() {
+        let text = "[gd_scene format=3]\n\n\
+                    [sub_resource type=\"Resource\" id=\"later\"]\n\
+                    self = SubResource(\"later\")\n\n\
+                    [node name=\"A\" type=\"Node\"]\n\
+                    ok = SubResource(\"later\")\n\
+                    script = SubResource(\"x\")\n\
+                    shapes = [SubResource(\"y\")]\n";
+        let facts = extract("a.tscn", text.as_bytes(), GodotVersion::default());
+        let error = facts.parse_error.expect("no entry declares `x`");
+        assert_eq!(
+            (error.line, error.column, error.message.as_str()),
+            (8, 1, "Unknown sub-resource id: x"),
+            "an entry may use its own id, and the first unknown id wins"
+        );
+        assert_eq!(facts.nodes.len(), 1, "the node is still read");
+    }
+
+    #[test]
+    fn extract_reports_a_sub_resource_used_before_its_entry() {
+        let text = "[gd_resource type=\"Resource\" format=3]\n\n\
+                    [resource]\n\
+                    shape = SubResource(\"1\")\n\n\
+                    [sub_resource type=\"Resource\" id=\"1\"]\n";
+        let facts = extract("a.tres", text.as_bytes(), GodotVersion::default());
+        let error = facts.parse_error.expect("`1` is declared below its use");
+        assert_eq!(
+            (error.line, error.column, error.message.as_str()),
+            (4, 1, "Unknown sub-resource id: 1")
+        );
     }
 
     fn nameless_node(godot: GodotVersion) -> SceneFacts {

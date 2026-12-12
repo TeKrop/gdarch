@@ -43,7 +43,7 @@ pub(crate) struct Property<'s> {
 /// A value as written. Dictionaries become lists of keys and values, since
 /// extraction only looks for the references inside them.
 pub(crate) enum Value<'s> {
-    /// A `"..."`, `&"..."` or `^"..."` literal, unescaped.
+    /// A `"..."`, `&"..."` or `@"..."` literal, unescaped.
     String(String),
     /// A number, `true`, `false`, `null` or any other bare word.
     Word(&'s str),
@@ -304,18 +304,12 @@ impl<'s> Cursor<'s> {
         self.skip_blank();
         match self.peek()? {
             b'"' => self.string().map(Value::String),
-            // A StringName is a string to extraction.
-            b'&' => {
+            // A StringName is a string to extraction. Godot still reads 3.x's
+            // `@"..."` and has no `^"..."` literal (`core/variant/variant_parser.cpp`,
+            // 4.7-stable, lines 263-266 and 509; 4.8-stable, lines 264-267 and 510).
+            b'&' | b'@' => {
                 self.bump();
                 self.string().map(Value::String)
-            }
-            b'^' => {
-                self.bump();
-                let path = self.string()?;
-                Some(Value::Call {
-                    name: "NodePath",
-                    args: vec![Value::String(path)],
-                })
             }
             b'[' => {
                 self.bump();

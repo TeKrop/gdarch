@@ -191,6 +191,7 @@ Resolution makes three more mechanisms that no file writes as such:
 connection, and `node-path` for a node lookup. [The dependency
 graph](graph/index.md#dependency) lists all ten. A section with a syntax error
 is skipped up to the next line that starts with `[`, and the file counts as
-unparsed. So does a file with an `ext_resource` entry that lacks `path`,
-`type` or `id`, which Godot refuses to load. gdarch still reads its other
-entries and sections.
+unparsed. So does a file that Godot refuses to load for one of two reasons:
+an `ext_resource` entry lacks `path`, `type` or `id`, or a
+`SubResource("...")` names an id that no `sub_resource` entry above it
+declares. gdarch still reads its other entries and sections.
