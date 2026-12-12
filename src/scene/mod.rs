@@ -273,6 +273,8 @@ impl Extractor {
     /// Records the references in one property: the script it attaches, or
     /// the uses inside its value. A built-in script's code holds none.
     fn property(&mut self, property: &Property<'_>, node: Option<&str>) {
+        // Godot reads every value with the resource parser, whatever the key.
+        self.check_value(&property.value, property.span);
         if property.key == "script/source" {
             return;
         }
@@ -286,8 +288,7 @@ impl Extractor {
                 id,
                 span: property.span,
             }),
-            Some(ScriptValue::Sub(id)) => self.check_sub_resource(&id, property.span),
-            Some(ScriptValue::Null) | None => {}
+            Some(ScriptValue::Sub(_) | ScriptValue::Null) | None => {}
         }
     }
 
@@ -312,8 +313,7 @@ impl Extractor {
     }
 
     /// Every `ExtResource(...)`, node's `NodePath(...)` and complete
-    /// `res://` or `uid://` string inside `value`, and the parse error for a
-    /// `SubResource(...)` no entry above declares.
+    /// `res://` or `uid://` string inside `value`.
     fn walk(&mut self, value: &Value<'_>, property: &Property<'_>, node: Option<&str>) {
         if let Value::String(text) = value
             && is_resource_path(text)
@@ -330,10 +330,6 @@ impl Extractor {
                 id: id.to_string(),
                 span: property.span,
             });
-            return;
-        }
-        if let Some(id) = value.call_argument("SubResource") {
-            self.check_sub_resource(id, property.span);
             return;
         }
         if let (Some(path), Some(node)) = (value.call_argument("NodePath"), node) {
@@ -595,6 +591,24 @@ mod tests {
             (error.line, error.column, error.message.as_str()),
             (1, 1, "Unknown sub-resource id: a")
         );
+    }
+
+    #[test]
+    fn extract_reports_an_unknown_sub_resource_id_in_any_property() {
+        for property in [
+            "script = [SubResource(\"x\")]",
+            "script/source = SubResource(\"x\")",
+        ] {
+            let text =
+                format!("[gd_scene format=3]\n\n[node name=\"A\" type=\"Node\"]\n{property}\n");
+            let facts = extract("a.tscn", text.as_bytes(), GodotVersion::default());
+            let error = facts.parse_error.expect("no entry declares `x`");
+            assert_eq!(
+                (error.line, error.column, error.message.as_str()),
+                (4, 1, "Unknown sub-resource id: x"),
+                "{property}"
+            );
+        }
     }
 
     fn nameless_node(godot: GodotVersion) -> SceneFacts {
