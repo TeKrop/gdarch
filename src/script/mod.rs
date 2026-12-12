@@ -461,7 +461,8 @@ fn is_scope(node: &SyntaxNode) -> bool {
 /// project classes inside it. A named enum's values are bare names only in
 /// its own value expressions.
 // shortcut: a function's locals hide a name in the whole function, not only
-// after their declaration. Upgrade if a false negative shows up in a corpus.
+// after their declaration, and a nested lambda's parameters and locals hide it
+// in the enclosing function too. Upgrade if a false negative shows up in a corpus.
 fn scope_names(node: &SyntaxNode) -> HashSet<String> {
     if let Some(file) = ast::SourceFile::cast(node.clone()) {
         texts(file.members().flat_map(|m| member_names(&m)))

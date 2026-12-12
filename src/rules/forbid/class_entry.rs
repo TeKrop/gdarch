@@ -163,8 +163,10 @@ fn add_script_classes(script: &Script, global: &mut HashSet<String>) -> HashSet<
     short
 }
 
-/// The project scripts each script extends, by script path. An inner
-/// class's `extends` counts for its whole file.
+/// The project scripts each script extends, by script path.
+// shortcut: a dependency doesn't record which class wrote the `extends`, so an
+// inner class's `extends GameLog` makes `Entry` count in its whole file.
+// Upgrade if a corpus shows a false positive.
 fn bases(dependencies: &[Dependency]) -> HashMap<&str, Vec<&str>> {
     let mut bases: HashMap<&str, Vec<&str>> = HashMap::new();
     let extends = dependencies
