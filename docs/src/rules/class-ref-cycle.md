@@ -50,7 +50,7 @@ flowchart LR
 
 ## How to fix
 
-Find a dependency on the cycle that you can cut. When a child node calls its parent, give the child a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) to emit instead, and let the parent connect to it. The child then no longer refers to the parent's script. When two scripts share code, move that code into a third script that both use.
+Find a dependency on the cycle that you can cut. When a child node calls its parent, give the child a [signal](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html) to emit instead, and let the parent connect to it. The child then no longer refers to the parent's script. When two scripts share code, move that code into a third script that both use.
 
 Below, `Player` casts its parent to `Level` to add a point, and `Level` types its child as `Player`. After the fix, `Player` emits `coin_collected` and `Level` connects to it, so only `Level` depends on `Player`.
 
@@ -166,14 +166,14 @@ One entry per distinct file pair inside the tangle. A tangle passes only when ev
 
   > An acyclic siblings contract forbids dependency cycles between siblings.
 
-- Verified: [Godot, Source of the GDScript analyzer](https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_analyzer.cpp#L613). The only cycle GDScript rejects is an `extends` chain that loops back.
+- Verified: [Godot, Source of the GDScript analyzer](https://github.com/godotengine/godot/blob/4.8-stable/modules/gdscript/gdscript_analyzer.cpp#L645). The only cycle GDScript rejects is an `extends` chain that loops back.
 
   > Cyclic inheritance.
 
-- Verified: [Godot, Source of the GDScript analyzer, preload](https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_analyzer.cpp#L4755-L4756). A `preload` cycle works only through this special loader.
+- Verified: [Godot, Source of the GDScript analyzer, preload](https://github.com/godotengine/godot/blob/4.8-stable/modules/gdscript/gdscript_analyzer.cpp#L4822-L4823). A `preload` cycle works only through this special loader.
 
   > A comment says the loader for a preload is separate on purpose: the regular resource loader detects and rejects cyclic references.
 
-- Verified: [Godot, Source of the GDScript cache](https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_cache.h#L47-L53). The stages a script goes through. A type hint raises the other script only to `INHERITANCE_SOLVED`.
+- Verified: [Godot, Source of the GDScript cache](https://github.com/godotengine/godot/blob/4.8-stable/modules/gdscript/gdscript_cache.h#L47-L53). The stages a script goes through. A type hint raises the other script only to `INHERITANCE_SOLVED`.
 
   > A parsed script goes through three solved stages in turn: inheritance, interface, then fully solved.

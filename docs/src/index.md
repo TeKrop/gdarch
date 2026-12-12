@@ -35,7 +35,7 @@ Naming `hud.gd` makes gdarch report only the violations that touch it, so this o
 
 gdarch looks at how a project's files depend on each other. A script depends on another when it extends it, names its `class_name`, preloads or loads it, or uses it as an autoload. A scene depends on the scripts it attaches, the scenes it instances and the resources it references. A node path and a signal connection made in code are dependencies too, which gdarch infers. Every dependency goes into one graph, and the rules read that graph.
 
-The shape of that graph decides how far a change reaches. A change to a file that many others use can break them all, and files in a cycle can't be read, tested, reused or moved apart. Godot's [Scene organization](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html) page asks for the opposite: "If at all possible, you should design scenes to have no dependencies."
+The shape of that graph decides how far a change reaches. A change to a file that many others use can break them all, and files in a cycle can't be read, tested, reused or moved apart. Godot's [Scene organization](https://docs.godotengine.org/en/4.8/tutorials/best_practices/scene_organization.html) page asks for the opposite: "If at all possible, you should design scenes to have no dependencies."
 
 ## What gdarch checks
 

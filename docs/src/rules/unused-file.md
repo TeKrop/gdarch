@@ -101,6 +101,6 @@ One entry keyed by the rule ID, at the file.
 
   > a file is unused when no entry reaches it
 
-- Loose: [Godot, Source of the Orphan Resource Explorer](https://github.com/godotengine/godot/blob/4.7-stable/editor/file_system/dependency_editor.cpp#L1119-L1131). It checks incoming references only and has no roots, so it misses files that use only each other. At build commit 5ba7e0ac the same code is at lines 1140-1152.
+- Loose: [Godot, Source of the Orphan Resource Explorer](https://github.com/godotengine/godot/blob/4.8-stable/editor/file_system/dependency_editor.cpp#L1140-L1152). It checks incoming references only and has no roots, so it misses files that use only each other. At 4.7-stable the same code is at lines 1119-1131.
 
   > The explorer lists every file whose path no file's dependencies hold.

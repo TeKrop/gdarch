@@ -25,7 +25,7 @@ get_tree().root.content_scale_factor = 2.0       # passes
 
 ## How to fix
 
-Add the node under a node of your own scene. When it must outlive your scene, emit a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) and let the scene that owns the node's place add it.
+Add the node under a node of your own scene. When it must outlive your scene, emit a [signal](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html) and let the scene that owns the node's place add it.
 
 Below, `enemy.gd` adds its blast to the root. After the fix, the enemy emits `blast_spawned`, and `level.gd` adds the blast under its `Effects` node.
 
@@ -106,11 +106,11 @@ One entry per call, keyed by the call as written with whitespace collapsed.
 
 ## Sources
 
-- Loose: [Godot, Scene organization](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html). The same page lets a GUI be "manually added as a direct child of the root".
+- Loose: [Godot, Scene organization](https://docs.godotengine.org/en/4.8/tutorials/best_practices/scene_organization.html). The same page lets a GUI be "manually added as a direct child of the root".
 
   > If at all possible, you should design scenes to have no dependencies.
 
-- Loose: [Godot, Scene organization](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html). About relationships between nodes, not where a node is added.
+- Loose: [Godot, Scene organization](https://docs.godotengine.org/en/4.8/tutorials/best_practices/scene_organization.html). About relationships between nodes, not where a node is added.
 
   > Whichever object owns the other objects should manage the relationships between them.
 
@@ -118,6 +118,6 @@ One entry per call, keyed by the call as written with whitespace collapsed.
 
   > As a general rule, nodes should manage their children, not the other way around.
 
-- Loose: [Godot, Change scenes manually](https://docs.godotengine.org/en/4.7/tutorials/scripting/change_scenes_manually.html). A counterexample: the page adds scenes with `get_tree().root.add_child()`.
+- Loose: [Godot, Change scenes manually](https://docs.godotengine.org/en/4.8/tutorials/scripting/change_scenes_manually.html). A counterexample: the page adds scenes with `get_tree().root.add_child()`.
 
   > There are also cases where you may wish to have many scenes present at the same time, such as adding your own singleton at runtime, or preserving a scene's data between scene changes (adding the scene to the root node).

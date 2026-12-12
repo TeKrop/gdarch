@@ -68,7 +68,7 @@ Loose. Cited by [`local-bus-signal`](rules/local-bus-signal.md).
 
 ### Autoloads versus regular nodes
 
-<https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html>
+<https://docs.godotengine.org/en/4.8/tutorials/best_practices/autoloads_versus_regular_nodes.html>
 
 > Global access: now that any object can call Sound.play(sound_path) from anywhere, there's no longer an easy way to find the source of a bug.
 
@@ -78,7 +78,7 @@ Cited by [`allowed-autoloads`](rules/allowed-autoloads.md) (loose), [`upward-nod
 
 ### Change scenes manually
 
-<https://docs.godotengine.org/en/4.7/tutorials/scripting/change_scenes_manually.html>
+<https://docs.godotengine.org/en/4.8/tutorials/scripting/change_scenes_manually.html>
 
 > There are also cases where you may wish to have many scenes present at the same time, such as adding your own singleton at runtime, or preserving a scene's data between scene changes (adding the scene to the root node).
 
@@ -86,7 +86,7 @@ Loose. Cited by [`root-attach`](rules/root-attach.md).
 
 ### File system
 
-<https://docs.godotengine.org/en/4.7/tutorials/scripting/filesystem.html>
+<https://docs.godotengine.org/en/4.8/tutorials/scripting/filesystem.html>
 
 > Never move assets from outside Godot, or dependencies will have to be fixed manually
 
@@ -94,7 +94,7 @@ Verified. Cited by [`missing-resource-path`](rules/missing-resource-path.md).
 
 ### GDScript reference, Static variables
 
-<https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_basics.html#static-variables>
+<https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_basics.html#static-variables>
 
 > This means that static variables share values between multiple instances, unlike regular member variables.
 
@@ -102,15 +102,15 @@ Verified. Cited by [`static-var`](rules/static-var.md).
 
 ### GDScript style guide
 
-<https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_styleguide.html#functions-and-variables>
+<https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_styleguide.html#functions-and-variables>
 
-> Prepend a single underscore (_) to virtual methods functions the user must override, private functions, and private variables:
+> Prepend a single underscore (_) to virtual methods/functions the user must override, private functions, and private variables:
 
 Loose. Cited by [`private-member-access`](rules/private-member-access.md).
 
 ### Godot interfaces
 
-<https://docs.godotengine.org/en/4.7/tutorials/best_practices/godot_interfaces.html>
+<https://docs.godotengine.org/en/4.8/tutorials/best_practices/godot_interfaces.html>
 
 > Fastest. Doesn't break if node is moved in the Scene tree dock.
 
@@ -120,7 +120,7 @@ Loose. Cited by [`long-node-path`](rules/long-node-path.md), [`member-by-name`](
 
 ### Import configuration
 
-<https://docs.godotengine.org/en/4.7/tutorials/assets_pipeline/importing_3d_scenes/import_configuration.html>
+<https://docs.godotengine.org/en/4.8/tutorials/assets_pipeline/importing_3d_scenes/import_configuration.html>
 
 > However, it is possible to make local modifications by using *scene inheritance*.
 
@@ -128,7 +128,7 @@ Loose. Cited by [`scene-inheritance-depth`](rules/scene-inheritance-depth.md).
 
 ### Instancing with signals
 
-<https://docs.godotengine.org/en/4.7/tutorials/scripting/instancing_with_signals.html>
+<https://docs.godotengine.org/en/4.8/tutorials/scripting/instancing_with_signals.html>
 
 > Referring directly to a node's parent means that you can't easily move that node to another location in the scene tree.
 
@@ -136,7 +136,7 @@ Cited by [`node-path-leaves-scene`](rules/node-path-leaves-scene.md) (loose), [`
 
 ### Object.connect
 
-<https://docs.godotengine.org/en/4.7/classes/class_object.html#class-object-method-connect>
+<https://docs.godotengine.org/en/4.8/classes/class_object.html#class-object-method-connect>
 
 > In GDScript, it is generally recommended to connect signals with Signal.connect() instead.
 
@@ -144,7 +144,7 @@ Verified. Cited by [`signal-by-name`](rules/signal-by-name.md).
 
 ### Scene organization
 
-<https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html>
+<https://docs.godotengine.org/en/4.8/tutorials/best_practices/scene_organization.html>
 
 > If at all possible, you should design scenes to have no dependencies.
 
@@ -160,7 +160,7 @@ Cited by [`fan-out`](rules/fan-out.md) (loose), [`foreign-node-access`](rules/fo
 
 ### Scene unique nodes
 
-<https://docs.godotengine.org/en/4.7/tutorials/scripting/scene_unique_nodes.html>
+<https://docs.godotengine.org/en/4.8/tutorials/scripting/scene_unique_nodes.html>
 
 > Using `get_node()` to reference nodes from a script can sometimes be fragile.
 
@@ -168,7 +168,7 @@ Loose. Cited by [`foreign-node-access`](rules/foreign-node-access.md), [`long-no
 
 ### Singletons (Autoload)
 
-<https://docs.godotengine.org/en/4.7/tutorials/scripting/singletons_autoload.html>
+<https://docs.godotengine.org/en/4.8/tutorials/scripting/singletons_autoload.html>
 
 > Note that autoload objects (scripts and/or scenes) are accessed just like any other node in the scene tree.
 
@@ -176,7 +176,7 @@ Loose. Cited by [`root-node-access`](rules/root-node-access.md).
 
 ### Source of the GDScript analyzer
 
-<https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_analyzer.cpp#L613>
+<https://github.com/godotengine/godot/blob/4.8-stable/modules/gdscript/gdscript_analyzer.cpp#L645>
 
 > Cyclic inheritance.
 
@@ -184,7 +184,7 @@ Verified. Cited by [`class-ref-cycle`](rules/class-ref-cycle.md), [`dependency-c
 
 ### Source of the GDScript analyzer, preload
 
-<https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_analyzer.cpp#L4755-L4756>
+<https://github.com/godotengine/godot/blob/4.8-stable/modules/gdscript/gdscript_analyzer.cpp#L4822-L4823>
 
 > A comment says the loader for a preload is separate on purpose: the regular resource loader detects and rejects cyclic references.
 
@@ -192,7 +192,7 @@ Verified. Cited by [`class-ref-cycle`](rules/class-ref-cycle.md).
 
 ### Source of the GDScript cache
 
-<https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_cache.h#L47-L53>
+<https://github.com/godotengine/godot/blob/4.8-stable/modules/gdscript/gdscript_cache.h#L47-L53>
 
 > A parsed script goes through three solved stages in turn: inheritance, interface, then fully solved.
 
@@ -200,7 +200,7 @@ Verified. Cited by [`class-ref-cycle`](rules/class-ref-cycle.md).
 
 ### Source of the Orphan Resource Explorer
 
-<https://github.com/godotengine/godot/blob/4.7-stable/editor/file_system/dependency_editor.cpp#L1119-L1131>
+<https://github.com/godotengine/godot/blob/4.8-stable/editor/file_system/dependency_editor.cpp#L1140-L1152>
 
 > The explorer lists every file whose path no file's dependencies hold.
 
@@ -208,7 +208,7 @@ Loose. Cited by [`unused-file`](rules/unused-file.md).
 
 ### Source of the scene tree dock
 
-<https://github.com/godotengine/godot/blob/4.7-stable/editor/docks/scene_tree_dock.cpp#L345>
+<https://github.com/godotengine/godot/blob/4.8-stable/editor/docks/scene_tree_dock.cpp#L395>
 
 > Cannot instantiate the scene '%s' because the current scene exists within one of its nodes.
 
@@ -222,9 +222,9 @@ Verified. Cited by [`dependency-cycle`](rules/dependency-cycle.md).
 
 Verified. Cited by [`missing-resource-path`](rules/missing-resource-path.md).
 
-### scene/resources/packed_scene.cpp, 4.7-stable, SceneState::_parse_node
+### scene/resources/packed_scene.cpp, 4.8-stable, SceneState::_parse_node
 
-<https://github.com/godotengine/godot/blob/4.7-stable/scene/resources/packed_scene.cpp#L798-L801>
+<https://github.com/godotengine/godot/blob/4.8-stable/scene/resources/packed_scene.cpp#L882-L885>
 
 > discard nodes that do not belong to be processed
 

@@ -15,7 +15,7 @@ such as `_cache` are flagged too. `static func` and `const` pass.
 
 Files that may keep static state go in the rule's `exclude`.
 
-The [autoloads versus regular nodes](https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html)
+The [autoloads versus regular nodes](https://docs.godotengine.org/en/4.8/tutorials/best_practices/autoloads_versus_regular_nodes.html)
 page offers `static var` as a way to share variables without an
 autoload. gdarch counts both as global state, so the fix below uses a
 custom resource, which that page also suggests for shared data.
@@ -41,7 +41,7 @@ static func clamp_score(score: int) -> int:
 
 ## How to fix
 
-Keep the state on an object that a scene owns, and hand it to the scripts that need it, through an [exported property](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_exports.html) or a method argument. A [custom resource](https://docs.godotengine.org/en/4.7/tutorials/scripting/resources.html#creating-your-own-resources) suits data that several scenes share.
+Keep the state on an object that a scene owns, and hand it to the scripts that need it, through an [exported property](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_exports.html) or a method argument. A [custom resource](https://docs.godotengine.org/en/4.8/tutorials/scripting/resources.html#creating-your-own-resources) suits data that several scenes share.
 
 Instead of a global:
 
@@ -52,7 +52,7 @@ Instead of a global:
 | A service (audio, saves) | Created in a script listed in `wiring-scripts` and passed in, as [`port-only-use`](port-only-use.md) describes |
 | Global on purpose | An autoload in `allow`, or a `static var` file in `exclude` |
 
-Loads of one path share an instance because Godot's `ResourceLoader` returns the cached instance for a path it has loaded (`core/io/resource_loader.cpp`, 4.7-stable and 4.8-rc2, lines 800-808). The first row follows the [autoloads versus regular nodes](https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html) page: "Store the data in an object to which each node has access, for example using the owner property to access the scene's root node."
+Loads of one path share an instance because Godot's `ResourceLoader` returns the cached instance for a path it has loaded (`core/io/resource_loader.cpp`, 4.7-stable and 4.8-stable, lines 800-808). The first row follows the [autoloads versus regular nodes](https://docs.godotengine.org/en/4.8/tutorials/best_practices/autoloads_versus_regular_nodes.html) page: "Store the data in an object to which each node has access, for example using the owner property to access the scene's root node."
 
 Below, `game.gd` writes the best score to a static variable of `Score`. After the fix, `Score` is a resource with an exported `best`, and `game.gd` exports the `Score` it writes to.
 
@@ -133,6 +133,6 @@ One entry per static variable, keyed by its name.
 
   > One lesson we learned is that global variables are bad for a variety of reasons:
 
-- Verified: [Godot, GDScript reference, Static variables](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_basics.html#static-variables). Backs the fact that the value is shared, not the advice against it.
+- Verified: [Godot, GDScript reference, Static variables](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_basics.html#static-variables). Backs the fact that the value is shared, not the advice against it.
 
   > This means that static variables share values between multiple instances, unlike regular member variables.

@@ -80,7 +80,7 @@ declare_rule! {
                      serves fewer files.\n\n\
                      Below, with `max = 2`, `hud.gd`, `menu.gd` and `level.gd` all preload \
                      `game_state.gd`, which holds the score and the high score in \
-                     [static variables](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_basics.html#static-variables). \
+                     [static variables](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_basics.html#static-variables). \
                      After the fix, `score.gd` and `high_score.gd` hold one each. `hud.gd` \
                      preloads only `score.gd`, `menu.gd` only `high_score.gd`, and `level.gd` \
                      both, so each file has two users.",

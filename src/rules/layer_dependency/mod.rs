@@ -129,7 +129,7 @@ declare_rule! {
         fix: Fix {
             prose: "When the upper layer never uses the lower one, swap their order. \
                      Otherwise move the code the lower layer needs down into it, or let \
-                     the upper layer pass it in, which is dependency injection. A [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) \
+                     the upper layer pass it in, which is dependency injection. A [signal](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html) \
                      lets a lower file announce an event without naming the file that \
                      handles it.\n\n\
                      Below, `base/card.gd` in the bottom layer types a variable with \

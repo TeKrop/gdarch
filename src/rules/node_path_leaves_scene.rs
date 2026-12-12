@@ -74,7 +74,7 @@ declare_rule! {
             prose: "Leave the export empty in the scene, and set it on the instance in \
                      the parent scene, which holds both nodes. This is the `NodePath` \
                      form of the dependency injection that \
-                     [scene organization](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html) \
+                     [scene organization](https://docs.godotengine.org/en/4.8/tutorials/best_practices/scene_organization.html) \
                      describes.\n\n\
                      Below, `enemy.tscn` points its `target` at a `Player` beside it in \
                      some parent. After the fix, `level.tscn` sets `target` on its \
@@ -105,7 +105,7 @@ declare_rule! {
             Source {
                 publisher: "Godot",
                 title: "Instancing with signals",
-                url: "https://docs.godotengine.org/en/4.7/tutorials/scripting/instancing_with_signals.html",
+                url: "https://docs.godotengine.org/en/4.8/tutorials/scripting/instancing_with_signals.html",
                 quote: "Referring directly to a node's parent means that you can't easily move that node to another location in the scene tree.",
                 strength: Strength::Loose,
                 note: Some("About code that reaches for its parent. A saved `NodePath` above the root does the same."),
@@ -113,7 +113,7 @@ declare_rule! {
             Source {
                 publisher: "Godot",
                 title: "Scene organization",
-                url: "https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html",
+                url: "https://docs.godotengine.org/en/4.8/tutorials/best_practices/scene_organization.html",
                 quote: "If at all possible, you should design scenes to have no dependencies. \
                         That is, you should create scenes that keep everything they need \
                         within themselves.",

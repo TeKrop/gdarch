@@ -62,7 +62,7 @@ declare_rule! {
         diagram: Some(DIAGRAM),
         examples: &[],
         fix: Fix {
-            prose: "Emit a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) \
+            prose: "Emit a [signal](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html) \
                      and let the scene that holds both nodes connect it.\n\n\
                      Below, `player.gd` finds the HUD from the root. After the fix, the \
                      player emits `health_changed`, and `main.gd` connects it to the HUD.",
@@ -104,7 +104,7 @@ declare_rule! {
             Source {
                 publisher: "Godot",
                 title: "Singletons (Autoload)",
-                url: "https://docs.godotengine.org/en/4.7/tutorials/scripting/singletons_autoload.html",
+                url: "https://docs.godotengine.org/en/4.8/tutorials/scripting/singletons_autoload.html",
                 quote: "Note that autoload objects (scripts and/or scenes) are accessed just like any other node in the scene tree.",
                 strength: Strength::Loose,
                 note: Some("Its C# sample reaches an autoload at `/root/Global`, hence the exemption."),

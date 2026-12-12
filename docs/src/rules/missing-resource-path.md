@@ -56,7 +56,7 @@ load("res://Office.tscn")            # flagged, the file is office.tscn
 
 ## How to fix
 
-Do every move, rename and delete in Godot's [FileSystem dock](https://docs.godotengine.org/en/4.7/tutorials/scripting/filesystem.html), which updates the references to the file. When a file already moved outside the editor, point each reference at its new path, or at its `uid://`, which keeps working after the next move.
+Do every move, rename and delete in Godot's [FileSystem dock](https://docs.godotengine.org/en/4.8/tutorials/scripting/filesystem.html), which updates the references to the file. When a file already moved outside the editor, point each reference at its new path, or at its `uid://`, which keeps working after the next move.
 
 Below, `player.png` moved from `sprites/` to `art/` in a file manager, and `player.gd` still preloads the old path. After the fix, it preloads the new one.
 
@@ -114,7 +114,7 @@ One entry per path, keyed by the path as written: an `ext_resource`'s `uid` when
 
 ## Sources
 
-- Verified: [Godot, File system](https://docs.godotengine.org/en/4.7/tutorials/scripting/filesystem.html)
+- Verified: [Godot, File system](https://docs.godotengine.org/en/4.8/tutorials/scripting/filesystem.html)
 
   > Never move assets from outside Godot, or dependencies will have to be fixed manually
 

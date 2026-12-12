@@ -22,7 +22,7 @@ and a `Sound` autoload is flagged.
 
 ## How to fix
 
-If the team agrees that the autoload stays, add its name to `allow`. Otherwise make it a node that the scene owns, and pass it to the nodes that use it through an [exported node reference](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_exports.html#nodes). The [autoloads versus regular nodes](https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html) page explains when a node is the better choice.
+If the team agrees that the autoload stays, add its name to `allow`. Otherwise make it a node that the scene owns, and pass it to the nodes that use it through an [exported node reference](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_exports.html#nodes). The [autoloads versus regular nodes](https://docs.godotengine.org/en/4.8/tutorials/best_practices/autoloads_versus_regular_nodes.html) page explains when a node is the better choice.
 
 Instead of a global:
 
@@ -33,7 +33,7 @@ Instead of a global:
 | A service (audio, saves) | Created in a script listed in `wiring-scripts` and passed in, as [`port-only-use`](port-only-use.md) describes |
 | Global on purpose | An autoload in `allow`, or a `static var` file in `exclude` |
 
-Loads of one path share an instance because Godot's `ResourceLoader` returns the cached instance for a path it has loaded (`core/io/resource_loader.cpp`, 4.7-stable and 4.8-rc2, lines 800-808).
+Loads of one path share an instance because Godot's `ResourceLoader` returns the cached instance for a path it has loaded (`core/io/resource_loader.cpp`, 4.7-stable and 4.8-stable, lines 800-808).
 
 Below, `player.gd` plays its jump sound through the `Sound` autoload. After the fix, `project.godot` declares no autoload, `level.tscn` holds a `Sound` node, and the `Player` node gets it through its exported `sound` property.
 
@@ -158,6 +158,6 @@ One entry keyed by the autoload name, at `project.godot`.
 
 ## Sources
 
-- Loose: [Godot, Autoloads versus regular nodes](https://docs.godotengine.org/en/4.7/tutorials/best_practices/autoloads_versus_regular_nodes.html). Verified on avoiding global state: the page lists global state, global access and global resource allocation as the costs of an autoload. It approves an autoload that manages its own data and proposes no allow list.
+- Loose: [Godot, Autoloads versus regular nodes](https://docs.godotengine.org/en/4.8/tutorials/best_practices/autoloads_versus_regular_nodes.html). Verified on avoiding global state: the page lists global state, global access and global resource allocation as the costs of an autoload. It approves an autoload that manages its own data and proposes no allow list.
 
   > Global access: now that any object can call Sound.play(sound_path) from anywhere, there's no longer an easy way to find the source of a bug.

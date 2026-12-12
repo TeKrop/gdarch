@@ -52,7 +52,7 @@ flowchart LR
 
 ## How to fix
 
-Find the dependency that points the wrong way, and move the file it points to into a folder that both sides may use. A script with a [`class_name`](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_basics.html#registering-named-classes) keeps its name when it moves, so the scripts that use it by name don't change.
+Find the dependency that points the wrong way, and move the file it points to into a folder that both sides may use. A script with a [`class_name`](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_basics.html#registering-named-classes) keeps its name when it moves, so the scripts that use it by name don't change.
 
 Below, `ui/health_bar.gd` uses `Damage` from `combat`, and `Damage` uses `Palette` from `ui`, so `combat` and `ui` depend on each other. After the fix, `palette.gd` sits in `theme`, and `ui` depends on `combat`, which depends on `theme`.
 

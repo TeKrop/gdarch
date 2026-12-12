@@ -48,7 +48,7 @@ declare_rule! {
         diagram: Some(DIAGRAM),
         examples: &[],
         fix: Fix {
-            prose: "Give the script an [exported node property](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_exports.html#nodes) \
+            prose: "Give the script an [exported node property](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_exports.html#nodes) \
                      and assign the node in the scene that holds both.\n\n\
                      Below, `game_over.gd` searches the current scene for the player. After \
                      the fix, it exports `player`, and `level.tscn` assigns the `Player` node.",

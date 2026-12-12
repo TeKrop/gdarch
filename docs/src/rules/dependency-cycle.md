@@ -55,7 +55,7 @@ flowchart LR
 
 ## How to fix
 
-Find a dependency on the cycle that you can cut. When a child node calls its parent, give the child a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) to emit instead, and let the parent connect to it. The child then no longer refers to the parent's script. When two scripts share code, move that code into a third script that both use.
+Find a dependency on the cycle that you can cut. When a child node calls its parent, give the child a [signal](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html) to emit instead, and let the parent connect to it. The child then no longer refers to the parent's script. When two scripts share code, move that code into a third script that both use.
 
 Below, `item.gd` preloads `shop.gd` to call `earn`, and `shop.gd` preloads `item.gd` to create items. After the fix, `item.gd` emits `sold` and `shop.gd` connects to it, so only `shop.gd` depends on `item.gd`.
 
@@ -170,10 +170,10 @@ One entry per distinct file pair inside the tangle. A tangle passes only when ev
 
   > An acyclic siblings contract forbids dependency cycles between siblings.
 
-- Verified: [Godot, Source of the GDScript analyzer](https://github.com/godotengine/godot/blob/4.7-stable/modules/gdscript/gdscript_analyzer.cpp#L613). The only cycle GDScript rejects is an `extends` chain that loops back.
+- Verified: [Godot, Source of the GDScript analyzer](https://github.com/godotengine/godot/blob/4.8-stable/modules/gdscript/gdscript_analyzer.cpp#L645). The only cycle GDScript rejects is an `extends` chain that loops back.
 
   > Cyclic inheritance.
 
-- Verified: [Godot, Source of the scene tree dock](https://github.com/godotengine/godot/blob/4.7-stable/editor/docks/scene_tree_dock.cpp#L345). The editor refuses to instance a scene inside itself.
+- Verified: [Godot, Source of the scene tree dock](https://github.com/godotengine/godot/blob/4.8-stable/editor/docks/scene_tree_dock.cpp#L395). The editor refuses to instance a scene inside itself.
 
   > Cannot instantiate the scene '%s' because the current scene exists within one of its nodes.

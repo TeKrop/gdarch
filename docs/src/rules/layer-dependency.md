@@ -143,7 +143,7 @@ flowchart TB
 
 ## How to fix
 
-When the upper layer never uses the lower one, swap their order. Otherwise move the code the lower layer needs down into it, or let the upper layer pass it in, which is dependency injection. A [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) lets a lower file announce an event without naming the file that handles it.
+When the upper layer never uses the lower one, swap their order. Otherwise move the code the lower layer needs down into it, or let the upper layer pass it in, which is dependency injection. A [signal](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html) lets a lower file announce an event without naming the file that handles it.
 
 Below, `base/card.gd` in the bottom layer types a variable with `Hud` from the top layer to refresh it. After the fix, `card.gd` emits a `flipped` signal, and `hud.gd` connects to it.
 

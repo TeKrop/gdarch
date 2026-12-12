@@ -66,9 +66,9 @@ declare_rule! {
         examples: &[],
         fix: Fix {
             prose: "Instance the base scene as a child of a new scene instead of \
-                     inheriting it. [Instancing](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/instancing.html) \
+                     inheriting it. [Instancing](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/instancing.html) \
                      keeps the base whole, and the new scene adds its own nodes next to \
-                     it. Keep [scene inheritance](https://docs.godotengine.org/en/4.7/tutorials/assets_pipeline/importing_3d_scenes/import_configuration.html) \
+                     it. Keep [scene inheritance](https://docs.godotengine.org/en/4.8/tutorials/assets_pipeline/importing_3d_scenes/import_configuration.html) \
                      for the step from an imported file.\n\n\
                      Below, `robot.tscn` inherits `robot.glb` and `boss.tscn` inherits \
                      `robot.tscn`, so `boss.tscn` is 2 deep. After the fix, `boss.tscn` \
@@ -103,7 +103,7 @@ declare_rule! {
             Source {
                 publisher: "Godot",
                 title: "Import configuration",
-                url: "https://docs.godotengine.org/en/4.7/tutorials/assets_pipeline/importing_3d_scenes/import_configuration.html",
+                url: "https://docs.godotengine.org/en/4.8/tutorials/assets_pipeline/importing_3d_scenes/import_configuration.html",
                 quote: "However, it is possible to make local modifications by using *scene inheritance*.",
                 strength: Strength::Loose,
                 note: Some("Backs the step from an imported file. No number."),

@@ -147,7 +147,7 @@ declare_rule! {
         fix: Fix {
             prose: "Use what an allowed file offers instead of the protected file. When \
                      no allowed file offers it yet, add a function there that does the \
-                     work, or emit a [signal](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/signals.html) \
+                     work, or emit a [signal](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html) \
                      that an allowed file handles.\n\n\
                      Below, `app/game.gd` calls the `fmod` addon's `FmodApi` to play a sound. \
                      After the fix, `app/audio/audio.gd`, which `allow` lists, wraps \

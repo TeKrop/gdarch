@@ -48,7 +48,7 @@ flowchart TB
 
 ## How to fix
 
-Reach the node yourself. Mark the container in your own scene as a [scene unique node](https://docs.godotengine.org/en/4.7/tutorials/scripting/scene_unique_nodes.html) and keep it in a `%` field. To delete a node, call `free()` or `queue_free()` on it without the `remove_child()`: the node leaves its parent on its own. For a position, use the node's own transform instead of its parent's.
+Reach the node yourself. Mark the container in your own scene as a [scene unique node](https://docs.godotengine.org/en/4.8/tutorials/scripting/scene_unique_nodes.html) and keep it in a `%` field. To delete a node, call `free()` or `queue_free()` on it without the `remove_child()`: the node leaves its parent on its own. For a position, use the node's own transform instead of its parent's.
 
 Below, `hud.gd` shows the panel around its score label through the label's parent. After the fix, `hud.tscn` marks `Panel` and `Score` as unique, and `hud.gd` keeps both in `%` fields.
 
@@ -133,11 +133,11 @@ One entry per lookup, keyed by the call as written with whitespace collapsed.
 
   > Each unit should only talk to its friends; Don't talk to strangers.
 
-- Loose: [Godot, Scene unique nodes](https://docs.godotengine.org/en/4.7/tutorials/scripting/scene_unique_nodes.html)
+- Loose: [Godot, Scene unique nodes](https://docs.godotengine.org/en/4.8/tutorials/scripting/scene_unique_nodes.html)
 
   > Using `get_node()` to reference nodes from a script can sometimes be fragile.
 
-- Loose: [Godot, Scene organization](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html). Backs an ancestor that mediates between siblings, but the page's own example, `$Left.target = $Right.get_node("Receiver")`, reaches into a sibling's child. `Right` could expose `receiver` as a property instead.
+- Loose: [Godot, Scene organization](https://docs.godotengine.org/en/4.8/tutorials/best_practices/scene_organization.html). Backs an ancestor that mediates between siblings, but the page's own example, `$Left.target = $Right.get_node("Receiver")`, reaches into a sibling's child. `Right` could expose `receiver` as a property instead.
 
   > If at all possible, you should design scenes to have no dependencies.
 

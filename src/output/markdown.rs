@@ -238,7 +238,7 @@ mod tests {
     #[test]
     fn paragraphs_and_quotes_wrap_at_one_width_and_keep_each_url_whole() {
         let url =
-            "https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html";
+            "https://docs.godotengine.org/en/4.8/tutorials/best_practices/scene_organization.html";
         let long = format!(
             "Split the file so each part uses fewer files. In a scene, give each part its own node, as the [guide]({url}) suggests.\n"
         );

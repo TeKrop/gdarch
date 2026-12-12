@@ -49,7 +49,7 @@ flowchart TB
 
 ## How to fix
 
-Have the subscene's root script export what the parent needs to change, and set it on the [instance](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/instancing.html) with Editable Children off. The subscene's script applies the value to its own inner nodes.
+Have the subscene's root script export what the parent needs to change, and set it on the [instance](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/instancing.html) with Editable Children off. The subscene's script applies the value to its own inner nodes.
 
 Below, `level.tscn` turns on Editable Children to tint the enemy's sprite. After the fix, `enemy.gd` exports a `tint` and applies it to `$Sprite`, and `level.tscn` sets `tint` on its `Enemy` instance.
 

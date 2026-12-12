@@ -56,7 +56,7 @@ flowchart TB
 
 ## How to fix
 
-Leave the export empty in the scene, and set it on the instance in the parent scene, which holds both nodes. This is the `NodePath` form of the dependency injection that [scene organization](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html) describes.
+Leave the export empty in the scene, and set it on the instance in the parent scene, which holds both nodes. This is the `NodePath` form of the dependency injection that [scene organization](https://docs.godotengine.org/en/4.8/tutorials/best_practices/scene_organization.html) describes.
 
 Below, `enemy.tscn` points its `target` at a `Player` beside it in some parent. After the fix, `level.tscn` sets `target` on its `Enemy` instance, where `../Player` is a node of its own.
 
@@ -146,11 +146,11 @@ One entry per value, keyed by the node, the property and the value, as in `.:tar
 
 ## Sources
 
-- Loose: [Godot, Instancing with signals](https://docs.godotengine.org/en/4.7/tutorials/scripting/instancing_with_signals.html). About code that reaches for its parent. A saved `NodePath` above the root does the same.
+- Loose: [Godot, Instancing with signals](https://docs.godotengine.org/en/4.8/tutorials/scripting/instancing_with_signals.html). About code that reaches for its parent. A saved `NodePath` above the root does the same.
 
   > Referring directly to a node's parent means that you can't easily move that node to another location in the scene tree.
 
-- Verified: [Godot, Scene organization](https://docs.godotengine.org/en/4.7/tutorials/best_practices/scene_organization.html). Then says "you must expose data and then rely on a parent context to initialize it", with "Initialize a NodePath" among the ways, which is the rule's fix.
+- Verified: [Godot, Scene organization](https://docs.godotengine.org/en/4.8/tutorials/best_practices/scene_organization.html). Then says "you must expose data and then rely on a parent context to initialize it", with "Initialize a NodePath" among the ways, which is the rule's fix.
 
   > If at all possible, you should design scenes to have no dependencies. That is, you should create scenes that keep everything they need within themselves.
 

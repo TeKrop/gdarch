@@ -66,7 +66,7 @@ declare_rule! {
         diagram: Some(DIAGRAM),
         examples: &[],
         fix: Fix {
-            prose: "Mark the node as a [scene unique node](https://docs.godotengine.org/en/4.7/tutorials/scripting/scene_unique_nodes.html) \
+            prose: "Mark the node as a [scene unique node](https://docs.godotengine.org/en/4.8/tutorials/scripting/scene_unique_nodes.html) \
                      in the editor and reach it with `%Name`, which keeps working when \
                      the node moves inside the scene.\n\n\
                      Below, `hud.gd` reaches the score label through two containers. After \
@@ -97,7 +97,7 @@ declare_rule! {
             Source {
                 publisher: "Godot",
                 title: "Scene unique nodes",
-                url: "https://docs.godotengine.org/en/4.7/tutorials/scripting/scene_unique_nodes.html",
+                url: "https://docs.godotengine.org/en/4.8/tutorials/scripting/scene_unique_nodes.html",
                 quote: "Using `get_node()` to reference nodes from a script can sometimes be fragile.",
                 strength: Strength::Loose,
                 note: Some("Calls paths fragile, gives no length."),
@@ -105,7 +105,7 @@ declare_rule! {
             Source {
                 publisher: "Godot",
                 title: "Godot interfaces",
-                url: "https://docs.godotengine.org/en/4.7/tutorials/best_practices/godot_interfaces.html",
+                url: "https://docs.godotengine.org/en/4.8/tutorials/best_practices/godot_interfaces.html",
                 quote: "Fastest. Doesn't break if node is moved in the Scene tree dock.",
                 strength: Strength::Loose,
                 note: Some("A code comment on `@export var child: Node`. Prefers an export to a path, gives no length."),
