@@ -1,0 +1,54 @@
+---
+source: src/script/mod.rs
+expression: emits
+---
+[
+  {
+    "key": "tween.finished",
+    "receiver": [
+      {
+        "kind": "Name",
+        "end": 5
+      }
+    ],
+    "span": {
+      "line": 3,
+      "column": 2,
+      "end_line": 3,
+      "end_column": 23
+    }
+  },
+  {
+    "key": "tween.finished",
+    "receiver": [
+      {
+        "kind": "Name",
+        "end": 5
+      }
+    ],
+    "span": {
+      "line": 4,
+      "column": 2,
+      "end_line": 4,
+      "end_column": 34
+    }
+  },
+  {
+    "key": "finished",
+    "span": {
+      "line": 5,
+      "column": 2,
+      "end_line": 5,
+      "end_column": 22
+    }
+  },
+  {
+    "key": "finished",
+    "span": {
+      "line": 6,
+      "column": 2,
+      "end_line": 6,
+      "end_column": 31
+    }
+  }
+]

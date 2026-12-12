@@ -1,5 +1,6 @@
-//! `[[forbid]]` project rules: calls the files they cover must not make, or
-//! a regex each of their lines must not match (SPEC.md §6).
+//! `[[forbid]]` project rules: calls the files they cover must not make,
+//! signals they must not emit, or a regex each of their lines must not
+//! match (SPEC.md §6).
 use std::ops::Range;
 
 use call_entry::CallEntry;
@@ -9,7 +10,11 @@ pub(crate) use pattern::{Vars, variables};
 
 use super::{ALL_READ_TYPES, ExcludeEntries, Glob, Note, Rule, unread_reason};
 use crate::config::{Config, Forbid};
-use crate::model::{Call, Error, FileKind, LineViews, Project, Scan, Span, Violation, is_external};
+use toml::Spanned;
+
+use crate::model::{
+    Call, Error, FileKind, LineViews, Project, Scan, Script, Span, Violation, is_external,
+};
 
 mod call_entry;
 mod entries;
@@ -36,8 +41,10 @@ enum Model {
     Pattern(Pattern),
     /// The matchers, against the facts of the `.gd` files.
     Matchers {
-        /// The `call` entries, in config order.
+        /// The `call` entries, in config order. None when left out.
         calls: Entries<CallEntry>,
+        /// The `emit` entries, in config order. None when left out.
+        emits: Entries<CallEntry>,
     },
 }
 
@@ -74,17 +81,30 @@ pub(super) fn build(
 /// once its examples pass. Fails with the span and message of the config
 /// error, such as a table that names neither.
 fn model(forbid: &Forbid, vars: &Vars, mask: Mask) -> Result<Model, (Range<usize>, String)> {
-    match (&forbid.call, &forbid.pattern) {
-        (Some(call), _) => {
-            let calls = entries("call", call, CallEntry::parse)?;
-            Ok(Model::Matchers { calls })
-        }
-        (None, Some(pattern)) => Pattern::build(forbid, pattern, vars, mask).map(Model::Pattern),
-        (None, None) => {
-            let message = "the table names no matcher, add `call` or `pattern`".to_string();
-            Err((forbid.id.span(), message))
-        }
+    if forbid.call.is_none() && forbid.emit.is_none() {
+        let Some(pattern) = &forbid.pattern else {
+            let message = "the table names no matcher, add `call`, `emit` or `pattern`".to_string();
+            return Err((forbid.id.span(), message));
+        };
+        return Pattern::build(forbid, pattern, vars, mask).map(Model::Pattern);
     }
+    Ok(Model::Matchers {
+        calls: optional_entries("call", forbid.call.as_ref(), CallEntry::parse)?,
+        emits: optional_entries("emit", forbid.emit.as_ref(), CallEntry::parse_emit)?,
+    })
+}
+
+/// The entries of the matcher list `field`, as [`entries`] parses them, or
+/// none when the table leaves it out.
+fn optional_entries(
+    field: &str,
+    list: Option<&Spanned<Vec<Spanned<String>>>>,
+    parse: fn(&str) -> Result<CallEntry, String>,
+) -> Result<Entries<CallEntry>, (Range<usize>, String)> {
+    list.map_or_else(
+        || Ok(Entries::default()),
+        |list| entries(field, list, parse),
+    )
 }
 
 impl ProjectRule {
@@ -171,11 +191,18 @@ impl ProjectRule {
         }
     }
 
-    /// Adds a violation for each call of a script the rule reads that one of
-    /// `calls` matches, naming the first in config order.
-    fn check_calls(&self, project: &Project, calls: &Entries<CallEntry>, out: &mut Vec<Violation>) {
-        for (file, call) in self.read_calls(project) {
-            let entry = calls
+    /// Adds a violation for each call of a script the rule reads, among the
+    /// calls or emits `of` picks, that one of `entries` matches, naming the
+    /// first in config order.
+    fn check_calls(
+        &self,
+        project: &Project,
+        entries: &Entries<CallEntry>,
+        of: fn(&Script) -> &[Call],
+        out: &mut Vec<Violation>,
+    ) {
+        for (file, call) in self.read_calls(project, of) {
+            let entry = entries
                 .parsed
                 .iter()
                 .find(|entry| entry.matcher.matches(call));
@@ -183,11 +210,16 @@ impl ProjectRule {
         }
     }
 
-    /// Each call of a script the rule reads, with the script's path.
-    fn read_calls<'p>(&self, project: &'p Project) -> impl Iterator<Item = (&'p String, &'p Call)> {
+    /// Each call that `of` picks in a script the rule reads, with the
+    /// script's path.
+    fn read_calls<'p>(
+        &self,
+        project: &'p Project,
+        of: fn(&Script) -> &[Call],
+    ) -> impl Iterator<Item = (&'p String, &'p Call)> {
         let scripts = self.read_files(project);
         let scripts = scripts.filter_map(|file| Some((file, project.scripts.get(file)?)));
-        scripts.flat_map(|(file, script)| script.calls.iter().map(move |call| (file, call)))
+        scripts.flat_map(move |(file, script)| of(script).iter().map(move |call| (file, call)))
     }
 
     /// The notes of the rule's model: a config warning at each repeated
@@ -201,9 +233,10 @@ impl ProjectRule {
                 Some(message) => Err(Note::at_entry(message)),
                 None => Ok(Vec::new()),
             },
-            Model::Matchers { calls } => Ok(calls
+            Model::Matchers { calls, emits } => Ok(calls
                 .duplicates
                 .iter()
+                .chain(&emits.duplicates)
                 .map(|(span, message)| Note::at(span.clone(), message.clone()))
                 .collect()),
         }
@@ -255,7 +288,10 @@ impl Rule for ProjectRule {
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
         match &self.model {
             Model::Pattern(pattern) => self.check_pattern(project, pattern, out),
-            Model::Matchers { calls } => self.check_calls(project, calls, out),
+            Model::Matchers { calls, emits } => {
+                self.check_calls(project, calls, |script| &script.calls, out);
+                self.check_calls(project, emits, |script| &script.emits, out);
+            }
         }
     }
 

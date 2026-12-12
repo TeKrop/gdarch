@@ -21,7 +21,7 @@
       }
     },
     "forbid": {
-      "description": "Project rules: calls the scripts they cover must not make, listed in\n`call`, or a regex each line of the files they cover must not match,\nin `pattern`.",
+      "description": "Project rules: calls the scripts they cover must not make, listed in\n`call`, signals they must not emit, listed in `emit`, or a regex each\nline of the files they cover must not match, in `pattern`.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/Forbid"
@@ -937,6 +937,17 @@
       "properties": {
         "call": {
           "description": "Calls the files must not make, each a dotted chain written the way\nthe code is: `print`, `Time.get_*`, `get_tree().create_timer`,\n`*.change_scene_to_file`.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "default": null,
+          "items": {
+            "type": "string"
+          }
+        },
+        "emit": {
+          "description": "Signals the files must not emit, each a dotted chain that ends with\nthe signal: `*.finished` flags `tween.finished.emit()` and\n`tween.emit_signal(\"finished\")`.",
           "type": [
             "array",
             "null"

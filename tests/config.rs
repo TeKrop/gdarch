@@ -185,6 +185,8 @@ fn call_entry_mistakes_are_errors_with_a_position() {
         "forbid-call-star-mid-chain",
         "forbid-call-paths-scene",
         "forbid-call-paths-other-type",
+        "forbid-emit-ends-emit",
+        "forbid-emit-mixed-model",
     ];
     insta::assert_snapshot!(config_errors(&names));
 }
@@ -317,7 +319,8 @@ fn require_rules_flag_each_missing_companion_once() {
 
 /// The `call` rule of `forbid.toml` keys a call by the narrowest entry that
 /// matches it, so `get_node("A").play()` and `get_node("B").play()` share one
-/// entry with a count of 2.
+/// entry with a count of 2. Its `emit` rule keys both ways to emit by the
+/// signal, so `tween.finished.emit()` and `tween.emit_signal("finished")` do too.
 #[test]
 fn calls_that_differ_in_their_arguments_share_one_baseline_entry() {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("forbid-call-keys");
@@ -333,6 +336,8 @@ fn calls_that_differ_in_their_arguments_share_one_baseline_entry() {
     .unwrap();
     let baseline = std::fs::read_to_string(dir.join("gdarch-baseline.json")).unwrap();
     let entry = "\"rule\": \"calls-through-helpers\",\n      \"path\": \"app/calls.gd\",\n      \"key\": \"get_node().play\",\n      \"count\": 2";
+    assert!(baseline.contains(entry), "{baseline}");
+    let entry = "\"rule\": \"tweens-finish-in-motion\",\n      \"path\": \"app/emits.gd\",\n      \"key\": \"tween.finished\",\n      \"count\": 2";
     assert!(baseline.contains(entry), "{baseline}");
 }
 

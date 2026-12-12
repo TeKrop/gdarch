@@ -68,7 +68,11 @@ fn node_facts(tree: &SyntaxTree, node: &SyntaxNode, facts: &mut ScriptFacts) {
     facts.relays.extend(signals::relay(tree, node));
     facts.member_types.extend(objects::member_type(tree, node));
     facts.resource_paths.extend(resource_path(tree, node));
-    facts.calls.extend(calls::call(tree, node));
+    let call = calls::call(tree, node);
+    facts
+        .emits
+        .extend(call.as_ref().and_then(|call| calls::emit(node, call)));
+    facts.calls.extend(call);
 }
 
 /// The path `node` writes when it is a complete `res://` or `uid://`
@@ -1122,6 +1126,13 @@ func f():
         let source = "func f(timeout, a):\n\tself.get_tree().create_timer(1.0)\n\t$Anim.play()\n\tget_node(\"A\").play(\n\t\t1, # c\n\t)\n\ttimeout.connect(print)\n\ta [0].play()\n\tsuper.f()\n\tsuper()\n";
         let calls = extract("a.gd", source.as_bytes()).calls;
         insta::assert_json_snapshot!(calls);
+    }
+
+    #[test]
+    fn extract_records_each_emit_with_its_receiver_chain() {
+        let source = "signal finished\nfunc f(tween, name):\n\ttween.finished.emit()\n\ttween.emit_signal(\"finished\", 1)\n\tself.finished.emit()\n\tself.emit_signal(&\"finished\")\n\ttween.emit_signal(name)\n\t$Anim.emit()\n\tget_signal().emit()\n";
+        let emits = extract("a.gd", source.as_bytes()).emits;
+        insta::assert_json_snapshot!(emits);
     }
 
     #[test]

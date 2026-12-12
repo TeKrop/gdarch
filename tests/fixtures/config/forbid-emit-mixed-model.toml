@@ -1,0 +1,5 @@
+[[forbid]]
+id = "tweens-finish-in-motion"
+message = "Only Motion emits finished."
+emit = ["*.finished"]
+pattern = 'finished'

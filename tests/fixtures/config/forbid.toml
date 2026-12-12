@@ -6,6 +6,8 @@ identifier-game = "warn"
 
 [rules]
 raw-game = "warn"
+# `app/emits.gd` emits by name on purpose, for `tweens-finish-in-motion`.
+signal-by-name = "off"
 
 [[forbid]]
 id = "game-outside-rules"
@@ -54,3 +56,11 @@ id = "calls-through-helpers"
 message = "Call through the helpers."
 paths = ["app/"]
 call = ["get_tree().create_timer", "get_node().play", "*.play", "print", "print_*"]
+
+# Both ways to emit share the key `tween.finished`. The class's own
+# `finished` has no receiver, so `*.finished` passes it.
+[[forbid]]
+id = "tweens-finish-in-motion"
+message = "Only Motion emits a tween's finished."
+paths = ["app/"]
+emit = ["*.finished"]

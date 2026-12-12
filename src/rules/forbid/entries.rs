@@ -12,6 +12,16 @@ pub(super) struct Entries<T> {
     pub(super) duplicates: Vec<(Range<usize>, String)>,
 }
 
+/// No entries, for a matcher the table leaves out.
+impl<T> Default for Entries<T> {
+    fn default() -> Self {
+        Self {
+            parsed: Vec::new(),
+            duplicates: Vec::new(),
+        }
+    }
+}
+
 /// One entry of a matcher list, parsed, with its text as the config writes it.
 #[derive(Debug)]
 pub(super) struct Entry<T> {

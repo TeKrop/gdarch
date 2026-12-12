@@ -33,6 +33,12 @@ pub(crate) struct Forbid {
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "Option<Vec<String>>"))]
     pub(crate) call: Option<Spanned<Vec<Spanned<String>>>>,
+    /// Signals the files must not emit, each a dotted chain that ends with
+    /// the signal: `*.finished` flags `tween.finished.emit()` and
+    /// `tween.emit_signal("finished")`.
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "Option<Vec<String>>"))]
+    pub(crate) emit: Option<Spanned<Vec<Spanned<String>>>>,
     /// What the pattern sees of each line.
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "Scan"))]
@@ -115,13 +121,17 @@ fn validate_model(file: &ConfigFile, forbid: &Forbid) -> Result<(), Error> {
     let regex_key = regex_key
         .into_iter()
         .find_map(|(key, set)| set.then_some(key));
-    match (&forbid.call, regex_key) {
-        (Some(call), Some(key)) => {
+    let matcher = [("call", &forbid.call), ("emit", &forbid.emit)];
+    let matcher = matcher
+        .into_iter()
+        .find_map(|(field, list)| Some((field, list.as_ref()?)));
+    match (matcher, regex_key) {
+        (Some((field, list)), Some(key)) => {
             let message = format!(
-                "{id}: `call` and `{key}` can't share a table, one table uses one model: \
+                "{id}: `{field}` and `{key}` can't share a table, one table uses one model: \
                  move the regex to its own table"
             );
-            Err(file.error(&call.span(), message))
+            Err(file.error(&list.span(), message))
         }
         _ => Ok(()),
     }
