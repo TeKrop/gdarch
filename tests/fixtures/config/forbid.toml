@@ -46,3 +46,11 @@ no_match = ['blueprint()']
 id = "no-shell-open"
 message = "Open URLs through Links."
 pattern = '\bOS\.shell_open\('
+
+# The first matching entry names the violation: `get_node("A").play()` names
+# `get_node().play`, not `*.play`.
+[[forbid]]
+id = "calls-through-helpers"
+message = "Call through the helpers."
+paths = ["app/"]
+call = ["get_tree().create_timer", "get_node().play", "*.play", "print", "print_*"]

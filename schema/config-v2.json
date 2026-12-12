@@ -1,0 +1,1217 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "gdarch.toml",
+  "description": "The gdarch config file.",
+  "type": "object",
+  "properties": {
+    "exclude": {
+      "description": "Gitignore patterns, relative to the project root, for files gdarch leaves out.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "string"
+      }
+    },
+    "extension-classes": {
+      "description": "Class names a `GDExtension` library registers, which gdarch resolves as\nengine classes it knows no members of.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "string"
+      }
+    },
+    "forbid": {
+      "description": "Project rules: calls the scripts they cover must not make, listed in\n`call`, or a regex each line of the files they cover must not match,\nin `pattern`.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Forbid"
+      }
+    },
+    "preset": {
+      "description": "The preset to start from: `recommended`, `strict` or a `[presets]` name.",
+      "$ref": "#/$defs/PresetName",
+      "default": "recommended"
+    },
+    "presets": {
+      "description": "Custom presets: an optional `extends` and rule entries like `[rules]`.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/CustomPreset"
+      },
+      "default": {}
+    },
+    "require": {
+      "description": "Project rules: a companion file or folder each source file needs.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Require"
+      }
+    },
+    "rules": {
+      "description": "Rule entries keyed by rule ID.",
+      "type": "object",
+      "properties": {
+        "allowed-autoloads": {
+          "description": "Flags an autoload in `project.godot` whose name isn't in `allow`. Every autoload is global state that any file can reach, so this rule keeps the set to the ones the team agreed on.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "allow": {
+                  "type": "array",
+                  "default": [],
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "class-ref-cycle": {
+          "description": "Flags each tangle that needs a `class-ref` dependency: two or more project files that all reach each other through dependencies, where the files don't reach each other without the `class-ref` ones. Cut one dependency on every cycle to fix it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "exempt": {
+                  "type": "array",
+                  "default": [],
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "dependency-cycle": {
+          "description": "Flags each tangle: two or more project files that all reach each other through dependencies other than a `class-ref`. Cut one dependency on every cycle to fix it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "exempt": {
+                  "type": "array",
+                  "default": [],
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "dropped-scene-child": {
+          "description": "Flags a scene that adds a node below a node inside a subscene X without `[editable path=\"X\"]`, once per subscene. Godot drops the node when it saves or exports the scene.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "editable-children": {
+          "description": "Flags each subscene that a scene reaches into with Editable Children on, once per subscene.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "fan-in": {
+          "description": "Flags a project file that more than `max` distinct project files depend on. Every change to such a file can break all of them, so it is hard to change.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                },
+                "max": {
+                  "type": "integer",
+                  "format": "uint",
+                  "default": 8,
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "fan-out": {
+          "description": "Flags a project file that depends on more than `max` distinct project files. A file that uses many others changes whenever any of them changes. Split it, or move what it coordinates behind fewer files.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "exempt": {
+                  "type": "array",
+                  "default": [],
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                },
+                "max": {
+                  "type": "integer",
+                  "format": "uint",
+                  "default": 10,
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "folder-cycle": {
+          "description": "Flags each tangle of folder groups: two or more groups in the same folder that all reach each other through dependencies, even when no file pair forms a cycle. Cut or move dependencies until the groups depend one way.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "forbidden-use": {
+          "description": "Flags a direct dependency from files that may not use other files. Each entry of `forbidden` lists the files that depend in `from` and the files they may not use in `to`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "forbidden": {
+                  "type": "array",
+                  "default": [],
+                  "items": {
+                    "$ref": "#/$defs/Forbidden"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "foreign-node-access": {
+          "description": "Flags `get_node()`, `get_node_or_null()`, `has_node()` and `get_parent()` called on another node, your own children included, so `$Hud.get_node(\"Label\")` is flagged. The script then depends on how that node arranges its children or where it sits in the tree.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "layer-dependency": {
+          "description": "Flags a dependency that goes against the layers in `layers`. The list runs from the top layer to the bottom one. A file may depend on files in its own layer and in any layer listed after it. A dependency on a layer listed before it is flagged.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "layers": {
+                  "type": "array",
+                  "default": [],
+                  "items": {
+                    "$ref": "#/$defs/Layer"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "local-bus-signal": {
+          "description": "Flags a signal of an event bus that only one corner of the project uses: every script that emits, connects or awaits it sits in one scene, or in a scene and a scene it instances directly. A script attached in several scenes counts as being in each. The signal is flagged at its declaration in the bus.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "long-node-path": {
+          "description": "Flags a node path with more than `max` segments, in `$`, `%`, `get_node()`, `get_node_or_null()` and `has_node()`. Every segment counts, `..` and a `%` name included, so with the default `max = 2`, `$A/B` passes and `$A/B/C` and `%A/B/C` are flagged.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                },
+                "max": {
+                  "type": "integer",
+                  "format": "uint",
+                  "default": 2,
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "member-by-name": {
+          "description": "Flags `call()`, `callv()`, `call_deferred()`, `set()` and `get()` called with a string or `StringName` literal as the member name, on an object the script can tell. Godot only looks the name up when the line runs, so a renamed method or property fails at that point.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "missing-resource-path": {
+          "description": "Flags a `res://` or `uid://` path that names no file or folder on disk, as happens when a file moves outside the Godot editor.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "node-path-leaves-scene": {
+          "description": "Flags an exported `NodePath` value in a `.tscn` file that points outside the scene: a path that climbs with `..` above the scene's root, or an absolute path such as `/root/Level/Player`. A `NodePath` is relative to the node that holds the property, so `NodePath(\"..\")` on a child of the root passes and the same value on the root is flagged.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "node-search": {
+          "description": "Flags `find_child()` and `find_children()`, on any node. A search finds whatever node below matches a name or type, so the script depends on nodes it never names, and it walks the subtree on each call.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "port-only-use": {
+          "description": "Flags code that names an adapter of a declared port, outside the adapter's own file and the `wiring-scripts`. A port is a script that says what the game needs, such as saving and loading a score. An adapter is a script that `extends` the port, directly or through another adapter, and does the work with one technology. Code that names the port keeps working when the adapter changes, and code that names the adapter doesn't.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                },
+                "ports": {
+                  "type": "array",
+                  "default": [],
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "private-member-access": {
+          "description": "Flags `x._name`, a member with a leading `_` read or called on anything but `self`. The style guide of Godot's scripting language marks private functions and variables with that `_`, so the script reaches into code its author may change without notice.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "protected-use": {
+          "description": "Flags a direct dependency into protected files from a file that may not use them. Each entry of `protected` lists its protected files in `paths` and the files that may use them in `allow`. The protected files of one entry may always use each other, and `allow = []` makes them private to that entry.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                },
+                "protected": {
+                  "type": "array",
+                  "default": [],
+                  "items": {
+                    "$ref": "#/$defs/Protected"
+                  }
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "public-interface": {
+          "description": "Flags a class whose public members exceed a max: `func` and `static func` against `max-methods`, `var` against `max-properties`, with `@export` and `static` ones included, and `signal` against `max-signals`. Every public member is something other files can depend on, so a wide class is hard to change.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                },
+                "max-methods": {
+                  "type": "integer",
+                  "format": "uint",
+                  "default": 20,
+                  "minimum": 0
+                },
+                "max-properties": {
+                  "type": "integer",
+                  "format": "uint",
+                  "default": 20,
+                  "minimum": 0
+                },
+                "max-signals": {
+                  "type": "integer",
+                  "format": "uint",
+                  "default": 10,
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "root-attach": {
+          "description": "Flags `add_child()` called on `get_tree().root` or `get_tree().get_root()`, directly or through its `Callable`, as in `get_tree().root.add_child.call_deferred(popup)`. A root stored in a variable is not followed. An `add_child` `Callable` passed on without a call, as in `connect(get_tree().root.add_child)`, passes. So does `get_tree().root.call_deferred(\"add_child\", popup)`, which `member-by-name` flags. A `Callable` from `bind()` passes too, as in `get_tree().root.add_child.bind(popup).call()`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "root-node-access": {
+          "description": "Flags a node lookup that starts at the root of the scene tree: `get_node()`, `get_node_or_null()` or `has_node()` called on `get_tree().root` or `get_tree().get_root()`, and a node path that starts at `/root`. Using the root `Window` without looking a node up, as in `get_tree().root.add_child(popup)`, names no node and passes (`root-attach` flags that one). A path to an autoload, `/root/<Name>` or `get_tree().root.get_node(\"<Name>\")` with nothing after the name, passes too, because Godot adds each autoload as a child of the root.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "scene-inheritance-depth": {
+          "description": "Flags an inherited scene, one whose root node is an instance of another scene, that is more than `max` steps deep. Each change to a base scene reaches every scene that inherits it, and Godot doesn't let an inherited scene remove the nodes it inherits.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                },
+                "max": {
+                  "type": "integer",
+                  "format": "uint",
+                  "default": 1,
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "script-inheritance-depth": {
+          "description": "Flags a class more than `max` project classes deep in its `extends` chain. A deep chain spreads one object's behavior over many files, and a change near the top reaches every class below it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                },
+                "max": {
+                  "type": "integer",
+                  "format": "uint",
+                  "default": 3,
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "signal-bubbling": {
+          "description": "Flags a signal that bubbles up through two or more parents in a row: a node re-emits its child's signal, and its own parent re-emits that one again. The second re-emit is flagged, at the place that makes its connection: a script, or the `.tscn` file of an editor connection.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "signal-by-name": {
+          "description": "Flags `connect()` and `emit_signal()` called with a string or `StringName` literal as the signal name. Godot only checks the name when the line runs, so a typo or a renamed signal fails at that point and not when the script loads.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "static-var": {
+          "description": "Flags every `static var`, in any script, with or without `class_name`. A static variable belongs to the class, so every instance and every script that names the class reads and writes the same value: it is global state. Inner classes and private caches such as `_cache` are flagged too. `static func` and `const` pass.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "unused-file": {
+          "description": "Flags a project file that nothing reaches from a root. A file that no root reaches never runs, but the team still reads it, keeps it working and finds it in searches.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "entries": {
+                  "type": "array",
+                  "default": [],
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "upward-node-access": {
+          "description": "Flags a script that reaches up the scene tree: a `get_parent()` call on the node itself or on `get_viewport()`, and a node path that climbs more than `max` levels with `..`. A sibling path such as `$\"../Hud\"` climbs one level, so siblings count too.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLevel"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "exclude": {
+                  "description": "Project-relative globs of files the rule reports no violation on. A violation is excluded only when every path it names matches.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "level": {
+                  "$ref": "#/$defs/RuleLevel"
+                },
+                "max": {
+                  "type": "integer",
+                  "format": "uint",
+                  "default": 0,
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/RuleEntry"
+      },
+      "default": {}
+    },
+    "vars": {
+      "description": "Variables a `[[forbid]]` pattern names as `<<name>>`.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Var"
+      }
+    },
+    "wiring-scripts": {
+      "description": "Project-relative globs of the scripts that create the project's objects and\npass them to the code that uses them. `port-only-use` lets them name\nadapters, and `fan-out` doesn't flag them.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "CustomPreset": {
+      "description": "A custom preset: the preset it extends, and rule entries keyed by rule ID.",
+      "type": "object",
+      "properties": {
+        "extends": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PresetName"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/RuleEntry"
+      }
+    },
+    "Forbid": {
+      "description": "One `[[forbid]]` table: a project rule.",
+      "type": "object",
+      "properties": {
+        "call": {
+          "description": "Calls the files must not make, each a dotted chain written the way\nthe code is: `print`, `Time.get_*`, `get_tree().create_timer`,\n`*.change_scene_to_file`.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "default": null,
+          "items": {
+            "type": "string"
+          }
+        },
+        "exclude": {
+          "description": "Gitignore patterns for files of `paths` the rule doesn't read.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "id": {
+          "description": "The rule's kebab-case ID, which `[rules]` and custom presets name.",
+          "type": "string"
+        },
+        "match": {
+          "description": "`GDScript` sources the pattern must flag, each judged as a small file.\nNone when left out.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "message": {
+          "description": "What the violation says, on one line.",
+          "type": "string"
+        },
+        "no_match": {
+          "description": "Near-miss `GDScript` sources the pattern must pass. None when left out.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "paths": {
+          "description": "The files the rule reads, as globs relative to the project root.\nEvery project file when left out.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "default": null,
+          "items": {
+            "type": "string"
+          }
+        },
+        "pattern": {
+          "description": "A `fancy-regex` pattern, flags inline, matched against each line.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "scan": {
+          "description": "What the pattern sees of each line.",
+          "$ref": "#/$defs/Scan"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "message"
+      ]
+    },
+    "Forbidden": {
+      "description": "One `[[rules.forbidden-use.forbidden]]` table.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "description": "Project-relative globs of the files that depend.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "to": {
+          "description": "Project-relative globs of the files they may not use.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to"
+      ]
+    },
+    "Layer": {
+      "description": "One `[[rules.layer-dependency.layers]]` table.",
+      "type": "object",
+      "properties": {
+        "independent": {
+          "description": "Whether the layer's items may not depend on each other.",
+          "type": "boolean",
+          "default": false
+        },
+        "name": {
+          "description": "A kebab-case name, unique among the layers.",
+          "type": "string"
+        },
+        "paths": {
+          "description": "Project-relative globs of the layer's files.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "paths"
+      ]
+    },
+    "Preset": {
+      "description": "A built-in preset. gdarch runs `recommended` with no `preset` key.",
+      "type": "string",
+      "enum": [
+        "recommended",
+        "strict"
+      ]
+    },
+    "PresetName": {
+      "description": "A built-in preset, or the name of a custom one.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Preset"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "Protected": {
+      "description": "One `[[rules.protected-use.protected]]` table.",
+      "type": "object",
+      "properties": {
+        "allow": {
+          "description": "Project-relative globs of the other files that may use them.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "paths": {
+          "description": "Project-relative globs of the protected files.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "paths",
+        "allow"
+      ]
+    },
+    "Require": {
+      "description": "One `[[require]]` table: a project rule that gives each source file a\ncompanion file or folder.",
+      "type": "object",
+      "properties": {
+        "companion": {
+          "description": "The path each source needs. `{n}` is the text the n-th wildcard of\n`glob` matched, and a trailing `/` means a folder.",
+          "type": "string"
+        },
+        "exclude": {
+          "description": "Gitignore patterns for files of `glob` that need no companion.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "glob": {
+          "description": "The source files, as one glob relative to the project root: `*`\nmatches within a path segment and `**` at any depth.",
+          "type": "string"
+        },
+        "id": {
+          "description": "The rule's kebab-case ID, which `[rules]` and custom presets name.",
+          "type": "string"
+        },
+        "message": {
+          "description": "What the violation says, on one line, before ``Missing `<companion>`.``",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "message",
+        "glob",
+        "companion"
+      ]
+    },
+    "RuleEntry": {
+      "description": "A level string, or a table of `level` and the rule's settings.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RuleLevel"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "level": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/RuleLevel"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": true
+        }
+      ]
+    },
+    "RuleLevel": {
+      "description": "A rule's level as `[rules]` or a custom preset sets it.",
+      "type": "string",
+      "enum": [
+        "off",
+        "warn",
+        "error"
+      ]
+    },
+    "Scan": {
+      "description": "What a project rule reads of each line: `raw`, `code` or `identifiers`.",
+      "oneOf": [
+        {
+          "description": "The line as written.",
+          "type": "string",
+          "const": "raw"
+        },
+        {
+          "description": "The line without its comment.",
+          "type": "string",
+          "const": "code"
+        },
+        {
+          "description": "The line without its comment, with every string literal blanked.",
+          "type": "string",
+          "const": "identifiers"
+        }
+      ]
+    },
+    "Var": {
+      "description": "One `[vars.<name>]` table: what `<<name>>` stands for in a pattern.",
+      "type": "object",
+      "properties": {
+        "glob": {
+          "description": "The files the regex reads, as a glob relative to the project root.",
+          "type": "string"
+        },
+        "regex": {
+          "description": "A `fancy-regex` matched against each raw line of those files. The\nfirst group of each match is one capture.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "glob",
+        "regex"
+      ]
+    }
+  }
+}

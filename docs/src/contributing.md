@@ -35,7 +35,7 @@ just install-tools
 5. If the rule needs more than one script to test, such as a rule on the dependency graph, add a fixture project in `tests/fixtures/<id>/` and a test in `tests/rules.rs`. Then accept its snapshot with `just snapshots`.
 6. Run `just generate` and commit the regenerated pages and schemas. It writes the rule's page, its row in the rules and presets tables, the sources page and the site's nav.
 
-`just test` catches a missed step. A test checks that every file in `src/rules/` except `mod.rs`, `glob.rs` and `forbid.rs` is in `builtins()`, and that IDs are unique and kebab-case. A missing snapshot fails, and so does a page that `just generate` would change.
+`just test` catches a missed step. A test checks that every file in `src/rules/` except `mod.rs`, `glob.rs`, `require.rs` and the `forbid/` folder is in `builtins()`, and that IDs are unique and kebab-case. A missing snapshot fails, and so does a page that `just generate` would change.
 
 ## Before you open a pull request
 

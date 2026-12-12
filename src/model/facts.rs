@@ -1,5 +1,6 @@
 //! The facts discovery and the parsers read from each file, unresolved.
 use std::collections::BTreeSet;
+use std::iter;
 
 use serde::Serialize;
 
@@ -93,6 +94,10 @@ pub(crate) struct ScriptFacts {
     /// `missing-resource-path` checks.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) resource_paths: Vec<ResourcePath>,
+    /// Every call expression with a callee an entry can name, which the
+    /// `call` matcher reads (SPEC.md §6.1).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) calls: Vec<Call>,
     /// The first error gdsyntax found. The facts above are what it recovered.
     pub(crate) parse_error: Option<ParseError>,
     /// The text project rules match, left out of the facts snapshots.
@@ -106,6 +111,77 @@ pub(crate) struct ScriptFacts {
 pub(crate) struct ResourcePath {
     pub(crate) path: String,
     pub(crate) span: Span,
+}
+
+/// A call expression as the script writes it (SPEC.md §3.1).
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct Call {
+    /// The call rewritten as the narrowest `call` entry that matches it, its
+    /// baseline key (SPEC.md §6.3): the receiver chain without a leading
+    /// `self.`, then the callee. `get_node().play` for `self.get_node("A").play()`.
+    pub(crate) key: String,
+    /// Each segment of the receiver chain in `key`, outermost first.
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    pub(crate) receiver: Box<[Segment]>,
+    /// The whole call, from the receiver to the closing parenthesis.
+    pub(crate) span: Span,
+}
+
+/// One segment of a call's receiver chain: what it is and where it ends in
+/// the call's key. One string per call, not per segment, keeps the facts small.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub(crate) struct Segment {
+    pub(crate) kind: SegmentKind,
+    /// The byte just past the segment in the key, its `()` included.
+    pub(crate) end: usize,
+}
+
+/// What a receiver segment is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub(crate) enum SegmentKind {
+    /// A name the code doesn't call: `tween` in `tween.play()`.
+    Name,
+    /// A name the code calls, written with `()` in the key: `get_tree()`.
+    Called,
+    /// A receiver no entry can write, such as `$Anim`, `%Name`, `a[0]` or
+    /// `super`, as written with comments, arguments and the whitespace
+    /// between symbols dropped: `get_node()[0]` for `get_node("A") [0]`.
+    Written,
+}
+
+impl Call {
+    /// The name the call ends with: `play` in `get_node().play`.
+    pub(crate) fn callee(&self) -> &str {
+        let start = self.receiver.last().map_or(0, |segment| segment.end + 1);
+        &self.key[start..]
+    }
+
+    /// Each receiver segment with its text, outermost first: a name without
+    /// its `()`, or the written text.
+    pub(crate) fn segments(&self) -> impl Iterator<Item = (SegmentKind, &str)> {
+        let ends = self.receiver.iter().map(|segment| segment.end + 1);
+        let starts = iter::once(0).chain(ends);
+        let segments = self.receiver.iter().zip(starts);
+        segments.map(|(segment, start)| (segment.kind, segment.text(&self.key, start)))
+    }
+}
+
+impl Segment {
+    /// The segment's text in `key`, where it starts at `start`: a name
+    /// without its `()`, or the written text.
+    fn text<'k>(&self, key: &'k str, start: usize) -> &'k str {
+        let text = &key[start..self.end];
+        match self.kind {
+            SegmentKind::Called => text.strip_suffix("()").unwrap_or(text),
+            SegmentKind::Name | SegmentKind::Written => text,
+        }
+    }
+}
+
+/// Whether `c` can be part of a name: a letter, a digit or `_`. It uses the
+/// Unicode alphanumeric classes, like `config::is_identifier`.
+pub(crate) fn is_name_char(c: char) -> bool {
+    c == '_' || c.is_alphanumeric()
 }
 
 /// `bytes` without a leading UTF-8 byte order mark, which Godot skips

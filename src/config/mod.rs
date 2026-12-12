@@ -14,7 +14,7 @@ use serde::Deserialize;
 use toml::Spanned;
 use toml::de::DeTable;
 
-use crate::model::{Error, Level, Position, Warning};
+use crate::model::{Error, Level, Position, Warning, is_name_char};
 
 mod forbid;
 mod init;
@@ -63,7 +63,9 @@ struct Raw {
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "BTreeMap<String, schema::RuleEntry>"))]
     rules: RuleTable,
-    /// Project rules: a regex each line of the files they cover must not match.
+    /// Project rules: calls the scripts they cover must not make, listed in
+    /// `call`, or a regex each line of the files they cover must not match,
+    /// in `pattern`.
     #[serde(default)]
     forbid: Vec<Forbid>,
     /// Project rules: a companion file or folder each source file needs.
@@ -660,7 +662,7 @@ fn is_identifier(name: &str) -> bool {
     chars
         .next()
         .is_some_and(|first| first == '_' || first.is_alphabetic())
-        && chars.all(|c| c == '_' || c.is_alphanumeric())
+        && chars.all(is_name_char)
 }
 
 /// Types that only describe the config file to `schemars`.

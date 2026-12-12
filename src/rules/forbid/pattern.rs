@@ -1,26 +1,20 @@
-//! `[[forbid]]` project rules: a regex each line of the files they cover
-//! must not match (SPEC.md §6).
+//! The regex model of `[[forbid]]`: a `pattern` each line must not match,
+//! its `<<name>>` variables and its examples (SPEC.md §6).
 use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
 
 use fancy_regex::{Regex, RuntimeError};
 use toml::Spanned;
 
-use super::{ExcludeEntries, Glob, Note, Rule, unread_reason};
+use super::{Mask, text};
 use crate::config::{Config, Forbid, Var};
-use crate::model::{Error, LineViews, Project, Scan, Span, Violation, is_external};
+use crate::model::{Error, Project, Scan, is_external, is_name_char};
+use crate::rules::Glob;
 
-/// Masks a `GDScript` source the way extraction does, for the examples.
-pub(crate) type Mask = fn(&str) -> LineViews;
-
-/// One project rule, built from its `[[forbid]]` table.
+/// A rule's regex and what it sees of each line.
 #[derive(Debug)]
-pub(super) struct ProjectRule {
-    id: String,
-    message: String,
-    /// `None` reads every project file.
-    paths: Option<Vec<Glob>>,
-    exclude: ExcludeEntries,
-    scan: Scan,
+pub(super) struct Pattern {
+    pub(super) scan: Scan,
     regex: Regex,
 }
 
@@ -116,48 +110,32 @@ fn expand(pattern: &str, vars: &Vars) -> Result<String, String> {
 
 /// Whether `name` is a variable name: word characters, at least one.
 fn is_word(name: &str) -> bool {
-    !name.is_empty() && name.chars().all(|c| c.is_alphanumeric() || c == '_')
+    !name.is_empty() && name.chars().all(is_name_char)
 }
 
-/// Builds the project rule of `forbid`, with `vars` in its pattern, after its
-/// examples pass. Fails on what [`Config`] can't check alone: the pattern,
-/// the examples and the glob syntax.
-pub(super) fn build(
-    config: &Config,
-    forbid: &Forbid,
-    vars: &Vars,
-    mask: Mask,
-) -> Result<ProjectRule, Error> {
-    let error = |span: &Spanned<String>, message: String| {
-        config.error(&span.span(), format!("{}: {message}", forbid.id.get_ref()))
-    };
-    let pattern = expand(forbid.pattern.get_ref(), vars)
-        .map_err(|message| error(&forbid.pattern, message))?;
-    let regex = Regex::new(&pattern).map_err(|source| {
-        error(
-            &forbid.pattern,
-            format!("`pattern` doesn't compile: {source}"),
-        )
-    })?;
-    let paths = forbid.paths.as_ref().map(|paths| {
-        let globs = paths.get_ref().iter();
-        globs.map(|glob| Glob::new(glob).map_err(|message| error(glob, message)))
-    });
-    let paths = paths.map(Iterator::collect).transpose()?;
-    let exclude = ExcludeEntries::new(&forbid.exclude, &forbid.id)
-        .map_err(|(span, message)| error(span, message))?;
-    let rule = ProjectRule {
-        id: forbid.id.get_ref().clone(),
-        message: forbid.message.get_ref().clone(),
-        paths,
-        exclude,
-        scan: forbid.scan,
-        regex,
-    };
-    if let Some((example, message)) = rule.failed_example(forbid, mask) {
-        return Err(error(example, message));
+impl Pattern {
+    /// The regex `pattern` of `forbid`, with `vars` in it, after its examples pass, or
+    /// the span and message of the config error.
+    pub(super) fn build(
+        forbid: &Forbid,
+        pattern: &Spanned<String>,
+        vars: &Vars,
+        mask: Mask,
+    ) -> Result<Self, (Range<usize>, String)> {
+        let error = |message: String| (pattern.span(), message);
+        let expanded = expand(pattern.get_ref(), vars).map_err(error)?;
+        let regex = Regex::new(&expanded)
+            .map_err(|source| error(format!("`pattern` doesn't compile: {source}")))?;
+        let scan = forbid
+            .scan
+            .as_ref()
+            .map_or(Scan::Code, |scan| *scan.get_ref());
+        let pattern = Self { scan, regex };
+        match pattern.failed_example(forbid, mask) {
+            Some((example, message)) => Err((example.span(), message)),
+            None => Ok(pattern),
+        }
     }
-    Ok(rule)
 }
 
 /// Which list of a `[[forbid]]` table an example sits in.
@@ -187,7 +165,7 @@ impl Example {
 
 /// A line a regex fails on, such as one that hits the backtrack limit.
 #[derive(Debug)]
-struct Failed {
+pub(super) struct Failed {
     /// 0-based.
     index: usize,
     source: fancy_regex::Error,
@@ -214,22 +192,22 @@ impl Failed {
     }
 
     /// Why `what`, a regex, fails on this line of the project file `file`.
-    fn message(&self, what: &str, file: &str) -> String {
+    pub(super) fn message(&self, what: &str, file: &str) -> String {
         format!("{what} {} on {file}:{}", self.reason(), self.index + 1)
     }
 }
 
 /// A line the pattern flags.
-struct Flagged<'t> {
+pub(super) struct Flagged<'t> {
     /// 0-based.
-    index: usize,
+    pub(super) index: usize,
     /// The line's text in the rule's mode.
-    line: &'t str,
+    pub(super) line: &'t str,
     /// The first match on the line.
-    found: fancy_regex::Match<'t>,
+    pub(super) found: fancy_regex::Match<'t>,
 }
 
-impl ProjectRule {
+impl Pattern {
     /// The first example of `forbid` the rule judges wrong once `mask` masks
     /// it in the rule's mode, with why: `match` examples first, then `no_match`.
     fn failed_example<'f>(
@@ -240,10 +218,12 @@ impl ProjectRule {
         let matching = forbid
             .matches
             .iter()
+            .flatten()
             .map(|example| (example, Example::Match));
         let near_misses = forbid
             .no_match
             .iter()
+            .flatten()
             .map(|example| (example, Example::NoMatch));
         matching
             .chain(near_misses)
@@ -265,7 +245,10 @@ impl ProjectRule {
 
     /// Each line of `text` the pattern flags, with the first match on it, and
     /// each line it fails on.
-    fn matches<'t>(&self, text: &'t str) -> impl Iterator<Item = Result<Flagged<'t>, Failed>> {
+    pub(super) fn matches<'t>(
+        &self,
+        text: &'t str,
+    ) -> impl Iterator<Item = Result<Flagged<'t>, Failed>> {
         let lines = text.lines().enumerate();
         lines.filter_map(|(index, line)| self.flagged(index, line).transpose())
     }
@@ -286,96 +269,6 @@ impl ProjectRule {
             .transpose()
             .map(|flagged| flagged.is_some())
     }
-
-    /// Each project file the rule reads, with its text in the rule's mode.
-    fn texts<'p>(&self, project: &'p Project) -> impl Iterator<Item = (&'p String, &'p str)> {
-        let read = project.files.iter().filter(|file| self.reads(file));
-        read.filter_map(|file| Some((file, text(project, file, self.scan)?)))
-    }
-
-    /// The first line of a file the rule reads that the pattern fails on, as
-    /// a config error message.
-    fn first_runtime_error(&self, project: &Project) -> Option<String> {
-        let mut texts = self.texts(project);
-        texts.find_map(|(file, text)| {
-            let failed = self.matches(text).find_map(Result::err);
-            failed.map(|failed| failed.message("`pattern`", file))
-        })
-    }
-
-    /// Whether the project file `file` is one of `paths` and isn't external,
-    /// before `exclude` applies.
-    fn covers(&self, file: &str) -> bool {
-        let in_paths = self
-            .paths
-            .as_ref()
-            .is_none_or(|paths| paths.iter().any(|glob| glob.matches(file)));
-        in_paths && !is_external(file)
-    }
-
-    /// Whether the rule reads the project file `file`.
-    fn reads(&self, file: &str) -> bool {
-        self.covers(file) && !self.exclude.removes(file)
-    }
-
-    /// The violation at `flagged` in `file`: over the first match, by
-    /// characters, keyed by the matched text.
-    fn violation(&self, file: &str, flagged: &Flagged<'_>) -> Violation {
-        let before = &flagged.line[..flagged.found.start()];
-        let column = before.chars().count() + 1;
-        let span = Span {
-            line: flagged.index + 1,
-            column,
-            end_line: flagged.index + 1,
-            end_column: column + flagged.found.as_str().chars().count(),
-        };
-        Violation {
-            rule: self.id.clone().into(),
-            path: file.to_string(),
-            span: Some(span),
-            message: self.message.clone(),
-            key: vec![(file.to_string(), flagged.found.as_str().to_string())],
-            ..Violation::default()
-        }
-    }
-}
-
-impl Rule for ProjectRule {
-    fn id(&self) -> &str {
-        &self.id
-    }
-
-    fn check(&self, project: &Project, out: &mut Vec<Violation>) {
-        for (file, text) in self.texts(project) {
-            // `review` already turned a line the pattern fails on into a config error.
-            let flagged = self.matches(text).filter_map(Result::ok);
-            out.extend(flagged.map(|flagged| self.violation(file, &flagged)));
-        }
-    }
-
-    fn review(&self, project: &Project) -> Result<Vec<Note>, Note> {
-        let mut paths = self.paths.iter().flatten();
-        if let Some(glob) = paths.find(|glob| glob.matches_no_file(project)) {
-            let text = &glob.text;
-            let reason = unread_reason(project, |file| glob.matches(file));
-            return Err(glob.note(format!("`paths` entry `{text}` {reason}")));
-        }
-        // shortcut: this scans every file once more than `check` does. Keep the
-        // violations found here if project rules show up in profiles.
-        if let Some(message) = self.first_runtime_error(project) {
-            return Err(Note::at_entry(message));
-        }
-        let covered = project.files.iter().filter(|file| self.covers(file));
-        Ok(self.exclude.unused(covered))
-    }
-}
-
-/// The text of the project file `file` in the mode `scan`. Scenes and
-/// resources are always raw.
-fn text<'p>(project: &'p Project, file: &str, scan: Scan) -> Option<&'p str> {
-    let script = project.scripts.get(file);
-    let script = script.map(|script| script.lines.get(scan));
-    script.or_else(|| project.scenes.get(file).map(|scene| scene.text.as_str()))
 }
 
 #[cfg(test)]

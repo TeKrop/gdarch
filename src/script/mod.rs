@@ -1,10 +1,11 @@
 //! The gdsyntax adapter: turns one `.gd` file into owned, unresolved facts.
 //! This is the only module that names gdsyntax.
 use std::collections::HashSet;
+use std::iter;
 
 use gdsyntax::ast::{self, AstNode, Member};
 use gdsyntax::kind::SyntaxKind;
-use gdsyntax::rowan::{NodeOrToken, WalkEvent};
+use gdsyntax::rowan::WalkEvent;
 use gdsyntax::{SyntaxNode, SyntaxToken, SyntaxTree};
 
 use crate::model::{
@@ -12,6 +13,7 @@ use crate::model::{
     Span, Target, class_path, is_resource_path, without_bom,
 };
 
+mod calls;
 mod lines;
 mod members;
 mod node_access;
@@ -48,7 +50,7 @@ pub(crate) fn extract(path: &str, bytes: &[u8]) -> ScriptFacts {
 }
 
 /// Adds what `node` itself holds to `facts`: a node access, a signal use,
-/// a name in a string, a member variable type or a resource path.
+/// a name in a string, a member variable type, a resource path or a call.
 fn node_facts(tree: &SyntaxTree, node: &SyntaxNode, facts: &mut ScriptFacts) {
     facts
         .node_accesses
@@ -66,6 +68,7 @@ fn node_facts(tree: &SyntaxTree, node: &SyntaxNode, facts: &mut ScriptFacts) {
     facts.relays.extend(signals::relay(tree, node));
     facts.member_types.extend(objects::member_type(tree, node));
     facts.resource_paths.extend(resource_path(tree, node));
+    facts.calls.extend(calls::call(tree, node));
 }
 
 /// The path `node` writes when it is a complete `res://` or `uid://`
@@ -92,12 +95,15 @@ fn token_span(tree: &SyntaxTree, token: &SyntaxToken) -> Span {
 /// Where `node` sits, from its first to its last token that isn't trivia.
 /// `None` for a node with no such token.
 fn node_span(tree: &SyntaxTree, node: &SyntaxNode) -> Option<Span> {
-    let mut tokens = node
-        .descendants_with_tokens()
-        .filter_map(NodeOrToken::into_token)
-        .filter(|token| !token.kind().is_trivia());
-    let first = tokens.next()?;
-    let last = tokens.last().unwrap_or_else(|| first.clone());
+    // Walk in from both ends: a full walk would cost the whole subtree, and
+    // calls nest.
+    let range = node.text_range();
+    let forward = iter::successors(node.first_token(), SyntaxToken::next_token);
+    let mut forward = forward.take_while(|token| token.text_range().end() <= range.end());
+    let first = forward.find(|token| !token.kind().is_trivia())?;
+    let backward = iter::successors(node.last_token(), SyntaxToken::prev_token);
+    let mut backward = backward.take_while(|token| token.text_range().start() >= range.start());
+    let last = backward.find(|token| !token.kind().is_trivia())?;
     Some(between(tree, &first, &last))
 }
 
@@ -1109,6 +1115,13 @@ func f():
             .map(|relay| format!("{} {}", relay.function, relay.signal))
             .collect();
         assert_eq!(found, ["_a hit", "_b hit"]);
+    }
+
+    #[test]
+    fn extract_records_each_call_with_its_receiver_chain() {
+        let source = "func f(timeout, a):\n\tself.get_tree().create_timer(1.0)\n\t$Anim.play()\n\tget_node(\"A\").play(\n\t\t1, # c\n\t)\n\ttimeout.connect(print)\n\ta [0].play()\n\tsuper.f()\n\tsuper()\n";
+        let calls = extract("a.gd", source.as_bytes()).calls;
+        insta::assert_json_snapshot!(calls);
     }
 
     #[test]

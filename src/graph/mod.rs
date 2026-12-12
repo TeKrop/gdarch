@@ -16,7 +16,7 @@ pub(crate) use tangles::{strongly_connected, tangles};
 
 use crate::engine::GodotVersion;
 use crate::model::{
-    ClassDepth, Confidence, DeclarationKind, Dependency, ExtResource, Facts, FileKind,
+    Call, ClassDepth, Confidence, DeclarationKind, Dependency, ExtResource, Facts, FileKind,
     InheritedScene, LineViews, Mechanism, OnDisk, Project, ProjectSettings, SceneFacts, SceneNode,
     Script, ScriptFacts, ScriptValue, SignalFlow, UidFile, Unresolved, Uses, Warning, class_path,
 };
@@ -33,7 +33,7 @@ fn scripts_by_path(scripts: &[ScriptFacts]) -> BTreeMap<&str, &ScriptFacts> {
 /// them and `project.godot`.
 /// `on_disk` holds every file and folder on disk, project file or not.
 /// The project takes the text of each script and scene from `facts`: after
-/// the move, the script facts' `lines` and the scene facts' `text` are empty,
+/// the move, the script facts' `lines` and `calls` and the scene facts' `text` are empty,
 /// so nothing in `build` may read them.
 pub(crate) fn build(
     files: Vec<String>,
@@ -51,7 +51,7 @@ pub(crate) fn build(
     godot: GodotVersion,
     wiring_scripts: BTreeSet<String>,
 ) -> Project {
-    let (lines, texts) = take_texts(&mut scripts, &mut scenes);
+    let (moved, texts) = take_texts(&mut scripts, &mut scenes);
     let (scripts, scenes) = (scripts.as_slice(), scenes.as_slice());
     let project_files: BTreeSet<&str> = files.iter().map(String::as_str).collect();
     let mut warnings = Vec::new();
@@ -80,7 +80,7 @@ pub(crate) fn build(
         missing_paths: missing::missing_paths(scripts, scenes, settings, &resolver),
         autoloads: settings.autoloads.clone(),
         reach: reach::reach(&files, settings, &import_paths, resolved.uses, &resolver),
-        scripts: analyzed_scripts(scripts, lines, &resolver),
+        scripts: analyzed_scripts(scripts, moved, &resolver),
         scenes: node_paths::analyzed_scenes(scenes, texts, &resolver),
         inherited_scenes: inherited_scenes(scenes, &resolver),
         warnings,
@@ -92,15 +92,19 @@ pub(crate) fn build(
     }
 }
 
-/// The line views of each script and the text of each scene, in order, moved
-/// out of the facts so the analyzed project takes them without a copy.
-fn take_texts(
-    scripts: &mut [ScriptFacts],
-    scenes: &mut [SceneFacts],
-) -> (Vec<LineViews>, Vec<String>) {
-    let lines = scripts
-        .iter_mut()
-        .map(|script| mem::take(&mut script.lines));
+/// What the analyzed script takes from its facts without a copy.
+struct Moved {
+    lines: LineViews,
+    calls: Vec<Call>,
+}
+
+/// The line views and calls of each script and the text of each scene, in
+/// order, moved out of the facts so the analyzed project takes them without a copy.
+fn take_texts(scripts: &mut [ScriptFacts], scenes: &mut [SceneFacts]) -> (Vec<Moved>, Vec<String>) {
+    let lines = scripts.iter_mut().map(|script| Moved {
+        lines: mem::take(&mut script.lines),
+        calls: mem::take(&mut script.calls),
+    });
     let texts = scenes.iter_mut().map(|scene| mem::take(&mut scene.text));
     (lines.collect(), texts.collect())
 }
@@ -310,26 +314,26 @@ fn autoload_paths(settings: &ProjectSettings) -> BTreeMap<&str, &str> {
         .collect()
 }
 
-/// What the rules read of each script, by path. `lines` holds the line
-/// views of each script, in the order of `scripts`.
+/// What the rules read of each script, by path. `moved` holds what
+/// [`take_texts`] moved out of each script, in the order of `scripts`.
 fn analyzed_scripts(
     scripts: &[ScriptFacts],
-    lines: Vec<LineViews>,
+    moved: Vec<Moved>,
     resolver: &Resolver<'_>,
 ) -> BTreeMap<String, Script> {
-    debug_assert_eq!(scripts.len(), lines.len(), "one line view per script");
-    let analyzed = scripts.iter().zip(lines).map(|(script, lines)| {
+    debug_assert_eq!(scripts.len(), moved.len(), "one move per script");
+    let analyzed = scripts.iter().zip(moved).map(|(script, moved)| {
         (
             script.path.clone(),
-            analyzed_script(script, lines, resolver),
+            analyzed_script(script, moved, resolver),
         )
     });
     analyzed.collect()
 }
 
-/// What the rules read of `script`, with its `lines` and the depth of each
+/// What the rules read of `script`, with what `moved` holds and the depth of each
 /// of its classes.
-fn analyzed_script(script: &ScriptFacts, lines: LineViews, resolver: &Resolver<'_>) -> Script {
+fn analyzed_script(script: &ScriptFacts, moved: Moved, resolver: &Resolver<'_>) -> Script {
     let inner = script
         .declarations
         .iter()
@@ -341,7 +345,8 @@ fn analyzed_script(script: &ScriptFacts, lines: LineViews, resolver: &Resolver<'
     });
     Script {
         depths: depths.collect(),
-        lines,
+        lines: moved.lines,
+        calls: moved.calls,
         ..Script::from(script)
     }
 }

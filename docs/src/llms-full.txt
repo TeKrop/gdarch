@@ -180,7 +180,7 @@ Source: https://tekrop.github.io/gdarch/config.html
 
 # Configuration
 
-gdarch reads `gdarch.toml` next to `project.godot`, and `--config` names another file. `gdarch init` writes a starter file whose first line links to this page. `schema/config-v1.json` describes the same keys for editors.
+gdarch reads `gdarch.toml` next to `project.godot`, and `--config` names another file. `gdarch init` writes a starter file whose first line links to this page. `schema/config-v2.json` describes the same keys for editors.
 
 This file holds every default, so gdarch runs the same with it as with no file:
 
@@ -218,7 +218,17 @@ extension-classes = ["Steam", "FMODStudio"]
 
 ## `forbid`
 
-Project rules: a regex each line of the files they cover must not match.
+Project rules: calls the scripts they cover must not make, listed in
+`call`, or a regex each line of the files they cover must not match,
+in `pattern`.
+
+```toml
+[[forbid]]
+id = "timers-through-clock"
+message = "Timers in app/ come from Clock."
+paths = ["app/"]
+call = ["*.create_timer"]
+```
 
 ```toml
 [[forbid]]
@@ -7377,7 +7387,7 @@ then `[rules]`. A list replaces the earlier list. A setting on a rule that
 resolves to `off` gives a config warning. An excluded file isn't a project file.
 An `exclude` entry that removes no file gives a config warning on stderr,
 and the warning doesn't change the exit code. `gdarch init` writes a starter
-file. `schema/config-v1.json` describes the file's keys.
+file. `schema/config-v2.json` describes the file's keys.
 
 Source: https://tekrop.github.io/gdarch/how-it-works/results.html
 
@@ -7690,7 +7700,7 @@ just install-tools
 5. If the rule needs more than one script to test, such as a rule on the dependency graph, add a fixture project in `tests/fixtures/<id>/` and a test in `tests/rules.rs`. Then accept its snapshot with `just snapshots`.
 6. Run `just generate` and commit the regenerated pages and schemas. It writes the rule's page, its row in the rules and presets tables, the sources page and the site's nav.
 
-`just test` catches a missed step. A test checks that every file in `src/rules/` except `mod.rs`, `glob.rs` and `forbid.rs` is in `builtins()`, and that IDs are unique and kebab-case. A missing snapshot fails, and so does a page that `just generate` would change.
+`just test` catches a missed step. A test checks that every file in `src/rules/` except `mod.rs`, `glob.rs`, `require.rs` and the `forbid/` folder is in `builtins()`, and that IDs are unique and kebab-case. A missing snapshot fails, and so does a page that `just generate` would change.
 
 ## Before you open a pull request
 

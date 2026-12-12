@@ -1,0 +1,5 @@
+---
+source: tests/config.rs
+expression: "redact(&warnings.join(\"\\n\"), &root)"
+---
+[CONFIG]/forbid-call-duplicate.toml:4:27: no-print: `call` lists `print` twice

@@ -5,8 +5,9 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use crate::engine::GodotVersion;
 
 use super::{
-    Autoload, Declaration, Editable, LineViews, Mechanism, MemberByName, NodeAccess, NodePathValue,
-    PrivateAccess, SceneFacts, SceneNode, ScriptFacts, SignalByName, SignalUse, Span, Warning,
+    Autoload, Call, Declaration, Editable, LineViews, Mechanism, MemberByName, NodeAccess,
+    NodePathValue, PrivateAccess, SceneFacts, SceneNode, ScriptFacts, SignalByName, SignalUse,
+    Span, Warning,
 };
 
 /// A file under `addons/`: rules count dependencies into it but never flag it.
@@ -171,6 +172,8 @@ pub(crate) struct Script {
     pub(crate) members_by_name: Vec<MemberByName>,
     /// Every signal connection and emit.
     pub(crate) signal_uses: Vec<SignalUse>,
+    /// Every call with a callee an entry can name, for the `call` matcher.
+    pub(crate) calls: Vec<Call>,
     /// How many project classes deep each class is, the file's class first.
     pub(crate) depths: Vec<ClassDepth>,
     /// The text project rules match.
@@ -247,8 +250,8 @@ pub(crate) struct InheritedScene {
     pub(crate) depth: usize,
 }
 
-/// Copies everything but `lines`, which `graph::build` moves in from the
-/// facts, and `depths`, which it computes.
+/// Copies everything but `lines` and `calls`, which `graph::build` moves in
+/// from the facts, and `depths`, which it computes.
 impl From<&ScriptFacts> for Script {
     fn from(facts: &ScriptFacts) -> Self {
         Self {
@@ -258,6 +261,7 @@ impl From<&ScriptFacts> for Script {
             signals_by_name: facts.signals_by_name.clone(),
             members_by_name: facts.members_by_name.clone(),
             signal_uses: facts.signal_uses.clone(),
+            calls: Vec::new(),
             depths: Vec::new(),
             lines: LineViews::default(),
         }

@@ -127,6 +127,10 @@ const EXAMPLES: &[(&str, &str)] = &[
     ),
     (
         "forbid",
+        "[[forbid]]\nid = \"timers-through-clock\"\nmessage = \"Timers in app/ come from Clock.\"\npaths = [\"app/\"]\ncall = [\"*.create_timer\"]\n",
+    ),
+    (
+        "forbid",
         "[[forbid]]\nid = \"print-through-log\"\nmessage = \"Every print() in app/ goes through Log.\"\npaths = [\"app/\"]\nexclude = [\"log.gd\"]\npattern = '\\bprint(_rich)?\\('\nmatch = ['print_rich(\"[b]hi[/b]\")']\nno_match = ['blueprint()', 'Log.info(\"hi\")  # print(x)']\n",
     ),
     (
@@ -156,7 +160,7 @@ const EXAMPLES: &[(&str, &str)] = &[
 pub(super) fn config_page(schema: &Value) -> String {
     let properties = schema["properties"].as_object().unwrap();
     let mut page = format!(
-        "{}\ngdarch reads `gdarch.toml` next to `project.godot`, and `--config` names another file. `gdarch init` writes a starter file whose first line links to this page. `schema/config-v1.json` describes the same keys for editors.\n\nThis file holds every default, so gdarch runs the same with it as with no file:\n\n```toml\n{}```\n",
+        "{}\ngdarch reads `gdarch.toml` next to `project.godot`, and `--config` names another file. `gdarch init` writes a starter file whose first line links to this page. `schema/config-v2.json` describes the same keys for editors.\n\nThis file holds every default, so gdarch runs the same with it as with no file:\n\n```toml\n{}```\n",
         page_title("settings", DiataxisKind::Reference, "Configuration"),
         default_file(properties)
     );
