@@ -2,7 +2,7 @@
 //! is told to be a class (SPEC.md §6.1, §6.2).
 use std::collections::{HashMap, HashSet};
 
-use super::call_entry::glob;
+use super::entries::glob;
 use crate::engine::GodotVersion;
 use crate::model::{
     Declaration, DeclarationKind, Project, Script, Span, WrittenName, class_path, is_name_char,
@@ -44,12 +44,12 @@ impl ClassEntry {
 
     /// Whether the entry matches the class name `class`, segment by segment.
     pub(super) fn matches(&self, class: &str) -> bool {
-        let mut names = class.split('.');
-        let all = self
-            .segments
-            .iter()
-            .all(|segment| names.next().is_some_and(|name| glob(segment, name)));
-        all && names.next().is_none()
+        self.segments.len() == class.split('.').count()
+            && self
+                .segments
+                .iter()
+                .zip(class.split('.'))
+                .all(|(segment, name)| glob(segment, name))
     }
 
     /// Whether the entry holds a `*`.
@@ -62,6 +62,7 @@ impl ClassEntry {
 /// each `class_name` of the project with `GameLog.Entry` for its inner
 /// classes and enums, and the shorter names (`Entry`, `Kind`) that count
 /// only in the file that declares them (SPEC.md §6.1).
+#[derive(Debug)]
 pub(super) struct Classes {
     godot: GodotVersion,
     /// The names any file can write.
@@ -109,23 +110,28 @@ impl Classes {
         written: &'w WrittenName,
     ) -> Option<(&'w str, Span)> {
         let local = self.local.get(file);
-        let ends = written.text.match_indices('.').map(|(at, _)| at);
-        let ends = ends.chain([written.text.len()]);
-        let prefixes: Vec<&str> = ends.map(|end| &written.text[..end]).collect();
-        let is_project = |prefix: &str| {
-            self.global.contains(prefix) || local.is_some_and(|local| local.contains(prefix))
-        };
-        // Only the first name can be an engine class: the engine has no inner classes.
-        let (index, class) = prefixes.iter().enumerate().rev().find(|&(index, prefix)| {
-            is_project(prefix) || (index == 0 && self.godot.is_class(prefix))
-        })?;
-        let (first, last) = (written.spans[0], written.spans[index]);
+        let text = written.text.as_str();
+        let dots = text.match_indices('.').map(|(at, _)| at);
+        let mut ends = [text.len()].into_iter().chain(dots.rev());
+        let end = ends.find(|&end| self.is_class(local, &text[..end]))?;
+        let class = &text[..end];
+        let index = class.matches('.').count();
+        let (first, last) = (written.spans.first()?, written.spans.get(index)?);
         let span = Span {
             end_line: last.end_line,
             end_column: last.end_column,
-            ..first
+            ..*first
         };
         Some((class, span))
+    }
+
+    /// Whether `name` is a class name in a file whose short names are
+    /// `local`: a global name, a short one, or an engine class.
+    fn is_class(&self, local: Option<&HashSet<String>>, name: &str) -> bool {
+        self.global.contains(name)
+            || local.is_some_and(|local| local.contains(name))
+            // Only a first name can be an engine class: the engine has no inner classes.
+            || (!name.contains('.') && self.godot.is_class(name))
     }
 }
 

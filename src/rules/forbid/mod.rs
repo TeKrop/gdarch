@@ -2,6 +2,7 @@
 //! class names they must not write, signals they must not emit, or a regex
 //! each of their lines must not match (SPEC.md §6).
 use std::ops::Range;
+use std::sync::OnceLock;
 
 use toml::Spanned;
 
@@ -35,6 +36,9 @@ pub(super) struct ProjectRule {
     paths: Option<Vec<Glob>>,
     exclude: ExcludeEntries,
     model: Model,
+    /// The project's class names, read on first use by a rule with
+    /// `class` entries: `review` and `check` get the same project.
+    classes: OnceLock<Classes>,
 }
 
 /// What a project rule matches: one table uses one model.
@@ -79,6 +83,7 @@ pub(super) fn build(
         paths,
         exclude,
         model,
+        classes: OnceLock::new(),
     })
 }
 
@@ -229,11 +234,11 @@ impl ProjectRule {
         if entries.parsed.is_empty() {
             return;
         }
-        let classes = Classes::of(project);
+        let classes = self.classes(project);
         let names = self.read_picked(project, |script| &script.class_names);
         out.extend(
             names.filter_map(|(file, written)| {
-                self.class_violation(file, written, &classes, entries)
+                self.class_violation(file, written, classes, entries)
             }),
         );
     }
@@ -255,6 +260,25 @@ impl ProjectRule {
         Some(self.violation_at(file, span, message, class.to_string()))
     }
 
+    /// The class names of `project`, read once per rule.
+    fn classes(&self, project: &Project) -> &Classes {
+        self.classes.get_or_init(|| Classes::of(project))
+    }
+
+    /// The config warnings at the `class` entries `entries` (SPEC.md §6.2).
+    /// Reads the project's classes only when there is an entry.
+    fn class_notes(&self, project: &Project, entries: &Entries<ClassEntry>) -> Vec<Note> {
+        if entries.parsed.is_empty() {
+            return Vec::new();
+        }
+        let known = self.classes(project);
+        let notes = entries.parsed.iter();
+        let notes = notes.filter_map(|entry| Some((entry, class_message(project, known, entry)?)));
+        notes
+            .map(|(entry, message)| Note::at(entry.span.clone(), message))
+            .collect()
+    }
+
     /// Each fact that `of` picks in a script the rule reads, with the
     /// script's path.
     fn read_picked<'p, T: 'p>(
@@ -264,7 +288,7 @@ impl ProjectRule {
     ) -> impl Iterator<Item = (&'p String, &'p T)> {
         let scripts = self.read_files(project);
         let scripts = scripts.filter_map(|file| Some((file, project.scripts.get(file)?)));
-        scripts.flat_map(move |(file, script)| of(script).iter().map(move |call| (file, call)))
+        scripts.flat_map(move |(file, script)| of(script).iter().map(move |fact| (file, fact)))
     }
 
     /// The notes of the rule's model: a config warning at each repeated
@@ -290,7 +314,9 @@ impl ProjectRule {
                     .chain(&emits.duplicates);
                 let duplicates =
                     duplicates.map(|(span, message)| Note::at(span.clone(), message.clone()));
-                Ok(duplicates.chain(class_notes(project, classes)).collect())
+                Ok(duplicates
+                    .chain(self.class_notes(project, classes))
+                    .collect())
             }
         }
     }
@@ -368,20 +394,6 @@ impl Rule for ProjectRule {
         notes.extend(self.exclude.unused(covered));
         Ok(notes)
     }
-}
-
-/// The config warnings at the `class` entries `entries` (SPEC.md §6.2).
-/// Reads the project's classes only when there is an entry.
-fn class_notes(project: &Project, entries: &Entries<ClassEntry>) -> Vec<Note> {
-    if entries.parsed.is_empty() {
-        return Vec::new();
-    }
-    let known = Classes::of(project);
-    let notes = entries.parsed.iter();
-    let notes = notes.filter_map(|entry| Some((entry, class_message(project, &known, entry)?)));
-    notes
-        .map(|(entry, message)| Note::at(entry.span.clone(), message))
-        .collect()
 }
 
 /// The config warning message for the `class` entry `entry` when it names

@@ -592,6 +592,17 @@ expression: facts
       ]
     },
     {
+      "text": "load",
+      "spans": [
+        {
+          "line": 10,
+          "column": 11,
+          "end_line": 10,
+          "end_column": 15
+        }
+      ]
+    },
+    {
       "text": "Enemy",
       "spans": [
         {
@@ -680,6 +691,17 @@ expression: facts
       ]
     },
     {
+      "text": "print",
+      "spans": [
+        {
+          "line": 25,
+          "column": 2,
+          "end_line": 25,
+          "end_column": 7
+        }
+      ]
+    },
+    {
       "text": "State.IDLE",
       "spans": [
         {
@@ -693,6 +715,17 @@ expression: facts
           "column": 22,
           "end_line": 25,
           "end_column": 26
+        }
+      ]
+    },
+    {
+      "text": "load",
+      "spans": [
+        {
+          "line": 27,
+          "column": 2,
+          "end_line": 27,
+          "end_column": 6
         }
       ]
     },

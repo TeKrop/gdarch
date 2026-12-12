@@ -16,6 +16,7 @@ tests/fixtures/forbid/app/classes.gd:7:10: error[no-timers-or-logs] Time and log
 tests/fixtures/forbid/app/classes.gd:8:14: error[no-timers-or-logs] Time and log through the game clock. Matches `GameLog.Kind`.
 tests/fixtures/forbid/app/classes.gd:9:13: error[no-timers-or-logs] Time and log through the game clock. Matches `GameLog.Entry`.
 tests/fixtures/forbid/app/classes.gd:9:29: error[no-timers-or-logs] Time and log through the game clock. Matches `GameLog.Entry`.
+tests/fixtures/forbid/app/classes.gd:11:11: error[no-timers-or-logs] Time and log through the game clock. Matches `Vector2`.
 tests/fixtures/forbid/app/emits.gd:9:2: error[tweens-finish-in-motion] Only Motion emits a tween's finished. Matches `*.finished`.
 tests/fixtures/forbid/app/emits.gd:10:2: error[tweens-finish-in-motion] Only Motion emits a tween's finished. Matches `*.finished`.
 tests/fixtures/forbid/app/game.gd:3:3: warning[raw-game] Game is named, even in a comment.
@@ -37,4 +38,4 @@ tests/fixtures/forbid/app/rules.tres:4:9: error[game-outside-rules] Reach Game o
 tests/fixtures/forbid/app/rules.tres:4:9: warning[raw-game] Game is named, even in a comment.
 
 Checked 10 files (8 gd, 1 tscn, 1 tres) in [TIME], 3 references not resolved, listed in --format json
-Found 26 errors and 6 warnings
+Found 27 errors and 6 warnings

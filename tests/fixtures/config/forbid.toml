@@ -75,4 +75,4 @@ emit = ["*.finished"]
 id = "no-timers-or-logs"
 message = "Time and log through the game clock."
 paths = ["app/"]
-class = ["Timer", "GameLog.Kind", "GameLog.Entry", "GameLog", "Entry", "Kind"]
+class = ["Timer", "GameLog.Kind", "GameLog.Entry", "GameLog", "Entry", "Kind", "Vector2"]

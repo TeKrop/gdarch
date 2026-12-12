@@ -23,14 +23,15 @@ pub(super) fn written_name(
         SyntaxKind::NAME_REF => expression_names(node, scopes)?,
         _ => return None,
     };
-    let first = names.first()?;
-    let mut text = first.text().to_string();
-    for name in &names[1..] {
-        text.push('.');
-        text.push_str(name.text());
+    if names.is_empty() {
+        return None;
     }
     Some(WrittenName {
-        text,
+        text: names
+            .iter()
+            .map(SyntaxToken::text)
+            .collect::<Vec<_>>()
+            .join("."),
         spans: names.iter().map(|name| token_span(tree, name)).collect(),
     })
 }
@@ -45,17 +46,21 @@ fn type_names(node: &SyntaxNode) -> Option<Vec<SyntaxToken>> {
 
 /// The name the name reference `node` writes, then each name read on it up
 /// to a called one: `GameLog.Kind.MOVE`, and `GameLog` in `GameLog.new()`.
-/// `None` for a called name, since `GDScript` never calls a class, and for
-/// a name a function's local or parameter hides.
+/// A called bare name is the name alone: `Vector2` in `Vector2(1, 2)`
+/// builds a builtin type, and the rule tells it from a function such as
+/// `print`. `None` for a name a function's local or parameter hides.
 fn expression_names(node: &SyntaxNode, scopes: &[Scope]) -> Option<Vec<SyntaxToken>> {
     let first = ast::NameRef::cast(node.clone())?.name()?;
     let hidden = scopes
         .iter()
         .any(|scope| scope.local && scope.names.contains(first.text()));
-    if hidden || is_callee(node) {
+    if hidden {
         return None;
     }
     let mut names = vec![first];
+    if is_callee(node) {
+        return Some(names);
+    }
     let mut base = node.clone();
     while let Some(attribute) = base.parent().filter(|parent| is_base_of(parent, &base)) {
         let read = ast::AttributeExpr::cast(attribute.clone());

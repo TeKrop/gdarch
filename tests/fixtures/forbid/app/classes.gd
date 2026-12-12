@@ -8,3 +8,5 @@ func _ready() -> void:
 	var kind := GameLog.Kind.MOVE
 	var entry: GameLog.Entry = GameLog.Entry.new()
 	entry.kind = kind
+	var v := Vector2(1, 2)
+	timer.wait_time = v.x
