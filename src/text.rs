@@ -26,6 +26,11 @@ impl Section<'_> {
             .map(|(_, value)| value)
     }
 
+    /// The header's values, in order.
+    pub(crate) fn attribute_values(&self) -> impl Iterator<Item = &Value<'_>> {
+        self.attributes.iter().map(|(_, value)| value)
+    }
+
     pub(crate) fn text(&self, key: &str) -> Option<String> {
         self.attribute(key)
             .and_then(Value::text)
@@ -73,6 +78,20 @@ impl Value<'_> {
             Self::String(_) | Self::Word(_) => Vec::new(),
             Self::Call { args: items, .. } | Self::List(items) => {
                 items.iter().flat_map(Self::resource_paths).collect()
+            }
+        }
+    }
+
+    /// The id of every `SubResource(...)` inside the value, nested ones
+    /// included, in order.
+    pub(crate) fn sub_resource_ids(&self) -> Vec<&str> {
+        if let Some(id) = self.call_argument("SubResource") {
+            return vec![id];
+        }
+        match self {
+            Self::String(_) | Self::Word(_) => Vec::new(),
+            Self::Call { args: items, .. } | Self::List(items) => {
+                items.iter().flat_map(Self::sub_resource_ids).collect()
             }
         }
     }

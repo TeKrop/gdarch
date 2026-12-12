@@ -153,6 +153,9 @@ struct Use {
 
 impl Extractor {
     fn section(&mut self, section: &Section<'_>) {
+        if !matches!(section.tag, "gd_scene" | "gd_resource") {
+            self.check_header(section);
+        }
         match section.tag {
             "gd_scene" | "gd_resource" => self.facts.uid = section.text("uid"),
             "ext_resource" => self.ext_resource(section),
@@ -165,6 +168,23 @@ impl Extractor {
         }
     }
 
+    /// Checks the `SubResource(...)` ids in a section's header. Godot parses
+    /// every header after the file's own with its resource parser, so an
+    /// undeclared id fails the load, and a `[sub_resource]` header is read
+    /// before its id is registered (`scene/resources/resource_format_text.cpp`,
+    /// 4.7-stable, lines 287, 380, 403, 532, 630 and 646; 4.8-stable, lines
+    /// 289, 381, 399, 519, 610 and 626). The first section's header is read
+    /// before that parser knows sub-resources and fails on the id as a path
+    /// (4.7-stable, lines 1194 and 1203-1205; 4.8-stable, lines 1164 and
+    /// 1173-1175), which no entry above can declare either.
+    fn check_header(&mut self, section: &Section<'_>) {
+        for value in section.attribute_values() {
+            for id in value.sub_resource_ids() {
+                self.check_sub_resource(id, section.span);
+            }
+        }
+    }
+
     fn ext_resource(&mut self, section: &Section<'_>) {
         // Godot rejects the whole file when an entry lacks one of them
         // (`scene/resources/resource_format_text.cpp`, 4.7-stable, lines 466-485;
@@ -173,11 +193,10 @@ impl Extractor {
             .into_iter()
             .find(|&key| section.attribute(key).is_none());
         if let Some(key) = missing {
-            self.error.get_or_insert_with(|| ParseError {
-                line: section.span.line,
-                column: section.span.column,
-                message: format!("Missing '{key}' in external resource tag"),
-            });
+            self.report(
+                section.span,
+                format!("Missing '{key}' in external resource tag"),
+            );
         }
         // gdarch still reads an entry with an id and a path.
         let (Some(id), Some(path)) = (section.text("id"), section.text("path")) else {
@@ -219,11 +238,10 @@ impl Extractor {
     fn node_name(&mut self, section: &Section<'_>) -> Option<String> {
         let name = section.text("name");
         if name.is_none() && self.godot.node_needs_name() {
-            self.error.get_or_insert_with(|| ParseError {
-                line: section.span.line,
-                column: section.span.column,
-                message: "Missing 'name' field from node tag".to_string(),
-            });
+            self.report(
+                section.span,
+                "Missing 'name' field from node tag".to_string(),
+            );
         }
         name
     }
@@ -286,11 +304,10 @@ impl Extractor {
             .into_iter()
             .find(|&key| section.attribute(key).is_none());
         if let Some(key) = missing {
-            self.error.get_or_insert_with(|| ParseError {
-                line: section.span.line,
-                column: section.span.column,
-                message: format!("missing '{key}' field from connection tag"),
-            });
+            self.report(
+                section.span,
+                format!("missing '{key}' field from connection tag"),
+            );
         }
         let (Some(signal), Some(from), Some(to), Some(method)) = (
             section.text("signal"),
@@ -347,23 +364,28 @@ impl Extractor {
                 id,
                 span: property.span,
             }),
-            Some(ScriptValue::Sub(id)) => self.sub_resource_use(&id, property),
+            Some(ScriptValue::Sub(id)) => self.check_sub_resource(&id, property.span),
             Some(ScriptValue::Null) | None => {}
         }
     }
 
-    /// Records the parse error for a `SubResource(id)` in `property` when no
+    /// Records the parse error for a `SubResource(id)` at `span` when no
     /// `[sub_resource]` above declares `id`. Godot rejects the file without a
     /// message (`scene/resources/resource_format_text.cpp`, 4.7-stable,
     /// line 114; 4.8-stable, line 115).
-    fn sub_resource_use(&mut self, id: &str, property: &Property<'_>) {
-        if self.sub_resource_ids.contains(id) {
-            return;
+    fn check_sub_resource(&mut self, id: &str, span: Span) {
+        if !self.sub_resource_ids.contains(id) {
+            self.report(span, format!("Unknown sub-resource id: {id}"));
         }
-        self.error.get_or_insert_with(|| ParseError {
-            line: property.span.line,
-            column: property.span.column,
-            message: format!("Unknown sub-resource id: {id}"),
+    }
+
+    /// Records a parse error at `span`, unless the file already has one: the
+    /// first error in the file wins.
+    fn report(&mut self, span: Span, message: String) {
+        self.error.get_or_insert(ParseError {
+            line: span.line,
+            column: span.column,
+            message,
         });
     }
 
@@ -389,7 +411,7 @@ impl Extractor {
             return;
         }
         if let Some(id) = value.call_argument("SubResource") {
-            self.sub_resource_use(id, property);
+            self.check_sub_resource(id, property.span);
             return;
         }
         if let (Some(path), Some(node)) = (value.call_argument("NodePath"), node) {
@@ -592,7 +614,7 @@ mod tests {
         let paths: Vec<&str> = facts
             .resource_paths
             .iter()
-            .map(|p| p.path.as_str())
+            .map(|path| path.path.as_str())
             .collect();
         assert_eq!(paths, ["res://level.tscn"]);
     }
@@ -627,6 +649,18 @@ mod tests {
         assert_eq!(
             (error.line, error.column, error.message.as_str()),
             (4, 1, "Unknown sub-resource id: 1")
+        );
+    }
+
+    #[test]
+    fn extract_reports_a_sub_resource_id_in_a_section_header() {
+        let text = "[gd_scene format=3]\n\n\
+                    [sub_resource type=\"Resource\" id=\"a\" meta=SubResource(\"a\")]\n";
+        let facts = extract("a.tscn", text.as_bytes(), GodotVersion::default());
+        let error = facts.parse_error.expect("a header can't use its own id");
+        assert_eq!(
+            (error.line, error.column, error.message.as_str()),
+            (3, 1, "Unknown sub-resource id: a")
         );
     }
 
