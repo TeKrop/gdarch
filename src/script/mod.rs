@@ -1,10 +1,11 @@
 //! The gdsyntax adapter: turns one `.gd` file into owned, unresolved facts.
 //! This is the only module that names gdsyntax.
 use std::collections::HashSet;
+use std::iter;
 
 use gdsyntax::ast::{self, AstNode, Member};
 use gdsyntax::kind::SyntaxKind;
-use gdsyntax::rowan::{NodeOrToken, WalkEvent};
+use gdsyntax::rowan::WalkEvent;
 use gdsyntax::{SyntaxNode, SyntaxToken, SyntaxTree};
 
 use crate::model::{
@@ -94,12 +95,15 @@ fn token_span(tree: &SyntaxTree, token: &SyntaxToken) -> Span {
 /// Where `node` sits, from its first to its last token that isn't trivia.
 /// `None` for a node with no such token.
 fn node_span(tree: &SyntaxTree, node: &SyntaxNode) -> Option<Span> {
-    let mut tokens = node
-        .descendants_with_tokens()
-        .filter_map(NodeOrToken::into_token)
-        .filter(|token| !token.kind().is_trivia());
-    let first = tokens.next()?;
-    let last = tokens.last().unwrap_or_else(|| first.clone());
+    // Walk in from both ends: a full walk would cost the whole subtree, and
+    // calls nest.
+    let range = node.text_range();
+    let forward = iter::successors(node.first_token(), SyntaxToken::next_token);
+    let mut forward = forward.take_while(|token| token.text_range().end() <= range.end());
+    let first = forward.find(|token| !token.kind().is_trivia())?;
+    let backward = iter::successors(node.last_token(), SyntaxToken::prev_token);
+    let mut backward = backward.take_while(|token| token.text_range().start() >= range.start());
+    let last = backward.find(|token| !token.kind().is_trivia())?;
     Some(between(tree, &first, &last))
 }
 

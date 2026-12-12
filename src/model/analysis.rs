@@ -250,8 +250,8 @@ pub(crate) struct InheritedScene {
     pub(crate) depth: usize,
 }
 
-/// Copies everything but `lines`, which `graph::build` moves in from the
-/// facts, and `depths`, which it computes.
+/// Copies everything but `lines` and `calls`, which `graph::build` moves in
+/// from the facts, and `depths`, which it computes.
 impl From<&ScriptFacts> for Script {
     fn from(facts: &ScriptFacts) -> Self {
         Self {
@@ -261,7 +261,7 @@ impl From<&ScriptFacts> for Script {
             signals_by_name: facts.signals_by_name.clone(),
             members_by_name: facts.members_by_name.clone(),
             signal_uses: facts.signal_uses.clone(),
-            calls: facts.calls.clone(),
+            calls: Vec::new(),
             depths: Vec::new(),
             lines: LineViews::default(),
         }
