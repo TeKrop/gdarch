@@ -12,7 +12,6 @@ Versions read on 2026-12-12:
 | semgrep | `v1.189.0` | `semgrep/semgrep` at that tag. The docs site has no versions and the docs repo is not public, so every semgrep claim cites the rule schema, tests or engine source. |
 | gdtoolkit (gdlint) | `4.5.0` | `Scony/godot-gdscript-toolkit` at that tag |
 
-Every link in this file is written out in full.
 
 ## What each tool can ban
 
