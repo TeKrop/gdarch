@@ -121,7 +121,8 @@ The parser is **gdsyntax**, pinned to an exact version. The `script` module is t
 - private member accesses `x._name` with the receiver;
 - members named by a string: `call()`, `callv()`, `call_deferred()`, `set()` and `get()` with a string or `StringName` literal first, with what the receiver is when the script tells: the own object, a typed local or parameter, a node lookup, an engine getter, or a member variable of the class whose declaration says what it holds;
 - comment and `##` doc-comment spans, which suppressions read;
-- the three line views that project rules match: `raw`, `code` and `identifiers` (see [6.1](#61-matching));
+- calls, for the `call` matcher: each call expression with its callee, its receiver chain as written (each segment with whether the code calls it, a leading `self.` dropped) and its span (see [6.1](#61-matching));
+- class names, for the `class` matcher: each class name written in code with its span, apart from the name a declaration creates;
 - parse errors, which turn into parse warnings.
 
 Name resolution has two halves. `script` resolves per-file scopes (locals, parameters, members, inner classes) and filters shadowed names. Names it can't resolve become open references with a line. `graph` resolves those across the project.
@@ -141,6 +142,7 @@ The parser stays swappable. Switching to a gdsyntax fork is a `Cargo.toml` chang
 - `[editable path=]` entries;
 - `ExtResource(...)` property values that reference `.tscn` or `.tres` files, and exported `NodePath` values;
 - complete `res://` or `uid://` string values in properties, which `missing-resource-path` reads and which make no dependency;
+- the key and span of every property line in `[node]`, `[sub_resource]` and `[resource]` sections, which the `scene_property` matcher reads (6.1);
 - whether the root node is an instance of another scene (an inherited scene).
 
 The `format=` number doesn't identify the engine version, since most 4.7 files still write `format=3`. Godot writes `format=4` only for a file that holds a byte array over 64 bytes or a `PackedVector4Array` (`scene/resources/resource_format_text.h`, 4.7-stable and 4.8-stable, lines 46-48). A node may carry `unique_id`, `parent_id_path` and `owner_uid_path` keys, and a connection `from_uid_path` and `to_uid_path` keys (`scene/resources/resource_format_text.cpp`, 4.7-stable, lines 2031-2047 and 2116-2126; 4.8-stable, lines 1975-1991 and 2060-2070). gdarch reads none of them. Godot writes no `load_steps`.
@@ -533,31 +535,112 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 A project rule is a table in `gdarch.toml`, of one of two kinds. It cites no source.
 
-- `[[forbid]]` (6.1 to 6.4, 6.6): a regex matched against each line of the files it covers, after gdarch masks comments and strings using the parse tree. Its examples run on every run.
+- `[[forbid]]` (6.1 to 6.4, 6.6): code the files it covers must not hold, named through four matchers that read the syntax tree.
 - `[[require]]` (6.7): a companion file or folder each source file needs.
 
 Both kinds share `id`, `message` and `exclude`, with the same config errors, and the machinery of 6.5. An ID is unique across both kinds. A project rule reads only project files and never flags an external file.
 
 ### 6.1 Matching
 
-- The regex engine is `fancy-regex`, because lookaround is needed (`Game(?!\.Rules)`). Flags are inline (`(?i)`), and there is no `flags` field. A pattern that hits the backtrack limit is a config error naming the rule, file and line.
-- Scan modes:
-  - `raw`: the line as written.
-  - `code` (default): `#` and `##` comments removed, strings kept.
-  - `identifiers`: comments removed, and the contents of string, `&"StringName"` and `^"NodePath"` literals blanked, with the quotes kept. `$Path` and `%Name` stay.
-- `.tscn` and `.tres` lines are always read raw, whatever the mode.
-- One violation per line, at the column of the first match.
-- `pattern` is the only matcher.
+A `[[forbid]]` rule matches facts, never text. The set of matchers is closed, and no config names a grammar node, so a parser change breaks no config. Matching is syntactic: it compares names as the code writes them, and never reads the contents of a string or comment. Line breaks, spaces and comments inside an expression don't count, so a call split over two lines matches like one line.
 
-### 6.2 Examples
+| Matcher | Reads | Matches |
+|---|---|---|
+| `call` | `.gd` | A call expression, by the callee and the receiver chain as written: `print(x)`, `Time.get_ticks_msec()`, `get_tree().change_scene_to_file(p)`, `Log.info(x)`. Any callee, engine or project. `call`, `emit_signal` and `connect` are ordinary methods here, with no condition on their arguments. A function named without a call (`timeout.connect(print)`, `Callable(self, "print")`) doesn't match. |
+| `class` | `.gd` | A class name written in code, engine (`Area2D`, `Timer`, `PhysicsServer2D`) or project (`class_name`, inner class, enum), in any position: a variable, parameter or return type, `is`, `as`, `extends`, `Foo.new()`, the receiver of a static call. The whole written name counts: `GameLog.Entry` names the inner class and `GameLog.Kind.MOVE` the enum `GameLog.Kind`, not `GameLog`, while `GameLog.new()` names `GameLog`. gdarch tells them apart from what the project declares. A declaration never matches: `class_name GameLog`, `class Entry:` and `enum Kind` create the name and don't use it. The `extends` part of a declaration does (`class Entry extends GameLog:` flags `GameLog`), and so do uses in the declaring file. Autoload names are not classes. |
+| `emit` | `.gd` | An emit of a named signal, with its receiver as written: `tween.finished.emit()`, and `tween.emit_signal("finished")` with a literal name. |
+| `scene_property` | `.tscn`, `.tres` | A `key = value` property line in a `[node]`, `[sub_resource]` or `[resource]` section, by its key. No node type filter. |
 
-- `match` and `no_match` are optional, and empty by default. They are tests of the pattern: a `match` example catches a pattern that misses a line it should flag, and a `no_match` example catches one that flags a line it shouldn't. A `no_match` is a near-miss test (`blueprint()` for `\bprint\(`), not an exception list.
-- Examples are real GDScript source, masked with the rule's scan mode, so they test the mask as well as the pattern. An example may span lines and is judged as a small file: `match` passes if at least one line is flagged, and `no_match` passes if none is.
-- Examples run on every run, before any rule. A failing example is a config error (exit 2), and the message prints the masked text.
+The class matcher and `forbidden-use` overlap on project classes, which is accepted. `forbidden-use` forbids a dependency between files, whatever the mechanism. The class matcher forbids a written name. Autoload names stay with `forbidden-use` and `allowed-autoloads`.
 
-### 6.3 Variables
+Known limits, all from matching what the code writes:
 
-`[vars.<name>]` has `glob` and `regex`. The regex runs on each raw line of the project files the glob matches, and the first group of each match is one capture, unless it is empty. A regex with no group is a config error. Variables never read external files. `<<name>>` in a pattern becomes the alternation of every capture across those files, each escaped and sorted, as a non-capturing group: `(?:fire|ice\.shard)`. A variable that captures nothing is a config error, used or not. A variable regex that hits the backtrack limit is a config error too, and the error names the variable, file and line.
+- `var t := Time` then `t.get_ticks_msec()` doesn't match `Time.get_*`.
+- A name is never resolved. In `game_log.gd` or a subclass of `GameLog`, `Entry.new()` and `var e: Entry` don't match `GameLog.Entry`. A rule that wants them adds `Entry`.
+- With no position filter, `class = ["*Spell"]` flags `Spell` in every position, so it can't ban `is *Spell` and keep `var ward: WardSpell`. Such a rule lists its classes.
+
+Project rules don't match member access by name, field writes, declarations, literal arguments (`has_feature("editor")`), substrings of identifiers, comparisons, dictionary literals or string contents. Checks like these go to a separate script.
+
+### 6.2 Entries
+
+Each matcher takes a non-empty list of entries. Case counts in every entry, as in GDScript. `*` matches zero or more characters, as in the path globs of the same file.
+
+```toml
+call = ["print", "Time.get_*", "Log.*", "get_tree().create_timer", "*.change_scene_to_file"]
+emit = ["*.finished"]
+class = ["Timer", "GameLog.Entry", "GameLog.*", "*Server2D"]
+scene_property = ["pivot_offset", "theme_override_constants/separation", "shader_parameter/*"]
+```
+
+**`call` and `emit`.** An entry is a dotted chain written the way the code is. Its last segment is the callee (`call`) or the signal (`emit`), and the segments before it are the receiver chain.
+
+- A receiver segment is a GDScript identifier. When the code calls it, the entry writes `()` after it, with no arguments: `get_tree().create_timer` matches `get_tree().create_timer(1.0)` whatever the arguments, and `get_tree.create_timer` matches only a property named `get_tree`. The last segment never takes `()`.
+- `$Path`, `%Name`, subscripts (`a[0]`) and `super` can't be written as segments. Only a leading `*.` covers them.
+- An entry with no dot (`print`) matches only a call with no written receiver.
+- A leading `self.` in the code doesn't count: `self.foo()` is `foo()`, and `self.tween.finished.emit()` is `tween.finished.emit()`.
+- The entry covers the whole receiver chain, not its end. `Time.get_ticks_msec` doesn't match `x.Time.get_ticks_msec()`, and `get_tree().create_timer` doesn't match `node.get_tree().create_timer()`.
+- `*` inside a segment is a glob: `Time.get_*`, `Log.*`, `*.change_scene_to_*`. A leading `*.` matches any written receiver of one or more segments, of any form, and never a call with no receiver: `*.finished` flags `tween.finished.emit()` but not the class's own `finished.emit()`. A rule that wants both lists both: `call = ["play", "*.play"]`.
+- An `emit` entry names the signal, not the `emit` method: `emit = ["*.finished"]` flags `tween.finished.emit()` and `tween.emit_signal("finished")`.
+
+| Entry | Code | Matches |
+|---|---|---|
+| `print` | `self.print("x")` | yes |
+| `print` | `logger.print("x")` | no |
+| `*.create_timer` | `node.get_tree().create_timer(1)` | yes |
+| `get_tree().create_timer` | `node.get_tree().create_timer(1)` | no |
+| `*.finished` (`emit`) | `tween.emit_signal("finished")` | yes |
+| `*.finished` (`emit`) | `finished.emit()` | no |
+| `*.play` | `$Anim.play()` | yes |
+
+**`class`.** A dotted chain as the code writes it, each segment a GDScript identifier: `Timer`, `GameLog.Entry` (an inner class), `GameLog.Kind` (an enum). `*` inside a segment is a glob: `*Spell`, `GameLog.*`. No `()` and no leading `*.`.
+
+**`scene_property`.** The key as Godot stores it, with any quotes removed: `pivot_offset`, `theme_override_constants/separation`, `metadata/_tab_index`. Any character except whitespace. `*` is the only special character, and it matches across `/`: `shader_parameter/*`, `theme_override_*`. Godot writes a key without quotes unless it holds `=`, `"`, `;`, `[`, `]`, a space, a control character or a non-ASCII character (`String::property_name_encode`, `core/string/ustring.cpp`, 4.7-stable, lines 5053-5064; 4.8-stable, lines 5068-5079), so `/`, `:`, `.` and `-` appear in keys without quotes. A key with a space can't be written as an entry.
+
+Config errors, in every matcher: a bare string instead of a list, an empty list, an empty entry, and `*` alone.
+
+- `call` and `emit`: an empty segment (`Time..get`, `.print`, `print.`); a character other than identifier characters, `*` and `()`; arguments inside `()`; `()` on the last segment (`print()`); an entry that starts with `self.`, which could never match; `*.*`; `**`; a lone `*` mid-chain (`a.*.b`).
+- `emit`: an entry that ends with `.emit`, with a message that says to write the signal.
+- `class`: an empty segment (`GameLog..Entry`, `.Timer`, `Timer.`); a character other than identifier characters and `*`; `()` anywhere; a leading `*.`.
+- `scene_property`: whitespace in the entry.
+
+Config warnings (7.10):
+
+- a duplicate entry in one list;
+- a `class` entry without `*` that names no class of the target Godot version and no `class_name`, inner class or enum of the project, or a `class` entry with `*` that matches none of them. gdarch knows no engine enums, so `Node.ProcessMode` gets this warning too. An entry with no dot that is the short name of a project inner class or enum (`Entry`, `Kind`) gets none, since it matches code the file writes. Like a port no script extends, the rule isn't wrong, it does nothing;
+- a `class` entry that names an autoload, with its own message, which points to `forbidden-use`.
+
+`call`, `emit` and `scene_property` entries get no name check. A typo such as `call = ["prnt"]` looks the same as a rule the project respects.
+
+### 6.3 Violations
+
+- One violation per occurrence, not one per line.
+- The span follows 10.1: the whole call expression for `call` and `emit`, from the written receiver chain to the closing parenthesis, over several lines when the call is split; the whole written class name for `class`; the property from its key to the end of its value for `scene_property`.
+- The message is the rule's `message`, then ``Matches `<entry>`.``, with the entry as written in the config:
+
+```text
+app/main.gd:12:10: error[main-owns-screen-swaps] Only Main swaps screens. Matches `*.change_scene_to_file`.
+```
+
+- One violation per matcher and occurrence. When several entries of one list match the same code (`Time.get_*` and `Time.get_ticks_msec`), the violation names the first matching entry in config order. Two matchers on the same code give two violations at their own spans: `class = ["Time"]` flags `Time`, and `call = ["Time.get_ticks_msec"]` flags the whole call.
+
+The baseline key is the code rewritten as the narrowest entry that would match it, built from the syntax tree. The config entry that matched goes only in the message (9.2).
+
+| Matcher | Code | Key |
+|---|---|---|
+| `call` | `self.get_tree().create_timer(1.0)` | `get_tree().create_timer` |
+| `call` | `get_node("A").play()` | `get_node().play` |
+| `call` | `$Anim.play()` | `$Anim.play` |
+| `emit` | `tween.finished.emit()`, `tween.emit_signal("finished")` | `tween.finished` |
+| `emit` | `self.finished.emit()` | `finished` |
+| `class` | `var t: Timer` and `Timer.new()` in one file | `Timer`, count 2 |
+| `class` | `GameLog.Kind.MOVE` | `GameLog.Kind` |
+| `scene_property` | `pivot_offset = Vector2(8, 8)` on two nodes of one scene | `pivot_offset`, count 2 |
+
+- `call` and `emit`: the receiver chain as written with a leading `self.` dropped, `()` kept on a called segment and arguments dropped in every segment. A receiver an entry can't write (`$Anim`, `%Name`, `a[0]`, `super`) stays as written, whitespace collapsed and comments dropped. An emit keys by the signal and its receiver chain, so both ways to emit give one key.
+- `class`: the whole class name the matcher recognized, without the members after it and without its position.
+- `scene_property`: the key alone, without the node path or the value, so renaming a node in the editor makes no entry stale.
+
+Reformatting a call, changing an argument or editing the config entry (`Time.get_ticks_msec` to `Time.get_*`) changes no key. `get_node("A").play()` and `get_node("B").play()` share one key with a count of 2.
 
 ### 6.4 Fields
 
@@ -567,12 +650,23 @@ Unknown keys are config errors.
 |---|---|---|---|
 | `id` | yes | | not kebab-case, duplicates another project rule, or equals a built-in ID, `all` or `stale-baseline-entry` |
 | `message` | yes | | empty or multi-line. No placeholders. |
-| `paths` | no | every project file | empty, absolute, `res://`, `..`, or an entry matching no project file. When the entry matches files that the top-level `exclude` or a `.gdignore` removes, the error says so. When it matches only files of other types, the error says it matches no `.gd`, `.tscn` or `.tres` file. |
+| `paths` | no | every project file | empty, absolute, `res://`, `..`, or an entry matching no project file. When the entry matches files that the top-level `exclude` or a `.gdignore` removes, the error says so. When it matches only files that none of the rule's matchers read (6.1), the error says which file types they read. |
 | `exclude` | no | `[]` | same path errors as `paths`. An entry that removes nothing is a config warning. |
-| `scan` | no | `"code"` | not `raw`, `code` or `identifiers` |
-| `pattern` | yes | | doesn't compile, names an unknown or empty variable, or hits the backtrack limit |
-| `match` | no | `[]` | an example not flagged |
-| `no_match` | no | `[]` | an example flagged |
+| `call` | no | | see 6.2 |
+| `class` | no | | see 6.2 |
+| `emit` | no | | see 6.2 |
+| `scene_property` | no | | see 6.2 |
+
+A table needs at least one matcher, and one with none is a config error. A table with several matchers flags what any of them finds:
+
+```toml
+[[forbid]]
+id = "magik-reads-no-clock"
+message = "Magik reads time from the game clock."
+paths = ["app/magik/"]
+call = ["Time.get_ticks_msec", "OS.get_ticks_usec"]
+class = ["Timer"]
+```
 
 Paths are globs relative to the project root, and a directory stands for every file below it. `exclude` follows gitignore rules, so a bare `log.gd` matches that name in any folder. Project rules read only project files and never flag external files.
 
@@ -580,26 +674,30 @@ A `[[forbid]]` rule reads the same files as the built-in rules: the `.gd`, `.tsc
 
 ### 6.5 Shared machinery
 
-A project rule's ID works in `[rules]` level overrides and custom presets, like a built-in ID. It starts at `error` whatever the preset, and neither table has a `level` field. Suppressions and the baseline work on it unchanged: a `[[forbid]]` violation sits on a line, keyed by the matched text, and a `[[require]]` violation covers a file, keyed by the missing companion. `--statistics` counts both kinds under `project rules`. If a later release adds a built-in with the same ID, the user renames their rule.
+A project rule's ID works in `[rules]` level overrides and custom presets, like a built-in ID. It starts at `error` whatever the preset, and neither table has a `level` field. Suppressions and the baseline work on it unchanged: a `[[forbid]]` violation has a span, keyed by the code rewritten as an entry (6.3), and a `[[require]]` violation covers a file, keyed by the missing companion. `--statistics` counts both kinds under `project rules`. If a later release adds a built-in with the same ID, the user renames their rule.
 
 ### 6.6 Example
 
 ```toml
-[vars.spell_ids]
-glob = "app/magik/spells/*.tres"
-regex = '^id = &"(\w+)"'
-
 [[forbid]]
 id = "print-through-log"
 message = "Every print() in app/ goes through Log."
 paths = ["app/"]
 exclude = ["log.gd"]
-pattern = '\bprint(_rich)?\('
-match = ['print_rich("[b]hi[/b]")']
-no_match = ['blueprint()', 'Log.info("hi")  # print(x)']
+call = ["print", "print_rich"]
+
+[[forbid]]
+id = "no-manual-tween-finished"
+message = "Only a Tween emits its finished signal."
+emit = ["*.finished"]
+
+[[forbid]]
+id = "no-hardcoded-pivot"
+message = "Set pivots in code from the size."
+scene_property = ["pivot_offset"]
 ```
 
-teklondike's 31 forbid rules in `scripts/archlint.toml` are a test corpus, not a spec.
+teklondike's 31 forbid rules in `scripts/archlint.toml` are a test corpus, not a spec. The checks the four matchers can't express stay in its archlint script.
 
 ### 6.7 `[[require]]`
 
@@ -620,7 +718,7 @@ exclude = ["app/game/rule.gd"]
 companion = "tests/game/test_{1}.gd"
 ```
 
-Unknown keys are config errors. There is no `match`, `no_match` or `scan`.
+Unknown keys are config errors. There is no matcher field.
 
 | Field | Required | Meaning | Config error when |
 |---|---|---|---|
@@ -664,7 +762,6 @@ app/ui/hud.gd: error[tests-mirror-app] tests/ mirrors app/. Missing `tests/ui/`.
 | `[rules]` | rule entries keyed by rule ID, built-in or project |
 | `[[forbid]]` | a project rule, see 6 |
 | `[[require]]` | a project rule that needs a companion file, see 6.7 |
-| `[vars.<name>]` | a project-rule variable, see 6.3 |
 
 ### 7.3 Presets
 
@@ -772,13 +869,15 @@ Config errors: an entry with an empty `from` or `to`, a `from` or `to` entry tha
 
 ### 7.10 Config warnings
 
-Config warnings print on stderr like parse warnings. They aren't violations, they don't change the exit code, they never go into the baseline, and in `json` they go in the `warnings` list. The first seven below always show, even with a focus or `--quiet`. Unused allows and unused per-rule `exclude` entries follow the focus (see [11](#11-command-line-interface)).
+Config warnings print on stderr like parse warnings. They aren't violations, they don't change the exit code, they never go into the baseline, and in `json` they go in the `warnings` list. The first nine below always show, even with a focus or `--quiet`. Unused allows and unused per-rule `exclude` entries follow the focus (see [11](#11-command-line-interface)).
 
 - a setting on a rule that resolves to `off`, unless only a `check` level flag turns it off (7.5);
 - a `protected-use` `allow` entry that no dependency into its protected files uses in this run;
 - a port that no script extends;
 - a top-level `exclude` entry that removes nothing;
 - a project rule's `exclude` entry that removes nothing;
+- a duplicate entry in one `[[forbid]]` matcher list (6.2);
+- a `class` entry that names no class, or names an autoload (6.2);
 - `project.godot` targets a Godot version older than the oldest supported one (2.4);
 - `project.godot` targets a Godot version newer than the newest supported one (2.4);
 - an unused inline allow or a per-rule `exclude` entry that excludes no violation (see [8.3](#83-unused-allows-and-entries)).
@@ -862,11 +961,13 @@ An entry is `rule` + `path` + `key` + `count`, or `value` for threshold rules. T
 - dependency rules: the target file;
 - node-access rules: the call as written, whitespace collapsed;
 - signal rules: the signal name;
-- `[[forbid]]`: the matched text;
+- `[[forbid]]`: the code rewritten as an entry (6.3);
 - `[[require]]`: the missing companion;
 - `dependency-cycle`, `class-ref-cycle` and `folder-cycle`: one entry per inner file pair, `path` the from-file and `key` the to-file.
 
 A run groups its violations by rule, path and key. If it finds more than the count allows, every occurrence of that key fails, and its message ends with `(baseline allows 2, found 3)`, or `(baseline allows 50, measured 53)` for a threshold rule. A stale entry uses the same wording. A violation with several keys, like a tangle, is baselined only when every key is.
+
+An entry names no matcher, so in a `[[forbid]]` rule with `call = ["finished"]` and `emit = ["finished"]`, `finished()` and `finished.emit()` share the key `finished` and one count. This is a known limit. A matcher prefix in the key (`emit:finished`) can come later if a rule needs it, and only that rule's entries would go stale.
 
 ### 9.3 Threshold rules
 
@@ -1011,7 +1112,7 @@ Every format prints paths with `/` and no `res://`. `concise`, `regular`, `full`
 |---|---|
 | 0 | no `error`-level violation that isn't baselined, and no stale entry. Warnings are allowed. |
 | 1 | at least one `error`-level violation that isn't baselined, or a stale baseline entry |
-| 2 | a usage or config error found before any rule runs: unknown config keys, a failing project-rule example, no `project.godot`, a Godot 3 project (2.4), a malformed baseline. Also a `check -o` file that can't be written, found after the rules ran. |
+| 2 | a usage or config error found before any rule runs: unknown config keys, no `project.godot`, a Godot 3 project (2.4), a malformed baseline. Also a `check -o` file that can't be written, found after the rules ran. |
 | 101 | a panic (Rust's default) |
 
 - A file that fails to parse prints a warning on stderr and is counted as `unparsed`. It never changes the exit code.
@@ -1107,7 +1208,7 @@ A closed `Format` enum (`Concise`, `Regular`, `Full`, `Json`, `Github`, `Sarif`)
 ### 12.6 Speed, determinism and cache readiness
 
 - **Target.** A cold run takes under 1 s on a laptop on every corpus, the largest being material-maker (431 files) and Pixelorama (331 files). `just bench` runs hyperfine on the release binary against each corpus, cloned at pinned commits into a gitignored folder. It reports times and never fails CI. Measured on a laptop with the corpora at their v0.1 pins: 129 ms on material-maker, 125 ms on Pixelorama and 372 ms on gozen, the slowest.
-- **No cache in v0.1.** rayon parallelizes extraction. The walk stays single-threaded. Each file is read once, and a `.gd` file's facts carry the three line views project rules match.
+- **No cache in v0.1.** rayon parallelizes extraction. The walk stays single-threaded. Each file is read once.
 - **Determinism.** Before any reporter runs, gdarch sorts violations on the total key path, line, column, end line, end column, rule ID, message. Iteration over hash maps is linted (`iter_over_hash_type`), but `.iter().map(...)` chains aren't, so the final sort stays. A snapshot test runs the same corpus several times and checks that the output is byte-identical.
 - **Cache-ready guarantees.** Extraction is pure (section 3). Facts keep references unresolved, owned and project-relative. Config that changes extraction is kept apart from rule config, and in v0.1 extraction reads no config at all. The graph and every rule rerun every time, and violations are never cached.
 - **The cache, for after v0.1.** A map from file to (content hash, facts). If a file's modification time and size match, reuse its facts without reading it. Otherwise read and hash it, and reuse the facts if the hash matches. Otherwise parse again. A new gdarch or parser version invalidates everything, and config never does. Known gap: an edit within the clock's resolution that keeps the size passes the first check.
@@ -1370,7 +1471,7 @@ No aliases, no `watch` and no `new-rule` scaffold.
 | CLI reference, from clap: each command's help, with its description and examples, in the terminal palette | generated |
 | Contributor guide: the checklist in 12.4 | hand |
 | How gdarch works: the pipeline, the domains and their models, with Mermaid diagrams | hand |
-| `schema/config-v1.json` and `schema/output-v2.json`, from `schemars` | generated |
+| `schema/config-v2.json` and `schema/output-v2.json`, from `schemars` | generated |
 
 A rule page shows the doc-comment prose, then `## Diagram` with the rule's optional Mermaid diagram (`diagram` in its `Meta`, left out of `gdarch rule <id>`), then `## How to fix` with the `fix` from its `Meta`: prose that names the Godot feature and links its 4.7 docs page, then the files before and after the fix, from the fixture projects `tests/fixtures/<id>-fix/before/` and `tests/fixtures/<id>-fix/after/`. A test checks that the rule flags the first and passes the second. Then comes `## Why` with the `why` from its `Meta` (also in `gdarch rule <id>`), the settings with defaults, the presets and level, the baseline key, and each source as a line like `Verified: KidsCanCode, node communication 4.x`, followed by its note. Each source names its publisher apart from its title. The sources page has one section per publisher and one subsection per title, and lists the rules that cite each one.
 
@@ -1382,6 +1483,7 @@ The CLI reference shows each help screen as a plain `text` block. The pages hold
 - The `nav` in `docs/zensical.toml` is generated too, between two marker comments, so a new rule needs no hand edit. A new hand page goes in `nav()` or `NAV_TAIL` in `src/docs/nav.rs`. The nav has one tab per top-level entry: gdarch, the home page, then User guide, Rules, Internals and Sources. The home page's title is the banner image, so the page shows no title text. The rest of the file is hand-written.
 - There are no versioned docs. The site shows the latest release.
 - Each schema file has its version in its name and stays in the repo, so old schema URLs keep working when a deploy replaces the site.
+- An added config key edits the current config schema in place. A removed or renamed key starts a new number, and the old file stays unchanged, read by no test, as `output-v1.json` does (10.3). `config-v2.json` started when `pattern`, `scan`, `match`, `no_match` and `[vars]` went (6), so an editor pointing at `config-v1.json` still accepts a config that uses none of them.
 
 ### 15.4 Deploy
 
@@ -1534,6 +1636,7 @@ Places where the tickets left a gap or disagreed, and the reading this spec take
 - **`.gdignore` targets** (4.4). A path into a `.gdignore` or dot folder counts as unresolved even when the file is on disk, since Godot doesn't import it and an export leaves it out. The user picked this in #48. `missing-resource-path` reads "names no file or folder" literally instead (#191): a path below a `.gdignore` folder is on disk, so it isn't reported. A dot folder is still reported.
 - **Constant `load` paths** (4.4). "A `load` path that is a literal" is read to include a constant that one string literal sets. A `load` or `preload` of `Class.NAME`, where `Class` is a project class or a singleton autoload, or of a bare `NAME` that no parameter or local hides, follows the constant. The search starts at `Class`'s script, or for a bare name at the class the call sits in and then each class around it, and walks up the `extends` chain to the first class that declares `NAME`. When that declaration is such a `const`, its string resolves like the same literal written at the call, so a relative `preload` path starts at the calling script's folder, as `GDScriptAnalyzer::reduce_preload` joins it to the preloading script's folder (`modules/gdscript/gdscript_analyzer.cpp`, 4.7-stable, lines 4723-4745; 4.8-stable, lines 4790-4812). Any other declaration, or none, leaves the call unresolved, and so does any other argument, such as `A if c else B`. When the walk meets a script that failed to parse, at the declaring class or before it, the call resolves to nothing, as for names, since that class may declare `NAME`. Only a `const` counts, since GDScript rejects an assignment to one. #215 added it.
 - **Unparsed scenes.** A syntax error in a `.tscn` or `.tres` file is a parse warning and counts as `unparsed`, like a script's. So is an `ext_resource` entry without `path`, `type` or `id`, with Godot's message, such as `Missing 'type' in external resource tag`. Godot rejects the whole file with `ERR_FILE_CORRUPT` (`scene/resources/resource_format_text.cpp`, 4.7-stable, lines 466-485; 4.8-stable, lines 457-473). gdarch still reads the rest of the file, and an entry with an `id` and a `path`. So is a `SubResource("...")` whose id no `[sub_resource]` entry above it declares, with the message `Unknown sub-resource id: <id>`. This holds in a section header too, since Godot parses the headers after the first section with its resource parser (`scene/resources/resource_format_text.cpp`, 4.7-stable, lines 287, 380, 403, 532 and 646; 4.8-stable, lines 289, 381, 399, 519 and 626). It reads the first section's header before that parser knows sub-resources, and fails to load the id as a path instead (4.7-stable, lines 1194 and 1203-1205; 4.8-stable, lines 1164 and 1173-1175), with `Can't load resource at path` (`core/variant/variant_parser.cpp`, 4.7-stable, lines 1116 and 1124-1173; 4.8-stable, lines 1047 and 1052-1101). gdarch reports `Unknown sub-resource id: <id>` there too. An entry's properties may use its own id, but its header may not. Godot fails without a message (`scene/resources/resource_format_text.cpp`, 4.7-stable, lines 114 and 630; 4.8-stable, lines 115 and 610). gdarch reads on. So is a `[node]` without a `name` at Godot 4.8, with Godot's message `Missing 'name' field from node tag`: `_parse_node_tag` fails with `ERR_FILE_CORRUPT` (`scene/resources/resource_format_text.cpp`, 4.8-stable, lines 201-207). At 4.7 it skips the missing name and reads on, so gdarch reports nothing (`scene/resources/resource_format_text.cpp`, 4.7-stable, lines 202-204; 4.8-stable, lines 201-207). gdarch skips the nameless node and reads the rest at both versions. So is a `[connection]` without `from`, `to`, `signal` or `method`, with Godot's 4.7 message for the first one missing in that order, such as `missing 'method' field from connection tag`. Godot rejects the whole scene with `ERR_FILE_CORRUPT` (`scene/resources/resource_format_text.cpp`, 4.7-stable, lines 312-334; 4.8-stable, lines 313-335, where the message starts with `Missing`). gdarch skips the connection and reads the rest. A `^"..."` literal is a syntax error, since Godot's scene format has none. A 3.x `@"..."` StringName still reads (`core/variant/variant_parser.cpp`, 4.7-stable, lines 263-266 and 509; 4.8-stable, lines 264-267 and 510). The warning names the first error in the file. One in `project.godot` stays silent.
+- **`[[forbid]]` keys after the regex.** [The baseline key of a project rule violation](https://github.com/TeKrop/gdarch/issues/325) changed the key text of one rule kind and kept `baseline_version` at 1, since the file format doesn't change. A baseline written with regex keys (`print(`) gets stale entries (9.4) once its rules are rewritten, and `gdarch baseline --add` records the new keys. A version bump would have made every older baseline an error, even one with no `[[forbid]]` entry.
 - **Glob matching.** Only `ignore` is named, for the walk and gitignore patterns. Matching the other config globs is an implementation detail.
 - **Quotes** in every source still need checking against the `/en/4.8/` pages before a rule page cites them. The abmarnie quotes were checked on 2026-11-15.
 
@@ -1550,7 +1653,7 @@ Places where the tickets left a gap or disagreed, and the reading this spec take
 | [The v0.1 rule list](https://github.com/TeKrop/gdarch/issues/8) | rules and sources |
 | [Output formats and exit codes](https://github.com/TeKrop/gdarch/issues/9) | formats, JSON, exit codes |
 | [Measure parser false errors on Godot's test scripts](https://github.com/TeKrop/gdarch/issues/10) | parser measurement |
-| [The shape of project rules](https://github.com/TeKrop/gdarch/issues/11) | `[[forbid]]` |
+| [The shape of project rules](https://github.com/TeKrop/gdarch/issues/11) | `[[forbid]]`, its regex replaced by #310 |
 | [What to learn from broquel](https://github.com/TeKrop/gdarch/issues/12) | prior art |
 | [What to learn from gdhealth](https://github.com/TeKrop/gdarch/issues/13) | prior art, discovery |
 | [Scene-structure rules from abmarnie's advice](https://github.com/TeKrop/gdarch/issues/15) | scene inheritance, editable children |
@@ -1576,3 +1679,11 @@ Places where the tickets left a gap or disagreed, and the reading this spec take
 | [What folder-cycle compares by default](https://github.com/TeKrop/gdarch/issues/40) | siblings at every depth |
 | [Which import-linter contracts gdarch offers](https://github.com/TeKrop/gdarch/issues/109) | independent layers, `protected-use` |
 | [Revisit the forbidden contract for "A may not use X"](https://github.com/TeKrop/gdarch/issues/297) | `forbidden-use` |
+| [Chart project rules that match the syntax tree](https://github.com/TeKrop/gdarch/issues/310) | matchers replace the `[[forbid]]` regex |
+| [The set of project rule matchers](https://github.com/TeKrop/gdarch/issues/315) | the four matchers, what stays out |
+| [The shape of a project rule table without regex](https://github.com/TeKrop/gdarch/issues/316) | `[[forbid]]` fields, violations |
+| [How a pattern names the callee and its receivers](https://github.com/TeKrop/gdarch/issues/317) | `call` and `emit` entries |
+| [What a config that keeps the regex fields gets](https://github.com/TeKrop/gdarch/issues/318) | removed keys, `config-v2.json` |
+| [The baseline key of a project rule violation](https://github.com/TeKrop/gdarch/issues/325) | `[[forbid]]` keys |
+| [How a class or scene_property entry is written](https://github.com/TeKrop/gdarch/issues/326) | `class` and `scene_property` entries, `*` |
+| [Does a class declaration match the class matcher](https://github.com/TeKrop/gdarch/issues/327) | declarations never match |
