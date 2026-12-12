@@ -89,7 +89,7 @@ expression: calls
   {
     "receiver": [
       {
-        "Written": "a [0]"
+        "Written": "a[0]"
       }
     ],
     "callee": "play",

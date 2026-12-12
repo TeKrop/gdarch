@@ -1,9 +1,5 @@
-//! The entries of a `[[forbid]]` matcher list: the checks every matcher
-//! shares, and the grammar of `call` (SPEC.md §6.2).
-use std::ops::Range;
-
-use toml::Spanned;
-
+//! The grammar of a `call` entry of `[[forbid]]`, and how it matches a
+//! call (SPEC.md §6.2).
 use crate::model::{Call, Segment};
 
 /// One `call` entry: a dotted chain written the way the code is.
@@ -23,52 +19,6 @@ struct EntrySegment {
     glob: String,
     /// Whether `()` follows it.
     called: bool,
-}
-
-/// The entries of one matcher list, each parsed with its text, and a
-/// config warning at each entry that repeats an earlier one (SPEC.md §7.10).
-pub(super) struct Entries<T> {
-    pub(super) parsed: Vec<(T, String)>,
-    pub(super) duplicates: Vec<(Range<usize>, String)>,
-}
-
-/// The entries of the matcher list `field`, parsed with `parse`, or the
-/// span and message of the first config error. The checks every matcher
-/// shares come first: an empty list, an empty entry, `*` alone.
-pub(super) fn entries<T>(
-    field: &str,
-    list: &Spanned<Vec<Spanned<String>>>,
-    parse: fn(&str) -> Result<T, String>,
-) -> Result<Entries<T>, (Range<usize>, String)> {
-    if list.get_ref().is_empty() {
-        return Err((list.span(), format!("`{field}` is empty, leave it out")));
-    }
-    let mut entries = Entries {
-        parsed: Vec::new(),
-        duplicates: Vec::new(),
-    };
-    for entry in list.get_ref() {
-        let text = entry.get_ref();
-        let error = |message: String| (entry.span(), format!("`{field}` entry `{text}` {message}"));
-        match text.as_str() {
-            "" => return Err((entry.span(), format!("`{field}` holds an empty entry"))),
-            "*" => {
-                return Err(error(
-                    "matches everything, list what the rule forbids".to_string(),
-                ));
-            }
-            _ => {}
-        }
-        if entries.parsed.iter().any(|(_, seen)| seen == text) {
-            let message = format!("`{field}` lists `{text}` twice");
-            entries.duplicates.push((entry.span(), message));
-            continue;
-        }
-        entries
-            .parsed
-            .push((parse(text).map_err(error)?, text.clone()));
-    }
-    Ok(entries)
 }
 
 impl CallEntry {
@@ -187,7 +137,7 @@ impl EntrySegment {
 }
 
 /// Whether `text` matches `pattern`, where `*` stands for zero or more characters.
-pub(super) fn glob(pattern: &str, text: &str) -> bool {
+fn glob(pattern: &str, text: &str) -> bool {
     let parts: Vec<&str> = pattern.split('*').collect();
     let [first, middle @ .., last] = parts.as_slice() else {
         return pattern == text;
@@ -231,7 +181,7 @@ mod tests {
 
     /// The `call` rows of SPEC.md §6.2 and §6.3, and more: an entry, the
     /// first call of a line of code, whether the entry matches it, its key.
-    const CALL_ROWS: [(&str, &str, bool, &str); 15] = [
+    const CALL_ROWS: [(&str, &str, bool, &str); 18] = [
         ("print", "self.print(\"x\")", true, "print"),
         ("print", "logger.print(\"x\")", false, "logger.print"),
         (
@@ -279,6 +229,14 @@ mod tests {
         ),
         ("*.finished", "finished()", false, "finished"),
         ("*.play", "a[0].play()", true, "a[0].play"),
+        ("*.play", "a [ 0 ].play()", true, "a[0].play"),
+        ("*.play", "a[\n\t\t0 # c\n\t].play()", true, "a[0].play"),
+        (
+            "*.play",
+            "get_node(\"A\")[0].play()",
+            true,
+            "get_node()[0].play",
+        ),
         ("Log.*", "Log.info(x)", true, "Log.info"),
         ("*.x.play", "$A.x.play()", true, "$A.x.play"),
         ("*.x.play", "x.play()", false, "x.play"),

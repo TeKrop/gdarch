@@ -2,7 +2,8 @@
 //! a regex each of their lines must not match (SPEC.md §6).
 use std::ops::Range;
 
-use call_entry::{CallEntry, entries};
+use call_entry::CallEntry;
+use entries::{Entries, entries};
 use pattern::{Flagged, Pattern};
 pub(crate) use pattern::{Vars, variables};
 
@@ -11,6 +12,7 @@ use crate::config::{Config, Forbid};
 use crate::model::{Call, Error, FileKind, LineViews, Project, Scan, Span, Violation, is_external};
 
 mod call_entry;
+mod entries;
 mod pattern;
 
 /// Masks a `GDScript` source the way extraction does, for the examples.
@@ -34,10 +36,8 @@ enum Model {
     Pattern(Pattern),
     /// The matchers, against the facts of the `.gd` files.
     Matchers {
-        /// The `call` entries, in config order, each with its text.
-        calls: Vec<(CallEntry, String)>,
-        /// A config warning at each entry that repeats an earlier one.
-        duplicates: Vec<(Range<usize>, String)>,
+        /// The `call` entries, in config order.
+        calls: Entries<CallEntry>,
     },
 }
 
@@ -77,14 +77,11 @@ fn model(forbid: &Forbid, vars: &Vars, mask: Mask) -> Result<Model, (Range<usize
     match (&forbid.call, &forbid.pattern) {
         (Some(call), _) => {
             let calls = entries("call", call, CallEntry::parse)?;
-            Ok(Model::Matchers {
-                calls: calls.parsed,
-                duplicates: calls.duplicates,
-            })
+            Ok(Model::Matchers { calls })
         }
         (None, Some(pattern)) => Pattern::build(forbid, pattern, vars, mask).map(Model::Pattern),
         (None, None) => {
-            let message = "the table names no matcher, add `call`".to_string();
+            let message = "the table names no matcher, add `call` or `pattern`".to_string();
             Err((forbid.id.span(), message))
         }
     }
@@ -97,8 +94,13 @@ impl ProjectRule {
         project: &'p Project,
         scan: Scan,
     ) -> impl Iterator<Item = (&'p String, &'p str)> {
-        let read = project.files.iter().filter(|file| self.reads(file));
+        let read = self.read_files(project);
         read.filter_map(move |file| Some((file, text(project, file, scan)?)))
+    }
+
+    /// Each project file the rule reads.
+    fn read_files<'p>(&self, project: &'p Project) -> impl Iterator<Item = &'p String> {
+        project.files.iter().filter(|file| self.reads(file))
     }
 
     /// The first line of a file the rule reads that `pattern` fails on, as
@@ -129,14 +131,8 @@ impl ProjectRule {
     /// The violation at `call` in `file`, which `entry` matches: over the
     /// whole call, keyed by the call rewritten as an entry (SPEC.md §6.3).
     fn call_violation(&self, file: &str, call: &Call, entry: &str) -> Violation {
-        Violation {
-            rule: self.id.clone().into(),
-            path: file.to_string(),
-            span: Some(call.span),
-            message: format!("{} Matches `{entry}`.", self.message),
-            key: vec![(file.to_string(), call.key())],
-            ..Violation::default()
-        }
+        let message = format!("{} Matches `{entry}`.", self.message);
+        self.violation_at(file, call.span, message, call.key())
     }
 
     /// The violation at `flagged` in `file`: over the first match, by
@@ -150,18 +146,22 @@ impl ProjectRule {
             end_line: flagged.index + 1,
             end_column: column + flagged.found.as_str().chars().count(),
         };
+        let key = flagged.found.as_str().to_string();
+        self.violation_at(file, span, self.message.clone(), key)
+    }
+
+    /// The violation of the rule at `span` in `file`, keyed by `key` there.
+    fn violation_at(&self, file: &str, span: Span, message: String, key: String) -> Violation {
         Violation {
             rule: self.id.clone().into(),
             path: file.to_string(),
             span: Some(span),
-            message: self.message.clone(),
-            key: vec![(file.to_string(), flagged.found.as_str().to_string())],
+            message,
+            key: vec![(file.to_string(), key)],
             ..Violation::default()
         }
     }
-}
 
-impl ProjectRule {
     /// Adds a violation for each line of a file the rule reads that `pattern` flags.
     fn check_pattern(&self, project: &Project, pattern: &Pattern, out: &mut Vec<Violation>) {
         for (file, text) in self.texts(project, pattern.scan) {
@@ -173,19 +173,36 @@ impl ProjectRule {
 
     /// Adds a violation for each call of a script the rule reads that one of
     /// `calls` matches, naming the first in config order.
-    fn check_calls(
-        &self,
-        project: &Project,
-        calls: &[(CallEntry, String)],
-        out: &mut Vec<Violation>,
-    ) {
-        let read = project.files.iter().filter(|file| self.reads(file));
-        let scripts = read.filter_map(|file| Some((file, project.scripts.get(file)?)));
-        for (file, call) in
-            scripts.flat_map(|(file, script)| script.calls.iter().map(move |call| (file, call)))
-        {
-            let entry = calls.iter().find(|(entry, _)| entry.matches(call));
+    fn check_calls(&self, project: &Project, calls: &Entries<CallEntry>, out: &mut Vec<Violation>) {
+        for (file, call) in self.read_calls(project) {
+            let entry = calls.parsed.iter().find(|(entry, _)| entry.matches(call));
             out.extend(entry.map(|(_, text)| self.call_violation(file, call, text)));
+        }
+    }
+
+    /// Each call of a script the rule reads, with the script's path.
+    fn read_calls<'p>(&self, project: &'p Project) -> impl Iterator<Item = (&'p String, &'p Call)> {
+        let scripts = self.read_files(project);
+        let scripts = scripts.filter_map(|file| Some((file, project.scripts.get(file)?)));
+        scripts.flat_map(|(file, script)| script.calls.iter().map(move |call| (file, call)))
+    }
+
+    /// The notes of the rule's model: a config warning at each repeated
+    /// matcher entry, or a config error at the first line of a file the
+    /// rule reads that its pattern fails on.
+    fn model_notes(&self, project: &Project) -> Result<Vec<Note>, Note> {
+        match &self.model {
+            // shortcut: this scans every file once more than `check` does. Keep the
+            // violations found here if project rules show up in profiles.
+            Model::Pattern(pattern) => match self.first_runtime_error(project, pattern) {
+                Some(message) => Err(Note::at_entry(message)),
+                None => Ok(Vec::new()),
+            },
+            Model::Matchers { calls } => Ok(calls
+                .duplicates
+                .iter()
+                .map(|(span, message)| Note::at(span.clone(), message.clone()))
+                .collect()),
         }
     }
 
@@ -212,7 +229,7 @@ impl Rule for ProjectRule {
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
         match &self.model {
             Model::Pattern(pattern) => self.check_pattern(project, pattern, out),
-            Model::Matchers { calls, .. } => self.check_calls(project, calls, out),
+            Model::Matchers { calls } => self.check_calls(project, calls, out),
         }
     }
 
@@ -231,18 +248,7 @@ impl Rule for ProjectRule {
             );
             return Err(glob.note(message));
         }
-        let mut notes = match &self.model {
-            // shortcut: this scans every file once more than `check` does. Keep the
-            // violations found here if project rules show up in profiles.
-            Model::Pattern(pattern) => match self.first_runtime_error(project, pattern) {
-                Some(message) => return Err(Note::at_entry(message)),
-                None => Vec::new(),
-            },
-            Model::Matchers { duplicates, .. } => duplicates
-                .iter()
-                .map(|(span, message)| Note::at(span.clone(), message.clone()))
-                .collect(),
-        };
+        let mut notes = self.model_notes(project)?;
         let covered = project.files.iter().filter(|file| self.covers(file));
         notes.extend(self.exclude.unused(covered));
         Ok(notes)

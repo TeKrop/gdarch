@@ -131,7 +131,8 @@ pub(crate) enum Segment {
     /// A name, and whether the code calls it: `get_tree` in `get_tree().x()`.
     Name { name: String, called: bool },
     /// A receiver no entry can write, such as `$Anim`, `%Name`, `a[0]` or
-    /// `super`, as written with whitespace collapsed and comments dropped.
+    /// `super`, as written with comments, arguments and the whitespace
+    /// between symbols dropped: `get_node()[0]` for `get_node("A") [0]`.
     Written(String),
 }
 

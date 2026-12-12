@@ -127,6 +127,10 @@ const EXAMPLES: &[(&str, &str)] = &[
     ),
     (
         "forbid",
+        "[[forbid]]\nid = \"timers-through-clock\"\nmessage = \"Timers in app/ come from Clock.\"\npaths = [\"app/\"]\ncall = [\"*.create_timer\"]\n",
+    ),
+    (
+        "forbid",
         "[[forbid]]\nid = \"print-through-log\"\nmessage = \"Every print() in app/ goes through Log.\"\npaths = [\"app/\"]\nexclude = [\"log.gd\"]\npattern = '\\bprint(_rich)?\\('\nmatch = ['print_rich(\"[b]hi[/b]\")']\nno_match = ['blueprint()', 'Log.info(\"hi\")  # print(x)']\n",
     ),
     (

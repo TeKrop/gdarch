@@ -44,7 +44,17 @@ extension-classes = ["Steam", "FMODStudio"]
 
 ## `forbid`
 
-Project rules: a regex each line of the files they cover must not match.
+Project rules: calls the scripts they cover must not make, listed in
+`call`, or a regex each line of the files they cover must not match,
+in `pattern`.
+
+```toml
+[[forbid]]
+id = "timers-through-clock"
+message = "Timers in app/ come from Clock."
+paths = ["app/"]
+call = ["*.create_timer"]
+```
 
 ```toml
 [[forbid]]

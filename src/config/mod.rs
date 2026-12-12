@@ -63,7 +63,9 @@ struct Raw {
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "BTreeMap<String, schema::RuleEntry>"))]
     rules: RuleTable,
-    /// Project rules: a regex each line of the files they cover must not match.
+    /// Project rules: calls the scripts they cover must not make, listed in
+    /// `call`, or a regex each line of the files they cover must not match,
+    /// in `pattern`.
     #[serde(default)]
     forbid: Vec<Forbid>,
     /// Project rules: a companion file or folder each source file needs.

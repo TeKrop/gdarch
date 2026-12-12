@@ -21,7 +21,7 @@
       }
     },
     "forbid": {
-      "description": "Project rules: a regex each line of the files they cover must not match.",
+      "description": "Project rules: calls the scripts they cover must not make, listed in\n`call`, or a regex each line of the files they cover must not match,\nin `pattern`.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/Forbid"

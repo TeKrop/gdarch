@@ -1162,7 +1162,7 @@ One Cargo package with two crates: a library (`src/lib.rs`) that does all the wo
 | `graph` | cross-file resolution, dependencies, unresolved counts, duplicate warnings, tangles |
 | `engine` | `GodotVersion`, the ordered enum of supported Godot versions, and per version the class, singleton, member, global and virtual method names embedded from its `extension_api.json` (4.4), one folder of tables per version under `src/engine/`. The name lookups are `GodotVersion` methods, and a run parses only the tables of the version it asks. |
 | `config` | `gdarch.toml`, the preset name and custom preset tables, config errors and warnings, writing `init`'s file |
-| `rules` | the `Rule` trait, `declare_rule!`, the registry, which merges preset levels and settings, one file per built-in, `forbid.rs` |
+| `rules` | the `Rule` trait, `declare_rule!`, the registry, which merges preset levels and settings, one file per built-in, the `forbid/` folder |
 | `docs` | the docs generator: the rule list and rule pages `gdarch rule` prints, and, in tests, the other generated pages and the config schema |
 | `suppress` | inline allows and per-rule `exclude` |
 | `options` | `CheckOptions`, the optional inputs of a `check` run, which `lib.rs` re-exports |
@@ -1199,7 +1199,7 @@ pub(crate) trait Rule {
 4. Fixture rule only: add `tests/fixtures/<rule-id>/` and accept the snapshot with `cargo insta review`.
 5. Run `just generate` and commit the regenerated pages and schemas.
 
-`cargo test` catches a missed step. A test checks that every file in `src/rules/` except `mod.rs`, `glob.rs` and `forbid.rs` is in the registry, and that IDs are unique and kebab-case. A missing snapshot fails, and stale pages fail the drift test.
+`cargo test` catches a missed step. A test checks that every file in `src/rules/` except `mod.rs`, `glob.rs`, `require.rs` and the `forbid/` folder is in the registry, and that IDs are unique and kebab-case. A missing snapshot fails, and stale pages fail the drift test.
 
 ### 12.5 Output
 
@@ -1601,7 +1601,7 @@ To publish on itch.io (16.6), create a project of kind "Tools" with a descriptio
 5. `rules/mod.rs` with the trait, `declare_rule!`, the registry and its tests, then `dependency-cycle`.
 6. `config`: the file, presets, merge order, errors and warnings.
 7. `output` with the four formats, and exit codes in `main.rs`.
-8. The remaining built-ins by the checklist in 12.4, then `forbid.rs`.
+8. The remaining built-ins by the checklist in 12.4, then `forbid/`.
 9. `suppress`.
 10. `baseline`: add `key` to `Violation`, read and write the file, match after suppressions, report `key`, `baselined` and `stale`, then `update_baseline` and `gdarch baseline [--add]`.
 11. The CLI's `init` and `rule`, and the focus.
