@@ -8,8 +8,15 @@ use toml::Spanned;
 /// config warning at each entry that repeats an earlier one (SPEC.md §7.10).
 #[derive(Debug)]
 pub(super) struct Entries<T> {
-    pub(super) parsed: Vec<(T, String)>,
+    pub(super) parsed: Vec<Entry<T>>,
     pub(super) duplicates: Vec<(Range<usize>, String)>,
+}
+
+/// One entry of a matcher list, parsed, with its text as the config writes it.
+#[derive(Debug)]
+pub(super) struct Entry<T> {
+    pub(super) matcher: T,
+    pub(super) text: String,
 }
 
 /// The entries of the matcher list `field`, parsed with `parse`, or the
@@ -39,14 +46,16 @@ pub(super) fn entries<T>(
             }
             _ => {}
         }
-        if entries.parsed.iter().any(|(_, seen)| seen == text) {
+        if entries.parsed.iter().any(|seen| seen.text == *text) {
             let message = format!("`{field}` lists `{text}` twice");
             entries.duplicates.push((entry.span(), message));
             continue;
         }
-        entries
-            .parsed
-            .push((parse(text).map_err(error)?, text.clone()));
+        let matcher = parse(text).map_err(error)?;
+        entries.parsed.push(Entry {
+            matcher,
+            text: text.clone(),
+        });
     }
     Ok(entries)
 }

@@ -141,13 +141,33 @@ impl Call {
     /// its baseline key (SPEC.md §6.3): `get_node().play` for
     /// `get_node("A").play()`.
     pub(crate) fn key(&self) -> String {
-        let receiver = self.receiver.iter().map(|segment| match segment {
-            Segment::Name { name, called: true } => format!("{name}()"),
-            Segment::Name { name, .. } | Segment::Written(name) => name.clone(),
-        });
-        let chain: Vec<String> = receiver.chain([self.callee.clone()]).collect();
-        chain.join(".")
+        let mut key = String::new();
+        for segment in &self.receiver {
+            segment.push_key(&mut key);
+            key.push('.');
+        }
+        key.push_str(&self.callee);
+        key
     }
+}
+
+impl Segment {
+    /// Appends the segment as a key writes it: `get_tree()`, `$Anim`.
+    fn push_key(&self, key: &mut String) {
+        match self {
+            Self::Name { name, called: true } => {
+                key.push_str(name);
+                key.push_str("()");
+            }
+            Self::Name { name, .. } | Self::Written(name) => key.push_str(name),
+        }
+    }
+}
+
+/// Whether `c` can be part of a name: a letter, a digit or `_`. It uses the
+/// Unicode alphanumeric classes, like `config::is_identifier`.
+pub(crate) fn is_name_char(c: char) -> bool {
+    c == '_' || c.is_alphanumeric()
 }
 
 /// `bytes` without a leading UTF-8 byte order mark, which Godot skips

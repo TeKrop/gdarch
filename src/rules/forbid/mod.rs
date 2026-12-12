@@ -175,8 +175,11 @@ impl ProjectRule {
     /// `calls` matches, naming the first in config order.
     fn check_calls(&self, project: &Project, calls: &Entries<CallEntry>, out: &mut Vec<Violation>) {
         for (file, call) in self.read_calls(project) {
-            let entry = calls.parsed.iter().find(|(entry, _)| entry.matches(call));
-            out.extend(entry.map(|(_, text)| self.call_violation(file, call, text)));
+            let entry = calls
+                .parsed
+                .iter()
+                .find(|entry| entry.matcher.matches(call));
+            out.extend(entry.map(|entry| self.call_violation(file, call, &entry.text)));
         }
     }
 
@@ -204,6 +207,21 @@ impl ProjectRule {
                 .map(|(span, message)| Note::at(span.clone(), message.clone()))
                 .collect()),
         }
+    }
+
+    /// A config error at the first `paths` entry that matches no `.gd` file,
+    /// for the matchers only: the pattern reads every type.
+    fn unread_type_error(&self, project: &Project) -> Option<Note> {
+        if matches!(self.model, Model::Pattern(_)) {
+            return None;
+        }
+        let mut paths = self.paths.iter().flatten();
+        let glob = paths.find(|glob| !self.reads_a_type_of(glob, project))?;
+        let text = &glob.text;
+        let message = format!(
+            "`paths` entry `{text}` matches no `.gd` file, the only type the rule's matchers read"
+        );
+        Some(glob.note(message))
     }
 
     /// Whether `glob` matches a project file of a type the rule reads.
@@ -240,13 +258,8 @@ impl Rule for ProjectRule {
             let reason = unread_reason(project, |file| glob.matches(file));
             return Err(glob.note(format!("`paths` entry `{text}` {reason}")));
         }
-        let mut paths = self.paths.iter().flatten();
-        if let Some(glob) = paths.find(|glob| !self.reads_a_type_of(glob, project)) {
-            let text = &glob.text;
-            let message = format!(
-                "`paths` entry `{text}` matches no `.gd` file, the only type the rule's matchers read"
-            );
-            return Err(glob.note(message));
+        if let Some(note) = self.unread_type_error(project) {
+            return Err(note);
         }
         let mut notes = self.model_notes(project)?;
         let covered = project.files.iter().filter(|file| self.covers(file));

@@ -6,12 +6,13 @@ use gdsyntax::rowan::NodeOrToken;
 use gdsyntax::{SyntaxNode, SyntaxTree};
 
 use super::node_span;
-use crate::model::{Call, Segment};
+use crate::model::{Call, Segment, is_name_char};
 
 /// The call `node` is, with its receiver chain as written. `None` for a
 /// node that isn't a call, and for a call with no name to match, such as
 /// `super()` or `callbacks[0]()`.
 pub(super) fn call(tree: &SyntaxTree, node: &SyntaxNode) -> Option<Call> {
+    // Fast path: this runs on every node of every script.
     if node.kind() != SyntaxKind::CALL {
         return None;
     }
@@ -121,8 +122,7 @@ fn push_written(node: &SyntaxNode, text: &mut String) {
 /// Appends `token` to `text`, after a space when both the end of `text`
 /// and the start of `token` are identifier characters.
 fn push_token(text: &mut String, token: &str) {
-    let is_word = |c: char| c == '_' || c.is_alphanumeric();
-    if text.ends_with(is_word) && token.starts_with(is_word) {
+    if text.ends_with(is_name_char) && token.starts_with(is_name_char) {
         text.push(' ');
     }
     text.push_str(token);

@@ -14,7 +14,7 @@ use serde::Deserialize;
 use toml::Spanned;
 use toml::de::DeTable;
 
-use crate::model::{Error, Level, Position, Warning};
+use crate::model::{Error, Level, Position, Warning, is_name_char};
 
 mod forbid;
 mod init;
@@ -662,7 +662,7 @@ fn is_identifier(name: &str) -> bool {
     chars
         .next()
         .is_some_and(|first| first == '_' || first.is_alphabetic())
-        && chars.all(|c| c == '_' || c.is_alphanumeric())
+        && chars.all(is_name_char)
 }
 
 /// Types that only describe the config file to `schemars`.

@@ -8,7 +8,7 @@ use toml::Spanned;
 
 use super::{Mask, text};
 use crate::config::{Config, Forbid, Var};
-use crate::model::{Error, Project, Scan, is_external};
+use crate::model::{Error, Project, Scan, is_external, is_name_char};
 use crate::rules::Glob;
 
 /// A rule's regex and what it sees of each line.
@@ -110,7 +110,7 @@ fn expand(pattern: &str, vars: &Vars) -> Result<String, String> {
 
 /// Whether `name` is a variable name: word characters, at least one.
 fn is_word(name: &str) -> bool {
-    !name.is_empty() && name.chars().all(|c| c.is_alphanumeric() || c == '_')
+    !name.is_empty() && name.chars().all(is_name_char)
 }
 
 impl Pattern {

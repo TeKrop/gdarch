@@ -1,6 +1,6 @@
 //! The grammar of a `call` entry of `[[forbid]]`, and how it matches a
 //! call (SPEC.md §6.2).
-use crate::model::{Call, Segment};
+use crate::model::{Call, Segment, is_name_char};
 
 /// One `call` entry: a dotted chain written the way the code is.
 #[derive(Debug)]
@@ -35,14 +35,10 @@ impl CallEntry {
             .split('.')
             .map(receiver_segment)
             .collect::<Result<_, _>>()?;
-        let Some(EntrySegment {
-            glob: callee,
-            called,
-        }) = receiver.pop()
-        else {
+        let Some(last) = receiver.pop() else {
             unreachable!("`split` yields at least one segment");
         };
-        if called {
+        if last.called {
             let callee = &text[..text.len() - 2];
             return Err(format!(
                 "ends with `()`, write the callee alone: `{callee}`"
@@ -55,7 +51,7 @@ impl CallEntry {
         Ok(Self {
             any_receiver,
             receiver,
-            callee,
+            callee: last.glob,
         })
     }
 
@@ -73,9 +69,10 @@ impl CallEntry {
         } else {
             extra == 0
         };
-        let tail = call.receiver[extra..].iter().zip(&self.receiver);
+        let tail = &call.receiver[extra..];
         fits && tail
-            .into_iter()
+            .iter()
+            .zip(&self.receiver)
             .all(|(segment, entry)| entry.matches(segment))
     }
 }
@@ -110,10 +107,7 @@ fn receiver_segment(segment: &str) -> Result<EntrySegment, String> {
     if name.is_empty() {
         return Err("has an empty segment".to_string());
     }
-    if let Some(bad) = name
-        .chars()
-        .find(|&c| !(c == '_' || c == '*' || c.is_alphanumeric()))
-    {
+    if let Some(bad) = name.chars().find(|&c| !(c == '*' || is_name_char(c))) {
         return Err(format!(
             "holds `{bad}`, which no name in a call chain holds"
         ));
