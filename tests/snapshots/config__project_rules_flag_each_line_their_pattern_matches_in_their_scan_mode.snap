@@ -34,8 +34,10 @@ tests/fixtures/forbid/app/game_log.gd:12:9: error[no-timers-or-logs] Time and lo
 tests/fixtures/forbid/app/hud.tscn:4:9: error[game-outside-rules] Reach Game only through Game.Rules.
 tests/fixtures/forbid/app/hud.tscn:4:9: warning[raw-game] Game is named, even in a comment.
 tests/fixtures/forbid/app/log.gd:5:2: error[calls-through-helpers] Call through the helpers. Matches `print`.
+tests/fixtures/forbid/app/log_child.gd:1:9: error[no-timers-or-logs] Time and log through the game clock. Matches `GameLog`.
+tests/fixtures/forbid/app/log_child.gd:5:9: error[no-timers-or-logs] Time and log through the game clock. Matches `Entry`.
 tests/fixtures/forbid/app/rules.tres:4:9: error[game-outside-rules] Reach Game only through Game.Rules.
 tests/fixtures/forbid/app/rules.tres:4:9: warning[raw-game] Game is named, even in a comment.
 
-Checked 10 files (8 gd, 1 tscn, 1 tres) in [TIME], 3 references not resolved, listed in --format json
-Found 27 errors and 6 warnings
+Checked 11 files (9 gd, 1 tscn, 1 tres) in [TIME], 3 references not resolved, listed in --format json
+Found 29 errors and 6 warnings

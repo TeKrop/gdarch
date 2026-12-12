@@ -5,7 +5,8 @@ use std::collections::{HashMap, HashSet};
 use super::entries::glob;
 use crate::engine::GodotVersion;
 use crate::model::{
-    Declaration, DeclarationKind, Project, Script, Span, WrittenName, class_path, is_name_char,
+    Declaration, DeclarationKind, Dependency, Mechanism, Project, Script, Span, WrittenName,
+    class_path, is_name_char,
 };
 
 /// One `class` entry: a dotted class name, each segment a glob.
@@ -61,14 +62,14 @@ impl ClassEntry {
 /// The class names code can write: the engine classes of one Godot version,
 /// each `class_name` of the project with `GameLog.Entry` for its inner
 /// classes and enums, and the shorter names (`Entry`, `Kind`) that count
-/// only in the file that declares them (SPEC.md §6.1).
+/// only in the file that declares them and in its subclasses (SPEC.md §6.1).
 #[derive(Debug)]
 pub(super) struct Classes {
     godot: GodotVersion,
     /// The names any file can write.
     global: HashSet<String>,
-    /// The short names each script writes for its own inner classes and
-    /// enums, by script path.
+    /// The short names each script writes for the inner classes and enums
+    /// of its own and of every script it extends, by script path.
     local: HashMap<String, HashSet<String>>,
 }
 
@@ -76,11 +77,15 @@ impl Classes {
     /// The class names of `project`, as it is checked.
     pub(super) fn of(project: &Project) -> Self {
         let mut global = HashSet::new();
-        let mut local = HashMap::new();
+        let mut own = HashMap::new();
         for (path, script) in &project.scripts {
-            let short = add_script_classes(script, &mut global);
-            local.insert(path.clone(), short);
+            own.insert(path.as_str(), add_script_classes(script, &mut global));
         }
+        let bases = bases(&project.dependencies);
+        let local = own
+            .keys()
+            .map(|&path| (path.to_string(), short_names(path, &own, &bases)))
+            .collect();
         Self {
             godot: project.godot,
             global,
@@ -137,8 +142,9 @@ impl Classes {
 
 /// Adds to `global` the `class_name` of `script`, and `GameLog.Entry` for
 /// each of its inner classes and enums. Returns the short names the file
-/// writes for them, which count only inside it: the path from the file's
-/// top (`Entry`, `Outer.Inner`) and every dotted suffix of it (`Inner`).
+/// writes for them, which count only inside it and its subclasses: the
+/// path from the file's top (`Entry`, `Outer.Inner`) and every dotted
+/// suffix of it (`Inner`).
 fn add_script_classes(script: &Script, global: &mut HashSet<String>) -> HashSet<String> {
     let declarations = script.declarations.iter();
     let class_name = declarations
@@ -155,6 +161,39 @@ fn add_script_classes(script: &Script, global: &mut HashSet<String>) -> HashSet<
         short.insert(path);
     }
     short
+}
+
+/// The project scripts each script extends, by script path. An inner
+/// class's `extends` counts for its whole file.
+fn bases(dependencies: &[Dependency]) -> HashMap<&str, Vec<&str>> {
+    let mut bases: HashMap<&str, Vec<&str>> = HashMap::new();
+    let extends = dependencies
+        .iter()
+        .filter(|dependency| dependency.mechanism == Mechanism::Extends);
+    for dependency in extends {
+        let to = dependency.to.as_str();
+        bases.entry(dependency.from.as_str()).or_default().push(to);
+    }
+    bases
+}
+
+/// The short names the script at `path` writes: those of its own, in `own`,
+/// and those of every script it extends through `bases`, transitively.
+fn short_names(
+    path: &str,
+    own: &HashMap<&str, HashSet<String>>,
+    bases: &HashMap<&str, Vec<&str>>,
+) -> HashSet<String> {
+    let mut seen = HashSet::from([path]);
+    let mut todo = vec![path];
+    let mut names = HashSet::new();
+    while let Some(script) = todo.pop() {
+        names.extend(own.get(script).into_iter().flatten().cloned());
+        let next = bases.get(script).into_iter().flatten().copied();
+        // `seen` stops an `extends` cycle.
+        todo.extend(next.filter(|base| seen.insert(base)));
+    }
+    names
 }
 
 /// Whether `declaration` declares an inner class or an enum.
@@ -250,7 +289,7 @@ mod tests {
             ("game_log.gd", "GameLog.new", Some(("GameLog", 8))),
             ("game_log.gd", "Entry", Some(("Entry", 6))),
             ("game_log.gd", "Kind.MOVE", Some(("Kind", 5))),
-            // A short name counts only in the file that declares it.
+            // A short name counts only in its file and its subclasses.
             ("other.gd", "Kind.MOVE", None),
             ("other.gd", "Entry", None),
             (

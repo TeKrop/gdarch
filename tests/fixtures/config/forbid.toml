@@ -69,8 +69,9 @@ emit = ["*.finished"]
 # `class Entry` pass, while `extends GameLog` and `GameLog.new()` don't.
 # `GameLog.Kind.MOVE` names the enum. The bare `Kind` inside `GameLog`
 # doesn't match `GameLog.Kind` but matches `Kind`, a short name that counts
-# only there: the `Kind` member of `app/kinds.gd` passes. The short names
-# `Entry` and `Kind` get no warning.
+# only there and in its subclasses: `Entry.new()` in `app/log_child.gd`
+# matches `Entry`, while the `Kind` member of `app/kinds.gd` passes. The
+# short names `Entry` and `Kind` get no warning.
 [[forbid]]
 id = "no-timers-or-logs"
 message = "Time and log through the game clock."

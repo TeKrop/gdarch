@@ -48,13 +48,14 @@ fn type_names(node: &SyntaxNode) -> Option<Vec<SyntaxToken>> {
 /// to a called one: `GameLog.Kind.MOVE`, and `GameLog` in `GameLog.new()`.
 /// A called bare name is the name alone: `Vector2` in `Vector2(1, 2)`
 /// builds a builtin type, and the rule tells it from a function such as
-/// `print`. `None` for a name a function's local or parameter hides.
+/// `print`. `None` for a name a function's local or parameter hides, or for the
+/// key of a Lua-style dictionary entry, `{Timer = 1}`, which names no value.
 fn expression_names(node: &SyntaxNode, scopes: &[Scope]) -> Option<Vec<SyntaxToken>> {
     let first = ast::NameRef::cast(node.clone())?.name()?;
     let hidden = scopes
         .iter()
         .any(|scope| scope.local && scope.names.contains(first.text()));
-    if hidden {
+    if hidden || super::is_lua_key(node) {
         return None;
     }
     let mut names = vec![first];

@@ -1156,6 +1156,7 @@ func f():
             \tmatch Kind.MOVE:\n\
             \t\tGameLog.Kind.MOVE: pass\n\
             \tvar v := Vector2(1, 2)\n\
+            \tvar d := [{Timer = 1}, {Timer: 2}]\n\
             \treturn Entry.new()\n";
         let names: Vec<String> = extract("game_log.gd", source.as_bytes())
             .class_names
