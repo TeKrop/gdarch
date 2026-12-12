@@ -178,10 +178,8 @@ impl Extractor {
     /// (4.7-stable, lines 1194 and 1203-1205; 4.8-stable, lines 1164 and
     /// 1173-1175), which no entry above can declare either.
     fn check_header(&mut self, section: &Section<'_>) {
-        for value in section.attribute_values() {
-            for id in value.sub_resource_ids() {
-                self.check_sub_resource(id, section.span);
-            }
+        for id in section.attribute_values().flat_map(Value::sub_resource_ids) {
+            self.check_sub_resource(id, section.span);
         }
     }
 
