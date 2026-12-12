@@ -63,6 +63,9 @@ impl CallEntry {
             // `*.emit` and `.emit` leave no signal to suggest.
             Some("" | "*") => Err("ends with `.emit`, write the signal instead".to_string()),
             Some(signal) => Err(format!("ends with `.emit`, write the signal: `{signal}`")),
+            None if text.ends_with("()") => {
+                Err(format!("ends with `()`, write the signal: `{chain}`"))
+            }
             None => Self::parse(text),
         }
     }
@@ -319,6 +322,9 @@ mod tests {
             let message = CallEntry::parse_emit(entry).unwrap_err();
             assert!(message.contains("write the signal"), "{entry}: {message}");
         }
+        let message = CallEntry::parse_emit("*.finished()").unwrap_err();
+        assert!(message.contains("write the signal"), "{message}");
+        assert!(!message.contains("callee"), "{message}");
         let message = CallEntry::parse_emit("*.emit").unwrap_err();
         assert!(message.contains("write the signal"), "{message}");
         assert!(!message.contains("`*`"), "{message}");

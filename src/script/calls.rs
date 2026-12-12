@@ -49,7 +49,9 @@ pub(super) fn emit(node: &SyntaxNode, call: &Call) -> Option<Call> {
 /// a name: `$Anim.emit()` and `get_signal().emit()` name no signal.
 fn signal_emit(call: &Call) -> Option<Call> {
     let (signal, receiver) = call.receiver.split_last()?;
-    (signal.kind == SegmentKind::Name).then_some(())?;
+    if signal.kind != SegmentKind::Name {
+        return None;
+    }
     Some(Call {
         key: call.key[..signal.end].to_string(),
         receiver: receiver.into(),
