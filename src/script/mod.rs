@@ -512,6 +512,15 @@ mod tests {
         assert!(extract("ok.gd", b"extends Base\n").parse_error.is_none());
     }
 
+    /// Godot 4.8 moved its identifier tables to Unicode 18, which made U+0558
+    /// and U+058B identifier characters (`core/string/char_range.cpp`,
+    /// 4.7-stable line 65; 4.8-stable lines 65 and 67).
+    #[test]
+    fn a_unicode_18_identifier_parses() {
+        let facts = extract("a.gd", "var \u{558}\u{58B} = 1\n".as_bytes());
+        assert_eq!(facts.parse_error.map(|error| error.message), None);
+    }
+
     #[test]
     fn extract_tells_names_in_type_position_from_names_used_as_values() {
         let source =

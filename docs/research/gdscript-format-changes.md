@@ -4,7 +4,7 @@ Ticket: [#250](https://github.com/TeKrop/gdarch/issues/250), part of map [#179](
 
 ## Answer
 
-Between 4.6 and 4.8-rc2, nothing in GDScript's grammar or in the `.tscn`, `.tres`, `.import`, `.uid` and `project.godot` formats changes in a way that makes gdarch reject or misread a file. Only one change can make gdarch report a false error. 4.8 moves its identifier tables from Unicode 17 to Unicode 18, which grows the `XID_Start` table by 11 ranges and the `XID_Continue` table by 15. The `gdsyntax` crate that gdarch uses (0.1.6) is generated from Godot 4.7.2, so a 4.8 script that names a variable with one of the new characters gets a syntax error from gdarch. The fix belongs in `gdsyntax`, not gdarch, and the case is rare.
+Between 4.6 and 4.8-rc2, nothing in GDScript's grammar or in the `.tscn`, `.tres`, `.import`, `.uid` and `project.godot` formats changes in a way that makes gdarch reject or misread a file. Only one change can make gdarch report a false error. 4.8 moves its identifier tables from Unicode 17 to Unicode 18, which grows the `XID_Start` table by 11 ranges and the `XID_Continue` table by 15. The `gdsyntax` crate that gdarch uses (0.1.6) is generated from Godot 4.7.2, so a 4.8 script that names a variable with one of the new characters gets a syntax error from gdarch. The fix belongs in `gdsyntax`, not gdarch, and the case is rare. gdsyntax 0.3.0 takes its tables from `4.8-stable`, and gdarch uses it since [#281](https://github.com/TeKrop/gdarch/issues/281).
 
 The rest:
 
@@ -54,7 +54,7 @@ gdarch doesn't parse GDScript itself. `src/script/mod.rs` calls `gdsyntax::parse
 | An override inherits its parent's typed return (GH-115763) | 4.7 | Analyzer. Listed in the 4.7 upgrade guide | None. It's an analyzer error, not syntax, and gdarch runs no analyzer. |
 | New warning `CONFUSABLE_TEMPORARY_MODIFICATION` | 4.7 | `gdscript_warning.h`, 4.7-stable line 90 | None. A warning name only appears as a string argument to `@warning_ignore`, which `gdsyntax` doesn't check. |
 | Identifier tables move from Unicode 16 to 17 | 4.7 | `core/string/char_range.inc`, 4.6-stable line 38. `char_range.cpp`, 4.7-stable line 36 | None. `gdsyntax` uses the 4.7.2 (Unicode 17) tables, which are a superset of Unicode 16, since Unicode never removes a character from `XID_Start` or `XID_Continue`. |
-| Identifier tables move from Unicode 17 to 18 | 4.8 | `char_range.cpp`, rc2 line 36. `xid_start_size` goes from 692 to 703 and `xid_continue_size` from 806 to 821 (4.7-stable lines 38 and 734, rc2 lines 38 and 745). For example, U+0558 and U+058B-058C become identifier characters | **Gap.** `gdsyntax` 0.1.6 has `(0x559, 0x559)` where rc2 has `{ 0x558, 0x559 }`, and has no `0x58b` range. A 4.8 identifier with a new character is a false syntax error. Fix it by bumping `gdsyntax` once it syncs to 4.8. |
+| Identifier tables move from Unicode 17 to 18 | 4.8 | `char_range.cpp`, rc2 line 36. `xid_start_size` goes from 692 to 703 and `xid_continue_size` from 806 to 821 (4.7-stable lines 38 and 734, rc2 lines 38 and 745). For example, U+0558 and U+058B-058C become identifier characters | **Gap.** `gdsyntax` 0.1.6 has `(0x559, 0x559)` where rc2 has `{ 0x558, 0x559 }`, and has no `0x58b` range. A 4.8 identifier with a new character is a false syntax error. Fixed in [#281](https://github.com/TeKrop/gdarch/issues/281): `gdsyntax` 0.3.0 has both ranges. |
 | A standalone string is a `STANDALONE_EXPRESSION` warning, and is still accepted (GH-121833) | 4.8 | `parse_standalone_string`, `gdscript_parser.cpp`, rc2 lines 3917-3929. The warning is at line 3922. The statement-level exemption at 4.7-stable line 2178 is gone | None. The grammar is the same, and gdarch doesn't report Godot warnings. |
 | A class can't extend its own inner class (GH-121171) | 4.8 | Analyzer test `analyzer/errors/inner_base.gd` at rc2. Listed in the 4.8 upgrade guide | None. Analyzer error, and such a script can't load in 4.8. |
 | New warning `ONREADY_WITH_CAST` | 4.8 | `gdscript_warning.h`, rc2 line 95 | None, same as the 4.7 warning. |
@@ -99,5 +99,5 @@ gdarch reads five things from `project.godot` (`src/project.rs`): `[autoload]`, 
 
 ## Follow-ups
 
-- Bump `gdsyntax` when it syncs to 4.8 (Unicode 18). Until then a 4.8 script with a new identifier character fails to parse. It's worth asking upstream ([q-rault/gdsyntax](https://github.com/q-rault/gdsyntax)) about its 4.8 plan.
+- ~~Bump `gdsyntax` when it syncs to 4.8 (Unicode 18).~~ Done in [#281](https://github.com/TeKrop/gdarch/issues/281) with `gdsyntax` 0.3.0.
 - Re-check every rc2 citation here at `4.8-stable`.
