@@ -92,11 +92,20 @@ impl Glob {
     }
 }
 
+/// The file types a `pattern` rule and `[[require]]` read, as a config
+/// error names them.
+pub(crate) const ALL_READ_TYPES: &str = "`.gd`, `.tscn` or `.tres`";
+
 /// Why a project rule's glob, which matches no project file, reads nothing,
 /// given whether it matches a file on disk. Project rules read only project
 /// files, and never flag an external file (SPEC.md §6.4). A removed script or
 /// scene wins over an external file, since the user can bring it back.
-pub(crate) fn unread_reason(project: &Project, matches: impl Fn(&str) -> bool) -> &'static str {
+/// `read_types` names the file types the rule reads, such as "`.gd`".
+pub(crate) fn unread_reason(
+    project: &Project,
+    read_types: &str,
+    matches: impl Fn(&str) -> bool,
+) -> String {
     let on_disk: Vec<&String> = project
         .disk_files
         .iter()
@@ -107,15 +116,16 @@ pub(crate) fn unread_reason(project: &Project, matches: impl Fn(&str) -> bool) -
         |file: &&String| matches!(FileKind::of(file), Some(FileKind::Script | FileKind::Scene));
     let mut removed = on_disk.iter().filter(|file| !is_project_file(file));
     if on_disk.is_empty() {
-        "matches no project file"
+        "matches no project file".to_owned()
     } else if removed.any(is_read_type) {
         "matches files the top-level `exclude` or a `.gdignore` removes, and no project file"
+            .to_owned()
     } else if on_disk.iter().any(is_project_file) {
         // Only `[[require]]` gets here: a `[[forbid]]` glob that matches an
         // external file matches a project file.
-        "matches only files under `addons/`, which gdarch never flags"
+        "matches only files under `addons/`, which gdarch never flags".to_owned()
     } else {
-        "matches no `.gd`, `.tscn` or `.tres` file"
+        format!("matches no {read_types} file")
     }
 }
 

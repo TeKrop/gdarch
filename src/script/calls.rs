@@ -58,17 +58,21 @@ impl Chain {
                 }
                 _ => self.push_written(expr.syntax()),
             },
-            ast::Expr::Call(call) if !call.is_super() => self.walk_call(call),
+            ast::Expr::Call(call) => self.walk_call(call),
             _ => self.push_written(expr.syntax()),
         }
     }
 
     /// Writes the segments of `call`'s callee with its last one called,
-    /// when that one is a name: `get_tree()`, `a.get_tree()`. Otherwise the
-    /// whole call is one written segment, as `callbacks[0]()`.
+    /// when that one is a name: `get_tree()`, `a.get_tree()`, `super.make()`.
+    /// Otherwise the whole call is one written segment, as `callbacks[0]()`
+    /// or `super()`.
     fn walk_call(&mut self, call: &ast::CallExpr) {
         let (key_len, segments_len) = (self.key.len(), self.segments.len());
-        if let Some(callee) = call.callee() {
+        if call.is_super() {
+            // `super()` writes no segment here, so it falls to the written one.
+            let _ = self.super_chain(call.syntax());
+        } else if let Some(callee) = call.callee() {
             self.walk(&callee);
         }
         let last = self.segments[segments_len..].last_mut();
@@ -101,9 +105,16 @@ impl Chain {
         self.push(SegmentKind::Name, |key| key.push_str(name));
     }
 
-    /// Writes `node` as a segment no entry can write.
+    /// Writes `node` as a segment no entry can write. A leading `self.`
+    /// of the chain's first segment doesn't count (SPEC.md §6.3).
     fn push_written(&mut self, node: &SyntaxNode) {
         self.push(SegmentKind::Written, |key| push_written(node, key));
+        if let [first] = self.segments.as_mut_slice()
+            && self.key.starts_with("self.")
+        {
+            self.key.drain(.."self.".len());
+            first.end = self.key.len();
+        }
     }
 
     /// Writes a segment of `kind` whose text `write` appends, after a `.`

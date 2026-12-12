@@ -184,6 +184,7 @@ fn call_entry_mistakes_are_errors_with_a_position() {
         "forbid-call-double-star",
         "forbid-call-star-mid-chain",
         "forbid-call-paths-scene",
+        "forbid-call-paths-other-type",
     ];
     insta::assert_snapshot!(config_errors(&names));
 }

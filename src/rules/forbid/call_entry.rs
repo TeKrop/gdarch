@@ -176,7 +176,7 @@ mod tests {
 
     /// The `call` rows of SPEC.md §6.2 and §6.3, and more: an entry, the
     /// first call of a line of code, whether the entry matches it, its key.
-    const CALL_ROWS: [(&str, &str, bool, &str); 18] = [
+    const CALL_ROWS: [(&str, &str, bool, &str); 21] = [
         ("print", "self.print(\"x\")", true, "print"),
         ("print", "logger.print(\"x\")", false, "logger.print"),
         (
@@ -235,6 +235,14 @@ mod tests {
         ("Log.*", "Log.info(x)", true, "Log.info"),
         ("*.x.play", "$A.x.play()", true, "$A.x.play"),
         ("*.x.play", "x.play()", false, "x.play"),
+        (
+            "*.make().play",
+            "super.make().play()",
+            true,
+            "super.make().play",
+        ),
+        ("*.play", "self.items[0].play()", true, "items[0].play"),
+        ("*.play", "items[0].play()", true, "items[0].play"),
     ];
 
     #[test]

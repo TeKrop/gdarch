@@ -7,7 +7,7 @@ use entries::{Entries, entries};
 use pattern::{Flagged, Pattern};
 pub(crate) use pattern::{Vars, variables};
 
-use super::{ExcludeEntries, Glob, Note, Rule, unread_reason};
+use super::{ALL_READ_TYPES, ExcludeEntries, Glob, Note, Rule, unread_reason};
 use crate::config::{Config, Forbid};
 use crate::model::{Call, Error, FileKind, LineViews, Project, Scan, Span, Violation, is_external};
 
@@ -237,6 +237,14 @@ impl Model {
     fn reads_type(&self, file: &str) -> bool {
         matches!(self, Self::Pattern(_)) || FileKind::of(file) == Some(FileKind::Script)
     }
+
+    /// The file types the rule reads, as a config error names them.
+    const fn read_types(&self) -> &'static str {
+        match self {
+            Self::Pattern(_) => ALL_READ_TYPES,
+            Self::Matchers { .. } => "`.gd`",
+        }
+    }
 }
 
 impl Rule for ProjectRule {
@@ -255,7 +263,7 @@ impl Rule for ProjectRule {
         let mut paths = self.paths.iter().flatten();
         if let Some(glob) = paths.find(|glob| glob.matches_no_file(project)) {
             let text = &glob.text;
-            let reason = unread_reason(project, |file| glob.matches(file));
+            let reason = unread_reason(project, self.model.read_types(), |file| glob.matches(file));
             return Err(glob.note(format!("`paths` entry `{text}` {reason}")));
         }
         if let Some(note) = self.unread_type_error(project) {

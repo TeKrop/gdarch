@@ -6,7 +6,7 @@ use std::ops::Bound;
 use fancy_regex::Regex;
 use toml::Spanned;
 
-use super::{ExcludeEntries, Note, Rule, unread_reason};
+use super::{ALL_READ_TYPES, ExcludeEntries, Note, Rule, unread_reason};
 use crate::config::{Config, Require};
 use crate::model::{Error, Project, Violation, is_external};
 
@@ -251,7 +251,8 @@ impl Rule for RequireRule {
     fn review(&self, project: &Project) -> Result<Vec<Note>, Note> {
         if self.matched(project).next().is_none() {
             let text = self.glob_entry.get_ref();
-            let reason = unread_reason(project, |file| wildcards(&self.glob, file).is_some());
+            let matches = |file: &str| wildcards(&self.glob, file).is_some();
+            let reason = unread_reason(project, ALL_READ_TYPES, matches);
             let message = format!("`glob` `{text}` {reason}");
             return Err(Note::at(self.glob_entry.span(), message));
         }
