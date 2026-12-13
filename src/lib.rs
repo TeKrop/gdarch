@@ -289,12 +289,11 @@ fn analyze(
         project_read.godot.version,
         wiring_scripts,
     );
-    let vars = rules::variables(&config, &project)?;
     let rules::Registry {
         enabled: rules,
         mut warnings,
         flagged_off,
-    } = rules::registry(&config, &vars, script::line_views)?;
+    } = rules::registry(&config)?;
     warnings.extend(rules::review(&rules, &project, &config)?);
     warnings.extend(config.unused_excludes(&used_excludes));
     let found = violations(&rules, &project);

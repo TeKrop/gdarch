@@ -21,7 +21,7 @@
       }
     },
     "forbid": {
-      "description": "Project rules: calls the scripts they cover must not make, listed in\n`call`, class names they must not write, listed in `class`, signals\nthey must not emit, listed in `emit`, scene properties they must not\nset, listed in `scene_property`, or a regex each line of the files\nthey cover must not match, in `pattern`.",
+      "description": "Project rules: calls the scripts they cover must not make, listed in\n`call`, class names they must not write, listed in `class`, signals\nthey must not emit, listed in `emit`, and scene properties they must\nnot set, listed in `scene_property`.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/Forbid"
@@ -894,13 +894,6 @@
       },
       "default": {}
     },
-    "vars": {
-      "description": "Variables a `[[forbid]]` pattern names as `<<name>>`.",
-      "type": "object",
-      "additionalProperties": {
-        "$ref": "#/$defs/Var"
-      }
-    },
     "wiring-scripts": {
       "description": "Project-relative globs of the scripts that create the project's objects and\npass them to the code that uses them. `port-only-use` lets them name\nadapters, and `fan-out` doesn't flag them.",
       "type": "array",
@@ -980,25 +973,9 @@
           "description": "The rule's kebab-case ID, which `[rules]` and custom presets name.",
           "type": "string"
         },
-        "match": {
-          "description": "`GDScript` sources the pattern must flag, each judged as a small file.\nNone when left out.",
-          "type": "array",
-          "default": [],
-          "items": {
-            "type": "string"
-          }
-        },
         "message": {
           "description": "What the violation says, on one line.",
           "type": "string"
-        },
-        "no_match": {
-          "description": "Near-miss `GDScript` sources the pattern must pass. None when left out.",
-          "type": "array",
-          "default": [],
-          "items": {
-            "type": "string"
-          }
         },
         "paths": {
           "description": "The files the rule reads, as globs relative to the project root.\nEvery project file when left out.",
@@ -1010,18 +987,6 @@
           "items": {
             "type": "string"
           }
-        },
-        "pattern": {
-          "description": "A `fancy-regex` pattern, flags inline, matched against each line.",
-          "type": [
-            "string",
-            "null"
-          ],
-          "default": null
-        },
-        "scan": {
-          "description": "What the pattern sees of each line.",
-          "$ref": "#/$defs/Scan"
         },
         "scene_property": {
           "description": "Scene and resource properties the files must not set, each a key as\nGodot stores it, with any quotes removed: `pivot_offset`,\n`theme_override_constants/separation`. `*` matches across `/`:\n`shader_parameter/*`.",
@@ -1205,45 +1170,6 @@
         "off",
         "warn",
         "error"
-      ]
-    },
-    "Scan": {
-      "description": "What a project rule reads of each line: `raw`, `code` or `identifiers`.",
-      "oneOf": [
-        {
-          "description": "The line as written.",
-          "type": "string",
-          "const": "raw"
-        },
-        {
-          "description": "The line without its comment.",
-          "type": "string",
-          "const": "code"
-        },
-        {
-          "description": "The line without its comment, with every string literal blanked.",
-          "type": "string",
-          "const": "identifiers"
-        }
-      ]
-    },
-    "Var": {
-      "description": "One `[vars.<name>]` table: what `<<name>>` stands for in a pattern.",
-      "type": "object",
-      "properties": {
-        "glob": {
-          "description": "The files the regex reads, as a glob relative to the project root.",
-          "type": "string"
-        },
-        "regex": {
-          "description": "A `fancy-regex` matched against each raw line of those files. The\nfirst group of each match is one capture.",
-          "type": "string"
-        }
-      },
-      "additionalProperties": false,
-      "required": [
-        "glob",
-        "regex"
       ]
     }
   }

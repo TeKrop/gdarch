@@ -1,7 +1,6 @@
 //! `[[forbid]]` project rules: calls the files they cover must not make,
-//! class names they must not write, signals they must not emit, scene
-//! properties they must not set, or a regex each of their lines must not
-//! match (SPEC.md §6).
+//! class names they must not write, signals they must not emit and scene
+//! properties they must not set (SPEC.md §6).
 use std::ops::Range;
 use std::sync::OnceLock;
 
@@ -10,24 +9,17 @@ use toml::Spanned;
 use call_entry::CallEntry;
 use class_entry::{ClassEntry, Classes};
 use entries::{Entries, Entry, entries};
-use pattern::{Flagged, Pattern};
-pub(crate) use pattern::{Vars, variables};
 
 use super::{ALL_READ_TYPES, ExcludeEntries, Glob, Note, Rule, unread_reason};
 use crate::config::{Config, Forbid};
 use crate::model::{
-    Call, Error, FileKind, LineViews, Project, Scan, Script, Span, Violation, WrittenName,
-    is_external,
+    Call, Error, FileKind, Project, Script, Span, Violation, WrittenName, is_external,
 };
 
 mod call_entry;
 mod class_entry;
 mod entries;
-mod pattern;
 mod scene_property;
-
-/// Masks a `GDScript` source the way extraction does, for the examples.
-pub(crate) type Mask = fn(&str) -> LineViews;
 
 /// One project rule, built from its `[[forbid]]` table.
 #[derive(Debug)]
@@ -37,44 +29,30 @@ pub(super) struct ProjectRule {
     /// `None` reads every project file.
     paths: Option<Vec<Glob>>,
     exclude: ExcludeEntries,
-    model: Model,
+    matchers: Matchers,
     /// The project's class names, read on first use by a rule with
     /// `class` entries: `review` and `check` get the same project.
     classes: OnceLock<Classes>,
 }
 
-/// What a project rule matches: one table uses one model.
+/// What a project rule matches, each list in config order and empty when
+/// the table leaves it out.
 #[derive(Debug)]
-enum Model {
-    /// `pattern`, against each line of the files.
-    Pattern(Pattern),
-    /// The matchers, against the facts of the files they read.
-    Matchers {
-        /// The `call` entries, in config order. Empty when left out.
-        calls: Entries<CallEntry>,
-        /// The `class` entries, in config order. Empty when left out.
-        classes: Entries<ClassEntry>,
-        /// The `emit` entries, in config order. Empty when left out.
-        emits: Entries<CallEntry>,
-        /// The `scene_property` entries, in config order, each a glob on the
-        /// key that its text holds. Empty when left out.
-        scene_properties: Entries<()>,
-    },
+struct Matchers {
+    calls: Entries<CallEntry>,
+    classes: Entries<ClassEntry>,
+    emits: Entries<CallEntry>,
+    /// Each a glob on the key that its text holds.
+    scene_properties: Entries<()>,
 }
 
-/// Builds the project rule of `forbid`, with `vars` in its pattern, after its
-/// examples pass. Fails on what [`Config`] can't check alone: the entries,
-/// the pattern, the examples and the glob syntax.
-pub(super) fn build(
-    config: &Config,
-    forbid: &Forbid,
-    vars: &Vars,
-    mask: Mask,
-) -> Result<ProjectRule, Error> {
+/// Builds the project rule of `forbid`. Fails on what [`Config`] can't check
+/// alone: the entries and the glob syntax.
+pub(super) fn build(config: &Config, forbid: &Forbid) -> Result<ProjectRule, Error> {
     let error = |span: &Range<usize>, message: String| {
         config.error(span, format!("{}: {message}", forbid.id.get_ref()))
     };
-    let model = model(forbid, vars, mask).map_err(|(span, message)| error(&span, message))?;
+    let matchers = matchers(forbid).map_err(|(span, message)| error(&span, message))?;
     let paths = forbid.paths.as_ref().map(|paths| {
         let globs = paths.get_ref().iter();
         globs.map(|glob| Glob::new(glob).map_err(|message| error(&glob.span(), message)))
@@ -87,31 +65,26 @@ pub(super) fn build(
         message: forbid.message.get_ref().clone(),
         paths,
         exclude,
-        model,
+        matchers,
         classes: OnceLock::new(),
     })
 }
 
-/// The model of `forbid`: its matchers, or its `pattern` with `vars` in it
-/// once its examples pass. Fails with the span and message of the config
-/// error, such as a table that names neither.
-fn model(forbid: &Forbid, vars: &Vars, mask: Mask) -> Result<Model, (Range<usize>, String)> {
-    let matchers = [
+/// The matchers of `forbid`. Fails with the span and message of the config
+/// error, such as a table that names none.
+fn matchers(forbid: &Forbid) -> Result<Matchers, (Range<usize>, String)> {
+    let lists = [
         &forbid.call,
         &forbid.class,
         &forbid.emit,
         &forbid.scene_property,
     ];
-    if matchers.iter().all(|list| list.is_none()) {
-        let Some(pattern) = &forbid.pattern else {
-            let message = "the table names no matcher, add `call`, `class`, `emit`, \
-                           `scene_property` or `pattern`"
-                .to_string();
-            return Err((forbid.id.span(), message));
-        };
-        return Pattern::build(forbid, pattern, vars, mask).map(Model::Pattern);
+    if lists.iter().all(|list| list.is_none()) {
+        let message = "the table names no matcher, add `call`, `class`, `emit` or `scene_property`"
+            .to_string();
+        return Err((forbid.id.span(), message));
     }
-    Ok(Model::Matchers {
+    Ok(Matchers {
         calls: optional_entries("call", forbid.call.as_ref(), CallEntry::parse)?,
         classes: optional_entries("class", forbid.class.as_ref(), ClassEntry::parse)?,
         emits: optional_entries("emit", forbid.emit.as_ref(), CallEntry::parse_emit)?,
@@ -137,29 +110,9 @@ fn optional_entries<T>(
 }
 
 impl ProjectRule {
-    /// Each project file the rule reads, with its text in the mode `scan`.
-    fn texts<'p>(
-        &self,
-        project: &'p Project,
-        scan: Scan,
-    ) -> impl Iterator<Item = (&'p String, &'p str)> {
-        let read = self.read_files(project);
-        read.filter_map(move |file| Some((file, text(project, file, scan)?)))
-    }
-
     /// Each project file the rule reads.
     fn read_files<'p>(&self, project: &'p Project) -> impl Iterator<Item = &'p String> {
         project.files.iter().filter(|file| self.reads(file))
-    }
-
-    /// The first line of a file the rule reads that `pattern` fails on, as
-    /// a config error message.
-    fn first_runtime_error(&self, project: &Project, pattern: &Pattern) -> Option<String> {
-        let mut texts = self.texts(project, pattern.scan);
-        texts.find_map(|(file, text)| {
-            let failed = pattern.matches(text).find_map(Result::err);
-            failed.map(|failed| failed.message("`pattern`", file))
-        })
     }
 
     /// Whether the project file `file` is one of `paths`, isn't external and
@@ -169,7 +122,7 @@ impl ProjectRule {
             .paths
             .as_ref()
             .is_none_or(|paths| paths.iter().any(|glob| glob.matches(file)));
-        in_paths && !is_external(file) && self.model.reads_type(file)
+        in_paths && !is_external(file) && self.matchers.reads_type(file)
     }
 
     /// Whether the rule reads the project file `file`.
@@ -189,21 +142,6 @@ impl ProjectRule {
         format!("{} Matches `{entry}`.", self.message)
     }
 
-    /// The violation at `flagged` in `file`: over the first match, by
-    /// characters, keyed by the matched text.
-    fn violation(&self, file: &str, flagged: &Flagged<'_>) -> Violation {
-        let before = &flagged.line[..flagged.found.start()];
-        let column = before.chars().count() + 1;
-        let span = Span {
-            line: flagged.index + 1,
-            column,
-            end_line: flagged.index + 1,
-            end_column: column + flagged.found.as_str().chars().count(),
-        };
-        let key = flagged.found.as_str().to_string();
-        self.violation_at(file, span, self.message.clone(), key)
-    }
-
     /// The violation of the rule at `span` in `file`, keyed by `key` there.
     fn violation_at(&self, file: &str, span: Span, message: String, key: String) -> Violation {
         Violation {
@@ -213,15 +151,6 @@ impl ProjectRule {
             message,
             key: vec![(file.to_string(), key)],
             ..Violation::default()
-        }
-    }
-
-    /// Adds a violation for each line of a file the rule reads that `pattern` flags.
-    fn check_pattern(&self, project: &Project, pattern: &Pattern, out: &mut Vec<Violation>) {
-        for (file, text) in self.texts(project, pattern.scan) {
-            // `review` already turned a line the pattern fails on into a config error.
-            let flagged = pattern.matches(text).filter_map(Result::ok);
-            out.extend(flagged.map(|flagged| self.violation(file, &flagged)));
         }
     }
 
@@ -313,49 +242,34 @@ impl ProjectRule {
         scripts.flat_map(move |(file, script)| of(script).iter().map(move |fact| (file, fact)))
     }
 
-    /// The notes of the rule's model: a config warning at each repeated
-    /// matcher entry, or a config error at the first line of a file the
-    /// rule reads that its pattern fails on.
-    fn model_notes(&self, project: &Project) -> Result<Vec<Note>, Note> {
-        match &self.model {
-            // shortcut: this scans every file once more than `check` does. Keep the
-            // violations found here if project rules show up in profiles.
-            Model::Pattern(pattern) => match self.first_runtime_error(project, pattern) {
-                Some(message) => Err(Note::at_entry(message)),
-                None => Ok(Vec::new()),
-            },
-            Model::Matchers {
-                calls,
-                classes,
-                emits,
-                scene_properties,
-            } => {
-                let duplicates = calls
-                    .duplicates
-                    .iter()
-                    .chain(&classes.duplicates)
-                    .chain(&emits.duplicates)
-                    .chain(&scene_properties.duplicates);
-                let duplicates =
-                    duplicates.map(|(span, message)| Note::at(span.clone(), message.clone()));
-                Ok(duplicates
-                    .chain(self.class_notes(project, classes))
-                    .collect())
-            }
-        }
+    /// A config warning at each repeated matcher entry, and at each `class`
+    /// entry that flags nothing.
+    fn matcher_notes(&self, project: &Project) -> Vec<Note> {
+        let Matchers {
+            calls,
+            classes,
+            emits,
+            scene_properties,
+        } = &self.matchers;
+        let duplicates = calls
+            .duplicates
+            .iter()
+            .chain(&classes.duplicates)
+            .chain(&emits.duplicates)
+            .chain(&scene_properties.duplicates);
+        let duplicates = duplicates.map(|(span, message)| Note::at(span.clone(), message.clone()));
+        duplicates
+            .chain(self.class_notes(project, classes))
+            .collect()
     }
 
     /// A config error at the first `paths` entry that matches no file of a
-    /// type the matchers read, for the matchers only: the pattern reads
-    /// every type (SPEC.md §6.4).
+    /// type the matchers read (SPEC.md §6.4).
     fn unread_type_error(&self, project: &Project) -> Option<Note> {
-        if matches!(self.model, Model::Pattern(_)) {
-            return None;
-        }
         let mut paths = self.paths.iter().flatten();
         let glob = paths.find(|glob| !self.reads_a_type_of(glob, project))?;
         let text = &glob.text;
-        let types = self.model.read_types();
+        let types = self.matchers.read_types();
         let message = format!(
             "`paths` entry `{text}` matches no {types} file, and the rule's matchers read no other type"
         );
@@ -365,11 +279,11 @@ impl ProjectRule {
     /// Whether `glob` matches a project file of a type the rule reads.
     fn reads_a_type_of(&self, glob: &Glob, project: &Project) -> bool {
         glob.files(&project.files)
-            .any(|file| self.model.reads_type(file))
+            .any(|file| self.matchers.reads_type(file))
     }
 }
 
-impl Model {
+impl Matchers {
     /// Whether the rule reads the project file `file` by its type: `call`,
     /// `class` and `emit` read `.gd` files, `scene_property` reads `.tscn`
     /// and `.tres` files (SPEC.md §6.1).
@@ -377,31 +291,20 @@ impl Model {
         match FileKind::of(file) {
             Some(FileKind::Script) => self.reads_scripts(),
             Some(FileKind::Scene) => self.reads_scenes(),
-            _ => matches!(self, Self::Pattern(_)),
+            _ => false,
         }
     }
 
     /// Whether the rule reads `.gd` files.
     const fn reads_scripts(&self) -> bool {
-        match self {
-            Self::Pattern(_) => true,
-            Self::Matchers {
-                calls,
-                classes,
-                emits,
-                ..
-            } => !(calls.parsed.is_empty() && classes.parsed.is_empty() && emits.parsed.is_empty()),
-        }
+        !(self.calls.parsed.is_empty()
+            && self.classes.parsed.is_empty()
+            && self.emits.parsed.is_empty())
     }
 
     /// Whether the rule reads `.tscn` and `.tres` files.
     const fn reads_scenes(&self) -> bool {
-        match self {
-            Self::Pattern(_) => true,
-            Self::Matchers {
-                scene_properties, ..
-            } => !scene_properties.parsed.is_empty(),
-        }
+        !self.scene_properties.parsed.is_empty()
     }
 
     /// The file types the rule reads, as a config error names them.
@@ -420,33 +323,30 @@ impl Rule for ProjectRule {
     }
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
-        match &self.model {
-            Model::Pattern(pattern) => self.check_pattern(project, pattern, out),
-            Model::Matchers {
-                calls,
-                classes,
-                emits,
-                scene_properties,
-            } => {
-                self.check_entries(project, calls, |script| &script.calls, out);
-                self.check_classes(project, classes, out);
-                self.check_entries(project, emits, |script| &script.emits, out);
-                self.check_scene_properties(project, scene_properties, out);
-            }
-        }
+        let Matchers {
+            calls,
+            classes,
+            emits,
+            scene_properties,
+        } = &self.matchers;
+        self.check_entries(project, calls, |script| &script.calls, out);
+        self.check_classes(project, classes, out);
+        self.check_entries(project, emits, |script| &script.emits, out);
+        self.check_scene_properties(project, scene_properties, out);
     }
 
     fn review(&self, project: &Project) -> Result<Vec<Note>, Note> {
         let mut paths = self.paths.iter().flatten();
         if let Some(glob) = paths.find(|glob| glob.matches_no_file(project)) {
             let text = &glob.text;
-            let reason = unread_reason(project, self.model.read_types(), |file| glob.matches(file));
+            let types = self.matchers.read_types();
+            let reason = unread_reason(project, types, |file| glob.matches(file));
             return Err(glob.note(format!("`paths` entry `{text}` {reason}")));
         }
         if let Some(note) = self.unread_type_error(project) {
             return Err(note);
         }
-        let mut notes = self.model_notes(project)?;
+        let mut notes = self.matcher_notes(project);
         let covered = project.files.iter().filter(|file| self.covers(file));
         notes.extend(self.exclude.unused(covered));
         Ok(notes)
@@ -481,12 +381,4 @@ fn class_message(project: &Project, known: &Classes, entry: &Entry<ClassEntry>) 
         "`class` entry `{text}` {verb} no class of Godot {godot} and no `class_name`, \
          inner class or enum of the project, so it flags nothing"
     ))
-}
-
-/// The text of the project file `file` in the mode `scan`. Scenes and
-/// resources are always raw.
-fn text<'p>(project: &'p Project, file: &str, scan: Scan) -> Option<&'p str> {
-    let script = project.scripts.get(file);
-    let script = script.map(|script| script.lines.get(scan));
-    script.or_else(|| project.scenes.get(file).map(|scene| scene.text.as_str()))
 }

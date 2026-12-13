@@ -28,7 +28,6 @@ pub(super) fn analyzed_scenes(
     let by_path = scenes_by_path(scenes);
     let analyzed = scenes.iter().zip(moved).map(|(scene, moved)| {
         let analyzed = Scene {
-            text: moved.text,
             properties: moved.properties,
             ..analyzed_scene(scene, &by_path, resolver)
         };

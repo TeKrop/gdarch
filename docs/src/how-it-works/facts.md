@@ -17,12 +17,12 @@ summary counts the file as unparsed. The exit code doesn't change.
 
 ```mermaid
 classDiagram
-    accDescr: Script facts hold a path, a parse error and line views. They declare many declarations, each with a kind, name, line, visibility and enclosing class, and write many references, each with a mechanism, a target, a line and an enclosing class. They also record other facts, such as node accesses, signal uses and resource paths. A mechanism is extends, class-ref, preload or load. A target is one of six forms, from a path as written to any other load() argument.
+    accDescr: Script facts hold a path, a parse error and comments. They declare many declarations, each with a kind, name, line, visibility and enclosing class, and write many references, each with a mechanism, a target, a line and an enclosing class. They also record other facts, such as node accesses, signal uses and resource paths. A mechanism is extends, class-ref, preload or load. A target is one of six forms, from a path as written to any other load() argument.
     direction LR
     class facts["Script facts"] {
         path
         parse error
-        line views
+        comments
     }
     class declaration["Declaration"] {
         kind
@@ -162,7 +162,7 @@ these lists is in file order.
 | member types | What each member variable holds, from its type hint, a `Foo.new()` or `as Foo` value, a node lookup or an engine getter | Signal receivers |
 | relays | Each function whose whole body emits one of the script's own signals | Signal flows |
 | resource paths | Each string literal that is a whole `res://` or `uid://` path | `missing-resource-path` |
-| line views | The file's text three ways: `raw` as written, `code` without comments, and `identifiers` without comments and with string literals blanked | [Project rules](../project-rules.md) |
+| comments | Each `#` and `##` comment with its line and column, and the lines that hold code | [Suppressions](../suppressions.md) |
 
 ## Scene facts
 

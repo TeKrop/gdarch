@@ -103,11 +103,11 @@ exit_code: 1
       "path": "log.gd",
       "line": 5,
       "column": 2,
-      "message": "Log through Log.",
+      "message": "Log through Log. Matches `print`.",
       "keys": [
         {
           "path": "log.gd",
-          "key": "print("
+          "key": "print"
         }
       ],
       "baselined": true,

@@ -5,4 +5,4 @@ no-print = { level = "off", exclude = ["excluded"] }
 [[forbid]]
 id = "no-print"
 message = "No print."
-pattern = '\bprint\('
+call = ["print"]

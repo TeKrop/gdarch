@@ -16,8 +16,7 @@ depends on `model` and on nothing else, with these exceptions:
 - `graph`, `rules`, `scene` and `build` read `src/engine.rs`: `GodotVersion`
   and the embedded engine names of each version.
 - `rules` reads `config` to build each rule's settings, and calls `graph`'s
-  Tarjan's algorithm for `folder-cycle`. It masks the examples of project
-  rules with `script`'s line views through a function `lib.rs` passes in.
+  Tarjan's algorithm for `folder-cycle`.
 - `suppress` reads `config` for the per-rule `exclude` lists, and `rules` to
   warn on an inline allow that names an unknown rule.
 - `docs` reads `config` and `rules` to render the rule pages and the config
@@ -38,9 +37,9 @@ Tests may import any module. `strata.toml` lists these dependencies, and
 | Missing paths | `src/graph/missing.rs` | `MissingPath`, in `src/model/analysis.rs` |
 | Engine names | `src/engine.rs`, `src/engine/<version>/*.txt` | `GodotVersion` |
 | Rules | `src/rules/` | `Rule`, `Meta`, `Source`, `Strength` |
-| Project rules | `src/rules/forbid.rs`, `src/config/forbid.rs`, `src/script/lines.rs` | `ProjectRule`, `Forbid`, `Scan`, `LineViews` |
+| Project rules | `src/rules/forbid/`, `src/rules/require.rs`, `src/config/forbid.rs`, `src/config/require.rs` | `ProjectRule`, `Forbid`, `Require` |
 | Results | `src/model/violation.rs` | `Violation`, `Related`, `Level` |
-| Suppressions and exclusions | `src/suppress.rs` | `Suppression` |
+| Suppressions and exclusions | `src/suppress.rs`, `src/script/comments.rs` | `Suppression`, `Comments` |
 | Baseline | `src/baseline.rs`, `src/model/baseline.rs` | `BaselineEntry`, `Amount`, `StaleEntry` |
 | Output | `src/output/` | `Format`, `Report` |
 | Config | `src/config/` | `Config`, `Preset`, `RuleEntry`, `RuleLevel` |

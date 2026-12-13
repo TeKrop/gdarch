@@ -2,24 +2,18 @@
 source: tests/config.rs
 expression: config_errors(&names)
 ---
-[CONFIG]/forbid-unknown-key.toml:7:1: unknown field `level`, expected one of `id`, `message`, `paths`, `exclude`, `call`, `class`, `emit`, `scene_property`, `scan`, `pattern`, `match`, `no_match`
+[CONFIG]/forbid-unknown-key.toml:5:1: unknown field `level`, expected one of `id`, `message`, `paths`, `exclude`, `call`, `class`, `emit`, `scene_property`
 [CONFIG]/forbid-builtin-id.toml:2:6: `fan-in` is a built-in rule, give the project rule another ID
 [CONFIG]/forbid-stale-id.toml:2:6: `stale-baseline-entry` names stale baseline entries, give the project rule another ID
-[CONFIG]/forbid-duplicate-id.toml:9:6: another project rule already has the ID `no-print`
-[CONFIG]/forbid-failing-example.toml:6:49: no-print: the pattern flags a line of this `no_match` example, masked with `code`:
-var y := "print(y)"
-[CONFIG]/forbid-failing-match.toml:6:10: no-print: the pattern flags no line of this `match` example, masked with `identifiers`:
-var s := "     "
-[CONFIG]/forbid-bad-pattern.toml:4:11: no-print: `pattern` doesn't compile: Parsing error at position 6: Opening parenthesis without closing parenthesis
+[CONFIG]/forbid-duplicate-id.toml:7:6: another project rule already has the ID `no-print`
 [CONFIG]/forbid-rule-setting.toml:2:12: no-print: a project rule takes only a level here, set the rest in its `[[forbid]]` table
 [CONFIG]/forbid-paths-no-file.toml:5:10: no-print: `paths` entry `nowhere` matches no project file
 [CONFIG]/forbid-paths-excluded.toml:7:10: no-print: `paths` entry `game/*.gd` matches files the top-level `exclude` or a `.gdignore` removes, and no project file
-[CONFIG]/forbid-paths-other-type.toml:5:10: no-print: `paths` entry `icon.png` matches no `.gd`, `.tscn` or `.tres` file
+[CONFIG]/forbid-paths-other-type.toml:6:10: no-print: `paths` entry `icon.png` matches no `.gd`, `.tscn` or `.tres` file
 [CONFIG]/forbid-paths-mixed.toml:7:10: no-print: `paths` entry `scenes/` matches files the top-level `exclude` or a `.gdignore` removes, and no project file
 [CONFIG]/forbid-multi-line-message.toml:3:11: no-print: `message` must be one line of text
 [CONFIG]/forbid-parent-path.toml:5:10: no-print: `../other` leaves the project with `..`
-[CONFIG]/forbid-unknown-var.toml:4:11: no-spell: `pattern` names `<<spell_ids>>`, an unknown variable
-[CONFIG]/forbid-empty-var.toml:1:7: vars.spell_ids: `regex` captures nothing in the files of `glob`
-[CONFIG]/forbid-backtrack-example.toml:5:10: slow: the pattern hits the backtrack limit on line 1 of this example
-[CONFIG]/forbid-no-matcher.toml:2:6: no-print: the table names no matcher, add `call`, `class`, `emit`, `scene_property` or `pattern`
-[CONFIG]/forbid-mixed-model.toml:4:8: no-print: `call` and `scan` can't share a table, one table uses one model: move the regex to its own table
+[CONFIG]/forbid-no-matcher.toml:2:6: no-print: the table names no matcher, add `call`, `class`, `emit` or `scene_property`
+[CONFIG]/forbid-pattern.toml:4:1: unknown field `pattern`, expected one of `id`, `message`, `paths`, `exclude`, `call`, `class`, `emit`, `scene_property`
+[CONFIG]/forbid-scan.toml:5:1: unknown field `scan`, expected one of `id`, `message`, `paths`, `exclude`, `call`, `class`, `emit`, `scene_property`
+[CONFIG]/vars-table.toml:1:2: unknown field `vars`, expected one of `preset`, `exclude`, `extension-classes`, `wiring-scripts`, `presets`, `rules`, `forbid`, `require`

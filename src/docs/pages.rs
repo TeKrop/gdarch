@@ -477,10 +477,7 @@ fn assert_valid_configs(page: &str) {
     for block in toml_blocks(page) {
         let config =
             crate::config::from_text(block).unwrap_or_else(|error| panic!("{error}\n{block}"));
-        // A block has no project to capture from, so each variable stands for `x`.
-        let vars = config.vars().keys();
-        let vars = vars.map(|name| (name.get_ref().clone(), "(?:x)".to_string()));
-        let warnings = crate::rules::registry(&config, &vars.collect(), crate::script::line_views)
+        let warnings = crate::rules::registry(&config)
             .unwrap_or_else(|error| panic!("{error}\n{block}"))
             .warnings;
         assert!(warnings.is_empty(), "{warnings:?}\n{block}");

@@ -1,5 +1,6 @@
 [[forbid]]
 id = "no-print"
 message = "No print."
-pattern = '\bprint\('
+call = ["print"]
+scene_property = ["pivot_offset"]
 paths = ["icon.png"]

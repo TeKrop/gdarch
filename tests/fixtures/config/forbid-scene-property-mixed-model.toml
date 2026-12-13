@@ -1,5 +1,0 @@
-[[forbid]]
-id = "no-pivot"
-message = "No pivot."
-scene_property = ["pivot_offset"]
-pattern = "pivot_offset"

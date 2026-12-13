@@ -131,15 +131,11 @@ const EXAMPLES: &[(&str, &str)] = &[
     ),
     (
         "forbid",
-        "[[forbid]]\nid = \"print-through-log\"\nmessage = \"Every print() in app/ goes through Log.\"\npaths = [\"app/\"]\nexclude = [\"log.gd\"]\npattern = '\\bprint(_rich)?\\('\nmatch = ['print_rich(\"[b]hi[/b]\")']\nno_match = ['blueprint()', 'Log.info(\"hi\")  # print(x)']\n",
+        "[[forbid]]\nid = \"print-through-log\"\nmessage = \"Every print() in app/ goes through Log.\"\npaths = [\"app/\"]\nexclude = [\"log.gd\"]\ncall = [\"print\", \"print_rich\"]\n",
     ),
     (
         "require",
         "[[require]]\nid = \"suite-per-game-script\"\nmessage = \"One suite per script in app/game/.\"\nglob = \"app/game/*.gd\"\nexclude = [\"app/game/rule.gd\"]\ncompanion = \"tests/game/test_{1}.gd\"\n",
-    ),
-    (
-        "vars",
-        "[vars.spell_ids]\nglob = \"app/magik/spells/*.tres\"\nregex = '^id = &\"(\\w+)\"'\n",
     ),
     ("preset", "preset = \"strict\"\n"),
     (

@@ -149,9 +149,6 @@ fn project_rule_mistakes_are_errors_with_a_position() {
         "forbid-builtin-id",
         "forbid-stale-id",
         "forbid-duplicate-id",
-        "forbid-failing-example",
-        "forbid-failing-match",
-        "forbid-bad-pattern",
         "forbid-rule-setting",
         "forbid-paths-no-file",
         "forbid-paths-excluded",
@@ -159,11 +156,10 @@ fn project_rule_mistakes_are_errors_with_a_position() {
         "forbid-paths-mixed",
         "forbid-multi-line-message",
         "forbid-parent-path",
-        "forbid-unknown-var",
-        "forbid-empty-var",
-        "forbid-backtrack-example",
         "forbid-no-matcher",
-        "forbid-mixed-model",
+        "forbid-pattern",
+        "forbid-scan",
+        "vars-table",
     ];
     insta::assert_snapshot!(config_errors(&names));
 }
@@ -186,7 +182,6 @@ fn call_entry_mistakes_are_errors_with_a_position() {
         "forbid-call-paths-scene",
         "forbid-call-paths-other-type",
         "forbid-emit-ends-emit",
-        "forbid-emit-mixed-model",
         "forbid-class-string",
         "forbid-class-empty",
         "forbid-class-empty-entry",
@@ -195,10 +190,8 @@ fn call_entry_mistakes_are_errors_with_a_position() {
         "forbid-class-bad-character",
         "forbid-class-parentheses",
         "forbid-class-any-receiver",
-        "forbid-class-mixed-model",
         "forbid-scene-property-whitespace",
         "forbid-scene-property-paths-script",
-        "forbid-scene-property-mixed-model",
     ];
     insta::assert_snapshot!(config_errors(&names));
 }
@@ -329,11 +322,11 @@ fn a_dependency_that_breaks_layers_protected_and_forbidden_files_fails_each_rule
     }
 }
 
-/// Project rules over each scan mode, lookaround and inline flags: `.tscn`
-/// and `.tres` lines are read raw, `addons/` is never flagged, `[rules]` and a custom
-/// preset set levels, and an `exclude` entry that removes nothing warns.
+/// Project rules over each matcher: `addons/` is never flagged, `[rules]`
+/// and a custom preset set levels, and an `exclude` entry that removes
+/// nothing warns.
 #[test]
-fn project_rules_flag_each_line_their_pattern_matches_in_their_scan_mode() {
+fn project_rules_flag_what_their_matchers_match() {
     let config = fixture("config").join("forbid.toml");
     let outcome = check_config(&fixture("forbid"), config).unwrap();
     let root = fixture("config").display().to_string();
@@ -411,45 +404,8 @@ fn a_project_rule_violation_has_no_docs_url() {
     let config = fixture("config").join("forbid.toml");
     let outcome = check_config(&fixture("forbid"), config).unwrap();
     let json = outcome.display(gdarch::Format::Json).to_string();
-    assert!(json.contains("\"rule\": \"raw-game\""), "{json}");
+    assert!(json.contains("\"rule\": \"rules-check\""), "{json}");
     assert!(!json.contains("docs_url"), "{json}");
-}
-
-/// The SPEC.md §6.6 example with a regex that also captures dotted IDs:
-/// `<<spell_ids>>` becomes every spell ID the `.tres` files declare, escaped,
-/// so `ice.shard` never matches `iceXshard`. A `<<` around no word stays as written.
-#[test]
-fn a_variable_becomes_every_capture_across_its_files() {
-    let config = fixture("config").join("vars.toml");
-    let outcome = check_config(&fixture("vars"), config).unwrap();
-    insta::with_settings!({ filters => vec![TIME] }, {
-        insta::assert_snapshot!(report(&outcome));
-    });
-}
-
-#[test]
-fn a_pattern_that_hits_the_backtrack_limit_on_a_file_is_a_config_error() {
-    let config = fixture("config").join("vars-backtrack.toml");
-    let error = check_config(&fixture("vars"), config).unwrap_err();
-    let message = error.to_string();
-    assert!(
-        message.contains("slow: `pattern` hits the backtrack limit on app/long.gd:3"),
-        "{message}"
-    );
-}
-
-#[test]
-fn variable_mistakes_are_errors_with_a_position() {
-    let root = fixture("config").display().to_string();
-    let errors: Vec<String> = ["vars-regex-backtrack", "vars-no-group"]
-        .iter()
-        .map(|name| {
-            let config = fixture("config").join(format!("{name}.toml"));
-            let error = check_config(&fixture("vars"), config).unwrap_err();
-            redact(&error.to_string(), &root)
-        })
-        .collect();
-    insta::assert_snapshot!(errors.join("\n"));
 }
 
 /// `text` with the fixture `root` shown as `[CONFIG]`, and the `\` after it as `/`, as on Windows.

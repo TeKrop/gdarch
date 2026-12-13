@@ -1,3 +1,0 @@
-[vars.spell_ids]
-glob = "app/magik/spells/*.tres"
-regex = '^id = &"\w+"'

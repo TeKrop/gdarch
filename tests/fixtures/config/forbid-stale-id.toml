@@ -1,6 +1,4 @@
 [[forbid]]
 id = "stale-baseline-entry"
 message = "No print."
-pattern = '\bprint\('
-match = ['print(1)']
-no_match = ['log(1)']
+call = ["print"]

@@ -2,4 +2,4 @@ extends Node
 
 
 func f() -> void:
-	Game.state = 2
+	OS.shell_open("x")

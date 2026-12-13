@@ -8,66 +8,15 @@ tags:
 
 The built-in rules check the architecture that most Godot projects share. Your project also has conventions of its own: every `print()` goes through a logger, only the input folder reads `Input`, no script outside the save system opens a file. A project rule checks one of these conventions. You write it as a table in `gdarch.toml`, and gdarch runs it next to the built-ins on every `gdarch check`. There are two kinds:
 
-- A `[[forbid]]` table is a regex. gdarch matches it against each line of the files it covers, and a line that matches is a violation.
+- A `[[forbid]]` table names code that the files it covers must not hold: calls, class names, signal emits and scene properties. Each place that matches is a violation.
 - A `[[require]]` table gives each source file a companion file or folder, such as a test suite. A source whose companion is missing is a violation. See [Companion files](#companion-files).
 
 > [!TIP]
-> Project rules are for needs that the built-in rules don't cover. If yours looks like one that many Godot projects share, [open an issue](https://github.com/TeKrop/gdarch/issues/new) to ask for a built-in rule. A built-in rule reads the parse tree and the dependency graph, not single lines, and it comes with a docs page and sources.
+> Project rules are for needs that the built-in rules don't cover. If yours looks like one that many Godot projects share, [open an issue](https://github.com/TeKrop/gdarch/issues/new) to ask for a built-in rule. A built-in rule reads the dependency graph as well as the parse tree, and it comes with a docs page and sources.
 
 ## A first rule
 
-```toml
-[[forbid]]
-id = "print-through-log"
-message = "Every print() in app/ goes through Log."
-paths = ["app/"]
-exclude = ["log.gd"]
-pattern = '\bprint(_rich)?\('
-```
-
-This rule reads every file under `app/` except `log.gd`, and flags each line that calls `print()` or `print_rich()`. The violation shows `message` and the ID `print-through-log`.
-
-A rule needs only `id`, `message` and `pattern`. Add [examples](#examples) when the pattern gets a line wrong.
-
-## What the pattern sees
-
-`scan` sets what gdarch matches the pattern against in each line of a `.gd` file:
-
-| `scan` | What the pattern sees |
-|---|---|
-| `raw` | The line as written. |
-| `code` (default) | The line with its `#` and `##` comments removed. Strings stay. |
-| `identifiers` | The line with comments removed and the contents of string, `&"StringName"` and `^"NodePath"` literals blanked. The quotes stay, and so do `$Path` and `%Name`. |
-
-gdarch masks comments and strings with the parse tree, so a `#` inside a string doesn't start a comment.
-
-> [!NOTE]
-> `.tscn` and `.tres` lines are always read raw, whatever `scan` says.
-
-With `identifiers`, a rule about code doesn't flag a string that holds the same text:
-
-```toml
-[[forbid]]
-id = "input-in-input-folder"
-message = "Only app/input/ reads Input. Other scripts listen to its signals."
-paths = ["app/"]
-exclude = ["app/input/"]
-scan = "identifiers"
-pattern = '\bInput\.'
-match = ['if Input.is_action_pressed("jump"):']
-no_match = ['var hint := "Press Input.jump"', 'InputMap.add_action("jump")']
-```
-
-The regex engine is [`fancy-regex`](https://docs.rs/fancy-regex), so a pattern can use lookaround, as in `Game(?!\.Rules)`. Set flags inline, as in `(?i)`. A line gives one violation, at the column of the first match.
-
-## Examples
-
-`match` and `no_match` are optional lists of GDScript examples that test your pattern. Most rules don't need them. Add one when the pattern gets a line wrong, so a later edit of the pattern can't break that line again:
-
-- The pattern misses a line it should flag. Fix the pattern, then add the line to `match`.
-- The pattern flags a line it shouldn't. Fix the pattern, then add the line to `no_match`.
-
-The first rule, with the examples that pin down the bugs it once had:
+This rule reads every file under `app/` except `log.gd`, and flags each call to `print()` or `print_rich()`:
 
 ```toml
 [[forbid]]
@@ -75,42 +24,114 @@ id = "print-through-log"
 message = "Every print() in app/ goes through Log."
 paths = ["app/"]
 exclude = ["log.gd"]
-pattern = '\bprint(_rich)?\('
-match = ['print_rich("[b]hi[/b]")']
-no_match = ['blueprint()', 'Log.info("hi")  # print(x)']
+call = ["print", "print_rich"]
 ```
 
-Without `(_rich)?`, the `print_rich()` example fails. Without `\b`, the `blueprint()` example fails. With `scan = "raw"`, the comment example fails.
+The violation shows `message`, then the entry that matched:
 
-gdarch runs the examples before any rule, on every run:
+```text
+app/main.gd:12:2: error[print-through-log] Every print() in app/ goes through Log. Matches `print`.
+```
 
-- gdarch masks each example with the rule's `scan` mode, so it tests the mask as well as the pattern.
-- gdarch judges an example as a small file, so it may span several lines. A `match` example passes when gdarch flags at least one of its lines, and a `no_match` example passes when gdarch flags none.
-- A failing example is a config error, and gdarch exits with code 2. The message prints the masked text, so you see what the pattern saw.
+A rule needs `id`, `message` and at least one matcher.
 
-> [!TIP]
-> A `no_match` example tests the pattern. It doesn't stop gdarch from flagging that line in your project. Use `exclude` to leave files out, or an inline suppression for one line.
+## Matchers
 
-## Variables
+A `[[forbid]]` rule matches what gdarch reads from the parse tree, never lines of text. It compares names as the code writes them, and never reads the contents of a string or a comment. A call split over two lines matches like one on a single line. There are four matchers:
 
-A pattern can name a list that the project already holds, such as every spell ID, so nobody keeps a copy of it in the rule. A `[vars.<name>]` table builds the list, and `<<name>>` in a pattern stands for it:
+| Matcher | Reads | Matches |
+|---|---|---|
+| `call` | `.gd` | A call, by its callee and the receiver chain as written: `print(x)`, `Time.get_ticks_msec()`, `get_tree().change_scene_to_file(p)`. Any callee, engine or project. A function named without a call, as in `timeout.connect(print)`, doesn't match. |
+| `class` | `.gd` | A class name written in code, engine or project (`class_name`, inner class, enum), in any position: a type, `is`, `as`, `extends`, `Foo.new()`, the receiver of a static call. A declaration such as `class_name GameLog` never matches. |
+| `emit` | `.gd` | An emit of a named signal, with its receiver as written: `tween.finished.emit()`, and `tween.emit_signal("finished")` with a literal name. |
+| `scene_property` | `.tscn`, `.tres` | A `key = value` property line in a `[node]`, `[sub_resource]` or `[resource]` section, by its key. |
+
+A table with several matchers flags what any of them finds:
 
 ```toml
-[vars.spell_ids]
-glob = "app/magik/spells/*.tres"
-regex = '^id = &"(\w+)"'
-
 [[forbid]]
-id = "no-spell-id-compare"
-message = "Ask the spell, don't compare its ID."
-paths = ["app/"]
-scan = "raw"
-pattern = '&"<<spell_ids>>"'
+id = "magik-reads-no-clock"
+message = "Magik reads time from the game clock."
+paths = ["app/magik/"]
+call = ["Time.get_ticks_msec", "OS.get_ticks_usec"]
+class = ["Timer"]
 ```
 
-gdarch runs `regex` on each raw line of the project files that `glob` matches, and keeps the first group of each match. A regex with no group is a config error, and an empty group adds nothing. Variables never read external files, such as those under `addons/`. `<<spell_ids>>` becomes those captures, escaped, sorted and joined as `(?:fire|ice)`. A new spell file adds its ID to the rule on the next run.
+The `class` matcher reads the whole written name. `GameLog.Entry` names the inner class `Entry`, and `GameLog.Kind.MOVE` names the enum `GameLog.Kind`. Autoload names aren't classes, so forbid an autoload with [`forbidden-use`](rules/forbidden-use.md).
 
-A variable that captures nothing is a config error, whether a pattern names it or not, and so is a pattern that names an unknown variable. `glob` follows the path rules of `paths`.
+Project rules don't match a member read by name, a field write, a literal argument such as `has_feature("editor")`, part of an identifier or the contents of a string. When you need a check like these, write it in a separate script.
+
+## Entries
+
+Each matcher takes a list of entries. Case counts in every entry, as in GDScript, and `*` matches zero or more characters. These entries show each matcher:
+
+```toml
+[[forbid]]
+id = "entries-of-each-matcher"
+message = "Each matcher with its entries."
+call = ["print", "Time.get_*", "Log.*", "get_tree().create_timer", "*.change_scene_to_file"]
+emit = ["*.finished"]
+class = ["Timer", "GameLog.Entry", "GameLog.*", "*Server2D"]
+scene_property = ["pivot_offset", "theme_override_constants/separation", "shader_parameter/*"]
+```
+
+### `call` and `emit`
+
+An entry is a dotted chain written the way the code is. Its last segment is the callee for `call`, or the signal for `emit`. The segments before it are the receiver chain.
+
+- When the code calls a receiver segment, the entry writes `()` after it, with no arguments. `get_tree().create_timer` matches `get_tree().create_timer(1.0)` whatever the arguments.
+- An entry with no dot, such as `print`, matches only a call with no written receiver.
+- A leading `self.` in the code doesn't count, so `self.print("x")` matches `print`.
+- The entry covers the whole receiver chain. `get_tree().create_timer` doesn't match `node.get_tree().create_timer()`.
+- A leading `*.` matches any receiver of one or more segments, including `$Path`, `%Name`, `a[0]` and `super`, and never a call with no receiver. When you want both, list both: `call = ["play", "*.play"]`.
+- An `emit` entry names the signal, not the `emit` method. `*.finished` flags `tween.finished.emit()` and `tween.emit_signal("finished")`, but not the script's own `finished.emit()`.
+
+| Entry | Code | Matches |
+|---|---|---|
+| `print` | `self.print("x")` | :lucide-circle-check:{ .fix-after } yes |
+| `print` | `logger.print("x")` | :lucide-circle-x:{ .fix-before } no |
+| `*.create_timer` | `node.get_tree().create_timer(1)` | :lucide-circle-check:{ .fix-after } yes |
+| `get_tree().create_timer` | `node.get_tree().create_timer(1)` | :lucide-circle-x:{ .fix-before } no |
+| `*.finished` (`emit`) | `tween.emit_signal("finished")` | :lucide-circle-check:{ .fix-after } yes |
+| `*.finished` (`emit`) | `finished.emit()` | :lucide-circle-x:{ .fix-before } no |
+| `*.play` | `$Anim.play()` | :lucide-circle-check:{ .fix-after } yes |
+
+### `class`
+
+An entry is a dotted class name as the code writes it: `Timer`, `GameLog.Entry` for an inner class, `GameLog.Kind` for an enum. `*` inside a segment is a glob, as in `*Spell` or `GameLog.*`.
+
+gdarch never resolves a name. Inside `game_log.gd` or a subclass of `GameLog`, the code can write `Entry` alone, which doesn't match `GameLog.Entry`. When your rule should flag it there too, add `Entry`.
+
+### `scene_property`
+
+An entry is the key as Godot stores it, with any quotes removed: `pivot_offset`, `theme_override_constants/separation`, `metadata/_tab_index`. `*` matches across `/`, as in `shader_parameter/*`. An entry can't hold whitespace.
+
+### Config errors and warnings
+
+In every matcher, a string instead of a list, an empty list, an empty entry and a lone `*` are config errors. So is an entry that the matcher's syntax rejects, such as `print()`, `Time..get`, `self.print` or an `emit` entry that ends with `.emit`. The error says what to change.
+
+These entries give a config warning:
+
+- an entry that repeats one of the same list;
+- a `class` entry that names no class of the target Godot version and no `class_name`, inner class or enum of the project, or one with `*` that matches none of them;
+- a `class` entry that names an autoload.
+
+gdarch doesn't check the names in `call`, `emit` and `scene_property` entries, so a typo such as `call = ["prnt"]` flags nothing and gives no warning.
+
+## Violations
+
+A `[[forbid]]` rule gives one violation per place that matches, not one per line. The violation covers the whole call for `call` and `emit`, the whole class name for `class`, and the property from its key to the end of its value for `scene_property`. When several entries of one list match the same code, the violation names the first of them in config order. Two matchers that match the same code give two violations.
+
+The baseline keys a violation by the code rewritten as the narrowest entry that matches it, so reformatting a call, changing an argument or editing the config entry doesn't change the key:
+
+| Matcher | Code | Key |
+|---|---|---|
+| `call` | `self.get_tree().create_timer(1.0)` | `get_tree().create_timer` |
+| `call` | `get_node("A").play()` | `get_node().play` |
+| `call` | `$Anim.play()` | `$Anim.play` |
+| `emit` | `tween.finished.emit()`, `tween.emit_signal("finished")` | `tween.finished` |
+| `class` | `GameLog.Kind.MOVE` | `GameLog.Kind` |
+| `scene_property` | `pivot_offset = Vector2(8, 8)` | `pivot_offset` |
 
 ## Fields
 
@@ -120,12 +141,14 @@ gdarch rejects unknown keys.
 |---|---|---|---|
 | `id` | yes | | not kebab-case, the ID of another project rule, a built-in ID, `all` or `stale-baseline-entry` |
 | `message` | yes | | empty or several lines. It has no placeholders. |
-| `paths` | no | every project file | empty, absolute, `res://`, `..`, or an entry that matches no project file. When the entry matches files that the top-level `exclude` or a `.gdignore` removes, the error says so. When it matches only files of other types, the error says it matches no `.gd`, `.tscn` or `.tres` file. |
+| `paths` | no | every project file | empty, absolute, `res://`, `..`, or an entry that matches no project file. When the entry matches files that the top-level `exclude` or a `.gdignore` removes, the error says so. When it matches only files that the rule's matchers don't read, the error says which file types they read. |
 | `exclude` | no | `[]` | the same path errors as `paths`. An entry that removes nothing gives a config warning. |
-| `scan` | no | `"code"` | not `raw`, `code` or `identifiers` |
-| `pattern` | yes | | doesn't compile, names an unknown variable, or hits the backtrack limit on an example or a line. The error names the file and line. |
-| `match` | no | `[]` | an example gdarch doesn't flag |
-| `no_match` | no | `[]` | an example gdarch flags |
+| `call` | no | | see [Entries](#entries) |
+| `class` | no | | see [Entries](#entries) |
+| `emit` | no | | see [Entries](#entries) |
+| `scene_property` | no | | see [Entries](#entries) |
+
+A table with no matcher is a config error.
 
 Paths are globs relative to the project root, and a directory stands for every file below it. `exclude` follows gitignore rules, so a bare `log.gd` matches that name in any folder. A project rule reads only project files and never flags an external file, such as one under `addons/`.
 
@@ -187,10 +210,10 @@ print-through-log = "warn"
 [[forbid]]
 id = "print-through-log"
 message = "Every print() in app/ goes through Log."
-pattern = '\bprint\('
+call = ["print"]
 ```
 
-The baseline records a project rule's violations like a built-in's. A `[[forbid]]` violation is keyed by the matched text, and a `[[require]]` violation by the missing companion. A `gdarch:allow` in a file's header covers a `[[require]]` violation of that file. A project rule has no docs page, so `gdarch rule` doesn't list it and its violations have no `docs_url`.
+The baseline records a project rule's violations like a built-in's. A `[[forbid]]` violation is keyed by the code rewritten as an entry, as [Violations](#violations) shows, and a `[[require]]` violation by the missing companion. A `gdarch:allow` in a file's header covers a `[[require]]` violation of that file. A project rule has no docs page, so `gdarch rule` doesn't list it and its violations have no `docs_url`.
 
 > [!WARNING]
 > A project rule can't share its ID with a built-in rule. If a later release adds a built-in rule with your rule's ID, the config fails to load until you rename yours.
