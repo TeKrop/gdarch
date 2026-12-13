@@ -267,44 +267,34 @@ fn citations(citers: &[Citer<'_>]) -> String {
 /// The sentence between the `godot-versions` markers of Getting started.
 const VERSIONS_MARKERS: (&str, &str) = ("<!-- godot-versions -->\n", "<!-- /godot-versions -->");
 
-/// What goes after `GDARCH_VERSION: ` in the workflow of Getting started.
-const PINNED_RELEASE: &str = "GDARCH_VERSION: ";
+/// What surrounds the release that the workflow on Getting started installs.
+const RELEASE_MARKERS: (&str, &str) = ("GDARCH_VERSION: ", "\n");
 
-/// `page` with the Godot versions that gdarch supports between its
-/// `godot-versions` markers.
-fn with_godot_versions(page: &str) -> String {
-    let (open, close) = VERSIONS_MARKERS;
-    let opened = page
-        .find(open)
-        .expect("the page has a godot-versions marker");
+/// `page` with `text` in place of what is between the first `open` and the
+/// `close` after it.
+fn between((open, close): (&str, &str), page: &str, text: &str) -> String {
+    let opened = page.find(open).expect("the page has the open marker");
     let start = opened + open.len();
-    let closed = page[start..].find(close);
-    let end = start + closed.expect("the page closes the marker");
-    let line = format!(
-        "gdarch checks projects made with Godot {}.\n",
-        crate::GodotVersion::supported()
-    );
-    format!("{}{line}{}", &page[..start], &page[end..])
+    let end = start
+        + page[start..]
+            .find(close)
+            .expect("the page closes the marker");
+    format!("{}{text}{}", &page[..start], &page[end..])
 }
 
-/// `page` with this crate's version as the release its workflow installs, so
-/// the release PR that bumps the version fails until `just generate` runs.
-fn with_pinned_release(page: &str) -> String {
-    let pinned = page
-        .find(PINNED_RELEASE)
-        .expect("the page pins a gdarch release");
-    let start = pinned + PINNED_RELEASE.len();
-    let end = start + page[start..].find('\n').expect("the version ends its line");
-    let version = env!("CARGO_PKG_VERSION");
-    format!("{}{version}{}", &page[..start], &page[end..])
-}
-
-// One test writes both, so two tests never race to rewrite the page.
+// One test writes both, so two tests never race to rewrite the page. A release
+// PR fails it until `just generate` pins the version that the PR sets.
 #[test]
 fn getting_started_names_the_versions() {
     let path = "docs/src/getting-started.md";
     let page = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(path)).unwrap();
-    assert_generated(path, &with_pinned_release(&with_godot_versions(&page)));
+    let godot = format!(
+        "gdarch checks projects made with Godot {}.\n",
+        crate::GodotVersion::supported()
+    );
+    let page = between(VERSIONS_MARKERS, &page, &godot);
+    let page = between(RELEASE_MARKERS, &page, env!("CARGO_PKG_VERSION"));
+    assert_generated(path, &page);
 }
 
 #[test]
