@@ -225,6 +225,116 @@ expression: "fixture(\"level.tscn\")"
       }
     }
   ],
+  "properties": [
+    {
+      "key": "script/source",
+      "span": {
+        "line": 9,
+        "column": 1,
+        "end_line": 15,
+        "end_column": 2
+      }
+    },
+    {
+      "key": "script",
+      "span": {
+        "line": 18,
+        "column": 1,
+        "end_line": 18,
+        "end_column": 33
+      }
+    },
+    {
+      "key": "items",
+      "span": {
+        "line": 19,
+        "column": 1,
+        "end_line": 19,
+        "end_column": 56
+      }
+    },
+    {
+      "key": "script",
+      "span": {
+        "line": 22,
+        "column": 1,
+        "end_line": 22,
+        "end_column": 33
+      }
+    },
+    {
+      "key": "metadata/_edit_lock_",
+      "span": {
+        "line": 23,
+        "column": 1,
+        "end_line": 23,
+        "end_column": 28
+      }
+    },
+    {
+      "key": "unique_name_in_owner",
+      "span": {
+        "line": 26,
+        "column": 1,
+        "end_line": 26,
+        "end_column": 28
+      }
+    },
+    {
+      "key": "target",
+      "span": {
+        "line": 27,
+        "column": 1,
+        "end_line": 27,
+        "end_column": 29
+      }
+    },
+    {
+      "key": "icon",
+      "span": {
+        "line": 28,
+        "column": 1,
+        "end_line": 28,
+        "end_column": 29
+      }
+    },
+    {
+      "key": "script",
+      "span": {
+        "line": 31,
+        "column": 1,
+        "end_line": 31,
+        "end_column": 38
+      }
+    },
+    {
+      "key": "loot",
+      "span": {
+        "line": 32,
+        "column": 1,
+        "end_line": 32,
+        "end_column": 36
+      }
+    },
+    {
+      "key": "data",
+      "span": {
+        "line": 33,
+        "column": 1,
+        "end_line": 36,
+        "end_column": 2
+      }
+    },
+    {
+      "key": "position",
+      "span": {
+        "line": 39,
+        "column": 1,
+        "end_line": 39,
+        "end_column": 30
+      }
+    }
+  ],
   "inherited": false,
   "parse_error": null,
   "references": [

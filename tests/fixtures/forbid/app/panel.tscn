@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_glow"]
+shader_parameter/glow_color = Color(1, 1, 1, 1)
+
+[node name="Panel" type="Control"]
+pivot_offset = Vector2(8, 8)
+
+[node name="Box" type="VBoxContainer" parent="."]
+pivot_offset = Vector2(8, 8)
+theme_override_constants/separation = 4
+material = SubResource("ShaderMaterial_glow")
+"metadata/clé" = 1

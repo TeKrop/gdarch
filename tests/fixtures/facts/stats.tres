@@ -7,3 +7,10 @@
 script = ExtResource("1")
 scene = ExtResource("2")
 health = 3
+"move speed" = 2.5
+metadata/_tab_index = 1
+theme_override_constants/separation = 4
+tags = [
+"fast",
+"light"
+]

@@ -45,6 +45,13 @@ pub(crate) struct Forbid {
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "Option<Vec<String>>"))]
     pub(crate) emit: Option<Spanned<Vec<Spanned<String>>>>,
+    /// Scene and resource properties the files must not set, each a key as
+    /// Godot stores it, with any quotes removed: `pivot_offset`,
+    /// `theme_override_constants/separation`. `*` matches across `/`:
+    /// `shader_parameter/*`.
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "Option<Vec<String>>"))]
+    pub(crate) scene_property: Option<Spanned<Vec<Spanned<String>>>>,
     /// What the pattern sees of each line.
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "Scan"))]
@@ -131,6 +138,7 @@ fn validate_model(file: &ConfigFile, forbid: &Forbid) -> Result<(), Error> {
         ("call", &forbid.call),
         ("class", &forbid.class),
         ("emit", &forbid.emit),
+        ("scene_property", &forbid.scene_property),
     ];
     let matcher = matcher
         .into_iter()

@@ -65,8 +65,9 @@ struct Raw {
     rules: RuleTable,
     /// Project rules: calls the scripts they cover must not make, listed in
     /// `call`, class names they must not write, listed in `class`, signals
-    /// they must not emit, listed in `emit`, or a regex each line of the
-    /// files they cover must not match, in `pattern`.
+    /// they must not emit, listed in `emit`, scene properties they must not
+    /// set, listed in `scene_property`, or a regex each line of the files
+    /// they cover must not match, in `pattern`.
     #[serde(default)]
     forbid: Vec<Forbid>,
     /// Project rules: a companion file or folder each source file needs.

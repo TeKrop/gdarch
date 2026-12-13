@@ -19,9 +19,9 @@ pub(crate) use facts::{
     Autoload, Call, Connection, Declaration, DeclarationKind, Editable, ExtResource, Facts,
     FileKind, Mechanism, MemberByName, MemberCall, MemberMethod, NodeAccess, NodeAccessKind,
     NodePathValue, OnDisk, PROJECT_GODOT, ParseError, PrivateAccess, ProjectSettings, Reference,
-    ResourcePath, ResultUse, SceneFacts, SceneNode, ScriptFacts, ScriptValue, Segment, SegmentKind,
-    SourceFile, Span, SubResource, Target, UidFile, WrittenName, class_path, is_name_char,
-    is_resource_path, without_bom,
+    ResourcePath, ResultUse, SceneFacts, SceneNode, SceneProperty, ScriptFacts, ScriptValue,
+    Segment, SegmentKind, SourceFile, Span, SubResource, Target, UidFile, WrittenName, class_path,
+    is_name_char, is_resource_path, without_bom,
 };
 pub(crate) use lines::{LineViews, Scan};
 pub(crate) use node_path::{node_path, walk, without_property};

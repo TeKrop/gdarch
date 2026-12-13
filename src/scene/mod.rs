@@ -8,8 +8,8 @@ use std::fmt;
 use crate::engine::GodotVersion;
 use crate::model::{
     Connection, Editable, ExtResource, Mechanism, NodePathValue, ParseError, Reference,
-    ResourcePath, SceneFacts, SceneNode, ScriptValue, Span, SubResource, Target, is_resource_path,
-    node_path,
+    ResourcePath, SceneFacts, SceneNode, SceneProperty, ScriptValue, Span, SubResource, Target,
+    is_resource_path, node_path,
 };
 use crate::text::{self, Property, Section, Value};
 
@@ -60,8 +60,22 @@ struct Use {
 }
 
 impl Extractor {
+    /// Records the key and span of each property line of a `[node]`,
+    /// `[sub_resource]` or `[resource]` section (SPEC.md §3.2).
+    fn record_properties(&mut self, section: &Section<'_>) {
+        if !matches!(section.tag, "node" | "sub_resource" | "resource") {
+            return;
+        }
+        let properties = section.properties.iter().map(|property| SceneProperty {
+            key: property.key.clone(),
+            span: property.span,
+        });
+        self.facts.properties.extend(properties);
+    }
+
     fn section(&mut self, section: &Section<'_>) {
         self.check_header(section);
+        self.record_properties(section);
         match section.tag {
             "gd_scene" | "gd_resource" => self.facts.uid = section.text("uid"),
             "ext_resource" => self.ext_resource(section),

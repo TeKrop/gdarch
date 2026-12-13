@@ -77,3 +77,14 @@ id = "no-timers-or-logs"
 message = "Time and log through the game clock."
 paths = ["app/"]
 class = ["Timer", "GameLog.Kind", "GameLog.Entry", "GameLog", "Entry", "Kind", "Vector2"]
+
+# `pivot_offset` on two nodes of one scene gives two violations under one
+# key. `*` matches across `/`: `theme_override_*` flags
+# `theme_override_constants/separation`, and `shader_parameter/*` flags
+# `shader_parameter/colors/tint`. The `"metadata/clé"` entry matches the key
+# Godot writes in quotes, since quotes are removed.
+[[forbid]]
+id = "layout-in-code"
+message = "Set layout and shader parameters in code."
+paths = ["app/"]
+scene_property = ["pivot_offset", "shader_parameter/*", "theme_override_*", "metadata/clé"]
