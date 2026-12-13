@@ -63,4 +63,11 @@ two\"\"\"
         );
         assert_eq!(code_lines, [1, 4, 5, 6]);
     }
+
+    #[test]
+    fn a_crlf_comment_ends_before_its_line_break() {
+        let (all, code_lines) = read("# a\r\nvar x\r\n");
+        assert_eq!(all, [(1, 1, "# a".to_string())]);
+        assert_eq!(code_lines, [2]);
+    }
 }
