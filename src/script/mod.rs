@@ -499,7 +499,7 @@ mod tests {
     #![expect(clippy::disallowed_methods, reason = "the test reads its fixture")]
 
     use super::*;
-    use crate::model::{Origin, Start};
+    use crate::model::{Object, Origin, Receiver, Start};
 
     #[test]
     fn a_byte_order_mark_takes_no_column() {
@@ -888,7 +888,7 @@ mod tests {
     }
 
     #[test]
-    fn extract_records_members_named_by_a_literal_on_an_object_it_can_tell() {
+    fn extract_records_members_named_by_a_literal_on_a_known_or_untyped_receiver() {
         let source = "var hud: Node\nfunc f(b, n: Node, d: Dictionary[String, int]):\n\tcall(\"spawn\")\n\tself.set(&\"visible\", false)\n\t$Child.call_deferred(\"hide\")\n\tn.callv(\"show\", [])\n\td.get(\"hp\")\n\thud.get(\"text\")\n\tb.call(\"spawn\")\n\tcall(name)\n\tset_deferred(\"visible\", true)\n";
         let facts = extract("a.gd", source.as_bytes());
         let found: Vec<_> = facts
@@ -904,16 +904,30 @@ mod tests {
                 "5 call_deferred hide",
                 "6 callv show",
                 "7 get hp",
-                "8 get text"
+                "8 get text",
+                "9 call spawn"
             ]
         );
-        let hp = facts
-            .members_by_name
-            .iter()
-            .find(|call| call.member == "hp");
-        assert_eq!(
-            hp.map(|call| &call.object.start),
-            Some(&Start::Held(Origin::Class("Dictionary".to_string())))
+        let on_line = |line| {
+            let mut calls = facts.members_by_name.iter();
+            calls
+                .find(|call| call.span.line == line)
+                .map(|call| &call.receiver)
+        };
+        let (dictionary, untyped) = (on_line(7), on_line(9));
+        assert!(
+            matches!(
+                dictionary,
+                Some(Receiver::Object(Object {
+                    start: Start::Held(Origin::Class(class)),
+                    ..
+                })) if class == "Dictionary"
+            ),
+            "`d.get()` runs on the parameter typed `Dictionary`, got {dictionary:?}"
+        );
+        assert!(
+            matches!(untyped, Some(Receiver::Untyped)),
+            "`b.call()` runs on the parameter declared with no type, got {untyped:?}"
         );
     }
 

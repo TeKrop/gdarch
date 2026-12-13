@@ -395,6 +395,19 @@ expression: facts
       }
     }
   ],
+  "members_by_name": [
+    {
+      "member": "x",
+      "method": "call",
+      "receiver": "untyped",
+      "span": {
+        "line": 36,
+        "column": 8,
+        "end_line": 36,
+        "end_column": 12
+      }
+    }
+  ],
   "member_types": [
     {
       "name": "_health",

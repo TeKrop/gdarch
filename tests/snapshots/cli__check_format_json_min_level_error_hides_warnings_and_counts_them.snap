@@ -27,8 +27,8 @@ exit_code: 1
   },
   "summary": {
     "errors": 1,
-    "warnings": 8,
-    "hidden": 8,
+    "warnings": 9,
+    "hidden": 9,
     "baselined": 0,
     "files": 5,
     "gd": 3,

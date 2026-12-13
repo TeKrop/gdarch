@@ -31,7 +31,7 @@ Levels
 Total  1
 
 Checked 5 files (3 gd, 1 tscn, 1 tres) in [TIME], 11 references not resolved, listed in --format json
-Found 1 error and 8 warnings, 8 warnings hidden
+Found 1 error and 9 warnings, 9 warnings hidden
 Read the rule with gdarch rule static-var
 
 ----- stderr -----

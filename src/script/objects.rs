@@ -35,6 +35,79 @@ pub(super) fn call_receiver(tree: &SyntaxTree, expr: &ast::Expr) -> Option<Objec
     Some(held(declared(tree, &declaration)?))
 }
 
+/// Whether `expr` names a variable the script declares with no type: a
+/// parameter, local or loop variable in scope, or a member variable of the
+/// class the code sits in, bare or through `self`.
+pub(super) fn untyped_variable(expr: &ast::Expr) -> bool {
+    declaration_of(expr).is_some_and(|declaration| is_untyped(&declaration))
+}
+
+/// The declaration of the variable `expr` names, bare or through `self`:
+/// a local or parameter in scope, else a member variable of the class the
+/// code sits in.
+fn declaration_of(expr: &ast::Expr) -> Option<SyntaxNode> {
+    match expr {
+        ast::Expr::Paren(paren) => declaration_of(&paren.inner()?),
+        ast::Expr::Name(name) => {
+            let token = name.name()?;
+            let text = token.text();
+            local(name.syntax(), text).or_else(|| class_member(name.syntax(), text))
+        }
+        ast::Expr::Attribute(attribute) => {
+            let ast::Expr::SelfExpr(_) = unparenthesized(attribute.base()?)? else {
+                return None;
+            };
+            class_member(attribute.syntax(), attribute.name()?.text())
+        }
+        _ => None,
+    }
+}
+
+/// Whether `declaration` gives its variable no type: no `: Type`, no
+/// `:=`, no typed array to loop over and no value that may hold a
+/// `Callable`.
+fn is_untyped(declaration: &SyntaxNode) -> bool {
+    declared_type(declaration).is_none()
+        && !infers_type(declaration)
+        && !may_hold_callable(declaration)
+}
+
+/// Whether `declaration` takes its type from a value or a loop: a `var` or
+/// parameter with `:=`, or a loop variable over a typed array.
+fn infers_type(declaration: &SyntaxNode) -> bool {
+    if let Some(var) = ast::Var::cast(declaration.clone()) {
+        return var.is_inferred();
+    }
+    if let Some(each) = ast::ForStmt::cast(declaration.clone()) {
+        return element_type(&each).is_some();
+    }
+    // A parameter's `:` always starts its type or `:=`.
+    let mut tokens = declaration.children_with_tokens();
+    tokens.any(|element| element.kind() == SyntaxKind::COLON)
+}
+
+/// Whether `declaration` is a `var` whose value may hold a `Callable`: a
+/// member chain such as `gen.set_parameter`, a bare name such as a method
+/// `spawn`, or a lambda.
+fn may_hold_callable(declaration: &SyntaxNode) -> bool {
+    let value = ast::Var::cast(declaration.clone())
+        .and_then(|var| var.initializer())
+        .and_then(unparenthesized);
+    matches!(
+        value,
+        Some(ast::Expr::Attribute(_) | ast::Expr::Name(_) | ast::Expr::Lambda(_))
+    )
+}
+
+/// `expr` without the parentheses around it, at any depth. `None` when a
+/// pair of parentheses holds nothing.
+fn unparenthesized(expr: ast::Expr) -> Option<ast::Expr> {
+    match expr {
+        ast::Expr::Paren(paren) => unparenthesized(paren.inner()?),
+        expr => Some(expr),
+    }
+}
+
 /// The class member variable `node` declares, with what it holds, when its
 /// declaration says.
 pub(super) fn member_type(tree: &SyntaxTree, node: &SyntaxNode) -> Option<MemberType> {
@@ -192,13 +265,10 @@ fn declared_type(declaration: &SyntaxNode) -> Option<ast::Type> {
         .or_else(|| ast::ForStmt::cast(declaration.clone())?.declared_type())
 }
 
-/// `Foo` when `each` loops over a variable that declares `Array[Foo]`.
+/// `Foo` when `each` loops over a variable that declares `Array[Foo]`,
+/// bare or through `self`.
 fn element_type(each: &ast::ForStmt) -> Option<ast::Type> {
-    let ast::Expr::Name(name) = each.iterable()? else {
-        return None;
-    };
-    let text = name.name()?.text().to_string();
-    let declaration = local(name.syntax(), &text).or_else(|| class_member(name.syntax(), &text))?;
+    let declaration = declaration_of(&each.iterable()?)?;
     declared_type(&declaration)?.arguments().next()
 }
 

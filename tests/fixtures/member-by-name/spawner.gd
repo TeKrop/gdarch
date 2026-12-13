@@ -31,14 +31,47 @@ func aim(enemy: Node2D, data: Dictionary[String, int], done: Callable, other) ->
 	get_tree().current_scene.call("spawn")
 	var anything: Variant = hud
 	anything.get("text")
+	anything.call("spawn")
 	var copy = hud
 	copy.get("text")
 	var stats := {}
 	stats.get("hp")
+	target.call("spawn")
+	self.target.call_deferred("spawn")
+	target.get("text")
+	var loose
+	loose.callv("spawn", [])
+	for each in [hud]:
+		each.call("spawn")
+	emit_signal.call_deferred("spawned")
+	hud.owner.call("spawn")
+	var cb := done
+	cb.call("ok")
+	for callback in self.callbacks:
+		callback.call("ok")
+	for callback in (self).callbacks:
+		callback.call("ok")
+
+
+func later(count := 0, loose = 0, source = null) -> void:
+	count.call("spawn")
+	loose.call("spawn")
+	var setter = source.set_parameter
+	setter.call("speed")
+	var method_ref = spawn
+	method_ref.call("fast")
+	var lambda = func(speed): pass
+	lambda.call("fast")
+	(loose).call("spawn")
+	var wrapped = (source.set_parameter)
+	wrapped.call("speed")
 
 
 func spawn() -> void:
 	pass
+
+
+var callbacks: Array[Callable]
 
 
 class Inner:
