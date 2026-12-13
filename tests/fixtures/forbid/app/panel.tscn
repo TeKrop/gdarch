@@ -10,3 +10,4 @@ pivot_offset = Vector2(8, 8)
 pivot_offset = Vector2(8, 8)
 theme_override_constants/separation = 4
 material = SubResource("ShaderMaterial_glow")
+"metadata/clé" = 1

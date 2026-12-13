@@ -41,8 +41,9 @@ tests/fixtures/forbid/app/panel.tscn:4:1: error[layout-in-code] Set layout and s
 tests/fixtures/forbid/app/panel.tscn:7:1: error[layout-in-code] Set layout and shader parameters in code. Matches `pivot_offset`.
 tests/fixtures/forbid/app/panel.tscn:10:1: error[layout-in-code] Set layout and shader parameters in code. Matches `pivot_offset`.
 tests/fixtures/forbid/app/panel.tscn:11:1: error[layout-in-code] Set layout and shader parameters in code. Matches `theme_override_*`.
+tests/fixtures/forbid/app/panel.tscn:13:1: error[layout-in-code] Set layout and shader parameters in code. Matches `metadata/clé`.
 tests/fixtures/forbid/app/rules.tres:4:9: error[game-outside-rules] Reach Game only through Game.Rules.
 tests/fixtures/forbid/app/rules.tres:4:9: warning[raw-game] Game is named, even in a comment.
 
 Checked 13 files (9 gd, 2 tscn, 2 tres) in [TIME], 3 references not resolved, listed in --format json
-Found 34 errors and 6 warnings
+Found 35 errors and 6 warnings
