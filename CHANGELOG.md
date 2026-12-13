@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0](https://github.com/TeKrop/gdarch/compare/v0.2.2...v0.3.0) - 2026-12-13
+
+### Added
+
+- Flag a string call() on a variable declared with no type ([#340](https://github.com/TeKrop/gdarch/pull/340))
+- [**breaking**] Remove the regex from [[forbid]] ([#339](https://github.com/TeKrop/gdarch/pull/339))
+- Add the scene_property matcher to [[forbid]] ([#338](https://github.com/TeKrop/gdarch/pull/338))
+- Add the class matcher to [[forbid]] ([#337](https://github.com/TeKrop/gdarch/pull/337))
+- Add the emit matcher to [[forbid]] ([#336](https://github.com/TeKrop/gdarch/pull/336))
+- Add the call matcher to [[forbid]] beside the regex ([#334](https://github.com/TeKrop/gdarch/pull/334))
+
+### Other
+
+- Keep the pinned release in the GitHub Actions workflow up to date ([#341](https://github.com/TeKrop/gdarch/pull/341))
+
 ## [0.2.2](https://github.com/TeKrop/gdarch/compare/v0.2.1...v0.2.2) - 2026-12-12
 
 ### Added
