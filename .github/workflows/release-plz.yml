@@ -39,6 +39,8 @@ jobs:
         if: ${{ steps.release-plz.outputs.pr != '{}' }}
         env:
           BRANCH: ${{ fromJSON(steps.release-plz.outputs.pr).head_branch }}
+          BOT: ${{ steps.app.outputs.app-slug }}[bot]
+          GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           git fetch origin "$BRANCH"
           git switch -C "$BRANCH" FETCH_HEAD
@@ -49,8 +51,9 @@ jobs:
             echo "The docs already pin this version."
             exit 0
           fi
-          git config user.name "gdarch-release[bot]"
-          git config user.email "gdarch-release[bot]@users.noreply.github.com"
+          # release-plz closes a release PR that has a commit by a non-bot author, so commit as the app.
+          git config user.name "$BOT"
+          git config user.email "$(gh api "/users/$BOT" --jq .id)+$BOT@users.noreply.github.com"
           git commit -am "docs: Pin the new version in Getting started"
           git push origin "$BRANCH"
 
