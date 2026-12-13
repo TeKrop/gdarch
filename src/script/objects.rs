@@ -47,9 +47,11 @@ pub(super) fn untyped_variable(expr: &ast::Expr) -> bool {
 /// code sits in.
 fn declaration_of(expr: &ast::Expr) -> Option<SyntaxNode> {
     match expr {
+        ast::Expr::Paren(paren) => declaration_of(&paren.inner()?),
         ast::Expr::Name(name) => {
-            let text = name.name()?.text().to_string();
-            local(name.syntax(), &text).or_else(|| class_member(name.syntax(), &text))
+            let token = name.name()?;
+            let text = token.text();
+            local(name.syntax(), text).or_else(|| class_member(name.syntax(), text))
         }
         ast::Expr::Attribute(attribute) => {
             let ast::Expr::SelfExpr(_) = attribute.base()? else {
@@ -61,20 +63,20 @@ fn declaration_of(expr: &ast::Expr) -> Option<SyntaxNode> {
     }
 }
 
-/// Whether `declaration` gives its variable no type: no `: Type`, no `:=`,
-/// and for a loop variable no typed array to loop over.
+/// Whether `declaration` gives its variable no type: no `: Type`, no
+/// `:=`, no typed array to loop over and no value that may hold a
+/// `Callable`.
 fn is_untyped(declaration: &SyntaxNode) -> bool {
-    declared_type(declaration).is_none() && !infers_type(declaration)
+    declared_type(declaration).is_none()
+        && !infers_type(declaration)
+        && !may_hold_callable(declaration)
 }
 
-/// Whether `declaration` takes its type from its value: with `:=`, from a
-/// member chain such as `var cb = gen.set_parameter`, which may hold a
-/// method's `Callable` as the chain itself may, or from the typed array a
-/// loop walks.
+/// Whether `declaration` takes its type from a value or a loop: a `var` or
+/// parameter with `:=`, or a loop variable over a typed array.
 fn infers_type(declaration: &SyntaxNode) -> bool {
     if let Some(var) = ast::Var::cast(declaration.clone()) {
-        let chain = matches!(var.initializer(), Some(ast::Expr::Attribute(_)));
-        return var.is_inferred() || chain;
+        return var.is_inferred();
     }
     if let Some(each) = ast::ForStmt::cast(declaration.clone()) {
         return element_type(&each).is_some();
@@ -82,6 +84,17 @@ fn infers_type(declaration: &SyntaxNode) -> bool {
     // A parameter's `:` always starts its type or `:=`.
     let mut tokens = declaration.children_with_tokens();
     tokens.any(|element| element.kind() == SyntaxKind::COLON)
+}
+
+/// Whether `declaration` is a `var` whose value may hold a `Callable`: a
+/// member chain such as `gen.set_parameter`, a bare name such as a method
+/// `spawn`, or a lambda.
+fn may_hold_callable(declaration: &SyntaxNode) -> bool {
+    let value = ast::Var::cast(declaration.clone()).and_then(|var| var.initializer());
+    matches!(
+        value,
+        Some(ast::Expr::Attribute(_) | ast::Expr::Name(_) | ast::Expr::Lambda(_))
+    )
 }
 
 /// The class member variable `node` declares, with what it holds, when its

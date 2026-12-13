@@ -56,6 +56,11 @@ func later(count := 0, loose = 0, source = null) -> void:
 	loose.call("spawn")
 	var setter = source.set_parameter
 	setter.call("speed")
+	var method_ref = spawn
+	method_ref.call("fast")
+	var lambda = func(speed): pass
+	lambda.call("fast")
+	(loose).call("spawn")
 
 
 func spawn() -> void:

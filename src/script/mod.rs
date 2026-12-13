@@ -908,23 +908,25 @@ mod tests {
                 "9 call spawn"
             ]
         );
-        // The lines above pin the order: `d.get()` is 5th, `b.call()` 7th.
-        let (dictionary, untyped) = (
-            &facts.members_by_name[4].receiver,
-            &facts.members_by_name[6].receiver,
-        );
+        let on_line = |line| {
+            let mut calls = facts.members_by_name.iter();
+            calls
+                .find(|call| call.span.line == line)
+                .map(|call| &call.receiver)
+        };
+        let (dictionary, untyped) = (on_line(7), on_line(9));
         assert!(
             matches!(
                 dictionary,
-                Receiver::Object(Object {
+                Some(Receiver::Object(Object {
                     start: Start::Held(Origin::Class(class)),
                     ..
-                }) if class == "Dictionary"
+                })) if class == "Dictionary"
             ),
             "`d.get()` runs on the parameter typed `Dictionary`, got {dictionary:?}"
         );
         assert!(
-            matches!(untyped, Receiver::Untyped),
+            matches!(untyped, Some(Receiver::Untyped)),
             "`b.call()` runs on the parameter declared with no type, got {untyped:?}"
         );
     }
