@@ -652,8 +652,8 @@ struct BuiltProject {
     kind: ProjectKind,
 }
 
-/// The project rules of `config`, `[[forbid]]` then `[[require]]`. An ID must be kebab-case, unique across both kinds
-/// and no built-in's.
+/// The project rules of `config`, `[[forbid]]` then `[[require]]`. An ID must be kebab-case, unique
+/// across both kinds and no built-in's.
 fn project_rules(builtins: &[Registered], config: &Config) -> Result<Vec<BuiltProject>, Error> {
     let mut seen = BTreeSet::new();
     for id in config.project_ids() {

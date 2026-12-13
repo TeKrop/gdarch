@@ -9,6 +9,7 @@ use crate::model::{Comment, Comments, Position};
 /// The `#` and `##` comments of `tree`, and the lines that hold code.
 pub(super) fn comments(tree: &SyntaxTree) -> Comments {
     let mut comments = Comments::default();
+    // Only comments need a column; `tree.position` counts characters to it, so count breaks here.
     let mut line = 1;
     let tokens = tree.root().descendants_with_tokens();
     for token in tokens.filter_map(NodeOrToken::into_token) {
