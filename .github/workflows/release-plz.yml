@@ -27,11 +27,32 @@ jobs:
         with:
           fetch-depth: 0
           token: ${{ steps.app.outputs.token }}
-      - uses: release-plz/action@v0.5
+      - id: release-plz
+        uses: release-plz/action@v0.5
         with:
           command: release-pr
         env:
           GITHUB_TOKEN: ${{ steps.app.outputs.token }}
+      # Getting started pins the release its workflow installs, and a test fails until it names
+      # the version the release PR sets. The checkout's app token pushes, so CI runs again.
+      - name: Pin the new version in the docs
+        if: ${{ steps.release-plz.outputs.pr != '{}' }}
+        env:
+          BRANCH: ${{ fromJSON(steps.release-plz.outputs.pr).head_branch }}
+        run: |
+          git fetch origin "$BRANCH"
+          git switch -C "$BRANCH" FETCH_HEAD
+          GDARCH_UPDATE_DOCS=1 cargo test --locked --lib docs::pages::getting_started
+          # llms-full.txt copies Getting started, so write it once that page is written.
+          GDARCH_UPDATE_DOCS=1 cargo test --locked --lib docs::llms
+          if git diff --quiet; then
+            echo "The docs already pin this version."
+            exit 0
+          fi
+          git config user.name "gdarch-release[bot]"
+          git config user.email "gdarch-release[bot]@users.noreply.github.com"
+          git commit -am "docs: Pin the new version in Getting started"
+          git push origin "$BRANCH"
 
   # Starts `Release` when this push changed the package version, which only the release PR does.
   # GitHub starts no run from GITHUB_TOKEN's events except `workflow_dispatch`, so it can dispatch.

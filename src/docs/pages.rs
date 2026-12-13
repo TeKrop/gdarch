@@ -267,10 +267,12 @@ fn citations(citers: &[Citer<'_>]) -> String {
 /// The sentence between the `godot-versions` markers of Getting started.
 const VERSIONS_MARKERS: (&str, &str) = ("<!-- godot-versions -->\n", "<!-- /godot-versions -->");
 
-#[test]
-fn getting_started_names_the_supported_versions() {
-    let path = "docs/src/getting-started.md";
-    let page = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(path)).unwrap();
+/// What goes after `GDARCH_VERSION: ` in the workflow of Getting started.
+const PINNED_RELEASE: &str = "GDARCH_VERSION: ";
+
+/// `page` with the Godot versions that gdarch supports between its
+/// `godot-versions` markers.
+fn with_godot_versions(page: &str) -> String {
     let (open, close) = VERSIONS_MARKERS;
     let opened = page
         .find(open)
@@ -282,7 +284,27 @@ fn getting_started_names_the_supported_versions() {
         "gdarch checks projects made with Godot {}.\n",
         crate::GodotVersion::supported()
     );
-    assert_generated(path, &format!("{}{line}{}", &page[..start], &page[end..]));
+    format!("{}{line}{}", &page[..start], &page[end..])
+}
+
+/// `page` with this crate's version as the release its workflow installs, so
+/// the release PR that bumps the version fails until `just generate` runs.
+fn with_pinned_release(page: &str) -> String {
+    let pinned = page
+        .find(PINNED_RELEASE)
+        .expect("the page pins a gdarch release");
+    let start = pinned + PINNED_RELEASE.len();
+    let end = start + page[start..].find('\n').expect("the version ends its line");
+    let version = env!("CARGO_PKG_VERSION");
+    format!("{}{version}{}", &page[..start], &page[end..])
+}
+
+// One test writes both, so two tests never race to rewrite the page.
+#[test]
+fn getting_started_names_the_versions() {
+    let path = "docs/src/getting-started.md";
+    let page = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(path)).unwrap();
+    assert_generated(path, &with_pinned_release(&with_godot_versions(&page)));
 }
 
 #[test]
