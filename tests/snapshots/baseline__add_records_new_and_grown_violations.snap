@@ -1,6 +1,5 @@
 ---
 source: tests/baseline.rs
-assertion_line: 81
 expression: baseline(&dir)
 ---
 {

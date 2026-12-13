@@ -1,6 +1,5 @@
 ---
 source: tests/config.rs
-assertion_line: 164
 expression: config_errors(&names)
 ---
 [CONFIG]/forbid-unknown-key.toml:5:1: unknown field `level`, expected one of `id`, `message`, `paths`, `exclude`, `call`, `class`, `emit`, `scene_property`
@@ -10,7 +9,7 @@ expression: config_errors(&names)
 [CONFIG]/forbid-rule-setting.toml:2:12: no-print: a project rule takes only a level here, set the rest in its `[[forbid]]` table
 [CONFIG]/forbid-paths-no-file.toml:5:10: no-print: `paths` entry `nowhere` matches no project file
 [CONFIG]/forbid-paths-excluded.toml:7:10: no-print: `paths` entry `game/*.gd` matches files the top-level `exclude` or a `.gdignore` removes, and no project file
-[CONFIG]/forbid-paths-other-type.toml:5:10: no-print: `paths` entry `icon.png` matches no `.gd` file
+[CONFIG]/forbid-paths-other-type.toml:6:10: no-print: `paths` entry `icon.png` matches no `.gd`, `.tscn` or `.tres` file
 [CONFIG]/forbid-paths-mixed.toml:7:10: no-print: `paths` entry `scenes/` matches files the top-level `exclude` or a `.gdignore` removes, and no project file
 [CONFIG]/forbid-multi-line-message.toml:3:11: no-print: `message` must be one line of text
 [CONFIG]/forbid-parent-path.toml:5:10: no-print: `../other` leaves the project with `..`

@@ -138,9 +138,10 @@ fn parse_ids(path: &str, comment: &Comment, is_known: &impl Fn(&str) -> bool) ->
 
 /// The code line a suppression on `line` covers: that line when it holds
 /// code, else the next line that does. `code_lines` lists the lines that
-/// hold code, in order, all 1-based.
+/// hold code, sorted, all 1-based, so a binary search finds it.
 fn covered_line(code_lines: &[usize], line: usize) -> Option<usize> {
-    code_lines.iter().copied().find(|&code| code >= line)
+    let index = code_lines.partition_point(|&code| code < line);
+    code_lines.get(index).copied()
 }
 
 /// The rule IDs of `comment` with their byte offsets in it, `None` when it is

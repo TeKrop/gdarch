@@ -1,6 +1,5 @@
 ---
 source: tests/config.rs
-assertion_line: 196
 expression: config_errors(&names)
 ---
 [CONFIG]/forbid-call-string.toml:4:8: invalid type: string "print", expected a sequence

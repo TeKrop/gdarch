@@ -976,7 +976,8 @@ mod tests {
             .iter()
             .flat_map(|builtin| builtin.meta.examples.iter().map(|e| (builtin.meta.id, e)));
         for (id, example) in examples {
-            let loaded = crate::config::from_text(example.config).and_then(|c| registry(&c));
+            let loaded =
+                crate::config::from_text(example.config).and_then(|config| registry(&config));
             assert!(
                 loaded.is_ok(),
                 "{id}: example `{}` doesn't load: {:?}",
