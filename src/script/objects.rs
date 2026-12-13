@@ -54,7 +54,7 @@ fn declaration_of(expr: &ast::Expr) -> Option<SyntaxNode> {
             local(name.syntax(), text).or_else(|| class_member(name.syntax(), text))
         }
         ast::Expr::Attribute(attribute) => {
-            let ast::Expr::SelfExpr(_) = attribute.base()? else {
+            let ast::Expr::SelfExpr(_) = unparenthesized(attribute.base()?)? else {
                 return None;
             };
             class_member(attribute.syntax(), attribute.name()?.text())
@@ -90,11 +90,22 @@ fn infers_type(declaration: &SyntaxNode) -> bool {
 /// member chain such as `gen.set_parameter`, a bare name such as a method
 /// `spawn`, or a lambda.
 fn may_hold_callable(declaration: &SyntaxNode) -> bool {
-    let value = ast::Var::cast(declaration.clone()).and_then(|var| var.initializer());
+    let value = ast::Var::cast(declaration.clone())
+        .and_then(|var| var.initializer())
+        .and_then(unparenthesized);
     matches!(
         value,
         Some(ast::Expr::Attribute(_) | ast::Expr::Name(_) | ast::Expr::Lambda(_))
     )
+}
+
+/// `expr` without the parentheses around it, at any depth. `None` when a
+/// pair of parentheses holds nothing.
+fn unparenthesized(expr: ast::Expr) -> Option<ast::Expr> {
+    match expr {
+        ast::Expr::Paren(paren) => unparenthesized(paren.inner()?),
+        expr => Some(expr),
+    }
 }
 
 /// The class member variable `node` declares, with what it holds, when its

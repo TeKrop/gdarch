@@ -49,6 +49,8 @@ func aim(enemy: Node2D, data: Dictionary[String, int], done: Callable, other) ->
 	cb.call("ok")
 	for callback in self.callbacks:
 		callback.call("ok")
+	for callback in (self).callbacks:
+		callback.call("ok")
 
 
 func later(count := 0, loose = 0, source = null) -> void:
@@ -61,6 +63,8 @@ func later(count := 0, loose = 0, source = null) -> void:
 	var lambda = func(speed): pass
 	lambda.call("fast")
 	(loose).call("spawn")
+	var wrapped = (source.set_parameter)
+	wrapped.call("speed")
 
 
 func spawn() -> void:
