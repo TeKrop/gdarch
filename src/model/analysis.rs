@@ -6,8 +6,8 @@ use crate::engine::GodotVersion;
 
 use super::{
     Autoload, Call, Declaration, Editable, LineViews, Mechanism, MemberByName, NodeAccess,
-    NodePathValue, PrivateAccess, SceneFacts, SceneNode, ScriptFacts, SignalByName, SignalUse,
-    Span, Warning, WrittenName,
+    NodePathValue, PrivateAccess, SceneFacts, SceneNode, SceneProperty, ScriptFacts, SignalByName,
+    SignalUse, Span, Warning, WrittenName,
 };
 
 /// A file under `addons/`: rules count dependencies into it but never flag it.
@@ -201,9 +201,12 @@ pub(crate) struct Scene {
     pub(crate) imported: Vec<String>,
     /// The file's text, which project rules match raw.
     pub(crate) text: String,
+    /// Every property line of its sections, for the `scene_property` matcher.
+    pub(crate) properties: Vec<SceneProperty>,
 }
 
-/// Copies everything but `text`, which `graph::build` moves in from the facts.
+/// Copies everything but `text` and `properties`, which `graph::build` moves
+/// in from the facts.
 impl From<&SceneFacts> for Scene {
     fn from(facts: &SceneFacts) -> Self {
         Self {
@@ -211,6 +214,7 @@ impl From<&SceneFacts> for Scene {
             editable: facts.editable.clone(),
             node_paths: facts.node_paths.clone(),
             text: String::new(),
+            properties: Vec::new(),
             imported: facts
                 .nodes
                 .iter()

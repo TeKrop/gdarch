@@ -1,6 +1,7 @@
 //! `[[forbid]]` project rules: calls the files they cover must not make,
-//! class names they must not write, signals they must not emit, or a regex
-//! each of their lines must not match (SPEC.md §6).
+//! class names they must not write, signals they must not emit, scene
+//! properties they must not set, or a regex each of their lines must not
+//! match (SPEC.md §6).
 use std::ops::Range;
 use std::sync::OnceLock;
 
@@ -23,6 +24,7 @@ mod call_entry;
 mod class_entry;
 mod entries;
 mod pattern;
+mod scene_property;
 
 /// Masks a `GDScript` source the way extraction does, for the examples.
 pub(crate) type Mask = fn(&str) -> LineViews;
@@ -46,7 +48,7 @@ pub(super) struct ProjectRule {
 enum Model {
     /// `pattern`, against each line of the files.
     Pattern(Pattern),
-    /// The matchers, against the facts of the `.gd` files.
+    /// The matchers, against the facts of the files they read.
     Matchers {
         /// The `call` entries, in config order. Empty when left out.
         calls: Entries<CallEntry>,
@@ -54,6 +56,9 @@ enum Model {
         classes: Entries<ClassEntry>,
         /// The `emit` entries, in config order. Empty when left out.
         emits: Entries<CallEntry>,
+        /// The `scene_property` entries, in config order, each a glob on the
+        /// key that its text holds. Empty when left out.
+        scene_properties: Entries<()>,
     },
 }
 
@@ -91,10 +96,17 @@ pub(super) fn build(
 /// once its examples pass. Fails with the span and message of the config
 /// error, such as a table that names neither.
 fn model(forbid: &Forbid, vars: &Vars, mask: Mask) -> Result<Model, (Range<usize>, String)> {
-    if forbid.call.is_none() && forbid.class.is_none() && forbid.emit.is_none() {
+    let matchers = [
+        &forbid.call,
+        &forbid.class,
+        &forbid.emit,
+        &forbid.scene_property,
+    ];
+    if matchers.iter().all(|list| list.is_none()) {
         let Some(pattern) = &forbid.pattern else {
-            let message =
-                "the table names no matcher, add `call`, `class`, `emit` or `pattern`".to_string();
+            let message = "the table names no matcher, add `call`, `class`, `emit`, \
+                           `scene_property` or `pattern`"
+                .to_string();
             return Err((forbid.id.span(), message));
         };
         return Pattern::build(forbid, pattern, vars, mask).map(Model::Pattern);
@@ -103,6 +115,11 @@ fn model(forbid: &Forbid, vars: &Vars, mask: Mask) -> Result<Model, (Range<usize
         calls: optional_entries("call", forbid.call.as_ref(), CallEntry::parse)?,
         classes: optional_entries("class", forbid.class.as_ref(), ClassEntry::parse)?,
         emits: optional_entries("emit", forbid.emit.as_ref(), CallEntry::parse_emit)?,
+        scene_properties: optional_entries(
+            "scene_property",
+            forbid.scene_property.as_ref(),
+            scene_property::parse,
+        )?,
     })
 }
 
@@ -306,12 +323,14 @@ impl ProjectRule {
                 calls,
                 classes,
                 emits,
+                scene_properties,
             } => {
                 let duplicates = calls
                     .duplicates
                     .iter()
                     .chain(&classes.duplicates)
-                    .chain(&emits.duplicates);
+                    .chain(&emits.duplicates)
+                    .chain(&scene_properties.duplicates);
                 let duplicates =
                     duplicates.map(|(span, message)| Note::at(span.clone(), message.clone()));
                 Ok(duplicates
@@ -321,8 +340,9 @@ impl ProjectRule {
         }
     }
 
-    /// A config error at the first `paths` entry that matches no `.gd` file,
-    /// for the matchers only: the pattern reads every type.
+    /// A config error at the first `paths` entry that matches no file of a
+    /// type the matchers read, for the matchers only: the pattern reads
+    /// every type (SPEC.md §6.4).
     fn unread_type_error(&self, project: &Project) -> Option<Note> {
         if matches!(self.model, Model::Pattern(_)) {
             return None;
@@ -330,8 +350,9 @@ impl ProjectRule {
         let mut paths = self.paths.iter().flatten();
         let glob = paths.find(|glob| !self.reads_a_type_of(glob, project))?;
         let text = &glob.text;
+        let types = self.model.read_types();
         let message = format!(
-            "`paths` entry `{text}` matches no `.gd` file, the only type the rule's matchers read"
+            "`paths` entry `{text}` matches no {types} file, and the rule's matchers read no other type"
         );
         Some(glob.note(message))
     }
@@ -344,17 +365,46 @@ impl ProjectRule {
 }
 
 impl Model {
-    /// Whether the rule reads the project file `file` by its type: the
-    /// matchers read only `.gd` files (SPEC.md §6.1).
+    /// Whether the rule reads the project file `file` by its type: `call`,
+    /// `class` and `emit` read `.gd` files, `scene_property` reads `.tscn`
+    /// and `.tres` files (SPEC.md §6.1).
     fn reads_type(&self, file: &str) -> bool {
-        matches!(self, Self::Pattern(_)) || FileKind::of(file) == Some(FileKind::Script)
+        match FileKind::of(file) {
+            Some(FileKind::Script) => self.reads_scripts(),
+            Some(FileKind::Scene) => self.reads_scenes(),
+            _ => matches!(self, Self::Pattern(_)),
+        }
+    }
+
+    /// Whether the rule reads `.gd` files.
+    const fn reads_scripts(&self) -> bool {
+        match self {
+            Self::Pattern(_) => true,
+            Self::Matchers {
+                calls,
+                classes,
+                emits,
+                ..
+            } => !(calls.parsed.is_empty() && classes.parsed.is_empty() && emits.parsed.is_empty()),
+        }
+    }
+
+    /// Whether the rule reads `.tscn` and `.tres` files.
+    const fn reads_scenes(&self) -> bool {
+        match self {
+            Self::Pattern(_) => true,
+            Self::Matchers {
+                scene_properties, ..
+            } => !scene_properties.parsed.is_empty(),
+        }
     }
 
     /// The file types the rule reads, as a config error names them.
     const fn read_types(&self) -> &'static str {
-        match self {
-            Self::Pattern(_) => ALL_READ_TYPES,
-            Self::Matchers { .. } => "`.gd`",
+        match (self.reads_scripts(), self.reads_scenes()) {
+            (true, true) => ALL_READ_TYPES,
+            (false, true) => "`.tscn` or `.tres`",
+            _ => "`.gd`",
         }
     }
 }
@@ -371,10 +421,12 @@ impl Rule for ProjectRule {
                 calls,
                 classes,
                 emits,
+                scene_properties,
             } => {
                 self.check_entries(project, calls, |script| &script.calls, out);
                 self.check_classes(project, classes, out);
                 self.check_entries(project, emits, |script| &script.emits, out);
+                self.check_scene_properties(project, scene_properties, out);
             }
         }
     }

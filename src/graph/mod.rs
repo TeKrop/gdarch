@@ -18,8 +18,8 @@ use crate::engine::GodotVersion;
 use crate::model::{
     Call, ClassDepth, Confidence, DeclarationKind, Dependency, ExtResource, Facts, FileKind,
     InheritedScene, LineViews, Mechanism, OnDisk, Project, ProjectSettings, SceneFacts, SceneNode,
-    Script, ScriptFacts, ScriptValue, SignalFlow, UidFile, Unresolved, Uses, Warning, WrittenName,
-    class_path,
+    SceneProperty, Script, ScriptFacts, ScriptValue, SignalFlow, UidFile, Unresolved, Uses,
+    Warning, WrittenName, class_path,
 };
 
 /// Every script's facts, by path.
@@ -34,7 +34,7 @@ fn scripts_by_path(scripts: &[ScriptFacts]) -> BTreeMap<&str, &ScriptFacts> {
 /// them and `project.godot`.
 /// `on_disk` holds every file and folder on disk, project file or not.
 /// The project takes the text of each script and scene from `facts`: after
-/// the move, the script facts' `lines`, `calls`, `emits` and `class_names` and the scene facts' `text` are empty,
+/// the move, the script facts' `lines`, `calls`, `emits` and `class_names` and the scene facts' `text` and `properties` are empty,
 /// so nothing in `build` may read them.
 pub(crate) fn build(
     files: Vec<String>,
@@ -101,16 +101,29 @@ struct Moved {
     class_names: Vec<WrittenName>,
 }
 
-/// The line views, calls, emits and class names of each script and the text of each scene, in
-/// order, moved out of the facts so the analyzed project takes them without a copy.
-fn take_texts(scripts: &mut [ScriptFacts], scenes: &mut [SceneFacts]) -> (Vec<Moved>, Vec<String>) {
+/// What the analyzed scene takes from its facts without a copy.
+pub(super) struct MovedScene {
+    pub(super) text: String,
+    pub(super) properties: Vec<SceneProperty>,
+}
+
+/// The line views, calls, emits and class names of each script and the text
+/// and properties of each scene, in order, moved out of the facts so the
+/// analyzed project takes them without a copy.
+fn take_texts(
+    scripts: &mut [ScriptFacts],
+    scenes: &mut [SceneFacts],
+) -> (Vec<Moved>, Vec<MovedScene>) {
     let lines = scripts.iter_mut().map(|script| Moved {
         lines: mem::take(&mut script.lines),
         calls: mem::take(&mut script.calls),
         emits: mem::take(&mut script.emits),
         class_names: mem::take(&mut script.class_names),
     });
-    let texts = scenes.iter_mut().map(|scene| mem::take(&mut scene.text));
+    let texts = scenes.iter_mut().map(|scene| MovedScene {
+        text: mem::take(&mut scene.text),
+        properties: mem::take(&mut scene.properties),
+    });
     (lines.collect(), texts.collect())
 }
 

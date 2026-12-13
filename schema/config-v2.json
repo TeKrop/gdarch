@@ -21,7 +21,7 @@
       }
     },
     "forbid": {
-      "description": "Project rules: calls the scripts they cover must not make, listed in\n`call`, class names they must not write, listed in `class`, signals\nthey must not emit, listed in `emit`, or a regex each line of the\nfiles they cover must not match, in `pattern`.",
+      "description": "Project rules: calls the scripts they cover must not make, listed in\n`call`, class names they must not write, listed in `class`, signals\nthey must not emit, listed in `emit`, scene properties they must not\nset, listed in `scene_property`, or a regex each line of the files\nthey cover must not match, in `pattern`.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/Forbid"
@@ -1022,6 +1022,17 @@
         "scan": {
           "description": "What the pattern sees of each line.",
           "$ref": "#/$defs/Scan"
+        },
+        "scene_property": {
+          "description": "Scene and resource properties the files must not set, each a key as\nGodot stores it, with any quotes removed: `pivot_offset`,\n`theme_override_constants/separation`. `*` matches across `/`:\n`shader_parameter/*`.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "default": null,
+          "items": {
+            "type": "string"
+          }
         }
       },
       "additionalProperties": false,

@@ -10,7 +10,7 @@ use rayon::prelude::*;
 pub(super) use signals::{event_buses, signals};
 
 use super::resolver::Resolver;
-use super::root_script;
+use super::{MovedScene, root_script};
 use crate::model::{
     Confidence, Dependency, Mechanism, NodeAccess, NodeAccessKind, NodePathValue, Scene,
     SceneFacts, SceneNode, ScriptValue, is_imported,
@@ -18,17 +18,18 @@ use crate::model::{
 
 /// What the rules read of each scene, by path, with only the `NodePath`
 /// values of properties that the node's script exports. `texts` holds the
-/// text of each scene, in the order of `scenes`.
+/// text and properties of each scene, in the order of `scenes`.
 pub(super) fn analyzed_scenes(
     scenes: &[SceneFacts],
-    texts: Vec<String>,
+    texts: Vec<MovedScene>,
     resolver: &Resolver<'_>,
 ) -> BTreeMap<String, Scene> {
     debug_assert_eq!(scenes.len(), texts.len(), "one text per scene");
     let by_path = scenes_by_path(scenes);
-    let analyzed = scenes.iter().zip(texts).map(|(scene, text)| {
+    let analyzed = scenes.iter().zip(texts).map(|(scene, moved)| {
         let analyzed = Scene {
-            text,
+            text: moved.text,
+            properties: moved.properties,
             ..analyzed_scene(scene, &by_path, resolver)
         };
         (scene.path.clone(), analyzed)

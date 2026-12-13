@@ -121,6 +121,16 @@ pub(crate) struct ResourcePath {
     pub(crate) span: Span,
 }
 
+/// A `key = value` property line in a `[node]`, `[sub_resource]` or
+/// `[resource]` section, for the `scene_property` matcher (SPEC.md §3.2).
+#[derive(Debug, Serialize)]
+pub(crate) struct SceneProperty {
+    /// The key as Godot stores it, with any quotes removed.
+    pub(crate) key: String,
+    /// The key to the end of the value.
+    pub(crate) span: Span,
+}
+
 /// A dotted name written where code can name a class (SPEC.md §3.1): a
 /// type, an `extends`, or the name an expression starts with and the names
 /// read on it, up to a called one. The `class` matcher tells which part is
@@ -576,6 +586,9 @@ pub(crate) struct SceneFacts {
     /// script code aside, which `missing-resource-path` checks.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) resource_paths: Vec<ResourcePath>,
+    /// Every property line of the `[node]`, `[sub_resource]` and
+    /// `[resource]` sections, in file order.
+    pub(crate) properties: Vec<SceneProperty>,
     /// The root node instances another scene.
     pub(crate) inherited: bool,
     /// The first syntax error. A broken section is skipped up to the next

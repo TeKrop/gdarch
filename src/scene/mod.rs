@@ -8,8 +8,8 @@ use std::fmt;
 use crate::engine::GodotVersion;
 use crate::model::{
     Connection, Editable, ExtResource, Mechanism, NodePathValue, ParseError, Reference,
-    ResourcePath, SceneFacts, SceneNode, ScriptValue, Span, SubResource, Target, is_resource_path,
-    node_path,
+    ResourcePath, SceneFacts, SceneNode, SceneProperty, ScriptValue, Span, SubResource, Target,
+    is_resource_path, node_path,
 };
 use crate::text::{self, Property, Section, Value};
 
@@ -62,6 +62,13 @@ struct Use {
 impl Extractor {
     fn section(&mut self, section: &Section<'_>) {
         self.check_header(section);
+        if matches!(section.tag, "node" | "sub_resource" | "resource") {
+            let properties = section.properties.iter().map(|property| SceneProperty {
+                key: property.key.clone(),
+                span: property.span,
+            });
+            self.facts.properties.extend(properties);
+        }
         match section.tag {
             "gd_scene" | "gd_resource" => self.facts.uid = section.text("uid"),
             "ext_resource" => self.ext_resource(section),

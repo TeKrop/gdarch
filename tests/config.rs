@@ -196,6 +196,9 @@ fn call_entry_mistakes_are_errors_with_a_position() {
         "forbid-class-parentheses",
         "forbid-class-any-receiver",
         "forbid-class-mixed-model",
+        "forbid-scene-property-whitespace",
+        "forbid-scene-property-paths-script",
+        "forbid-scene-property-mixed-model",
     ];
     insta::assert_snapshot!(config_errors(&names));
 }
@@ -359,7 +362,8 @@ fn require_rules_flag_each_missing_companion_once() {
 /// entry with a count of 2. Its `emit` rule keys both ways to emit by the
 /// signal, so `tween.finished.emit()` and `tween.emit_signal("finished")` do too.
 /// Its `class` rule keys `var timer: Timer` and `Timer.new()` as `Timer`, and
-/// `GameLog.Kind.MOVE` as `GameLog.Kind`.
+/// `GameLog.Kind.MOVE` as `GameLog.Kind`. Its `scene_property` rule keys
+/// `pivot_offset` on two nodes of `app/panel.tscn` as `pivot_offset`.
 #[test]
 fn calls_that_differ_in_their_arguments_share_one_baseline_entry() {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("forbid-call-keys");
@@ -381,6 +385,8 @@ fn calls_that_differ_in_their_arguments_share_one_baseline_entry() {
     let entry = "\"rule\": \"no-timers-or-logs\",\n      \"path\": \"app/classes.gd\",\n      \"key\": \"GameLog.Kind\",\n      \"count\": 1";
     assert!(baseline.contains(entry), "{baseline}");
     let entry = "\"rule\": \"tweens-finish-in-motion\",\n      \"path\": \"app/emits.gd\",\n      \"key\": \"tween.finished\",\n      \"count\": 2";
+    assert!(baseline.contains(entry), "{baseline}");
+    let entry = "\"rule\": \"layout-in-code\",\n      \"path\": \"app/panel.tscn\",\n      \"key\": \"pivot_offset\",\n      \"count\": 2";
     assert!(baseline.contains(entry), "{baseline}");
 }
 

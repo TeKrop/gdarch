@@ -39,6 +39,71 @@ expression: "fixture(\"stats.tres\")"
   "connections": [],
   "editable": [],
   "node_paths": [],
+  "properties": [
+    {
+      "key": "script",
+      "span": {
+        "line": 7,
+        "column": 1,
+        "end_line": 7,
+        "end_column": 26
+      }
+    },
+    {
+      "key": "scene",
+      "span": {
+        "line": 8,
+        "column": 1,
+        "end_line": 8,
+        "end_column": 25
+      }
+    },
+    {
+      "key": "health",
+      "span": {
+        "line": 9,
+        "column": 1,
+        "end_line": 9,
+        "end_column": 11
+      }
+    },
+    {
+      "key": "move speed",
+      "span": {
+        "line": 10,
+        "column": 1,
+        "end_line": 10,
+        "end_column": 19
+      }
+    },
+    {
+      "key": "metadata/_tab_index",
+      "span": {
+        "line": 11,
+        "column": 1,
+        "end_line": 11,
+        "end_column": 24
+      }
+    },
+    {
+      "key": "theme_override_constants/separation",
+      "span": {
+        "line": 12,
+        "column": 1,
+        "end_line": 12,
+        "end_column": 40
+      }
+    },
+    {
+      "key": "tags",
+      "span": {
+        "line": 13,
+        "column": 1,
+        "end_line": 16,
+        "end_column": 2
+      }
+    }
+  ],
   "inherited": false,
   "parse_error": null,
   "references": [
