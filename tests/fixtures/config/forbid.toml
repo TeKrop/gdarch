@@ -80,7 +80,8 @@ class = ["Timer", "GameLog.Kind", "GameLog.Entry", "GameLog", "Entry", "Kind", "
 
 # `pivot_offset` on two nodes of one scene gives two violations under one
 # key. `*` matches across `/`: `theme_override_*` flags
-# `theme_override_constants/separation`.
+# `theme_override_constants/separation`, and `shader_parameter/*` flags
+# `shader_parameter/colors/tint`.
 [[forbid]]
 id = "layout-in-code"
 message = "Set layout and shader parameters in code."

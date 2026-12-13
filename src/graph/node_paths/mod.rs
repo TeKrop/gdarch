@@ -17,16 +17,16 @@ use crate::model::{
 };
 
 /// What the rules read of each scene, by path, with only the `NodePath`
-/// values of properties that the node's script exports. `texts` holds the
-/// text and properties of each scene, in the order of `scenes`.
+/// values of properties that the node's script exports. `moved` holds the
+/// [`MovedScene`] of each scene, in the order of `scenes`.
 pub(super) fn analyzed_scenes(
     scenes: &[SceneFacts],
-    texts: Vec<MovedScene>,
+    moved: Vec<MovedScene>,
     resolver: &Resolver<'_>,
 ) -> BTreeMap<String, Scene> {
-    debug_assert_eq!(scenes.len(), texts.len(), "one text per scene");
+    debug_assert_eq!(scenes.len(), moved.len(), "one moved entry per scene");
     let by_path = scenes_by_path(scenes);
-    let analyzed = scenes.iter().zip(texts).map(|(scene, moved)| {
+    let analyzed = scenes.iter().zip(moved).map(|(scene, moved)| {
         let analyzed = Scene {
             text: moved.text,
             properties: moved.properties,

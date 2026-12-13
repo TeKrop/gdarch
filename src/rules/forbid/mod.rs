@@ -180,8 +180,13 @@ impl ProjectRule {
     /// The violation at `call` in `file`, which `entry` matches: over the
     /// whole call, keyed by the call rewritten as an entry (SPEC.md §6.3).
     fn call_violation(&self, file: &str, call: &Call, entry: &str) -> Violation {
-        let message = format!("{} Matches `{entry}`.", self.message);
+        let message = self.matched_message(entry);
         self.violation_at(file, call.span, message, call.key.clone())
+    }
+
+    /// The rule's message followed by the entry `entry` that matched.
+    fn matched_message(&self, entry: &str) -> String {
+        format!("{} Matches `{entry}`.", self.message)
     }
 
     /// The violation at `flagged` in `file`: over the first match, by
@@ -273,7 +278,7 @@ impl ProjectRule {
         let (class, span) = classes.class_in(file, written)?;
         let mut parsed = entries.parsed.iter();
         let entry = parsed.find(|entry| entry.matcher.matches(class))?;
-        let message = format!("{} Matches `{}`.", self.message, entry.text);
+        let message = self.matched_message(&entry.text);
         Some(self.violation_at(file, span, message, class.to_string()))
     }
 

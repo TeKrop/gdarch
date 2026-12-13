@@ -23,14 +23,7 @@ impl ProjectRule {
         entries: &Entries<()>,
         out: &mut Vec<Violation>,
     ) {
-        let scenes = self.read_files(project);
-        let scenes = scenes.filter_map(|file| Some((file, project.scenes.get(file)?)));
-        let properties = scenes.flat_map(|(file, scene)| {
-            scene
-                .properties
-                .iter()
-                .map(move |property| (file, property))
-        });
+        let properties = self.read_scene_properties(project);
         out.extend(
             properties.filter_map(|(file, property)| {
                 self.scene_property_violation(file, property, entries)
@@ -48,7 +41,23 @@ impl ProjectRule {
     ) -> Option<Violation> {
         let mut parsed = entries.parsed.iter();
         let entry = parsed.find(|entry| glob(&entry.text, &property.key))?;
-        let message = format!("{} Matches `{}`.", self.message, entry.text);
+        let message = self.matched_message(&entry.text);
         Some(self.violation_at(file, property.span, message, property.key.clone()))
+    }
+
+    /// Each property line of a scene or resource the rule reads, with the
+    /// file's path.
+    fn read_scene_properties<'p>(
+        &self,
+        project: &'p Project,
+    ) -> impl Iterator<Item = (&'p String, &'p SceneProperty)> {
+        let scenes = self.read_files(project);
+        let scenes = scenes.filter_map(|file| Some((file, project.scenes.get(file)?)));
+        scenes.flat_map(|(file, scene)| {
+            scene
+                .properties
+                .iter()
+                .map(move |property| (file, property))
+        })
     }
 }

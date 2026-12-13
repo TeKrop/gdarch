@@ -1,5 +1,5 @@
 [gd_resource type="ShaderMaterial" format=3]
 
 [resource]
-shader_parameter/tint = Color(1, 0, 0, 1)
+shader_parameter/colors/tint = Color(1, 0, 0, 1)
 render_priority = 1
