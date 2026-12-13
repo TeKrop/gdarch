@@ -102,6 +102,10 @@ pub(crate) struct ScriptFacts {
     /// which the `emit` matcher reads (SPEC.md §6.1).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) emits: Vec<Call>,
+    /// Every dotted name written where code can name a class, which the
+    /// `class` matcher reads (SPEC.md §6.1).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) class_names: Vec<WrittenName>,
     /// The first error gdsyntax found. The facts above are what it recovered.
     pub(crate) parse_error: Option<ParseError>,
     /// The text project rules match, left out of the facts snapshots.
@@ -115,6 +119,19 @@ pub(crate) struct ScriptFacts {
 pub(crate) struct ResourcePath {
     pub(crate) path: String,
     pub(crate) span: Span,
+}
+
+/// A dotted name written where code can name a class (SPEC.md §3.1): a
+/// type, an `extends`, or the name an expression starts with and the names
+/// read on it, up to a called one. The `class` matcher tells which part is
+/// a class from what the project declares.
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct WrittenName {
+    /// The names joined by `.`, as `GameLog.Kind.MOVE`.
+    pub(crate) text: String,
+    /// Where each name sits, in order: one span per `.`-separated name of
+    /// `text`.
+    pub(crate) spans: Box<[Span]>,
 }
 
 /// A call expression as the script writes it (SPEC.md §3.1).

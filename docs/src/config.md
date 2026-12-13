@@ -45,8 +45,9 @@ extension-classes = ["Steam", "FMODStudio"]
 ## `forbid`
 
 Project rules: calls the scripts they cover must not make, listed in
-`call`, signals they must not emit, listed in `emit`, or a regex each
-line of the files they cover must not match, in `pattern`.
+`call`, class names they must not write, listed in `class`, signals
+they must not emit, listed in `emit`, or a regex each line of the
+files they cover must not match, in `pattern`.
 
 ```toml
 [[forbid]]

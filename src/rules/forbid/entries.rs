@@ -27,6 +27,8 @@ impl<T> Default for Entries<T> {
 pub(super) struct Entry<T> {
     pub(super) matcher: T,
     pub(super) text: String,
+    /// Where the config writes it.
+    pub(super) span: Range<usize>,
 }
 
 /// The entries of the matcher list `field`, parsed with `parse`, or the
@@ -62,7 +64,52 @@ pub(super) fn entries<T>(
         entries.parsed.push(Entry {
             matcher,
             text: text.clone(),
+            span: entry.span(),
         });
     }
     Ok(entries)
+}
+
+/// Whether `text` matches `pattern`, where `*` stands for zero or more characters.
+pub(super) fn glob(pattern: &str, text: &str) -> bool {
+    let parts: Vec<&str> = pattern.split('*').collect();
+    let [first, middle @ .., last] = parts.as_slice() else {
+        return pattern == text;
+    };
+    let fits =
+        text.len() >= first.len() + last.len() && text.starts_with(first) && text.ends_with(last);
+    if !fits {
+        return false;
+    }
+    let mut rest = &text[first.len()..text.len() - last.len()];
+    for part in middle {
+        let Some(at) = rest.find(part) else {
+            return false;
+        };
+        rest = &rest[at + part.len()..];
+    }
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn glob_stars_match_any_run_of_characters() {
+        let cases = [
+            ("print", "print", true),
+            ("print", "print_rich", false),
+            ("get_*", "get_ticks_msec", true),
+            ("get_*", "get", false),
+            ("*Server2D", "PhysicsServer2D", true),
+            ("a*b*c", "abc", true),
+            ("a*b*c", "aXbYbc", true),
+            ("a*b*c", "acb", false),
+            ("xy*yx", "xyx", false),
+        ];
+        for (pattern, text, want) in cases {
+            assert_eq!(glob(pattern, text), want, "{pattern} on {text}");
+        }
+    }
 }

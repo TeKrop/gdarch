@@ -21,7 +21,7 @@
       }
     },
     "forbid": {
-      "description": "Project rules: calls the scripts they cover must not make, listed in\n`call`, signals they must not emit, listed in `emit`, or a regex each\nline of the files they cover must not match, in `pattern`.",
+      "description": "Project rules: calls the scripts they cover must not make, listed in\n`call`, class names they must not write, listed in `class`, signals\nthey must not emit, listed in `emit`, or a regex each line of the\nfiles they cover must not match, in `pattern`.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/Forbid"
@@ -937,6 +937,17 @@
       "properties": {
         "call": {
           "description": "Calls the files must not make, each a dotted chain written the way\nthe code is: `print`, `Time.get_*`, `get_tree().create_timer`,\n`*.change_scene_to_file`.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "default": null,
+          "items": {
+            "type": "string"
+          }
+        },
+        "class": {
+          "description": "Class names the files must not write, engine or project, each a\ndotted chain the way the code writes it: `Timer`, `GameLog.Entry`,\n`GameLog.*`, `*Server2D`. A declaration never matches.",
           "type": [
             "array",
             "null"

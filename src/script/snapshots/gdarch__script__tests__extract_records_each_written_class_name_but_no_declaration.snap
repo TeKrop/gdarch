@@ -1,0 +1,23 @@
+---
+source: src/script/mod.rs
+expression: names
+---
+[
+    "1:28 Node",
+    "3:21 GameLog",
+    "4:12 GameLog.Kind",
+    "5:15 Timer",
+    "5:29 Array",
+    "5:35 Area2D",
+    "5:47 GameLog.Entry",
+    "7:2 print",
+    "7:24 Timer",
+    "7:40 Timer",
+    "8:11 GameLog.Entry",
+    "9:2 Time",
+    "10:8 Kind.MOVE",
+    "11:3 GameLog.Kind.MOVE",
+    "12:11 Vector2",
+    "13:26 Timer",
+    "14:9 Entry",
+]

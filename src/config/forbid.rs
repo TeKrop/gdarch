@@ -33,6 +33,12 @@ pub(crate) struct Forbid {
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "Option<Vec<String>>"))]
     pub(crate) call: Option<Spanned<Vec<Spanned<String>>>>,
+    /// Class names the files must not write, engine or project, each a
+    /// dotted chain the way the code writes it: `Timer`, `GameLog.Entry`,
+    /// `GameLog.*`, `*Server2D`. A declaration never matches.
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "Option<Vec<String>>"))]
+    pub(crate) class: Option<Spanned<Vec<Spanned<String>>>>,
     /// Signals the files must not emit, each a dotted chain that ends with
     /// the signal: `*.finished` flags `tween.finished.emit()` and
     /// `tween.emit_signal("finished")`.
@@ -121,7 +127,11 @@ fn validate_model(file: &ConfigFile, forbid: &Forbid) -> Result<(), Error> {
     let regex_key = regex_key
         .into_iter()
         .find_map(|(key, set)| set.then_some(key));
-    let matcher = [("call", &forbid.call), ("emit", &forbid.emit)];
+    let matcher = [
+        ("call", &forbid.call),
+        ("class", &forbid.class),
+        ("emit", &forbid.emit),
+    ];
     let matcher = matcher
         .into_iter()
         .find_map(|(field, list)| Some((field, list.as_ref()?)));

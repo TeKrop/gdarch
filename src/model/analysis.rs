@@ -7,7 +7,7 @@ use crate::engine::GodotVersion;
 use super::{
     Autoload, Call, Declaration, Editable, LineViews, Mechanism, MemberByName, NodeAccess,
     NodePathValue, PrivateAccess, SceneFacts, SceneNode, ScriptFacts, SignalByName, SignalUse,
-    Span, Warning,
+    Span, Warning, WrittenName,
 };
 
 /// A file under `addons/`: rules count dependencies into it but never flag it.
@@ -176,6 +176,9 @@ pub(crate) struct Script {
     pub(crate) calls: Vec<Call>,
     /// Every emit of a named signal, for the `emit` matcher.
     pub(crate) emits: Vec<Call>,
+    /// Every dotted name written where code can name a class, for the
+    /// `class` matcher.
+    pub(crate) class_names: Vec<WrittenName>,
     /// How many project classes deep each class is, the file's class first.
     pub(crate) depths: Vec<ClassDepth>,
     /// The text project rules match.
@@ -252,7 +255,7 @@ pub(crate) struct InheritedScene {
     pub(crate) depth: usize,
 }
 
-/// Copies everything but `lines`, `calls` and `emits`, which `graph::build` moves in
+/// Copies everything but `lines`, `calls`, `emits` and `class_names`, which `graph::build` moves in
 /// from the facts, and `depths`, which it computes.
 impl From<&ScriptFacts> for Script {
     fn from(facts: &ScriptFacts) -> Self {
@@ -265,6 +268,7 @@ impl From<&ScriptFacts> for Script {
             signal_uses: facts.signal_uses.clone(),
             calls: Vec::new(),
             emits: Vec::new(),
+            class_names: Vec::new(),
             depths: Vec::new(),
             lines: LineViews::default(),
         }

@@ -209,6 +209,11 @@ impl GodotVersion {
         self.tables().classes.binary_search(&name).is_ok()
     }
 
+    /// Every engine class or type a script can name, in byte order.
+    pub(crate) fn classes(self) -> &'static [&'static str] {
+        &self.tables().classes
+    }
+
     /// Whether `name` is an engine singleton.
     pub(crate) fn is_singleton(self, name: &str) -> bool {
         self.tables().singletons.binary_search(&name).is_ok()

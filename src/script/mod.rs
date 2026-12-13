@@ -10,10 +10,11 @@ use gdsyntax::{SyntaxNode, SyntaxToken, SyntaxTree};
 
 use crate::model::{
     Declaration, DeclarationKind, Mechanism, ParseError, Reference, ResourcePath, ScriptFacts,
-    Span, Target, class_path, is_resource_path, without_bom,
+    Span, Target, WrittenName, class_path, is_resource_path, without_bom,
 };
 
 mod calls;
+mod classes;
 mod lines;
 mod members;
 mod node_access;
@@ -42,7 +43,7 @@ pub(crate) fn extract(path: &str, bytes: &[u8]) -> ScriptFacts {
             .push(declaration(&tree, DeclarationKind::ClassName, &name, None));
     }
     declarations(&tree, file.members(), None, &mut facts.declarations);
-    references(&tree, &mut facts.references);
+    references(&tree, &mut facts.references, &mut facts.class_names);
     for node in tree.root().descendants() {
         node_facts(&tree, &node, &mut facts);
     }
@@ -216,9 +217,11 @@ fn is_export(annotation: &ast::Annotation) -> bool {
         .is_some_and(|name| name.text().starts_with("@export"))
 }
 
-/// `extends`, class names that no enclosing scope declares, and
-/// `preload`/`load` with a literal path or a constant.
-fn references(tree: &SyntaxTree, out: &mut Vec<Reference>) {
+/// Adds the references of `tree` to `out`: `extends`, class names that no
+/// enclosing scope declares, and `preload`/`load` with a literal path or a
+/// constant. Adds each name it writes where code can name a class to
+/// `class_names`.
+fn references(tree: &SyntaxTree, out: &mut Vec<Reference>, class_names: &mut Vec<WrittenName>) {
     // The names each enclosing class or function declares.
     let mut scopes: Vec<Scope> = Vec::new();
     // The names of the enclosing inner classes, outermost first.
@@ -243,6 +246,7 @@ fn references(tree: &SyntaxTree, out: &mut Vec<Reference>) {
                 .map_or_else(String::new, |name| name.text().to_string());
             classes.push(name);
         }
+        class_names.extend(classes::written_name(tree, &node, &scopes));
         if let Some((mechanism, target, token)) = reference(&node, &scopes) {
             out.push(Reference {
                 mechanism,
@@ -457,7 +461,8 @@ fn is_scope(node: &SyntaxNode) -> bool {
 /// project classes inside it. A named enum's values are bare names only in
 /// its own value expressions.
 // shortcut: a function's locals hide a name in the whole function, not only
-// after their declaration. Upgrade if a false negative shows up in a corpus.
+// after their declaration, and a nested lambda's parameters and locals hide it
+// in the enclosing function too. Upgrade if a false negative shows up in a corpus.
 fn scope_names(node: &SyntaxNode) -> HashSet<String> {
     if let Some(file) = ast::SourceFile::cast(node.clone()) {
         texts(file.members().flat_map(|m| member_names(&m)))
@@ -1133,6 +1138,36 @@ func f():
         let source = "signal finished\nfunc f(tween, name):\n\ttween.finished.emit()\n\ttween.emit_signal(\"finished\", 1)\n\tself.finished.emit()\n\tself.emit_signal(&\"finished\")\n\ttween.emit_signal(name)\n\t$Anim.emit()\n\tget_signal().emit()\n";
         let emits = extract("a.gd", source.as_bytes()).emits;
         insta::assert_json_snapshot!(emits);
+    }
+
+    /// Class names in every position SPEC.md §6.1 lists, and none for the
+    /// names `class_name`, `class` and `enum` declare, a called name, or a
+    /// name a local hides.
+    #[test]
+    fn extract_records_each_written_class_name_but_no_declaration() {
+        let source = "class_name GameLog extends Node\n\
+            enum Kind { MOVE }\n\
+            class Entry extends GameLog:\n\
+            \tvar kind: GameLog.Kind\n\
+            func f(timer: Timer, items: Array[Area2D]) -> GameLog.Entry:\n\
+            \tvar Local := 1\n\
+            \tprint(Local, timer is Timer, timer as Timer)\n\
+            \tvar e := GameLog.Entry.new()\n\
+            \tTime.get_ticks_msec()\n\
+            \tmatch Kind.MOVE:\n\
+            \t\tGameLog.Kind.MOVE: pass\n\
+            \tvar v := Vector2(1, 2)\n\
+            \tvar d := [{Timer = 1}, {Timer: 2}]\n\
+            \treturn Entry.new()\n";
+        let names: Vec<String> = extract("game_log.gd", source.as_bytes())
+            .class_names
+            .iter()
+            .map(|name| {
+                let first = name.spans[0];
+                format!("{}:{} {}", first.line, first.column, name.text)
+            })
+            .collect();
+        insta::assert_debug_snapshot!(names);
     }
 
     #[test]
