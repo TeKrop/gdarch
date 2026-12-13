@@ -32,6 +32,14 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
+      # Getting started pins the installer of the version in Cargo.toml, so a manual run before
+      # that release exists would publish an installer URL that returns 404.
+      - name: Check that the pinned release exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n1)
+          gh release view "v$version" > /dev/null
       - uses: extractions/setup-just@v4
       - uses: astral-sh/setup-uv@v10.4.2
         with:

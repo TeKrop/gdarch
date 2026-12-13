@@ -1489,7 +1489,7 @@ The CLI reference shows each help screen as a plain `text` block. The pages hold
 
 - Every PR runs `just site` (a strict Zensical build, which checks page links and anchors) inside `just check`.
 - `links.yml` checks external links weekly (16.7).
-- A reusable `docs.yml` (`workflow_call` with an optional `plan` string input, plus `workflow_dispatch`) runs `astral-sh/setup-uv@v10`, then `just site`, `actions/upload-pages-artifact` and `actions/deploy-pages`. dist calls it through `post-announce-jobs` after the Release exists. `on: release` and `on: push: tags` won't work, because dist creates the tag and Release with `GITHUB_TOKEN`, and GitHub starts no workflow from events that token creates. A manual run redeploys a typo fix between releases.
+- A reusable `docs.yml` (`workflow_call` with an optional `plan` string input, plus `workflow_dispatch`) runs `astral-sh/setup-uv@v10`, then `just site`, `actions/upload-pages-artifact` and `actions/deploy-pages`. dist calls it through `post-announce-jobs` after the Release exists. `on: release` and `on: push: tags` won't work, because dist creates the tag and Release with `GITHUB_TOKEN`, and GitHub starts no workflow from events that token creates. A manual run redeploys a typo fix between releases. Before building, it fails when no GitHub Release `vX.Y.Z` matches the version in `Cargo.toml`. Getting started pins that version's installer, so a manual run between the release PR merge and the release would otherwise publish an installer URL that returns 404.
 - `docs.yml` skips when the repo is private (`if: ${{ !github.event.repository.private }}`), because Pages on a private repo needs a paid plan.
 
 ## 16. CI, versioning and release
