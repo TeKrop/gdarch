@@ -1,7 +1,7 @@
 [[forbid]]
 id = "suite-per-script"
 message = "No print."
-pattern = '\bprint\('
+call = ["print"]
 
 [[require]]
 id = "suite-per-script"

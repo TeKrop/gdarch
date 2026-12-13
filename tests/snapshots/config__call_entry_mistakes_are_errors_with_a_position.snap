@@ -1,5 +1,6 @@
 ---
 source: tests/config.rs
+assertion_line: 196
 expression: config_errors(&names)
 ---
 [CONFIG]/forbid-call-string.toml:4:8: invalid type: string "print", expected a sequence
@@ -17,7 +18,6 @@ expression: config_errors(&names)
 [CONFIG]/forbid-call-paths-scene.toml:5:10: no-print: `paths` entry `scenes/level.tscn` matches no `.gd` file, and the rule's matchers read no other type
 [CONFIG]/forbid-call-paths-other-type.toml:5:10: no-print: `paths` entry `icon.png` matches no `.gd` file
 [CONFIG]/forbid-emit-ends-emit.toml:4:9: tweens-finish-in-motion: `emit` entry `*.finished.emit()` ends with `.emit`, write the signal: `*.finished`
-[CONFIG]/forbid-emit-mixed-model.toml:4:8: tweens-finish-in-motion: `emit` and `pattern` can't share a table, one table uses one model: move the regex to its own table
 [CONFIG]/forbid-class-string.toml:4:9: invalid type: string "Timer", expected a sequence
 [CONFIG]/forbid-class-empty.toml:4:9: no-timer: `class` is empty, leave it out
 [CONFIG]/forbid-class-empty-entry.toml:4:10: no-timer: `class` holds an empty entry
@@ -26,7 +26,5 @@ expression: config_errors(&names)
 [CONFIG]/forbid-class-bad-character.toml:4:10: no-timer: `class` entry `Game-Log` holds `-`, which no class name holds
 [CONFIG]/forbid-class-parentheses.toml:4:10: no-timer: `class` entry `Timer.new()` holds `()`, write the class name alone
 [CONFIG]/forbid-class-any-receiver.toml:4:10: no-timer: `class` entry `*.Timer` starts with `*.`, which a class name never does: glob inside a segment, as `GameLog.*`
-[CONFIG]/forbid-class-mixed-model.toml:4:9: no-timer: `class` and `pattern` can't share a table, one table uses one model: move the regex to its own table
 [CONFIG]/forbid-scene-property-whitespace.toml:4:19: no-pivot: `scene_property` entry `pivot offset` holds whitespace, which an entry can't hold
 [CONFIG]/forbid-scene-property-paths-script.toml:5:10: no-pivot: `paths` entry `a.gd` matches no `.tscn` or `.tres` file, and the rule's matchers read no other type
-[CONFIG]/forbid-scene-property-mixed-model.toml:4:18: no-pivot: `scene_property` and `pattern` can't share a table, one table uses one model: move the regex to its own table

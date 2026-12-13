@@ -16,8 +16,8 @@ pub(crate) use tangles::{strongly_connected, tangles};
 
 use crate::engine::GodotVersion;
 use crate::model::{
-    Call, ClassDepth, Confidence, DeclarationKind, Dependency, ExtResource, Facts, FileKind,
-    InheritedScene, LineViews, Mechanism, OnDisk, Project, ProjectSettings, SceneFacts, SceneNode,
+    Call, ClassDepth, Comments, Confidence, DeclarationKind, Dependency, ExtResource, Facts,
+    FileKind, InheritedScene, Mechanism, OnDisk, Project, ProjectSettings, SceneFacts, SceneNode,
     SceneProperty, Script, ScriptFacts, ScriptValue, SignalFlow, UidFile, Unresolved, Uses,
     Warning, WrittenName, class_path,
 };
@@ -33,9 +33,9 @@ fn scripts_by_path(scripts: &[ScriptFacts]) -> BTreeMap<&str, &ScriptFacts> {
 /// The analyzed project from every project file, the `facts` extracted from
 /// them and `project.godot`.
 /// `on_disk` holds every file and folder on disk, project file or not.
-/// The project takes the text of each script and scene from `facts`: after
-/// the move, the script facts' `lines`, `calls`, `emits` and `class_names` and the scene facts' `text` and `properties` are empty,
-/// so nothing in `build` may read them.
+/// The project moves some facts out of `facts`: after the move, the script
+/// facts' `comments`, `calls`, `emits` and `class_names` and the scene
+/// facts' `properties` are empty, so nothing in `build` may read them.
 pub(crate) fn build(
     files: Vec<String>,
     OnDisk {
@@ -95,7 +95,7 @@ pub(crate) fn build(
 
 /// What the analyzed script takes from its facts without a copy.
 struct MovedScript {
-    lines: LineViews,
+    comments: Comments,
     calls: Vec<Call>,
     emits: Vec<Call>,
     class_names: Vec<WrittenName>,
@@ -103,7 +103,6 @@ struct MovedScript {
 
 /// What the analyzed scene takes from its facts without a copy.
 pub(super) struct MovedScene {
-    pub(super) text: String,
     pub(super) properties: Vec<SceneProperty>,
 }
 
@@ -115,13 +114,12 @@ fn take_moved(
     scenes: &mut [SceneFacts],
 ) -> (Vec<MovedScript>, Vec<MovedScene>) {
     let moved_scripts = scripts.iter_mut().map(|script| MovedScript {
-        lines: mem::take(&mut script.lines),
+        comments: mem::take(&mut script.comments),
         calls: mem::take(&mut script.calls),
         emits: mem::take(&mut script.emits),
         class_names: mem::take(&mut script.class_names),
     });
     let moved_scenes = scenes.iter_mut().map(|scene| MovedScene {
-        text: mem::take(&mut scene.text),
         properties: mem::take(&mut scene.properties),
     });
     (moved_scripts.collect(), moved_scenes.collect())
@@ -363,7 +361,7 @@ fn analyzed_script(script: &ScriptFacts, moved: MovedScript, resolver: &Resolver
     });
     Script {
         depths: depths.collect(),
-        lines: moved.lines,
+        comments: moved.comments,
         calls: moved.calls,
         emits: moved.emits,
         class_names: moved.class_names,

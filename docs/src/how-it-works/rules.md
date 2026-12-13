@@ -72,9 +72,11 @@ classDiagram
     cssClass "rule,builtIn,family,source,strength" dRules
 ```
 
-Project rules are the other kind of rule. A team writes them as `[[forbid]]`
-tables in `gdarch.toml`: a regex that no line of the files they cover may
-match. They cite no source, start at `error`, and have no docs page.
+Project rules are the other kind of rule. A team writes them as tables in
+`gdarch.toml`: a `[[forbid]]` table names calls, class names, signal emits
+and scene properties that the files it covers must not hold, and a
+`[[require]]` table gives each source file a companion. They cite no source,
+start at `error`, and have no docs page.
 [Project rules](../project-rules.md) explains how to write one.
 
 ## Level

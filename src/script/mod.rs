@@ -15,13 +15,11 @@ use crate::model::{
 
 mod calls;
 mod classes;
-mod lines;
+mod comments;
 mod members;
 mod node_access;
 mod objects;
 mod signals;
-
-pub(crate) use lines::line_views;
 
 /// Facts about the script at project-relative `path`.
 pub(crate) fn extract(path: &str, bytes: &[u8]) -> ScriptFacts {
@@ -33,7 +31,7 @@ pub(crate) fn extract(path: &str, bytes: &[u8]) -> ScriptFacts {
             column: error.start.column,
             message: error.message,
         }),
-        lines: lines::views(&tree),
+        comments: comments::comments(&tree),
         ..ScriptFacts::default()
     };
     let file = tree.file();

@@ -23,7 +23,6 @@ pub(crate) fn extract(path: &str, bytes: &[u8], godot: GodotVersion) -> SceneFac
     let mut extractor = Extractor {
         facts: SceneFacts {
             path: path.to_string(),
-            text: text.to_string(),
             ..SceneFacts::default()
         },
         uses: Vec::new(),

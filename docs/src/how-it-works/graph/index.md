@@ -140,7 +140,7 @@ The analyzed project bundles the graph that every rule reads.
 | event buses | The script of each singleton autoload that declares only signals, by name |
 | missing paths | Every `res://` or `uid://` path that names nothing on disk, sorted |
 | autoloads | Every `[autoload]` entry of `project.godot`, in file order |
-| scripts | What the rules read of each script: declarations, node accesses, signal uses, private accesses, signals by name, inheritance depth and line views |
+| scripts | What the rules read of each script: declarations, node accesses, signal uses, private accesses, signals by name, inheritance depth and comments |
 | scenes | What the rules read of each scene and resource: nodes, `[editable]` entries, exported `NodePath` values and the text |
 | inherited scenes | Every scene whose root instances another file |
 | warnings | One per `class_name` or uid that an earlier file declares |

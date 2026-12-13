@@ -46,9 +46,8 @@ extension-classes = ["Steam", "FMODStudio"]
 
 Project rules: calls the scripts they cover must not make, listed in
 `call`, class names they must not write, listed in `class`, signals
-they must not emit, listed in `emit`, scene properties they must not
-set, listed in `scene_property`, or a regex each line of the files
-they cover must not match, in `pattern`.
+they must not emit, listed in `emit`, and scene properties they must
+not set, listed in `scene_property`.
 
 ```toml
 [[forbid]]
@@ -64,9 +63,7 @@ id = "print-through-log"
 message = "Every print() in app/ goes through Log."
 paths = ["app/"]
 exclude = ["log.gd"]
-pattern = '\bprint(_rich)?\('
-match = ['print_rich("[b]hi[/b]")']
-no_match = ['blueprint()', 'Log.info("hi")  # print(x)']
+call = ["print", "print_rich"]
 ```
 
 [Project rules](project-rules.md) explains how to write one and lists its fields.
@@ -135,16 +132,6 @@ Built-in rule IDs: [`allowed-autoloads`](rules/allowed-autoloads.md), [`class-re
 
 A later entry wins: the built-in default, then each preset from the root of the `extends` chain to the chosen one, then `[rules]`. For one run, [`gdarch check`](cli/check.md) `--error`, `--warn` and `--ignore` set a rule's level after all of them.
 
-## `vars`
-
-Variables a `[[forbid]]` pattern names as `<<name>>`.
-
-```toml
-[vars.spell_ids]
-glob = "app/magik/spells/*.tres"
-regex = '^id = &"(\w+)"'
-```
-
 ## `wiring-scripts`
 
 Project-relative globs of the scripts that create the project's objects and
@@ -203,11 +190,3 @@ A level string, or a table of `level` and the rule's settings.
 A rule's level as `[rules]` or a custom preset sets it.
 
 Values: `off`, `warn`, `error`.
-
-### `Scan`
-
-What a project rule reads of each line: `raw`, `code` or `identifiers`.
-
-### `Var`
-
-One `[vars.<name>]` table: what `<<name>>` stands for in a pattern.

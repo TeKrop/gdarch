@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use crate::engine::GodotVersion;
 
 use super::{
-    Autoload, Call, Declaration, Editable, LineViews, Mechanism, MemberByName, NodeAccess,
+    Autoload, Call, Comments, Declaration, Editable, Mechanism, MemberByName, NodeAccess,
     NodePathValue, PrivateAccess, SceneFacts, SceneNode, SceneProperty, ScriptFacts, SignalByName,
     SignalUse, Span, Warning, WrittenName,
 };
@@ -181,8 +181,8 @@ pub(crate) struct Script {
     pub(crate) class_names: Vec<WrittenName>,
     /// How many project classes deep each class is, the file's class first.
     pub(crate) depths: Vec<ClassDepth>,
-    /// The text project rules match.
-    pub(crate) lines: LineViews,
+    /// What suppressions read.
+    pub(crate) comments: Comments,
 }
 
 /// What the rules read of one scene or resource, each list in file order.
@@ -199,21 +199,18 @@ pub(crate) struct Scene {
     /// each `[editable]` path that names one through a base scene or a
     /// subscene.
     pub(crate) imported: Vec<String>,
-    /// The file's text, which project rules match raw.
-    pub(crate) text: String,
     /// Every property line of its sections, for the `scene_property` matcher.
     pub(crate) properties: Vec<SceneProperty>,
 }
 
-/// Copies everything but `text` and `properties`, which `graph::build` moves
-/// in from the facts.
+/// Copies everything but `properties`, which `graph::build` moves in from
+/// the facts.
 impl From<&SceneFacts> for Scene {
     fn from(facts: &SceneFacts) -> Self {
         Self {
             nodes: facts.nodes.clone(),
             editable: facts.editable.clone(),
             node_paths: facts.node_paths.clone(),
-            text: String::new(),
             properties: Vec::new(),
             imported: facts
                 .nodes
@@ -259,7 +256,7 @@ pub(crate) struct InheritedScene {
     pub(crate) depth: usize,
 }
 
-/// Copies everything but `lines`, `calls`, `emits` and `class_names`, which `graph::build` moves in
+/// Copies everything but `comments`, `calls`, `emits` and `class_names`, which `graph::build` moves in
 /// from the facts, and `depths`, which it computes.
 impl From<&ScriptFacts> for Script {
     fn from(facts: &ScriptFacts) -> Self {
@@ -274,7 +271,7 @@ impl From<&ScriptFacts> for Script {
             emits: Vec::new(),
             class_names: Vec::new(),
             depths: Vec::new(),
-            lines: LineViews::default(),
+            comments: Comments::default(),
         }
     }
 }

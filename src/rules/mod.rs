@@ -50,7 +50,6 @@ mod unused_file;
 mod upward_node_access;
 
 pub(crate) use folder_cycle::tangle_files;
-pub(crate) use forbid::{Mask, Vars, variables};
 use glob::{ALL_READ_TYPES, ExcludeEntries, unread_reason};
 pub(crate) use glob::{Exempt, Glob, all_script_files};
 
@@ -484,21 +483,14 @@ impl Registry {
     }
 }
 
-/// The rules that run under `config`, its level flags applied last. Every
-/// project rule's examples run first, masked with `mask`, on or off, with
-/// `vars` in its pattern.
-pub(crate) fn registry(config: &Config, vars: &Vars, mask: Mask) -> Result<Registry, Error> {
-    enable(&builtins(), config, vars, mask)
+/// The rules that run under `config`, its level flags applied last.
+pub(crate) fn registry(config: &Config) -> Result<Registry, Error> {
+    enable(&builtins(), config)
 }
 
 /// The registry over `builtins`, which tests swap for stand-in rules.
-fn enable(
-    builtins: &[Registered],
-    config: &Config,
-    vars: &Vars,
-    mask: Mask,
-) -> Result<Registry, Error> {
-    let projects = project_rules(builtins, config, vars, mask)?;
+fn enable(builtins: &[Registered], config: &Config) -> Result<Registry, Error> {
+    let projects = project_rules(builtins, config)?;
     check_ids(builtins, &projects, config)?;
     let document = config.document()?;
     let mut registry = Registry {
@@ -660,15 +652,9 @@ struct BuiltProject {
     kind: ProjectKind,
 }
 
-/// The project rules of `config`, `[[forbid]]` then `[[require]]`, after
-/// their examples pass. An ID must be kebab-case, unique across both kinds
+/// The project rules of `config`, `[[forbid]]` then `[[require]]`. An ID must be kebab-case, unique across both kinds
 /// and no built-in's.
-fn project_rules(
-    builtins: &[Registered],
-    config: &Config,
-    vars: &Vars,
-    mask: Mask,
-) -> Result<Vec<BuiltProject>, Error> {
+fn project_rules(builtins: &[Registered], config: &Config) -> Result<Vec<BuiltProject>, Error> {
     let mut seen = BTreeSet::new();
     for id in config.project_ids() {
         if let Some(message) = id_error(builtins, &seen, id.get_ref()) {
@@ -679,7 +665,7 @@ fn project_rules(
     let mut rules = Vec::new();
     for table in config.forbid() {
         rules.push(BuiltProject {
-            rule: Box::new(forbid::build(config, table, vars, mask)?),
+            rule: Box::new(forbid::build(config, table)?),
             span: table.id.span(),
             kind: ProjectKind::Forbid,
         });
@@ -990,8 +976,7 @@ mod tests {
             .iter()
             .flat_map(|builtin| builtin.meta.examples.iter().map(|e| (builtin.meta.id, e)));
         for (id, example) in examples {
-            let loaded = crate::config::from_text(example.config)
-                .and_then(|c| registry(&c, &Vars::new(), crate::script::line_views));
+            let loaded = crate::config::from_text(example.config).and_then(|c| registry(&c));
             assert!(
                 loaded.is_ok(),
                 "{id}: example `{}` doesn't load: {:?}",
@@ -1068,13 +1053,7 @@ mod tests {
         let config = crate::config::from_text(text).unwrap();
         let Registry {
             enabled, warnings, ..
-        } = enable(
-            &[fan_out_registered()],
-            &config,
-            &Vars::new(),
-            crate::script::line_views,
-        )
-        .unwrap();
+        } = enable(&[fan_out_registered()], &config).unwrap();
         assert_eq!(warnings, []);
         let globs: Vec<&str> = enabled[0]
             .exclude
@@ -1091,13 +1070,7 @@ mod tests {
         let config = crate::config::from_text(text).unwrap();
         let Registry {
             enabled, warnings, ..
-        } = enable(
-            &[fan_out_registered()],
-            &config,
-            &Vars::new(),
-            crate::script::line_views,
-        )
-        .unwrap();
+        } = enable(&[fan_out_registered()], &config).unwrap();
         assert!(enabled.is_empty(), "recommended leaves fan-out out");
         let [warning] = warnings.as_slice() else {
             panic!("expected one warning, got {warnings:?}")
@@ -1112,14 +1085,7 @@ mod tests {
     #[test]
     fn a_missing_setting_points_at_the_rule_entry() {
         let config = crate::config::from_text("[rules]\nfan-out = \"warn\"\n").unwrap();
-        let error = enable(
-            &[fan_out_registered()],
-            &config,
-            &Vars::new(),
-            crate::script::line_views,
-        )
-        .err()
-        .unwrap();
+        let error = enable(&[fan_out_registered()], &config).err().unwrap();
         assert!(error.to_string().contains("gdarch.toml:2:11"), "{error}");
     }
 
@@ -1132,14 +1098,7 @@ mod tests {
     #[test]
     fn a_preset_nobody_chose_still_names_known_rules() {
         let config = crate::config::from_text("[presets.unused]\nno-such-rule = \"warn\"\n");
-        let error = enable(
-            &[],
-            &config.unwrap(),
-            &Vars::new(),
-            crate::script::line_views,
-        )
-        .err()
-        .unwrap();
+        let error = enable(&[], &config.unwrap()).err().unwrap();
         assert!(
             error.to_string().contains("unknown rule `no-such-rule`"),
             "{error}"

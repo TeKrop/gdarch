@@ -2,9 +2,9 @@
 //! `GodotVersion` from `engine`.
 mod analysis;
 mod baseline;
+mod comments;
 mod error;
 mod facts;
-mod lines;
 mod node_path;
 mod signals;
 mod violation;
@@ -14,6 +14,7 @@ pub(crate) use analysis::{
     SignalFlow, Tangles, TargetGodot, Unresolved, Uses, is_external, is_imported, shortest_cycle,
 };
 pub(crate) use baseline::{Amount, BaselineEntry, STALE_RULE, StaleEntry, allows_found};
+pub(crate) use comments::{Comment, Comments};
 pub use error::{Error, PathProblem, Position, Warning};
 pub(crate) use facts::{
     Autoload, Call, Connection, Declaration, DeclarationKind, Editable, ExtResource, Facts,
@@ -23,7 +24,6 @@ pub(crate) use facts::{
     Segment, SegmentKind, SourceFile, Span, SubResource, Target, UidFile, WrittenName, class_path,
     is_name_char, is_resource_path, without_bom,
 };
-pub(crate) use lines::{LineViews, Scan};
 pub(crate) use node_path::{node_path, walk, without_property};
 pub(crate) use signals::{
     Handler, MemberType, Object, Origin, Relay, SignalByName, SignalMethod, SignalUse,

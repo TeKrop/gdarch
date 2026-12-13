@@ -17,7 +17,7 @@
     {
       "rule": "no-print",
       "path": "log.gd",
-      "key": "print(",
+      "key": "print",
       "count": 1
     },
     {

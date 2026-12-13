@@ -3,5 +3,5 @@ exclude = ["scenes"]
 [[forbid]]
 id = "no-print"
 message = "No print."
-pattern = '\bprint\('
+call = ["print"]
 paths = ["scenes/"]

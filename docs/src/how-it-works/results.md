@@ -163,4 +163,4 @@ An error stops the check before it prints anything, and exits with code 2.
 |---|---|
 | path | A command-line path doesn't exist, isn't inside any project, or lies in a different project than the first path |
 | I/O | A project file or folder can't be read. The error names the file and gives the OS's reason. |
-| config | A config, baseline or inline allow is wrong. `gdarch.toml` can have an unknown key, a `res://` path, an unknown preset or rule, or a bad value. A rule setting can miss the project, such as a glob that matches no project file or a `[vars]` regex that captures nothing. An inline allow can be malformed. `gdarch-baseline.json` can be malformed or have an unknown field or `baseline_version`. The error names the file, line and column. |
+| config | A config, baseline or inline allow is wrong. `gdarch.toml` can have an unknown key, a `res://` path, an unknown preset or rule, or a bad value. A rule setting can miss the project, such as a glob that matches no project file. An inline allow can be malformed. `gdarch-baseline.json` can be malformed or have an unknown field or `baseline_version`. The error names the file, line and column. |

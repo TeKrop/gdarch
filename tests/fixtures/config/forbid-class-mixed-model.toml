@@ -1,5 +1,0 @@
-[[forbid]]
-id = "no-timer"
-message = "No timer."
-class = ["Timer"]
-pattern = "Timer"

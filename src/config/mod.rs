@@ -20,7 +20,7 @@ mod forbid;
 mod init;
 mod require;
 
-pub(crate) use forbid::{Forbid, Var};
+pub(crate) use forbid::Forbid;
 #[cfg(test)]
 pub(crate) use init::STARTER;
 pub(crate) use init::init;
@@ -65,18 +65,13 @@ struct Raw {
     rules: RuleTable,
     /// Project rules: calls the scripts they cover must not make, listed in
     /// `call`, class names they must not write, listed in `class`, signals
-    /// they must not emit, listed in `emit`, scene properties they must not
-    /// set, listed in `scene_property`, or a regex each line of the files
-    /// they cover must not match, in `pattern`.
+    /// they must not emit, listed in `emit`, and scene properties they must
+    /// not set, listed in `scene_property`.
     #[serde(default)]
     forbid: Vec<Forbid>,
     /// Project rules: a companion file or folder each source file needs.
     #[serde(default)]
     require: Vec<Require>,
-    /// Variables a `[[forbid]]` pattern names as `<<name>>`.
-    #[serde(default)]
-    #[cfg_attr(test, schemars(with = "BTreeMap<String, Var>"))]
-    vars: BTreeMap<Spanned<String>, Var>,
 }
 
 /// Rule entries keyed by rule ID, as `[rules]` and each custom preset hold them.
@@ -260,17 +255,11 @@ pub(crate) struct Config {
     wiring_scripts: Vec<Spanned<String>>,
     forbid: Vec<Forbid>,
     require: Vec<Require>,
-    vars: BTreeMap<Spanned<String>, Var>,
     /// The level flags of the command line, in their order. A later one wins.
     flags: Vec<LevelFlag>,
 }
 
 impl Config {
-    /// The `[vars.<name>]` tables, by name.
-    pub(crate) const fn vars(&self) -> &BTreeMap<Spanned<String>, Var> {
-        &self.vars
-    }
-
     /// The `[[forbid]]` tables, in file order.
     pub(crate) fn forbid(&self) -> &[Forbid] {
         &self.forbid
@@ -397,7 +386,7 @@ fn parse(root: &Path, file: ConfigFile) -> Result<Config, Error> {
     entries.extend(rules);
     let exclude = exclude_matcher(&file, root, &raw.exclude)?;
     let extension_classes = extension_classes(&file, raw.extension_classes)?;
-    forbid::validate(&file, &raw.forbid, &raw.vars)?;
+    forbid::validate(&file, &raw.forbid)?;
     require::validate(&file, &raw.require)?;
     let unchosen_entries = presets.into_values().flat_map(|preset| preset.rules);
     Ok(Config {
@@ -411,7 +400,6 @@ fn parse(root: &Path, file: ConfigFile) -> Result<Config, Error> {
         extension_classes,
         forbid: raw.forbid,
         require: raw.require,
-        vars: raw.vars,
         flags: Vec::new(),
     })
 }

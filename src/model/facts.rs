@@ -4,7 +4,7 @@ use std::iter;
 
 use serde::Serialize;
 
-use super::{LineViews, MemberType, Object, Relay, SignalByName, SignalUse};
+use super::{Comments, MemberType, Object, Relay, SignalByName, SignalUse};
 
 /// A project file as discovery read it.
 #[derive(Debug)]
@@ -108,9 +108,9 @@ pub(crate) struct ScriptFacts {
     pub(crate) class_names: Vec<WrittenName>,
     /// The first error gdsyntax found. The facts above are what it recovered.
     pub(crate) parse_error: Option<ParseError>,
-    /// The text project rules match, left out of the facts snapshots.
+    /// What suppressions read, left out of the facts snapshots.
     #[serde(skip)]
-    pub(crate) lines: LineViews,
+    pub(crate) comments: Comments,
 }
 
 /// A complete `res://` or `uid://` string as a file writes it, which makes
@@ -599,9 +599,6 @@ pub(crate) struct SceneFacts {
     /// `resource-ref` for every other `ExtResource(...)` in a property, of
     /// any file type: `graph` keeps only scenes and resources.
     pub(crate) references: Vec<Reference>,
-    /// The file's text, which project rules match raw. Left out of the facts snapshots.
-    #[serde(skip)]
-    pub(crate) text: String,
 }
 
 impl SceneFacts {

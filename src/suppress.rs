@@ -2,12 +2,11 @@
 //! rule's `exclude` (SPEC.md §8): which violations they hide, and the
 //! warnings on the ones that hide nothing.
 use std::collections::{BTreeMap, BTreeSet};
-use std::iter;
 use std::path::PathBuf;
 
 use crate::config::Config;
 use crate::model::{
-    LineViews, MemberKind, Position, Project, Violation, Warning, in_focus, is_external,
+    Comment, Comments, MemberKind, Position, Project, Violation, Warning, in_focus, is_external,
 };
 use crate::rules::{Enabled, Scope, known_ids, tangle_files};
 
@@ -46,55 +45,40 @@ fn project_suppressions(project: &Project, config: &Config) -> (Vec<Suppression>
     let mut found = Vec::new();
     let mut warnings = Vec::new();
     for (path, script) in scripts {
-        let (suppressions, bad) = suppressions(path, &script.lines, |id| known.contains(id));
+        let (suppressions, bad) = suppressions(path, &script.comments, |id| known.contains(id));
         found.extend(suppressions);
         warnings.extend(bad);
     }
     (found, warnings)
 }
 
-/// The suppressions of the script at `path`, read from `lines`, and a
+/// The suppressions of the script at `path`, read from `comments`, and a
 /// warning at each comment that starts with `gdarch:allow` and doesn't parse,
 /// which allows nothing, or at each ID `is_known` rejects, which the comment
 /// then leaves out. A typo hides no other result, as ruff does with `# noqa`.
 fn suppressions(
     path: &str,
-    lines: &LineViews,
+    comments: &Comments,
     is_known: impl Fn(&str) -> bool,
 ) -> (Vec<Suppression>, Vec<Warning>) {
-    // A comment runs to the end of its line, so the code view of a line is a
-    // prefix of the raw line, and what follows it is the comment.
-    let code: Vec<bool> = lines
-        .code
-        .lines()
-        .map(|line| !line.trim().is_empty())
-        .collect();
-    let first_code = code
-        .iter()
-        .position(|&is_code| is_code)
-        .unwrap_or(usize::MAX);
-    // A last line that holds only a comment has no code line at all.
-    let code_lines = lines.code.lines().chain(iter::repeat(""));
+    let first_code = comments.code_lines.first().copied().unwrap_or(usize::MAX);
     let mut found = Vec::new();
     let mut warnings = Vec::new();
-    for (index, (raw_line, code_line)) in lines.raw.lines().zip(code_lines).enumerate() {
-        let comment = raw_line
-            .get(code_line.len()..)
-            .unwrap_or_default()
-            .trim_start();
-        let Some(parsed) = parse_ids(path, index + 1, raw_line, comment, &is_known) else {
+    for comment in &comments.all {
+        let Some(parsed) = parse_ids(path, comment, &is_known) else {
             continue;
         };
         warnings.extend(parsed.warnings);
         if parsed.ids.is_empty() {
             continue;
         }
+        let line = comment.at.line;
         found.push(Suppression {
             path: path.to_string(),
-            line: index + 1,
+            line,
             ids: parsed.ids,
-            covered_line: covered_line(&code, index),
-            header: index < first_code,
+            covered_line: covered_line(&comments.code_lines, line),
+            header: line < first_code,
         });
     }
     (found, warnings)
@@ -117,30 +101,19 @@ impl ParsedIds {
     }
 }
 
-/// The rule IDs of the suppression `comment` ends `raw_line` with, the 1-based
-/// `line` of the script at `path`, each with its 1-based column. `None` when
-/// the comment is no allow. A malformed one has no ID and one warning, and an
-/// ID `is_known` rejects is left out with a warning.
-fn parse_ids(
-    path: &str,
-    line: usize,
-    raw_line: &str,
-    comment: &str,
-    is_known: &impl Fn(&str) -> bool,
-) -> Option<ParsedIds> {
-    let parsed = parse(comment)?;
-    // The 1-based column of the byte `offset` of `comment`.
-    let column = |offset: usize| {
-        raw_line[..raw_line.len() - comment.len() + offset]
-            .chars()
-            .count()
-            + 1
-    };
+/// The rule IDs of the suppression `comment` of the script at `path`, each
+/// with its 1-based column. `None` when the comment is no allow. A malformed
+/// one has no ID and one warning, and an ID `is_known` rejects is left out
+/// with a warning.
+fn parse_ids(path: &str, comment: &Comment, is_known: &impl Fn(&str) -> bool) -> Option<ParsedIds> {
+    let parsed = parse(&comment.text)?;
+    // The 1-based column of the byte `offset` of the comment.
+    let column = |offset: usize| comment.at.column + comment.text[..offset].chars().count();
     let warning = |offset: usize, message: String| Warning {
         path: PathBuf::from(path),
         is_project_path: true,
         position: Some(Position {
-            line,
+            line: comment.at.line,
             column: column(offset),
         }),
         message,
@@ -163,14 +136,11 @@ fn parse_ids(
     })
 }
 
-/// The 1-based code line a suppression on the 0-based line `index` covers: that
-/// line when it holds code, else the next line that does. `code` says which
-/// lines hold code.
-fn covered_line(code: &[bool], index: usize) -> Option<usize> {
-    let mut after = code.iter().enumerate().skip(index);
-    after
-        .find(|&(_, &is_code)| is_code)
-        .map(|(line, _)| line + 1)
+/// The code line a suppression on `line` covers: that line when it holds
+/// code, else the next line that does. `code_lines` lists the lines that
+/// hold code, in order, all 1-based.
+fn covered_line(code_lines: &[usize], line: usize) -> Option<usize> {
+    code_lines.iter().copied().find(|&code| code >= line)
 }
 
 /// The rule IDs of `comment` with their byte offsets in it, `None` when it is
@@ -363,8 +333,8 @@ mod tests {
     /// The suppressions of `source`, where every rule ID but `unknown-rule`
     /// is known, and the warnings on its bad ones.
     fn allows_in(source: &str) -> (Vec<Suppression>, Vec<Warning>) {
-        let lines = crate::script::line_views(source);
-        suppressions("a.gd", &lines, |id| id != "unknown-rule")
+        let facts = crate::script::extract("a.gd", source.as_bytes());
+        suppressions("a.gd", &facts.comments, |id| id != "unknown-rule")
     }
 
     /// Each allow of `source` as `(line, covered line, header)`.
