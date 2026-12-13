@@ -67,11 +67,14 @@ fn is_untyped(declaration: &SyntaxNode) -> bool {
     declared_type(declaration).is_none() && !infers_type(declaration)
 }
 
-/// Whether `declaration` takes its type from its value, with `:=` or from
-/// the typed array a loop walks.
+/// Whether `declaration` takes its type from its value: with `:=`, from a
+/// member chain such as `var cb = gen.set_parameter`, which may hold a
+/// method's `Callable` as the chain itself may, or from the typed array a
+/// loop walks.
 fn infers_type(declaration: &SyntaxNode) -> bool {
     if let Some(var) = ast::Var::cast(declaration.clone()) {
-        return var.is_inferred();
+        let chain = matches!(var.initializer(), Some(ast::Expr::Attribute(_)));
+        return var.is_inferred() || chain;
     }
     if let Some(each) = ast::ForStmt::cast(declaration.clone()) {
         return element_type(&each).is_some();

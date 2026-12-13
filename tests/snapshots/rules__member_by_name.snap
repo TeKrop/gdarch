@@ -18,7 +18,7 @@ tests/fixtures/member-by-name/spawner.gd:40:14: error[member-by-name] `call_defe
 tests/fixtures/member-by-name/spawner.gd:43:8: error[member-by-name] `callv()` names the method `spawn` by a string
 tests/fixtures/member-by-name/spawner.gd:45:8: error[member-by-name] `call()` names the method `spawn` by a string
 tests/fixtures/member-by-name/spawner.gd:56:8: error[member-by-name] `call()` names the method `spawn` by a string
-tests/fixtures/member-by-name/spawner.gd:70:9: error[member-by-name] `set()` names the property `text` by a string
+tests/fixtures/member-by-name/spawner.gd:72:9: error[member-by-name] `set()` names the property `text` by a string
 
 Checked 1 file (1 gd) in [TIME]
 Found 17 errors

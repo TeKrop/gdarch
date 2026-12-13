@@ -51,9 +51,11 @@ func aim(enemy: Node2D, data: Dictionary[String, int], done: Callable, other) ->
 		callback.call("ok")
 
 
-func later(count := 0, loose = 0) -> void:
+func later(count := 0, loose = 0, source = null) -> void:
 	count.call("spawn")
 	loose.call("spawn")
+	var setter = source.set_parameter
+	setter.call("speed")
 
 
 func spawn() -> void:
