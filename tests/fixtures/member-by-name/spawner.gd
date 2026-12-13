@@ -31,6 +31,7 @@ func aim(enemy: Node2D, data: Dictionary[String, int], done: Callable, other) ->
 	get_tree().current_scene.call("spawn")
 	var anything: Variant = hud
 	anything.get("text")
+	anything.call("spawn")
 	var copy = hud
 	copy.get("text")
 	var stats := {}
@@ -46,6 +47,8 @@ func aim(enemy: Node2D, data: Dictionary[String, int], done: Callable, other) ->
 	hud.owner.call("spawn")
 	var cb := done
 	cb.call("ok")
+	for callback in self.callbacks:
+		callback.call("ok")
 
 
 func later(count := 0, loose = 0) -> void:
@@ -55,6 +58,9 @@ func later(count := 0, loose = 0) -> void:
 
 func spawn() -> void:
 	pass
+
+
+var callbacks: Array[Callable]
 
 
 class Inner:

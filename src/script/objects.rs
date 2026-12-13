@@ -39,11 +39,13 @@ pub(super) fn call_receiver(tree: &SyntaxTree, expr: &ast::Expr) -> Option<Objec
 /// parameter, local or loop variable in scope, or a member variable of the
 /// class the code sits in, bare or through `self`.
 pub(super) fn untyped_variable(expr: &ast::Expr) -> bool {
-    variable(expr).is_some_and(|declaration| is_untyped(&declaration))
+    declaration_of(expr).is_some_and(|declaration| is_untyped(&declaration))
 }
 
-/// The declaration of the variable `expr` names, bare or through `self`.
-fn variable(expr: &ast::Expr) -> Option<SyntaxNode> {
+/// The declaration of the variable `expr` names, bare or through `self`:
+/// a local or parameter in scope, else a member variable of the class the
+/// code sits in.
+fn declaration_of(expr: &ast::Expr) -> Option<SyntaxNode> {
     match expr {
         ast::Expr::Name(name) => {
             let text = name.name()?.text().to_string();
@@ -236,13 +238,10 @@ fn declared_type(declaration: &SyntaxNode) -> Option<ast::Type> {
         .or_else(|| ast::ForStmt::cast(declaration.clone())?.declared_type())
 }
 
-/// `Foo` when `each` loops over a variable that declares `Array[Foo]`.
+/// `Foo` when `each` loops over a variable that declares `Array[Foo]`,
+/// bare or through `self`.
 fn element_type(each: &ast::ForStmt) -> Option<ast::Type> {
-    let ast::Expr::Name(name) = each.iterable()? else {
-        return None;
-    };
-    let text = name.name()?.text().to_string();
-    let declaration = local(name.syntax(), &text).or_else(|| class_member(name.syntax(), &text))?;
+    let declaration = declaration_of(&each.iterable()?)?;
     declared_type(&declaration)?.arguments().next()
 }
 

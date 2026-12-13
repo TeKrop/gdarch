@@ -499,6 +499,7 @@ mod tests {
     #![expect(clippy::disallowed_methods, reason = "the test reads its fixture")]
 
     use super::*;
+    use crate::model::{Object, Origin, Receiver, Start};
 
     #[test]
     fn a_byte_order_mark_takes_no_column() {
@@ -907,18 +908,24 @@ mod tests {
                 "9 call spawn"
             ]
         );
-        let receivers: Vec<_> = facts
-            .members_by_name
-            .iter()
-            .filter(|call| matches!(call.span.line, 7 | 9))
-            .map(|call| format!("{:?}", call.receiver))
-            .collect();
-        assert_eq!(
-            receivers,
-            [
-                "Object(Object { start: Held(Class(\"Dictionary\")), members: [] })",
-                "Untyped"
-            ]
+        // The lines above pin the order: `d.get()` is 5th, `b.call()` 7th.
+        let (dictionary, untyped) = (
+            &facts.members_by_name[4].receiver,
+            &facts.members_by_name[6].receiver,
+        );
+        assert!(
+            matches!(
+                dictionary,
+                Receiver::Object(Object {
+                    start: Start::Held(Origin::Class(class)),
+                    ..
+                }) if class == "Dictionary"
+            ),
+            "`d.get()` runs on the parameter typed `Dictionary`, got {dictionary:?}"
+        );
+        assert!(
+            matches!(untyped, Receiver::Untyped),
+            "`b.call()` runs on the parameter declared with no type, got {untyped:?}"
         );
     }
 

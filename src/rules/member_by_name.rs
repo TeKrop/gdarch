@@ -2,7 +2,7 @@ use super::{
     Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, declare_rule,
     per_script, script_violation,
 };
-use crate::model::{self, Level, MemberMethod, Origin, Project, Receiver, Start, Violation};
+use crate::model::{self, Level, Origin, Project, Receiver, Start, Violation};
 
 /// The types whose `get`, `set`, `call`, `callv` or `call_deferred` takes a
 /// first argument that names no member: a `Dictionary` key, a `Callable`
@@ -14,8 +14,9 @@ declare_rule! {
     /// Flags `call()`, `callv()`, `call_deferred()`, `set()` and `get()`
     /// called with a string or `StringName` literal as the member name, on
     /// an object the script can tell. On a variable declared with no type,
-    /// it flags only the three calls. Godot only looks the name up when the
-    /// line runs, so a renamed method or property fails at that point.
+    /// it flags only `call()`, `callv()` and `call_deferred()`. Godot only
+    /// looks the name up when the line runs, so a renamed method or property
+    /// fails at that point.
     ///
     /// ```gdscript
     /// call_deferred("spawn")            # flagged
@@ -27,13 +28,17 @@ declare_rule! {
     /// $Tree.get("parameters/playback")  # passes, a property path
     /// ```
     ///
-    /// Below, `target` is a parameter declared with no type.
+    /// Below, `target` is a parameter declared with no type, so its `call()`
+    /// is flagged.
     ///
     /// ```gdscript
     /// # flagged
     /// func hit(target) -> void:
     ///     target.call("take_damage")
     /// ```
+    ///
+    /// Its `get()` passes, since such a variable most often holds a
+    /// `Dictionary`.
     ///
     /// ```gdscript
     /// # passes, likely a Dictionary key
@@ -62,10 +67,10 @@ declare_rule! {
               script declares and a method's `Callable` such as \
               `emit_signal.call_deferred(\"died\")`, since gdarch can't tell what \
               they hold, and a property path such as `parameters/playback`, which \
-              has no typed form. On a parameter, local or member variable \
-              declared with no type, the rule flags `call()`, `callv()` and \
-              `call_deferred()` only, since its `get()` and `set()` most often \
-              read a `Dictionary` key. When such a variable holds a `Callable`, \
+              has no typed form. On a parameter, local, loop variable or member \
+              variable declared with no type, the rule flags `call()`, `callv()` \
+              and `call_deferred()` only, since its `get()` and `set()` most often \
+              take a `Dictionary` key. When such a variable holds a `Callable`, \
               type it `Callable` and its `call()` passes.",
         diagram: None,
         examples: &[],
@@ -137,22 +142,20 @@ impl Rule for MemberByName {
 /// what it holds, so the call passes. A name with a `/`, such as
 /// `parameters/playback`, is a property path with no typed form. On a
 /// variable declared with no type, only the calls count: its `get()` and
-/// `set()` most often read a `Dictionary` key.
+/// `set()` most often take a `Dictionary` key.
 fn names_a_member(call: &model::MemberByName) -> bool {
     if call.member.contains('/') {
         return false;
     }
     match &call.receiver {
-        Receiver::Untyped => matches!(
-            call.method,
-            MemberMethod::Call | MemberMethod::Callv | MemberMethod::CallDeferred
-        ),
-        Receiver::Object(object) => object.members.is_empty() && names_its_member(&object.start),
+        Receiver::Untyped => call.method.names_a_method(),
+        Receiver::Object(object) => object.members.is_empty() && has_named_member(&object.start),
     }
 }
 
-/// Whether an object that starts at `start` has the member a literal names.
-fn names_its_member(start: &Start) -> bool {
+/// Whether a literal names a member of the object that starts at `start`:
+/// it does on every object but one held as a class in [`NOT_A_MEMBER_NAME`].
+fn has_named_member(start: &Start) -> bool {
     match start {
         Start::Own { .. } | Start::Held(Origin::Lookup { .. } | Origin::Engine) => true,
         Start::Held(Origin::Class(class)) => !NOT_A_MEMBER_NAME.contains(&class.as_str()),

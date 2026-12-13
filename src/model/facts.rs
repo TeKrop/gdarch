@@ -565,10 +565,17 @@ impl MemberMethod {
     /// What the name names: a method for the calls, a property for `set`
     /// and `get`.
     pub(crate) const fn member_kind(self) -> &'static str {
-        match self {
-            Self::Call | Self::Callv | Self::CallDeferred => "method",
-            Self::Set | Self::Get => "property",
+        if self.names_a_method() {
+            "method"
+        } else {
+            "property"
         }
+    }
+
+    /// Whether the method names a method to call: `call`, `callv` and
+    /// `call_deferred` do, `set` and `get` name a property.
+    pub(crate) const fn names_a_method(self) -> bool {
+        matches!(self, Self::Call | Self::Callv | Self::CallDeferred)
     }
 }
 

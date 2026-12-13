@@ -60,7 +60,7 @@ pub(super) fn member_by_name(tree: &SyntaxTree, node: &SyntaxNode) -> Option<Mem
     let member = name_literal(&call.arguments().next()?)?;
     // Resolve the receiver last: it walks scopes, and most calls are no match.
     let receiver = match base {
-        Some(base) => receiver(tree, &base)?,
+        Some(base) => base_receiver(tree, &base)?,
         None => Receiver::Object(own(node, Vec::new())),
     };
     Some(MemberByName {
@@ -74,7 +74,7 @@ pub(super) fn member_by_name(tree: &SyntaxTree, node: &SyntaxNode) -> Option<Mem
 /// What `base` is as the receiver of a call that names a member. `None`
 /// when the script can't tell and `base` is no variable declared with no
 /// type, such as a member chain or a method's `Callable`.
-fn receiver(tree: &SyntaxTree, base: &ast::Expr) -> Option<Receiver> {
+fn base_receiver(tree: &SyntaxTree, base: &ast::Expr) -> Option<Receiver> {
     match call_receiver(tree, base) {
         Some(object) => Some(Receiver::Object(object)),
         None => untyped_variable(base).then_some(Receiver::Untyped),
