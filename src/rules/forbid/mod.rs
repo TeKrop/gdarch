@@ -339,9 +339,8 @@ impl Rule for ProjectRule {
         let mut paths = self.paths.iter().flatten();
         if let Some(glob) = paths.find(|glob| glob.matches_no_file(project)) {
             let text = &glob.text;
-            let reason = unread_reason(project, self.matchers.read_types(), |file| {
-                glob.matches(file)
-            });
+            let types = self.matchers.read_types();
+            let reason = unread_reason(project, types, |file| glob.matches(file));
             return Err(glob.note(format!("`paths` entry `{text}` {reason}")));
         }
         if let Some(note) = self.unread_type_error(project) {
