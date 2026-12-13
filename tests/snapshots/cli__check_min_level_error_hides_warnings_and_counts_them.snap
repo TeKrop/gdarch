@@ -1,5 +1,6 @@
 ---
 source: tests/cli.rs
+assertion_line: 1002
 info:
   program: gdarch
   args:
@@ -18,7 +19,7 @@ exit_code: 1
 tests/fixtures/facts/player.gd:8:12: error[static-var] `static var count` keeps state that every user of the class shares
 
 Checked 5 files (3 gd, 1 tscn, 1 tres) in [TIME], 11 references not resolved, listed in --format json
-Found 1 error and 8 warnings, 8 warnings hidden
+Found 1 error and 9 warnings, 9 warnings hidden
 Read the rule with gdarch rule static-var
 
 ----- stderr -----

@@ -1,5 +1,6 @@
 ---
 source: src/script/mod.rs
+assertion_line: 516
 expression: facts
 ---
 {
@@ -392,6 +393,19 @@ expression: facts
       "member_call": {
         "text": "owner.get_node(\"Hud\").show()",
         "method": "show"
+      }
+    }
+  ],
+  "members_by_name": [
+    {
+      "member": "x",
+      "method": "call",
+      "receiver": "untyped",
+      "span": {
+        "line": 36,
+        "column": 8,
+        "end_line": 36,
+        "end_column": 12
       }
     }
   ],

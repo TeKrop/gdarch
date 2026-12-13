@@ -35,6 +35,22 @@ func aim(enemy: Node2D, data: Dictionary[String, int], done: Callable, other) ->
 	copy.get("text")
 	var stats := {}
 	stats.get("hp")
+	target.call("spawn")
+	self.target.call_deferred("spawn")
+	target.get("text")
+	var loose
+	loose.callv("spawn", [])
+	for each in [hud]:
+		each.call("spawn")
+	emit_signal.call_deferred("spawned")
+	hud.owner.call("spawn")
+	var cb := done
+	cb.call("ok")
+
+
+func later(count := 0, loose = 0) -> void:
+	count.call("spawn")
+	loose.call("spawn")
 
 
 func spawn() -> void:

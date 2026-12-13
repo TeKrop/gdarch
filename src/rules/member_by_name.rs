@@ -2,7 +2,7 @@ use super::{
     Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, declare_rule,
     per_script, script_violation,
 };
-use crate::model::{self, Level, Origin, Project, Start, Violation};
+use crate::model::{self, Level, MemberMethod, Origin, Project, Receiver, Start, Violation};
 
 /// The types whose `get`, `set`, `call`, `callv` or `call_deferred` takes a
 /// first argument that names no member: a `Dictionary` key, a `Callable`
@@ -13,7 +13,8 @@ const NOT_A_MEMBER_NAME: [&str; 3] = ["Callable", "Dictionary", "Variant"];
 declare_rule! {
     /// Flags `call()`, `callv()`, `call_deferred()`, `set()` and `get()`
     /// called with a string or `StringName` literal as the member name, on
-    /// an object the script can tell. Godot only looks the name up when the
+    /// an object the script can tell. On a variable declared with no type,
+    /// it flags only the three calls. Godot only looks the name up when the
     /// line runs, so a renamed method or property fails at that point.
     ///
     /// ```gdscript
@@ -24,6 +25,20 @@ declare_rule! {
     /// stats.get("hp")                   # passes, stats is a Dictionary
     /// set_deferred("visible", true)     # passes, no typed form
     /// $Tree.get("parameters/playback")  # passes, a property path
+    /// ```
+    ///
+    /// Below, `target` is a parameter declared with no type.
+    ///
+    /// ```gdscript
+    /// # flagged
+    /// func hit(target) -> void:
+    ///     target.call("take_damage")
+    /// ```
+    ///
+    /// ```gdscript
+    /// # passes, likely a Dictionary key
+    /// func heal(target) -> void:
+    ///     target.get("hp")
     /// ```
     pub(crate) struct MemberByName {}
     meta: Meta {
@@ -43,10 +58,15 @@ declare_rule! {
               `spawn.callv(args)`, and every property can be read and written \
               directly. A receiver typed as a `Dictionary` or a `Callable` passes, \
               since its `get()` takes a key and its `call()` an argument. So does \
-              a `Variant`, an untyped receiver, a member chain such as \
-              `hud.label` and a member a parent script declares, since gdarch \
-              can't tell what they hold, and a property path such as \
-              `parameters/playback`, which has no typed form.",
+              a `Variant`, a member chain such as `hud.label`, a member a parent \
+              script declares and a method's `Callable` such as \
+              `emit_signal.call_deferred(\"died\")`, since gdarch can't tell what \
+              they hold, and a property path such as `parameters/playback`, which \
+              has no typed form. On a parameter, local or member variable \
+              declared with no type, the rule flags `call()`, `callv()` and \
+              `call_deferred()` only, since its `get()` and `set()` most often \
+              read a `Dictionary` key. When such a variable holds a `Callable`, \
+              type it `Callable` and its `call()` passes.",
         diagram: None,
         examples: &[],
         fix: Fix {
@@ -115,12 +135,25 @@ impl Rule for MemberByName {
 /// literal names: the script's own, a node, an engine object, or a class
 /// other than those in [`NOT_A_MEMBER_NAME`]. A member read on the object hides
 /// what it holds, so the call passes. A name with a `/`, such as
-/// `parameters/playback`, is a property path with no typed form.
+/// `parameters/playback`, is a property path with no typed form. On a
+/// variable declared with no type, only the calls count: its `get()` and
+/// `set()` most often read a `Dictionary` key.
 fn names_a_member(call: &model::MemberByName) -> bool {
-    if !call.object.members.is_empty() || call.member.contains('/') {
+    if call.member.contains('/') {
         return false;
     }
-    match &call.object.start {
+    match &call.receiver {
+        Receiver::Untyped => matches!(
+            call.method,
+            MemberMethod::Call | MemberMethod::Callv | MemberMethod::CallDeferred
+        ),
+        Receiver::Object(object) => object.members.is_empty() && names_its_member(&object.start),
+    }
+}
+
+/// Whether an object that starts at `start` has the member a literal names.
+fn names_its_member(start: &Start) -> bool {
+    match start {
         Start::Own { .. } | Start::Held(Origin::Lookup { .. } | Origin::Engine) => true,
         Start::Held(Origin::Class(class)) => !NOT_A_MEMBER_NAME.contains(&class.as_str()),
     }

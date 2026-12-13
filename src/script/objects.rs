@@ -35,6 +35,50 @@ pub(super) fn call_receiver(tree: &SyntaxTree, expr: &ast::Expr) -> Option<Objec
     Some(held(declared(tree, &declaration)?))
 }
 
+/// Whether `expr` names a variable the script declares with no type: a
+/// parameter, local or loop variable in scope, or a member variable of the
+/// class the code sits in, bare or through `self`.
+pub(super) fn untyped_variable(expr: &ast::Expr) -> bool {
+    variable(expr).is_some_and(|declaration| is_untyped(&declaration))
+}
+
+/// The declaration of the variable `expr` names, bare or through `self`.
+fn variable(expr: &ast::Expr) -> Option<SyntaxNode> {
+    match expr {
+        ast::Expr::Name(name) => {
+            let text = name.name()?.text().to_string();
+            local(name.syntax(), &text).or_else(|| class_member(name.syntax(), &text))
+        }
+        ast::Expr::Attribute(attribute) => {
+            let ast::Expr::SelfExpr(_) = attribute.base()? else {
+                return None;
+            };
+            class_member(attribute.syntax(), attribute.name()?.text())
+        }
+        _ => None,
+    }
+}
+
+/// Whether `declaration` gives its variable no type: no `: Type`, no `:=`,
+/// and for a loop variable no typed array to loop over.
+fn is_untyped(declaration: &SyntaxNode) -> bool {
+    declared_type(declaration).is_none() && !infers_type(declaration)
+}
+
+/// Whether `declaration` takes its type from its value, with `:=` or from
+/// the typed array a loop walks.
+fn infers_type(declaration: &SyntaxNode) -> bool {
+    if let Some(var) = ast::Var::cast(declaration.clone()) {
+        return var.is_inferred();
+    }
+    if let Some(each) = ast::ForStmt::cast(declaration.clone()) {
+        return element_type(&each).is_some();
+    }
+    // A parameter's `:` always starts its type or `:=`.
+    let mut tokens = declaration.children_with_tokens();
+    tokens.any(|element| element.kind() == SyntaxKind::COLON)
+}
+
 /// The class member variable `node` declares, with what it holds, when its
 /// declaration says.
 pub(super) fn member_type(tree: &SyntaxTree, node: &SyntaxNode) -> Option<MemberType> {

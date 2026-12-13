@@ -9,7 +9,8 @@ tags:
 
 Flags `call()`, `callv()`, `call_deferred()`, `set()` and `get()`
 called with a string or `StringName` literal as the member name, on
-an object the script can tell. Godot only looks the name up when the
+an object the script can tell. On a variable declared with no type,
+it flags only the three calls. Godot only looks the name up when the
 line runs, so a renamed method or property fails at that point.
 
 ```gdscript
@@ -20,6 +21,20 @@ $Child.visible = false            # passes
 stats.get("hp")                   # passes, stats is a Dictionary
 set_deferred("visible", true)     # passes, no typed form
 $Tree.get("parameters/playback")  # passes, a property path
+```
+
+Below, `target` is a parameter declared with no type.
+
+```gdscript
+# flagged
+func hit(target) -> void:
+    target.call("take_damage")
+```
+
+```gdscript
+# passes, likely a Dictionary key
+func heal(target) -> void:
+    target.get("hp")
 ```
 
 ## How to fix
@@ -62,7 +77,7 @@ func spawn() -> void:
 
 ## Why
 
-A call such as `call("spawn")` hides the use of `spawn` from Godot and from gdarch. Godot looks the name up only when the line runs, so a renamed method or property fails there and not when the script loads, and the editor can't complete it. Every method has a typed form: `spawn()`, `spawn.call_deferred()` or `spawn.callv(args)`, and every property can be read and written directly. A receiver typed as a `Dictionary` or a `Callable` passes, since its `get()` takes a key and its `call()` an argument. So does a `Variant`, an untyped receiver, a member chain such as `hud.label` and a member a parent script declares, since gdarch can't tell what they hold, and a property path such as `parameters/playback`, which has no typed form.
+A call such as `call("spawn")` hides the use of `spawn` from Godot and from gdarch. Godot looks the name up only when the line runs, so a renamed method or property fails there and not when the script loads, and the editor can't complete it. Every method has a typed form: `spawn()`, `spawn.call_deferred()` or `spawn.callv(args)`, and every property can be read and written directly. A receiver typed as a `Dictionary` or a `Callable` passes, since its `get()` takes a key and its `call()` an argument. So does a `Variant`, a member chain such as `hud.label`, a member a parent script declares and a method's `Callable` such as `emit_signal.call_deferred("died")`, since gdarch can't tell what they hold, and a property path such as `parameters/playback`, which has no typed form. On a parameter, local or member variable declared with no type, the rule flags `call()`, `callv()` and `call_deferred()` only, since its `get()` and `set()` most often read a `Dictionary` key. When such a variable holds a `Callable`, type it `Callable` and its `call()` passes.
 
 ## Settings
 

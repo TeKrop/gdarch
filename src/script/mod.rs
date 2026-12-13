@@ -499,7 +499,6 @@ mod tests {
     #![expect(clippy::disallowed_methods, reason = "the test reads its fixture")]
 
     use super::*;
-    use crate::model::{Origin, Start};
 
     #[test]
     fn a_byte_order_mark_takes_no_column() {
@@ -888,7 +887,7 @@ mod tests {
     }
 
     #[test]
-    fn extract_records_members_named_by_a_literal_on_an_object_it_can_tell() {
+    fn extract_records_members_named_by_a_literal_on_an_object_it_can_tell_or_an_untyped_variable() {
         let source = "var hud: Node\nfunc f(b, n: Node, d: Dictionary[String, int]):\n\tcall(\"spawn\")\n\tself.set(&\"visible\", false)\n\t$Child.call_deferred(\"hide\")\n\tn.callv(\"show\", [])\n\td.get(\"hp\")\n\thud.get(\"text\")\n\tb.call(\"spawn\")\n\tcall(name)\n\tset_deferred(\"visible\", true)\n";
         let facts = extract("a.gd", source.as_bytes());
         let found: Vec<_> = facts
@@ -904,16 +903,22 @@ mod tests {
                 "5 call_deferred hide",
                 "6 callv show",
                 "7 get hp",
-                "8 get text"
+                "8 get text",
+                "9 call spawn"
             ]
         );
-        let hp = facts
+        let receivers: Vec<_> = facts
             .members_by_name
             .iter()
-            .find(|call| call.member == "hp");
+            .filter(|call| matches!(call.span.line, 7 | 9))
+            .map(|call| format!("{:?}", call.receiver))
+            .collect();
         assert_eq!(
-            hp.map(|call| &call.object.start),
-            Some(&Start::Held(Origin::Class("Dictionary".to_string())))
+            receivers,
+            [
+                "Object(Object { start: Held(Class(\"Dictionary\")), members: [] })",
+                "Untyped"
+            ]
         );
     }
 
