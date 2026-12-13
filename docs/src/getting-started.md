@@ -112,7 +112,7 @@ jobs:
   gdarch:
     runs-on: ubuntu-latest
     env:
-      GDARCH_VERSION: 0.2.2
+      GDARCH_VERSION: 0.3.0
     steps:
       - uses: actions/checkout@v7
       - run: |
