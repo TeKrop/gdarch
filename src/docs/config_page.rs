@@ -86,11 +86,11 @@ fn check_default(id: &str, name: &str, printed: &str, property: &Value) {
         .parse()
         .unwrap_or_else(|error| panic!("{id}: the default of `{name}` is not TOML: {error}"));
     let value = serde_json::to_value(&document["value"]).unwrap();
-    let schema = property.get("default");
+    let schema_default = property.get("default");
     assert!(
-        schema == Some(&value),
+        schema_default == Some(&value),
         "{id}: the default of `{name}` is {value} in META.settings and {} in the schema",
-        schema.map_or("missing".to_string(), Value::to_string)
+        schema_default.map_or("missing".to_string(), Value::to_string)
     );
 }
 
