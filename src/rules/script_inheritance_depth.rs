@@ -151,8 +151,8 @@ impl Rule for ScriptInheritanceDepth {
     }
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
-        for (file, script) in &project.scripts {
-            let over = script.depths.iter().filter(|class| class.depth > self.max);
+        for (file, depths) in &project.class_depths {
+            let over = depths.iter().filter(|class| class.depth > self.max);
             out.extend(over.map(|class| self.violation(file, class)));
         }
     }
@@ -208,8 +208,7 @@ mod tests {
             GodotVersion::default(),
             std::collections::BTreeSet::default(),
         );
-        let depths: Vec<_> = project.scripts["boss.gd"]
-            .depths
+        let depths: Vec<_> = project.class_depths["boss.gd"]
             .iter()
             .map(|class| (class.class.as_deref(), class.depth))
             .collect();
@@ -246,6 +245,6 @@ mod tests {
             GodotVersion::default(),
             std::collections::BTreeSet::default(),
         );
-        assert_eq!(project.scripts["a.gd"].depths[0].depth, 2);
+        assert_eq!(project.class_depths["a.gd"][0].depth, 2);
     }
 }

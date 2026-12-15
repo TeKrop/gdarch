@@ -12,7 +12,7 @@ use crate::config::{Config, LevelFlag, Preset};
 pub(crate) use crate::model::Family;
 use crate::model::{
     Dependency, Error, Level, NodeAccess, Project, Related, RuleInfo, RuleOrigin, STALE_RULE,
-    Script, Span, Violation, Warning,
+    ScriptFacts, Span, Violation, Warning,
 };
 
 mod allowed_autoloads;
@@ -830,7 +830,7 @@ fn node_accesses(project: &Project) -> impl Iterator<Item = (&str, &NodeAccess)>
 /// with the path of the script it sits in.
 fn per_script<'p, T: 'p>(
     project: &'p Project,
-    pick: fn(&'p Script) -> &'p [T],
+    pick: fn(&'p ScriptFacts) -> &'p [T],
 ) -> impl Iterator<Item = (&'p str, &'p T)> {
     let scripts = project.scripts.iter();
     scripts.flat_map(move |(file, script)| {

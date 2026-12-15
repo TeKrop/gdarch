@@ -5,9 +5,8 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use crate::engine::GodotVersion;
 
 use super::{
-    Autoload, Call, Comments, Declaration, Editable, Mechanism, MemberByName, NodeAccess,
-    NodePathValue, PrivateAccess, SceneFacts, SceneNode, SceneProperty, ScriptFacts, SignalByName,
-    SignalUse, Span, Warning, WrittenName,
+    Autoload, Editable, Mechanism, NodePathValue, SceneFacts, SceneNode, SceneProperty,
+    ScriptFacts, Span, Warning,
 };
 
 /// A file under `addons/`: rules count dependencies into it but never flag it.
@@ -134,8 +133,12 @@ pub(crate) struct Project {
     pub(crate) autoloads: Vec<Autoload>,
     /// The roots and uses that `unused-file` walks.
     pub(crate) reach: Reach,
-    /// What the rules read of each script, by script path.
-    pub(crate) scripts: BTreeMap<String, Script>,
+    /// Each script's facts, by script path, moved whole out of the
+    /// extracted facts.
+    pub(crate) scripts: BTreeMap<String, ScriptFacts>,
+    /// How many project classes deep each class of a script is, the file's
+    /// class first, by script path.
+    pub(crate) class_depths: BTreeMap<String, Vec<ClassDepth>>,
     /// What the rules read of each scene and resource, by path.
     pub(crate) scenes: BTreeMap<String, Scene>,
     /// Every scene whose root node instances another file, sorted by path.
@@ -157,32 +160,6 @@ pub(crate) struct TargetGodot {
     pub(crate) version: GodotVersion,
     /// [`ProjectSettings::declared_godot`](super::ProjectSettings::declared_godot).
     pub(crate) declared: Option<String>,
-}
-
-/// What the rules read of one script, each list in file order.
-#[derive(Debug, Default)]
-pub(crate) struct Script {
-    pub(crate) declarations: Vec<Declaration>,
-    pub(crate) node_accesses: Vec<NodeAccess>,
-    /// Private members read on another object.
-    pub(crate) private_accesses: Vec<PrivateAccess>,
-    /// Signals named by a string.
-    pub(crate) signals_by_name: Vec<SignalByName>,
-    /// Methods and properties named by a string.
-    pub(crate) members_by_name: Vec<MemberByName>,
-    /// Every signal connection and emit.
-    pub(crate) signal_uses: Vec<SignalUse>,
-    /// Every call with a callee an entry can name, for the `call` matcher.
-    pub(crate) calls: Vec<Call>,
-    /// Every emit of a named signal, for the `emit` matcher.
-    pub(crate) emits: Vec<Call>,
-    /// Every dotted name written where code can name a class, for the
-    /// `class` matcher.
-    pub(crate) class_names: Vec<WrittenName>,
-    /// How many project classes deep each class is, the file's class first.
-    pub(crate) depths: Vec<ClassDepth>,
-    /// What suppressions read.
-    pub(crate) comments: Comments,
 }
 
 /// What the rules read of one scene or resource, each list in file order.
@@ -254,26 +231,6 @@ pub(crate) struct InheritedScene {
     /// How many `instance=` steps its root takes down to a base that
     /// instances nothing, an imported file or a file gdarch can't follow.
     pub(crate) depth: usize,
-}
-
-/// Copies everything but `comments`, `calls`, `emits` and `class_names`, which `graph::build` moves in
-/// from the facts, and `depths`, which it computes.
-impl From<&ScriptFacts> for Script {
-    fn from(facts: &ScriptFacts) -> Self {
-        Self {
-            declarations: facts.declarations.clone(),
-            node_accesses: facts.node_accesses.clone(),
-            private_accesses: facts.private_accesses.clone(),
-            signals_by_name: facts.signals_by_name.clone(),
-            members_by_name: facts.members_by_name.clone(),
-            signal_uses: facts.signal_uses.clone(),
-            calls: Vec::new(),
-            emits: Vec::new(),
-            class_names: Vec::new(),
-            depths: Vec::new(),
-            comments: Comments::default(),
-        }
-    }
 }
 
 /// One shortest cycle from `start` back to it, as the files on it with

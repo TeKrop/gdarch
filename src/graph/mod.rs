@@ -16,10 +16,10 @@ pub(crate) use tangles::{strongly_connected, tangles};
 
 use crate::engine::GodotVersion;
 use crate::model::{
-    Call, ClassDepth, Comments, Confidence, DeclarationKind, Dependency, ExtResource, Facts,
-    FileKind, InheritedScene, Mechanism, OnDisk, Project, ProjectSettings, SceneFacts, SceneNode,
-    SceneProperty, Script, ScriptFacts, ScriptValue, SignalFlow, UidFile, Unresolved, Uses,
-    Warning, WrittenName, class_path,
+    ClassDepth, Confidence, DeclarationKind, Dependency, ExtResource, Facts, FileKind,
+    InheritedScene, Mechanism, OnDisk, Project, ProjectSettings, SceneFacts, SceneNode,
+    SceneProperty, ScriptFacts, ScriptValue, SignalFlow, UidFile, Unresolved, Uses, Warning,
+    class_path,
 };
 
 /// Every script's facts, by path.
@@ -33,16 +33,16 @@ fn scripts_by_path(scripts: &[ScriptFacts]) -> BTreeMap<&str, &ScriptFacts> {
 /// The analyzed project from every project file, the `facts` extracted from
 /// them and `project.godot`.
 /// `on_disk` holds every file and folder on disk, project file or not.
-/// The project moves some facts out of `facts`: after the move, the script
-/// facts' `comments`, `calls`, `emits` and `class_names` and the scene
-/// facts' `properties` are empty, so nothing in `build` may read them.
+/// The project takes each script's facts whole once the resolver is done
+/// with them. It moves the scene facts' `properties` out first, so nothing
+/// in `build` may read those.
 pub(crate) fn build(
     files: Vec<String>,
     OnDisk {
         existing, hidden, ..
     }: &OnDisk,
     Facts {
-        mut scripts,
+        scripts: script_facts,
         mut scenes,
         uid_files,
         import_paths,
@@ -52,8 +52,8 @@ pub(crate) fn build(
     godot: GodotVersion,
     wiring_scripts: BTreeSet<String>,
 ) -> Project {
-    let (moved_scripts, moved_scenes) = take_moved(&mut scripts, &mut scenes);
-    let (scripts, scenes) = (scripts.as_slice(), scenes.as_slice());
+    let moved_scenes = take_moved(&mut scenes);
+    let (scripts, scenes) = (script_facts.as_slice(), scenes.as_slice());
     let project_files: BTreeSet<&str> = files.iter().map(String::as_str).collect();
     let mut warnings = Vec::new();
     let resolver = Resolver {
@@ -81,24 +81,17 @@ pub(crate) fn build(
         missing_paths: missing::missing_paths(scripts, scenes, settings, &resolver),
         autoloads: settings.autoloads.clone(),
         reach: reach::reach(&files, settings, &import_paths, resolved.uses, &resolver),
-        scripts: analyzed_scripts(scripts, moved_scripts, &resolver),
+        class_depths: class_depths(scripts, &resolver),
         scenes: node_paths::analyzed_scenes(scenes, moved_scenes, &resolver),
         inherited_scenes: inherited_scenes(scenes, &resolver),
         warnings,
         godot,
         // `analyze` moves the walk's files in, since the graph never reads them.
         disk_files: BTreeSet::new(),
-        // Last, since the resolver borrows it.
+        // Last, since the resolver borrows them.
+        scripts: by_path(script_facts),
         files,
     }
-}
-
-/// What the analyzed script takes from its facts without a copy.
-struct MovedScript {
-    comments: Comments,
-    calls: Vec<Call>,
-    emits: Vec<Call>,
-    class_names: Vec<WrittenName>,
 }
 
 /// What the analyzed scene takes from its facts without a copy.
@@ -106,23 +99,13 @@ pub(super) struct MovedScene {
     pub(super) properties: Vec<SceneProperty>,
 }
 
-/// What each script and each scene moves out of its facts, in order, so the
-/// analyzed project takes it without a copy: a [`MovedScript`] per script and
-/// a [`MovedScene`] per scene.
-fn take_moved(
-    scripts: &mut [ScriptFacts],
-    scenes: &mut [SceneFacts],
-) -> (Vec<MovedScript>, Vec<MovedScene>) {
-    let moved_scripts = scripts.iter_mut().map(|script| MovedScript {
-        comments: mem::take(&mut script.comments),
-        calls: mem::take(&mut script.calls),
-        emits: mem::take(&mut script.emits),
-        class_names: mem::take(&mut script.class_names),
-    });
-    let moved_scenes = scenes.iter_mut().map(|scene| MovedScene {
+/// What each scene moves out of its facts, in order, so the analyzed
+/// project takes it without a copy.
+fn take_moved(scenes: &mut [SceneFacts]) -> Vec<MovedScene> {
+    let moved = scenes.iter_mut().map(|scene| MovedScene {
         properties: mem::take(&mut scene.properties),
     });
-    (moved_scripts.collect(), moved_scenes.collect())
+    moved.collect()
 }
 
 /// What the references and connections of every script and scene resolve to.
@@ -330,26 +313,27 @@ fn autoload_paths(settings: &ProjectSettings) -> BTreeMap<&str, &str> {
         .collect()
 }
 
-/// What the rules read of each script, by path. `moved` holds what
-/// [`take_moved`] moved out of each script, in the order of `scripts`.
-fn analyzed_scripts(
-    scripts: &[ScriptFacts],
-    moved: Vec<MovedScript>,
-    resolver: &Resolver<'_>,
-) -> BTreeMap<String, Script> {
-    debug_assert_eq!(scripts.len(), moved.len(), "one move per script");
-    let analyzed = scripts.iter().zip(moved).map(|(script, moved)| {
-        (
-            script.path.clone(),
-            analyzed_script(script, moved, resolver),
-        )
-    });
-    analyzed.collect()
+/// Each script's facts by path, moved and not copied.
+fn by_path(scripts: Vec<ScriptFacts>) -> BTreeMap<String, ScriptFacts> {
+    let pairs = scripts
+        .into_iter()
+        .map(|script| (script.path.clone(), script));
+    pairs.collect()
 }
 
-/// What the rules read of `script`, with what `moved` holds and the depth of each
-/// of its classes.
-fn analyzed_script(script: &ScriptFacts, moved: MovedScript, resolver: &Resolver<'_>) -> Script {
+/// The depth of each class of each script, by script path.
+fn class_depths(
+    scripts: &[ScriptFacts],
+    resolver: &Resolver<'_>,
+) -> BTreeMap<String, Vec<ClassDepth>> {
+    let depths = scripts
+        .iter()
+        .map(|script| (script.path.clone(), script_depths(script, resolver)));
+    depths.collect()
+}
+
+/// The depth of each class of `script`, the file's class first.
+fn script_depths(script: &ScriptFacts, resolver: &Resolver<'_>) -> Vec<ClassDepth> {
     let inner = script
         .declarations
         .iter()
@@ -359,14 +343,7 @@ fn analyzed_script(script: &ScriptFacts, moved: MovedScript, resolver: &Resolver
         depth: resolver.depth(&script.path, class.as_deref()),
         class,
     });
-    Script {
-        depths: depths.collect(),
-        comments: moved.comments,
-        calls: moved.calls,
-        emits: moved.emits,
-        class_names: moved.class_names,
-        ..Script::from(script)
-    }
+    depths.collect()
 }
 
 /// Every scene whose root node instances another file, with its depth.
@@ -885,7 +862,7 @@ mod tests {
             unresolved,
             [("by_path.gd", Some("nope")), ("of_scene.gd", Some("Hud"))]
         );
-        assert_eq!(project.scripts["by_path.gd"].depths[0].depth, 2);
+        assert_eq!(project.class_depths["by_path.gd"][0].depth, 2);
     }
 
     /// Builds `base.gd` and a `child.gd` that extends it by uid, for `godot`.
@@ -934,11 +911,11 @@ mod tests {
                 .collect()
         };
         assert_eq!(missing(&old), [Some("nope".to_string())]);
-        assert_eq!(old.scripts["child.gd"].depths[0].depth, 2);
+        assert_eq!(old.class_depths["child.gd"][0].depth, 2);
         let new = build_with_uid_extends(GodotVersion::V4_8);
         assert_eq!(new.dependencies.len(), 0);
         assert_eq!(new.unresolved.len(), 0);
-        assert_eq!(new.scripts["child.gd"].depths[0].depth, 1);
+        assert_eq!(new.class_depths["child.gd"][0].depth, 1);
     }
 
     /// A script at `path` declaring `class_name`, if any, with `references`.

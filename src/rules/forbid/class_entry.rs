@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use super::entries::glob;
 use crate::engine::GodotVersion;
 use crate::model::{
-    Declaration, DeclarationKind, Dependency, Mechanism, Project, Script, Span, WrittenName,
+    Declaration, DeclarationKind, Dependency, Mechanism, Project, ScriptFacts, Span, WrittenName,
     class_path, is_name_char,
 };
 
@@ -145,7 +145,7 @@ impl Classes {
 /// writes for them, which count only inside it and its subclasses: the
 /// path from the file's top (`Entry`, `Outer.Inner`) and every dotted
 /// suffix of it (`Inner`).
-fn add_script_classes(script: &Script, global: &mut HashSet<String>) -> HashSet<String> {
+fn add_script_classes(script: &ScriptFacts, global: &mut HashSet<String>) -> HashSet<String> {
     let declarations = script.declarations.iter();
     let class_name = declarations
         .clone()

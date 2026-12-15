@@ -13,7 +13,7 @@ use entries::{Entries, Entry, entries};
 use super::{ALL_READ_TYPES, ExcludeEntries, Glob, Note, Rule, unread_reason};
 use crate::config::{Config, Forbid};
 use crate::model::{
-    Call, Error, FileKind, Project, Script, Span, Violation, WrittenName, is_external,
+    Call, Error, FileKind, Project, ScriptFacts, Span, Violation, WrittenName, is_external,
 };
 
 mod call_entry;
@@ -161,7 +161,7 @@ impl ProjectRule {
         &self,
         project: &Project,
         entries: &Entries<CallEntry>,
-        of: fn(&Script) -> &[Call],
+        of: fn(&ScriptFacts) -> &[Call],
         out: &mut Vec<Violation>,
     ) {
         for (file, call) in self.read_picked(project, of) {
@@ -235,7 +235,7 @@ impl ProjectRule {
     fn read_picked<'p, T: 'p>(
         &self,
         project: &'p Project,
-        of: fn(&Script) -> &[T],
+        of: fn(&ScriptFacts) -> &[T],
     ) -> impl Iterator<Item = (&'p String, &'p T)> {
         let scripts = self.read_files(project);
         let scripts = scripts.filter_map(|file| Some((file, project.scripts.get(file)?)));
