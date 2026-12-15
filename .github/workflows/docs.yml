@@ -39,7 +39,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n1)
-          gh release view "v$version" > /dev/null
+          gh release view "v$version" --repo TeKrop/gdarch > /dev/null
       - uses: extractions/setup-just@v4
       - uses: astral-sh/setup-uv@v10.4.2
         with:
