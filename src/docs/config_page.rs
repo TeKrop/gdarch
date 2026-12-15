@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 
 use super::pages::{DiataxisKind, page_title};
 use super::prose;
-use crate::rules::Registered;
+use crate::rules::{Registered, Setting};
 
 /// The config schema with one `[rules]` property per built-in. Other IDs
 /// still match `additionalProperties`, for project rules.
@@ -15,6 +15,7 @@ pub(super) fn config_schema(builtins: &[Registered]) -> Value {
     for builtin in builtins {
         let mut settings = serde_json::to_value((builtin.settings_schema)()).unwrap();
         check_fields(builtin, &settings);
+        check_defaults(builtin, &settings);
         if let Some(Value::Object(defs)) = settings.get_mut("$defs").map(Value::take) {
             schema["$defs"].as_object_mut().unwrap().extend(defs);
         }
@@ -37,8 +38,7 @@ fn check_fields(builtin: &Registered, settings: &Value) {
         .iter()
         .filter(|setting| !setting.fields.is_empty());
     for setting in tabled {
-        let reference = string_in(&settings["properties"][setting.name]["items"]["$ref"]);
-        let table = &settings["$defs"][reference.trim_start_matches("#/$defs/")];
+        let table = table_of(settings, setting);
         let mut fields: Vec<(&str, bool)> = setting
             .fields
             .iter()
@@ -53,6 +53,45 @@ fn check_fields(builtin: &Registered, settings: &Value) {
             setting.name
         );
     }
+}
+
+/// The schema of the tables that `setting` lists, from `settings`.
+fn table_of<'s>(settings: &'s Value, setting: &Setting) -> &'s Value {
+    let reference = string_in(&settings["properties"][setting.name]["items"]["$ref"]);
+    &settings["$defs"][reference.trim_start_matches("#/$defs/")]
+}
+
+/// Panics unless each default that `builtin` prints, of a setting or of an
+/// optional field of its tables, is the default that `settings` gives it.
+fn check_defaults(builtin: &Registered, settings: &Value) {
+    let id = builtin.meta.id;
+    for setting in builtin.meta.settings {
+        let property = &settings["properties"][setting.name];
+        check_default(id, setting.name, setting.default, property);
+        let optional = setting
+            .fields
+            .iter()
+            .filter_map(|field| Some((field, field.default?)));
+        for (field, printed) in optional {
+            let property = &table_of(settings, setting)["properties"][field.name];
+            let name = format!("{}.{}", setting.name, field.name);
+            check_default(id, &name, printed, property);
+        }
+    }
+}
+
+/// Panics unless `printed`, read as a TOML value, is the default of `property`.
+fn check_default(id: &str, name: &str, printed: &str, property: &Value) {
+    let document: toml::Table = format!("value = {printed}")
+        .parse()
+        .unwrap_or_else(|error| panic!("{id}: the default of `{name}` is not TOML: {error}"));
+    let value = serde_json::to_value(&document["value"]).unwrap();
+    let schema = property.get("default");
+    assert!(
+        schema == Some(&value),
+        "{id}: the default of `{name}` is {value} in META.settings and {} in the schema",
+        schema.map_or("missing".to_string(), Value::to_string)
+    );
 }
 
 /// Each property of the object schema `table`, in name order, with whether it is required.
