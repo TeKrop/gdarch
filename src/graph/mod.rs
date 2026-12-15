@@ -52,7 +52,7 @@ pub(crate) fn build(
     godot: GodotVersion,
     wiring_scripts: BTreeSet<String>,
 ) -> Project {
-    let moved_scenes = take_moved(&mut scenes);
+    let moved_scenes = take_moved_scenes(&mut scenes);
     let (scripts, scenes) = (script_facts.as_slice(), scenes.as_slice());
     let project_files: BTreeSet<&str> = files.iter().map(String::as_str).collect();
     let mut warnings = Vec::new();
@@ -89,7 +89,7 @@ pub(crate) fn build(
         // `analyze` moves the walk's files in, since the graph never reads them.
         disk_files: BTreeSet::new(),
         // Last, since the resolver borrows them.
-        scripts: by_path(script_facts),
+        scripts: into_by_path(script_facts),
         files,
     }
 }
@@ -101,7 +101,7 @@ pub(super) struct MovedScene {
 
 /// What each scene moves out of its facts, in order, so the analyzed
 /// project takes it without a copy.
-fn take_moved(scenes: &mut [SceneFacts]) -> Vec<MovedScene> {
+fn take_moved_scenes(scenes: &mut [SceneFacts]) -> Vec<MovedScene> {
     let moved = scenes.iter_mut().map(|scene| MovedScene {
         properties: mem::take(&mut scene.properties),
     });
@@ -314,7 +314,7 @@ fn autoload_paths(settings: &ProjectSettings) -> BTreeMap<&str, &str> {
 }
 
 /// Each script's facts by path, moved and not copied.
-fn by_path(scripts: Vec<ScriptFacts>) -> BTreeMap<String, ScriptFacts> {
+fn into_by_path(scripts: Vec<ScriptFacts>) -> BTreeMap<String, ScriptFacts> {
     let pairs = scripts
         .into_iter()
         .map(|script| (script.path.clone(), script));

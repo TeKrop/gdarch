@@ -137,7 +137,7 @@ pub(crate) struct Project {
     /// extracted facts.
     pub(crate) scripts: BTreeMap<String, ScriptFacts>,
     /// The depth of each class of each script, by script path, the file's
-    /// class first.
+    /// class first. Same keys as `scripts`.
     pub(crate) class_depths: BTreeMap<String, Vec<ClassDepth>>,
     /// What the rules read of each scene and resource, by path.
     pub(crate) scenes: BTreeMap<String, Scene>,
