@@ -262,7 +262,7 @@ mod tests {
     use std::collections::{BTreeMap, BTreeSet, HashMap};
 
     use crate::engine::GodotVersion;
-    pub(super) use crate::in_memory::project_of as project;
+    use crate::in_memory::project_of;
     use crate::model::Mechanism;
 
     /// The facts of the scene `text` at `path`, read as the newest version.
@@ -292,7 +292,7 @@ script = ExtResource("3")
 
     /// `level.gd` and `hud.gd`, the scripts `LEVEL` attaches, and `player.tscn`.
     fn node_path_targets(level_gd: &str, hud_gd: &str) -> Vec<(String, usize, String)> {
-        let project = project(&[
+        let project = project_of(&[
             ("hud.gd", hud_gd),
             ("level.gd", level_gd),
             ("level.tscn", LEVEL),
@@ -360,7 +360,7 @@ script = ExtResource("3")
                     [node name=\"Boss\" instance=ExtResource(\"1\")]\n\n\
                     [node name=\"Gun\" parent=\".\" instance=ExtResource(\"2\")]\n";
         let gun = "[gd_scene format=3]\n\n[node name=\"Gun\" type=\"Node2D\"]\n";
-        let project = project(&[
+        let project = project_of(&[
             ("boss.tscn", boss),
             (
                 "enemy.gd",
@@ -396,7 +396,7 @@ target = NodePath("..")
         let enemy = "[gd_scene format=3]\n\n\
                      [ext_resource type=\"Script\" path=\"res://enemy.gd\" id=\"1\"]\n\n\
                      [node name=\"Enemy\" type=\"Node2D\"]\nscript = ExtResource(\"1\")\n";
-        let project = project(&[
+        let project = project_of(&[
             // `boss.gd` gets `target` from the script it extends.
             ("boss.gd", "extends \"res://enemy.gd\"\n"),
             ("enemy.gd", "extends Node2D\n\n@export var target: Node\n"),
@@ -496,7 +496,7 @@ script = ExtResource("2")
             ("level.tscn", COMPOSED_LEVEL),
             ("player.tscn", PLAYER),
         ]);
-        project(&files)
+        project_of(&files)
     }
 
     /// A script's lookup body: `_ready()` running `lines`, from line 5.
@@ -603,21 +603,23 @@ script = ExtResource("2")
         assert_eq!(node_path_edges(&project), [("level.gd", 5, "body.gd")]);
     }
 
+    /// `level.tscn` instances `robot.glb`, which a project with the model
+    /// among its files holds but no scene describes.
     #[test]
-    fn build_keeps_an_imported_model_a_leaf() {
+    fn compose_keeps_an_imported_model_a_leaf() {
         let level = "[gd_scene format=3]\n\n\
-                     [ext_resource type=\"Script\" path=\"res://level.gd\" id=\"1\"]\n\
-                     [ext_resource type=\"PackedScene\" path=\"res://robot.glb\" id=\"2\"]\n\n\
-                     [node name=\"Level\" type=\"Node3D\"]\nscript = ExtResource(\"1\")\n\n\
-                     [node name=\"Model\" parent=\".\" instance=ExtResource(\"2\")]\n";
-        let script = ready(&["$Model.show()", "$Model/Skeleton.show()"]);
-        let project = project(&[
-            ("level.gd", &script),
-            ("level.tscn", level),
-            ("robot.glb", ""),
-        ]);
-        // A `.glb` is no project file, so `$Model` makes no edge either.
-        assert_eq!(node_path_edges(&project), []);
+                     [ext_resource type=\"PackedScene\" path=\"res://robot.glb\" id=\"1\"]\n\n\
+                     [node name=\"Level\" type=\"Node3D\"]\n\n\
+                     [node name=\"Model\" parent=\".\" instance=ExtResource(\"1\")]\n";
+        let trees = compose_in_order(&["level.tscn", "robot.glb"], &[("level.tscn", level)]);
+        let tree = &trees[0];
+        assert_eq!(paths(tree), ["", "Model"]);
+        let model = tree.find(0, "Model");
+        assert_eq!(
+            model.and_then(|at| tree.file_seen_from(0, at)),
+            Some("robot.glb")
+        );
+        assert_eq!(tree.find(0, "Model/Skeleton"), None);
     }
 
     /// `X` and its child `Y` sit under `Missing`, which no scene writes.
@@ -633,7 +635,7 @@ script = ExtResource("2")
         let level_gd = ready(&["$Missing/X.show()", "$Missing.show()"]);
         let x = ready(&["$Y.show()", "get_node(\"..\").show()"]);
         let y = ready(&["get_node(\"..\").show()", "get_node(\"../..\").show()"]);
-        let project = project(&[
+        let project = project_of(&[
             ("level.gd", &level_gd),
             ("level.tscn", level),
             ("x.gd", &x),
@@ -662,7 +664,7 @@ script = ExtResource("2")
                  [node name=\"B\" type=\"Node\"]\n\n\
                  [node name=\"A\" parent=\".\" instance=ExtResource(\"1\")]\n";
         let script = ready(&["$B.show()", "$B/A/Self.show()"]);
-        let project = project(&[("a.gd", &script), ("a.tscn", a), ("b.tscn", b)]);
+        let project = project_of(&[("a.gd", &script), ("a.tscn", a), ("b.tscn", b)]);
         // In `a.tscn`, `B/A` repeats `a.tscn` and stays a leaf without `Self`.
         assert_eq!(node_path_edges(&project), [("a.gd", 5, "b.tscn")]);
     }
@@ -785,7 +787,7 @@ script = ExtResource("2")
                      [ext_resource type=\"Script\" path=\"res://boss.gd\" id=\"1\"]\n\n\
                      [node name=\"Level\" type=\"Node2D\"]\nscript = ExtResource(\"1\")\n\
                      target = NodePath(\"..\")\n";
-        let project = project(&[
+        let project = project_of(&[
             (
                 "base.gd",
                 "extends Node\n\n\nclass Inner extends Node2D:\n\t@export var target: Node\n",
@@ -815,7 +817,7 @@ script = ExtResource("2")
                      [node name=\"Level\" type=\"Node3D\"]\n\n\
                      [node name=\"Enemy\" parent=\".\" instance=ExtResource(\"1\")]\n\n\
                      [editable path=\"Enemy\"]\n[editable path=\"Enemy/Model\"]\n";
-        let project = project(&[
+        let project = project_of(&[
             ("boss.tscn", boss),
             ("level.tscn", level),
             ("model.tscn", model),

@@ -439,7 +439,8 @@ fn is_event_bus(facts: &ScriptFacts) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::super::tests::{COMPOSED_LEVEL, composed_project, project, ready};
+    use super::super::tests::{COMPOSED_LEVEL, composed_project, ready};
+    use crate::in_memory::project_of;
     use crate::model::{Confidence, Mechanism, Project};
 
     /// Each `signal-connect` dependency of `project` as `(from, line, to, confidence)`.
@@ -500,7 +501,7 @@ mod tests {
             "{COMPOSED_LEVEL}\n[connection signal=\"died\" from=\"Player\" to=\".\" method=\"_on_died\"]\n"
         );
         let level = "extends Node2D\nsignal lost\nfunc _on_died():\n\tlost.emit()\n";
-        let project = project(&[
+        let project = project_of(&[
             ("level.gd", level),
             ("level.tscn", &scene),
             ("player.gd", "extends Node2D\nsignal died\n"),

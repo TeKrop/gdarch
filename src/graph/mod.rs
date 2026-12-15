@@ -445,13 +445,16 @@ fn root_script(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::in_memory::project_of as project;
+    use crate::in_memory::project_of;
     use crate::model::PROJECT_GODOT;
+
+    /// An empty text resource.
+    const RESOURCE: &str = "[gd_resource type=\"Resource\" format=3]\n";
 
     /// Each dependency of `project` as `(from, to, mechanism)`.
     fn edges(project: &Project) -> Vec<(&str, &str, Mechanism)> {
-        let edges = project.dependencies.iter();
-        edges
+        let dependencies = project.dependencies.iter();
+        dependencies
             .map(|d| (d.from.as_str(), d.to.as_str(), d.mechanism))
             .collect()
     }
@@ -468,6 +471,9 @@ mod tests {
 [node name="Enemy" type="Node"]
 script = ExtResource("1")
 "#;
+        // An unknown uid falls back to the path, and so does the uid of a
+        // `.uid` file whose script is gone. A script in a property is no
+        // resource-ref.
         let level = r#"[gd_scene format=3 uid="uid://level"]
 
 [ext_resource type="PackedScene" uid="uid://enemy" path="res://old/enemy.tscn" id="1"]
@@ -484,10 +490,8 @@ helper = ExtResource("5")
 
 [node name="Enemy" parent="." instance=ExtResource("1")]
 "#;
-        // An unknown uid falls back to the path, and so does the uid of a
-        // `.uid` file whose script is gone. A script in a property is no
-        // resource-ref. The scene factory idiom is dropped.
-        let project = project(&[
+        let project = project_of(&[
+            // The scene factory idiom: dropped.
             (
                 "enemy.gd",
                 "extends Node\n\nconst ENEMY = preload(\"res://enemy.tscn\")\n\n\nfunc f():\n\tload(\"uid://level\")\n",
@@ -497,7 +501,7 @@ helper = ExtResource("5")
             ("level.tscn", level),
             // Left behind by a move outside the editor: Godot ignores it.
             ("old/tool.gd.uid", "uid://tool\n"),
-            ("stats.tres", "[gd_resource type=\"Resource\" format=3]\n"),
+            ("stats.tres", RESOURCE),
             ("tool.gd", "extends Node\n"),
         ]);
         assert_eq!(
@@ -525,7 +529,7 @@ helper = ExtResource("5")
 
     #[test]
     fn build_counts_each_instance_step_of_an_inherited_scene_and_each_looped_scene_once() {
-        let project = project(&[
+        let project = project_of(&[
             ("a.tscn", &inheriting("b.tscn")),
             ("b.tscn", &inheriting("a.tscn")),
             ("boss.tscn", &inheriting("robot.tscn")),
@@ -555,7 +559,7 @@ helper = ExtResource("5")
         // `script = null` clears the base scene's script: no drop.
         let cleared = "[gd_scene format=3]\n\n[ext_resource type=\"PackedScene\" path=\"res://base.tscn\" id=\"1\"]\n\n[node name=\"Cleared\" instance=ExtResource(\"1\")]\nscript = null\n";
         let enemy = "extends Node\n\nconst BOSS = preload(\"res://boss.tscn\")\nconst CLEARED = preload(\"res://cleared.tscn\")\nconst LOOP = preload(\"res://loop.tscn\")\n";
-        let project = project(&[
+        let project = project_of(&[
             ("base.tscn", base),
             ("boss.tscn", &inheriting("base.tscn")),
             ("cleared.tscn", cleared),
@@ -585,7 +589,7 @@ helper = ExtResource("5")
         // No `*`: no global name, so `Save` stays unresolved. `Music` is a
         // scene autoload by uid, as Godot 4.4+ may write it.
         let settings = "[autoload]\n\nEvents=\"*res://events.gd\"\nSave=\"res://save.gd\"\nMusic=\"*uid://music\"\n";
-        let project = project(&[
+        let project = project_of(&[
             ("events.gd", "extends Node\n"),
             (
                 "hud.gd",
@@ -614,7 +618,7 @@ helper = ExtResource("5")
         let settings = "[autoload]\n\nGame=\"*res://game.gd\"\nSaved=\"*uid://game\"\nHud=\"*res://game.tscn\"\n";
         // `score` is inherited from `game.gd`, `name` from `Node` above it.
         let by_path = "extends Game\n\n\nfunc f():\n\tprint(score, name, nope)\n";
-        let project = project(&[
+        let project = project_of(&[
             ("by_path.gd", by_path),
             ("by_uid.gd", "extends Saved\n"),
             ("game.gd", "extends Node\n\nvar score\n"),
@@ -709,7 +713,7 @@ func f():
 data = ExtResource("1")
 script = ExtResource("9")
 "#;
-        let project = project(&[
+        let project = project_of(&[
             ("a.gd", a),
             ("b.gd", "class_name B\n"),
             ("c.tscn", c),
@@ -744,18 +748,17 @@ script = ExtResource("9")
         let library = "class_name Library\nconst ADD = \"uid://add\"\nconst REL = \"icons/rel.tres\"\nconst SAVE = \"user://save.tres\"\nconst PNG = \"res://icon.png\"\nconst BUILT = \"res://\" + \"x\"\nvar FIELD = \"res://own.tres\"\n";
         let base = "class_name Base\nconst INHERITED = \"res://inherited.tres\"\n";
         let editor = "extends Base\nconst OWN = \"res://own.tres\"\nclass In:\n\tfunc g():\n\t\tload(OWN)\nfunc f():\n\tload(Library.ADD)\n\tload(OWN)\n\tload(INHERITED)\n\tload(Library.REL)\n\tpreload(Library.REL)\n\tload(Library.PNG)\n\tload(Library.SAVE)\n\tload(\"user://save.tres\")\n\tload(Library.BUILT)\n\tload(Library.FIELD)\n\tload(Library.GONE)\n\tload(Node.NOTIFICATION_READY)\n";
-        let resource = "[gd_resource type=\"Resource\" format=3]\n";
-        let project = project(&[
-            ("add.tres", resource),
+        let project = project_of(&[
+            ("add.tres", RESOURCE),
             ("add.tres.uid", "uid://add\n"),
             ("base.gd", base),
             ("icon.png", ""),
-            ("icons/rel.tres", resource),
-            ("inherited.tres", resource),
+            ("icons/rel.tres", RESOURCE),
+            ("inherited.tres", RESOURCE),
             ("library.gd", library),
-            ("own.tres", resource),
+            ("own.tres", RESOURCE),
             ("ui/editor.gd", editor),
-            ("ui/icons/rel.tres", resource),
+            ("ui/icons/rel.tres", RESOURCE),
         ]);
         let found: Vec<_> = project
             .dependencies
@@ -801,13 +804,12 @@ script = ExtResource("9")
         let mid = "class_name Mid\nextends Base\nfunc broken(:\n";
         let base = "class_name Base\nconst LOGO = \"res://logo.tres\"\n";
         let editor = "func f():\n\tload(Library.ICON)\n\tload(Mid.LOGO)\n\tload(Base.LOGO)\n";
-        let resource = "[gd_resource type=\"Resource\" format=3]\n";
-        let project = project(&[
+        let project = project_of(&[
             ("base.gd", base),
             ("editor.gd", editor),
-            ("icon.tres", resource),
+            ("icon.tres", RESOURCE),
             ("library.gd", library),
-            ("logo.tres", resource),
+            ("logo.tres", RESOURCE),
             ("mid.gd", mid),
         ]);
         let broken =
@@ -856,7 +858,7 @@ e = ExtResource("5")
 next = "res://gone.tscn"
 "#;
         let settings = "config_version=5\n\n[application]\nrun/main_scene=\"uid://c\"\n\n[autoload]\n\n\nGone=\"*res://gone.gd\"\n";
-        let project = project(&[
+        let project = project_of(&[
             ("a.gd", a),
             ("b.gd", ""),
             ("b.gd.uid", "uid://b\n"),
@@ -937,16 +939,15 @@ Auto="*res://auto.gd"
 
 theme/custom="res://theme.tres"
 "#;
-        let resource = "[gd_resource type=\"Resource\" format=3]\n";
         let empty = "extends Node\n";
-        let project = project(&[
+        let project = project_of(&[
             ("addons/x/plugin.gd", empty),
             ("auto.gd", empty),
-            ("default_bus_layout.tres", resource),
+            ("default_bus_layout.tres", RESOURCE),
             ("door.glb.import", "[params]\nmaterial=\"res://mat.tres\"\n"),
             ("helper.gd", empty),
             ("main.tscn", main),
-            ("mat.tres", resource),
+            ("mat.tres", RESOURCE),
             (
                 "menu.gd",
                 "extends Node\n\nvar next = \"res://menu.tscn\"\n",
@@ -964,7 +965,7 @@ theme/custom="res://theme.tres"
             ),
             ("player.tscn", &attaching("player.gd")),
             (PROJECT_GODOT, settings),
-            ("theme.tres", resource),
+            ("theme.tres", RESOURCE),
         ]);
         let reach = &project.reach;
         assert_eq!(reach.main_scene.as_deref(), Some("main.tscn"));
@@ -1076,7 +1077,7 @@ theme/custom="res://theme.tres"
     #[test]
     fn build_warns_on_a_class_name_or_uid_that_an_earlier_file_declares() {
         let uid_x = "[gd_scene format=3 uid=\"uid://x\"]\n\n[node name=\"X\" type=\"Node\"]\n";
-        let project = project(&[
+        let project = project_of(&[
             ("a.gd", "class_name Board\n"),
             ("b.gd", "class_name Board\n"),
             ("c.gd", "var board: Board\n"),

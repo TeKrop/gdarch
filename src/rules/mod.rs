@@ -1395,7 +1395,10 @@ mod tests {
         let project = crate::in_memory::project_of(&[
             ("example.gd", source),
             ("events.gd", ""),
-            ("project.godot", "[autoload]\nEvents=\"*res://events.gd\"\n"),
+            (
+                crate::model::PROJECT_GODOT,
+                "[autoload]\nEvents=\"*res://events.gd\"\n",
+            ),
         ]);
         let rule = (builtin.build)(Spanned::new(0..0, DeValue::Table(DeTable::new())))
             .expect("the defaults build the rule");
