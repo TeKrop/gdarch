@@ -776,14 +776,3 @@ pub(crate) struct OnDisk {
     /// glob reads nothing.
     pub(crate) files: BTreeSet<String>,
 }
-
-#[cfg(test)]
-impl OnDisk {
-    /// A disk with no hidden folder and these `existing` paths, for tests.
-    pub(crate) fn with_existing(paths: impl IntoIterator<Item = String>) -> Self {
-        Self {
-            existing: paths.into_iter().collect(),
-            ..Self::default()
-        }
-    }
-}

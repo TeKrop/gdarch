@@ -178,36 +178,16 @@ impl ScriptInheritanceDepth {
 
 #[cfg(test)]
 mod tests {
-    use crate::engine::GodotVersion;
-
     #[test]
     fn a_class_counts_itself_and_its_project_parents_but_no_addon_class() {
         let enemy = "class_name Enemy\nextends Mob\n";
         let mob = "class_name Mob\nextends Node2D\n";
         let boss = "extends Enemy\nclass Phase:\n\tpass\nclass Final extends Phase:\n\tclass Last extends Phase:\n\t\tpass\n";
-        let facts = [
-            crate::script::extract("addons/mobs/mob.gd", mob.as_bytes()),
-            crate::script::extract("enemy.gd", enemy.as_bytes()),
-            crate::script::extract("boss.gd", boss.as_bytes()),
-        ];
-        let files = ["addons/mobs/mob.gd", "boss.gd", "enemy.gd"]
-            .map(String::from)
-            .to_vec();
-        let existing = crate::model::OnDisk::with_existing(files.iter().cloned());
-        let settings = crate::model::ProjectSettings::default();
-        let none = std::collections::BTreeSet::new();
-        let project = crate::graph::build(
-            files,
-            &existing,
-            crate::model::Facts {
-                scripts: facts.into(),
-                ..crate::model::Facts::default()
-            },
-            &settings,
-            &none,
-            GodotVersion::default(),
-            std::collections::BTreeSet::default(),
-        );
+        let project = crate::in_memory::project_of(&[
+            ("addons/mobs/mob.gd", mob),
+            ("boss.gd", boss),
+            ("enemy.gd", enemy),
+        ]);
         let depths: Vec<_> = project.class_depths["boss.gd"]
             .iter()
             .map(|class| (class.class.as_deref(), class.depth))
@@ -225,26 +205,10 @@ mod tests {
 
     #[test]
     fn a_chain_that_loops_counts_each_class_once() {
-        let facts = [
-            crate::script::extract("a.gd", b"class_name A\nextends B\n"),
-            crate::script::extract("b.gd", b"class_name B\nextends A\n"),
-        ];
-        let files = vec!["a.gd".to_string(), "b.gd".to_string()];
-        let existing = crate::model::OnDisk::with_existing(files.iter().cloned());
-        let settings = crate::model::ProjectSettings::default();
-        let none = std::collections::BTreeSet::new();
-        let project = crate::graph::build(
-            files,
-            &existing,
-            crate::model::Facts {
-                scripts: facts.into(),
-                ..crate::model::Facts::default()
-            },
-            &settings,
-            &none,
-            GodotVersion::default(),
-            std::collections::BTreeSet::default(),
-        );
+        let project = crate::in_memory::project_of(&[
+            ("a.gd", "class_name A\nextends B\n"),
+            ("b.gd", "class_name B\nextends A\n"),
+        ]);
         assert_eq!(project.class_depths["a.gd"][0].depth, 2);
     }
 }

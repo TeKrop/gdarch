@@ -916,7 +916,6 @@ mod tests {
     use std::path::Path;
 
     use super::*;
-    use crate::engine::GodotVersion;
 
     /// A stand-in for `fan-out`, which `strict` sets to `warn` (SPEC.md §7.5).
     const FAN_OUT: Meta = Meta {
@@ -1390,44 +1389,23 @@ mod tests {
         }
     }
 
-    /// The settings of a doc example's project: one autoload, `Events`, at `events.gd`.
-    fn example_settings() -> crate::model::ProjectSettings {
-        let events = crate::model::Autoload {
-            name: "Events".to_string(),
-            path: "res://events.gd".to_string(),
-            singleton: true,
-            span: Span::on_line(1),
-        };
-        crate::model::ProjectSettings {
-            autoloads: vec![events],
-            ..crate::model::ProjectSettings::default()
-        }
-    }
-
     /// How many violations `builtin`, at its defaults, reports on `source` as
-    /// the one script of a project.
+    /// `example.gd`, in a project with one autoload, `Events`, at `events.gd`.
     fn violations_in(builtin: &Registered, source: &str) -> usize {
-        let path = "example.gd".to_string();
-        let facts = crate::script::extract(&path, source.as_bytes());
-        // The autoload of `example_settings` is on disk too.
-        let existing = crate::model::OnDisk::with_existing([path.clone(), "events.gd".to_string()]);
-        let project = crate::graph::build(
-            vec![path],
-            &existing,
-            crate::model::Facts {
-                scripts: vec![facts],
-                ..crate::model::Facts::default()
-            },
-            &example_settings(),
-            &std::collections::BTreeSet::new(),
-            GodotVersion::default(),
-            BTreeSet::new(),
-        );
+        let project = crate::in_memory::project_of(&[
+            ("example.gd", source),
+            ("events.gd", ""),
+            (
+                crate::model::PROJECT_GODOT,
+                "[autoload]\nEvents=\"*res://events.gd\"\n",
+            ),
+        ]);
         let rule = (builtin.build)(Spanned::new(0..0, DeValue::Table(DeTable::new())))
             .expect("the defaults build the rule");
         let mut violations = Vec::new();
         rule.check(&project, &mut violations);
-        violations.len()
+        // `events.gd` is no example.
+        violations.iter().filter(|v| v.path == "example.gd").count()
     }
 
     #[test]
