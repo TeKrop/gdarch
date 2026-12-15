@@ -181,12 +181,13 @@ fn under_root(path: &str) -> Option<&str> {
 mod tests {
     use super::*;
     use crate::engine::GodotVersion;
+    use crate::model::PROJECT_GODOT;
 
     /// The key of each violation in `a.gd` holding `source`, in a project
     /// with the autoload `Events`.
     fn keys_of(source: &str) -> Vec<String> {
         let files = [
-            ("project.godot", "[autoload]\nEvents=\"*res://events.gd\"\n"),
+            (PROJECT_GODOT, "[autoload]\nEvents=\"*res://events.gd\"\n"),
             ("events.gd", "extends Node\n"),
             ("a.gd", source),
         ];

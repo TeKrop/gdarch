@@ -21,7 +21,8 @@ pub(crate) struct Checked {
 
 /// Checks the project of `files`, path and text pairs, as the Godot version
 /// `godot` under the `gdarch.toml` text `config`. Each path exists,
-/// nothing is hidden and no `exclude` pattern removes a file. `project.godot`, when given, sets the project settings.
+/// nothing is hidden and no `exclude` pattern removes a file.
+/// `project.godot`, when given, sets the project settings.
 ///
 /// # Errors
 ///
@@ -38,7 +39,7 @@ pub(crate) fn check(
         .map_or_else(ProjectSettings::default, |(_, text)| {
             project::extract(text.as_bytes())
         });
-    let analyzed = crate::find(&config, discovered(files), &settings, godot, &[])?;
+    let analyzed = crate::analyze_files(&config, discovered(files), &settings, godot, &[])?;
     Ok(Checked {
         project: analyzed.project,
         violations: analyzed.violations,
@@ -99,7 +100,7 @@ mod tests {
     }
 
     #[test]
-    fn project_godot_sets_the_settings_and_a_bad_config_is_an_error() {
+    fn project_godot_sets_the_settings() {
         let files = [
             (PROJECT_GODOT, "[autoload]\nEvents=\"*res://events.gd\"\n"),
             ("events.gd", "extends Node\n"),
@@ -107,7 +108,11 @@ mod tests {
         let checked = check(GodotVersion::V4_7, &files, "").expect("valid config");
         assert_eq!(checked.project.autoloads[0].name, "Events");
         assert_eq!(checked.project.files, ["events.gd"]);
-        assert!(check(GodotVersion::V4_7, &files, "preset = 1").is_err());
+    }
+
+    #[test]
+    fn a_bad_config_is_an_error() {
+        assert!(check(GodotVersion::V4_7, &[("a.gd", "")], "preset = 1").is_err());
     }
 
     #[test]

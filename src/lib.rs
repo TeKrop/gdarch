@@ -247,7 +247,7 @@ fn split_in_focus(
     (shown, baselined)
 }
 
-/// What [`find`] finds in a project.
+/// What [`analyze_files`] makes of a project.
 struct Analyzed {
     project: model::Project,
     /// The files that are vertices.
@@ -275,7 +275,7 @@ fn analyze(
     let config = config::load(root, config)?.with_flags(flags);
     let project_read = project::read(root, godot)?;
     let discovered = discover::discover(root, config.exclude(), &project_read.settings)?;
-    let mut analyzed = find(
+    let mut analyzed = analyze_files(
         &config,
         discovered,
         &project_read.settings,
@@ -290,7 +290,7 @@ fn analyze(
 /// version `godot`, runs the rules `config` enables and applies the
 /// suppressions, with no disk read. `focus` only picks the unused
 /// suppressions that warn.
-fn find(
+fn analyze_files(
     config: &config::Config,
     discovered: discover::Discovered,
     settings: &model::ProjectSettings,
