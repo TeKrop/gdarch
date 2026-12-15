@@ -180,49 +180,22 @@ fn under_root(path: &str) -> Option<&str> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Autoload, ResultUse, Span};
+    use crate::engine::GodotVersion;
 
-    fn lookup(path: &str) -> NodeAccess {
-        NodeAccess {
-            kind: NodeAccessKind::GetNode,
-            receiver: None,
-            path: Some(path.to_string()),
-            text: format!("get_node(\"{path}\")"),
-            span: Span::on_line(1),
-            used_as: ResultUse::Value,
-            member_call: None,
-        }
-    }
-
-    fn project(accesses: Vec<NodeAccess>) -> Project {
-        Project {
-            autoloads: vec![Autoload {
-                name: "Events".to_string(),
-                path: "res://events.gd".to_string(),
-                singleton: true,
-                span: Span::on_line(1),
-            }],
-            scripts: [(
-                "a.gd".to_string(),
-                crate::model::Script {
-                    node_accesses: accesses,
-                    ..crate::model::Script::default()
-                },
-            )]
-            .into(),
-            ..Project::default()
-        }
-    }
-
-    fn keys(project: &Project) -> Vec<String> {
-        let mut out = Vec::new();
-        RootNodeAccess {}.check(project, &mut out);
-        out.into_iter().map(|v| v.key[0].1.clone()).collect()
-    }
-
+    /// The key of each violation in `a.gd` holding `source`, in a project
+    /// with the autoload `Events`.
     fn keys_of(source: &str) -> Vec<String> {
-        let facts = crate::script::extract("a.gd", source.as_bytes());
-        keys(&project(facts.node_accesses))
+        let files = [
+            ("project.godot", "[autoload]\nEvents=\"*res://events.gd\"\n"),
+            ("events.gd", "extends Node\n"),
+            ("a.gd", source),
+        ];
+        let checked = crate::in_memory::check(GodotVersion::V4_7, &files, "");
+        let violations = checked.expect("valid config").violations.into_iter();
+        violations
+            .filter(|v| v.rule == RootNodeAccess::META.id)
+            .map(|v| v.key[0].1.clone())
+            .collect()
     }
 
     #[test]
@@ -251,16 +224,9 @@ mod tests {
 
     #[test]
     fn an_autoload_path_passes_and_anything_deeper_or_unknown_is_flagged() {
-        let paths = [
-            "/root/Events",
-            "/root/Events/Bus",
-            "/root/Main",
-            "/root",
-            "/rooted",
-            "A",
-        ];
+        let source = "func f():\n\tget_node(\"/root/Events\")\n\tget_node(\"/root/Events/Bus\")\n\tget_node(\"/root/Main\")\n\tget_node(\"/root\")\n\tget_node(\"/rooted\")\n\tget_node(\"A\")\n";
         assert_eq!(
-            keys(&project(paths.map(lookup).to_vec())),
+            keys_of(source),
             [
                 r#"get_node("/root/Events/Bus")"#,
                 r#"get_node("/root/Main")"#,

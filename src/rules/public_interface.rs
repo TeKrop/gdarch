@@ -266,28 +266,25 @@ fn counts(declarations: &[Declaration]) -> BTreeMap<(Option<&str>, Count), usize
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::engine::GodotVersion;
 
     #[test]
     fn each_class_counts_its_own_public_members_and_keys_by_inner_class() {
         let source = "extends Node\nsignal a\nsignal b\nfunc _ready():\n\tpass\nclass Hud:\n\tsignal c\n\tsignal d\n\tclass Deep:\n\t\tsignal e\n\t\tsignal f\n\t\tsignal _g\n";
-        let facts = crate::script::extract("a.gd", source.as_bytes());
-        let project = Project {
-            scripts: [("a.gd".to_string(), crate::model::Script::from(&facts))].into(),
-            ..Project::default()
-        };
-        let rule: PublicInterface = toml::from_str("max-signals = 1").unwrap();
-        let mut found = Vec::new();
-        rule.check(&project, &mut found);
-        let found: Vec<_> = found
+        let config = "[rules]\npublic-interface = { level = \"warn\", max-signals = 1 }\n";
+        let checked = crate::in_memory::check(GodotVersion::V4_7, &[("a.gd", source)], config);
+        let violations = checked.expect("valid config").violations;
+        let found: Vec<_> = violations
             .iter()
+            .filter(|v| v.rule == PublicInterface::META.id)
             .map(|v| format!("{:?} {} {:?} {}", v.line(), v.key[0].1, v.value, v.message))
             .collect();
         assert_eq!(
             found,
             [
-                "None signals Some(2) the script declares 2 public signals, more than the max of 1",
-                "None Hud.signals Some(2) class `Hud` declares 2 public signals, more than the max of 1",
                 "None Hud.Deep.signals Some(2) class `Hud.Deep` declares 2 public signals, more than the max of 1",
+                "None Hud.signals Some(2) class `Hud` declares 2 public signals, more than the max of 1",
+                "None signals Some(2) the script declares 2 public signals, more than the max of 1",
             ]
         );
     }

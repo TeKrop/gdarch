@@ -1141,10 +1141,10 @@ mod tests {
 
     #[test]
     fn a_glob_lists_the_project_files_it_matches() {
-        let project = Project {
-            files: vec!["app/ui/hud.gd".into(), "app/log.gd".into()],
-            ..Project::default()
-        };
+        let files = [("app/ui/hud.gd", ""), ("app/log.gd", "")];
+        let project = crate::in_memory::check(GodotVersion::V4_7, &files, "")
+            .expect("valid config")
+            .project;
         let files: Vec<&str> = glob("app/ui").files(&project.files).collect();
         assert_eq!(files, ["app/ui/hud.gd"]);
         assert!(!glob("app/ui").matches_no_file(&project));

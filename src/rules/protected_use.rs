@@ -351,6 +351,7 @@ impl Rule for ProtectedUse {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::engine::GodotVersion;
     use crate::model::{Confidence, Mechanism, Span};
 
     fn rule(text: &str) -> Result<ProtectedUse, String> {
@@ -373,13 +374,6 @@ mod tests {
         assert_eq!(error.as_deref(), Some("protected entry 1 has no paths"));
     }
 
-    fn project(files: &[&str]) -> Project {
-        Project {
-            files: files.iter().map(ToString::to_string).collect(),
-            ..Project::default()
-        }
-    }
-
     #[test]
     fn an_allow_is_inside_paths_only_when_its_matches_are_protected() {
         let cases = [
@@ -388,7 +382,13 @@ mod tests {
             ("addons/fmod/", "addons/fmod", true),
             ("addons/fmod", "addons/fmodx", false),
         ];
-        let project = project(&["addons/fmod/a.gd", "addons/fmodx/b.gd"]);
+        let project = crate::in_memory::check(
+            GodotVersion::V4_7,
+            &[("addons/fmod/a.gd", ""), ("addons/fmodx/b.gd", "")],
+            "",
+        )
+        .expect("valid config")
+        .project;
         for (paths, allow, inside) in cases {
             let text = format!("[[protected]]\npaths = [\"{paths}\"]\nallow = [\"{allow}\"]\n");
             let rule = rule(&text).unwrap();

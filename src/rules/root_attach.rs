@@ -129,23 +129,17 @@ fn violation(file: &str, access: &NodeAccess) -> Option<Violation> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::engine::GodotVersion;
 
+    /// The key of each violation in `a.gd` holding `source`.
     fn keys_of(source: &str) -> Vec<String> {
-        let facts = crate::script::extract("a.gd", source.as_bytes());
-        let project = Project {
-            scripts: [(
-                "a.gd".to_string(),
-                crate::model::Script {
-                    node_accesses: facts.node_accesses,
-                    ..crate::model::Script::default()
-                },
-            )]
-            .into(),
-            ..Project::default()
-        };
-        let mut out = Vec::new();
-        RootAttach {}.check(&project, &mut out);
-        out.into_iter().map(|v| v.key[0].1.clone()).collect()
+        let config = "[rules]\nroot-attach = \"warn\"\n";
+        let checked = crate::in_memory::check(GodotVersion::V4_7, &[("a.gd", source)], config);
+        let violations = checked.expect("valid config").violations.into_iter();
+        violations
+            .filter(|v| v.rule == RootAttach::META.id)
+            .map(|v| v.key[0].1.clone())
+            .collect()
     }
 
     #[test]

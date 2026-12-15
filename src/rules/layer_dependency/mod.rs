@@ -431,16 +431,17 @@ impl Rule for LayerDependency {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::engine::GodotVersion;
+    use crate::in_memory;
+
+    /// The project of `files` under the `recommended` preset.
+    fn project(files: &[(&str, &str)]) -> Project {
+        let checked = in_memory::check(GodotVersion::V4_7, files, "");
+        checked.expect("valid config").project
+    }
 
     fn rule(layers: &str) -> Result<LayerDependency, String> {
         toml::from_str(layers).map_err(|error| error.message().to_string())
-    }
-
-    fn project(files: &[&str]) -> Project {
-        Project {
-            files: files.iter().map(ToString::to_string).collect(),
-            ..Project::default()
-        }
     }
 
     /// Layer lists with a mistake that needs no files, and a part of the error.
@@ -494,7 +495,7 @@ name = "ui"
 paths = ["app/ui"]"#,
         )
         .unwrap();
-        let files = project(&["app/ui/debug/fps.gd", "app/ui/hud.gd"]);
+        let files = project(&[("app/ui/debug/fps.gd", ""), ("app/ui/hud.gd", "")]);
         let places = rule.places(&files).unwrap();
         assert_eq!(places["app/ui/debug/fps.gd"].layer, 0);
         assert_eq!(places["app/ui/hud.gd"].layer, 1);
@@ -509,7 +510,8 @@ paths = ["app/ui"]"#,
                 })
                 .collect(),
         };
-        let error = tie.places(&project(&["a.gd"])).unwrap_err().message;
+        let one_file = project(&[("a.gd", "")]);
+        let error = tie.places(&one_file).unwrap_err().message;
         assert!(
             error.contains("both match `a.gd` at the same depth"),
             "{error}"
@@ -525,14 +527,13 @@ paths = ["app/features/*/"]
 independent = true"#,
         )
         .unwrap();
-        let none = rule.places(&project(&["app/x.gd"])).unwrap_err().message;
+        let outside = project(&[("app/x.gd", "")]);
+        let none = rule.places(&outside).unwrap_err().message;
         assert!(none.contains("matches no project file"), "{none}");
-        let one = rule
-            .places(&project(&["app/features/map/map.gd"]))
-            .unwrap_err()
-            .message;
+        let lone = project(&[("app/features/map/map.gd", "")]);
+        let one = rule.places(&lone).unwrap_err().message;
         assert!(one.contains("fewer than two items"), "{one}");
-        let two = project(&["app/features/a/a.gd", "app/features/b/b.gd"]);
+        let two = project(&[("app/features/a/a.gd", ""), ("app/features/b/b.gd", "")]);
         let places = rule.places(&two).unwrap();
         let items: Vec<&str> = places.values().map(|place| place.item).collect();
         assert_eq!(items, ["app/features/a", "app/features/b"]);

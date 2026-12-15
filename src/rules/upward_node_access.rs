@@ -196,18 +196,18 @@ fn climbed(access: &NodeAccess) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::engine::GodotVersion;
 
     #[test]
     fn get_parent_on_the_viewport_is_flagged_whatever_its_spaces() {
         let source = "func f():\n\tget_viewport( ).get_parent()\n\towner.get_parent()\n";
-        let facts = crate::script::extract("a.gd", source.as_bytes());
-        let project = Project {
-            scripts: [("a.gd".to_string(), crate::model::Script::from(&facts))].into(),
-            ..Project::default()
-        };
-        let mut out = Vec::new();
-        UpwardNodeAccess { max: 0 }.check(&project, &mut out);
-        let keys: Vec<&str> = out.iter().map(|v| v.key[0].1.as_str()).collect();
+        let config = "[rules]\nupward-node-access = { level = \"error\", max = 0 }\n";
+        let checked = crate::in_memory::check(GodotVersion::V4_7, &[("a.gd", source)], config);
+        let violations = checked.expect("valid config").violations;
+        let found = violations
+            .iter()
+            .filter(|v| v.rule == UpwardNodeAccess::META.id);
+        let keys: Vec<&str> = found.map(|v| v.key[0].1.as_str()).collect();
         assert_eq!(keys, ["get_viewport( ).get_parent()"]);
     }
 }

@@ -18,6 +18,8 @@ mod discover;
 mod docs;
 mod engine;
 mod graph;
+#[cfg(test)]
+mod in_memory;
 mod model;
 mod options;
 mod output;
@@ -177,15 +179,17 @@ pub fn check(root: &Path, options: &CheckOptions) -> Result<Outcome, Error> {
     let root = discover::find_root(root, &options.focus)?;
     let focus_paths = focus_paths(&root, &options.focus)?;
     let entries = baseline::read(&baseline::path(&root, config))?.unwrap_or_default();
-    let Analyzed {
-        mut project,
-        files,
-        mut violations,
-        mut warnings,
-        parse_warnings,
-        flagged_off,
+    let (
+        Analyzed {
+            mut project,
+            files,
+            mut violations,
+            mut warnings,
+            parse_warnings,
+            flagged_off,
+        },
         godot,
-    } = analyze(&root, config, &focus_paths, &options.flags, options.godot)?;
+    ) = analyze(&root, config, &focus_paths, &options.flags, options.godot)?;
     let baseline::Classified {
         verdicts,
         mut stale,
@@ -243,7 +247,7 @@ fn split_in_focus(
     (shown, baselined)
 }
 
-/// What [`analyze`] finds in a project.
+/// What [`find`] finds in a project.
 struct Analyzed {
     project: model::Project,
     /// The files that are vertices.
@@ -255,28 +259,50 @@ struct Analyzed {
     parse_warnings: Vec<Warning>,
     /// The IDs of the rules that only a level flag turns off.
     flagged_off: BTreeSet<String>,
-    godot: model::TargetGodot,
 }
 
 /// Reads the config and the project in `root`, runs the rules at their
 /// levels after `flags` at the target Godot version, `godot` when given,
 /// and applies the suppressions. `focus` only picks the unused suppressions
-/// that warn.
+/// that warn. Also returns the target Godot version.
 fn analyze(
     root: &Path,
     config: Option<&Path>,
     focus: &[String],
     flags: &[LevelFlag],
     godot: Option<GodotVersion>,
-) -> Result<Analyzed, Error> {
+) -> Result<(Analyzed, model::TargetGodot), Error> {
     let config = config::load(root, config)?.with_flags(flags);
     let project_read = project::read(root, godot)?;
+    let discovered = discover::discover(root, config.exclude(), &project_read.settings)?;
+    let mut analyzed = find(
+        &config,
+        discovered,
+        &project_read.settings,
+        project_read.godot.version,
+        focus,
+    )?;
+    analyzed.warnings.splice(0..0, project_read.warning);
+    Ok((analyzed, project_read.godot))
+}
+
+/// Builds the project from the `discovered` files, `settings` and the Godot
+/// version `godot`, runs the rules `config` enables and applies the
+/// suppressions, with no disk read. `focus` only picks the unused
+/// suppressions that warn.
+fn find(
+    config: &config::Config,
+    discovered: discover::Discovered,
+    settings: &model::ProjectSettings,
+    godot: GodotVersion,
+    focus: &[String],
+) -> Result<Analyzed, Error> {
     let discover::Discovered {
         files,
         used_excludes,
         on_disk,
-    } = discover::discover(root, config.exclude(), &project_read.settings)?;
-    let wiring_scripts = rules::wiring_files(&config, &project_paths(&files))?;
+    } = discovered;
+    let wiring_scripts = rules::wiring_files(config, &project_paths(&files))?;
     let Built {
         project,
         files,
@@ -284,29 +310,28 @@ fn analyze(
     } = build_project(
         files,
         on_disk,
-        &project_read.settings,
+        settings,
         config.extension_classes(),
-        project_read.godot.version,
+        godot,
         wiring_scripts,
     );
     let rules::Registry {
         enabled: rules,
         mut warnings,
         flagged_off,
-    } = rules::registry(&config)?;
-    warnings.extend(rules::review(&rules, &project, &config)?);
+    } = rules::registry(config)?;
+    warnings.extend(rules::review(&rules, &project, config)?);
     warnings.extend(config.unused_excludes(&used_excludes));
     let found = violations(&rules, &project);
-    let (violations, unused) = suppress::apply(found, &rules, &project, &config, focus);
+    let (violations, unused) = suppress::apply(found, &rules, &project, config, focus);
     warnings.extend(unused);
     Ok(Analyzed {
         project,
         files,
         violations,
-        warnings: project_read.warning.into_iter().chain(warnings).collect(),
+        warnings,
         parse_warnings,
         flagged_off,
-        godot: project_read.godot,
     })
 }
 
@@ -451,7 +476,7 @@ pub fn update_baseline(
     let root = discover::find_root(root, &[])?;
     let path = baseline::path(&root, config);
     let entries = baseline::read(&path)?;
-    let analyzed = analyze(&root, config, &[], &[], None)?;
+    let (analyzed, _) = analyze(&root, config, &[], &[], None)?;
     let (entries, mut change) = baseline::update(&analyzed.violations, entries, update);
     baseline::write(&path, entries)?;
     change.warnings = analyzed.warnings;

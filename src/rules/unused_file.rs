@@ -173,15 +173,15 @@ impl Rule for UnusedFile {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::engine::GodotVersion;
 
     #[test]
     fn an_entry_that_matches_no_project_file_is_a_config_error() {
         let text = r#"entries = ["tools", "tolls"]"#;
         let rule: UnusedFile = toml::from_str(text).unwrap();
-        let project = Project {
-            files: vec!["tools/bake.gd".to_string()],
-            ..Project::default()
-        };
+        let project = crate::in_memory::check(GodotVersion::V4_7, &[("tools/bake.gd", "")], "")
+            .expect("valid config")
+            .project;
         let note = rule.review(&project).unwrap_err();
         assert_eq!(note.message, "entry `tolls` matches no project file");
         let at = text.find("\"tolls\"").unwrap();

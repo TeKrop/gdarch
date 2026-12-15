@@ -238,15 +238,15 @@ mod tests {
     use super::*;
     use crate::engine::GodotVersion;
 
+    /// The line, subscene and message of each violation in `level.tscn`
+    /// holding `text`.
     fn check(text: &str) -> Vec<(Option<usize>, String, String)> {
-        let facts = crate::scene::extract("level.tscn", text.as_bytes(), GodotVersion::default());
-        let project = Project {
-            scenes: [("level.tscn".to_string(), Scene::from(&facts))].into(),
-            ..Project::default()
-        };
-        let mut out = Vec::new();
-        EditableChildren {}.check(&project, &mut out);
-        out.into_iter()
+        let files = [("level.tscn", text)];
+        let config = "[rules]\neditable-children = \"warn\"\n";
+        let checked = crate::in_memory::check(GodotVersion::V4_7, &files, config);
+        let violations = checked.expect("valid config").violations.into_iter();
+        violations
+            .filter(|v| v.rule == EditableChildren::META.id)
             .map(|v| (v.line(), v.key[0].1.clone(), v.message))
             .collect()
     }

@@ -122,17 +122,14 @@ fn violation(file: &str, subscene: &str, reach: &Reach) -> Violation {
 mod tests {
     use super::*;
     use crate::engine::GodotVersion;
-    use crate::model::Scene;
 
+    /// The line and subscene of each violation in `level.tscn` holding `text`.
     fn check(text: &str) -> Vec<(Option<usize>, String)> {
-        let facts = crate::scene::extract("level.tscn", text.as_bytes(), GodotVersion::default());
-        let project = Project {
-            scenes: [("level.tscn".to_string(), Scene::from(&facts))].into(),
-            ..Project::default()
-        };
-        let mut out = Vec::new();
-        DroppedSceneChild {}.check(&project, &mut out);
-        out.into_iter()
+        let files = [("level.tscn", text)];
+        let checked = crate::in_memory::check(GodotVersion::V4_7, &files, "");
+        let violations = checked.expect("valid config").violations.into_iter();
+        violations
+            .filter(|v| v.rule == DroppedSceneChild::META.id)
             .map(|v| (v.line(), v.key[0].1.clone()))
             .collect()
     }
