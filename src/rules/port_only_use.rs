@@ -321,28 +321,20 @@ fn violation(d: &Dependency, port: &str) -> Violation {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Confidence, Span};
-
-    fn extends(from: &str, to: &str) -> Dependency {
-        Dependency {
-            from: from.to_string(),
-            span: Span::on_line(1),
-            to: to.to_string(),
-            mechanism: Mechanism::Extends,
-            confidence: Confidence::Certain,
-        }
-    }
+    use crate::engine::GodotVersion;
 
     #[test]
     fn adapters_extend_a_port_directly_or_through_another_adapter() {
-        let project = Project {
-            dependencies: vec![
-                extends("file.gd", "port.gd"),
-                extends("cached.gd", "file.gd"),
-                extends("other.gd", "base.gd"),
-            ],
-            ..Project::default()
-        };
+        let files = [
+            ("port.gd", ""),
+            ("file.gd", "extends \"res://port.gd\"\n"),
+            ("cached.gd", "extends \"res://file.gd\"\n"),
+            ("base.gd", ""),
+            ("other.gd", "extends \"res://base.gd\"\n"),
+        ];
+        let project = crate::in_memory::check(GodotVersion::V4_7, &files, "")
+            .expect("valid config")
+            .project;
         let adapters = adapters(&project, &BTreeSet::from(["port.gd"]));
         let found: Vec<(&str, &str)> = adapters.into_iter().collect();
         assert_eq!(found, [("cached.gd", "port.gd"), ("file.gd", "port.gd")]);

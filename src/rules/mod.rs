@@ -1141,10 +1141,7 @@ mod tests {
 
     #[test]
     fn a_glob_lists_the_project_files_it_matches() {
-        let project = Project {
-            files: vec!["app/ui/hud.gd".into(), "app/log.gd".into()],
-            ..Project::default()
-        };
+        let project = crate::in_memory::project(&["app/ui/hud.gd", "app/log.gd"]);
         let files: Vec<&str> = glob("app/ui").files(&project.files).collect();
         assert_eq!(files, ["app/ui/hud.gd"]);
         assert!(!glob("app/ui").matches_no_file(&project));

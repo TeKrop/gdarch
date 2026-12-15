@@ -178,10 +178,7 @@ mod tests {
     fn an_entry_that_matches_no_project_file_is_a_config_error() {
         let text = r#"entries = ["tools", "tolls"]"#;
         let rule: UnusedFile = toml::from_str(text).unwrap();
-        let project = Project {
-            files: vec!["tools/bake.gd".to_string()],
-            ..Project::default()
-        };
+        let project = crate::in_memory::project(&["tools/bake.gd"]);
         let note = rule.review(&project).unwrap_err();
         assert_eq!(note.message, "entry `tolls` matches no project file");
         let at = text.find("\"tolls\"").unwrap();

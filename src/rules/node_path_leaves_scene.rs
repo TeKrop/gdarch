@@ -203,41 +203,65 @@ mod tests {
     use super::*;
     use crate::engine::GodotVersion;
 
-    #[test]
-    fn a_path_that_climbs_above_the_root_or_starts_at_root_is_flagged() {
-        let text = r#"[gd_scene format=3]
+    /// A scene whose root and inner nodes each run a script exporting their
+    /// `NodePath` properties, since the rule reads only exported values.
+    const ENEMY: [(&str, &str); 4] = [
+        (
+            "enemy.tscn",
+            r#"[gd_scene format=3]
+
+[ext_resource type="Script" path="res://enemy.gd" id="1"]
+[ext_resource type="Script" path="res://sprite.gd" id="2"]
+[ext_resource type="Script" path="res://eye.gd" id="3"]
 
 [node name="Enemy" type="Node2D"]
+script = ExtResource("1")
 target = NodePath("../Player")
 home = NodePath("/root/Level")
 sprite = NodePath("Sprite")
 empty = NodePath("")
 
 [node name="Sprite" type="Sprite2D" parent="."]
+script = ExtResource("2")
 anchor = NodePath("..")
 
 [node name="Eye" type="Node2D" parent="Sprite"]
+script = ExtResource("3")
 look = NodePath("../../../Player:position")
 blink = NodePath("../../Sprite/./Eye")
-"#;
-        let facts = crate::scene::extract("enemy.tscn", text.as_bytes(), GodotVersion::default());
-        let project = Project {
-            scenes: [("enemy.tscn".to_string(), crate::model::Scene::from(&facts))].into(),
-            ..Project::default()
-        };
-        let mut out = Vec::new();
-        NodePathLeavesScene {}.check(&project, &mut out);
-        let found: Vec<(Option<usize>, &str)> = out
+"#,
+        ),
+        (
+            "enemy.gd",
+            "extends Node2D\n@export var target: NodePath\n@export var home: NodePath\n\
+             @export var sprite: NodePath\n@export var empty: NodePath\n",
+        ),
+        (
+            "sprite.gd",
+            "extends Sprite2D\n@export var anchor: NodePath\n",
+        ),
+        (
+            "eye.gd",
+            "extends Node2D\n@export var look: NodePath\n@export var blink: NodePath\n",
+        ),
+    ];
+
+    #[test]
+    fn a_path_that_climbs_above_the_root_or_starts_at_root_is_flagged() {
+        let checked = crate::in_memory::check(GodotVersion::V4_7, &ENEMY, "");
+        let violations = checked.expect("valid config").violations;
+        let found: Vec<(Option<usize>, &str)> = violations
             .iter()
+            .filter(|v| v.rule == NodePathLeavesScene::META.id)
             .map(|v| (v.line(), v.key[0].1.as_str()))
             .collect();
         assert_eq!(
             found,
             [
-                (Some(4), r#".:target = NodePath("../Player")"#),
-                (Some(5), r#".:home = NodePath("/root/Level")"#),
+                (Some(9), r#".:target = NodePath("../Player")"#),
+                (Some(10), r#".:home = NodePath("/root/Level")"#),
                 (
-                    Some(13),
+                    Some(20),
                     r#"Sprite/Eye:look = NodePath("../../../Player:position")"#
                 ),
             ]
