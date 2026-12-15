@@ -1,0 +1,3 @@
+# Check rule setting defaults instead of deriving them
+
+[Take rule setting defaults from the settings struct](https://github.com/TeKrop/gdarch/issues/302) keeps the hand-written `default` strings in `Setting` and `Field`, and a test compares each one, as a TOML value, with the `"default"` that the schema gives the same setting. `gdarch rule` prints these strings from the release binary, where schemars doesn't run, so it can't read them from the schema. Deriving them from the serde default functions would remove only the copies of the 8 integer defaults. Each `[]` default is also written by hand in a `schemars(extend("default" = []))` attribute, so the test would be needed anyway.
