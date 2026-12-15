@@ -445,150 +445,69 @@ fn root_script(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{
-        Autoload, Declaration, ExtResource, ParseError, Reference, ResourcePath, SceneNode, Span,
-        Target,
-    };
+    use crate::in_memory::project_of as project;
+    use crate::model::PROJECT_GODOT;
 
-    /// A scene with one `ext_resource` and one reference per entry. An
-    /// `attaches` entry becomes the root node's script.
-    #[expect(clippy::too_many_lines, reason = "fixture data")]
-    fn scene(path: &str, uid: &str, entries: &[(Mechanism, Option<&str>, &str)]) -> SceneFacts {
-        let mut root = SceneNode {
-            name: "Root".to_string(),
-            parent: None,
-            kind: None,
-            instance: None,
-            groups: Vec::new(),
-            unique_name: false,
-            script: None,
-            span: Span::on_line(1),
-        };
-        let mut ext_resources = Vec::new();
-        let mut references = Vec::new();
-        root.script = entries
-            .iter()
-            .rposition(|&(mechanism, _, _)| mechanism == Mechanism::Attaches)
-            .map(|line| ScriptValue::Ext(line.to_string()));
-        for (line, &(mechanism, uid, path)) in entries.iter().enumerate() {
-            let id = line.to_string();
-            let uid = uid.map(str::to_string);
-            ext_resources.push(ExtResource {
-                id,
-                uid: uid.clone(),
-                path: path.to_string(),
-                kind: None,
-                span: Span::on_line(line),
-            });
-            let target = Target::Resource {
-                uid,
-                path: path.to_string(),
-            };
-            references.push(Reference {
-                mechanism,
-                target,
-                span: Span::on_line(line),
-                class: None,
-            });
-        }
-        SceneFacts {
-            path: path.to_string(),
-            uid: Some(uid.to_string()),
-            ext_resources,
-            nodes: vec![root],
-            references,
-            ..SceneFacts::default()
-        }
+    /// Each dependency of `project` as `(from, to, mechanism)`.
+    fn edges(project: &Project) -> Vec<(&str, &str, Mechanism)> {
+        let edges = project.dependencies.iter();
+        edges
+            .map(|d| (d.from.as_str(), d.to.as_str(), d.mechanism))
+            .collect()
     }
 
     #[expect(clippy::too_many_lines, reason = "fixture data")]
     #[test]
     fn build_resolves_scene_dependencies_by_uid_then_path() {
         use Mechanism::*;
-        let files = [
-            "enemy.gd",
-            "enemy.tscn",
-            "level.tscn",
-            "stats.tres",
-            "tool.gd",
-        ];
-        let scenes = [
-            scene(
-                "enemy.tscn",
-                "uid://enemy",
-                // A stale path, and the uid from the script's .uid file.
-                &[(Attaches, Some("uid://enemy_gd"), "res://old/enemy.gd")],
+        // A stale path, and the uid from the script's .uid file.
+        let enemy = r#"[gd_scene format=3 uid="uid://enemy"]
+
+[ext_resource type="Script" uid="uid://enemy_gd" path="res://old/enemy.gd" id="1"]
+
+[node name="Enemy" type="Node"]
+script = ExtResource("1")
+"#;
+        let level = r#"[gd_scene format=3 uid="uid://level"]
+
+[ext_resource type="PackedScene" uid="uid://enemy" path="res://old/enemy.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://icon" path="res://icon.png" id="2"]
+[ext_resource type="Resource" uid="uid://gone" path="stats.tres" id="3"]
+[ext_resource type="Script" uid="uid://tool" path="res://tool.gd" id="4"]
+[ext_resource type="Script" path="res://tool.gd" id="5"]
+
+[node name="Level" type="Node"]
+script = ExtResource("4")
+icon = ExtResource("2")
+stats = ExtResource("3")
+helper = ExtResource("5")
+
+[node name="Enemy" parent="." instance=ExtResource("1")]
+"#;
+        // An unknown uid falls back to the path, and so does the uid of a
+        // `.uid` file whose script is gone. A script in a property is no
+        // resource-ref. The scene factory idiom is dropped.
+        let project = project(&[
+            (
+                "enemy.gd",
+                "extends Node\n\nconst ENEMY = preload(\"res://enemy.tscn\")\n\n\nfunc f():\n\tload(\"uid://level\")\n",
             ),
-            scene(
-                "level.tscn",
-                "uid://level",
-                &[
-                    (Instances, Some("uid://enemy"), "res://old/enemy.tscn"),
-                    (ResourceRef, Some("uid://icon"), "res://icon.png"),
-                    // An unknown uid falls back to the path.
-                    (ResourceRef, Some("uid://gone"), "stats.tres"),
-                    // So does the uid of a `.uid` file whose script is gone.
-                    (Attaches, Some("uid://tool"), "res://tool.gd"),
-                    // A script in a property is no resource-ref.
-                    (ResourceRef, None, "res://tool.gd"),
-                ],
-            ),
-        ];
-        let script = ScriptFacts {
-            path: "enemy.gd".to_string(),
-            references: [
-                // The scene factory idiom: dropped.
-                (Preload, "res://enemy.tscn"),
-                (Load, "uid://level"),
-            ]
-            .into_iter()
-            .map(|(mechanism, path)| Reference {
-                mechanism,
-                target: Target::Path(path.to_string()),
-                span: Span::on_line(1),
-                class: None,
-            })
-            .collect(),
-            ..ScriptFacts::default()
-        };
-        let uid_files = vec![
-            UidFile {
-                uid: "uid://enemy_gd".to_string(),
-                path: "enemy.gd".to_string(),
-            },
+            ("enemy.gd.uid", "uid://enemy_gd\n"),
+            ("enemy.tscn", enemy),
+            ("level.tscn", level),
             // Left behind by a move outside the editor: Godot ignores it.
-            UidFile {
-                uid: "uid://tool".to_string(),
-                path: "old/tool.gd".to_string(),
-            },
-        ];
-        let project = build(
-            files.map(str::to_string).to_vec(),
-            &OnDisk::default(),
-            Facts {
-                scripts: vec![script],
-                scenes: scenes.into(),
-                uid_files,
-                ..Facts::default()
-            },
-            &ProjectSettings::default(),
-            &BTreeSet::new(),
-            GodotVersion::default(),
-            BTreeSet::new(),
-        );
-        let found: Vec<_> = project
-            .dependencies
-            .iter()
-            .map(|d| (d.from.as_str(), d.to.as_str(), d.mechanism))
-            .collect();
+            ("old/tool.gd.uid", "uid://tool\n"),
+            ("stats.tres", "[gd_resource type=\"Resource\" format=3]\n"),
+            ("tool.gd", "extends Node\n"),
+        ]);
         assert_eq!(
-            found,
+            edges(&project),
             [
                 ("enemy.gd", "level.tscn", Load),
                 ("enemy.tscn", "enemy.gd", Attaches),
-                ("level.tscn", "enemy.tscn", Instances),
-                ("level.tscn", "stats.tres", ResourceRef),
                 ("level.tscn", "tool.gd", Attaches),
+                ("level.tscn", "stats.tres", ResourceRef),
+                ("level.tscn", "enemy.tscn", Instances),
             ]
         );
         assert_eq!(
@@ -597,40 +516,22 @@ mod tests {
         );
     }
 
-    /// The scene `path`, whose root node instances `base`.
-    fn inheriting(path: &str, base: &str) -> SceneFacts {
-        let text = format!(
+    /// A scene whose root node instances `base`.
+    fn inheriting(base: &str) -> String {
+        format!(
             "[gd_scene format=3]\n\n[ext_resource type=\"PackedScene\" path=\"res://{base}\" id=\"1\"]\n\n[node name=\"Root\" instance=ExtResource(\"1\")]\n"
-        );
-        crate::scene::extract(path, text.as_bytes(), GodotVersion::default())
+        )
     }
 
     #[test]
     fn build_counts_each_instance_step_of_an_inherited_scene_and_each_looped_scene_once() {
-        let scenes = [
-            inheriting("a.tscn", "b.tscn"),
-            inheriting("b.tscn", "a.tscn"),
-            inheriting("boss.tscn", "robot.tscn"),
-            inheriting("robot.tscn", "robot.glb"),
-        ];
-        let files: Vec<String> = ["a.tscn", "b.tscn", "boss.tscn", "robot.tscn"]
-            .map(String::from)
-            .to_vec();
-        let mut existing: BTreeSet<String> = files.iter().cloned().collect();
-        existing.insert("robot.glb".to_string());
-        let settings = ProjectSettings::default();
-        let project = build(
-            files,
-            &OnDisk::with_existing(existing),
-            Facts {
-                scenes: scenes.into(),
-                ..Facts::default()
-            },
-            &settings,
-            &BTreeSet::new(),
-            GodotVersion::default(),
-            BTreeSet::new(),
-        );
+        let project = project(&[
+            ("a.tscn", &inheriting("b.tscn")),
+            ("b.tscn", &inheriting("a.tscn")),
+            ("boss.tscn", &inheriting("robot.tscn")),
+            ("robot.glb", ""),
+            ("robot.tscn", &inheriting("robot.glb")),
+        ]);
         let depths: Vec<(&str, usize, usize)> = project
             .inherited_scenes
             .iter()
@@ -647,64 +548,23 @@ mod tests {
         );
     }
 
-    #[expect(clippy::too_many_lines, reason = "fixture data")]
     #[test]
     fn build_drops_the_scene_factory_through_an_inherited_scene() {
         use Mechanism::*;
-        let files = [
-            "base.tscn",
-            "boss.tscn",
-            "cleared.tscn",
-            "enemy.gd",
-            "loop.tscn",
-        ];
-        let base = scene("base.tscn", "uid://base", &[(Attaches, None, "enemy.gd")]);
-        let mut boss = scene("boss.tscn", "uid://boss", &[(Instances, None, "base.tscn")]);
-        boss.nodes[0].instance = Some("0".to_string());
-        // A scene that inherits from itself ends the walk.
-        let mut looped = scene("loop.tscn", "uid://loop", &[(Instances, None, "loop.tscn")]);
-        looped.nodes[0].instance = Some("0".to_string());
+        let base = "[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://enemy.gd\" id=\"1\"]\n\n[node name=\"Base\" type=\"Node\"]\nscript = ExtResource(\"1\")\n";
         // `script = null` clears the base scene's script: no drop.
-        let mut cleared = scene(
-            "cleared.tscn",
-            "uid://cleared",
-            &[(Instances, None, "base.tscn")],
-        );
-        cleared.nodes[0].instance = Some("0".to_string());
-        cleared.nodes[0].script = Some(ScriptValue::Null);
-        let script = ScriptFacts {
-            path: "enemy.gd".to_string(),
-            references: ["res://boss.tscn", "res://cleared.tscn", "res://loop.tscn"]
-                .into_iter()
-                .map(|path| Reference {
-                    mechanism: Preload,
-                    target: Target::Path(path.to_string()),
-                    span: Span::on_line(1),
-                    class: None,
-                })
-                .collect(),
-            ..ScriptFacts::default()
-        };
-        let project = build(
-            files.map(str::to_string).to_vec(),
-            &OnDisk::default(),
-            Facts {
-                scripts: vec![script],
-                scenes: vec![base, boss, cleared, looped],
-                ..Facts::default()
-            },
-            &ProjectSettings::default(),
-            &BTreeSet::new(),
-            GodotVersion::default(),
-            BTreeSet::new(),
-        );
-        let found: Vec<_> = project
-            .dependencies
-            .iter()
-            .map(|d| (d.from.as_str(), d.to.as_str(), d.mechanism))
-            .collect();
+        let cleared = "[gd_scene format=3]\n\n[ext_resource type=\"PackedScene\" path=\"res://base.tscn\" id=\"1\"]\n\n[node name=\"Cleared\" instance=ExtResource(\"1\")]\nscript = null\n";
+        let enemy = "extends Node\n\nconst BOSS = preload(\"res://boss.tscn\")\nconst CLEARED = preload(\"res://cleared.tscn\")\nconst LOOP = preload(\"res://loop.tscn\")\n";
+        let project = project(&[
+            ("base.tscn", base),
+            ("boss.tscn", &inheriting("base.tscn")),
+            ("cleared.tscn", cleared),
+            ("enemy.gd", enemy),
+            // A scene that inherits from itself ends the walk.
+            ("loop.tscn", &inheriting("loop.tscn")),
+        ]);
         assert_eq!(
-            found,
+            edges(&project),
             [
                 ("base.tscn", "enemy.gd", Attaches),
                 ("boss.tscn", "base.tscn", Instances),
@@ -720,64 +580,26 @@ mod tests {
         );
     }
 
-    #[expect(clippy::too_many_lines, reason = "fixture data")]
     #[test]
     fn build_resolves_singleton_autoload_names_to_their_file() {
-        let files = ["events.gd", "hud.gd", "music.tscn", "save.gd"];
-        let script = ScriptFacts {
-            path: "hud.gd".to_string(),
-            references: [
-                (Mechanism::ClassRef, "Events"),
-                // No `*`: no global name, so `Save` stays unresolved.
-                (Mechanism::ClassRef, "Save"),
-                // A scene autoload by uid, as Godot 4.4+ may write it.
-                (Mechanism::ClassRef, "Music"),
-            ]
-            .into_iter()
-            .map(|(mechanism, name)| Reference {
-                mechanism,
-                target: Target::Class(name.to_string()),
-                span: Span::on_line(1),
-                class: None,
-            })
-            .collect(),
-            ..ScriptFacts::default()
-        };
-        let autoload = |name: &str, path: &str, singleton| Autoload {
-            name: name.to_string(),
-            path: path.to_string(),
-            singleton,
-            span: Span::on_line(1),
-        };
-        let settings = ProjectSettings {
-            autoloads: vec![
-                autoload("Events", "res://events.gd", true),
-                autoload("Save", "res://save.gd", false),
-                autoload("Music", "uid://music", true),
-            ],
-            ..ProjectSettings::default()
-        };
-        let music = scene("music.tscn", "uid://music", &[]);
-        let project = build(
-            files.map(str::to_string).to_vec(),
-            &OnDisk::default(),
-            Facts {
-                scripts: vec![script],
-                scenes: vec![music],
-                ..Facts::default()
-            },
-            &settings,
-            &BTreeSet::new(),
-            GodotVersion::default(),
-            BTreeSet::new(),
-        );
-        let found: Vec<_> = project
-            .dependencies
-            .iter()
-            .map(|d| (d.from.as_str(), d.to.as_str(), d.mechanism))
-            .collect();
+        // No `*`: no global name, so `Save` stays unresolved. `Music` is a
+        // scene autoload by uid, as Godot 4.4+ may write it.
+        let settings = "[autoload]\n\nEvents=\"*res://events.gd\"\nSave=\"res://save.gd\"\nMusic=\"*uid://music\"\n";
+        let project = project(&[
+            ("events.gd", "extends Node\n"),
+            (
+                "hud.gd",
+                "extends Node\n\n\nfunc f():\n\tEvents.x()\n\tSave.x()\n\tMusic.x()\n",
+            ),
+            (
+                "music.tscn",
+                "[gd_scene format=3 uid=\"uid://music\"]\n\n[node name=\"Music\" type=\"Node\"]\n",
+            ),
+            (PROJECT_GODOT, settings),
+            ("save.gd", "extends Node\n"),
+        ]);
         assert_eq!(
-            found,
+            edges(&project),
             [
                 ("hud.gd", "events.gd", Mechanism::Autoload),
                 ("hud.gd", "music.tscn", Mechanism::Autoload),
@@ -785,69 +607,27 @@ mod tests {
         );
     }
 
-    #[expect(clippy::too_many_lines, reason = "fixture data")]
     #[test]
     fn build_resolves_an_extends_of_a_singleton_autoload_script() {
-        use Mechanism::{ClassRef, Extends};
-        let files = [
-            "by_path.gd",
-            "by_uid.gd",
-            "game.gd",
-            "game.tscn",
-            "of_scene.gd",
-        ];
-        let mut game = script("game.gd", None, vec![reference(Extends, class("Node"))]);
-        game.declarations
-            .push(declared(DeclarationKind::Var, "score"));
-        let by_path = script(
-            "by_path.gd",
-            None,
-            vec![
-                reference(Extends, class("Game")),
-                // Inherited from `game.gd`, or from `Node` above it.
-                reference(ClassRef, value("score")),
-                reference(ClassRef, value("name")),
-                reference(ClassRef, value("nope")),
-            ],
-        );
-        let by_uid = script("by_uid.gd", None, vec![reference(Extends, class("Saved"))]);
+        use Mechanism::Extends;
         // Godot rejects a singleton that isn't a GDScript file.
-        let of_scene = script("of_scene.gd", None, vec![reference(Extends, class("Hud"))]);
-        let autoload = |name: &str, path: &str| Autoload {
-            name: name.to_string(),
-            path: path.to_string(),
-            singleton: true,
-            span: Span::on_line(1),
-        };
-        let settings = ProjectSettings {
-            autoloads: vec![
-                autoload("Game", "res://game.gd"),
-                autoload("Saved", "uid://game"),
-                autoload("Hud", "res://game.tscn"),
-            ],
-            ..ProjectSettings::default()
-        };
-        let project = build(
-            files.map(str::to_string).to_vec(),
-            &OnDisk::with_existing(files.map(str::to_string)),
-            Facts {
-                scripts: vec![by_path, by_uid, game, of_scene],
-                scenes: vec![scene("game.tscn", "uid://scene", &[])],
-                uid_files: vec![uid_file("uid://game", "game.gd")],
-                ..Facts::default()
-            },
-            &settings,
-            &BTreeSet::new(),
-            GodotVersion::default(),
-            BTreeSet::new(),
-        );
-        let found: Vec<_> = project
-            .dependencies
-            .iter()
-            .map(|d| (d.from.as_str(), d.to.as_str(), d.mechanism))
-            .collect();
+        let settings = "[autoload]\n\nGame=\"*res://game.gd\"\nSaved=\"*uid://game\"\nHud=\"*res://game.tscn\"\n";
+        // `score` is inherited from `game.gd`, `name` from `Node` above it.
+        let by_path = "extends Game\n\n\nfunc f():\n\tprint(score, name, nope)\n";
+        let project = project(&[
+            ("by_path.gd", by_path),
+            ("by_uid.gd", "extends Saved\n"),
+            ("game.gd", "extends Node\n\nvar score\n"),
+            ("game.gd.uid", "uid://game\n"),
+            (
+                "game.tscn",
+                "[gd_scene format=3 uid=\"uid://scene\"]\n\n[node name=\"Game\" type=\"Node\"]\n",
+            ),
+            ("of_scene.gd", "extends Hud\n"),
+            (PROJECT_GODOT, settings),
+        ]);
         assert_eq!(
-            found,
+            edges(&project),
             [
                 ("by_path.gd", "game.gd", Extends),
                 ("by_uid.gd", "game.gd", Extends),
@@ -867,36 +647,17 @@ mod tests {
 
     /// Builds `base.gd` and a `child.gd` that extends it by uid, for `godot`.
     fn build_with_uid_extends(godot: GodotVersion) -> Project {
-        let files = ["base.gd", "child.gd"];
-        let mut base = script("base.gd", None, Vec::new());
-        base.declarations.push(declared(DeclarationKind::Var, "hp"));
-        build(
-            files.map(str::to_string).to_vec(),
-            &OnDisk::with_existing(files.map(str::to_string)),
-            Facts {
-                scripts: vec![
-                    base,
-                    script(
-                        "child.gd",
-                        None,
-                        vec![
-                            reference(Mechanism::Extends, Target::Path("uid://base".to_string())),
-                            reference(Mechanism::ClassRef, value("hp")),
-                            // Where the extends holds, the chain ends at `RefCounted`
-                            // and names `nope`. Where it doesn't, the parent is unknown.
-                            reference(Mechanism::ClassRef, value("nope")),
-                        ],
-                    ),
-                ],
-                scenes: Vec::new(),
-                uid_files: vec![uid_file("uid://base", "base.gd")],
-                ..Facts::default()
-            },
-            &ProjectSettings::default(),
-            &BTreeSet::new(),
-            godot,
-            BTreeSet::new(),
-        )
+        // Where the extends holds, the chain ends at `RefCounted` and names
+        // `nope`. Where it doesn't, the parent is unknown.
+        let child = "extends \"uid://base\"\n\n\nfunc f():\n\tprint(hp, nope)\n";
+        let files = [
+            ("base.gd", "var hp\n"),
+            ("base.gd.uid", "uid://base\n"),
+            ("child.gd", child),
+        ];
+        crate::in_memory::check(godot, &files, "")
+            .expect("valid config")
+            .project
     }
 
     #[test]
@@ -918,90 +679,44 @@ mod tests {
         assert_eq!(new.class_depths["child.gd"][0].depth, 1);
     }
 
-    /// A script at `path` declaring `class_name`, if any, with `references`.
-    fn script(path: &str, class_name: Option<&str>, references: Vec<Reference>) -> ScriptFacts {
-        let declarations = class_name.map(|name| Declaration {
-            kind: DeclarationKind::ClassName,
-            name: name.to_string(),
-            span: Span::on_line(1),
-            public: true,
-            class: None,
-            literal: None,
-        });
-        ScriptFacts {
-            path: path.to_string(),
-            declarations: declarations.into_iter().collect(),
-            references,
-            ..ScriptFacts::default()
-        }
-    }
-
-    /// A reference on line 1.
-    fn reference(mechanism: Mechanism, target: Target) -> Reference {
-        Reference {
-            mechanism,
-            target,
-            span: Span::on_line(1),
-            class: None,
-        }
-    }
-
     #[expect(clippy::too_many_lines, reason = "fixture data")]
     #[test]
     fn build_counts_what_names_no_engine_name_project_class_or_file_on_disk() {
-        use Mechanism::{ClassRef, Extends, Load, Preload};
-        let path = |path: &str| Target::Path(path.to_string());
-        let a = script(
-            "a.gd",
-            None,
-            vec![
-                reference(Extends, class("Node2D")),
-                reference(ClassRef, class("Input")),
-                reference(ClassRef, class("B")),
-                reference(ClassRef, class("Missing")),
-                // Node2D's member, then a name nothing declares.
-                reference(ClassRef, value("position")),
-                reference(ClassRef, value("Ghost")),
-                reference(Load, Target::Expression),
-                reference(Preload, path("res://icon.png")),
-                reference(Preload, path("res://gone.gd")),
-                reference(Preload, path("../above.gd")),
-                // An imported file keeps its uid in its `.import` file.
-                reference(Preload, path("uid://imported")),
-                reference(Preload, path("uid://gone")),
-            ],
-        );
-        let b = script("b.gd", Some("B"), Vec::new());
-        let mut c = scene(
-            "c.tscn",
-            "uid://c",
-            &[(Mechanism::ResourceRef, None, "gone.tres")],
-        );
-        c.references.push(reference(
-            Mechanism::Attaches,
-            Target::Undeclared("9".to_string()),
-        ));
-        let existing = ["a.gd", "b.gd", "c.tscn", "icon.png"].map(str::to_string);
-        let project = build(
-            ["a.gd", "b.gd", "c.tscn"].map(str::to_string).to_vec(),
-            &OnDisk::with_existing(existing),
-            Facts {
-                scripts: vec![a, b],
-                scenes: vec![c],
-                uid_files: vec![uid_file("uid://imported", "icon.png")],
-                ..Facts::default()
-            },
-            &ProjectSettings::default(),
-            &BTreeSet::new(),
-            GodotVersion::default(),
-            BTreeSet::new(),
-        );
-        let found: Vec<_> = project
-            .dependencies
-            .iter()
-            .map(|d| (d.from.as_str(), d.to.as_str(), d.mechanism))
-            .collect();
-        assert_eq!(found, [("a.gd", "b.gd", ClassRef)]);
+        use Mechanism::{ClassRef, Load, Preload};
+        // `position` is Node2D's member, `Ghost` a name nothing declares.
+        // An imported file keeps its uid in its `.import` file.
+        let a = r#"extends Node2D
+
+var input: Input
+var b: B
+var missing: Missing
+
+
+func f():
+	print(position, Ghost)
+	load(str(1))
+	preload("res://icon.png")
+	preload("res://gone.gd")
+	preload("../above.gd")
+	preload("uid://imported")
+	preload("uid://gone")
+"#;
+        let c = r#"[gd_scene format=3 uid="uid://c"]
+
+[ext_resource type="Resource" path="gone.tres" id="1"]
+
+[node name="C" type="Node"]
+data = ExtResource("1")
+script = ExtResource("9")
+"#;
+        let project = project(&[
+            ("a.gd", a),
+            ("b.gd", "class_name B\n"),
+            ("c.tscn", c),
+            ("icon.png", ""),
+            ("icon.png.import", "[remap]\nuid=\"uid://imported\"\n"),
+        ]);
+        assert_eq!(edges(&project), [("a.gd", "b.gd", ClassRef)]);
         let unresolved: Vec<_> = project
             .unresolved
             .iter()
@@ -1010,13 +725,12 @@ mod tests {
         assert_eq!(
             unresolved,
             [
-                ("a.gd", ClassRef, Some("Ghost")),
                 ("a.gd", ClassRef, Some("Missing")),
-                ("a.gd", Preload, Some("../above.gd")),
-                ("a.gd", Preload, Some("res://gone.gd")),
-                ("a.gd", Preload, Some("uid://gone")),
+                ("a.gd", ClassRef, Some("Ghost")),
                 ("a.gd", Load, None),
-                // The helper puts its entries from line 0.
+                ("a.gd", Preload, Some("res://gone.gd")),
+                ("a.gd", Preload, Some("../above.gd")),
+                ("a.gd", Preload, Some("uid://gone")),
                 ("c.tscn", Mechanism::ResourceRef, Some("gone.tres")),
                 ("c.tscn", Mechanism::Attaches, Some(r#"ExtResource("9")"#)),
             ]
@@ -1030,36 +744,19 @@ mod tests {
         let library = "class_name Library\nconst ADD = \"uid://add\"\nconst REL = \"icons/rel.tres\"\nconst SAVE = \"user://save.tres\"\nconst PNG = \"res://icon.png\"\nconst BUILT = \"res://\" + \"x\"\nvar FIELD = \"res://own.tres\"\n";
         let base = "class_name Base\nconst INHERITED = \"res://inherited.tres\"\n";
         let editor = "extends Base\nconst OWN = \"res://own.tres\"\nclass In:\n\tfunc g():\n\t\tload(OWN)\nfunc f():\n\tload(Library.ADD)\n\tload(OWN)\n\tload(INHERITED)\n\tload(Library.REL)\n\tpreload(Library.REL)\n\tload(Library.PNG)\n\tload(Library.SAVE)\n\tload(\"user://save.tres\")\n\tload(Library.BUILT)\n\tload(Library.FIELD)\n\tload(Library.GONE)\n\tload(Node.NOTIFICATION_READY)\n";
-        let scripts = vec![
-            crate::script::extract("library.gd", library.as_bytes()),
-            crate::script::extract("base.gd", base.as_bytes()),
-            crate::script::extract("ui/editor.gd", editor.as_bytes()),
-        ];
-        let files = [
-            "library.gd",
-            "base.gd",
-            "ui/editor.gd",
-            "add.tres",
-            "own.tres",
-            "inherited.tres",
-            "icons/rel.tres",
-            "ui/icons/rel.tres",
-        ]
-        .map(str::to_string);
-        let existing = files.iter().cloned().chain(["icon.png".to_string()]);
-        let project = build(
-            files.to_vec(),
-            &OnDisk::with_existing(existing),
-            Facts {
-                scripts,
-                uid_files: vec![uid_file("uid://add", "add.tres")],
-                ..Facts::default()
-            },
-            &ProjectSettings::default(),
-            &BTreeSet::new(),
-            GodotVersion::default(),
-            BTreeSet::new(),
-        );
+        let resource = "[gd_resource type=\"Resource\" format=3]\n";
+        let project = project(&[
+            ("add.tres", resource),
+            ("add.tres.uid", "uid://add\n"),
+            ("base.gd", base),
+            ("icon.png", ""),
+            ("icons/rel.tres", resource),
+            ("inherited.tres", resource),
+            ("library.gd", library),
+            ("own.tres", resource),
+            ("ui/editor.gd", editor),
+            ("ui/icons/rel.tres", resource),
+        ]);
         let found: Vec<_> = project
             .dependencies
             .iter()
@@ -1099,41 +796,23 @@ mod tests {
     }
 
     #[test]
-    #[expect(clippy::too_many_lines, reason = "fixture data")]
     fn build_counts_a_constant_behind_a_broken_script_as_nothing() {
         let library = "class_name Library\nconst ICON = \"res://icon.tres\"\nfunc broken(:\n";
         let mid = "class_name Mid\nextends Base\nfunc broken(:\n";
         let base = "class_name Base\nconst LOGO = \"res://logo.tres\"\n";
         let editor = "func f():\n\tload(Library.ICON)\n\tload(Mid.LOGO)\n\tload(Base.LOGO)\n";
-        let scripts = vec![
-            crate::script::extract("library.gd", library.as_bytes()),
-            crate::script::extract("mid.gd", mid.as_bytes()),
-            crate::script::extract("base.gd", base.as_bytes()),
-            crate::script::extract("editor.gd", editor.as_bytes()),
-        ];
-        assert!(scripts[0].parse_error.is_some());
-        assert!(scripts[1].parse_error.is_some());
-        let files = [
-            "library.gd",
-            "mid.gd",
-            "base.gd",
-            "editor.gd",
-            "icon.tres",
-            "logo.tres",
-        ]
-        .map(str::to_string);
-        let project = build(
-            files.to_vec(),
-            &OnDisk::with_existing(files.iter().cloned()),
-            Facts {
-                scripts,
-                ..Facts::default()
-            },
-            &ProjectSettings::default(),
-            &BTreeSet::new(),
-            GodotVersion::default(),
-            BTreeSet::new(),
-        );
+        let resource = "[gd_resource type=\"Resource\" format=3]\n";
+        let project = project(&[
+            ("base.gd", base),
+            ("editor.gd", editor),
+            ("icon.tres", resource),
+            ("library.gd", library),
+            ("logo.tres", resource),
+            ("mid.gd", mid),
+        ]);
+        let broken =
+            ["library.gd", "mid.gd"].map(|path| project.scripts[path].parse_error.is_some());
+        assert_eq!(broken, [true, true]);
         let found: Vec<_> = project
             .dependencies
             .iter()
@@ -1144,110 +823,53 @@ mod tests {
         assert!(project.unresolved.is_empty(), "{:?}", project.unresolved);
     }
 
-    fn uid_file(uid: &str, path: &str) -> UidFile {
-        UidFile {
-            uid: uid.to_string(),
-            path: path.to_string(),
-        }
-    }
-
-    fn resource_path(path: &str, line: usize) -> ResourcePath {
-        ResourcePath {
-            path: path.to_string(),
-            span: Span::on_line(line),
-        }
-    }
-
     #[expect(clippy::too_many_lines, reason = "fixture data")]
     #[test]
     fn build_finds_the_resource_paths_that_name_nothing_on_disk() {
-        let mut a = script("a.gd", None, Vec::new());
-        a.resource_paths = [
-            "res://icon.png",
-            "res://levels",
-            "res://",
-            "res://gone.png",
-            "uid://icon",
-            "uid://shader",
-            "uid://b",
-            "uid://ghost",
-            "uid://deleted",
-        ]
-        .iter()
-        .enumerate()
-        .map(|(line, path)| resource_path(path, line))
-        .collect();
-        let mut c = scene(
-            "levels/c.tscn",
-            "uid://c",
-            &[
-                // A known uid wins over a stale path.
-                (
-                    Mechanism::ResourceRef,
-                    Some("uid://icon"),
-                    "res://moved.png",
-                ),
-                // An unknown uid fails even with a valid path.
-                (
-                    Mechanism::ResourceRef,
-                    Some("uid://stale"),
-                    "res://icon.png",
-                ),
-                // A path without a uid is relative to the scene's folder.
-                (Mechanism::ResourceRef, None, "c.tscn"),
-                (Mechanism::ResourceRef, None, "gone.tres"),
-                // A binary resource keeps its uid in a header gdarch can't read.
-                (
-                    Mechanism::ResourceRef,
-                    Some("uid://binary"),
-                    "res://theme.res",
-                ),
-            ],
-        );
-        c.resource_paths = vec![resource_path("res://gone.tscn", 7)];
-        let settings = ProjectSettings {
-            main_scene: Some(resource_path("uid://c", 4)),
-            autoloads: vec![Autoload {
-                name: "Gone".to_string(),
-                path: "res://gone.gd".to_string(),
-                singleton: true,
-                span: Span::on_line(9),
-            }],
-            ..ProjectSettings::default()
-        };
-        let existing = [
-            "a.gd",
-            "b.gd",
-            "levels",
-            "levels/c.tscn",
-            "icon.png",
-            "icon.png.import",
-            "theme.res",
-            "fx.gdshader",
-        ]
-        .map(str::to_string);
-        let project = build(
-            ["a.gd", "b.gd", "levels/c.tscn"]
-                .map(str::to_string)
-                .to_vec(),
-            &OnDisk::with_existing(existing),
-            Facts {
-                scripts: vec![a, script("b.gd", None, Vec::new())],
-                scenes: vec![c],
-                uid_files: vec![
-                    uid_file("uid://icon", "icon.png"),
-                    uid_file("uid://shader", "fx.gdshader"),
-                    uid_file("uid://b", "b.gd"),
-                    // A `.import` or `.uid` file left behind by a deleted file names nothing.
-                    uid_file("uid://deleted", "deleted.png"),
-                ],
-                ..Facts::default()
-            },
-            &settings,
-            &BTreeSet::new(),
-            GodotVersion::default(),
-            BTreeSet::new(),
-        );
+        let a = r#"const ICON = "res://icon.png"
+const LEVELS = "res://levels"
+const ROOT = "res://"
+const GONE = "res://gone.png"
+const ICON_UID = "uid://icon"
+const SHADER = "uid://shader"
+const B = "uid://b"
+const GHOST = "uid://ghost"
+const DELETED = "uid://deleted"
+"#;
+        // A known uid wins over a stale path. An unknown uid fails even with
+        // a valid path. A path without a uid is relative to the scene's
+        // folder. A binary resource keeps its uid in a header gdarch can't read.
+        let c = r#"[gd_scene format=3 uid="uid://c"]
+
+[ext_resource type="Texture2D" uid="uid://icon" path="res://moved.png" id="1"]
+[ext_resource type="Texture2D" uid="uid://stale" path="res://icon.png" id="2"]
+[ext_resource type="PackedScene" path="c.tscn" id="3"]
+[ext_resource type="Resource" path="gone.tres" id="4"]
+[ext_resource type="Theme" uid="uid://binary" path="res://theme.res" id="5"]
+
+[node name="C" type="Node"]
+a = ExtResource("1")
+b = ExtResource("2")
+c = ExtResource("3")
+d = ExtResource("4")
+e = ExtResource("5")
+next = "res://gone.tscn"
+"#;
+        let settings = "config_version=5\n\n[application]\nrun/main_scene=\"uid://c\"\n\n[autoload]\n\n\nGone=\"*res://gone.gd\"\n";
+        let project = project(&[
+            ("a.gd", a),
+            ("b.gd", ""),
+            ("b.gd.uid", "uid://b\n"),
+            // A `.import` file left behind by a deleted file names nothing.
+            ("deleted.png.import", "[remap]\nuid=\"uid://deleted\"\n"),
+            ("fx.gdshader", ""),
+            ("fx.gdshader.uid", "uid://shader\n"),
+            ("icon.png", ""),
+            ("icon.png.import", "[remap]\nuid=\"uid://icon\"\n"),
+            ("levels/c.tscn", c),
+            (PROJECT_GODOT, settings),
+            ("theme.res", ""),
+        ]);
         let missing: Vec<_> = project
             .missing_paths
             .iter()
@@ -1262,12 +884,12 @@ mod tests {
         assert_eq!(
             missing,
             [
-                ("a.gd", 3, "res://gone.png"),
-                ("a.gd", 7, "uid://ghost"),
-                ("a.gd", 8, "uid://deleted"),
-                ("levels/c.tscn", 1, "uid://stale"),
-                ("levels/c.tscn", 3, "gone.tres"),
-                ("levels/c.tscn", 7, "res://gone.tscn"),
+                ("a.gd", 4, "res://gone.png"),
+                ("a.gd", 8, "uid://ghost"),
+                ("a.gd", 9, "uid://deleted"),
+                ("levels/c.tscn", 4, "uid://stale"),
+                ("levels/c.tscn", 6, "gone.tres"),
+                ("levels/c.tscn", 15, "res://gone.tscn"),
                 ("project.godot", 9, "res://gone.gd"),
             ]
         );
@@ -1283,90 +905,67 @@ mod tests {
     #[expect(clippy::too_many_lines, reason = "fixture data")]
     #[test]
     fn build_finds_the_roots_and_what_each_file_uses() {
-        // The scene factory: dropped from the dependencies, kept as a use.
-        let player = script(
-            "player.gd",
-            None,
-            vec![reference(
-                Mechanism::Preload,
-                Target::Path("res://player.tscn".to_string()),
-            )],
-        );
-        let mut menu = script("menu.gd", None, Vec::new());
-        menu.resource_paths = vec![resource_path("res://menu.tscn", 3)];
-        let scenes = vec![
-            scene(
-                "main.tscn",
-                "uid://main",
-                // A script in a property makes no dependency, but Godot loads it.
-                &[
-                    (Mechanism::ResourceRef, None, "res://helper.gd"),
-                    (Mechanism::Attaches, None, "res://menu.gd"),
-                ],
-            ),
-            scene(
-                "player.tscn",
-                "uid://player",
-                &[(Mechanism::Attaches, None, "res://player.gd")],
-            ),
-            scene("menu.tscn", "uid://menu", &[]),
-            scene(
-                "old.tscn",
-                "uid://old",
-                &[(Mechanism::Attaches, None, "res://old.gd")],
-            ),
-            scene("theme.tres", "uid://theme", &[]),
-            scene("mat.tres", "uid://mat", &[]),
-            scene("default_bus_layout.tres", "uid://bus", &[]),
-        ];
-        let settings = ProjectSettings {
-            main_scene: Some(resource_path("uid://main", 4)),
-            resource_paths: [
-                "uid://main",
-                "res://theme.tres",
-                "res://icon.png",
-                "res://default_bus_layout.tres",
-            ]
-            .map(str::to_string)
-            .to_vec(),
-            autoloads: vec![Autoload {
-                name: "Auto".to_string(),
-                path: "res://auto.gd".to_string(),
-                singleton: true,
-                span: Span::on_line(9),
-            }],
-            ..ProjectSettings::default()
+        // A script in a property makes no dependency, but Godot loads it.
+        let main = r#"[gd_scene format=3 uid="uid://main"]
+
+[ext_resource type="Script" path="res://helper.gd" id="1"]
+[ext_resource type="Script" path="res://menu.gd" id="2"]
+
+[node name="Main" type="Node"]
+helper = ExtResource("1")
+script = ExtResource("2")
+"#;
+        let attaching = |script: &str| {
+            format!(
+                "[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://{script}\" id=\"1\"]\n\n[node name=\"Root\" type=\"Node\"]\nscript = ExtResource(\"1\")\n"
+            )
         };
-        let files = [
-            "addons/x/plugin.gd",
-            "auto.gd",
-            "default_bus_layout.tres",
-            "helper.gd",
-            "main.tscn",
-            "mat.tres",
-            "menu.gd",
-            "menu.tscn",
-            "old.gd",
-            "old.tscn",
-            "player.gd",
-            "player.tscn",
-            "theme.tres",
-        ]
-        .map(str::to_string);
-        let project = build(
-            files.to_vec(),
-            &OnDisk::with_existing(files),
-            Facts {
-                scripts: vec![player, menu],
-                scenes,
-                import_paths: vec!["res://mat.tres".to_string()],
-                ..Facts::default()
-            },
-            &settings,
-            &BTreeSet::new(),
-            GodotVersion::default(),
-            BTreeSet::new(),
-        );
+        let settings = r#"[application]
+
+run/main_scene="uid://main"
+config/icon="res://icon.png"
+
+[audio]
+
+buses/default_bus_layout="res://default_bus_layout.tres"
+
+[autoload]
+
+Auto="*res://auto.gd"
+
+[gui]
+
+theme/custom="res://theme.tres"
+"#;
+        let resource = "[gd_resource type=\"Resource\" format=3]\n";
+        let empty = "extends Node\n";
+        let project = project(&[
+            ("addons/x/plugin.gd", empty),
+            ("auto.gd", empty),
+            ("default_bus_layout.tres", resource),
+            ("door.glb.import", "[params]\nmaterial=\"res://mat.tres\"\n"),
+            ("helper.gd", empty),
+            ("main.tscn", main),
+            ("mat.tres", resource),
+            (
+                "menu.gd",
+                "extends Node\n\nvar next = \"res://menu.tscn\"\n",
+            ),
+            (
+                "menu.tscn",
+                "[gd_scene format=3]\n\n[node name=\"Menu\" type=\"Node\"]\n",
+            ),
+            ("old.gd", empty),
+            ("old.tscn", &attaching("old.gd")),
+            // The scene factory: dropped from the dependencies, kept as a use.
+            (
+                "player.gd",
+                "extends Node\n\nconst PLAYER = preload(\"res://player.tscn\")\n",
+            ),
+            ("player.tscn", &attaching("player.gd")),
+            (PROJECT_GODOT, settings),
+            ("theme.tres", resource),
+        ]);
         let reach = &project.reach;
         assert_eq!(reach.main_scene.as_deref(), Some("main.tscn"));
         let roots: Vec<&str> = reach.roots.iter().map(String::as_str).collect();
@@ -1398,58 +997,11 @@ mod tests {
         );
     }
 
-    /// A file-level declaration.
-    fn declared(kind: DeclarationKind, name: &str) -> Declaration {
-        Declaration {
-            kind,
-            name: name.to_string(),
-            span: Span::on_line(1),
-            public: true,
-            class: None,
-            literal: None,
-        }
-    }
-
-    /// `reference` inside the inner class `class`.
-    fn inside(class: &str, mechanism: Mechanism, target: Target) -> Reference {
-        Reference {
-            class: Some(class.to_string()),
-            ..reference(mechanism, target)
-        }
-    }
-
-    fn class(name: &str) -> Target {
-        Target::Class(name.to_string())
-    }
-
-    fn value(name: &str) -> Target {
-        Target::Value(name.to_string())
-    }
-
-    /// The targets `scripts` leave unresolved, in order.
-    fn unresolved(scripts: Vec<ScriptFacts>) -> Vec<String> {
-        unresolved_with(scripts, &BTreeSet::new())
-    }
-
-    /// The targets `scripts` leave unresolved with `extension-classes` listed.
-    fn unresolved_with(
-        scripts: Vec<ScriptFacts>,
-        extension_classes: &BTreeSet<String>,
-    ) -> Vec<String> {
-        let files: Vec<String> = scripts.iter().map(|s| s.path.clone()).collect();
-        let existing = OnDisk::with_existing(files.clone());
-        let project = build(
-            files,
-            &existing,
-            Facts {
-                scripts,
-                ..Facts::default()
-            },
-            &ProjectSettings::default(),
-            extension_classes,
-            GodotVersion::default(),
-            BTreeSet::new(),
-        );
+    /// The targets `files` leave unresolved under the `gdarch.toml` text
+    /// `config`, in order.
+    fn unresolved_with(files: &[(&str, &str)], config: &str) -> Vec<String> {
+        let checked = crate::in_memory::check(GodotVersion::V4_7, files, config);
+        let project = checked.expect("valid config").project;
         project
             .unresolved
             .iter()
@@ -1457,209 +1009,80 @@ mod tests {
             .collect()
     }
 
+    /// The targets `files` leave unresolved, in order.
+    fn unresolved(files: &[(&str, &str)]) -> Vec<String> {
+        unresolved_with(files, "")
+    }
+
     #[test]
     fn build_resolves_a_type_that_a_project_ancestor_declares_at_any_depth() {
-        use DeclarationKind::{Class, Const, Enum};
-        use Mechanism::{ClassRef, Extends};
-        let mut grand = script(
-            "grand.gd",
-            Some("Grand"),
-            vec![reference(Extends, class("Node"))],
-        );
-        grand.declarations.extend([
-            declared(Enum, "Mode"),
-            declared(Class, "Part"),
-            declared(Const, "Bullet"),
-        ]);
-        let parent = script(
-            "parent.gd",
-            Some("Parent"),
-            vec![reference(Extends, class("Grand"))],
-        );
-        let refs = ["Mode", "Part", "Bullet", "ProcessMode", "Missing"]
-            .map(|name| reference(ClassRef, class(name)));
-        let mut child = script("child.gd", None, vec![reference(Extends, class("Parent"))]);
-        child.references.extend(refs);
-        assert_eq!(unresolved(vec![child, grand, parent]), ["child.gd Missing"]);
+        let grand = "class_name Grand\nextends Node\nenum Mode { A }\nclass Part:\n\tpass\nconst Bullet = 1\n";
+        let child = "extends Parent\nvar a: Mode\nvar b: Part\nvar c: Bullet\nvar d: ProcessMode\nvar e: Missing\n";
+        let files = [
+            ("child.gd", child),
+            ("grand.gd", grand),
+            ("parent.gd", "class_name Parent\nextends Grand\n"),
+        ];
+        assert_eq!(unresolved(&files), ["child.gd Missing"]);
     }
 
     #[test]
     fn build_resolves_a_name_in_an_inner_class_through_its_own_extends() {
-        use Mechanism::{ClassRef, Extends};
-        let mut other = script("other.gd", Some("Other"), Vec::new());
-        other
-            .declarations
-            .push(declared(DeclarationKind::Var, "hp"));
-        let a = script(
-            "a.gd",
-            None,
-            vec![
-                reference(Extends, class("Node")),
-                inside("In", Extends, class("Other")),
-                inside("In", ClassRef, value("hp")),
-                // RefCounted's, through Other.
-                inside("In", ClassRef, value("reference")),
-                reference(ClassRef, value("hp")),
-            ],
-        );
-        assert_eq!(unresolved(vec![a, other]), ["a.gd hp"]);
+        // `reference` is RefCounted's, through Other.
+        let a = "extends Node\nclass In extends Other:\n\tfunc f():\n\t\tprint(hp, reference)\nfunc g():\n\tprint(hp)\n";
+        let files = [("a.gd", a), ("other.gd", "class_name Other\nvar hp\n")];
+        assert_eq!(unresolved(&files), ["a.gd hp"]);
     }
 
     #[test]
     fn build_resolves_values_through_engine_members_and_global_names() {
-        use Mechanism::{ClassRef, Extends};
-        let names = [
-            "position",
-            "queue_free",
-            "NOTIFICATION_READY",
-            "KEY_ESCAPE",
-            "OK",
-            "PI",
-            "Input",
-            "ghost",
-        ];
-        let mut node = script("node.gd", None, vec![reference(Extends, class("Node2D"))]);
-        node.references
-            .extend(names.map(|name| reference(ClassRef, value(name))));
+        let node = "extends Node2D\nfunc f():\n\tprint(position, queue_free, NOTIFICATION_READY, KEY_ESCAPE, OK, PI, Input, ghost)\n";
         // No extends is RefCounted, which has no `position`.
-        let names = ["reference", "position"];
-        let bare = script(
-            "bare.gd",
-            None,
-            names.map(|name| reference(ClassRef, value(name))).into(),
-        );
-        assert_eq!(
-            unresolved(vec![bare, node]),
-            ["bare.gd position", "node.gd ghost"]
-        );
+        let bare = "func f():\n\tprint(reference, position)\n";
+        let files = [("bare.gd", bare), ("node.gd", node)];
+        assert_eq!(unresolved(&files), ["bare.gd position", "node.gd ghost"]);
     }
 
     #[test]
     fn build_resolves_listed_extension_classes_and_stops_at_one_as_a_base() {
-        use Mechanism::{ClassRef, Extends};
-        let a = script(
-            "a.gd",
-            None,
-            vec![
-                reference(ClassRef, class("Video")),
-                reference(ClassRef, value("Video")),
-                reference(ClassRef, value("Videos")),
-            ],
-        );
-        let x = script(
-            "x.gd",
-            Some("X"),
-            vec![
-                reference(Extends, class("Video")),
-                reference(ClassRef, value("frame_count")),
-            ],
-        );
-        let listed = BTreeSet::from(["Video".to_string()]);
-        assert_eq!(unresolved_with(vec![a, x], &listed), ["a.gd Videos"]);
+        let a = "var video: Video\nfunc f():\n\tprint(Video, Videos)\n";
+        let x = "class_name X\nextends Video\nfunc f():\n\tprint(frame_count)\n";
+        let files = [("a.gd", a), ("x.gd", x)];
+        let config = "extension-classes = [\"Video\"]\n";
+        assert_eq!(unresolved_with(&files, config), ["a.gd Videos"]);
     }
 
     #[test]
     fn build_counts_nothing_that_a_broken_file_may_declare() {
-        use Mechanism::{ClassRef, Extends};
-        let broken = ParseError {
-            line: 1,
-            column: 1,
-            message: "broken".to_string(),
-        };
-        let mut parent = script("parent.gd", Some("Parent"), Vec::new());
-        parent.parse_error = Some(broken);
-        let child = script(
-            "child.gd",
-            None,
-            vec![
-                reference(Extends, class("Parent")),
-                reference(ClassRef, class("Mode")),
-                reference(ClassRef, value("speed")),
-            ],
-        );
-        let outside = script(
-            "outside.gd",
-            None,
-            vec![
-                reference(Extends, class("res://addons/base.gd")),
-                reference(ClassRef, value("speed")),
-            ],
-        );
-        assert_eq!(
-            unresolved(vec![child, outside, parent]),
-            ["outside.gd res://addons/base.gd"]
-        );
+        let child = "extends Parent\nvar mode: Mode\nfunc f():\n\tprint(speed)\n";
+        let outside = "extends \"res://addons/base.gd\"\nfunc f():\n\tprint(speed)\n";
+        let files = [
+            ("child.gd", child),
+            ("outside.gd", outside),
+            ("parent.gd", "class_name Parent\nfunc broken(:\n"),
+        ];
+        assert_eq!(unresolved(&files), ["outside.gd res://addons/base.gd"]);
     }
 
     #[test]
     fn build_follows_a_dotted_extends_into_the_inner_class_and_a_sibling() {
-        use Mechanism::{ClassRef, Extends};
-        let mut lib = script("lib.gd", Some("Lib"), Vec::new());
-        lib.declarations
-            .push(declared(DeclarationKind::Class, "Inner"));
-        lib.declarations.push(declared(DeclarationKind::Var, "top"));
-        lib.declarations.push(Declaration {
-            class: Some("Inner".to_string()),
-            ..declared(DeclarationKind::Var, "deep")
-        });
-        let mut a = script(
-            "a.gd",
-            None,
-            vec![
-                reference(Extends, class("Lib.Inner")),
-                reference(ClassRef, value("deep")),
-                reference(ClassRef, value("top")),
-                // A sibling inner class, declared by the file.
-                inside("B", Extends, class("Sib")),
-                inside(
-                    "C",
-                    Extends,
-                    Target::PathClass {
-                        path: "lib.gd".to_string(),
-                        class: "Inner".to_string(),
-                    },
-                ),
-                inside("C", ClassRef, value("deep")),
-                inside("C", ClassRef, value("missing")),
-            ],
-        );
-        a.declarations.push(declared(DeclarationKind::Class, "Sib"));
-        assert_eq!(unresolved(vec![a, lib]), ["a.gd missing", "a.gd top"]);
+        let lib = "class_name Lib\nvar top\nclass Inner:\n\tvar deep\n";
+        // `B` extends a sibling inner class, declared by the file.
+        let a = "extends Lib.Inner\nclass Sib:\n\tpass\nclass B extends Sib:\n\tpass\nclass C extends \"res://lib.gd\".Inner:\n\tfunc f():\n\t\tprint(deep, missing)\nfunc g():\n\tprint(deep, top)\n";
+        let files = [("a.gd", a), ("lib.gd", lib)];
+        assert_eq!(unresolved(&files), ["a.gd missing", "a.gd top"]);
     }
 
     #[test]
     fn build_warns_on_a_class_name_or_uid_that_an_earlier_file_declares() {
-        let user = script(
-            "c.gd",
-            None,
-            vec![reference(
-                Mechanism::ClassRef,
-                Target::Class("Board".to_string()),
-            )],
-        );
-        let scripts = [
-            script("a.gd", Some("Board"), Vec::new()),
-            script("b.gd", Some("Board"), Vec::new()),
-            user,
-        ];
-        let scenes = [
-            scene("x.tscn", "uid://x", &[]),
-            scene("y.tscn", "uid://x", &[]),
-        ];
-        let files = ["a.gd", "b.gd", "c.gd", "x.tscn", "y.tscn"].map(str::to_string);
-        let project = build(
-            files.to_vec(),
-            &OnDisk::with_existing(files),
-            Facts {
-                scripts: scripts.into(),
-                scenes: scenes.into(),
-                ..Facts::default()
-            },
-            &ProjectSettings::default(),
-            &BTreeSet::new(),
-            GodotVersion::default(),
-            BTreeSet::new(),
-        );
+        let uid_x = "[gd_scene format=3 uid=\"uid://x\"]\n\n[node name=\"X\" type=\"Node\"]\n";
+        let project = project(&[
+            ("a.gd", "class_name Board\n"),
+            ("b.gd", "class_name Board\n"),
+            ("c.gd", "var board: Board\n"),
+            ("x.tscn", uid_x),
+            ("y.tscn", uid_x),
+        ]);
         assert_eq!(project.dependencies[0].to, "a.gd");
         let warnings: Vec<_> = project.warnings.iter().map(ToString::to_string).collect();
         assert_eq!(

@@ -262,7 +262,8 @@ mod tests {
     use std::collections::{BTreeMap, BTreeSet, HashMap};
 
     use crate::engine::GodotVersion;
-    use crate::model::{Facts, FileKind, Mechanism, OnDisk, ProjectSettings};
+    pub(super) use crate::in_memory::project_of as project;
+    use crate::model::Mechanism;
 
     /// The facts of the scene `text` at `path`, read as the newest version.
     fn scene(path: &str, text: &str) -> crate::model::SceneFacts {
@@ -291,31 +292,15 @@ script = ExtResource("3")
 
     /// `level.gd` and `hud.gd`, the scripts `LEVEL` attaches, and `player.tscn`.
     fn node_path_targets(level_gd: &str, hud_gd: &str) -> Vec<(String, usize, String)> {
-        let files = ["hud.gd", "level.gd", "level.tscn", "player.tscn"].map(String::from);
-        let scripts = [
-            crate::script::extract("level.gd", level_gd.as_bytes()),
-            crate::script::extract("hud.gd", hud_gd.as_bytes()),
-        ];
-        let scenes = [
-            scene("level.tscn", LEVEL),
-            scene(
+        let project = project(&[
+            ("hud.gd", hud_gd),
+            ("level.gd", level_gd),
+            ("level.tscn", LEVEL),
+            (
                 "player.tscn",
                 "[gd_scene format=3]\n\n[node name=\"Player\" type=\"Node2D\"]\n",
             ),
-        ];
-        let project = super::super::build(
-            files.to_vec(),
-            &OnDisk::default(),
-            Facts {
-                scripts: scripts.into(),
-                scenes: scenes.into(),
-                ..Facts::default()
-            },
-            &ProjectSettings::default(),
-            &BTreeSet::new(),
-            GodotVersion::default(),
-            BTreeSet::new(),
-        );
+        ]);
         let node_paths = project
             .dependencies
             .iter()
@@ -375,29 +360,15 @@ script = ExtResource("3")
                     [node name=\"Boss\" instance=ExtResource(\"1\")]\n\n\
                     [node name=\"Gun\" parent=\".\" instance=ExtResource(\"2\")]\n";
         let gun = "[gd_scene format=3]\n\n[node name=\"Gun\" type=\"Node2D\"]\n";
-        let files = ["boss.tscn", "enemy.gd", "enemy.tscn", "gun.tscn"].map(String::from);
-        let scripts = [crate::script::extract(
-            "enemy.gd",
-            b"extends Node2D\n\n\nfunc _ready() -> void:\n\t$Gun.show()\n",
-        )];
-        let scenes = [
-            scene("boss.tscn", boss),
-            scene("enemy.tscn", enemy),
-            scene("gun.tscn", gun),
-        ];
-        let project = super::super::build(
-            files.to_vec(),
-            &OnDisk::default(),
-            Facts {
-                scripts: scripts.into(),
-                scenes: scenes.into(),
-                ..Facts::default()
-            },
-            &ProjectSettings::default(),
-            &BTreeSet::new(),
-            GodotVersion::default(),
-            BTreeSet::new(),
-        );
+        let project = project(&[
+            ("boss.tscn", boss),
+            (
+                "enemy.gd",
+                "extends Node2D\n\n\nfunc _ready() -> void:\n\t$Gun.show()\n",
+            ),
+            ("enemy.tscn", enemy),
+            ("gun.tscn", gun),
+        ]);
         let found: Vec<(&str, &str)> = project
             .dependencies
             .iter()
@@ -425,62 +396,19 @@ target = NodePath("..")
         let enemy = "[gd_scene format=3]\n\n\
                      [ext_resource type=\"Script\" path=\"res://enemy.gd\" id=\"1\"]\n\n\
                      [node name=\"Enemy\" type=\"Node2D\"]\nscript = ExtResource(\"1\")\n";
-        let files = ["boss.gd", "enemy.gd", "enemy.tscn", "level.tscn"].map(String::from);
-        let scripts = [
+        let project = project(&[
             // `boss.gd` gets `target` from the script it extends.
-            crate::script::extract("boss.gd", b"extends \"res://enemy.gd\"\n"),
-            crate::script::extract("enemy.gd", b"extends Node2D\n\n@export var target: Node\n"),
-        ];
-        let scenes = [scene("enemy.tscn", enemy), scene("level.tscn", level)];
-        let project = super::super::build(
-            files.to_vec(),
-            &OnDisk::default(),
-            Facts {
-                scripts: scripts.into(),
-                scenes: scenes.into(),
-                ..Facts::default()
-            },
-            &ProjectSettings::default(),
-            &BTreeSet::new(),
-            GodotVersion::default(),
-            BTreeSet::new(),
-        );
+            ("boss.gd", "extends \"res://enemy.gd\"\n"),
+            ("enemy.gd", "extends Node2D\n\n@export var target: Node\n"),
+            ("enemy.tscn", enemy),
+            ("level.tscn", level),
+        ]);
         let kept: Vec<(&str, &str)> = project.scenes["level.tscn"]
             .node_paths
             .iter()
             .map(|value| (value.node.as_str(), value.property.as_str()))
             .collect();
         assert_eq!(kept, [(".", "target"), ("Enemy", "target")]);
-    }
-
-    /// The project of the scripts and scenes `files` lists by path and text.
-    pub(super) fn project(files: &[(&str, &str)]) -> crate::model::Project {
-        let paths: Vec<String> = files.iter().map(|(path, _)| path.to_string()).collect();
-        let scripts: Vec<_> = files
-            .iter()
-            .filter(|(path, _)| FileKind::of(path) == Some(FileKind::Script))
-            .map(|(path, text)| crate::script::extract(path, text.as_bytes()))
-            .collect();
-        let scenes: Vec<_> = files
-            .iter()
-            .filter(|(path, _)| FileKind::of(path) == Some(FileKind::Scene))
-            .map(|(path, text)| scene(path, text))
-            .collect();
-        let mut paths = paths;
-        paths.sort();
-        super::super::build(
-            paths,
-            &OnDisk::default(),
-            Facts {
-                scripts,
-                scenes,
-                ..Facts::default()
-            },
-            &ProjectSettings::default(),
-            &BTreeSet::new(),
-            GodotVersion::default(),
-            BTreeSet::new(),
-        )
     }
 
     /// Each `node-path` dependency of `project` as `(from, line, to)`.
@@ -688,7 +616,8 @@ script = ExtResource("2")
             ("level.tscn", level),
             ("robot.glb", ""),
         ]);
-        assert_eq!(node_path_edges(&project), [("level.gd", 5, "robot.glb")]);
+        // A `.glb` is no project file, so `$Model` makes no edge either.
+        assert_eq!(node_path_edges(&project), []);
     }
 
     /// `X` and its child `Y` sit under `Missing`, which no scene writes.

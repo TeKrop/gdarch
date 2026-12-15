@@ -50,7 +50,13 @@ pub(crate) fn check(
 /// The project of empty files at `paths`, under the `recommended` preset.
 pub(crate) fn project(paths: &[&str]) -> model::Project {
     let files: Vec<(&str, &str)> = paths.iter().map(|path| (*path, "")).collect();
-    check(GodotVersion::V4_7, &files, "")
+    project_of(&files)
+}
+
+/// The project of `files`, path and text pairs, as Godot 4.7 under the
+/// `recommended` preset.
+pub(crate) fn project_of(files: &[(&str, &str)]) -> model::Project {
+    check(GodotVersion::V4_7, files, "")
         .expect("an empty config is valid")
         .project
 }
