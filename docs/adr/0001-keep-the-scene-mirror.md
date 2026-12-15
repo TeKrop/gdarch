@@ -1,0 +1,3 @@
+# Keep the Scene mirror of SceneFacts
+
+[Drop the hand-copied Script mirror of ScriptFacts](https://github.com/TeKrop/gdarch/issues/300) makes `Project.scripts` hold each script's `ScriptFacts` whole, but `Project.scenes` keeps its own `Scene` type and doesn't hold `SceneFacts`. `Scene` copies only `nodes` and `editable`. `graph::build` computes `imported` and keeps only the `node_paths` of properties the node's script exports. If `Project` held `SceneFacts`, `SceneFacts.node_paths` would mean every `NodePath` value before `graph::build` and only the exported ones after. A rule could then read the field and get the wrong set.
