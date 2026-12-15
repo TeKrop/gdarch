@@ -527,6 +527,13 @@ helper = ExtResource("5")
         )
     }
 
+    /// A scene whose root node attaches `script`.
+    fn attaching(script: &str) -> String {
+        format!(
+            "[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://{script}\" id=\"1\"]\n\n[node name=\"Root\" type=\"Node\"]\nscript = ExtResource(\"1\")\n"
+        )
+    }
+
     #[test]
     fn build_counts_each_instance_step_of_an_inherited_scene_and_each_looped_scene_once() {
         let project = project_of(&[
@@ -659,9 +666,7 @@ helper = ExtResource("5")
             ("base.gd.uid", "uid://base\n"),
             ("child.gd", child),
         ];
-        crate::in_memory::check(godot, &files, "")
-            .expect("valid config")
-            .project
+        crate::in_memory::project_with(godot, &files, "")
     }
 
     #[test]
@@ -917,11 +922,6 @@ next = "res://gone.tscn"
 helper = ExtResource("1")
 script = ExtResource("2")
 "#;
-        let attaching = |script: &str| {
-            format!(
-                "[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://{script}\" id=\"1\"]\n\n[node name=\"Root\" type=\"Node\"]\nscript = ExtResource(\"1\")\n"
-            )
-        };
         let settings = r#"[application]
 
 run/main_scene="uid://main"
@@ -1001,8 +1001,7 @@ theme/custom="res://theme.tres"
     /// The targets `files` leave unresolved under the `gdarch.toml` text
     /// `config`, in order.
     fn unresolved_with(files: &[(&str, &str)], config: &str) -> Vec<String> {
-        let checked = crate::in_memory::check(GodotVersion::V4_7, files, config);
-        let project = checked.expect("valid config").project;
+        let project = crate::in_memory::project_with(GodotVersion::V4_7, files, config);
         project
             .unresolved
             .iter()

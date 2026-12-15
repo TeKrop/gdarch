@@ -265,9 +265,9 @@ mod tests {
     use crate::in_memory::project_of;
     use crate::model::Mechanism;
 
-    /// The facts of the scene `text` at `path`, read as the newest version.
+    /// The facts of the scene `text` at `path`, read as Godot 4.7.
     fn scene(path: &str, text: &str) -> crate::model::SceneFacts {
-        crate::scene::extract(path, text.as_bytes(), GodotVersion::default())
+        crate::scene::extract(path, text.as_bytes(), GodotVersion::V4_7)
     }
 
     const LEVEL: &str = r#"[gd_scene format=3]
@@ -689,7 +689,7 @@ script = ExtResource("2")
             existing: &existing,
             hidden: &hidden,
             extension_classes: &extension_classes,
-            godot: GodotVersion::default(),
+            godot: GodotVersion::V4_7,
         };
         let by_path = super::scenes_by_path(&scenes);
         let composer = super::Composer::new(&by_path, &resolver);
