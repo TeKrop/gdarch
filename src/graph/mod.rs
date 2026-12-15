@@ -32,15 +32,19 @@ fn scripts_by_path(scripts: &[ScriptFacts]) -> BTreeMap<&str, &ScriptFacts> {
 
 /// The analyzed project from every project file, the `facts` extracted from
 /// them and `project.godot`.
-/// `on_disk` holds every file and folder on disk, project file or not.
+/// `on_disk` holds every file and folder on disk, project file or not. The
+/// resolver reads its `existing` and `hidden`, and the project keeps its
+/// `files`.
 /// The project takes each script's facts whole once the resolver is done
 /// with them. It moves the scene facts' `properties` out first, so nothing
 /// in `build` may read those.
 pub(crate) fn build(
     files: Vec<String>,
     OnDisk {
-        existing, hidden, ..
-    }: &OnDisk,
+        existing,
+        hidden,
+        files: disk_files,
+    }: OnDisk,
     Facts {
         scripts: script_facts,
         mut scenes,
@@ -63,10 +67,10 @@ pub(crate) fn build(
         classes: class_paths(scripts, &mut warnings),
         autoloads: autoload_paths(settings),
         uids: uid_paths(scenes, &uid_files, &project_files, &mut warnings),
-        asset_uids: asset_uids(&uid_files, &project_files, existing),
+        asset_uids: asset_uids(&uid_files, &project_files, &existing),
         files: project_files,
-        existing,
-        hidden,
+        existing: &existing,
+        hidden: &hidden,
         extension_classes,
         godot,
     };
@@ -86,8 +90,7 @@ pub(crate) fn build(
         inherited_scenes: inherited_scenes(scenes, &resolver),
         warnings,
         godot,
-        // `analyze` moves the walk's files in, since the graph never reads them.
-        disk_files: BTreeSet::new(),
+        disk_files,
         // Last, since the resolver borrows them.
         scripts: into_by_path(script_facts),
         files,
