@@ -611,14 +611,10 @@ script = ExtResource("2")
                      [ext_resource type=\"PackedScene\" path=\"res://robot.glb\" id=\"1\"]\n\n\
                      [node name=\"Level\" type=\"Node3D\"]\n\n\
                      [node name=\"Model\" parent=\".\" instance=ExtResource(\"1\")]\n";
-        let trees = compose_in_order(&["level.tscn", "robot.glb"], &[("level.tscn", level)]);
+        // A `.glb` is no project file, as discovery finds none.
+        let trees = compose_in_order(&["level.tscn"], &[("level.tscn", level)]);
         let tree = &trees[0];
         assert_eq!(paths(tree), ["", "Model"]);
-        let model = tree.find(0, "Model");
-        assert_eq!(
-            model.and_then(|at| tree.file_seen_from(0, at)),
-            Some("robot.glb")
-        );
         assert_eq!(tree.find(0, "Model/Skeleton"), None);
     }
 
