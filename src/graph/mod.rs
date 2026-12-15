@@ -34,7 +34,7 @@ fn scripts_by_path(scripts: &[ScriptFacts]) -> BTreeMap<&str, &ScriptFacts> {
 /// them and `project.godot`.
 /// `on_disk` holds every file and folder on disk, project file or not. The
 /// resolver reads its `existing` and `hidden`, and the project keeps its
-/// `files` for `[[require]]` rules.
+/// `files`.
 /// The project takes each script's facts whole once the resolver is done
 /// with them. It moves the scene facts' `properties` out first, so nothing
 /// in `build` may read those.
