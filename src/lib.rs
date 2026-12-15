@@ -114,7 +114,8 @@ impl Outcome {
 
     /// Makes the text formats print the counts of the reported violations
     /// and stale entries by rule, file, family and level, instead of the
-    /// violations themselves. The summary, `json` and the exit code stay.
+    /// violations themselves. The summary and the exit code stay. `json` and
+    /// `sarif` ignore it.
     pub const fn show_statistics(&mut self) {
         self.report.statistics = true;
     }

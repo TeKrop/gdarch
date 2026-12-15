@@ -392,7 +392,7 @@ fn completions(shell: Shell) -> ExitCode {
 /// the current folder, with the level `flags` in command-line order. Exits
 /// 2 through clap when `--statistics` comes with `--format json` or `sarif`.
 fn check(args: &CheckArgs, flags: Vec<gdarch::LevelFlag>) -> ExitCode {
-    if args.statistics && matches!(args.format, Format::Json | Format::Sarif) {
+    if args.statistics && gdarch::Format::from(args.format).writes_document() {
         document_statistics_error().exit();
     }
     let root = args.paths.first().map_or(Path::new("."), PathBuf::as_path);

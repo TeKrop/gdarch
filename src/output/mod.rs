@@ -46,6 +46,18 @@ pub enum Format {
     Sarif,
 }
 
+impl Format {
+    /// Whether the format writes one machine-readable document instead of
+    /// text lines. Such a format ignores `Outcome::show_statistics`.
+    #[must_use]
+    pub const fn writes_document(self) -> bool {
+        match self {
+            Self::Json | Self::Sarif => true,
+            Self::Concise | Self::Regular | Self::Full | Self::Github => false,
+        }
+    }
+}
+
 /// What the reporters read from a run.
 #[derive(Debug, Default)]
 pub(crate) struct Report {
