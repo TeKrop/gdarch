@@ -47,6 +47,14 @@ pub(crate) fn check(
     })
 }
 
+/// The project of empty files at `paths`, under the `recommended` preset.
+pub(crate) fn project(paths: &[&str]) -> model::Project {
+    let files: Vec<(&str, &str)> = paths.iter().map(|path| (*path, "")).collect();
+    check(GodotVersion::V4_7, &files, "")
+        .expect("an empty config is valid")
+        .project
+}
+
 /// What a walk of a disk holding just `files` would find, sorted by path as
 /// discovery sorts them.
 fn discovered(files: &[(&str, &str)]) -> Discovered {

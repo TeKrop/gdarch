@@ -326,7 +326,6 @@ impl Rule for ForbiddenUse {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::GodotVersion;
     use crate::model::{Confidence, Mechanism, Span};
 
     fn rule(text: &str) -> Result<ForbiddenUse, String> {
@@ -387,10 +386,7 @@ mod tests {
     fn a_file_in_both_from_and_to_is_an_error_at_the_to_entry() {
         let rule = rule("[[forbidden]]\nfrom = [\"game\"]\nto = [\"hud.gd\", \"game/board.gd\"]\n")
             .unwrap();
-        let files = [("game/board.gd", ""), ("hud.gd", "")];
-        let project = crate::in_memory::check(GodotVersion::V4_7, &files, "")
-            .expect("valid config")
-            .project;
+        let project = crate::in_memory::project(&["game/board.gd", "hud.gd"]);
         let error = rule.forbidden[0].error(&project).map(|note| note.message);
         assert_eq!(
             error.as_deref(),

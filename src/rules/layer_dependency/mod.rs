@@ -431,7 +431,6 @@ impl Rule for LayerDependency {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::GodotVersion;
 
     fn rule(layers: &str) -> Result<LayerDependency, String> {
         toml::from_str(layers).map_err(|error| error.message().to_string())
@@ -488,13 +487,7 @@ name = "ui"
 paths = ["app/ui"]"#,
         )
         .unwrap();
-        let files = crate::in_memory::check(
-            GodotVersion::V4_7,
-            &[("app/ui/debug/fps.gd", ""), ("app/ui/hud.gd", "")],
-            "",
-        )
-        .expect("valid config")
-        .project;
+        let files = crate::in_memory::project(&["app/ui/debug/fps.gd", "app/ui/hud.gd"]);
         let places = rule.places(&files).unwrap();
         assert_eq!(places["app/ui/debug/fps.gd"].layer, 0);
         assert_eq!(places["app/ui/hud.gd"].layer, 1);
@@ -509,9 +502,7 @@ paths = ["app/ui"]"#,
                 })
                 .collect(),
         };
-        let one_file = crate::in_memory::check(GodotVersion::V4_7, &[("a.gd", "")], "")
-            .expect("valid config")
-            .project;
+        let one_file = crate::in_memory::project(&["a.gd"]);
         let error = tie.places(&one_file).unwrap_err().message;
         assert!(
             error.contains("both match `a.gd` at the same depth"),
@@ -528,24 +519,13 @@ paths = ["app/features/*/"]
 independent = true"#,
         )
         .unwrap();
-        let outside = crate::in_memory::check(GodotVersion::V4_7, &[("app/x.gd", "")], "")
-            .expect("valid config")
-            .project;
+        let outside = crate::in_memory::project(&["app/x.gd"]);
         let none = rule.places(&outside).unwrap_err().message;
         assert!(none.contains("matches no project file"), "{none}");
-        let lone =
-            crate::in_memory::check(GodotVersion::V4_7, &[("app/features/map/map.gd", "")], "")
-                .expect("valid config")
-                .project;
+        let lone = crate::in_memory::project(&["app/features/map/map.gd"]);
         let one = rule.places(&lone).unwrap_err().message;
         assert!(one.contains("fewer than two items"), "{one}");
-        let two = crate::in_memory::check(
-            GodotVersion::V4_7,
-            &[("app/features/a/a.gd", ""), ("app/features/b/b.gd", "")],
-            "",
-        )
-        .expect("valid config")
-        .project;
+        let two = crate::in_memory::project(&["app/features/a/a.gd", "app/features/b/b.gd"]);
         let places = rule.places(&two).unwrap();
         let items: Vec<&str> = places.values().map(|place| place.item).collect();
         assert_eq!(items, ["app/features/a", "app/features/b"]);

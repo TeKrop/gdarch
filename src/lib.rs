@@ -179,17 +179,15 @@ pub fn check(root: &Path, options: &CheckOptions) -> Result<Outcome, Error> {
     let root = discover::find_root(root, &options.focus)?;
     let focus_paths = focus_paths(&root, &options.focus)?;
     let entries = baseline::read(&baseline::path(&root, config))?.unwrap_or_default();
-    let (
-        Analyzed {
-            mut project,
-            files,
-            mut violations,
-            mut warnings,
-            parse_warnings,
-            flagged_off,
-        },
-        godot,
-    ) = analyze(&root, config, &focus_paths, &options.flags, options.godot)?;
+    let (analyzed, godot) = analyze(&root, config, &focus_paths, &options.flags, options.godot)?;
+    let Analyzed {
+        mut project,
+        files,
+        mut violations,
+        mut warnings,
+        parse_warnings,
+        flagged_off,
+    } = analyzed;
     let baseline::Classified {
         verdicts,
         mut stale,
@@ -282,7 +280,9 @@ fn analyze(
         project_read.godot.version,
         focus,
     )?;
-    analyzed.warnings.splice(0..0, project_read.warning);
+    if let Some(warning) = project_read.warning {
+        analyzed.warnings.insert(0, warning);
+    }
     Ok((analyzed, project_read.godot))
 }
 

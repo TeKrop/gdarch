@@ -351,7 +351,6 @@ impl Rule for ProtectedUse {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::GodotVersion;
     use crate::model::{Confidence, Mechanism, Span};
 
     fn rule(text: &str) -> Result<ProtectedUse, String> {
@@ -382,13 +381,7 @@ mod tests {
             ("addons/fmod/", "addons/fmod", true),
             ("addons/fmod", "addons/fmodx", false),
         ];
-        let project = crate::in_memory::check(
-            GodotVersion::V4_7,
-            &[("addons/fmod/a.gd", ""), ("addons/fmodx/b.gd", "")],
-            "",
-        )
-        .expect("valid config")
-        .project;
+        let project = crate::in_memory::project(&["addons/fmod/a.gd", "addons/fmodx/b.gd"]);
         for (paths, allow, inside) in cases {
             let text = format!("[[protected]]\npaths = [\"{paths}\"]\nallow = [\"{allow}\"]\n");
             let rule = rule(&text).unwrap();
