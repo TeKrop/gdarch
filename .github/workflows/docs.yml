@@ -34,6 +34,7 @@ jobs:
       - uses: actions/checkout@v7
       # Getting started pins the installer of the version in Cargo.toml, so a manual run before
       # that release exists would publish an installer URL that returns 404.
+      # TeKrop/gdarch, not $GITHUB_REPOSITORY: the docs link to upstream releases, even from a fork.
       - name: Check that the pinned release exists
         env:
           GH_TOKEN: ${{ github.token }}
