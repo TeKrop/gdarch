@@ -45,14 +45,13 @@ pub(crate) fn build_project(
     let parse_warnings = errors.into_iter().filter_map(parse_warning).collect();
     let mut project = graph::build(
         files.iter().map(|file| file.path.clone()).collect(),
-        &on_disk,
+        on_disk,
         facts,
         settings,
         extension_classes,
         godot,
         wiring_scripts,
     );
-    project.disk_files = on_disk.files;
     // The user can't fix an addon's code, so its unresolved items don't count (§2.3).
     project
         .unresolved
