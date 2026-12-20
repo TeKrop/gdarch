@@ -15,7 +15,7 @@ mod members;
 mod parent;
 mod path;
 
-use path::relative_path;
+use path::{is_user_path, relative_path};
 
 /// The tables a reference resolves through.
 pub(super) struct Resolver<'f> {
@@ -215,12 +215,12 @@ impl<'f> Resolver<'f> {
         }
     }
 
-    /// A path as a file writes it: a project file, nothing for a file on
-    /// disk that is no project file or a `user://` path, or unresolved when
-    /// it names a missing file. Godot maps `user://` to the user data
+    /// A path as a file writes it: a project file; nothing, for a `user://`
+    /// path or a file on disk that is no project file; or unresolved when it
+    /// names a missing file. Godot maps `user://` to the user data
     /// folder, outside the project (`ProjectSettings::globalize_path`).
     fn resolve_written_path(&self, from: &str, path: &str, mechanism: Mechanism) -> Resolution {
-        if path.starts_with("user://") {
+        if is_user_path(path) {
             return Resolution::Ignored;
         }
         if let Some(found) = self.resolve_path(from, path) {

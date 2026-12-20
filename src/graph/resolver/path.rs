@@ -1,5 +1,10 @@
 //! Turns a path as a file writes it into a project-relative path.
 
+/// Whether `path` names Godot's user data folder, outside the project.
+pub(super) fn is_user_path(path: &str) -> bool {
+    path.starts_with("user://")
+}
+
 /// A path as a file writes it, as a project-relative path. `None` when a
 /// `..` climbs above the project root.
 pub(super) fn relative_path(from: &str, path: &str) -> Option<String> {

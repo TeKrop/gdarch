@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::collections::{BTreeMap, HashMap};
 
 use super::Resolver;
-use super::path::relative_path;
+use super::path::{is_user_path, relative_path};
 
 impl Resolver<'_> {
     /// Whether `path`, as the file `from` writes it, names nothing. A path
@@ -14,7 +14,7 @@ impl Resolver<'_> {
     /// A path that Godot's editor scan skips, such as one below a `.gdignore`,
     /// is on disk, so it names something.
     pub(in crate::graph) fn names_nothing(&self, from: &str, path: &str) -> bool {
-        if path.starts_with("user://") {
+        if is_user_path(path) {
             return false;
         }
         if path.starts_with("uid://") {
