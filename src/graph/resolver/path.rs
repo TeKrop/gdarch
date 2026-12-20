@@ -6,8 +6,12 @@ pub(super) fn is_user_path(path: &str) -> bool {
 }
 
 /// A path as a file writes it, as a project-relative path. `None` when a
-/// `..` climbs above the project root.
+/// `..` climbs above the project root, or for a `user://` path, which names
+/// the user data folder outside it.
 pub(super) fn relative_path(from: &str, path: &str) -> Option<String> {
+    if is_user_path(path) {
+        return None;
+    }
     let joined = match path.strip_prefix("res://") {
         Some(rest) => rest.to_string(),
         None => match from.rsplit_once('/') {
@@ -41,5 +45,10 @@ mod tests {
         assert_eq!(relative_path("a/b.gd", "d.gd").as_deref(), Some("a/d.gd"));
         assert_eq!(relative_path("a/b.gd", "../d.gd").as_deref(), Some("d.gd"));
         assert_eq!(relative_path("b.gd", "../d.gd"), None);
+    }
+
+    #[test]
+    fn relative_path_names_nothing_for_a_user_path() {
+        assert_eq!(relative_path("a.gd", "user://x.tres"), None);
     }
 }

@@ -373,7 +373,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 - **Passes without a report:**
   - a path below a `.gdignore` folder or in a nested project, since the file is on disk even though Godot's editor scan skips it;
   - a `res://..` path that climbs out of the project, which only a tool script reads;
-  - a `user://` path, which names the user data folder outside the project (4.4);
+  - a `user://` path, which names the user data folder outside the project (4.4), though an invalid `uid` on its `ext_resource` still fails;
   - a string with a `%`, a format template such as `res://icons/%s.png`, and a bare `uid://`, a prefix to test for;
   - an `ext_resource` with an unknown `uid` whose `path` is a file that is no project file and has no `.uid` or `.import` file beside it, such as a binary resource (`.res`, `.mesh`, `.theme` and so on), which keeps its uid in a header gdarch doesn't read.
     - Godot skips the unknown-uid warning in the editor when the file at the path has the scene's uid (`scene/resources/resource_format_text.cpp`, 4.7-stable, lines 491-504; 4.8-stable, lines 479-492); a binary resource's header holds that uid (`core/io/resource_format_binary.cpp`, 4.7-stable, lines 978-986; 4.8-stable, lines 969-977).
