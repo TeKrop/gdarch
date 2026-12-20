@@ -8,10 +8,11 @@ use super::path::relative_path;
 
 impl Resolver<'_> {
     /// Whether `path`, as the file `from` writes it, names nothing. A path
-    /// that climbs above the project root, whatever file reads it, names a
-    /// folder outside it, which gdarch can't see. A path that Godot's editor
-    /// scan skips, such as one below a `.gdignore`, is on disk, so it names
-    /// something.
+    /// that climbs above the project root, whatever file reads it, or a
+    /// `user://` path, which names the user data folder, names something
+    /// outside the project, which gdarch can't see.
+    /// A path that Godot's editor scan skips, such as one below a `.gdignore`,
+    /// is on disk, so it names something.
     pub(in crate::graph) fn names_nothing(&self, from: &str, path: &str) -> bool {
         if path.starts_with("uid://") {
             return !self.is_known_uid(path);
@@ -93,6 +94,7 @@ mod tests {
         assert!(!resolver.names_nothing("s.gd", "res://a/ignored/deep/x.res"));
         assert!(resolver.names_nothing("s.gd", "res://a/ignored/deep/y.res"));
         assert!(!resolver.names_nothing("s.gd", "../outside.res"));
+        assert!(!resolver.names_nothing("s.tscn", "user://save.tres"));
     }
 
     #[test]

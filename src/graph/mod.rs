@@ -622,6 +622,23 @@ helper = ExtResource("5")
     }
 
     #[test]
+    fn build_ignores_a_user_path_autoload() {
+        // `user://` names the user data folder, outside the project.
+        let settings = "[autoload]\n\nSave=\"*user://save.gd\"\n";
+        let project = project_of(&[
+            ("hud.gd", "extends Node\n\n\nfunc f():\n\tSave.x()\n"),
+            (PROJECT_GODOT, settings),
+        ]);
+        assert_eq!(edges(&project), []);
+        assert!(project.unresolved.is_empty(), "{:?}", project.unresolved);
+        assert!(
+            project.missing_paths.is_empty(),
+            "{:?}",
+            project.missing_paths
+        );
+    }
+
+    #[test]
     fn build_resolves_an_extends_of_a_singleton_autoload_script() {
         use Mechanism::Extends;
         // Godot rejects a singleton that isn't a GDScript file.
@@ -791,13 +808,11 @@ script = ExtResource("9")
             .iter()
             .map(|u| (u.line, u.target.as_deref()))
             .collect();
-        // `Library.PNG` names a file that is no project file, and a constant
-        // to `user://` reads like the same literal.
+        // `Library.PNG` names a file that is no project file, and a
+        // `user://` path, literal or constant, names the user data folder.
         assert_eq!(
             unresolved,
             [
-                (13, Some("Library.SAVE")),
-                (14, Some("user://save.tres")),
                 (15, Some("Library.BUILT")),
                 (16, Some("Library.FIELD")),
                 (17, Some("Library.GONE")),

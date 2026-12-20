@@ -7028,13 +7028,16 @@ can't read the compiled library.
 
 ## Paths
 
-A `uid://` path goes through the uid table, [below](https://tekrop.github.io/gdarch/how-it-works/graph/resolution.html#uid-paths). Any other
-path names a file by where it sits:
+A `uid://` path goes through the uid table, [below](https://tekrop.github.io/gdarch/how-it-works/graph/resolution.html#uid-paths). A `user://`
+path resolves to nothing, since Godot maps it to the user data folder, outside
+the project. Any other path names a file by where it sits:
 
 ```mermaid
 flowchart TD
-    accDescr: A path that isn't a uid:// path is read from the project root when it starts with res:// or comes from load or an autoload, and from the file's folder when it comes from preload, extends or a scene entry. A path that climbs above the root is unresolved. A path to a project file resolves to it, a path to another file or folder on disk gives nothing, and any other path is unresolved.
-    path(["A path that isn't a uid://"]) --> isRes{"Starts with res://?"}
+    accDescr: A user:// path gives nothing. Any other path that isn't a uid:// path is read from the project root when it starts with res:// or comes from load or an autoload, and from the file's folder when it comes from preload, extends or a scene entry. A path that climbs above the root is unresolved. A path to a project file resolves to it, a path to another file or folder on disk gives nothing, and any other path is unresolved.
+    path(["A path that isn't a uid://"]) --> isUser{"Starts with user://?"}
+    isUser -->|yes| nothing(["Nothing"])
+    isUser -->|no| isRes{"Starts with res://?"}
     isRes -->|yes| fromRoot["Read it from the project root"]
     isRes -->|no| how{"Mechanism?"}
     how -->|"load or autoload"| fromRoot
@@ -7045,13 +7048,15 @@ flowchart TD
     climbs -->|no| isFile{"A project file?"}
     isFile -->|yes| file(["Its project file"])
     isFile -->|no| onDisk{"A file or folder on disk?"}
-    onDisk -->|yes| nothing(["Nothing"])
+    onDisk -->|yes| nothing
     onDisk -->|no| unresolved
     class path dFacts
-    class isRes,fromRoot,how,fromFolder,climbs,isFile,onDisk,file dGraph
+    class isUser,isRes,fromRoot,how,fromFolder,climbs,isFile,onDisk,file dGraph
     class nothing,unresolved dNeutral
 ```
 
+- A `user://` path resolves to nothing for every mechanism, and so does a
+  constant that holds one.
 - A `res://` path resolves from the project root.
 - A relative path resolves the way Godot resolves it. `preload()` and
   `extends "..."` resolve it from the script's own folder, at compile time.
