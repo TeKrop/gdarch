@@ -791,13 +791,11 @@ script = ExtResource("9")
             .iter()
             .map(|u| (u.line, u.target.as_deref()))
             .collect();
-        // `Library.PNG` names a file that is no project file, and a constant
-        // to `user://` reads like the same literal.
+        // `Library.PNG` names a file that is no project file, and a
+        // `user://` path, literal or constant, names the user data folder.
         assert_eq!(
             unresolved,
             [
-                (13, Some("Library.SAVE")),
-                (14, Some("user://save.tres")),
                 (15, Some("Library.BUILT")),
                 (16, Some("Library.FIELD")),
                 (17, Some("Library.GONE")),
