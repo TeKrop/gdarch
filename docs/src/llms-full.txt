@@ -7055,8 +7055,8 @@ flowchart TD
     class nothing,unresolved dNeutral
 ```
 
-- A `user://` path, literal or in a constant, resolves to nothing. It names
-  a save or settings file in the user data folder, which is no project file.
+- A `user://` path resolves to nothing for every mechanism, and so does a
+  constant that holds one.
 - A `res://` path resolves from the project root.
 - A relative path resolves the way Godot resolves it. `preload()` and
   `extends "..."` resolve it from the script's own folder, at compile time.
