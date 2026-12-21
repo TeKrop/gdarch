@@ -45,7 +45,7 @@ declare_rule! {
     meta: Meta {
         id: "unused-file",
         summary: "A file that no root reaches",
-        help: "A test is no user: delete the file, or list it in `entries` or `test-files`",
+        help: "Tests don't count: delete it, add to `entries`, or `test-files` for helpers",
         family: Family::Coupling,
         scope: Scope::File,
         presets: &[(Preset::Strict, Level::Warn)],
@@ -70,7 +70,7 @@ declare_rule! {
         examples: &[],
         fix: Fix {
             prose: "A test doesn't count as a user. If the game doesn't use the file, delete \
-                     it, with its test if it has one. If someone runs the script by hand, or \
+                     it, with its test if it has one. If you run the file by hand, or \
                      the game builds its path at run time, as in `load(folder + name)`, add \
                      the file or its folder to `entries`. If it is a test helper outside the \
                      test folders, add it to the top-level `test-files`.\n\n\

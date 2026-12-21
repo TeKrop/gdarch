@@ -3194,7 +3194,7 @@ is flagged. `level.tscn`, which `main.gd` opens with
 
 ## How to fix
 
-A test doesn't count as a user. If the game doesn't use the file, delete it, with its test if it has one. If someone runs the script by hand, or the game builds its path at run time, as in `load(folder + name)`, add the file or its folder to `entries`. If it is a test helper outside the test folders, add it to the top-level `test-files`.
+A test doesn't count as a user. If the game doesn't use the file, delete it, with its test if it has one. If you run the file by hand, or the game builds its path at run time, as in `load(folder + name)`, add the file or its folder to `entries`. If it is a test helper outside the test folders, add it to the top-level `test-files`.
 
 Below, `old_menu.gd` is a menu script that no scene attaches any more. After the fix, it is gone, and `main.gd` still opens the level.
 
