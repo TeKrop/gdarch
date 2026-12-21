@@ -92,7 +92,7 @@ A test reaches into the scene it checks, for example `popup.get_node("%X")`, and
 test-files = ["tests"]
 ```
 
-The rules that don't suit a test then skip these files, and `fan-in` no longer counts a test as a user of the code it calls. The other rules still read them, so [`missing-resource-path`](rules/missing-resource-path.md) reports a `preload()` that a file move broke. [`test-files`](config.md#test-files) names the rules that change.
+The rules that don't suit a test then skip these files, and `fan-in` and `unused-file` no longer count a test as a user of the code it calls. The other rules still read them, so [`missing-resource-path`](rules/missing-resource-path.md) reports a `preload()` that a file move broke. [`test-files`](config.md#test-files) names the rules that change.
 
 When another rule flags your tests and you disagree, add them to that rule's own `exclude`:
 

@@ -895,7 +895,7 @@
       "default": {}
     },
     "test-files": {
-      "description": "Project-relative globs of the test files, such as test suites and their\nhelpers. They stay in the project. `unused-file` takes them as roots,\n`fan-in` doesn't count them as users, and `fan-out`,\n`foreign-node-access`, `long-node-path`, `node-search`, `port-only-use`\nand `public-interface` don't flag them. Every other rule treats them\nlike any project file.",
+      "description": "Project-relative globs of the test files, such as test suites and their\nhelpers. They stay in the project. `fan-in` and `unused-file` don't\ncount them as users. `fan-out`, `foreign-node-access`, `long-node-path`,\n`node-search`, `port-only-use`, `public-interface` and `unused-file`\ndon't flag them. Every other rule treats them like any project file.",
       "type": "array",
       "default": [],
       "items": {
