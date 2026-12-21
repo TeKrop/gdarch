@@ -16,6 +16,9 @@ A `get_parent()` whose result is only tested for null, or compared
 with `==` or `!=`, passes. So do `get_child()` and `get_children()`.
 `get_viewport().get_parent()` belongs to `upward-node-access`.
 
+The rule never flags a script that the top-level `test-files` lists,
+since a test looks inside the scene it checks.
+
 ```gdscript
 $Hud.get_node("Label").show()                # flagged
 $Hud.has_node("Label")                       # flagged

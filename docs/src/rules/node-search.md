@@ -11,6 +11,9 @@ Flags `find_child()` and `find_children()`, on any node. A search
 finds whatever node below matches a name or type, so the script
 depends on nodes it never names, and it walks the subtree on each call.
 
+The rule never flags a script that the top-level `test-files` lists,
+since a test looks inside the scene it checks.
+
 ```gdscript
 find_child("Player")                                  # flagged
 get_tree().current_scene.find_children("*", "Enemy")  # flagged

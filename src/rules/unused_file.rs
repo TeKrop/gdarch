@@ -16,8 +16,9 @@ declare_rule! {
     /// the main scene, the autoloads, every `res://` or `uid://` path that
     /// `project.godot` or an `.import` file writes, `default_bus_layout.tres`
     /// when no setting names the bus layout, and every file under `addons/`,
-    /// where Godot finds editor plugins. The files that `entries` matches are
-    /// roots too. From the roots, gdarch follows every dependency, the scene
+    /// where Godot finds editor plugins. The files that `entries` matches and
+    /// the ones that the top-level `test-files` lists are roots too, so a file
+    /// that only a test uses passes. From the roots, gdarch follows every dependency, the scene
     /// factory's included, every `ext_resource` of a scene or resource, and
     /// every `res://` or `uid://` path a file writes, such as the argument of
     /// `change_scene_to_file()` or an `@export_file` value. A group of files
@@ -28,7 +29,7 @@ declare_rule! {
     /// files it loads in `entries`, along with scripts you run by hand, such
     /// as an `EditorScript` or a script for `godot --script`. The rule passes
     /// when the main scene names no project file and `entries` is empty, as
-    /// in an addon project.
+    /// in an addon project, whatever `test-files` lists.
     ///
     /// For example, `old_menu.gd`, which no scene attaches and no file loads,
     /// is flagged. `level.tscn`, which `main.gd` opens with
@@ -67,8 +68,9 @@ declare_rule! {
         fix: Fix {
             prose: "Check that no code builds the file's path at run time, then delete the \
                      file. If something loads it in a way gdarch can't follow, such as \
-                     `load(folder + name)`, a script you run by hand or a test runner, add \
-                     the file or its folder to `entries`.\n\n\
+                     `load(folder + name)` or a script you run by hand, add \
+                     the file or its folder to `entries`. List the files a test runner loads \
+                     in the top-level `test-files`.\n\n\
                      Below, `old_menu.gd` is a menu script that no scene attaches any more. \
                      After the fix, it is gone, and `main.gd` still opens the level.",
             before: &[FixtureFile {
@@ -144,11 +146,13 @@ impl Rule for UnusedFile {
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
         // With no main scene and no entries, every file but the autoloads
-        // would be flagged: an addon project has no game to reach them.
+        // would be flagged: an addon project has no game to reach them, and
+        // its tests reach only what they check.
         if project.reach.main_scene.is_none() && self.entries.is_empty() {
             return;
         }
         let entries = project.files.iter().filter(|file| self.is_entry(file));
+        let entries = entries.chain(&project.listed.test_files);
         let starts = project
             .reach
             .roots
@@ -173,6 +177,7 @@ impl Rule for UnusedFile {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::rules::tests::flagged_paths;
 
     #[test]
     fn an_entry_that_matches_no_project_file_is_a_config_error() {
@@ -183,5 +188,34 @@ mod tests {
         assert_eq!(note.message, "entry `tolls` matches no project file");
         let at = text.find("\"tolls\"").unwrap();
         assert_eq!(note.span, Some(at..at + "\"tolls\"".len()));
+    }
+
+    #[test]
+    fn a_test_file_is_a_root() {
+        let files = [
+            (
+                "project.godot",
+                "[application]\nrun/main_scene=\"res://main.tscn\"\n",
+            ),
+            (
+                "main.tscn",
+                "[gd_scene format=3]\n\n[node name=\"Main\" type=\"Node\"]\n",
+            ),
+            ("dead.gd", ""),
+            (
+                "tests/a.gd",
+                "const Helper = preload(\"res://helper.gd\")\n",
+            ),
+            ("helper.gd", ""),
+        ];
+        let config = "test-files = [\"tests\"]\n[rules]\nunused-file = \"warn\"\n";
+        assert_eq!(flagged_paths(&files, config, "unused-file"), ["dead.gd"]);
+    }
+
+    #[test]
+    fn test_files_alone_flag_nothing_without_a_main_scene() {
+        let files = [("addon.gd", ""), ("tests/a.gd", "")];
+        let config = "test-files = [\"tests\"]\n[rules]\nunused-file = \"warn\"\n";
+        assert_eq!(flagged_paths(&files, config, "unused-file"), [""; 0]);
     }
 }

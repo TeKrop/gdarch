@@ -1,6 +1,6 @@
 use super::{
     Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, declare_rule,
-    is_self, is_viewport, node_accesses, node_violation,
+    is_self, is_viewport, node_violation, non_test_node_accesses,
 };
 use crate::model::{Level, NodeAccess, NodeAccessKind, Project, ResultUse, Violation};
 
@@ -30,6 +30,9 @@ declare_rule! {
     /// A `get_parent()` whose result is only tested for null, or compared
     /// with `==` or `!=`, passes. So do `get_child()` and `get_children()`.
     /// `get_viewport().get_parent()` belongs to `upward-node-access`.
+    ///
+    /// The rule never flags a script that the top-level `test-files` lists,
+    /// since a test looks inside the scene it checks.
     ///
     /// ```gdscript
     /// $Hud.get_node("Label").show()                # flagged
@@ -140,7 +143,7 @@ impl Rule for ForeignNodeAccess {
     }
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
-        for (file, access) in node_accesses(project) {
+        for (file, access) in non_test_node_accesses(project) {
             let message = message(access);
             out.extend(
                 message.map(|m| node_violation(Self::META.id, file, access, m, &access.text)),

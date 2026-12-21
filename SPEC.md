@@ -81,7 +81,8 @@ The project root is the folder holding `project.godot`. gdarch finds it by searc
 - A `.uid` file is not a vertex. Since Godot 4.4, `player.gd.uid` holds the uid of `player.gd`. Discovery reads its bytes, and the `scene` module parses it for the uid table.
 - An `.import` file is not a vertex either. `icon.png.import` holds the uid of `icon.png` as `uid=` in its `[remap]` section, where the editor writes it on every import (`editor/file_system/editor_file_system.cpp`, 4.7-stable, lines 2683-2717; 4.8-stable, lines 2688-2722). Discovery reads its bytes, and the `scene` module parses it for the uid table. For `unused-file`, the `scene` module also keeps every complete `res://` or `uid://` string of an `.import` file, such as a model's external material in `[params]` `_subresources`, but not the paths of an option that the same dictionary turns off with `<option>/enabled = false`. Godot loads an external material only while `use_external/enabled` is true (`editor/import/3d/resource_importer_scene.cpp`, 4.7-stable, line 1650; 4.8-stable, lines 1638-1643 and 1687). gdarch never reads `.godot/uid_cache.bin`, which is editor state in a folder discovery skips.
 - Other files (`.png`, `.glb` and so on) are not vertices. A path to one still counts as existing for `missing-resource-path`.
-- Users drop test folders from the project with the top-level `exclude`. A `[[forbid]]` rule then doesn't read them, and a `[[require]]` `glob` doesn't take them as sources (6.4).
+- A **test file** is a project file that the top-level `test-files` matches (7.2). It stays a vertex, and only the rules listed in 7.2 treat it differently. gdarch detects no test on its own: a base class such as `GutTest` or `GdUnitTestSuite` would miss the helpers, which extend neither.
+- Users can also drop test folders from the project with the top-level `exclude`. No rule then reads them, a `[[forbid]]` rule included, and a `[[require]]` `glob` doesn't take them as sources (6.4).
 
 ### 2.4 The target Godot version
 
@@ -307,14 +308,14 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 #### `fan-out`
 
-- **Flags** a project file that depends on more than `max` distinct project files. Targets matching `exempt` globs don't count, and the rule never flags a file that `wiring-scripts` (7.2) lists. `path` is the file, with no line. `related` holds the first dependency on each counted target, by line.
+- **Flags** a project file that depends on more than `max` distinct project files. Targets matching `exempt` globs don't count, and the rule never flags a file that `wiring-scripts` (7.2) lists. `path` is the file, with no line. `related` holds the first dependency on each counted target, by line. The rule never flags a test file (7.2).
 - **regular:** the summary line, the first 3 `related` entries, then `... N more files, see --format full` when there are more (`1 more file` in the singular). **full**, `json` and `github` list every `related` entry.
 - **Source:** Martin, package metrics (loose: no number).
 - **Baseline:** threshold rule, key `fan-out`, stores `value`.
 
 #### `fan-in`
 
-- **Flags** a project file that more than `max` distinct project files depend on. The rule never flags an event bus, an autoload whose script declares only signals. Use `exclude` for other files used everywhere on purpose. `path` is the file, with no line. `related` holds each user's first dependency on it, by file and line.
+- **Flags** a project file that more than `max` distinct project files depend on. The rule never flags an event bus, an autoload whose script declares only signals. Use `exclude` for other files used everywhere on purpose. `path` is the file, with no line. `related` holds each user's first dependency on it, by file and line. A test file (7.2) doesn't count as a user.
 - **regular:** the summary line, the first 3 `related` entries, then `... N more files, see --format full` when there are more (`1 more file` in the singular). **full**, `json` and `github` list every `related` entry.
 - **Source:** Martin, package metrics (loose: Martin calls high fan-in fine for stable code).
 - **Baseline:** threshold rule, key `fan-in`, stores `value`.
@@ -338,7 +339,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 #### `port-only-use`
 
-- **Flags** code that names an adapter of a declared port outside the adapter's own file and the `wiring-scripts` (7.2), `.new()` included. Adapters are the subclasses of a port, found through `extends`. An `extends` of an adapter, a scene or resource that uses one, and a use through an autoload name pass. Ports are listed in the rule's settings, and wiring scripts in the top-level `wiring-scripts` (see [7.7](#77-ports)).
+- **Flags** code that names an adapter of a declared port outside the adapter's own file and the `wiring-scripts` (7.2), `.new()` included. Adapters are the subclasses of a port, found through `extends`. An `extends` of an adapter, a scene or resource that uses one, and a use through an autoload name pass. Ports are listed in the rule's settings, and wiring scripts in the top-level `wiring-scripts` (see [7.7](#77-ports)). The rule never flags a test file (7.2).
 - **Message:** `names storage/file_storage.gd, an adapter of the port storage/storage.gd, outside its own file and the wiring scripts`.
 - **Sources:** Cockburn, Hexagonal architecture, 2005 (verified for the core; the `wiring-scripts` setting is gdarch's choice). Fowler, Inversion of Control Containers and the Dependency Injection pattern (verified): "The names I'm using for them are Constructor Injection, Setter Injection, and Interface Injection." Seemann, Composition Root (loose: one root per application, where `wiring-scripts` may list several scripts).
 - **Docs examples:** a wiring script that creates the adapter and passes it to `_init`, a scene that sets it on an `@export` variable, and every port in one folder.
@@ -391,7 +392,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 #### `foreign-node-access`
 
-- **Flags** `get_node()`, `get_node_or_null()`, `has_node()` and `get_parent()` on any receiver other than `self`, your own children included, so `$Hud.get_node("Label")` fails. These pass: a `get_parent()` whose result is only tested for null (`if`, `not`, `and`, `or`) or compared with `==` or `!=`, `get_child()`, `get_children()`, and `get_parent()` on a `get_viewport()` call, which belongs to `upward-node-access`.
+- **Flags** `get_node()`, `get_node_or_null()`, `has_node()` and `get_parent()` on any receiver other than `self`, your own children included, so `$Hud.get_node("Label")` fails. These pass: a `get_parent()` whose result is only tested for null (`if`, `not`, `and`, `or`) or compared with `==` or `!=`, `get_child()`, `get_children()`, and `get_parent()` on a `get_viewport()` call, which belongs to `upward-node-access`. The rule never flags a test file (7.2).
 - **Message** names the rewrite: a `%` field for your own container, `free()` without the `remove_child()`, or a transform from the node itself instead of its parent.
 - **Sources:** Lieberherr, Law of Demeter, general formulation (verified as a general principle); Godot docs, scene unique nodes; Godot docs, scene organization (loose: backs mediation by an ancestor, but its own example, `$Left.target = $Right.get_node("Receiver")`, reaches into a sibling's child); KidsCanCode, node communication; abmarnie (loose).
 - **Baseline:** key is the call as written, whitespace collapsed.
@@ -420,13 +421,13 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 #### `long-node-path`
 
-- **Flags** a node path with more than `max` segments, counting every segment, so `$A/B` passes and `$A/B/C` and `%A/B/C` fail.
+- **Flags** a node path with more than `max` segments, counting every segment, so `$A/B` passes and `$A/B/C` and `%A/B/C` fail. The rule never flags a test file (7.2).
 - **Sources:** Godot docs, scene unique nodes (loose: calls paths fragile, gives no length); Godot docs, Godot interfaces (loose: a code comment on `@export var child: Node`, "Fastest. Doesn't break if node is moved in the Scene tree dock."); abmarnie (loose): "Use the new scene unique nodes feature to get nodes in a non-fragile way. Using `@export` is fine too."
 - **Baseline:** key is the path as written.
 
 #### `node-search`
 
-- **Flags** `find_child()` and `find_children()`.
+- **Flags** `find_child()` and `find_children()`. The rule never flags a test file (7.2).
 - **Source:** GDQuest, dependency injection glossary (verified).
 - **Baseline:** key is the call as written.
 
@@ -478,7 +479,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 #### `public-interface`
 
-- **Flags** a class, each inner class on its own, whose public members declared in it exceed a threshold: `func` and `static func` against `max-methods`; `var` (`@export` and `static` included) against `max-properties`; `signal` against `max-signals`. These don't count: `const`, `enum`, inner classes and inherited members. Engine virtual methods all start with `_`, so they are never public, and Godot's `NATIVE_METHOD_OVERRIDE` check reports any other engine override. Every violation is file-level, inner classes included.
+- **Flags** a class, each inner class on its own, whose public members declared in it exceed a threshold: `func` and `static func` against `max-methods`; `var` (`@export` and `static` included) against `max-properties`; `signal` against `max-signals`. These don't count: `const`, `enum`, inner classes and inherited members. Engine virtual methods all start with `_`, so they are never public, and Godot's `NATIVE_METHOD_OVERRIDE` check reports any other engine override. Every violation is file-level, inner classes included. The rule never flags a test file (7.2).
 - **Sources:** pylint, too-many-public-methods R0904 (loose: a Python linter, default 20); gdtoolkit linter wiki, `max-public-methods` (loose: no number on the page). Other tools: SonarQube S1820 20 fields, graydwarf godot-gdscript-linter 10 signals and 20 functions. No published source gives a signal count. Basili, Briand and Melo, UMD CS-TR-3443 (1995), is left out: the only copy found is a scan with no text to quote.
 - **Baseline:** threshold rule, key `methods`, `properties` or `signals`, prefixed with the inner class path and a `.` when there is one (`Hud.signals`), stores `value`.
 
@@ -508,10 +509,10 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 #### `unused-file`
 
-- **Roots:** the main scene, the autoloads, every `res://` or `uid://` path of `project.godot` and of every `.import` file (3.3, 2.3), `res://default_bus_layout.tres` when no setting names the bus layout, every external file, and the project files that `entries` globs match. Godot finds editor plugins, and the export plugins they add, only under `res://addons/` (`editor/plugins/editor_plugin_settings.cpp`, 4.7-stable and 4.8-stable, lines 76 and 207), so external files cover them. Scripts run by hand, such as an `EditorScript` or a `godot --script` `SceneTree`, are no roots: users list them in `entries`.
+- **Roots:** the main scene, the autoloads, every `res://` or `uid://` path of `project.godot` and of every `.import` file (3.3, 2.3), `res://default_bus_layout.tres` when no setting names the bus layout, every external file, the project files that `entries` globs match, and the test files (7.2). Godot finds editor plugins, and the export plugins they add, only under `res://addons/` (`editor/plugins/editor_plugin_settings.cpp`, 4.7-stable and 4.8-stable, lines 76 and 207), so external files cover them. Scripts run by hand, such as an `EditorScript` or a `godot --script` `SceneTree`, are no roots: users list them in `entries`.
 - **Uses:** every dependency of 4.1, including those the scene factory drop removes, every `ext_resource` of a scene or resource, which Godot loads with it, and every complete `res://` or `uid://` string a script, scene or resource writes, such as a `change_scene_to_file()` argument or an `@export_file` value. These make no dependency.
 - **Flags** each project file that no root reaches through uses. `path` is the file, with no line. A group of files that use only each other gives one violation per file. A non-literal `load` reaches nothing, and the rule says nothing about it: the summary counts it as unresolved.
-- **Passes** when the main scene resolves to no project file and `entries` is empty, as in an addon project.
+- **Passes** when the main scene resolves to no project file and `entries` is empty, as in an addon project, whatever `test-files` lists.
 - **Config error:** an `entries` glob that matches no project file, as for the other glob settings.
 - **Message:** `no root reaches this file`.
 - **Sources:** Knip, How Knip works (verified, about JavaScript): "a file is unused when no entry reaches it". Godot's Orphan Resource Explorer (`editor/file_system/dependency_editor.cpp`, 4.7-stable, lines 1119-1131; 4.8-stable, lines 1140-1152) (loose): it lists a file no other file depends on, with no roots.
@@ -671,7 +672,7 @@ class = ["Timer"]
 
 Paths are globs relative to the project root, and a directory stands for every file below it. `exclude` follows gitignore rules, so a bare `log.gd` matches that name in any folder. Project rules read only project files and never flag external files.
 
-A `[[forbid]]` rule reads the same files as the built-in rules: the `.gd`, `.tscn` and `.tres` files that discovery keeps (2.3). It never reads a file that the top-level `exclude` removes, nor another text type such as `.po` or `project.godot`. If a rule read past them, the project would mean one set of files for the built-in rules and another for project rules, and `exclude` would no longer mean that gdarch leaves these files out. Checks across other text files are out of scope (1). A project that keeps conventions for its tests either leaves `tests/` in the project and excludes it per rule (8.2), or checks those files with another tool. A `[[require]]` companion differs because gdarch only checks that it exists and never reads it (6.7).
+A `[[forbid]]` rule reads the same files as the built-in rules: the `.gd`, `.tscn` and `.tres` files that discovery keeps (2.3). It never reads a file that the top-level `exclude` removes, nor another text type such as `.po` or `project.godot`. If a rule read past them, the project would mean one set of files for the built-in rules and another for project rules, and `exclude` would no longer mean that gdarch leaves these files out. Checks across other text files are out of scope (1). A project that keeps conventions for its tests keeps `tests/` in the project, and can list it in `test-files` (7.2) so the built-in rules that don't suit a test skip it. A `[[require]]` companion differs because gdarch only checks that it exists and never reads it (6.7).
 
 ### 6.5 Shared machinery
 
@@ -759,6 +760,7 @@ app/ui/hud.gd: error[tests-mirror-app] tests/ mirrors app/. Missing `tests/ui/`.
 | `exclude` | gitignore patterns that remove files from the project. They aren't vertices, get no violations, and dependencies into them aren't counted. Applies on top of `.gdignore`. `addons/` stays external without it. Project rules don't read these files either (6.4). |
 | `extension-classes` | the class names a GDExtension library registers, which gdarch can't read from the compiled library. A listed name resolves like an engine class with no known members (4.4). An entry that isn't a GDScript identifier is a config error. A dump made in the project fills the list: `jq -r '.classes[] \| select(.api_type == "extension") \| .name' extension_api.json`. |
 | `wiring-scripts` | project-relative globs of the scripts that create the project's objects and pass them to the code that uses them, such as `["main.gd"]`, anchored at the project root. `port-only-use` lets them name adapters, and `fan-out` doesn't flag them. A glob that matches no file, or a file that isn't `.gd`, is a config error. A wiring script still counts as a user of each file it depends on, in `fan-in`. |
+| `test-files` | project-relative globs of the test files, helpers included, such as `["tests"]`, anchored at the project root. `unused-file` takes each one as a root. `fan-in` doesn't count one as a user. `fan-out`, `foreign-node-access`, `long-node-path`, `node-search`, `port-only-use` and `public-interface` report no violation on one. The list is fixed, not a setting. Every other rule treats a test file like any project file, `[[forbid]]` and `[[require]]` included. A glob that matches no project file is a config error. |
 | `[presets.<name>]` | a custom preset, see 7.3 |
 | `[rules]` | rule entries keyed by rule ID, built-in or project |
 | `[[forbid]]` | a project rule, see 6 |
@@ -838,7 +840,7 @@ paths = ["app/shared"]
 
 ### 7.7 Ports
 
-`[rules.port-only-use] ports = [...]` lists the port scripts by project-relative glob, such as `"app/storage/storage.gd"` or `"ports/*.gd"`. The top-level `wiring-scripts` (7.2) lists the scripts that choose adapters, such as `"main.gd"`: they create adapters and hand them to the code that uses them, so they may name adapters. With no `wiring-scripts`, only scenes, resources and autoloads choose adapters, since `instantiate()` calls `_init()` with no arguments and a scene sets an adapter on an `@export` variable instead. Both are anchored at the project root. A glob that matches no file, or matches a file that isn't `.gd`, is a config error. A port that no script extends is a config warning.
+`[rules.port-only-use] ports = [...]` lists the port scripts by project-relative glob, such as `"app/storage/storage.gd"` or `"ports/*.gd"`. The top-level `wiring-scripts` (7.2) lists the scripts that choose adapters, such as `"main.gd"`: they create adapters and hand them to the code that uses them, so they may name adapters. With no `wiring-scripts`, only scenes, resources and autoloads choose adapters, since `instantiate()` calls `_init()` with no arguments and a scene sets an adapter on an `@export` variable instead. A test file (7.2) may name adapters too. Both are anchored at the project root. A glob that matches no file, or matches a file that isn't `.gd`, is a config error. A port that no script extends is a config warning.
 
 ### 7.8 Protected files
 
@@ -911,7 +913,7 @@ dependency-cycle = { exclude = ["app/magik"] }
 ```
 
 - Every rule, built-in or project, has an `exclude` list of project-relative globs, where a directory stands for every file below it. It follows the merge order, and lists replace.
-- The rule still sees excluded files, so their dependencies still count for other files. It just reports no violation on them.
+- The rule still sees excluded files, so their dependencies still count for other files. It just reports no violation on them. So `fan-in` still counts an excluded test as a user, and doesn't count one that `test-files` lists (7.2). A project that wants no violation on its tests from a rule that `test-files` leaves on, such as `private-member-access`, uses that rule's `exclude`.
 - A violation is excluded only when every path it names matches. Related locations aren't named paths. A `dependency-cycle` or `class-ref-cycle` violation names all member files, and a `folder-cycle` violation names all member folder groups, where a group matches when every project file in it matches. So `exclude` accepts a whole tangle or nothing, and `dependency-cycle = { exclude = ["app/magik"] }` accepts cycles that stay inside `magik` while one reaching outside still fails.
 - There is no reason field. A TOML comment does that job.
 - `exclude` is permanent acceptance. The baseline is for existing debt that should shrink.
@@ -1187,7 +1189,7 @@ pub(crate) trait Rule {
 
 - The trait holds only what built-ins and project rules share. Docs metadata (one-line summary, family, presets with level, thresholds with defaults, `why`, sources, version added) is a `META` constant on each built-in, read only by the registry and the docs generator. The constant also holds a one-line `help`, which the registry hands to the engine, and the engine sets it on each violation for `full` and `json`.
 - Rules are held as `Vec<Box<dyn Rule>>`. The registry is a hand-written function in `src/rules/mod.rs`. Each rule struct owns its settings struct, built from config when the registry builds the list.
-- Every rule receives the whole analyzed `&Project` and reads what it needs. Rules filter nothing. The engine applies the order in [8.4](#84-order) afterwards.
+- Every rule receives the whole analyzed `&Project` and reads what it needs. Rules filter nothing, except that a rule may read the files that the top-level `wiring-scripts` and `test-files` list (7.2). The engine applies the order in [8.4](#84-order) afterwards.
 - `declare_rule!` is a `macro_rules!` macro of about 35 lines. It wraps a built-in's struct and implements the `Builtin` trait with its `META`, keeps the `///` doc comment on the struct, copies it into `const DOCS: &str` (Rust drops doc comments at compile time), and adds `const` asserts so a built-in with no source, an empty `why` or no fix fails to compile. `impl Rule` sits outside the macro.
 - Built-ins live flat in `src/rules/<id>.rs`, with dashes changed to underscores. There are no family folders.
 - A rule joins a preset through the `presets` field in its `META`. Preset contents are collected from the metas.

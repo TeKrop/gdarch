@@ -35,6 +35,9 @@ declare_rule! {
     /// count, and Godot reports an error by default when a script method
     /// overrides any other engine method. The violation is file-level and reports the measured count.
     ///
+    /// The rule never flags a script that the top-level `test-files` lists,
+    /// since a test suite has one public method per test.
+    ///
     /// ```gdscript
     /// # flagged, 11 public signals
     /// signal started
@@ -202,7 +205,8 @@ impl Rule for PublicInterface {
     }
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
-        for (file, script) in &project.scripts {
+        let scripts = project.scripts.iter();
+        for (file, script) in scripts.filter(|(file, _)| !project.is_test(file)) {
             out.extend(self.script_violations(file, &script.declarations));
         }
     }

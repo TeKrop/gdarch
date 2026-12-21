@@ -98,6 +98,8 @@ declare_rule! {
     /// The top-level `wiring-scripts` choose the adapters: they create them and
     /// hand them to the code that uses them, so they may name adapters. With no
     /// `wiring-scripts`, only scenes, resources and autoloads choose adapters.
+    /// A script that the top-level `test-files` lists may name adapters too,
+    /// since the test of an adapter has to create it.
     ///
     /// For example, with `ports = ["storage/storage.gd"]`, `game.gd` writing
     /// `var storage: FileStorage = FileStorage.new()` is flagged twice, for the
@@ -263,7 +265,9 @@ impl Rule for PortOnlyUse {
         let ports = all_script_files("port", &self.ports, &project.files).unwrap_or_default();
         let adapters = adapters(project, &ports);
         let named = project.dependencies.iter().filter(|d| names_in_code(d));
-        let unwired = named.filter(|d| !project.wiring_scripts.contains(&d.from));
+        let unwired = named
+            .filter(|d| !project.listed.wiring_scripts.contains(&d.from))
+            .filter(|d| !project.is_test(&d.from));
         let found = unwired.filter_map(|d| Some((d, *adapters.get(d.to.as_str())?)));
         out.extend(found.map(|(d, port)| violation(d, port)));
     }

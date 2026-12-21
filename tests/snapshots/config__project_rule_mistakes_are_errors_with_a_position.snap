@@ -16,4 +16,4 @@ expression: config_errors(&names)
 [CONFIG]/forbid-no-matcher.toml:2:6: no-print: the table names no matcher, add `call`, `class`, `emit` or `scene_property`
 [CONFIG]/forbid-pattern.toml:4:1: unknown field `pattern`, expected one of `id`, `message`, `paths`, `exclude`, `call`, `class`, `emit`, `scene_property`
 [CONFIG]/forbid-scan.toml:5:1: unknown field `scan`, expected one of `id`, `message`, `paths`, `exclude`, `call`, `class`, `emit`, `scene_property`
-[CONFIG]/vars-table.toml:1:2: unknown field `vars`, expected one of `preset`, `exclude`, `extension-classes`, `wiring-scripts`, `presets`, `rules`, `forbid`, `require`
+[CONFIG]/vars-table.toml:1:2: unknown field `vars`, expected one of `preset`, `exclude`, `extension-classes`, `wiring-scripts`, `test-files`, `presets`, `rules`, `forbid`, `require`

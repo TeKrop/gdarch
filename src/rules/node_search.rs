@@ -1,6 +1,6 @@
 use super::{
     Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, declare_rule,
-    node_accesses, node_violation,
+    node_violation, non_test_node_accesses,
 };
 use crate::model::{Level, NodeAccessKind, Project, Violation};
 
@@ -24,6 +24,9 @@ declare_rule! {
     /// Flags `find_child()` and `find_children()`, on any node. A search
     /// finds whatever node below matches a name or type, so the script
     /// depends on nodes it never names, and it walks the subtree on each call.
+    ///
+    /// The rule never flags a script that the top-level `test-files` lists,
+    /// since a test looks inside the scene it checks.
     ///
     /// ```gdscript
     /// find_child("Player")                                  # flagged
@@ -85,7 +88,7 @@ impl Rule for NodeSearch {
     }
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
-        let searches = node_accesses(project).filter(|(_, access)| {
+        let searches = non_test_node_accesses(project).filter(|(_, access)| {
             matches!(
                 access.kind,
                 NodeAccessKind::FindChild | NodeAccessKind::FindChildren

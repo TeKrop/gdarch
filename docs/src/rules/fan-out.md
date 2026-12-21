@@ -16,7 +16,8 @@ file using itself doesn't count. Targets matching an `exempt` glob
 don't count either, which suits a logger or a constants file that
 every file may use. The rule never flags a script that the top-level
 `wiring-scripts` lists, since a composition root uses every adapter it
-creates. The violation reports the measured count.
+creates, or a file that `test-files` lists, since a test uses the files
+it checks and the helpers it needs. The violation reports the measured count.
 
 For example, with `max = 2`, a file that uses `score.gd`, `clock.gd`
 and `lives.gd` is flagged. With `exempt = ["log.gd"]`, a file that uses

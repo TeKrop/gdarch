@@ -61,6 +61,9 @@ _Avoid_: node, module, unit
 **External file**
 A project file under `addons/`. Rules can count dependencies into it but never flag code inside it, and gdarch doesn't count its unresolved references.
 
+**Test file**
+A project file that the config lists in `test-files`: a test suite, a test scene or a helper they use. It stays in the dependency graph, but `unused-file` takes it as a root, `fan-in` doesn't count it as a user, and a few rules never flag it.
+
 **Reference**
 One place where a script, scene or resource names another file or class, as the file writes it. A reference that resolves to a project file becomes a dependency.
 

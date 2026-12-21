@@ -108,6 +108,15 @@ pub(crate) struct Reach {
 /// The paths of the project files each project file uses, keyed by its path.
 pub(crate) type Uses = BTreeMap<String, BTreeSet<String>>;
 
+/// The project files that the config's top-level file lists match.
+#[derive(Debug, Default)]
+pub(crate) struct ListedFiles {
+    /// The scripts that `wiring-scripts` matches.
+    pub(crate) wiring_scripts: BTreeSet<String>,
+    /// The files that `test-files` matches.
+    pub(crate) test_files: BTreeSet<String>,
+}
+
 /// The analyzed project that every rule reads.
 #[derive(Debug, Default)]
 pub(crate) struct Project {
@@ -125,8 +134,8 @@ pub(crate) struct Project {
     /// The script of each singleton autoload that declares only signals, an
     /// event bus, by autoload name.
     pub(crate) event_buses: BTreeMap<String, String>,
-    /// The scripts that the config's `wiring-scripts` list.
-    pub(crate) wiring_scripts: BTreeSet<String>,
+    /// The files that the config's top-level file lists match.
+    pub(crate) listed: ListedFiles,
     /// Every resource path that names nothing on disk, sorted.
     pub(crate) missing_paths: Vec<MissingPath>,
     /// Every `[autoload]` entry of `project.godot`, in file order.
@@ -152,6 +161,13 @@ pub(crate) struct Project {
     /// companion can be, sorted. It also tells why a project rule's glob
     /// reads nothing.
     pub(crate) disk_files: BTreeSet<String>,
+}
+
+impl Project {
+    /// Whether the config's `test-files` match the project file `file`.
+    pub(crate) fn is_test(&self, file: &str) -> bool {
+        self.listed.test_files.contains(file)
+    }
 }
 
 /// The Godot version a run checks as, and the one `project.godot` declares.

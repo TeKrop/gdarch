@@ -26,6 +26,8 @@ an adapter through its autoload name isn't flagged either.
 The top-level `wiring-scripts` choose the adapters: they create them and
 hand them to the code that uses them, so they may name adapters. With no
 `wiring-scripts`, only scenes, resources and autoloads choose adapters.
+A script that the top-level `test-files` lists may name adapters too,
+since the test of an adapter has to create it.
 
 For example, with `ports = ["storage/storage.gd"]`, `game.gd` writing
 `var storage: FileStorage = FileStorage.new()` is flagged twice, for the

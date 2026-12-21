@@ -12,6 +12,9 @@ Flags a node path with more than `max` segments, in `$`, `%`,
 counts, `..` and a `%` name included, so with the default `max = 2`,
 `$A/B` passes and `$A/B/C` and `%A/B/C` are flagged.
 
+The rule never flags a script that the top-level `test-files` lists,
+since a test looks inside the scene it checks.
+
 ```gdscript
 $Margin/Panel/Score.text = "0"      # flagged
 %Hud/Panel/Score.text = "0"         # flagged

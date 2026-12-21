@@ -86,22 +86,24 @@ eval (gdarch completions elvish | slurp)
 
 To pick another preset or change a rule's level, write a starter config with `gdarch init` and edit it. [Configuration](https://tekrop.github.io/gdarch/config.html) lists every key.
 
-## Leave out your tests
+## List your tests
 
-A test reaches into the scene it checks, for example `popup.get_node("%X")`, and that's fine in a test. Rules such as [`foreign-node-access`](https://tekrop.github.io/gdarch/rules/foreign-node-access.html) would flag it, so most projects leave their test folder out of the analysis. Put this in `gdarch.toml`:
+A test reaches into the scene it checks, for example `popup.get_node("%X")`, and that's fine in a test. Rules such as [`foreign-node-access`](https://tekrop.github.io/gdarch/rules/foreign-node-access.html) would flag it, so tell gdarch which files are tests. Put this in `gdarch.toml`:
 
 ```toml
+test-files = ["tests"]
+```
+
+The rules that don't suit a test then skip these files, and `fan-in` no longer counts a test as a user of the code it calls. The other rules still read them, so [`missing-resource-path`](https://tekrop.github.io/gdarch/rules/missing-resource-path.html) reports a `preload()` that a file move broke. [`test-files`](https://tekrop.github.io/gdarch/config.html#test-files) names the rules that change.
+
+When another rule flags your tests and you disagree, add them to that rule's own `exclude`:
+
+```toml
+[rules.private-member-access]
 exclude = ["tests"]
 ```
 
-The top-level [`exclude`](https://tekrop.github.io/gdarch/config.html#exclude) removes the files from the whole analysis, so no rule reads them. A test no longer counts as a user of the code it calls, which matters for rules such as `fan-in`. To keep the tests in the analysis and silence one rule, use that rule's `exclude` instead:
-
-```toml
-[rules.foreign-node-access]
-exclude = ["tests"]
-```
-
-[Suppressions and baseline](https://tekrop.github.io/gdarch/suppressions.html#per-rule-exclude) explains the difference.
+To leave the tests out of the whole analysis, list them in the top-level [`exclude`](https://tekrop.github.io/gdarch/config.html#exclude) instead. [Suppressions and baseline](https://tekrop.github.io/gdarch/suppressions.html#per-rule-exclude) explains how the two `exclude` keys differ.
 
 ## Run in GitHub Actions
 
@@ -188,6 +190,7 @@ This file holds every default, so gdarch runs the same with it as with no file:
 exclude = []
 extension-classes = []
 preset = "recommended"
+test-files = []
 wiring-scripts = []
 
 [presets]
@@ -202,7 +205,7 @@ Gitignore patterns, relative to the project root, for files gdarch leaves out.
 Default: `[]`.
 
 ```toml
-exclude = ["addons/**", "tests/**/*_test.gd"]
+exclude = ["prototypes", "tools/**/*_old.gd"]
 ```
 
 ## `extension-classes`
@@ -305,6 +308,21 @@ dependency-cycle = { exclude = ["app/magik"] }
 Built-in rule IDs: [`allowed-autoloads`](https://tekrop.github.io/gdarch/rules/allowed-autoloads.html), [`class-ref-cycle`](https://tekrop.github.io/gdarch/rules/class-ref-cycle.html), [`dependency-cycle`](https://tekrop.github.io/gdarch/rules/dependency-cycle.html), [`dropped-scene-child`](https://tekrop.github.io/gdarch/rules/dropped-scene-child.html), [`editable-children`](https://tekrop.github.io/gdarch/rules/editable-children.html), [`fan-in`](https://tekrop.github.io/gdarch/rules/fan-in.html), [`fan-out`](https://tekrop.github.io/gdarch/rules/fan-out.html), [`folder-cycle`](https://tekrop.github.io/gdarch/rules/folder-cycle.html), [`forbidden-use`](https://tekrop.github.io/gdarch/rules/forbidden-use.html), [`foreign-node-access`](https://tekrop.github.io/gdarch/rules/foreign-node-access.html), [`layer-dependency`](https://tekrop.github.io/gdarch/rules/layer-dependency.html), [`local-bus-signal`](https://tekrop.github.io/gdarch/rules/local-bus-signal.html), [`long-node-path`](https://tekrop.github.io/gdarch/rules/long-node-path.html), [`member-by-name`](https://tekrop.github.io/gdarch/rules/member-by-name.html), [`missing-resource-path`](https://tekrop.github.io/gdarch/rules/missing-resource-path.html), [`node-path-leaves-scene`](https://tekrop.github.io/gdarch/rules/node-path-leaves-scene.html), [`node-search`](https://tekrop.github.io/gdarch/rules/node-search.html), [`port-only-use`](https://tekrop.github.io/gdarch/rules/port-only-use.html), [`private-member-access`](https://tekrop.github.io/gdarch/rules/private-member-access.html), [`protected-use`](https://tekrop.github.io/gdarch/rules/protected-use.html), [`public-interface`](https://tekrop.github.io/gdarch/rules/public-interface.html), [`root-attach`](https://tekrop.github.io/gdarch/rules/root-attach.html), [`root-node-access`](https://tekrop.github.io/gdarch/rules/root-node-access.html), [`scene-inheritance-depth`](https://tekrop.github.io/gdarch/rules/scene-inheritance-depth.html), [`script-inheritance-depth`](https://tekrop.github.io/gdarch/rules/script-inheritance-depth.html), [`signal-bubbling`](https://tekrop.github.io/gdarch/rules/signal-bubbling.html), [`signal-by-name`](https://tekrop.github.io/gdarch/rules/signal-by-name.html), [`static-var`](https://tekrop.github.io/gdarch/rules/static-var.html), [`unused-file`](https://tekrop.github.io/gdarch/rules/unused-file.html), [`upward-node-access`](https://tekrop.github.io/gdarch/rules/upward-node-access.html).
 
 A later entry wins: the built-in default, then each preset from the root of the `extends` chain to the chosen one, then `[rules]`. For one run, [`gdarch check`](https://tekrop.github.io/gdarch/cli/check.html) `--error`, `--warn` and `--ignore` set a rule's level after all of them.
+
+## `test-files`
+
+Project-relative globs of the test files, such as test suites and their
+helpers. They stay in the project. `unused-file` takes them as roots,
+`fan-in` doesn't count them as users, and `fan-out`,
+`foreign-node-access`, `long-node-path`, `node-search`, `port-only-use`
+and `public-interface` don't flag them. Every other rule treats them
+like any project file.
+
+Default: `[]`.
+
+```toml
+test-files = ["tests"]
+```
 
 ## `wiring-scripts`
 
@@ -441,7 +459,7 @@ The rule still reads excluded files, so their dependencies still count for other
 `exclude` has no reason field. Write the reason in a TOML comment above the entry.
 
 > [!NOTE]
-> A per-rule `exclude` is not the top-level `exclude`. The top-level key removes files from the project, so no rule reads them. [Configuration](https://tekrop.github.io/gdarch/config.html) lists both.
+> A per-rule `exclude` is not the top-level `exclude`. The top-level key removes files from the project, so no rule reads them. For your tests, the top-level `test-files` keeps them in the project and turns off the rules that don't suit a test. [Configuration](https://tekrop.github.io/gdarch/config.html) lists both.
 
 ## Unused allows and entries
 
@@ -1361,6 +1379,8 @@ Fix a violation rather than hide it. When a violation is on purpose, the project
 - A rule's `exclude` in `gdarch.toml` turns it off for some files.
 - The baseline in `gdarch-baseline.json` accepts the violations a project had when it adopted gdarch.
 
+An entry in the top-level [`test-files`](https://tekrop.github.io/gdarch/config.html#test-files) also makes violations go away, since some rules skip test files. An agent should add one only when the user asks for it.
+
 `gdarch baseline` with no baseline file records every violation, and `gdarch baseline --add` adds the new ones to an existing file. Either makes any failing check pass, so run them only when the user asks. Moving or renaming a file makes its entries stale and its violations look new. Tell the user, and say that `gdarch baseline --add` records them.
 
 ## Stale entries
@@ -1382,7 +1402,7 @@ This project checks its architecture with gdarch. After changing `.gd`, `.tscn`,
 2. Fix every violation that isn't `"baselined": true`, the `error` ones first, since they fail the run. Run `gdarch rule <rule>` and fix the code the way its page shows. A project rule has no `help`, and `gdarch rule` doesn't know it. Read its entry in `gdarch.toml` instead.
 3. When `stale` lists entries, run `gdarch baseline` to drop them, and commit the file.
 4. Run the check again until it exits 0.
-5. Don't add a `# gdarch:allow` comment, an `exclude` or a baseline entry, and don't run `gdarch baseline --add`, unless I ask.
+5. Don't add a `# gdarch:allow` comment, an `exclude`, a `test-files` entry or a baseline entry, and don't run `gdarch baseline --add`, unless I ask.
 6. After moving or renaming a file, its baseline entries go stale and its violations look new. Tell me, and say that `gdarch baseline --add` records them.
 ```
 
@@ -2006,7 +2026,9 @@ depend on. Every change to such a file can break all of them, so it
 is hard to change.
 
 Each user counts once, however many times it uses the file, and a
-file using itself doesn't count. The rule never flags a file under
+file using itself doesn't count. A file that the top-level `test-files`
+lists is no user either, since a test of a file is no reason to split
+it. The rule never flags a file under
 `addons/`. It never flags an event bus, an autoload whose script
 declares only signals, since every node that talks through it uses it by
 design. The violation reports the measured count.
@@ -2160,7 +2182,8 @@ file using itself doesn't count. Targets matching an `exempt` glob
 don't count either, which suits a logger or a constants file that
 every file may use. The rule never flags a script that the top-level
 `wiring-scripts` lists, since a composition root uses every adapter it
-creates. The violation reports the measured count.
+creates, or a file that `test-files` lists, since a test uses the files
+it checks and the helpers it needs. The violation reports the measured count.
 
 For example, with `max = 2`, a file that uses `score.gd`, `clock.gd`
 and `lives.gd` is flagged. With `exempt = ["log.gd"]`, a file that uses
@@ -2588,6 +2611,9 @@ counts its own members, and the file's class doesn't count them.
 Engine virtual methods such as `_ready` start with `_`, so they never
 count, and Godot reports an error by default when a script method
 overrides any other engine method. The violation is file-level and reports the measured count.
+
+The rule never flags a script that the top-level `test-files` lists,
+since a test suite has one public method per test.
 
 ```gdscript
 # flagged, 11 public signals
@@ -3145,8 +3171,9 @@ The roots are the files Godot loads with no project file using them:
 the main scene, the autoloads, every `res://` or `uid://` path that
 `project.godot` or an `.import` file writes, `default_bus_layout.tres`
 when no setting names the bus layout, and every file under `addons/`,
-where Godot finds editor plugins. The files that `entries` matches are
-roots too. From the roots, gdarch follows every dependency, the scene
+where Godot finds editor plugins. The files that `entries` matches and
+the ones that the top-level `test-files` lists are roots too, so a file
+that only a test uses passes. From the roots, gdarch follows every dependency, the scene
 factory's included, every `ext_resource` of a scene or resource, and
 every `res://` or `uid://` path a file writes, such as the argument of
 `change_scene_to_file()` or an `@export_file` value. A group of files
@@ -3157,7 +3184,7 @@ reaches nothing, and the summary counts it as unresolved. List the
 files it loads in `entries`, along with scripts you run by hand, such
 as an `EditorScript` or a script for `godot --script`. The rule passes
 when the main scene names no project file and `entries` is empty, as
-in an addon project.
+in an addon project, whatever `test-files` lists.
 
 For example, `old_menu.gd`, which no scene attaches and no file loads,
 is flagged. `level.tscn`, which `main.gd` opens with
@@ -3165,7 +3192,7 @@ is flagged. `level.tscn`, which `main.gd` opens with
 
 ## How to fix
 
-Check that no code builds the file's path at run time, then delete the file. If something loads it in a way gdarch can't follow, such as `load(folder + name)`, a script you run by hand or a test runner, add the file or its folder to `entries`.
+Check that no code builds the file's path at run time, then delete the file. If something loads it in a way gdarch can't follow, such as `load(folder + name)` or a script you run by hand, add the file or its folder to `entries`. List the files a test runner loads in the top-level `test-files`.
 
 Below, `old_menu.gd` is a menu script that no scene attaches any more. After the fix, it is gone, and `main.gd` still opens the level.
 
@@ -3964,6 +3991,8 @@ an adapter through its autoload name isn't flagged either.
 The top-level `wiring-scripts` choose the adapters: they create them and
 hand them to the code that uses them, so they may name adapters. With no
 `wiring-scripts`, only scenes, resources and autoloads choose adapters.
+A script that the top-level `test-files` lists may name adapters too,
+since the test of an adapter has to create it.
 
 For example, with `ports = ["storage/storage.gd"]`, `game.gd` writing
 `var storage: FileStorage = FileStorage.new()` is flagged twice, for the
@@ -4658,6 +4687,9 @@ A `get_parent()` whose result is only tested for null, or compared
 with `==` or `!=`, passes. So do `get_child()` and `get_children()`.
 `get_viewport().get_parent()` belongs to `upward-node-access`.
 
+The rule never flags a script that the top-level `test-files` lists,
+since a test looks inside the scene it checks.
+
 ```gdscript
 $Hud.get_node("Label").show()                # flagged
 $Hud.has_node("Label")                       # flagged
@@ -4799,6 +4831,9 @@ Flags a node path with more than `max` segments, in `$`, `%`,
 `get_node()`, `get_node_or_null()` and `has_node()`. Every segment
 counts, `..` and a `%` name included, so with the default `max = 2`,
 `$A/B` passes and `$A/B/C` and `%A/B/C` are flagged.
+
+The rule never flags a script that the top-level `test-files` lists,
+since a test looks inside the scene it checks.
 
 ```gdscript
 $Margin/Panel/Score.text = "0"      # flagged
@@ -5096,6 +5131,9 @@ Source: https://tekrop.github.io/gdarch/rules/node-search.html
 Flags `find_child()` and `find_children()`, on any node. A search
 finds whatever node below matches a name or type, so the script
 depends on nodes it never names, and it walks the subtree on each call.
+
+The rule never flags a script that the top-level `test-files` lists,
+since a test looks inside the scene it checks.
 
 ```gdscript
 find_child("Player")                                  # flagged
@@ -6212,7 +6250,7 @@ A table with no matcher is a config error.
 
 Paths are globs relative to the project root, and a directory stands for every file below it. `exclude` follows gitignore rules, so a bare `log.gd` matches that name in any folder. A project rule reads only project files and never flags an external file, such as one under `addons/`.
 
-A `[[forbid]]` rule reads the same files as the built-in rules: the `.gd`, `.tscn` and `.tres` files of the project. It doesn't read a file that the top-level `exclude` removes, or another text type such as `.po` or `project.godot`. The top-level `exclude` means that gdarch leaves those files out, for every rule. When you want a forbid rule on your tests, keep `tests/` in the project and add it to the `exclude` of each built-in rule that flags it. When you leave `tests/` out of the project, check its files with another tool.
+A `[[forbid]]` rule reads the same files as the built-in rules: the `.gd`, `.tscn` and `.tres` files of the project. It doesn't read a file that the top-level `exclude` removes, or another text type such as `.po` or `project.godot`. The top-level `exclude` means that gdarch leaves those files out, for every rule. When you want a forbid rule on your tests, keep `tests/` in the project. The rule reads your tests whether or not [`test-files`](https://tekrop.github.io/gdarch/config.html#test-files) lists them. List them there when you also want the built-in rules that don't suit a test to skip them.
 
 ## Companion files
 
@@ -7726,7 +7764,7 @@ just install-tools
     The rule doesn't compile without a source, a `why` and a fix.
 
 2. Add the fix's fixture projects, `tests/fixtures/<id>-fix/before/` and `tests/fixtures/<id>-fix/after/`. A test checks that the rule flags the first and passes the second, and that the page quotes their files as they are.
-3. Write `check`. It reads the whole analyzed project and pushes a violation for each problem. It filters nothing. gdarch applies `exclude`, allows and the baseline afterwards.
+3. Write `check`. It reads the whole analyzed project and pushes a violation for each problem. It filters nothing, except that it may read the files that the top-level `wiring-scripts` and `test-files` list. gdarch applies `exclude`, allows and the baseline afterwards.
 4. Add one line for the rule to `builtins()` in `src/rules/mod.rs`.
 5. If the rule needs more than one script to test, such as a rule on the dependency graph, add a fixture project in `tests/fixtures/<id>/` and a test in `tests/rules.rs`. Then accept its snapshot with `just snapshots`. A unit test in the rule's file can instead build a small project in memory with `in_memory::check`, the crate's test helper in `src/in_memory.rs`. A case that needs a `.gdignore` folder, a nested project or an `exclude` still needs a fixture project on disk.
 6. Run `just generate` and commit the regenerated pages and schemas. It writes the rule's page, its row in the rules and presets tables, the sources page and the site's nav.

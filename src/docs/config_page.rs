@@ -154,7 +154,7 @@ fn rule_entry_schema(builtin: &Registered, settings: &Value) -> Value {
 const EXAMPLES: &[(&str, &str)] = &[
     (
         "exclude",
-        "exclude = [\"addons/**\", \"tests/**/*_test.gd\"]\n",
+        "exclude = [\"prototypes\", \"tools/**/*_old.gd\"]\n",
     ),
     (
         "extension-classes",
@@ -164,6 +164,7 @@ const EXAMPLES: &[(&str, &str)] = &[
         "wiring-scripts",
         "wiring-scripts = [\"main.gd\", \"boot/*.gd\"]\n",
     ),
+    ("test-files", "test-files = [\"tests\"]\n"),
     (
         "forbid",
         "[[forbid]]\nid = \"timers-through-clock\"\nmessage = \"Timers in app/ come from Clock.\"\npaths = [\"app/\"]\ncall = [\"*.create_timer\"]\n",

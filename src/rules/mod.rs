@@ -11,8 +11,8 @@ use toml::de::{DeTable, DeValue, ValueDeserializer};
 use crate::config::{Config, LevelFlag, Preset};
 pub(crate) use crate::model::Family;
 use crate::model::{
-    Dependency, Error, Level, NodeAccess, Project, Related, RuleInfo, RuleOrigin, STALE_RULE,
-    ScriptFacts, Span, Violation, Warning,
+    Dependency, Error, Level, ListedFiles, NodeAccess, Project, Related, RuleInfo, RuleOrigin,
+    STALE_RULE, ScriptFacts, Span, Violation, Warning,
 };
 
 mod allowed_autoloads;
@@ -438,18 +438,47 @@ pub(crate) fn review(
     Ok(warnings)
 }
 
+/// The project `files` that each top-level file list of the config matches, or
+/// the config error at the first wrong entry.
+pub(crate) fn listed_files(config: &Config, files: &[String]) -> Result<ListedFiles, Error> {
+    Ok(ListedFiles {
+        wiring_scripts: wiring_files(config, files)?,
+        test_files: test_files(config, files)?,
+    })
+}
+
 /// The project `files` that the config's `wiring-scripts` match, or the config
 /// error at the first entry that is no glob, matches no file or a file that is
 /// no script.
-pub(crate) fn wiring_files(config: &Config, files: &[String]) -> Result<BTreeSet<String>, Error> {
-    let entries = config.wiring_scripts();
-    let error = |index: usize, message| config.error(&entries[index].span(), message);
-    let globs = (entries.iter().enumerate())
-        .map(|(index, entry)| Glob::new(entry).map_err(|message| error(index, message)))
-        .collect::<Result<Vec<_>, _>>()?;
+fn wiring_files(config: &Config, files: &[String]) -> Result<BTreeSet<String>, Error> {
+    let globs = top_level_globs(config, config.wiring_scripts())?;
     let matched = all_script_files("wiring-scripts", &globs, files)
-        .map_err(|(index, message)| error(index, message))?;
+        .map_err(|(index, message)| config.error(&globs[index].span, message))?;
     Ok(matched.into_iter().map(str::to_owned).collect())
+}
+
+/// The project `files` that the config's `test-files` match, or the config
+/// error at the first entry that is no glob or matches no file.
+fn test_files(config: &Config, files: &[String]) -> Result<BTreeSet<String>, Error> {
+    let mut matched = BTreeSet::new();
+    for glob in top_level_globs(config, config.test_files())? {
+        let mut found = glob.files(files).map(str::to_owned).peekable();
+        if found.peek().is_none() {
+            let message = format!("test-files `{}` matches no project file", glob.text);
+            return Err(config.error(&glob.span, message));
+        }
+        matched.extend(found);
+    }
+    Ok(matched)
+}
+
+/// The globs of `entries`, a top-level key of `config`, or the config error at
+/// the first entry that is no glob.
+fn top_level_globs(config: &Config, entries: &[Spanned<String>]) -> Result<Vec<Glob>, Error> {
+    let globs = entries
+        .iter()
+        .map(|entry| Glob::new(entry).map_err(|message| config.error(&entry.span(), message)));
+    globs.collect()
 }
 
 /// The rules that run under `config`, what [`registry`] returns.
@@ -826,6 +855,11 @@ fn node_accesses(project: &Project) -> impl Iterator<Item = (&str, &NodeAccess)>
     per_script(project, |script| &script.node_accesses)
 }
 
+/// The [`node_accesses`] of `project` outside its test files.
+fn non_test_node_accesses(project: &Project) -> impl Iterator<Item = (&str, &NodeAccess)> {
+    node_accesses(project).filter(|(file, _)| !project.is_test(file))
+}
+
 /// Every entry of the list `pick` takes from each script of `project`,
 /// with the path of the script it sits in.
 fn per_script<'p, T: 'p>(
@@ -916,6 +950,7 @@ mod tests {
     use std::path::Path;
 
     use super::*;
+    use crate::engine::GodotVersion;
 
     /// A stand-in for `fan-out`, which `strict` sets to `warn` (SPEC.md §7.5).
     const FAN_OUT: Meta = Meta {
@@ -1152,7 +1187,12 @@ mod tests {
     fn wiring_error(entries: &str) -> (String, usize, usize) {
         let config = crate::config::from_text(&format!("wiring-scripts = [{entries}]")).unwrap();
         let files = ["icon.png".to_string(), "main.gd".to_string()];
-        match wiring_files(&config, &files).unwrap_err() {
+        message_at(wiring_files(&config, &files).unwrap_err())
+    }
+
+    /// The message, line and column of the config error `error`.
+    fn message_at(error: Error) -> (String, usize, usize) {
+        match error {
             Error::Config {
                 line,
                 column,
@@ -1185,6 +1225,85 @@ mod tests {
             "wiring-scripts `*.png` matches `icon.png`, which is no script"
         );
         assert_eq!((line, column), (1, 30));
+    }
+
+    /// The files of `files` that the rule `id` flags under the config `text`.
+    pub(super) fn flagged_paths(files: &[(&str, &str)], text: &str, id: &str) -> Vec<String> {
+        let checked = crate::in_memory::check(GodotVersion::V4_7, files, text);
+        let violations = checked.expect("valid config").violations;
+        let of_rule = violations.into_iter().filter(|v| v.rule == id);
+        of_rule.map(|violation| violation.path).collect()
+    }
+
+    /// Asserts that the rule `id`, set to `entry`, flags `source` in both
+    /// `app/a.gd` and `tests/a.gd`, and only in `app/a.gd` once `test-files`
+    /// lists `tests`.
+    fn assert_skips_test_files(id: &str, entry: &str, source: &str) {
+        let files = [
+            ("app/a.gd", source),
+            ("app/file.gd", "extends \"res://app/port.gd\"\n"),
+            ("app/port.gd", ""),
+            ("tests/a.gd", source),
+        ];
+        let rules = format!("[rules]\n{id} = {entry}\n");
+        assert_eq!(
+            flagged_paths(&files, &rules, id),
+            ["app/a.gd", "tests/a.gd"],
+            "{id} with no test-files"
+        );
+        let text = format!("test-files = [\"tests\"]\n{rules}");
+        assert_eq!(flagged_paths(&files, &text, id), ["app/a.gd"], "{id}");
+    }
+
+    #[test]
+    fn rules_about_reach_and_size_skip_test_files() {
+        let names_adapter = "const File = preload(\"res://app/file.gd\")\n";
+        let lookup = "func f():\n\t$A.get_node(\"B\")\n";
+        let search = "func f():\n\tfind_child(\"B\")\n";
+        let path = "func f():\n\t$A/B/C.show()\n";
+        for (id, entry, source) in [
+            (
+                "fan-out",
+                r#"{ level = "warn", max = 0, exempt = ["port.gd"] }"#,
+                names_adapter,
+            ),
+            ("foreign-node-access", r#""warn""#, lookup),
+            ("long-node-path", r#""warn""#, path),
+            ("node-search", r#""warn""#, search),
+            (
+                "port-only-use",
+                r#"{ ports = ["app/port.gd"] }"#,
+                names_adapter,
+            ),
+            (
+                "public-interface",
+                r#"{ level = "warn", max-signals = 0 }"#,
+                "signal a\n",
+            ),
+        ] {
+            assert_skips_test_files(id, entry, source);
+        }
+    }
+
+    #[test]
+    fn other_rules_still_flag_test_files() {
+        let files = [(
+            "tests/a.gd",
+            "const X = preload(\"res://gone.gd\")\nfunc f(b):\n\tb._x()\n\tprint(1)\n",
+        )];
+        let text = "test-files = [\"tests\"]\npreset = \"strict\"\n\n[[forbid]]\nid = \"no-print\"\nmessage = \"No print.\"\npaths = [\"tests/\"]\ncall = [\"print\"]\n";
+        for id in ["missing-resource-path", "private-member-access", "no-print"] {
+            assert_eq!(flagged_paths(&files, text, id), ["tests/a.gd"], "{id}");
+        }
+    }
+
+    #[test]
+    fn a_test_file_glob_that_matches_no_file_is_an_error_at_its_entry() {
+        let text = r#"test-files = ["tests", "test"]"#;
+        let checked = crate::in_memory::check(GodotVersion::V4_7, &[("tests/a.tscn", "")], text);
+        let (message, line, column) = message_at(checked.err().expect("a config error"));
+        assert_eq!(message, "test-files `test` matches no project file");
+        assert_eq!((line, column), (1, 24));
     }
 
     #[test]
