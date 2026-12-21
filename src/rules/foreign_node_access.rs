@@ -31,6 +31,9 @@ declare_rule! {
     /// with `==` or `!=`, passes. So do `get_child()` and `get_children()`.
     /// `get_viewport().get_parent()` belongs to `upward-node-access`.
     ///
+    /// The rule never flags a script that the top-level `test-files` lists,
+    /// since a test looks inside the scene it checks.
+    ///
     /// ```gdscript
     /// $Hud.get_node("Label").show()                # flagged
     /// $Hud.has_node("Label")                       # flagged
@@ -140,7 +143,8 @@ impl Rule for ForeignNodeAccess {
     }
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
-        for (file, access) in node_accesses(project) {
+        let accesses = node_accesses(project).filter(|(file, _)| !project.is_test(file));
+        for (file, access) in accesses {
             let message = message(access);
             out.extend(
                 message.map(|m| node_violation(Self::META.id, file, access, m, &access.text)),

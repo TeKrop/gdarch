@@ -164,6 +164,7 @@ const EXAMPLES: &[(&str, &str)] = &[
         "wiring-scripts",
         "wiring-scripts = [\"main.gd\", \"boot/*.gd\"]\n",
     ),
+    ("test-files", "test-files = [\"tests\"]\n"),
     (
         "forbid",
         "[[forbid]]\nid = \"timers-through-clock\"\nmessage = \"Timers in app/ come from Clock.\"\npaths = [\"app/\"]\ncall = [\"*.create_timer\"]\n",

@@ -37,7 +37,9 @@ declare_rule! {
     /// is hard to change.
     ///
     /// Each user counts once, however many times it uses the file, and a
-    /// file using itself doesn't count. The rule never flags a file under
+    /// file using itself doesn't count. A file that the top-level `test-files`
+    /// lists is no user either, since a test of a file is no reason to split
+    /// it. The rule never flags a file under
     /// `addons/`. It never flags an event bus, an autoload whose script
     /// declares only signals, since every node that talks through it uses it by
     /// design. The violation reports the measured count.
@@ -142,7 +144,11 @@ impl Rule for FanIn {
     }
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
-        let users = distinct_others(project.dependencies.iter(), |d| (&d.to, &d.from));
+        let by_users = project
+            .dependencies
+            .iter()
+            .filter(|d| !project.is_test(&d.from));
+        let users = distinct_others(by_users, |d| (&d.to, &d.from));
         let buses: BTreeSet<&str> = project.event_buses.values().map(String::as_str).collect();
         let counted = users.iter().filter(|(path, _)| !buses.contains(*path));
         let over = counted.filter(|(_, users)| users.len() > self.max);
@@ -154,5 +160,33 @@ impl Rule for FanIn {
             );
             fan_violation(Self::META.id, path, users, message)
         }));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::engine::GodotVersion;
+    use crate::in_memory::check;
+
+    #[test]
+    fn a_test_file_is_no_user() {
+        let uses = "const Score = preload(\"res://score.gd\")\nconst Wait = preload(\"res://tests/wait.gd\")\n";
+        let files = [
+            ("score.gd", ""),
+            ("hud.gd", "const Score = preload(\"res://score.gd\")\n"),
+            ("menu.gd", "const Score = preload(\"res://score.gd\")\n"),
+            ("tests/a.gd", uses),
+            ("tests/b.gd", uses),
+            ("tests/wait.gd", ""),
+        ];
+        let config = "test-files = [\"tests\"]\n[rules]\nfan-in = { level = \"warn\", max = 1 }\n";
+        let checked = check(GodotVersion::V4_7, &files, config).expect("valid config");
+        let found = checked
+            .violations
+            .iter()
+            .filter(|v| v.rule == FanIn::META.id);
+        let counts: Vec<_> = found.map(|v| (v.path.as_str(), v.value)).collect();
+        assert_eq!(counts, [("score.gd", Some(2))]);
     }
 }

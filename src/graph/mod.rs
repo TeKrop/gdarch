@@ -82,6 +82,7 @@ pub(crate) fn build(
         signal_flows: resolved.signal_flows,
         event_buses: node_paths::event_buses(&resolver),
         wiring_scripts,
+        test_files: BTreeSet::new(),
         missing_paths: missing::missing_paths(scripts, scenes, settings, &resolver),
         autoloads: settings.autoloads.clone(),
         reach: reach::reach(&files, settings, &import_paths, resolved.uses, &resolver),

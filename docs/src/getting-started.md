@@ -84,22 +84,24 @@ eval (gdarch completions elvish | slurp)
 
 To pick another preset or change a rule's level, write a starter config with `gdarch init` and edit it. [Configuration](config.md) lists every key.
 
-## Leave out your tests
+## List your tests
 
-A test reaches into the scene it checks, for example `popup.get_node("%X")`, and that's fine in a test. Rules such as [`foreign-node-access`](rules/foreign-node-access.md) would flag it, so most projects leave their test folder out of the analysis. Put this in `gdarch.toml`:
+A test reaches into the scene it checks, for example `popup.get_node("%X")`, and that's fine in a test. Rules such as [`foreign-node-access`](rules/foreign-node-access.md) would flag it, so tell gdarch which files are tests. Put this in `gdarch.toml`:
 
 ```toml
+test-files = ["tests"]
+```
+
+The rules that don't suit a test then skip these files, and `fan-in` no longer counts a test as a user of the code it calls. The other rules still read them, so [`missing-resource-path`](rules/missing-resource-path.md) reports a `preload()` that a file move broke. [`test-files`](config.md#test-files) names the rules that change.
+
+When another rule flags your tests and you disagree, add them to that rule's own `exclude`:
+
+```toml
+[rules.private-member-access]
 exclude = ["tests"]
 ```
 
-The top-level [`exclude`](config.md#exclude) removes the files from the whole analysis, so no rule reads them. A test no longer counts as a user of the code it calls, which matters for rules such as `fan-in`. To keep the tests in the analysis and silence one rule, use that rule's `exclude` instead:
-
-```toml
-[rules.foreign-node-access]
-exclude = ["tests"]
-```
-
-[Suppressions and baseline](suppressions.md#per-rule-exclude) explains the difference.
+To leave the tests out of the whole analysis, list them in the top-level [`exclude`](config.md#exclude) instead. [Suppressions and baseline](suppressions.md#per-rule-exclude) explains how the two `exclude` keys differ.
 
 ## Run in GitHub Actions
 

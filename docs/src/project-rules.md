@@ -152,7 +152,7 @@ A table with no matcher is a config error.
 
 Paths are globs relative to the project root, and a directory stands for every file below it. `exclude` follows gitignore rules, so a bare `log.gd` matches that name in any folder. A project rule reads only project files and never flags an external file, such as one under `addons/`.
 
-A `[[forbid]]` rule reads the same files as the built-in rules: the `.gd`, `.tscn` and `.tres` files of the project. It doesn't read a file that the top-level `exclude` removes, or another text type such as `.po` or `project.godot`. The top-level `exclude` means that gdarch leaves those files out, for every rule. When you want a forbid rule on your tests, keep `tests/` in the project and add it to the `exclude` of each built-in rule that flags it. When you leave `tests/` out of the project, check its files with another tool.
+A `[[forbid]]` rule reads the same files as the built-in rules: the `.gd`, `.tscn` and `.tres` files of the project. It doesn't read a file that the top-level `exclude` removes, or another text type such as `.po` or `project.godot`. The top-level `exclude` means that gdarch leaves those files out, for every rule. When you want a forbid rule on your tests, keep `tests/` in the project and list it in [`test-files`](config.md#test-files).
 
 ## Companion files
 

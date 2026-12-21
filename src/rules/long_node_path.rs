@@ -33,6 +33,9 @@ declare_rule! {
     /// counts, `..` and a `%` name included, so with the default `max = 2`,
     /// `$A/B` passes and `$A/B/C` and `%A/B/C` are flagged.
     ///
+    /// The rule never flags a script that the top-level `test-files` lists,
+    /// since a test looks inside the scene it checks.
+    ///
     /// ```gdscript
     /// $Margin/Panel/Score.text = "0"      # flagged
     /// %Hud/Panel/Score.text = "0"         # flagged
@@ -129,6 +132,7 @@ impl Rule for LongNodePath {
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
         let paths = node_accesses(project)
+            .filter(|(file, _)| !project.is_test(file))
             .filter_map(|(file, access)| Some((file, access, access.path.as_deref()?)));
         for (file, access, path) in paths {
             let message = self.message(path);

@@ -20,6 +20,9 @@ Engine virtual methods such as `_ready` start with `_`, so they never
 count, and Godot reports an error by default when a script method
 overrides any other engine method. The violation is file-level and reports the measured count.
 
+The rule never flags a script that the top-level `test-files` lists,
+since a test suite has one public method per test.
+
 ```gdscript
 # flagged, 11 public signals
 signal started

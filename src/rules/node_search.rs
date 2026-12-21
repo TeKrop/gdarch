@@ -25,6 +25,9 @@ declare_rule! {
     /// finds whatever node below matches a name or type, so the script
     /// depends on nodes it never names, and it walks the subtree on each call.
     ///
+    /// The rule never flags a script that the top-level `test-files` lists,
+    /// since a test looks inside the scene it checks.
+    ///
     /// ```gdscript
     /// find_child("Player")                                  # flagged
     /// get_tree().current_scene.find_children("*", "Enemy")  # flagged
@@ -85,7 +88,8 @@ impl Rule for NodeSearch {
     }
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
-        let searches = node_accesses(project).filter(|(_, access)| {
+        let accesses = node_accesses(project).filter(|(file, _)| !project.is_test(file));
+        let searches = accesses.filter(|(_, access)| {
             matches!(
                 access.kind,
                 NodeAccessKind::FindChild | NodeAccessKind::FindChildren

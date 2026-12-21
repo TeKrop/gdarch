@@ -55,6 +55,15 @@ struct Raw {
     #[serde(default, rename = "wiring-scripts")]
     #[cfg_attr(test, schemars(with = "Vec<String>"))]
     wiring_scripts: Vec<Spanned<String>>,
+    /// Project-relative globs of the test files, such as test suites and their
+    /// helpers. They stay in the project. `unused-file` takes them as roots,
+    /// `fan-in` doesn't count them as users, and `fan-out`,
+    /// `foreign-node-access`, `long-node-path`, `node-search`, `port-only-use`
+    /// and `public-interface` don't flag them. Every other rule treats them
+    /// like any project file.
+    #[serde(default, rename = "test-files")]
+    #[cfg_attr(test, schemars(with = "Vec<String>"))]
+    test_files: Vec<Spanned<String>>,
     /// Custom presets: an optional `extends` and rule entries like `[rules]`.
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "BTreeMap<String, schema::CustomPreset>"))]
@@ -253,6 +262,7 @@ pub(crate) struct Config {
     exclude: Gitignore,
     extension_classes: BTreeSet<String>,
     wiring_scripts: Vec<Spanned<String>>,
+    test_files: Vec<Spanned<String>>,
     forbid: Vec<Forbid>,
     require: Vec<Require>,
     /// The level flags of the command line, in their order. A later one wins.
@@ -289,6 +299,11 @@ impl Config {
     /// The `wiring-scripts` globs, in file order.
     pub(crate) fn wiring_scripts(&self) -> &[Spanned<String>] {
         &self.wiring_scripts
+    }
+
+    /// The `test-files` globs, in file order.
+    pub(crate) fn test_files(&self) -> &[Spanned<String>] {
+        &self.test_files
     }
 
     /// The built-in preset the rule levels start from, or `None` when the
@@ -391,6 +406,7 @@ fn parse(root: &Path, file: ConfigFile) -> Result<Config, Error> {
     let unchosen_entries = presets.into_values().flat_map(|preset| preset.rules);
     Ok(Config {
         wiring_scripts: raw.wiring_scripts,
+        test_files: raw.test_files,
         file,
         built_in,
         entries,

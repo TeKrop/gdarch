@@ -127,6 +127,8 @@ pub(crate) struct Project {
     pub(crate) event_buses: BTreeMap<String, String>,
     /// The scripts that the config's `wiring-scripts` list.
     pub(crate) wiring_scripts: BTreeSet<String>,
+    /// The files that the config's `test-files` match.
+    pub(crate) test_files: BTreeSet<String>,
     /// Every resource path that names nothing on disk, sorted.
     pub(crate) missing_paths: Vec<MissingPath>,
     /// Every `[autoload]` entry of `project.godot`, in file order.
@@ -152,6 +154,13 @@ pub(crate) struct Project {
     /// companion can be, sorted. It also tells why a project rule's glob
     /// reads nothing.
     pub(crate) disk_files: BTreeSet<String>,
+}
+
+impl Project {
+    /// Whether the config's `test-files` match the project file `file`.
+    pub(crate) fn is_test(&self, file: &str) -> bool {
+        self.test_files.contains(file)
+    }
 }
 
 /// The Godot version a run checks as, and the one `project.godot` declares.

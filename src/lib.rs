@@ -303,7 +303,9 @@ fn analyze_files(
         used_excludes,
         on_disk,
     } = discovered;
-    let wiring_scripts = rules::wiring_files(config, &project_paths(&files))?;
+    let paths = project_paths(&files);
+    let wiring_scripts = rules::wiring_files(config, &paths)?;
+    let test_files = rules::test_files(config, &paths)?;
     let Built {
         project,
         files,
@@ -315,6 +317,7 @@ fn analyze_files(
         config.extension_classes(),
         godot,
         wiring_scripts,
+        test_files,
     );
     let rules::Registry {
         enabled: rules,
