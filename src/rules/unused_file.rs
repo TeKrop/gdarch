@@ -45,7 +45,7 @@ declare_rule! {
     meta: Meta {
         id: "unused-file",
         summary: "A file that no root reaches",
-        help: "Tests don't count: delete it, add to `entries`, or `test-files` for helpers",
+        help: "Tests don't count: delete it, add to `entries`, or `test-files` if test code",
         family: Family::Coupling,
         scope: Scope::File,
         presets: &[(Preset::Strict, Level::Warn)],
@@ -72,8 +72,8 @@ declare_rule! {
             prose: "A test doesn't count as a user. If the game doesn't use the file, delete \
                      it, with its test if it has one. If you run the file by hand, or \
                      the game builds its path at run time, as in `load(folder + name)`, add \
-                     the file or its folder to `entries`. If it is a test helper outside the \
-                     test folders, add it to the top-level `test-files`.\n\n\
+                     the file or its folder to `entries`. If it is a test or a test helper, \
+                     add it or its folder to the top-level `test-files`.\n\n\
                      Below, `old_menu.gd` is a menu script that no scene attaches any more. \
                      After the fix, it is gone, and `main.gd` still opens the level.",
             before: &[FixtureFile {
@@ -149,8 +149,7 @@ impl Rule for UnusedFile {
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
         // With no main scene and no entries, every file but the autoloads
-        // would be flagged: an addon project has no game to reach them, and
-        // its tests reach only what they check.
+        // would be flagged: an addon project has no game to reach them.
         if project.reach.main_scene.is_none() && self.entries.is_empty() {
             return;
         }
