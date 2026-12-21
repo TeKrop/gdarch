@@ -92,7 +92,7 @@ This project checks its architecture with gdarch. After changing `.gd`, `.tscn`,
 2. Fix every violation that isn't `"baselined": true`, the `error` ones first, since they fail the run. Run `gdarch rule <rule>` and fix the code the way its page shows. A project rule has no `help`, and `gdarch rule` doesn't know it. Read its entry in `gdarch.toml` instead.
 3. When `stale` lists entries, run `gdarch baseline` to drop them, and commit the file.
 4. Run the check again until it exits 0.
-5. Don't add a `# gdarch:allow` comment, an `exclude` or a baseline entry, and don't run `gdarch baseline --add`, unless I ask.
+5. Don't add a `# gdarch:allow` comment, an `exclude`, a `test-files` entry or a baseline entry, and don't run `gdarch baseline --add`, unless I ask.
 6. After moving or renaming a file, its baseline entries go stale and its violations look new. Tell me, and say that `gdarch baseline --add` records them.
 ```
 

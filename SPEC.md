@@ -672,7 +672,7 @@ class = ["Timer"]
 
 Paths are globs relative to the project root, and a directory stands for every file below it. `exclude` follows gitignore rules, so a bare `log.gd` matches that name in any folder. Project rules read only project files and never flag external files.
 
-A `[[forbid]]` rule reads the same files as the built-in rules: the `.gd`, `.tscn` and `.tres` files that discovery keeps (2.3). It never reads a file that the top-level `exclude` removes, nor another text type such as `.po` or `project.godot`. If a rule read past them, the project would mean one set of files for the built-in rules and another for project rules, and `exclude` would no longer mean that gdarch leaves these files out. Checks across other text files are out of scope (1). A project that keeps conventions for its tests lists them in `test-files` (7.2), which keeps them in the project. A `[[require]]` companion differs because gdarch only checks that it exists and never reads it (6.7).
+A `[[forbid]]` rule reads the same files as the built-in rules: the `.gd`, `.tscn` and `.tres` files that discovery keeps (2.3). It never reads a file that the top-level `exclude` removes, nor another text type such as `.po` or `project.godot`. If a rule read past them, the project would mean one set of files for the built-in rules and another for project rules, and `exclude` would no longer mean that gdarch leaves these files out. Checks across other text files are out of scope (1). A project that keeps conventions for its tests keeps `tests/` in the project, and can list it in `test-files` (7.2) so the built-in rules that don't suit a test skip it. A `[[require]]` companion differs because gdarch only checks that it exists and never reads it (6.7).
 
 ### 6.5 Shared machinery
 

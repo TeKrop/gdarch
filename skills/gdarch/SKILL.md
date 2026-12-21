@@ -33,6 +33,6 @@ Check `summary.unparsed` too. A file gdarch couldn't parse doesn't change the ex
 
 ## Don't hide violations
 
-Fix the code instead of accepting a violation. Add a `# gdarch:allow <rule> -- <reason>` comment, an `exclude` in `gdarch.toml` or a baseline entry only when the user asks for it. Never run `gdarch baseline --add` unless the user asks. It records every new violation, so it makes any failing check pass. Moving or renaming a file makes the file's entries stale and its violations look new. Tell the user, and say that `gdarch baseline --add` records them.
+Fix the code instead of accepting a violation. Add a `# gdarch:allow <rule> -- <reason>` comment, an `exclude` or `test-files` entry in `gdarch.toml` or a baseline entry only when the user asks for it. Never run `gdarch baseline --add` unless the user asks. It records every new violation, so it makes any failing check pass. Moving or renaming a file makes the file's entries stale and its violations look new. Tell the user, and say that `gdarch baseline --add` records them.
 
 The docs are at https://tekrop.github.io/gdarch/, and https://tekrop.github.io/gdarch/llms-full.txt holds them in one file.
