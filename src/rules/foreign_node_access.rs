@@ -1,6 +1,6 @@
 use super::{
     Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, declare_rule,
-    is_self, is_viewport, node_accesses, node_violation,
+    is_self, is_viewport, node_violation, non_test_node_accesses,
 };
 use crate::model::{Level, NodeAccess, NodeAccessKind, Project, ResultUse, Violation};
 
@@ -143,8 +143,7 @@ impl Rule for ForeignNodeAccess {
     }
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
-        let accesses = node_accesses(project).filter(|(file, _)| !project.is_test(file));
-        for (file, access) in accesses {
+        for (file, access) in non_test_node_accesses(project) {
             let message = message(access);
             out.extend(
                 message.map(|m| node_violation(Self::META.id, file, access, m, &access.text)),

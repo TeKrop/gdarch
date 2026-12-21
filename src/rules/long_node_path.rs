@@ -1,6 +1,6 @@
 use super::{
     Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Setting, Source, Strength,
-    declare_rule, node_accesses, node_violation,
+    declare_rule, node_violation, non_test_node_accesses,
 };
 use crate::model::{Level, Project, Violation};
 
@@ -131,8 +131,7 @@ impl Rule for LongNodePath {
     }
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
-        let paths = node_accesses(project)
-            .filter(|(file, _)| !project.is_test(file))
+        let paths = non_test_node_accesses(project)
             .filter_map(|(file, access)| Some((file, access, access.path.as_deref()?)));
         for (file, access, path) in paths {
             let message = self.message(path);

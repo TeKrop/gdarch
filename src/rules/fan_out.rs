@@ -154,7 +154,7 @@ impl Rule for FanOut {
             .dependencies
             .iter()
             .filter(|d| !self.exempt.matches(&d.to))
-            .filter(|d| !project.wiring_scripts.contains(&d.from))
+            .filter(|d| !project.listed.wiring_scripts.contains(&d.from))
             .filter(|d| !project.is_test(&d.from));
         let targets = distinct_others(counted, |d| (&d.from, &d.to));
         let over = targets

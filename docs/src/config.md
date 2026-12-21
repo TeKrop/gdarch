@@ -29,7 +29,7 @@ Gitignore patterns, relative to the project root, for files gdarch leaves out.
 Default: `[]`.
 
 ```toml
-exclude = ["addons/**", "tests/**/*_test.gd"]
+exclude = ["prototypes", "tools/**/*_old.gd"]
 ```
 
 ## `extension-classes`

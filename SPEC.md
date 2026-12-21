@@ -840,7 +840,7 @@ paths = ["app/shared"]
 
 ### 7.7 Ports
 
-`[rules.port-only-use] ports = [...]` lists the port scripts by project-relative glob, such as `"app/storage/storage.gd"` or `"ports/*.gd"`. The top-level `wiring-scripts` (7.2) lists the scripts that choose adapters, such as `"main.gd"`: they create adapters and hand them to the code that uses them, so they may name adapters. With no `wiring-scripts`, only scenes, resources and autoloads choose adapters, since `instantiate()` calls `_init()` with no arguments and a scene sets an adapter on an `@export` variable instead. Both are anchored at the project root. A glob that matches no file, or matches a file that isn't `.gd`, is a config error. A port that no script extends is a config warning.
+`[rules.port-only-use] ports = [...]` lists the port scripts by project-relative glob, such as `"app/storage/storage.gd"` or `"ports/*.gd"`. The top-level `wiring-scripts` (7.2) lists the scripts that choose adapters, such as `"main.gd"`: they create adapters and hand them to the code that uses them, so they may name adapters. With no `wiring-scripts`, only scenes, resources and autoloads choose adapters, since `instantiate()` calls `_init()` with no arguments and a scene sets an adapter on an `@export` variable instead. A test file (7.2) may name adapters too. Both are anchored at the project root. A glob that matches no file, or matches a file that isn't `.gd`, is a config error. A port that no script extends is a config warning.
 
 ### 7.8 Protected files
 
@@ -913,7 +913,7 @@ dependency-cycle = { exclude = ["app/magik"] }
 ```
 
 - Every rule, built-in or project, has an `exclude` list of project-relative globs, where a directory stands for every file below it. It follows the merge order, and lists replace.
-- The rule still sees excluded files, so their dependencies still count for other files. It just reports no violation on them.
+- The rule still sees excluded files, so their dependencies still count for other files. It just reports no violation on them. So `fan-in` still counts an excluded test as a user, and doesn't count one that `test-files` lists (7.2). A project that wants no violation on its tests from a rule that `test-files` leaves on, such as `private-member-access`, uses that rule's `exclude`.
 - A violation is excluded only when every path it names matches. Related locations aren't named paths. A `dependency-cycle` or `class-ref-cycle` violation names all member files, and a `folder-cycle` violation names all member folder groups, where a group matches when every project file in it matches. So `exclude` accepts a whole tangle or nothing, and `dependency-cycle = { exclude = ["app/magik"] }` accepts cycles that stay inside `magik` while one reaching outside still fails.
 - There is no reason field. A TOML comment does that job.
 - `exclude` is permanent acceptance. The baseline is for existing debt that should shrink.
@@ -1189,7 +1189,7 @@ pub(crate) trait Rule {
 
 - The trait holds only what built-ins and project rules share. Docs metadata (one-line summary, family, presets with level, thresholds with defaults, `why`, sources, version added) is a `META` constant on each built-in, read only by the registry and the docs generator. The constant also holds a one-line `help`, which the registry hands to the engine, and the engine sets it on each violation for `full` and `json`.
 - Rules are held as `Vec<Box<dyn Rule>>`. The registry is a hand-written function in `src/rules/mod.rs`. Each rule struct owns its settings struct, built from config when the registry builds the list.
-- Every rule receives the whole analyzed `&Project` and reads what it needs. Rules filter nothing. The engine applies the order in [8.4](#84-order) afterwards.
+- Every rule receives the whole analyzed `&Project` and reads what it needs. Rules filter nothing, except that a rule may read the files that the top-level `wiring-scripts` and `test-files` list (7.2). The engine applies the order in [8.4](#84-order) afterwards.
 - `declare_rule!` is a `macro_rules!` macro of about 35 lines. It wraps a built-in's struct and implements the `Builtin` trait with its `META`, keeps the `///` doc comment on the struct, copies it into `const DOCS: &str` (Rust drops doc comments at compile time), and adds `const` asserts so a built-in with no source, an empty `why` or no fix fails to compile. `impl Rule` sits outside the macro.
 - Built-ins live flat in `src/rules/<id>.rs`, with dashes changed to underscores. There are no family folders.
 - A rule joins a preset through the `presets` field in its `META`. Preset contents are collected from the metas.

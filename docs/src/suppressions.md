@@ -78,7 +78,7 @@ The rule still reads excluded files, so their dependencies still count for other
 `exclude` has no reason field. Write the reason in a TOML comment above the entry.
 
 > [!NOTE]
-> A per-rule `exclude` is not the top-level `exclude`. The top-level key removes files from the project, so no rule reads them. [Configuration](config.md) lists both.
+> A per-rule `exclude` is not the top-level `exclude`. The top-level key removes files from the project, so no rule reads them. For your tests, the top-level `test-files` keeps them in the project and turns off the rules that don't suit a test. [Configuration](config.md) lists both.
 
 ## Unused allows and entries
 

@@ -266,7 +266,7 @@ impl Rule for PortOnlyUse {
         let adapters = adapters(project, &ports);
         let named = project.dependencies.iter().filter(|d| names_in_code(d));
         let unwired = named
-            .filter(|d| !project.wiring_scripts.contains(&d.from))
+            .filter(|d| !project.listed.wiring_scripts.contains(&d.from))
             .filter(|d| !project.is_test(&d.from));
         let found = unwired.filter_map(|d| Some((d, *adapters.get(d.to.as_str())?)));
         out.extend(found.map(|(d, port)| violation(d, port)));

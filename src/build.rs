@@ -21,16 +21,15 @@ pub(crate) struct Built {
 /// unresolved items of external files. `on_disk` holds every file on disk,
 /// which the project keeps for `[[require]]` rules, and `extension_classes`
 /// the `GDExtension` class names the config lists. `godot` is the Godot
-/// version to check against. `wiring_scripts` are the files its
-/// `wiring-scripts` match, and `test_files` the files its `test-files` match.
+/// version to check against. `listed` holds the files that the config's
+/// top-level file lists match.
 pub(crate) fn build_project(
     files: Vec<model::SourceFile>,
     on_disk: model::OnDisk,
     settings: &model::ProjectSettings,
     extension_classes: &BTreeSet<String>,
     godot: GodotVersion,
-    wiring_scripts: BTreeSet<String>,
-    test_files: BTreeSet<String>,
+    listed: model::ListedFiles,
 ) -> Built {
     let (facts, files) = extract_facts(files, godot);
     let script_errors = facts
@@ -51,10 +50,8 @@ pub(crate) fn build_project(
         settings,
         extension_classes,
         godot,
-        wiring_scripts,
+        listed,
     );
-    // Only the rules read it, so the graph build doesn't take it.
-    project.test_files = test_files;
     // The user can't fix an addon's code, so its unresolved items don't count (§2.3).
     project
         .unresolved

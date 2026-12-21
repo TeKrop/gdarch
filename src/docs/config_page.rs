@@ -154,7 +154,7 @@ fn rule_entry_schema(builtin: &Registered, settings: &Value) -> Value {
 const EXAMPLES: &[(&str, &str)] = &[
     (
         "exclude",
-        "exclude = [\"addons/**\", \"tests/**/*_test.gd\"]\n",
+        "exclude = [\"prototypes\", \"tools/**/*_old.gd\"]\n",
     ),
     (
         "extension-classes",

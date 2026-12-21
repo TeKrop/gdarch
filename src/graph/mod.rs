@@ -17,9 +17,9 @@ pub(crate) use tangles::{strongly_connected, tangles};
 use crate::engine::GodotVersion;
 use crate::model::{
     ClassDepth, Confidence, DeclarationKind, Dependency, ExtResource, Facts, FileKind,
-    InheritedScene, Mechanism, OnDisk, Project, ProjectSettings, SceneFacts, SceneNode,
-    SceneProperty, ScriptFacts, ScriptValue, SignalFlow, UidFile, Unresolved, Uses, Warning,
-    class_path,
+    InheritedScene, ListedFiles, Mechanism, OnDisk, Project, ProjectSettings, SceneFacts,
+    SceneNode, SceneProperty, ScriptFacts, ScriptValue, SignalFlow, UidFile, Unresolved, Uses,
+    Warning, class_path,
 };
 
 /// Every script's facts, by path.
@@ -54,7 +54,7 @@ pub(crate) fn build(
     settings: &ProjectSettings,
     extension_classes: &BTreeSet<String>,
     godot: GodotVersion,
-    wiring_scripts: BTreeSet<String>,
+    listed: ListedFiles,
 ) -> Project {
     let moved_scenes = take_moved_scenes(&mut scenes);
     let (scripts, scenes) = (script_facts.as_slice(), scenes.as_slice());
@@ -81,8 +81,7 @@ pub(crate) fn build(
         unresolved: resolved.unresolved,
         signal_flows: resolved.signal_flows,
         event_buses: node_paths::event_buses(&resolver),
-        wiring_scripts,
-        test_files: BTreeSet::new(),
+        listed,
         missing_paths: missing::missing_paths(scripts, scenes, settings, &resolver),
         autoloads: settings.autoloads.clone(),
         reach: reach::reach(&files, settings, &import_paths, resolved.uses, &resolver),

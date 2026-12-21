@@ -29,7 +29,7 @@ declare_rule! {
     /// files it loads in `entries`, along with scripts you run by hand, such
     /// as an `EditorScript` or a script for `godot --script`. The rule passes
     /// when the main scene names no project file and `entries` is empty, as
-    /// in an addon project.
+    /// in an addon project, whatever `test-files` lists.
     ///
     /// For example, `old_menu.gd`, which no scene attaches and no file loads,
     /// is flagged. `level.tscn`, which `main.gd` opens with
@@ -68,7 +68,7 @@ declare_rule! {
         fix: Fix {
             prose: "Check that no code builds the file's path at run time, then delete the \
                      file. If something loads it in a way gdarch can't follow, such as \
-                     `load(folder + name)`, a script you run by hand, add \
+                     `load(folder + name)` or a script you run by hand, add \
                      the file or its folder to `entries`. List the files a test runner loads \
                      in the top-level `test-files`.\n\n\
                      Below, `old_menu.gd` is a menu script that no scene attaches any more. \
@@ -152,7 +152,7 @@ impl Rule for UnusedFile {
             return;
         }
         let entries = project.files.iter().filter(|file| self.is_entry(file));
-        let entries = entries.chain(&project.test_files);
+        let entries = entries.chain(&project.listed.test_files);
         let starts = project
             .reach
             .roots
@@ -177,8 +177,7 @@ impl Rule for UnusedFile {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::GodotVersion;
-    use crate::in_memory::check;
+    use crate::rules::tests::flagged_paths;
 
     #[test]
     fn an_entry_that_matches_no_project_file_is_a_config_error() {
@@ -210,18 +209,13 @@ mod tests {
             ("helper.gd", ""),
         ];
         let config = "test-files = [\"tests\"]\n[rules]\nunused-file = \"warn\"\n";
-        let checked = check(GodotVersion::V4_7, &files, config).expect("valid config");
-        let unused = checked.violations.iter();
-        let unused = unused.filter(|v| v.rule == UnusedFile::META.id);
-        let paths: Vec<&str> = unused.map(|v| v.path.as_str()).collect();
-        assert_eq!(paths, ["dead.gd"]);
+        assert_eq!(flagged_paths(&files, config, "unused-file"), ["dead.gd"]);
     }
 
     #[test]
     fn test_files_alone_flag_nothing_without_a_main_scene() {
         let files = [("addon.gd", ""), ("tests/a.gd", "")];
         let config = "test-files = [\"tests\"]\n[rules]\nunused-file = \"warn\"\n";
-        let checked = check(GodotVersion::V4_7, &files, config).expect("valid config");
-        assert!(checked.violations.is_empty(), "{:?}", checked.violations);
+        assert_eq!(flagged_paths(&files, config, "unused-file"), [""; 0]);
     }
 }

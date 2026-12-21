@@ -1,6 +1,6 @@
 use super::{
     Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, declare_rule,
-    node_accesses, node_violation,
+    node_violation, non_test_node_accesses,
 };
 use crate::model::{Level, NodeAccessKind, Project, Violation};
 
@@ -88,8 +88,7 @@ impl Rule for NodeSearch {
     }
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
-        let accesses = node_accesses(project).filter(|(file, _)| !project.is_test(file));
-        let searches = accesses.filter(|(_, access)| {
+        let searches = non_test_node_accesses(project).filter(|(_, access)| {
             matches!(
                 access.kind,
                 NodeAccessKind::FindChild | NodeAccessKind::FindChildren

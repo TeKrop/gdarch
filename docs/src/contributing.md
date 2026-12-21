@@ -30,7 +30,7 @@ just install-tools
     The rule doesn't compile without a source, a `why` and a fix.
 
 2. Add the fix's fixture projects, `tests/fixtures/<id>-fix/before/` and `tests/fixtures/<id>-fix/after/`. A test checks that the rule flags the first and passes the second, and that the page quotes their files as they are.
-3. Write `check`. It reads the whole analyzed project and pushes a violation for each problem. It filters nothing. gdarch applies `exclude`, allows and the baseline afterwards.
+3. Write `check`. It reads the whole analyzed project and pushes a violation for each problem. It filters nothing, except that it may read the files that the top-level `wiring-scripts` and `test-files` list. gdarch applies `exclude`, allows and the baseline afterwards.
 4. Add one line for the rule to `builtins()` in `src/rules/mod.rs`.
 5. If the rule needs more than one script to test, such as a rule on the dependency graph, add a fixture project in `tests/fixtures/<id>/` and a test in `tests/rules.rs`. Then accept its snapshot with `just snapshots`. A unit test in the rule's file can instead build a small project in memory with `in_memory::check`, the crate's test helper in `src/in_memory.rs`. A case that needs a `.gdignore` folder, a nested project or an `exclude` still needs a fixture project on disk.
 6. Run `just generate` and commit the regenerated pages and schemas. It writes the rule's page, its row in the rules and presets tables, the sources page and the site's nav.

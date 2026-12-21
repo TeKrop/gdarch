@@ -28,7 +28,7 @@ reaches nothing, and the summary counts it as unresolved. List the
 files it loads in `entries`, along with scripts you run by hand, such
 as an `EditorScript` or a script for `godot --script`. The rule passes
 when the main scene names no project file and `entries` is empty, as
-in an addon project.
+in an addon project, whatever `test-files` lists.
 
 For example, `old_menu.gd`, which no scene attaches and no file loads,
 is flagged. `level.tscn`, which `main.gd` opens with
@@ -36,7 +36,7 @@ is flagged. `level.tscn`, which `main.gd` opens with
 
 ## How to fix
 
-Check that no code builds the file's path at run time, then delete the file. If something loads it in a way gdarch can't follow, such as `load(folder + name)`, a script you run by hand, add the file or its folder to `entries`. List the files a test runner loads in the top-level `test-files`.
+Check that no code builds the file's path at run time, then delete the file. If something loads it in a way gdarch can't follow, such as `load(folder + name)` or a script you run by hand, add the file or its folder to `entries`. List the files a test runner loads in the top-level `test-files`.
 
 Below, `old_menu.gd` is a menu script that no scene attaches any more. After the fix, it is gone, and `main.gd` still opens the level.
 

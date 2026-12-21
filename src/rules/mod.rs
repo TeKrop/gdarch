@@ -11,8 +11,8 @@ use toml::de::{DeTable, DeValue, ValueDeserializer};
 use crate::config::{Config, LevelFlag, Preset};
 pub(crate) use crate::model::Family;
 use crate::model::{
-    Dependency, Error, Level, NodeAccess, Project, Related, RuleInfo, RuleOrigin, STALE_RULE,
-    ScriptFacts, Span, Violation, Warning,
+    Dependency, Error, Level, ListedFiles, NodeAccess, Project, Related, RuleInfo, RuleOrigin,
+    STALE_RULE, ScriptFacts, Span, Violation, Warning,
 };
 
 mod allowed_autoloads;
@@ -438,10 +438,19 @@ pub(crate) fn review(
     Ok(warnings)
 }
 
+/// The project `files` that each top-level file list of the config matches, or
+/// the config error at the first wrong entry.
+pub(crate) fn listed_files(config: &Config, files: &[String]) -> Result<ListedFiles, Error> {
+    Ok(ListedFiles {
+        wiring_scripts: wiring_files(config, files)?,
+        test_files: test_files(config, files)?,
+    })
+}
+
 /// The project `files` that the config's `wiring-scripts` match, or the config
 /// error at the first entry that is no glob, matches no file or a file that is
 /// no script.
-pub(crate) fn wiring_files(config: &Config, files: &[String]) -> Result<BTreeSet<String>, Error> {
+fn wiring_files(config: &Config, files: &[String]) -> Result<BTreeSet<String>, Error> {
     let globs = top_level_globs(config, config.wiring_scripts())?;
     let matched = all_script_files("wiring-scripts", &globs, files)
         .map_err(|(index, message)| config.error(&globs[index].span, message))?;
@@ -450,7 +459,7 @@ pub(crate) fn wiring_files(config: &Config, files: &[String]) -> Result<BTreeSet
 
 /// The project `files` that the config's `test-files` match, or the config
 /// error at the first entry that is no glob or matches no file.
-pub(crate) fn test_files(config: &Config, files: &[String]) -> Result<BTreeSet<String>, Error> {
+fn test_files(config: &Config, files: &[String]) -> Result<BTreeSet<String>, Error> {
     let mut matched = BTreeSet::new();
     for glob in top_level_globs(config, config.test_files())? {
         let mut found = glob.files(files).map(str::to_owned).peekable();
@@ -846,6 +855,11 @@ fn node_accesses(project: &Project) -> impl Iterator<Item = (&str, &NodeAccess)>
     per_script(project, |script| &script.node_accesses)
 }
 
+/// The [`node_accesses`] of `project` outside its test files.
+fn non_test_node_accesses(project: &Project) -> impl Iterator<Item = (&str, &NodeAccess)> {
+    node_accesses(project).filter(|(file, _)| !project.is_test(file))
+}
+
 /// Every entry of the list `pick` takes from each script of `project`,
 /// with the path of the script it sits in.
 fn per_script<'p, T: 'p>(
@@ -1173,7 +1187,12 @@ mod tests {
     fn wiring_error(entries: &str) -> (String, usize, usize) {
         let config = crate::config::from_text(&format!("wiring-scripts = [{entries}]")).unwrap();
         let files = ["icon.png".to_string(), "main.gd".to_string()];
-        match wiring_files(&config, &files).unwrap_err() {
+        message_at(wiring_files(&config, &files).unwrap_err())
+    }
+
+    /// The message, line and column of the config error `error`.
+    fn message_at(error: Error) -> (String, usize, usize) {
+        match error {
             Error::Config {
                 line,
                 column,
@@ -1209,7 +1228,7 @@ mod tests {
     }
 
     /// The files of `files` that the rule `id` flags under the config `text`.
-    fn flagged_paths(files: &[(&str, &str)], text: &str, id: &str) -> Vec<String> {
+    pub(super) fn flagged_paths(files: &[(&str, &str)], text: &str, id: &str) -> Vec<String> {
         let checked = crate::in_memory::check(GodotVersion::V4_7, files, text);
         let violations = checked.expect("valid config").violations;
         let of_rule = violations.into_iter().filter(|v| v.rule == id);
@@ -1282,18 +1301,9 @@ mod tests {
     fn a_test_file_glob_that_matches_no_file_is_an_error_at_its_entry() {
         let text = r#"test-files = ["tests", "test"]"#;
         let checked = crate::in_memory::check(GodotVersion::V4_7, &[("tests/a.tscn", "")], text);
-        match checked.err().expect("a config error") {
-            Error::Config {
-                line,
-                column,
-                message,
-                ..
-            } => {
-                assert_eq!(message, "test-files `test` matches no project file");
-                assert_eq!((line, column), (1, 24));
-            }
-            other => panic!("not a config error: {other}"),
-        }
+        let (message, line, column) = message_at(checked.err().expect("a config error"));
+        assert_eq!(message, "test-files `test` matches no project file");
+        assert_eq!((line, column), (1, 24));
     }
 
     #[test]
