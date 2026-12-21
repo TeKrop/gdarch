@@ -136,11 +136,10 @@ A later entry wins: the built-in default, then each preset from the root of the 
 ## `test-files`
 
 Project-relative globs of the test files, such as test suites and their
-helpers. They stay in the project. `unused-file` takes them as roots,
-`fan-in` doesn't count them as users, and `fan-out`,
-`foreign-node-access`, `long-node-path`, `node-search`, `port-only-use`
-and `public-interface` don't flag them. Every other rule treats them
-like any project file.
+helpers. They stay in the project. `fan-in` and `unused-file` don't
+count them as users. `fan-out`, `foreign-node-access`, `long-node-path`,
+`node-search`, `port-only-use`, `public-interface` and `unused-file`
+don't flag them. Every other rule treats them like any project file.
 
 Default: `[]`.
 

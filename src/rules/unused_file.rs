@@ -16,13 +16,16 @@ declare_rule! {
     /// the main scene, the autoloads, every `res://` or `uid://` path that
     /// `project.godot` or an `.import` file writes, `default_bus_layout.tres`
     /// when no setting names the bus layout, and every file under `addons/`,
-    /// where Godot finds editor plugins. The files that `entries` matches and
-    /// the ones that the top-level `test-files` lists are roots too, so a file
-    /// that only a test uses passes. From the roots, gdarch follows every dependency, the scene
+    /// where Godot finds editor plugins. The files that `entries` matches are
+    /// roots too. From the roots, gdarch follows every dependency, the scene
     /// factory's included, every `ext_resource` of a scene or resource, and
     /// every `res://` or `uid://` path a file writes, such as the argument of
     /// `change_scene_to_file()` or an `@export_file` value. A group of files
     /// that use only each other is flagged, file by file.
+    ///
+    /// A test doesn't count as a user: the files that the top-level
+    /// `test-files` lists are no roots, so a file that only a test uses is
+    /// flagged. The rule never flags a test file itself.
     ///
     /// A path that a script builds at run time, as in `load(folder + name)`,
     /// reaches nothing, and the summary counts it as unresolved. List the
@@ -42,7 +45,7 @@ declare_rule! {
     meta: Meta {
         id: "unused-file",
         summary: "A file that no root reaches",
-        help: "Delete the file, or add the place that loads it to `entries`",
+        help: "Tests don't count: delete it, add to `entries`, or `test-files` if test code",
         family: Family::Coupling,
         scope: Scope::File,
         presets: &[(Preset::Strict, Level::Warn)],
@@ -66,11 +69,11 @@ declare_rule! {
         diagram: None,
         examples: &[],
         fix: Fix {
-            prose: "Check that no code builds the file's path at run time, then delete the \
-                     file. If something loads it in a way gdarch can't follow, such as \
-                     `load(folder + name)` or a script you run by hand, add \
-                     the file or its folder to `entries`. List the files a test runner loads \
-                     in the top-level `test-files`.\n\n\
+            prose: "A test doesn't count as a user. If the game doesn't use the file, delete \
+                     it, with its test if it has one. If you run the file by hand, or \
+                     the game builds its path at run time, as in `load(folder + name)`, add \
+                     the file or its folder to `entries`. If it is a test or a test helper, \
+                     add it or its folder to the top-level `test-files`.\n\n\
                      Below, `old_menu.gd` is a menu script that no scene attaches any more. \
                      After the fix, it is gone, and `main.gd` still opens the level.",
             before: &[FixtureFile {
@@ -146,13 +149,11 @@ impl Rule for UnusedFile {
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
         // With no main scene and no entries, every file but the autoloads
-        // would be flagged: an addon project has no game to reach them, and
-        // its tests reach only what they check.
+        // would be flagged: an addon project has no game to reach them.
         if project.reach.main_scene.is_none() && self.entries.is_empty() {
             return;
         }
         let entries = project.files.iter().filter(|file| self.is_entry(file));
-        let entries = entries.chain(&project.listed.test_files);
         let starts = project
             .reach
             .roots
@@ -163,7 +164,7 @@ impl Rule for UnusedFile {
         let unused = project
             .files
             .iter()
-            .filter(|file| !reached.contains(file.as_str()));
+            .filter(|file| !reached.contains(file.as_str()) && !project.is_test(file));
         out.extend(unused.map(|file| Violation {
             rule: Self::META.id.into(),
             path: file.clone(),
@@ -191,7 +192,7 @@ mod tests {
     }
 
     #[test]
-    fn a_test_file_is_a_root() {
+    fn a_test_file_is_no_root_and_is_never_flagged() {
         let files = [
             (
                 "project.godot",
@@ -209,7 +210,10 @@ mod tests {
             ("helper.gd", ""),
         ];
         let config = "test-files = [\"tests\"]\n[rules]\nunused-file = \"warn\"\n";
-        assert_eq!(flagged_paths(&files, config, "unused-file"), ["dead.gd"]);
+        assert_eq!(
+            flagged_paths(&files, config, "unused-file"),
+            ["dead.gd", "helper.gd"]
+        );
     }
 
     #[test]

@@ -15,13 +15,16 @@ The roots are the files Godot loads with no project file using them:
 the main scene, the autoloads, every `res://` or `uid://` path that
 `project.godot` or an `.import` file writes, `default_bus_layout.tres`
 when no setting names the bus layout, and every file under `addons/`,
-where Godot finds editor plugins. The files that `entries` matches and
-the ones that the top-level `test-files` lists are roots too, so a file
-that only a test uses passes. From the roots, gdarch follows every dependency, the scene
+where Godot finds editor plugins. The files that `entries` matches are
+roots too. From the roots, gdarch follows every dependency, the scene
 factory's included, every `ext_resource` of a scene or resource, and
 every `res://` or `uid://` path a file writes, such as the argument of
 `change_scene_to_file()` or an `@export_file` value. A group of files
 that use only each other is flagged, file by file.
+
+A test doesn't count as a user: the files that the top-level
+`test-files` lists are no roots, so a file that only a test uses is
+flagged. The rule never flags a test file itself.
 
 A path that a script builds at run time, as in `load(folder + name)`,
 reaches nothing, and the summary counts it as unresolved. List the
@@ -36,7 +39,7 @@ is flagged. `level.tscn`, which `main.gd` opens with
 
 ## How to fix
 
-Check that no code builds the file's path at run time, then delete the file. If something loads it in a way gdarch can't follow, such as `load(folder + name)` or a script you run by hand, add the file or its folder to `entries`. List the files a test runner loads in the top-level `test-files`.
+A test doesn't count as a user. If the game doesn't use the file, delete it, with its test if it has one. If you run the file by hand, or the game builds its path at run time, as in `load(folder + name)`, add the file or its folder to `entries`. If it is a test or a test helper, add it or its folder to the top-level `test-files`.
 
 Below, `old_menu.gd` is a menu script that no scene attaches any more. After the fix, it is gone, and `main.gd` still opens the level.
 
