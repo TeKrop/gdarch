@@ -80,6 +80,7 @@ pub(crate) fn build(
         dependencies: resolved.dependencies,
         unresolved: resolved.unresolved,
         signal_flows: resolved.signal_flows,
+        root_scripts: resolved.root_scripts,
         event_buses: node_paths::event_buses(&resolver),
         listed,
         missing_paths: missing::missing_paths(scripts, scenes, settings, &resolver),
@@ -122,6 +123,8 @@ struct Resolved {
     unresolved: Vec<Unresolved>,
     /// Sorted, each once.
     signal_flows: Vec<SignalFlow>,
+    /// What [`root_scripts`] gives.
+    root_scripts: BTreeMap<String, String>,
 }
 
 /// Resolves the references and signal connections of every script and scene.
@@ -135,13 +138,16 @@ fn resolve_all(
     dependencies.extend(signals.dependencies);
     unresolved.extend(signals.unresolved);
     unresolved.sort();
-    let Dropped { kept, dropped } = with_node_paths(dependencies, scenes, resolver);
+    dependencies.extend(node_paths::node_path_dependencies(scenes, resolver));
+    let root_scripts = root_scripts(scenes, resolver);
+    let Dropped { kept, dropped } = drop_scene_factories(dependencies, &root_scripts);
     let uses = reach::uses(scripts, scenes, kept.iter().chain(&dropped), resolver);
     Resolved {
         dependencies: kept,
         uses,
         unresolved,
         signal_flows: signals.flows,
+        root_scripts,
     }
 }
 
@@ -199,18 +205,15 @@ struct Dropped {
     dropped: Vec<Dependency>,
 }
 
-/// `dependencies` and the `node-path` dependencies of `scenes`, split by the
-/// scene factory drop: a script may use the scene whose root it attaches to.
-fn with_node_paths(
-    mut dependencies: Vec<Dependency>,
-    scenes: &[SceneFacts],
-    resolver: &Resolver<'_>,
+/// `dependencies`, split by the scene factory drop: a script may use the
+/// scene whose root it attaches to, which `root_scripts` tells.
+fn drop_scene_factories(
+    dependencies: Vec<Dependency>,
+    root_scripts: &BTreeMap<String, String>,
 ) -> Dropped {
-    dependencies.extend(node_paths::node_path_dependencies(scenes, resolver));
-    let roots = root_scripts(scenes, resolver);
     let (dropped, mut kept): (Vec<_>, Vec<_>) = dependencies
         .into_iter()
-        .partition(|d| roots.get(d.to.as_str()) == Some(&d.from));
+        .partition(|d| root_scripts.get(&d.to) == Some(&d.from));
     kept.sort();
     // A script that runs in several scenes resolves its lookups once per scene.
     kept.dedup();
@@ -405,17 +408,14 @@ fn base_scene<'s>(
 }
 
 /// Each scene whose root node runs a project script, to that script.
-fn root_scripts<'s>(
-    scenes: &'s [SceneFacts],
-    resolver: &Resolver<'_>,
-) -> BTreeMap<&'s str, String> {
+fn root_scripts(scenes: &[SceneFacts], resolver: &Resolver<'_>) -> BTreeMap<String, String> {
     let by_path: BTreeMap<&str, &SceneFacts> = scenes
         .iter()
         .map(|scene| (scene.path.as_str(), scene))
         .collect();
     scenes
         .iter()
-        .filter_map(|scene| Some((scene.path.as_str(), root_script(scene, &by_path, resolver)?)))
+        .filter_map(|scene| Some((scene.path.clone(), root_script(scene, &by_path, resolver)?)))
         .collect()
 }
 

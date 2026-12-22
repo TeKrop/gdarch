@@ -83,8 +83,7 @@ impl<'f> Resolver<'f> {
         }
     }
 
-    /// An `ext_resource` by its `uid`, else by its `path`. A known uid of a
-    /// file that is no project file wins over a stale path too.
+    /// What an `ext_resource` points to, through [`Self::resolve_resource`].
     fn resolve_entry(
         &self,
         from: &str,
@@ -92,10 +91,10 @@ impl<'f> Resolver<'f> {
         path: &str,
         mechanism: Mechanism,
     ) -> Resolution {
-        if let Some(found) = uid.and_then(|uid| self.uids.get(uid)) {
-            return Resolution::File((*found).to_string(), mechanism);
+        if let Some(found) = self.resolve_resource(from, uid, path) {
+            return Resolution::File(found, mechanism);
         }
-        if uid.is_some_and(|uid| self.asset_uids.contains(uid)) {
+        if uid.is_some_and(|uid| self.is_known_uid(uid)) {
             return Resolution::Ignored;
         }
         self.resolve_written_path(from, path, mechanism)
@@ -249,17 +248,18 @@ impl<'f> Resolver<'f> {
         self.uids.contains_key(uid) || self.asset_uids.contains(uid)
     }
 
-    /// An `ext_resource`: by `uid` when the table holds it, else by `path`,
-    /// relative to the file's folder as `ResourceLoaderText` reads it. A
-    /// known uid wins even over a valid path, as it does in Godot.
+    /// The project file of an `ext_resource`: by `uid` when it is known, else
+    /// by `path`, relative to the file's folder as `ResourceLoaderText` reads
+    /// it. A known uid wins even over a valid path, as it does in Godot, so
+    /// the uid of a file that is no project file gives `None`.
     pub(super) fn resolve_resource(
         &self,
         from: &str,
         uid: Option<&str>,
         path: &str,
     ) -> Option<String> {
-        match uid.and_then(|uid| self.uids.get(uid)) {
-            Some(found) => Some((*found).to_string()),
+        match uid.filter(|uid| self.is_known_uid(uid)) {
+            Some(uid) => self.uids.get(uid).map(|found| (*found).to_string()),
             None => self.resolve_path(from, path),
         }
     }

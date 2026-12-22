@@ -12,12 +12,23 @@ files. A file that uses many others changes whenever any of them
 changes. Split it, or move what it coordinates behind fewer files.
 
 Each target counts once, however many times the file uses it, and a
-file using itself doesn't count. Targets matching an `exempt` glob
-don't count either, which suits a logger or a constants file that
-every file may use. The rule never flags a script that the top-level
-`wiring-scripts` lists, since a composition root uses every adapter it
-creates, or a file that `test-files` lists, since a test uses the files
-it checks and the helpers it needs. The violation reports the measured count.
+file using itself doesn't count. A scene and the script on its root
+node are one target, and a scene doesn't count its own root script, or
+another scene with the same root script. An inherited scene that sets no
+script has its base scene's.
+
+Instancing a scene doesn't count, and neither does inheriting one. If
+the file also uses that scene another way, such as with a `preload`, the
+scene still counts.
+
+Targets matching an `exempt` glob don't count either, which suits a
+logger or a constants file that every file may use. A glob that matches
+only the scene or only its root script leaves the other one counted.
+
+The rule never flags a script that the top-level `wiring-scripts` lists,
+since a composition root uses every adapter it creates, or a file that
+`test-files` lists, since a test uses the files it checks and the
+helpers it needs. The violation reports the measured count.
 
 For example, with `max = 2`, a file that uses `score.gd`, `clock.gd`
 and `lives.gd` is flagged. With `exempt = ["log.gd"]`, a file that uses
@@ -44,6 +55,39 @@ flowchart LR
     menu compile4@-->|preload| score
     menu compile5@-->|preload| clock
     menu compile6@-.->|preload| log
+```
+
+## Examples
+
+### A menu and its subscenes
+
+`menu.tscn` instances `alert.tscn` and `shop.tscn`, and its root node runs `menu.gd`. None of the three counts for `menu.tscn`. `menu.gd` declares `@onready var _alert: Alert = %Alert`, and the same for `Shop`. Each line depends on a script and on the scene whose root runs it, which are one target, so `menu.gd` counts two and passes.
+
+```toml
+[rules]
+fan-out = { level = "warn", max = 2 }
+```
+
+```mermaid
+flowchart LR
+    accDescr: menu.tscn attaches its root script menu.gd and instances alert.tscn and shop.tscn, which counts 0 targets. menu.gd names the class of alert.gd and reaches alert.tscn by node path, one target, and does the same with shop.gd and shop.tscn, a second target. Nothing is flagged.
+    menuscene["menu.tscn, 0 targets"]:::scene
+    menu["menu.gd, 2 targets"]:::script
+    subgraph alertpair["One target"]
+        alertscene["alert.tscn"]:::scene
+        alert["alert.gd"]:::script
+    end
+    subgraph shoppair["One target"]
+        shopscene["shop.tscn"]:::scene
+        shop["shop.gd"]:::script
+    end
+    menuscene wiring1@-.->|"attaches (not counted)"| menu
+    menuscene wiring2@-.->|"instances (not counted)"| alertscene
+    menuscene wiring3@-.->|"instances (not counted)"| shopscene
+    menu compile1@-->|class-ref| alert
+    menu runtime1@-->|node-path| alertscene
+    menu compile2@-->|class-ref| shop
+    menu runtime2@-->|node-path| shopscene
 ```
 
 ## How to fix
@@ -117,6 +161,8 @@ script = ExtResource("2_clock")
 
 Godot puts no limit on how many scripts, scenes and resources a file uses, but its scene organization guide asks for scenes with no dependencies, and for injecting the ones a scene can't avoid. Martin counts a package's efferent couplings, the classes it depends on outside itself, and calls a package with many of them unstable, because any change around it forces a change in it. He gives no number, so the default of 10 is gdarch's, and the rule sits in `strict` at `warn`.
 
+An instance is a real dependency, and no source says that a metric should ignore it. Leaving it out is gdarch's choice, because Godot's docs present instancing as the way to structure a game. Counting a scene and its root script as one target is gdarch's choice too: `@onready var _alert: Alert = %Alert` uses one thing and depends on both files.
+
 ## Settings
 
 | Setting | Default | Meaning |
@@ -152,6 +198,10 @@ A threshold entry with key `fan-out` that stores the measured count. The file pa
 - Loose: [Godot, Scene organization](https://docs.godotengine.org/en/4.8/tutorials/best_practices/scene_organization.html). About scenes, not every file. No number.
 
   > If at all possible, you should design scenes to have no dependencies.
+
+- Loose: [Godot, Creating instances](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/instancing.html). Why instances don't count. The page names no metric.
+
+  > using a design based on scene instantiation means you need little other architectural code.
 
 - Loose: [Robert C. Martin, OO Design Quality Metrics: An Analysis of Dependencies](https://web.archive.org/web/20020904021210/http://www.objectmentor.com/resources/articles/oodmetrc.pdf). About C++ class categories, not Godot. No number.
 

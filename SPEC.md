@@ -308,9 +308,12 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 #### `fan-out`
 
-- **Flags** a project file that depends on more than `max` distinct project files. Targets matching `exempt` globs don't count, and the rule never flags a file that `wiring-scripts` (7.2) lists. `path` is the file, with no line. `related` holds the first dependency on each counted target, by line. The rule never flags a test file (7.2).
+- **Flags** a project file that depends on more than `max` distinct project files. The rule never flags a file that `wiring-scripts` (7.2) lists, or a test file (7.2). `path` is the file, with no line. `related` holds the first dependency on each counted target, by line, with the real path of the file it reaches.
+- **Doesn't count** an `instances` dependency, whatever the source file, the base scene of an inherited scene included. A file that the source also reaches through another mechanism still counts. That is gdarch's choice: an instance is a real dependency, but Godot's docs present instancing as the way to structure a game.
+- **One target.** A scene whose root node runs a project script counts as that script, so the scene and the script are one target, and so are two scenes that share a root script. An inherited scene that sets no script has its base scene's. A scene doesn't count its own root script, or another scene with the same root script. The rule still measures the scene and the script as two files, each with its own count.
+- **`exempt`.** Targets matching these globs don't count. The globs match the real path of the target, before a scene counts as its root script, so exempting only `alert.gd` leaves `alert.tscn` counted.
 - **regular:** the summary line, the first 3 `related` entries, then `... N more files, see --format full` when there are more (`1 more file` in the singular). **full**, `json` and `github` list every `related` entry.
-- **Source:** Martin, package metrics (loose: no number).
+- **Sources:** Martin, package metrics (loose: no number); Godot docs, Creating instances (loose: names no metric); Godot docs, Scene organization (loose: no number).
 - **Baseline:** threshold rule, key `fan-out`, stores `value`.
 
 #### `fan-in`
