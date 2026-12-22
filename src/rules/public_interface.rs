@@ -238,7 +238,7 @@ impl PublicInterface {
     ) -> impl Iterator<Item = Violation> + 'p {
         let over = counts
             .into_iter()
-            .filter(|((_, count), found)| found.new > self.max(*count));
+            .filter(|((_, count), found)| found.counted > self.max(*count));
         over.map(move |((class, count), found)| self.violation(file, class, count, found))
     }
 
@@ -252,13 +252,13 @@ impl PublicInterface {
             path: file.to_string(),
             message: format!(
                 "{owner} declares {} public {}{}, more than the max of {}",
-                found.new,
+                found.counted,
                 count.name(),
                 left_out(found.overrides),
                 self.max(count)
             ),
             key: vec![(file.to_string(), key)],
-            value: Some(found.new),
+            value: Some(found.counted),
             ..Violation::default()
         }
     }
@@ -277,7 +277,7 @@ fn left_out(overrides: usize) -> String {
 #[derive(Debug, Default, Clone, Copy)]
 struct Found {
     /// Those that count against the max.
-    new: usize,
+    counted: usize,
     /// The methods that override one of a project base class.
     overrides: usize,
 }
@@ -304,7 +304,7 @@ fn counts<'p>(
         if overrides.is_some_and(|overrides| overrides.contains(&index)) {
             found.overrides += 1;
         } else {
-            found.new += 1;
+            found.counted += 1;
         }
     }
     counts
@@ -317,7 +317,7 @@ mod tests {
 
     /// The message and value of each `public-interface` violation of `files`,
     /// with `max-methods` at 1 and the other maxes at 0.
-    fn found(files: &[(&str, &str)]) -> Vec<String> {
+    fn messages(files: &[(&str, &str)]) -> Vec<String> {
         let config = "[rules]\npublic-interface = { level = \"warn\", max-methods = 1, max-properties = 0, max-signals = 0 }\n";
         let checked = crate::in_memory::check(GodotVersion::V4_7, files, config);
         let violations = checked.expect("valid config").violations;
@@ -337,7 +337,7 @@ mod tests {
         let child =
             "extends Base\nfunc a():\n\tpass\nstatic func b():\n\tpass\nfunc c():\n\tpass\n";
         assert_eq!(
-            found(&[("base.gd", BASE), ("child.gd", child)]),
+            messages(&[("base.gd", BASE), ("child.gd", child)]),
             [format!("base.gd {base}")]
         );
     }
@@ -345,13 +345,13 @@ mod tests {
     #[test]
     fn the_message_gives_the_overrides_when_the_rest_is_over_the_max() {
         let child = "extends Base\nfunc a():\n\tpass\nfunc c():\n\tpass\nfunc d():\n\tpass\n";
-        let found = found(&[("base.gd", BASE), ("child.gd", child)]);
+        let found = messages(&[("base.gd", BASE), ("child.gd", child)]);
         assert_eq!(
             found[1],
             "child.gd Some(2) the script declares 2 public methods (1 override not counted), more than the max of 1"
         );
         let child = format!("{child}static func b():\n\tpass\n");
-        let found = self::found(&[("base.gd", BASE), ("child.gd", &child)]);
+        let found = messages(&[("base.gd", BASE), ("child.gd", &child)]);
         assert_eq!(
             found[1],
             "child.gd Some(2) the script declares 2 public methods (2 overrides not counted), more than the max of 1"
@@ -362,7 +362,7 @@ mod tests {
     fn a_base_two_levels_up_or_under_addons_counts() {
         let middle = "class_name Middle\nextends Base\n";
         let child = "extends Middle\nfunc a():\n\tpass\nfunc c():\n\tpass\n";
-        let found = found(&[
+        let found = messages(&[
             ("addons/lib/base.gd", BASE),
             ("child.gd", child),
             ("middle.gd", middle),
@@ -376,7 +376,7 @@ mod tests {
     #[test]
     fn an_inner_class_leaves_out_overrides_of_a_script_or_a_sibling() {
         let source = "extends Node\nclass Of extends Base:\n\tfunc a():\n\t\tpass\n\tfunc c():\n\t\tpass\nclass Sibling extends Of:\n\tfunc a():\n\t\tpass\n\tfunc c():\n\t\tpass\n\tfunc d():\n\t\tpass\n\tfunc e():\n\t\tpass\n";
-        let found = found(&[("a.gd", source), ("addons/base.gd", BASE)]);
+        let found = messages(&[("a.gd", source), ("addons/base.gd", BASE)]);
         assert_eq!(
             found,
             [
@@ -392,7 +392,7 @@ mod tests {
         let engine = format!("extends Node\n{methods}");
         let missing = format!("extends Missing\n{methods}");
         assert_eq!(
-            found(&[("engine.gd", &engine), ("missing.gd", &missing)]),
+            messages(&[("engine.gd", &engine), ("missing.gd", &missing)]),
             [
                 format!("engine.gd {message}"),
                 format!("missing.gd {message}")
@@ -410,7 +410,7 @@ mod tests {
         // Its chain loops without coming back to it.
         let into = "extends Left\nfunc a():\n\tpass\nfunc c():\n\tpass\n";
         assert_eq!(
-            found(&[
+            messages(&[
                 ("into.gd", into),
                 ("itself.gd", &itself),
                 ("left.gd", &left),
@@ -425,7 +425,7 @@ mod tests {
         let base = "class_name Base\nextends Node\nvar _a\nconst c = 1\n";
         let child = "extends Base\nfunc c():\n\tpass\nfunc d():\n\tpass\n";
         assert_eq!(
-            found(&[("base.gd", base), ("child.gd", child)]),
+            messages(&[("base.gd", base), ("child.gd", child)]),
             ["child.gd Some(2) the script declares 2 public methods, more than the max of 1"]
         );
     }

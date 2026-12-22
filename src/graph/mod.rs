@@ -367,14 +367,14 @@ fn overrides(
 /// The index of each declaration of `script` that is a method a project
 /// class above its own class also declares.
 fn script_overrides(script: &ScriptFacts, resolver: &Resolver<'_>) -> BTreeSet<usize> {
-    let mut bases = BTreeMap::new();
+    let mut bases_by_class = BTreeMap::new();
     let mut found = BTreeSet::new();
     for (index, declaration) in script.declarations.iter().enumerate() {
         if !declaration.kind.is_method() {
             continue;
         }
         let class = declaration.class.as_deref();
-        let bases = bases
+        let bases = bases_by_class
             .entry(class)
             .or_insert_with(|| resolver.bases(&script.path, class));
         if bases
