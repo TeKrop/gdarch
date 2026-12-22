@@ -150,6 +150,9 @@ pub(crate) struct Project {
     pub(crate) class_depths: BTreeMap<String, Vec<ClassDepth>>,
     /// What the rules read of each scene and resource, by path.
     pub(crate) scenes: BTreeMap<String, Scene>,
+    /// The project script that runs on the root node of each scene, by scene
+    /// path. An inherited scene that sets none has its base scene's.
+    pub(crate) root_scripts: BTreeMap<String, String>,
     /// Every scene whose root node instances another file, sorted by path.
     pub(crate) inherited_scenes: Vec<InheritedScene>,
     /// One per `class_name` or uid that an earlier file in path order

@@ -816,7 +816,7 @@ fn resolve<'d>(
 /// itself counts for nothing.
 fn distinct_others<'p>(
     dependencies: impl Iterator<Item = &'p Dependency>,
-    ends: fn(&'p Dependency) -> (&'p str, &'p str),
+    ends: impl Fn(&'p Dependency) -> (&'p str, &'p str),
 ) -> BTreeMap<&'p str, BTreeMap<&'p str, &'p Dependency>> {
     let mut others: BTreeMap<&str, BTreeMap<&str, &Dependency>> = BTreeMap::new();
     for d in dependencies {

@@ -84,6 +84,14 @@ Cited by [`allowed-autoloads`](rules/allowed-autoloads.md) (loose), [`upward-nod
 
 Loose. Cited by [`root-attach`](rules/root-attach.md).
 
+### Creating instances
+
+<https://docs.godotengine.org/en/4.8/getting_started/step_by_step/instancing.html>
+
+> using a design based on scene instantiation means you need little other architectural code.
+
+Loose. Cited by [`fan-out`](rules/fan-out.md).
+
 ### File system
 
 <https://docs.godotengine.org/en/4.8/tutorials/scripting/filesystem.html>
