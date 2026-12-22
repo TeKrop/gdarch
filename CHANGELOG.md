@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.2](https://github.com/TeKrop/gdarch/compare/v0.3.1...v0.3.2) - 2026-12-22
+
+### Added
+
+- Do not count an override of a project base class in public-interface ([#369](https://github.com/TeKrop/gdarch/pull/369))
+- Raise the default max of fan-out to 15 ([#368](https://github.com/TeKrop/gdarch/pull/368))
+- Skip instances in fan-out, and count a scene and its root script as one target ([#367](https://github.com/TeKrop/gdarch/pull/367))
+- Flag a file that only test files reach in unused-file ([#365](https://github.com/TeKrop/gdarch/pull/365))
+- Add a test-files key, so test folders stay in the project ([#363](https://github.com/TeKrop/gdarch/pull/363))
+- Resolve a user:// path to nothing, not to an unresolved reference ([#361](https://github.com/TeKrop/gdarch/pull/361))
+
 ## [0.3.1](https://github.com/TeKrop/gdarch/compare/v0.3.0...v0.3.1) - 2026-12-20
 
 ### Added
