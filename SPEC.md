@@ -248,7 +248,7 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 | `signal-bubbling` | signals | none | recommended |
 | `signal-by-name` | signals | none | recommended |
 | `class-ref-cycle` | coupling | `exempt = []` | strict |
-| `fan-out` | coupling | `max = 10`, `exempt = []` | strict |
+| `fan-out` | coupling | `max = 15`, `exempt = []` | strict |
 | `fan-in` | coupling | `max = 8` | strict |
 | `script-inheritance-depth` | coupling | `max = 3` | strict |
 | `scene-inheritance-depth` | coupling | `max = 1` | strict |

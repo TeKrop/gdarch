@@ -251,7 +251,7 @@
                 "max": {
                   "type": "integer",
                   "format": "uint",
-                  "default": 10,
+                  "default": 15,
                   "minimum": 0
                 }
               },
