@@ -464,4 +464,22 @@ script = ExtResource("1")
         ];
         assert_eq!(counts(&files, "max = 0"), [("user.gd".to_string(), 1)]);
     }
+
+    #[test]
+    fn a_root_script_uid_of_a_non_project_file_wins_over_a_stale_path() {
+        let effect = r#"[gd_scene format=3]
+[ext_resource type="Script" uid="uid://shader" path="res://old.gd" id="1"]
+[node name="Effect" type="Node"]
+script = ExtResource("1")
+"#;
+        let user = "extends Node\nconst Effect = preload(\"res://effect.tscn\")\nconst Old = preload(\"res://old.gd\")\n";
+        let files = [
+            ("effect.tscn", effect),
+            ("fx.gdshader", ""),
+            ("fx.gdshader.uid", "uid://shader\n"),
+            ("old.gd", "extends Node\n"),
+            ("user.gd", user),
+        ];
+        assert_eq!(counts(&files, "max = 0"), [("user.gd".to_string(), 2)]);
+    }
 }
