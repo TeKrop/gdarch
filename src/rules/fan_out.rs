@@ -62,12 +62,13 @@ declare_rule! {
     ///
     /// Each target counts once, however many times the file uses it, and a
     /// file using itself doesn't count. A scene and the script on its root
-    /// node are one target, and a scene doesn't count its own root script. An
-    /// inherited scene that sets no script has its base scene's.
+    /// node are one target, and a scene doesn't count its own root script, or
+    /// another scene with the same root script. An inherited scene that sets no
+    /// script has its base scene's.
     ///
-    /// Instancing a scene doesn't count, and neither does inheriting one. A
-    /// file that the same file also uses another way, such as a `preload`,
-    /// still counts.
+    /// Instancing a scene doesn't count, and neither does inheriting one. If
+    /// the file also uses that scene another way, such as with a `preload`, the
+    /// scene still counts.
     ///
     /// Targets matching an `exempt` glob don't count either, which suits a
     /// logger or a constants file that every file may use. A glob that matches
@@ -336,6 +337,12 @@ script = ExtResource("2")
 script = ExtResource("1")
 "#;
 
+    /// The script on the root node of `ALERT`.
+    const ALERT_SCRIPT: &str = "class_name Alert\nextends Node\n";
+
+    /// A script that uses the class `Alert` and the unique node `Alert`.
+    const MENU_SCRIPT: &str = "extends Node\n@onready var _alert: Alert = %Alert\n";
+
     /// A scene that inherits `alert.tscn` and sets no script.
     const RED_ALERT: &str = r#"[gd_scene format=3]
 [ext_resource type="PackedScene" path="res://alert.tscn" id="1"]
@@ -357,18 +364,21 @@ unique_name_in_owner = true
         )
     }
 
+    /// The `Alert` scene and its script, with `menu.gd` on the root of the scene
+    /// text `menu`.
+    fn alert_files(menu: &str) -> [(&str, &str); 4] {
+        [
+            ("alert.gd", ALERT_SCRIPT),
+            ("alert.tscn", ALERT),
+            ("menu.gd", MENU_SCRIPT),
+            ("menu.tscn", menu),
+        ]
+    }
+
     #[test]
     fn a_scene_and_its_root_script_are_one_target() {
         let menu = menu_scene("alert.tscn");
-        let files = [
-            ("alert.gd", "class_name Alert\nextends Node\n"),
-            ("alert.tscn", ALERT),
-            (
-                "menu.gd",
-                "extends Node\n@onready var _alert: Alert = %Alert\n",
-            ),
-            ("menu.tscn", &menu),
-        ];
+        let files = alert_files(&menu);
         let found = flagged(&files, "max = 0");
         let [violation] = found.as_slice() else {
             panic!("menu.tscn doesn't count its own root script: {found:?}");
@@ -378,18 +388,17 @@ unique_name_in_owner = true
             ("menu.gd", Some(1))
         );
         assert_eq!(violation.related.len(), 1, "{:?}", violation.related);
+        assert_eq!(violation.related[0].to.as_deref(), Some("alert.gd"));
     }
 
     #[test]
     fn an_inherited_scene_is_one_target_with_the_script_of_its_base() {
         let menu = menu_scene("red_alert.tscn");
+        let script = format!("{MENU_SCRIPT}const Base = preload(\"res://alert.tscn\")\n");
         let files = [
-            ("alert.gd", "class_name Alert\nextends Node\n"),
+            ("alert.gd", ALERT_SCRIPT),
             ("alert.tscn", ALERT),
-            (
-                "menu.gd",
-                "extends Node\n@onready var _alert: Alert = %Alert\nconst Base = preload(\"res://alert.tscn\")\n",
-            ),
+            ("menu.gd", &script),
             ("menu.tscn", &menu),
             ("red_alert.tscn", RED_ALERT),
         ];
@@ -414,21 +423,45 @@ unique_name_in_owner = true
     #[test]
     fn exempting_one_file_of_a_pair_leaves_the_other_counted() {
         let menu = menu_scene("alert.tscn");
-        let files = [
-            ("alert.gd", "class_name Alert\nextends Node\n"),
-            ("alert.tscn", ALERT),
-            (
-                "menu.gd",
-                "extends Node\n@onready var _alert: Alert = %Alert\n",
-            ),
-            ("menu.tscn", &menu),
-        ];
-        for exempt in [r#"["alert.gd"]"#, r#"["alert.tscn"]"#] {
-            let settings = format!("max = 0, exempt = {exempt}");
+        let files = alert_files(&menu);
+        for (exempt, left) in [("alert.gd", "alert.tscn"), ("alert.tscn", "alert.gd")] {
+            let settings = format!("max = 0, exempt = [\"{exempt}\"]");
             let found = counts(&files, &settings);
             assert_eq!(found, [("menu.gd".to_string(), 1)], "exempt = {exempt}");
+            let related = &flagged(&files, &settings)[0].related;
+            assert_eq!(related.len(), 1, "exempt = {exempt}: {related:?}");
+            assert_eq!(related[0].to.as_deref(), Some(left), "exempt = {exempt}");
         }
         let both = r#"max = 0, exempt = ["alert.*"]"#;
         assert_eq!(counts(&files, both), []);
+    }
+
+    #[test]
+    fn a_scene_both_instanced_and_held_in_a_property_counts_once() {
+        let spawner = r#"[gd_scene format=3]
+[ext_resource type="PackedScene" path="res://plain.tscn" id="1"]
+[node name="Spawner" type="Node"]
+scene = ExtResource("1")
+[node name="Plain" parent="." instance=ExtResource("1")]
+"#;
+        let files = [("plain.tscn", PLAIN), ("spawner.tscn", spawner)];
+        assert_eq!(counts(&files, "max = 0"), [("spawner.tscn".to_string(), 1)]);
+    }
+
+    #[test]
+    fn two_scenes_with_the_same_root_script_are_one_target() {
+        let shared = r#"[gd_scene format=3]
+[ext_resource type="Script" path="res://shared.gd" id="1"]
+[node name="Shared" type="Node"]
+script = ExtResource("1")
+"#;
+        let user = "extends Node\nconst A = preload(\"res://a.tscn\")\nconst B = preload(\"res://b.tscn\")\n";
+        let files = [
+            ("a.tscn", shared),
+            ("b.tscn", shared),
+            ("shared.gd", "extends Node\n"),
+            ("user.gd", user),
+        ];
+        assert_eq!(counts(&files, "max = 0"), [("user.gd".to_string(), 1)]);
     }
 }
