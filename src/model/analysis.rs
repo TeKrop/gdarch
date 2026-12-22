@@ -148,6 +148,11 @@ pub(crate) struct Project {
     /// The depth of each class of each script, by script path, the file's
     /// class first. Same keys as `scripts`.
     pub(crate) class_depths: BTreeMap<String, Vec<ClassDepth>>,
+    /// The overrides each script declares, by script path, as indexes into
+    /// its [`ScriptFacts::declarations`]: each `func` or `static func` that a
+    /// project class above its own class also declares, `addons/` included.
+    /// A script with none has no entry.
+    pub(crate) overrides: BTreeMap<String, BTreeSet<usize>>,
     /// What the rules read of each scene and resource, by path.
     pub(crate) scenes: BTreeMap<String, Scene>,
     /// The project script that runs on the root node of each scene, by scene

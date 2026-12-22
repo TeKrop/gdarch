@@ -301,6 +301,13 @@ pub(crate) enum DeclarationKind {
     Signal,
 }
 
+impl DeclarationKind {
+    /// Whether it is a `func` or a `static func`.
+    pub(crate) const fn is_method(self) -> bool {
+        matches!(self, Self::Func | Self::StaticFunc)
+    }
+}
+
 /// A use of another file, as the file writes it.
 #[derive(Debug, Serialize)]
 pub(crate) struct Reference {

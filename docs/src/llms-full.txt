@@ -2657,9 +2657,15 @@ depend on, so a wide class is hard to change.
 A member is public when its name has no leading `_`. Each inner class
 counts its own members, and the file's class doesn't count them.
 `const`, `enum`, inner classes and inherited members don't count.
+A method that overrides one of a project base class doesn't count
+either, since the base already declares it. The base can be any number
+of levels up, or under `addons/`, and its method can be an `@abstract
+func`.
+
 Engine virtual methods such as `_ready` start with `_`, so they never
 count, and Godot reports an error by default when a script method
-overrides any other engine method. The violation is file-level and reports the measured count.
+overrides any other engine method. The violation is file-level and
+reports the measured count, and how many overrides it leaves out.
 
 The rule never flags a script that the top-level `test-files` lists,
 since a test suite has one public method per test.
@@ -2778,7 +2784,7 @@ GDScript has no access control: every member without a leading `_` is part of wh
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `max-methods` | `20` | The most public `func` and `static func` a class may declare. |
+| `max-methods` | `20` | The most public `func` and `static func` a class may declare, without the overrides of a project base class's methods. |
 | `max-properties` | `20` | The most public `var` a class may declare. |
 | `max-signals` | `10` | The most public `signal` a class may declare. |
 
@@ -2808,7 +2814,7 @@ A threshold entry per class and kind of member, with key `methods`, `properties`
 
 ## Sources
 
-- Loose: [pylint, too-many-public-methods (R0904)](https://pylint.readthedocs.io/en/stable/user_guide/messages/refactor/too-many-public-methods.html). A Python linter. Its `max-public-methods` defaults to 20.
+- Loose: [pylint, too-many-public-methods (R0904)](https://pylint.readthedocs.io/en/stable/user_guide/messages/refactor/too-many-public-methods.html). A Python linter. Its `max-public-methods` defaults to 20. It counts overrides, and gdarch doesn't.
 
   > Used when class has too many public methods, try to reduce this to get a simpler (and so easier to use) class.
 

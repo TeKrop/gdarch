@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
     Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Setting, Source, Strength,
@@ -31,9 +31,15 @@ declare_rule! {
     /// A member is public when its name has no leading `_`. Each inner class
     /// counts its own members, and the file's class doesn't count them.
     /// `const`, `enum`, inner classes and inherited members don't count.
+    /// A method that overrides one of a project base class doesn't count
+    /// either, since the base already declares it. The base can be any number
+    /// of levels up, or under `addons/`, and its method can be an `@abstract
+    /// func`.
+    ///
     /// Engine virtual methods such as `_ready` start with `_`, so they never
     /// count, and Godot reports an error by default when a script method
-    /// overrides any other engine method. The violation is file-level and reports the measured count.
+    /// overrides any other engine method. The violation is file-level and
+    /// reports the measured count, and how many overrides it leaves out.
     ///
     /// The rule never flags a script that the top-level `test-files` lists,
     /// since a test suite has one public method per test.
@@ -91,7 +97,8 @@ declare_rule! {
             Setting {
                 name: "max-methods",
                 default: "20",
-                doc: "The most public `func` and `static func` a class may declare.",
+                doc: "The most public `func` and `static func` a class may declare, \
+                      without the overrides of a project base class's methods.",
                 fields: &[],
             },
             Setting {
@@ -151,7 +158,7 @@ declare_rule! {
                 url: "https://pylint.readthedocs.io/en/stable/user_guide/messages/refactor/too-many-public-methods.html",
                 quote: "Used when class has too many public methods, try to reduce this to get a simpler (and so easier to use) class.",
                 strength: Strength::Loose,
-                note: Some("A Python linter. Its `max-public-methods` defaults to 20."),
+                note: Some("A Python linter. Its `max-public-methods` defaults to 20. It counts overrides, and gdarch doesn't."),
             },
             Source {
                 publisher: "gdtoolkit",
@@ -207,7 +214,8 @@ impl Rule for PublicInterface {
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
         let scripts = project.scripts.iter();
         for (file, script) in scripts.filter(|(file, _)| !project.is_test(file)) {
-            out.extend(self.script_violations(file, &script.declarations));
+            let overrides = project.overrides.get(file);
+            out.extend(self.script_violations(file, counts(&script.declarations, overrides)));
         }
     }
 }
@@ -222,46 +230,81 @@ impl PublicInterface {
         }
     }
 
-    /// The violations of the script `file`, which declares `declarations`.
+    /// The violations of the script `file`, whose classes declare `counts`.
     fn script_violations<'p>(
         &'p self,
         file: &'p str,
-        declarations: &'p [Declaration],
+        counts: BTreeMap<(Option<&'p str>, Count), Found>,
     ) -> impl Iterator<Item = Violation> + 'p {
-        let counts = counts(declarations).into_iter();
-        let over = counts.filter(|&((_, count), found)| found > self.max(count));
+        let over = counts
+            .into_iter()
+            .filter(|((_, count), found)| found.new > self.max(*count));
         over.map(move |((class, count), found)| self.violation(file, class, count, found))
     }
 
-    /// The file-level violation of `file` for `found` public members of
-    /// `count` in `class`, the inner class path or `None` for the file's class.
-    fn violation(&self, file: &str, class: Option<&str>, count: Count, found: usize) -> Violation {
+    /// The file-level violation of `file` for the public members of `count`
+    /// that `found` holds for `class`, the inner class path or `None` for the
+    /// file's class.
+    fn violation(&self, file: &str, class: Option<&str>, count: Count, found: Found) -> Violation {
         let (owner, key) = class_owner_key(class, count.name());
         Violation {
             rule: Self::META.id.into(),
             path: file.to_string(),
             message: format!(
-                "{owner} declares {found} public {}, more than the max of {}",
+                "{owner} declares {} public {}{}, more than the max of {}",
+                found.new,
                 count.name(),
+                left_out(found.overrides),
                 self.max(count)
             ),
             key: vec![(file.to_string(), key)],
-            value: Some(found),
+            value: Some(found.new),
             ..Violation::default()
         }
     }
 }
 
+/// The part of the message that gives the overrides, empty when there are none.
+fn left_out(overrides: usize) -> String {
+    match overrides {
+        0 => String::new(),
+        1 => " (1 override not counted)".to_string(),
+        _ => format!(" ({overrides} overrides not counted)"),
+    }
+}
+
+/// The public members of one kind that one class declares.
+#[derive(Debug, Default, Clone, Copy)]
+struct Found {
+    /// Those that count against the max.
+    new: usize,
+    /// The methods that override one of a project base class.
+    overrides: usize,
+}
+
 /// How many public members of each kind each class of a script declares,
-/// by inner class path (`None` for the file's class) and kind.
-fn counts(declarations: &[Declaration]) -> BTreeMap<(Option<&str>, Count), usize> {
-    let mut counts = BTreeMap::new();
-    let public = declarations.iter().filter(|declaration| declaration.public);
-    for declaration in public {
-        if let Some(count) = Count::of(declaration.kind) {
-            *counts
-                .entry((declaration.class.as_deref(), count))
-                .or_default() += 1;
+/// by inner class path (`None` for the file's class) and kind. `overrides`
+/// holds the indexes of the declarations that are overrides.
+fn counts<'p>(
+    declarations: &'p [Declaration],
+    overrides: Option<&BTreeSet<usize>>,
+) -> BTreeMap<(Option<&'p str>, Count), Found> {
+    let mut counts: BTreeMap<_, Found> = BTreeMap::new();
+    let public = declarations
+        .iter()
+        .enumerate()
+        .filter(|(_, declaration)| declaration.public);
+    for (index, declaration) in public {
+        let Some(count) = Count::of(declaration.kind) else {
+            continue;
+        };
+        let found = counts
+            .entry((declaration.class.as_deref(), count))
+            .or_default();
+        if overrides.is_some_and(|overrides| overrides.contains(&index)) {
+            found.overrides += 1;
+        } else {
+            found.new += 1;
         }
     }
     counts
@@ -271,6 +314,121 @@ fn counts(declarations: &[Declaration]) -> BTreeMap<(Option<&str>, Count), usize
 mod tests {
     use super::*;
     use crate::engine::GodotVersion;
+
+    /// The message and value of each `public-interface` violation of `files`,
+    /// with `max-methods` at 1 and the other maxes at 0.
+    fn found(files: &[(&str, &str)]) -> Vec<String> {
+        let config = "[rules]\npublic-interface = { level = \"warn\", max-methods = 1, max-properties = 0, max-signals = 0 }\n";
+        let checked = crate::in_memory::check(GodotVersion::V4_7, files, config);
+        let violations = checked.expect("valid config").violations;
+        violations
+            .iter()
+            .filter(|v| v.rule == PublicInterface::META.id)
+            .map(|v| format!("{} {:?} {}", v.path, v.value, v.message))
+            .collect()
+    }
+
+    const BASE: &str =
+        "@abstract class_name Base\nextends Node\n@abstract func a()\nstatic func b():\n\tpass\n";
+
+    #[test]
+    fn an_override_of_a_project_method_does_not_count() {
+        let base = "Some(2) the script declares 2 public methods, more than the max of 1";
+        let child =
+            "extends Base\nfunc a():\n\tpass\nstatic func b():\n\tpass\nfunc c():\n\tpass\n";
+        assert_eq!(
+            found(&[("base.gd", BASE), ("child.gd", child)]),
+            [format!("base.gd {base}")]
+        );
+    }
+
+    #[test]
+    fn the_message_gives_the_overrides_when_the_rest_is_over_the_max() {
+        let child = "extends Base\nfunc a():\n\tpass\nfunc c():\n\tpass\nfunc d():\n\tpass\n";
+        let found = found(&[("base.gd", BASE), ("child.gd", child)]);
+        assert_eq!(
+            found[1],
+            "child.gd Some(2) the script declares 2 public methods (1 override not counted), more than the max of 1"
+        );
+        let child = format!("{child}static func b():\n\tpass\n");
+        let found = self::found(&[("base.gd", BASE), ("child.gd", &child)]);
+        assert_eq!(
+            found[1],
+            "child.gd Some(2) the script declares 2 public methods (2 overrides not counted), more than the max of 1"
+        );
+    }
+
+    #[test]
+    fn a_base_two_levels_up_or_under_addons_counts() {
+        let middle = "class_name Middle\nextends Base\n";
+        let child = "extends Middle\nfunc a():\n\tpass\nfunc c():\n\tpass\n";
+        let found = found(&[
+            ("addons/lib/base.gd", BASE),
+            ("child.gd", child),
+            ("middle.gd", middle),
+        ]);
+        assert!(
+            !found.iter().any(|v| v.starts_with("child.gd")),
+            "{found:?}"
+        );
+    }
+
+    #[test]
+    fn an_inner_class_leaves_out_overrides_of_a_script_or_a_sibling() {
+        let source = "extends Node\nclass Of extends Base:\n\tfunc a():\n\t\tpass\n\tfunc c():\n\t\tpass\nclass Sibling extends Of:\n\tfunc a():\n\t\tpass\n\tfunc c():\n\t\tpass\n\tfunc d():\n\t\tpass\n\tfunc e():\n\t\tpass\n";
+        let found = found(&[("a.gd", source), ("addons/base.gd", BASE)]);
+        assert_eq!(
+            found,
+            [
+                "a.gd Some(2) class `Sibling` declares 2 public methods (2 overrides not counted), more than the max of 1"
+            ]
+        );
+    }
+
+    #[test]
+    fn an_engine_or_unresolved_parent_hides_no_method() {
+        let methods = "func a():\n\tpass\nfunc queue_free():\n\tpass\n";
+        let message = "Some(2) the script declares 2 public methods, more than the max of 1";
+        let engine = format!("extends Node\n{methods}");
+        let missing = format!("extends Missing\n{methods}");
+        assert_eq!(
+            found(&[("engine.gd", &engine), ("missing.gd", &missing)]),
+            [
+                format!("engine.gd {message}"),
+                format!("missing.gd {message}")
+            ]
+        );
+    }
+
+    #[test]
+    fn a_looping_chain_ends_and_a_class_is_never_its_own_base() {
+        let methods = "func a():\n\tpass\nfunc b():\n\tpass\n";
+        let message = "Some(2) the script declares 2 public methods, more than the max of 1";
+        let itself = format!("class_name Itself\nextends Itself\n{methods}");
+        let left = format!("class_name Left\nextends Right\n{methods}");
+        let right = "class_name Right\nextends Left\n";
+        // Its chain loops without coming back to it.
+        let into = "extends Left\nfunc a():\n\tpass\nfunc c():\n\tpass\n";
+        assert_eq!(
+            found(&[
+                ("into.gd", into),
+                ("itself.gd", &itself),
+                ("left.gd", &left),
+                ("right.gd", right),
+            ]),
+            [format!("itself.gd {message}"), format!("left.gd {message}")]
+        );
+    }
+
+    #[test]
+    fn a_method_counts_when_the_base_declares_the_name_as_another_kind() {
+        let base = "class_name Base\nextends Node\nvar _a\nconst c = 1\n";
+        let child = "extends Base\nfunc c():\n\tpass\nfunc d():\n\tpass\n";
+        assert_eq!(
+            found(&[("base.gd", base), ("child.gd", child)]),
+            ["child.gd Some(2) the script declares 2 public methods, more than the max of 1"]
+        );
+    }
 
     #[test]
     fn each_class_counts_its_own_public_members_and_keys_by_inner_class() {

@@ -270,12 +270,7 @@ impl<'f> Resolver<'f> {
         let Some((&path, _)) = self.scripts.get_key_value(path) else {
             return false;
         };
-        let chain = iter::successors(Some((path, None)), |(path, class)| {
-            self.script_parent(path, class.as_deref())
-        });
-        // A chain that loops, which Godot rejects, stops after as many steps.
-        let mut chain = chain.take(self.scripts.len() + self.declared.len() + 1);
-        chain.any(|(path, class)| {
+        self.class_chain(path, None).any(|(path, class)| {
             let kind = self.declared.get(&(path, class.as_deref(), name));
             kind == Some(&DeclarationKind::ExportVar)
         })
@@ -303,27 +298,50 @@ impl<'f> Resolver<'f> {
     /// project class above it outside `addons/`. A class gdarch can't find
     /// ends the count.
     pub(super) fn depth(&self, path: &'f str, class: Option<&str>) -> usize {
-        let start = Some((path, class.map(str::to_string)));
-        let chain = iter::successors(start, |(path, class)| {
-            self.script_parent(path, class.as_deref())
-        });
         // An addon class ends the count like an engine class, since the
-        // project can't shorten its chain. A chain that loops, which Godot
-        // rejects, counts each class on it once.
-        let classes: HashSet<_> = chain
-            .take(self.scripts.len() + self.declared.len() + 1)
+        // project can't shorten its chain. The set counts each class of a
+        // chain that loops once.
+        let classes: HashSet<_> = self
+            .class_chain(path, class)
             .take_while(|(path, _)| !is_external(path))
             .collect();
         classes.len()
     }
 
-    /// The project class that the class `class` of the script `path`
-    /// extends, a sibling inner class included, or `None` for any other parent.
-    fn script_parent(
+    /// Every project class above the class `class` of the script `path`,
+    /// those under `addons/` included. A chain that loops never makes a class
+    /// its own base.
+    pub(super) fn bases(&self, path: &'f str, class: Option<&str>) -> HashSet<ClassKey<'f>> {
+        let mut classes: HashSet<_> = self.class_chain(path, class).collect();
+        classes.remove(&(path, class.map(str::to_string)));
+        classes
+    }
+
+    /// Whether the class `class` declares a `func` or `static func` `name`.
+    pub(super) fn declares_method(&self, (path, class): &ClassKey<'_>, name: &str) -> bool {
+        let kind = self.declared.get(&(*path, class.as_deref(), name));
+        kind.is_some_and(|kind| kind.is_method())
+    }
+
+    /// The class `class` of the script `path`, then each project class above
+    /// it. Unlike [`Self::chain`], it follows a sibling inner class.
+    /// A chain that loops, which Godot rejects, repeats its classes and
+    /// stops after more steps than there are classes.
+    fn class_chain(
         &self,
         path: &'f str,
         class: Option<&str>,
-    ) -> Option<(&'f str, Option<String>)> {
+    ) -> impl Iterator<Item = ClassKey<'f>> {
+        let start = Some((path, class.map(str::to_string)));
+        let chain = iter::successors(start, |(path, class)| {
+            self.script_parent(path, class.as_deref())
+        });
+        chain.take(self.scripts.len() + self.declared.len() + 1)
+    }
+
+    /// The project class that the class `class` of the script `path`
+    /// extends, a sibling inner class included, or `None` for any other parent.
+    fn script_parent(&self, path: &'f str, class: Option<&str>) -> Option<ClassKey<'f>> {
         let script = *self.scripts.get(path)?;
         let extends = script.references.iter().find(|r| extends_of(r, class))?;
         if let Target::Class(name) = &extends.target
@@ -436,6 +454,10 @@ fn enclosing_classes(reference: &Reference) -> Vec<Option<&str>> {
     }
     classes
 }
+
+/// A class of a project script: the script's path, and the inner class as
+/// `Outer.Inner`, or `None` for the file's class.
+pub(super) type ClassKey<'f> = (&'f str, Option<String>);
 
 /// A declaration's script path, enclosing class and name.
 pub(super) type Declared<'f> = (&'f str, Option<&'f str>, &'f str);
