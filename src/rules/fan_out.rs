@@ -120,9 +120,7 @@ declare_rule! {
               depends on outside itself, and calls a package with many of them \
               unstable, because any change around it forces a change in it. He gives no \
               number, so the default of 15 is gdarch's, and the rule sits in \
-              `strict` at `warn`. In seven Godot projects, 36 of the 832 scripts with a \
-              counted dependency go over 15. Another 47 count 11 to 15, and most of \
-              those do one job, such as a color field or a drawing tool.\n\n\
+              `strict` at `warn`.\n\n\
               An instance is a real dependency, and no source says that a metric should \
               ignore it. Leaving it out is gdarch's choice, because Godot's docs present \
               instancing as the way to structure a game. Counting a scene and its root \
