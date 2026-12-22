@@ -248,7 +248,7 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 | `signal-bubbling` | signals | none | recommended |
 | `signal-by-name` | signals | none | recommended |
 | `class-ref-cycle` | coupling | `exempt = []` | strict |
-| `fan-out` | coupling | `max = 10`, `exempt = []` | strict |
+| `fan-out` | coupling | `max = 15`, `exempt = []` | strict |
 | `fan-in` | coupling | `max = 8` | strict |
 | `script-inheritance-depth` | coupling | `max = 3` | strict |
 | `scene-inheritance-depth` | coupling | `max = 1` | strict |
@@ -314,6 +314,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 - **`exempt`.** Targets matching these globs don't count. The globs match the real path of the target, before a scene counts as its root script, so exempting only `alert.gd` leaves `alert.tscn` counted.
 - **regular:** the summary line, the first 3 `related` entries, then `... N more files, see --format full` when there are more (`1 more file` in the singular). **full**, `json` and `github` list every `related` entry.
 - **Sources:** Martin, package metrics (loose: no number); Godot docs, Creating instances (loose: names no metric); Godot docs, Scene organization (loose: no number).
+- **Default.** `max = 15` is gdarch's choice, since no source gives a number. [Issue 366](https://github.com/TeKrop/gdarch/issues/366) has the project data behind it.
 - **Baseline:** threshold rule, key `fan-out`, stores `value`.
 
 #### `fan-in`
