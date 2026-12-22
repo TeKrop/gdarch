@@ -87,6 +87,7 @@ pub(crate) fn build(
         autoloads: settings.autoloads.clone(),
         reach: reach::reach(&files, settings, &import_paths, resolved.uses, &resolver),
         class_depths: class_depths(scripts, &resolver),
+        overrides: overrides(scripts, &resolver),
         scenes: node_paths::analyzed_scenes(scenes, moved_scenes, &resolver),
         inherited_scenes: inherited_scenes(scenes, &resolver),
         warnings,
@@ -350,6 +351,40 @@ fn script_depths(script: &ScriptFacts, resolver: &Resolver<'_>) -> Vec<ClassDept
         class,
     });
     depths.collect()
+}
+
+/// The overrides each script declares, for [`Project::overrides`].
+fn overrides(
+    scripts: &[ScriptFacts],
+    resolver: &Resolver<'_>,
+) -> BTreeMap<String, BTreeSet<usize>> {
+    let found = scripts
+        .iter()
+        .map(|script| (script.path.clone(), script_overrides(script, resolver)));
+    found.filter(|(_, indexes)| !indexes.is_empty()).collect()
+}
+
+/// The index of each declaration of `script` that is a method a project
+/// class above its own class also declares.
+fn script_overrides(script: &ScriptFacts, resolver: &Resolver<'_>) -> BTreeSet<usize> {
+    let mut bases_by_class = BTreeMap::new();
+    let mut found = BTreeSet::new();
+    for (index, declaration) in script.declarations.iter().enumerate() {
+        if !declaration.kind.is_method() {
+            continue;
+        }
+        let class = declaration.class.as_deref();
+        let bases = bases_by_class
+            .entry(class)
+            .or_insert_with(|| resolver.bases(&script.path, class));
+        if bases
+            .iter()
+            .any(|base| resolver.declares_method(base, &declaration.name))
+        {
+            found.insert(index);
+        }
+    }
+    found
 }
 
 /// Every scene whose root node instances another file, with its depth.
