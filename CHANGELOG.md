@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0](https://github.com/TeKrop/gdarch/compare/v0.3.2...v0.4.0) - 2026-12-26
+
+### Added
+
+- Let test files use private members ([#384](https://github.com/TeKrop/gdarch/pull/384))
+- Flag an adapter that types what a wiring script keeps ([#383](https://github.com/TeKrop/gdarch/pull/383))
+- Do not flag a private static var ([#382](https://github.com/TeKrop/gdarch/pull/382))
+- [**breaking**] Replace fan-in and fan-out with overloaded-script ([#381](https://github.com/TeKrop/gdarch/pull/381))
+- Match the node types of a scene with the class matcher of [[forbid]] ([#379](https://github.com/TeKrop/gdarch/pull/379))
+
+### Fixed
+
+- Flag a string call() on a typed element and a resolved member chain ([#380](https://github.com/TeKrop/gdarch/pull/380))
+
+### Other
+
+- Say that the config page's file sets top-level defaults only
+- Say that a warn violation above its baseline does not fail the run
+- *(deps)* bump the cargo group with 2 updates ([#370](https://github.com/TeKrop/gdarch/pull/370))
+
 ## [0.3.2](https://github.com/TeKrop/gdarch/compare/v0.3.1...v0.3.2) - 2026-12-22
 
 ### Added
