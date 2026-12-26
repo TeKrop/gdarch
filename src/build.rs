@@ -52,6 +52,7 @@ pub(crate) fn build_project(
         godot,
         listed,
     );
+    project.extension_classes.clone_from(extension_classes);
     // The user can't fix an addon's code, so its unresolved items don't count (§2.3).
     project
         .unresolved

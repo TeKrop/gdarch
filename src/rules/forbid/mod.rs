@@ -319,9 +319,11 @@ impl Matchers {
     fn reads_type(&self, file: &str) -> bool {
         match FileKind::of(file) {
             Some(FileKind::Script) => self.reads_scripts(),
-            Some(FileKind::Scene) => {
-                self.reads_properties() || (self.reads_classes() && !file.ends_with(".tres"))
+            // A `.tres` file holds no node.
+            Some(FileKind::Scene) if file.rsplit('.').next() == Some("tres") => {
+                self.reads_properties()
             }
+            Some(FileKind::Scene) => self.reads_properties() || self.reads_classes(),
             _ => false,
         }
     }

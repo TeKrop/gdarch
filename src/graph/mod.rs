@@ -92,7 +92,6 @@ pub(crate) fn build(
         inherited_scenes: inherited_scenes(scenes, &resolver),
         warnings,
         godot,
-        extension_classes: extension_classes.clone(),
         disk_files,
         // Last, since the resolver borrows them.
         scripts: into_by_path(script_facts),
