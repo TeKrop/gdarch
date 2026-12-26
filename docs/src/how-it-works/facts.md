@@ -41,6 +41,7 @@ classDiagram
         node accesses
         signal uses
         signals by name
+        members by name
         private accesses
         member types
         relays
@@ -159,7 +160,8 @@ these lists is in file order.
 | signal uses | Every `connect()`, `emit()` and `await` of a signal, with the object the signal belongs to as far as the script tells, and the handler of a connection | [Signal receivers and flows](graph/signals.md) |
 | signals by name | A `connect()` or `emit_signal()` whose first argument is a string literal | `signal-by-name` |
 | private accesses | A member with a leading `_` read on another object, as in `hud._label` | `private-member-access` |
-| member types | What each member variable holds, from its type hint, a `Foo.new()` or `as Foo` value, a node lookup or an engine getter | Signal receivers |
+| member types | What each member variable holds, from its type hint, a `Foo.new()` or `as Foo` value, a node lookup or an engine getter | Signal receivers and `member-by-name` |
+| members by name | A `call()`, `callv()`, `call_deferred()`, `set()` or `get()` whose first argument is a string literal, with what it's called on as far as the script tells | `member-by-name` |
 | relays | Each function whose whole body emits one of the script's own signals | Signal flows |
 | resource paths | Each string literal that is a whole `res://` or `uid://` path | `missing-resource-path` |
 | comments | Each `#` and `##` comment with its line and column, and the lines that hold code | [Suppressions](../suppressions.md) |

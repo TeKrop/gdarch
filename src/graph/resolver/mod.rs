@@ -5,8 +5,8 @@ use std::ops::ControlFlow;
 
 use crate::engine::GodotVersion;
 use crate::model::{
-    DeclarationKind, FileKind, Mechanism, Reference, SceneFacts, ScriptFacts, Target, class_path,
-    is_external,
+    DeclarationKind, FileKind, Mechanism, OnDisk, Reference, SceneFacts, ScriptFacts, Target,
+    class_path, is_external,
 };
 
 pub(super) mod constants;
@@ -33,12 +33,9 @@ pub(super) struct Resolver<'f> {
     /// texture's in its `.import` file or a shader's in its `.uid` file.
     pub(super) asset_uids: BTreeSet<&'f str>,
     pub(super) files: BTreeSet<&'f str>,
-    /// Every file and folder on disk the walk reached, project file or not,
-    /// but not the hidden ones.
-    pub(super) existing: &'f BTreeSet<String>,
-    /// Every file and folder Godot's editor scan skips, such as one below a
-    /// `.gdignore`. They are on disk but make no dependency.
-    pub(super) hidden: &'f BTreeSet<String>,
+    /// Every file and folder on disk, project file or not. The hidden ones
+    /// make no dependency.
+    pub(super) on_disk: &'f OnDisk,
     /// The `GDExtension` class names `gdarch.toml` lists.
     pub(super) extension_classes: &'f BTreeSet<String>,
     /// The Godot version whose engine names resolve.
@@ -240,7 +237,7 @@ impl<'f> Resolver<'f> {
             return self.is_known_uid(path);
         }
         relative_path(from, path)
-            .is_some_and(|path| path.is_empty() || self.existing.contains(&path))
+            .is_some_and(|path| path.is_empty() || self.on_disk.existing.contains(&path))
     }
 
     /// Whether a project file or another file on disk has the uid `uid`.

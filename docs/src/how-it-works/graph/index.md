@@ -142,6 +142,7 @@ The analyzed project bundles the graph that every rule reads.
 | autoloads | Every `[autoload]` entry of `project.godot`, in file order |
 | scripts | Each script's [facts](../facts.md), whole |
 | class depths | How many project classes deep each class of each script is, the file's class first |
+| chain origins | What each member chain that a call names a member on holds, such as `game.hud` in `game.hud.call("go")` |
 | scenes | What the rules read of each scene and resource: nodes, `[editable]` entries and exported `NodePath` values |
 | inherited scenes | Every scene whose root instances another file |
 | warnings | One per `class_name` or uid that an earlier file declares |

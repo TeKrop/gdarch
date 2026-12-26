@@ -532,7 +532,8 @@ pub(crate) struct MemberByName {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Receiver {
-    /// An object the script can tell.
+    /// An object the script can tell, or a member chain that `graph`
+    /// resolves through other scripts.
     Object(Object),
     /// A parameter, local, loop variable or member variable of the class
     /// the code sits in, declared with no type and holding nothing the

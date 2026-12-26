@@ -155,6 +155,8 @@ impl Lookups<'_, '_> {
     }
 
     /// The nodes `object` starts at, and the members read on them after.
+    /// `Resolver::held_origin` starts the same walk for a `member-by-name`
+    /// call.
     fn start<'o>(
         &self,
         script: &ScriptFacts,

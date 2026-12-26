@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use super::Resolver;
 use super::path::relative_path;
+use crate::model::OnDisk;
 
 impl Resolver<'_> {
     /// Whether `path`, as the file `from` writes it, names nothing. A path
@@ -18,7 +19,7 @@ impl Resolver<'_> {
             return !self.is_known_uid(path);
         }
         relative_path(from, path)
-            .is_some_and(|file| !self.hidden.contains(&file) && !self.exists(from, path))
+            .is_some_and(|file| !self.on_disk.hidden.contains(&file) && !self.exists(from, path))
     }
 
     /// Whether `path`, as the file `from` writes it, names a file on disk
@@ -36,10 +37,13 @@ impl Resolver<'_> {
         let Some(file) = relative_path(from, path) else {
             return false;
         };
-        let on_disk = |path: &str| self.existing.contains(path) || self.hidden.contains(path);
+        let OnDisk {
+            existing, hidden, ..
+        } = self.on_disk;
+        let on_disk = |path: &str| existing.contains(path) || hidden.contains(path);
         on_disk(&file)
-            && !is_folder(self.existing, &file)
-            && !is_folder(self.hidden, &file)
+            && !is_folder(existing, &file)
+            && !is_folder(hidden, &file)
             && !self.files.contains(file.as_str())
             && !on_disk(&format!("{file}.uid"))
             && !on_disk(&format!("{file}.import"))
@@ -60,15 +64,16 @@ mod tests {
     use super::*;
     use crate::engine::GodotVersion;
 
-    fn set(paths: &[&str]) -> BTreeSet<String> {
-        paths.iter().map(ToString::to_string).collect()
+    fn on_disk(existing: &[&str], hidden: &[&str]) -> OnDisk {
+        let set = |paths: &[&str]| paths.iter().map(ToString::to_string).collect();
+        OnDisk {
+            existing: set(existing),
+            hidden: set(hidden),
+            files: BTreeSet::new(),
+        }
     }
 
-    fn resolver<'f>(
-        existing: &'f BTreeSet<String>,
-        hidden: &'f BTreeSet<String>,
-        extension_classes: &'f BTreeSet<String>,
-    ) -> Resolver<'f> {
+    fn resolver<'f>(on_disk: &'f OnDisk, extension_classes: &'f BTreeSet<String>) -> Resolver<'f> {
         Resolver {
             scripts: BTreeMap::new(),
             declared: HashMap::new(),
@@ -78,8 +83,7 @@ mod tests {
             uids: BTreeMap::new(),
             asset_uids: BTreeSet::new(),
             files: BTreeSet::new(),
-            existing,
-            hidden,
+            on_disk,
             extension_classes,
             godot: GodotVersion::default(),
         }
@@ -87,10 +91,12 @@ mod tests {
 
     #[test]
     fn names_nothing_accepts_a_nested_hidden_path_and_a_climbing_path() {
-        let existing = set(&["a"]);
-        let hidden = set(&["a/ignored", "a/ignored/deep", "a/ignored/deep/x.res"]);
+        let on_disk = on_disk(
+            &["a"],
+            &["a/ignored", "a/ignored/deep", "a/ignored/deep/x.res"],
+        );
         let none = BTreeSet::new();
-        let resolver = resolver(&existing, &hidden, &none);
+        let resolver = resolver(&on_disk, &none);
         assert!(!resolver.names_nothing("s.gd", "res://a/ignored/deep/x.res"));
         assert!(resolver.names_nothing("s.gd", "res://a/ignored/deep/y.res"));
         assert!(!resolver.names_nothing("s.gd", "../outside.res"));
@@ -99,10 +105,9 @@ mod tests {
 
     #[test]
     fn has_unreadable_uid_passes_a_bare_file_hidden_or_not() {
-        let existing = set(&["a.res"]);
-        let hidden = set(&["ignored", "ignored/b.res"]);
+        let on_disk = on_disk(&["a.res"], &["ignored", "ignored/b.res"]);
         let none = BTreeSet::new();
-        let resolver = resolver(&existing, &hidden, &none);
+        let resolver = resolver(&on_disk, &none);
         assert!(resolver.has_unreadable_uid("s.tscn", "res://a.res"));
         assert!(resolver.has_unreadable_uid("s.tscn", "res://ignored/b.res"));
         assert!(!resolver.has_unreadable_uid("s.tscn", "res://missing.res"));
@@ -110,17 +115,19 @@ mod tests {
 
     #[test]
     fn has_unreadable_uid_fails_with_a_uid_or_import_sibling_or_a_folder() {
-        let existing = set(&[
-            "a.gd.uid",
-            "a.gd",
-            "t.png",
-            "t.png.import",
-            "dir",
-            "dir/c.res",
-        ]);
-        let hidden = set(&["h", "h/x.res", "h/x.res.uid", "h/sub", "h/sub/y.res"]);
+        let on_disk = on_disk(
+            &[
+                "a.gd.uid",
+                "a.gd",
+                "t.png",
+                "t.png.import",
+                "dir",
+                "dir/c.res",
+            ],
+            &["h", "h/x.res", "h/x.res.uid", "h/sub", "h/sub/y.res"],
+        );
         let none = BTreeSet::new();
-        let resolver = resolver(&existing, &hidden, &none);
+        let resolver = resolver(&on_disk, &none);
         assert!(!resolver.has_unreadable_uid("s.tscn", "res://a.gd"));
         assert!(!resolver.has_unreadable_uid("s.tscn", "res://t.png"));
         assert!(!resolver.has_unreadable_uid("s.tscn", "res://h/x.res"));

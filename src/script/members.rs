@@ -73,7 +73,7 @@ pub(super) fn member_by_name(tree: &SyntaxTree, node: &SyntaxNode) -> Option<Mem
 
 /// What `base` is as the receiver of a call that names a member. `None`
 /// when the script can't tell and `base` is no variable declared with no
-/// type, such as a member chain or a method's `Callable`.
+/// type, such as an element of an untyped array.
 fn base_receiver(tree: &SyntaxTree, base: &ast::Expr) -> Option<Receiver> {
     match call_receiver(tree, base) {
         Some(object) => Some(Receiver::Object(object)),

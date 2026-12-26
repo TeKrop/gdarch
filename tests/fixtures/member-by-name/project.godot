@@ -5,3 +5,8 @@ config_version=5
 [application]
 
 config/name="member-by-name"
+
+[autoload]
+
+Global="*res://global.gd"
+Overlay="*res://overlay.tscn"
