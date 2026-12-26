@@ -1,4 +1,5 @@
-//! Resolves the member chains that `member-by-name` calls are made on.
+//! Resolves the member chains and elements that `member-by-name` calls are
+//! made on.
 use std::collections::BTreeMap;
 
 use super::resolver::Resolver;

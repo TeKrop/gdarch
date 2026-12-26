@@ -52,7 +52,8 @@ pub(crate) struct SignalUse {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) receiver: Option<String>,
     /// What the receiver is, as far as the script tells. `None` when it is
-    /// dynamic: an untyped parameter, an index or another call.
+    /// dynamic: an untyped parameter or another call. An index is kept as a
+    /// [`Step::Element`], which no connection resolves.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) object: Option<Object>,
     pub(crate) signal: String,
@@ -60,8 +61,8 @@ pub(crate) struct SignalUse {
 }
 
 /// An object as a script names it: where it starts, then each member or
-/// element read on it in turn. `shortcuts.profile_option_button` starts at the type of
-/// `shortcuts` and reads `profile_option_button`.
+/// element read on it in turn. `shortcuts.profile_option_button` starts at
+/// the type of `shortcuts` and reads `profile_option_button`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub(crate) struct Object {
     pub(crate) start: Start,

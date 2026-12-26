@@ -2,6 +2,7 @@
 source: tests/rules.rs
 expression: "regular(\"member-by-name-unknown\")"
 ---
+tests/fixtures/member-by-name-unknown/hud.gd:21:14: error[member-by-name] `call()` names the method `go` by a string
 tests/fixtures/member-by-name-unknown/screen.gd:11:13: error[member-by-name] `call()` names the method `go` by a string
 tests/fixtures/member-by-name-unknown/screen.gd:12:15: error[member-by-name] `callv()` names the method `go` by a string
 tests/fixtures/member-by-name-unknown/screen.gd:13:12: error[member-by-name] `call_deferred()` names the method `go` by a string
@@ -15,6 +16,6 @@ tests/fixtures/member-by-name-unknown/screen.gd:20:14: error[member-by-name] `ca
 tests/fixtures/member-by-name-unknown/screen.gd:22:7: error[member-by-name] `call()` names the method `go` by a string
 tests/fixtures/member-by-name-unknown/tests/test_screen.gd:8:13: error[member-by-name] `call()` names the method `go` by a string
 
-Checked 3 files (3 gd) in [TIME]
-Found 12 errors
+Checked 4 files (4 gd) in [TIME]
+Found 13 errors
 Read the rule with gdarch rule member-by-name

@@ -14,3 +14,13 @@ func refresh(_name: String) -> void:
 
 static func log_it(_name: String) -> void:
 	pass
+
+
+func logs() -> void:
+	Hud.log_it.call("ok")
+	Hud.missing.call("go")
+
+
+class Row:
+	func logs() -> void:
+		Hud.log_it.call("ok")

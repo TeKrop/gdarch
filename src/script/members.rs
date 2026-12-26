@@ -55,7 +55,8 @@ pub(super) fn member_by_name(tree: &SyntaxTree, node: &SyntaxNode) -> Option<Mem
     };
     let method = MemberMethod::of(name.text())?;
     let member = name_literal(&call.arguments().next()?)?;
-    // Resolve the receiver last: it walks scopes, and most calls are no match.
+    // `receiver` and `untyped` each walk scopes, so find them last: most calls
+    // are no match.
     let receiver = match &base {
         Some(base) => call_receiver(tree, base),
         None => Some(own(node, Vec::new())),

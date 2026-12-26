@@ -92,6 +92,15 @@ func locals_from_elements() -> void:
 func constant_element() -> void:
 	const games = [{"hud": 1}]
 	games[0].hud.call("ok")
+	var row := games[0]
+	row.get("ok")
+
+
+func bound_element(value) -> void:
+	match value:
+		[var games]:
+			var row := games[0]
+			row.get("ok")
 
 
 func hud_at(index: int) -> Hud:

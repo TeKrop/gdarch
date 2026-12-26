@@ -25,10 +25,7 @@ impl<'f> Resolver<'f> {
         name: &str,
     ) -> Option<Member<'f>> {
         let mut chain = self.chain(path, class)?;
-        let (declarer, kind) = chain.find_map(|class| {
-            let kind = self.declared.get(&(class.path, class.class, name))?;
-            Some((class, *kind))
-        })?;
+        let (declarer, kind) = chain.find_map(|class| self.declaration_in(class, name))?;
         let facts = self.scripts.get(declarer.path)?;
         let mut types = facts.member_types.iter();
         let typed =
@@ -38,6 +35,16 @@ impl<'f> Resolver<'f> {
             kind,
             origin: typed.map(|member| &member.origin),
         })
+    }
+
+    /// `class` and the kind of the member `name`, when its own body declares it.
+    fn declaration_in(
+        &self,
+        class: ScriptClass<'f>,
+        name: &str,
+    ) -> Option<(ScriptClass<'f>, DeclarationKind)> {
+        let kind = self.declared.get(&(class.path, class.class, name))?;
+        Some((class, *kind))
     }
 
     /// What `object`, named in the script at `path`, holds, read one step
@@ -89,7 +96,10 @@ impl<'f> Resolver<'f> {
             return None;
         };
         let class = class.as_deref();
-        if self.member(path, class, owner).is_some() || self.outer_declares(path, class, owner) {
+        let own = self.member(path, class, owner).map(|member| member.kind);
+        let declared = own.or_else(|| self.outer_kind(path, class, owner));
+        // Any other declaration hides the class.
+        if declared.is_some_and(|kind| kind != DeclarationKind::ClassName) {
             return None;
         }
         let origin = self.member_origin(owner, name)?;
@@ -103,19 +113,19 @@ impl<'f> Resolver<'f> {
     fn own_origin(&self, path: &str, class: Option<&str>, name: &str) -> Option<Origin> {
         match self.member(path, class, name) {
             Some(member) => member.held(),
-            None if self.outer_declares(path, class, name) => None,
+            None if self.outer_kind(path, class, name).is_some() => None,
             None => self.autoload(name).map(|_| Origin::Class(name.to_string())),
         }
     }
 
-    /// Whether a class around the class `class` of the script at `path`, the
-    /// file's included, declares `name`.
-    fn outer_declares(&self, path: &str, class: Option<&str>, name: &str) -> bool {
-        let mut outward = iter::successors(class, |class| {
+    /// The kind of the nearest declaration of `name` in the class `class` of
+    /// the script at `path` or a class around it, the file's included.
+    fn outer_kind(&self, path: &str, class: Option<&str>, name: &str) -> Option<DeclarationKind> {
+        let outward = iter::successors(class, |class| {
             class.rsplit_once('.').map(|(outer, _)| outer)
         });
-        let declares = |class| self.declared.contains_key(&(path, class, name));
-        declares(None) || outward.any(|class| declares(Some(class)))
+        let mut outward = outward.map(Some).chain(iter::once(None));
+        outward.find_map(|class| self.declared.get(&(path, class, name)).copied())
     }
 
     /// The facts of the script at `path`, then of each project script it
@@ -168,6 +178,7 @@ impl<'f> Resolver<'f> {
 pub(in crate::graph) struct Member<'f> {
     /// The script whose class declares it.
     pub(in crate::graph) declarer: &'f str,
+    /// What kind of declaration it is.
     kind: DeclarationKind,
     /// What it holds, when its declaration says.
     pub(in crate::graph) origin: Option<&'f Origin>,

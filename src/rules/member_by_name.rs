@@ -69,8 +69,7 @@ declare_rule! {
     /// still flagged.
     ///
     /// With `flag-unknown-receivers = true`, the rule also flags `call()`,
-    /// `callv()` and `call_deferred()` on a receiver gdarch can't tell. In a
-    /// project that types its code, few such calls take a real argument.
+    /// `callv()` and `call_deferred()` on a receiver gdarch can't tell.
     ///
     /// ```gdscript
     /// # passes, unless flag-unknown-receivers is on
@@ -80,11 +79,13 @@ declare_rule! {
     ///     $Hud.get_child(0).call("refresh")
     /// ```
     ///
-    /// The `Callable` of a project method still passes, as in
-    /// `spawn.call_deferred("goblin")`, and so does every receiver gdarch
-    /// knows is a `Callable`, a `Dictionary` or a `Variant`. The `Callable` of
-    /// an engine method or a signal is flagged, as in
-    /// `emit_signal.call_deferred("died")`.
+    /// Every receiver gdarch knows is a `Callable`, a `Dictionary` or a
+    /// `Variant` still passes. So does a project method that gdarch finds in
+    /// the script's own class, in a class it extends, on an object whose type
+    /// it can tell or on a `class_name`, as in `spawn.call_deferred("goblin")`
+    /// or `Util.log_it.call("x")`. Any other method is flagged, even when its
+    /// first argument is a real string. The usual case is an engine method, as
+    /// in `emit_signal.call_deferred("died")`.
     pub(crate) struct MemberByName {
         #[serde(default)]
         flag_unknown_receivers: bool,

@@ -30,9 +30,6 @@ pub(super) fn object(tree: &SyntaxTree, expr: &ast::Expr) -> Option<Object> {
 /// it holds, and a name that class doesn't declare stays a member of its
 /// object. `None` when the script can't tell, as for a local constant.
 pub(super) fn call_receiver(tree: &SyntaxTree, expr: &ast::Expr) -> Option<Object> {
-    if starts_at_constant(expr) {
-        return None;
-    }
     let object = object(tree, expr)?;
     let (Start::Own { .. }, [Step::Member(member)]) = (&object.start, object.steps.as_slice())
     else {
@@ -44,30 +41,16 @@ pub(super) fn call_receiver(tree: &SyntaxTree, expr: &ast::Expr) -> Option<Objec
     Some(held(declared(tree, &declaration)?))
 }
 
-/// Whether `expr` starts at a bare name that a `const` or a `match` binding
-/// of a function around it declares.
+/// Whether a `const` or a `match` binding of a function around `at`
+/// declares `name`.
 // shortcut: it hides the name in the whole function, not only after its
 // declaration. Upgrade if a false negative shows up in a corpus.
-fn starts_at_constant(expr: &ast::Expr) -> bool {
-    let Some(name) = first_name(expr) else {
-        return false;
-    };
-    let functions = expr.syntax().ancestors().filter(is_local_scope);
+fn is_local_constant(at: &SyntaxNode, name: &str) -> bool {
+    let functions = at.ancestors().filter(is_local_scope);
     let mut constants = functions
         .flat_map(|function| function.descendants())
         .filter_map(constant_name);
-    constants.any(|constant| constant.text() == name.text())
-}
-
-/// The bare name `expr` starts at: `a` in `a`, `a.b`, `(a.b).c` and `a[0]`.
-fn first_name(expr: &ast::Expr) -> Option<SyntaxToken> {
-    match expr {
-        ast::Expr::Paren(paren) => first_name(&paren.inner()?),
-        ast::Expr::Attribute(attribute) => first_name(&attribute.base()?),
-        ast::Expr::Subscript(element) => first_name(&element.base()?),
-        ast::Expr::Name(name) => name.name(),
-        _ => None,
-    }
+    constants.any(|constant| constant.text() == name)
 }
 
 /// The name `node` declares when it is a `const` or a `match` binding.
@@ -107,8 +90,8 @@ fn declaration_of(expr: &ast::Expr) -> Option<SyntaxNode> {
 }
 
 /// Whether `declaration` gives its variable no type: no `: Type`, no
-/// `:=`, no typed array to loop over and no value that may hold a
-/// `Callable`.
+/// `:=`, no typed array to loop over and no name or member chain as its
+/// value, which may hold a `Callable`.
 fn is_untyped(declaration: &SyntaxNode) -> bool {
     declared_type(declaration).is_none()
         && !infers_type(declaration)
@@ -213,11 +196,13 @@ fn read_element(tree: &SyntaxTree, element: &ast::SubscriptExpr) -> Option<Objec
 }
 
 /// The bare name `name`: what the local or parameter that declares it
-/// holds, else a member of the object of the class it sits in.
+/// holds, else a member of the object of the class it sits in. `None` for a
+/// local constant.
 fn bare_name(tree: &SyntaxTree, name: &ast::NameRef) -> Option<Object> {
     let text = name.name()?.text().to_string();
     match local(name.syntax(), &text) {
         Some(declaration) => local_object(tree, &declaration),
+        None if is_local_constant(name.syntax(), &text) => None,
         None => Some(own(name.syntax(), vec![Step::Member(text)])),
     }
 }

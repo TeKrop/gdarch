@@ -533,8 +533,8 @@ pub(crate) struct MemberByName {
     pub(crate) receiver: Option<Object>,
     /// Whether the call is made on a variable declared with no type: a
     /// parameter, local, loop variable or member variable of the class the
-    /// code sits in, whose value can't be a `Callable` as far as the script
-    /// tells.
+    /// code sits in, whose value is no name or member chain. It matters only
+    /// when `receiver` is `None` or doesn't resolve.
     pub(crate) untyped: bool,
     pub(crate) span: Span,
 }

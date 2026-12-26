@@ -153,8 +153,8 @@ pub(crate) struct Project {
     /// project class above its own class also declares, `addons/` included.
     /// A script with none has no entry.
     pub(crate) overrides: BTreeMap<String, BTreeSet<usize>>,
-    /// What the member chain that a call names a member on holds, such as
-    /// `game.hud` in `game.hud.call("go")`, by script path, then by index
+    /// What the member chain or element that a call names a member on holds,
+    /// such as `game.hud` in `game.hud.call("go")` or `games[0]`, by script path, then by index
     /// into its [`ScriptFacts::members_by_name`]. A chain gdarch can't
     /// resolve has no entry.
     pub(crate) chain_origins: BTreeMap<String, BTreeMap<usize, Origin>>,
