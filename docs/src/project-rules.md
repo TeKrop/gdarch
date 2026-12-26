@@ -102,6 +102,8 @@ An entry is a dotted class name as the code writes it: `Timer`, `GameLog.Entry` 
 
 gdarch never resolves a name. Inside `game_log.gd` or a subclass of `GameLog`, the code can write `Entry` alone, which doesn't match `GameLog.Entry`. When your rule should flag it there too, add `Entry`.
 
+A class that [`extension-classes`](config.md#extension-classes) lists counts as a class name, in scripts too. An extension class that isn't listed matches only in scenes.
+
 In a scene, gdarch compares an entry with the type the `[node]` header writes. These nodes never match:
 
 - An instanced node, which has no type in its header.
@@ -121,7 +123,7 @@ In every matcher, a string instead of a list, an empty list, an empty entry and 
 These entries give a config warning:
 
 - an entry that repeats one of the same list;
-- a `class` entry that names no class of the target Godot version, no class of [`extension-classes`](config.md#extension-classes), no `class_name`, inner class or enum of the project and no node type of a scene, or one with `*` that matches none of them;
+- a `class` entry that names no class of the target Godot version, no class of [`extension-classes`](config.md#extension-classes), no `class_name`, inner class or enum of the project and no node type of a scene the rule reads, or one with `*` that matches none of them;
 - a `class` entry that names an autoload.
 
 gdarch doesn't check the names in `call`, `emit` and `scene_property` entries, so a typo such as `call = ["prnt"]` flags nothing and gives no warning.

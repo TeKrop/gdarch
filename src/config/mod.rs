@@ -45,7 +45,9 @@ struct Raw {
     #[cfg_attr(test, schemars(with = "Vec<String>"))]
     exclude: Vec<Spanned<String>>,
     /// Class names a `GDExtension` library registers, which gdarch resolves as
-    /// engine classes it knows no members of.
+    /// engine classes it knows no members of. The `class` entries of `[[forbid]]`
+    /// match a listed class in scripts and scenes, and any other extension class
+    /// in scenes only.
     #[serde(default, rename = "extension-classes")]
     #[cfg_attr(test, schemars(with = "Vec<String>"))]
     extension_classes: Vec<Spanned<String>>,

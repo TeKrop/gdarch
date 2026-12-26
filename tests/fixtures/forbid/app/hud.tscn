@@ -12,3 +12,5 @@ text = "Game.label"
 [node name="Clip" type="ClipPlayer" parent="."]
 
 [node name="Timer" parent="." instance=ExtResource("1_panel")]
+
+[node name="Zone" type="Area2D" parent="."]

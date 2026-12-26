@@ -416,6 +416,30 @@ fn an_extension_class_entry_gets_no_warning() {
     );
 }
 
+/// A node type counts only in a scene the rule reads: `ClipPlayer` warns
+/// when `paths` leaves out the scene that writes it.
+#[test]
+fn a_node_type_of_an_unread_scene_warns() {
+    let config = fixture("config").join("forbid-class-unread-scene.toml");
+    let outcome = check_config(&fixture("forbid"), config).unwrap();
+    let warnings: Vec<String> = outcome.warnings.iter().map(ToString::to_string).collect();
+    assert!(
+        warnings.len() == 1 && warnings[0].contains("`class` entry `ClipPlayer` names no class"),
+        "{warnings:?}"
+    );
+}
+
+/// A `class` entry matches the type of a node as written: not its base
+/// class, nor the type of a `[sub_resource]` or `[ext_resource]`.
+#[test]
+fn a_class_entry_matches_only_the_written_node_type() {
+    let config = fixture("config").join("forbid-class-node-types.toml");
+    let outcome = check_config(&fixture("forbid"), config).unwrap();
+    let report = report(&outcome);
+    assert_eq!(report.matches("error[node-types]").count(), 1, "{report}");
+    assert!(report.contains("Matches `Area2D`."), "{report}");
+}
+
 /// A `.tres` file holds no node, so a rule with only `class` reads none.
 #[test]
 fn a_class_rule_reads_no_resource_file() {

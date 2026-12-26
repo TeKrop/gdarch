@@ -46,6 +46,13 @@ impl FileKind {
     }
 }
 
+/// Whether the file at `path` is a `.tres` resource, which [`FileKind::of`]
+/// counts as a [`FileKind::Scene`].
+pub(crate) fn is_tres(path: &str) -> bool {
+    path.rsplit_once('.')
+        .is_some_and(|(_, extension)| extension == "tres")
+}
+
 /// The uid a `.uid` file gives: `player.gd.uid` holds the uid of `player.gd`.
 #[derive(Debug)]
 pub(crate) struct UidFile {

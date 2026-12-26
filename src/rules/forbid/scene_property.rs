@@ -51,8 +51,7 @@ impl ProjectRule {
         &self,
         project: &'p Project,
     ) -> impl Iterator<Item = (&'p String, &'p SceneProperty)> {
-        let scenes = self.read_files(project);
-        let scenes = scenes.filter_map(|file| Some((file, project.scenes.get(file)?)));
+        let scenes = self.read_scenes(project);
         scenes.flat_map(|(file, scene)| {
             scene
                 .properties

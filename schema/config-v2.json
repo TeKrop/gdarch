@@ -13,7 +13,7 @@
       }
     },
     "extension-classes": {
-      "description": "Class names a `GDExtension` library registers, which gdarch resolves as\nengine classes it knows no members of.",
+      "description": "Class names a `GDExtension` library registers, which gdarch resolves as\nengine classes it knows no members of. The `class` entries of `[[forbid]]`\nmatch a listed class in scripts and scenes, and any other extension class\nin scenes only.",
       "type": "array",
       "default": [],
       "items": {

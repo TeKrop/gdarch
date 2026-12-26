@@ -1,0 +1,8 @@
+# `app/hud.tscn` writes an `Area2D` node, a subclass of `CollisionObject2D`,
+# and a `PackedScene` ext_resource. `app/panel.tscn` writes a
+# `ShaderMaterial` sub_resource.
+[[forbid]]
+id = "node-types"
+message = "Pick another node."
+class = ["CollisionObject2D", "PackedScene", "ShaderMaterial", "Area2D"]
+paths = ["app/**/*.tscn"]
