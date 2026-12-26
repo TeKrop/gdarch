@@ -190,13 +190,13 @@ const EXAMPLES: &[(&str, &str)] = &[
     ),
 ];
 
-/// The configuration reference: a file with every default, then each
+/// The configuration reference: a file with the top-level defaults, then each
 /// top-level key with its examples, then each type, from the doc comments
 /// `schema` carries.
 pub(super) fn config_page(schema: &Value) -> String {
     let properties = schema["properties"].as_object().unwrap();
     let mut page = format!(
-        "{}\ngdarch reads `gdarch.toml` next to `project.godot`, and `--config` names another file. `gdarch init` writes a starter file whose first line links to this page. `schema/config-v3.json` describes the same keys for editors.\n\nThis file holds every default, so gdarch runs the same with it as with no file:\n\n```toml\n{}```\n",
+        "{}\ngdarch reads `gdarch.toml` next to `project.godot`, and `--config` names another file. `gdarch init` writes a starter file whose first line links to this page. `schema/config-v3.json` describes the same keys for editors.\n\nThis file sets each top-level key that has a default to that default, so gdarch runs the same with it as with no file:\n\n```toml\n{}```\n\nIt leaves out the settings of each rule. The [rule pages](rules/index.md) list their defaults.\n",
         page_title("settings", DiataxisKind::Reference, "Configuration"),
         default_file(properties)
     );

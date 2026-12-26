@@ -1486,7 +1486,7 @@ No aliases, no `watch` and no `new-rule` scaffold.
 | Presets: one table of the rules any preset holds, with what each flags and its level in each preset | generated |
 | Sources: every source, with the rules that cite it | generated |
 | Project rules guide | hand |
-| Configuration reference, from doc comments on the config types: a file with every default, then each key with an example | generated |
+| Configuration reference, from doc comments on the config types: a file with the top-level defaults, then each key with an example | generated |
 | Suppressions and baseline | hand |
 | Output formats and exit codes, linking to the output schema | hand |
 | CLI reference, from clap: each command's help, with its description and examples, in the terminal palette | generated |

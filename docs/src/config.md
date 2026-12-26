@@ -8,7 +8,7 @@ tags:
 
 gdarch reads `gdarch.toml` next to `project.godot`, and `--config` names another file. `gdarch init` writes a starter file whose first line links to this page. `schema/config-v3.json` describes the same keys for editors.
 
-This file holds every default, so gdarch runs the same with it as with no file:
+This file sets each top-level key that has a default to that default, so gdarch runs the same with it as with no file:
 
 ```toml
 exclude = []
@@ -21,6 +21,8 @@ wiring-scripts = []
 
 [rules]
 ```
+
+It leaves out the settings of each rule. The [rule pages](rules/index.md) list their defaults.
 
 ## `exclude`
 
