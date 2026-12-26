@@ -2233,7 +2233,7 @@ func heal(target) -> void:
 ```
 
 In a script that the top-level `test-files` lists, a name that starts
-with `_` passes, since a test sometimes has to read private state.
+with `_` passes, since a test sometimes has to use private members.
 `game.get("_parts")` passes there, and `page.set("compact", true)` is
 still flagged.
 
@@ -2980,9 +2980,10 @@ same value: it is global state. Inner classes are checked too.
 A private `static var`, whose name starts with `_`, passes, so a cache
 such as `_cache` needs no suppression. This relies on
 `private-member-access`, which flags a script that reads or writes
-`Icons._cache`. When that rule is `off` or excludes a file, or in
-a file that `test-files` lists, gdarch doesn't flag such an access.
-Neither rule flags a subclass that uses the bare name `_cache`.
+`Icons._cache`. gdarch doesn't flag such an access in a file that
+`private-member-access` excludes or that `test-files` lists, or
+anywhere when `private-member-access` is `off`. Neither rule flags a
+subclass that uses the bare name `_cache`.
 
 Files that may keep static state go in the rule's `exclude`.
 
@@ -4185,9 +4186,6 @@ reaches into code its author may change without notice.
 Engine virtual methods such as `_ready` pass, because the engine
 declares them with the `_` itself.
 
-The rule never flags a script that the top-level `test-files` lists,
-since a test sometimes has to read private state.
-
 ```gdscript
 player._health -= 10           # flagged
 hud._refresh()                 # flagged
@@ -4198,6 +4196,9 @@ super._ready()                 # passes
 player.health -= 10            # passes
 $Child._ready()                # passes, an engine virtual method
 ```
+
+The rule never flags a script that the top-level `test-files` lists,
+since a test sometimes has to use private members.
 
 ## How to fix
 

@@ -13,9 +13,6 @@ declare_rule! {
     /// Engine virtual methods such as `_ready` pass, because the engine
     /// declares them with the `_` itself.
     ///
-    /// The rule never flags a script that the top-level `test-files` lists,
-    /// since a test sometimes has to read private state.
-    ///
     /// ```gdscript
     /// player._health -= 10           # flagged
     /// hud._refresh()                 # flagged
@@ -26,6 +23,9 @@ declare_rule! {
     /// player.health -= 10            # passes
     /// $Child._ready()                # passes, an engine virtual method
     /// ```
+    ///
+    /// The rule never flags a script that the top-level `test-files` lists,
+    /// since a test sometimes has to use private members.
     pub(crate) struct PrivateMemberAccess {}
     meta: Meta {
         id: "private-member-access",

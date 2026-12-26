@@ -1247,11 +1247,6 @@ mod tests {
                 r#""warn""#,
                 "func f(b):\n\tb._x()\n",
             ),
-            (
-                "member-by-name",
-                r#""warn""#,
-                "func f():\n\t$A.get(\"_x\")\n",
-            ),
         ] {
             assert_skips_test_files(id, entry, source);
         }
@@ -1261,12 +1256,25 @@ mod tests {
     fn other_rules_still_flag_test_files() {
         let files = [(
             "tests/a.gd",
-            "const X = preload(\"res://gone.gd\")\nfunc f():\n\t$A.set(\"x\", 1)\n\tprint(1)\n",
+            "const X = preload(\"res://gone.gd\")\nstatic var best := 0\nfunc f():\n\tprint(1)\n",
         )];
         let text = "test-files = [\"tests\"]\npreset = \"strict\"\n\n[[forbid]]\nid = \"no-print\"\nmessage = \"No print.\"\npaths = [\"tests/\"]\ncall = [\"print\"]\n";
-        for id in ["missing-resource-path", "member-by-name", "no-print"] {
+        for id in ["missing-resource-path", "static-var", "no-print"] {
             assert_eq!(flagged_paths(&files, text, id), ["tests/a.gd"], "{id}");
         }
+    }
+
+    #[test]
+    fn member_by_name_skips_only_private_names_in_test_files() {
+        let private = "func f():\n\t$A.get(\"_x\")\n";
+        let public = "func f():\n\t$A.set(\"x\", 1)\n";
+        let text = "test-files = [\"tests\"]\n[rules]\nmember-by-name = \"warn\"\n";
+        let flagged = |tested| {
+            let files = [("app/a.gd", private), ("tests/a.gd", tested)];
+            flagged_paths(&files, text, "member-by-name")
+        };
+        assert_eq!(flagged(private), ["app/a.gd"]);
+        assert_eq!(flagged(public), ["app/a.gd", "tests/a.gd"]);
     }
 
     #[test]
