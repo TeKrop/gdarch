@@ -26,3 +26,4 @@ Keep the main context small:
 - `/code-review` already runs its two reviews in fresh sub-agents, so call it as is.
 - `/beautiful-rust:rust-review` does not. Run it in a subagent with a fresh context. Pass it the branch name and the base to diff against, and have it return only the findings.
 - Fix review findings (steps 2, 4 and 8) in a subagent too. Give it the findings and the branch, and have it return a short summary of what it changed.
+- Read Rust code through CodeGraph, by symbol name. Print at most 150 lines per command: read the section you need of `SPEC.md`, the `justfile` or a doc page, and run `git diff --stat` before a diff. Send longer output to a file in the session scratchpad, and print only the exit code and the errors.
