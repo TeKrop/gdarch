@@ -85,12 +85,11 @@ declare_rule! {
     /// Flags code that names an adapter of a declared port, outside the
     /// adapter's own file and the `wiring-scripts`. In a wiring script, it
     /// flags only the type of what the script keeps and of a value that
-    /// already exists. A port is a script that
-    /// says what the game needs, such as saving and loading a score. An
-    /// adapter is a script that `extends` the port, directly or through
-    /// another adapter, and does the work with one technology. Code that names
-    /// the port keeps working when the adapter changes, and code that names
-    /// the adapter doesn't.
+    /// already exists. A port is a script that says what the game needs, such
+    /// as saving and loading a score. An adapter is a script that `extends`
+    /// the port, directly or through another adapter, and does the work with
+    /// one technology. Code that names the port keeps working when the adapter
+    /// changes, and code that names the adapter doesn't.
     ///
     /// A script names an adapter through its `class_name`, in a type hint, a
     /// value or a `.new()` call, or through its path in `preload()` or
@@ -113,15 +112,19 @@ declare_rule! {
     /// type written through a constant, as in
     /// `const Adapter = preload("file_storage.gd")`, isn't either.
     ///
-    /// A wiring script doesn't get the adapter back from the port either.
-    /// `storage is FileStorage` and `storage as FileStorage` are flagged there,
-    /// and so is a node lookup such as `$Storage as FileStorage`, since the
-    /// scene chose that adapter. A cast of what the script creates or loads
-    /// passes, as in
-    /// `preload("file_storage.tscn").instantiate() as FileStorage`. A local
-    /// `var local: FileStorage = storage` is flagged when `storage` is a node
-    /// lookup, or a variable or parameter whose written type isn't an adapter.
-    /// When gdarch finds no written type for the value, the variable passes.
+    /// A wiring script doesn't get the adapter back from the port either. The
+    /// rule flags `storage is FileStorage` and `storage as FileStorage` there,
+    /// and a node lookup such as `$Storage as FileStorage`, since the scene
+    /// chose that adapter. A cast of what the script creates or loads passes,
+    /// as in `preload("file_storage.tscn").instantiate() as FileStorage`.
+    ///
+    /// The rule also flags a local `var local: FileStorage = storage`, when
+    /// `storage` is a node lookup, or a variable or parameter that the script
+    /// types with a class other than an adapter. The local passes when gdarch
+    /// can't tell the class from that declaration: a value with no written type,
+    /// a type written through a constant, an inner class or a dotted type. A
+    /// function call, an element such as `storages[0]` and a cast such as
+    /// `$Storage as Storage` pass too.
     ///
     /// A script that the top-level `test-files` lists may name adapters too,
     /// since the test of an adapter has to create it.
@@ -346,14 +349,20 @@ fn types_what_it_keeps(project: &Project, d: &Dependency) -> bool {
 
 /// Whether `d` gives its script an adapter back from a value it already has. A
 /// variable typed with one of `adapters` already gives it.
-fn downcasts_a_value(project: &Project, adapters: &BTreeMap<&str, &str>, d: &Dependency) -> bool {
-    let downcasts = project.scripts.get(&d.from).map(|facts| &facts.downcasts);
-    let mut downcasts = downcasts.into_iter().flatten();
-    let Some(downcast) = downcasts.find(|downcast| downcast.span == d.span) else {
+fn types_an_existing_value(
+    project: &Project,
+    adapters: &BTreeMap<&str, &str>,
+    d: &Dependency,
+) -> bool {
+    let facts = project.scripts.get(&d.from);
+    let mut types = facts
+        .into_iter()
+        .flat_map(|facts| &facts.existing_value_types);
+    let Some(existing) = types.find(|existing| existing.span == d.span) else {
         return false;
     };
     let mut named = project.dependencies.iter().filter(|n| n.from == d.from);
-    !named.any(|n| Some(n.span) == downcast.from && adapters.contains_key(n.to.as_str()))
+    !named.any(|n| Some(n.span) == existing.declared_as && adapters.contains_key(n.to.as_str()))
 }
 
 /// How the message says where `d` names an adapter, or `None` where it may: in
@@ -373,7 +382,7 @@ fn flagged_place(
     if types_what_it_keeps(project, d) {
         return Some("as the type of a member variable, a parameter or a return value");
     }
-    downcasts_a_value(project, adapters, d).then_some("as the type of an existing value")
+    types_an_existing_value(project, adapters, d).then_some("as the type of an existing value")
 }
 
 /// The violation for `d`, which names an adapter of `port` at `place`.
@@ -532,6 +541,35 @@ mod tests {
         for line in passing {
             let source = format!("{line}\nconst Alias = preload(\"res://file.gd\")");
             assert_eq!(function_lines(&source), [0; 0], "{line}");
+        }
+    }
+
+    #[test]
+    fn a_value_types_a_local_by_the_declaration_it_names() {
+        let member = "var s: Storage\n";
+        let found = [
+            ("func f(x):\n\tmatch x:\n\t\tvar s: var a: File = s", None),
+            ("func f():\n\tconst s = null\n\tvar a: File = s", None),
+            ("var b:\n\tset(s):\n\t\tvar a: File = s", None),
+            ("var b:\n\tset(v):\n\t\tvar a: File = s", Some(4)),
+            (
+                "class In extends File:\n\tpass\nfunc f(p: In):\n\tvar a: File = p",
+                None,
+            ),
+            (
+                "class In:\n\tconst Storage = 3\nfunc f():\n\tvar a: File = s",
+                Some(5),
+            ),
+            (
+                "func g():\n\tconst Storage = 3\nfunc f():\n\tvar a: File = s",
+                Some(5),
+            ),
+            ("func f(p: File.In):\n\tvar a: File = p", None),
+            ("func f():\n\tvar a: File = $File as Storage", None),
+        ];
+        for (source, line) in found {
+            let lines = wiring_lines(&format!("{member}{source}\n"));
+            assert_eq!(lines, Vec::from_iter(line), "{source}");
         }
     }
 }

@@ -11,12 +11,11 @@ tags:
 Flags code that names an adapter of a declared port, outside the
 adapter's own file and the `wiring-scripts`. In a wiring script, it
 flags only the type of what the script keeps and of a value that
-already exists. A port is a script that
-says what the game needs, such as saving and loading a score. An
-adapter is a script that `extends` the port, directly or through
-another adapter, and does the work with one technology. Code that names
-the port keeps working when the adapter changes, and code that names
-the adapter doesn't.
+already exists. A port is a script that says what the game needs, such
+as saving and loading a score. An adapter is a script that `extends`
+the port, directly or through another adapter, and does the work with
+one technology. Code that names the port keeps working when the adapter
+changes, and code that names the adapter doesn't.
 
 A script names an adapter through its `class_name`, in a type hint, a
 value or a `.new()` call, or through its path in `preload()` or
@@ -39,15 +38,19 @@ inner class of the adapter, as in `FileStorage.Mode`, isn't flagged. A
 type written through a constant, as in
 `const Adapter = preload("file_storage.gd")`, isn't either.
 
-A wiring script doesn't get the adapter back from the port either.
-`storage is FileStorage` and `storage as FileStorage` are flagged there,
-and so is a node lookup such as `$Storage as FileStorage`, since the
-scene chose that adapter. A cast of what the script creates or loads
-passes, as in
-`preload("file_storage.tscn").instantiate() as FileStorage`. A local
-`var local: FileStorage = storage` is flagged when `storage` is a node
-lookup, or a variable or parameter whose written type isn't an adapter.
-When gdarch finds no written type for the value, the variable passes.
+A wiring script doesn't get the adapter back from the port either. The
+rule flags `storage is FileStorage` and `storage as FileStorage` there,
+and a node lookup such as `$Storage as FileStorage`, since the scene
+chose that adapter. A cast of what the script creates or loads passes,
+as in `preload("file_storage.tscn").instantiate() as FileStorage`.
+
+The rule also flags a local `var local: FileStorage = storage`, when
+`storage` is a node lookup, or a variable or parameter that the script
+types with a class other than an adapter. The local passes when gdarch
+can't tell the class from that declaration: a value with no written type,
+a type written through a constant, an inner class or a dotted type. A
+function call, an element such as `storages[0]` and a cast such as
+`$Storage as Storage` pass too.
 
 A script that the top-level `test-files` lists may name adapters too,
 since the test of an adapter has to create it.

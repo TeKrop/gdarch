@@ -3,28 +3,33 @@ use gdsyntax::ast::{self, AstNode};
 use gdsyntax::kind::SyntaxKind;
 use gdsyntax::{SyntaxNode, SyntaxToken, SyntaxTree};
 
-use super::kept_types::{holder, sole_name};
 use super::node_access::node_access;
-use super::objects::{declaration_of, declared_type, is_member_variable, unparenthesized};
+use super::objects::{
+    declaration_of, declared_type, hides_class, holder, is_member_variable, sole_name,
+    unparenthesized,
+};
 use super::token_span;
-use crate::model::Downcast;
+use crate::model::ExistingValueType;
 
-/// The downcast that the type `node` makes: `Foo` in `x is Foo`, in `x as Foo`
-/// when `x` creates or loads nothing, or in a local `var y: Foo = x`. A type
-/// argument of a test or a cast, as in `x is Array[Foo]`, counts too. A dotted
-/// type doesn't, as in `kept_type`.
-pub(super) fn downcast(tree: &SyntaxTree, node: &SyntaxNode) -> Option<Downcast> {
+/// The type `node` that a script gives an existing value: `Foo` in `x is Foo`,
+/// in `x as Foo` when `x` creates or loads nothing, or in a local
+/// `var y: Foo = x`. A type argument of a test or a cast, as in
+/// `x is Array[Foo]`, counts too. A dotted type doesn't, as in `kept_type`.
+pub(super) fn existing_value_type(
+    tree: &SyntaxTree,
+    node: &SyntaxNode,
+) -> Option<ExistingValueType> {
     let written = ast::Type::cast(node.clone())?;
     let name = sole_name(&written)?;
     let holder = holder(node)?;
-    let is_downcast = match holder.kind() {
+    let has_value = match holder.kind() {
         SyntaxKind::TYPE_TEST => true,
         SyntaxKind::CAST => casts_existing_value(&holder),
-        _ => return local_downcast(tree, &written, &name),
+        _ => return local_type(tree, &written, &name),
     };
-    is_downcast.then(|| Downcast {
+    has_value.then(|| ExistingValueType {
         span: token_span(tree, &name),
-        from: None,
+        declared_as: None,
     })
 }
 
@@ -66,28 +71,29 @@ fn is_creating_method(method: &ast::AttributeExpr) -> bool {
     }
 }
 
-/// The downcast of a local variable typed `written`, by its name `name`, when
-/// its value is a node lookup or a variable whose declaration writes a type.
-// shortcut: a call, an element and a variable with no written type pass, since
-// their type isn't in one declaration. Use `Resolver` if a project needs them.
-fn local_downcast(tree: &SyntaxTree, written: &ast::Type, name: &SyntaxToken) -> Option<Downcast> {
+/// The type `written`, by its name `name`, of a local variable whose value is a node lookup or a variable whose declaration writes a type.
+// shortcut: a call, a cast, an element, a variable with no written type, a dotted
+// type, a constant and an inner class give `None`, since telling their class takes more
+// than one declaration. Use `Resolver` if a project needs them.
+fn local_type(
+    tree: &SyntaxTree,
+    written: &ast::Type,
+    name: &SyntaxToken,
+) -> Option<ExistingValueType> {
     let holder = written.syntax().parent()?;
     let var = ast::Var::cast(holder).filter(|var| !is_member_variable(var.syntax()))?;
     let value = unparenthesized(var.initializer()?)?;
     let span = token_span(tree, name);
     if node_access(tree, value.syntax()).is_some() {
-        return Some(Downcast { span, from: None });
+        return Some(ExistingValueType {
+            span,
+            declared_as: None,
+        });
     }
-    let from = sole_name(&declared_type(&declaration_of(&value)?)?)?;
-    (!is_constant(tree, from.text())).then(|| Downcast {
+    let declaration = declaration_of(&value)?;
+    let declared_as = sole_name(&declared_type(&declaration)?)?;
+    (!hides_class(&declaration, declared_as.text())).then(|| ExistingValueType {
         span,
-        from: Some(token_span(tree, &from)),
+        declared_as: Some(token_span(tree, &declared_as)),
     })
-}
-
-/// Whether the file declares a constant `name`, which may stand for any class.
-fn is_constant(tree: &SyntaxTree, name: &str) -> bool {
-    let nodes = tree.root().descendants();
-    let mut constants = nodes.filter_map(ast::Const::cast);
-    constants.any(|constant| constant.name().is_some_and(|n| n.text() == name))
 }

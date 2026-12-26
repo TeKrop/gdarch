@@ -77,7 +77,11 @@ pub(super) fn declaration_of(expr: &ast::Expr) -> Option<SyntaxNode> {
         ast::Expr::Name(name) => {
             let token = name.name()?;
             let text = token.text();
-            local(name.syntax(), text).or_else(|| class_member(name.syntax(), text))
+            let at = name.syntax();
+            local(at, text).or_else(|| {
+                let member = class_member(at, text)?;
+                (!is_local_constant(at, text)).then_some(member)
+            })
         }
         ast::Expr::Attribute(attribute) => {
             let ast::Expr::SelfExpr(_) = unparenthesized(attribute.base()?)? else {
@@ -357,7 +361,8 @@ fn scope_variable(node: &SyntaxNode, name: &str, position: TextSize) -> Option<S
     }
     let params = ast::Func::cast(node.clone())
         .and_then(|func| func.params())
-        .or_else(|| ast::LambdaExpr::cast(node.clone())?.params())?;
+        .or_else(|| ast::LambdaExpr::cast(node.clone())?.params())
+        .or_else(|| ast::Setter::cast(node.clone())?.params())?;
     let mut earlier = params
         .params()
         .filter(|param| param.syntax().text_range().end() <= position);
@@ -378,6 +383,38 @@ fn class_member(at: &SyntaxNode, name: &str) -> Option<SyntaxNode> {
     let members = body.children().filter_map(ast::Var::cast);
     let mut named = members.filter(|var| var.name().is_some_and(|n| n.text() == name));
     named.next().map(|var| var.syntax().clone())
+}
+
+/// Whether the code at `at` sees a constant or an inner class `name`, which
+/// hides a project class of that name.
+pub(super) fn hides_class(at: &SyntaxNode, name: &str) -> bool {
+    let bodies = at.ancestors().filter(is_class_body);
+    let mut members = bodies
+        .flat_map(|body| body.children())
+        .filter_map(constant_or_class);
+    is_local_constant(at, name) || members.any(|member| member.text() == name)
+}
+
+/// The name `node` declares when it is a `const` or an inner class.
+fn constant_or_class(node: SyntaxNode) -> Option<SyntaxToken> {
+    match ast::Const::cast(node.clone()) {
+        Some(constant) => constant.name(),
+        None => ast::Class::cast(node)?.name(),
+    }
+}
+
+/// The name of `written`, or `None` for a dotted type.
+pub(super) fn sole_name(written: &ast::Type) -> Option<SyntaxToken> {
+    let mut names = written.names();
+    let name = names.next()?;
+    names.next().is_none().then_some(name)
+}
+
+/// The node that the type `written` belongs to, past the type it is an
+/// argument of, if any.
+pub(super) fn holder(written: &SyntaxNode) -> Option<SyntaxNode> {
+    let mut around = written.ancestors();
+    around.find(|n| !matches!(n.kind(), SyntaxKind::TYPE | SyntaxKind::TYPE_ARGS))
 }
 
 /// Whether `node` declares a member variable of a class.

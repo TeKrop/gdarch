@@ -455,7 +455,7 @@ expression: facts
       "end_column": 16
     }
   ],
-  "downcasts": [
+  "existing_value_types": [
     {
       "span": {
         "line": 14,

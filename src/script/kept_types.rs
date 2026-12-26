@@ -4,7 +4,7 @@ use gdsyntax::ast::{self, AstNode};
 use gdsyntax::kind::SyntaxKind;
 use gdsyntax::{SyntaxNode, SyntaxToken, SyntaxTree};
 
-use super::objects::{declared_type, infers_type, is_member_variable};
+use super::objects::{declared_type, holder, infers_type, is_member_variable, sole_name};
 use super::{string_literal, token_span};
 use crate::model::Span;
 
@@ -20,13 +20,6 @@ pub(super) fn kept_type(tree: &SyntaxTree, node: &SyntaxNode) -> Option<Span> {
     (name.kind() != SyntaxKind::VOID_KW).then(|| token_span(tree, &name))
 }
 
-/// The name of `written`, or `None` for a dotted type.
-pub(super) fn sole_name(written: &ast::Type) -> Option<SyntaxToken> {
-    let mut names = written.names();
-    let name = names.next()?;
-    names.next().is_none().then_some(name)
-}
-
 /// The class that `node` creates an object of: `Foo` in `Foo.new()`, or the
 /// path in `preload("res://foo.gd").new()`.
 fn created_class(node: &SyntaxNode) -> Option<SyntaxToken> {
@@ -39,13 +32,6 @@ fn created_class(node: &SyntaxNode) -> Option<SyntaxToken> {
         ast::Expr::Preload(preload) => Some(string_literal(&preload.path()?)?.1),
         _ => None,
     }
-}
-
-/// The node that the type `written` belongs to, past the type it is an
-/// argument of, if any.
-pub(super) fn holder(written: &SyntaxNode) -> Option<SyntaxNode> {
-    let mut around = written.ancestors();
-    around.find(|n| !matches!(n.kind(), SyntaxKind::TYPE | SyntaxKind::TYPE_ARGS))
 }
 
 /// Whether the type `written` is, or is an argument of, the type of a member

@@ -3961,12 +3961,11 @@ Source: https://tekrop.github.io/gdarch/rules/port-only-use.html
 Flags code that names an adapter of a declared port, outside the
 adapter's own file and the `wiring-scripts`. In a wiring script, it
 flags only the type of what the script keeps and of a value that
-already exists. A port is a script that
-says what the game needs, such as saving and loading a score. An
-adapter is a script that `extends` the port, directly or through
-another adapter, and does the work with one technology. Code that names
-the port keeps working when the adapter changes, and code that names
-the adapter doesn't.
+already exists. A port is a script that says what the game needs, such
+as saving and loading a score. An adapter is a script that `extends`
+the port, directly or through another adapter, and does the work with
+one technology. Code that names the port keeps working when the adapter
+changes, and code that names the adapter doesn't.
 
 A script names an adapter through its `class_name`, in a type hint, a
 value or a `.new()` call, or through its path in `preload()` or
@@ -3989,15 +3988,19 @@ inner class of the adapter, as in `FileStorage.Mode`, isn't flagged. A
 type written through a constant, as in
 `const Adapter = preload("file_storage.gd")`, isn't either.
 
-A wiring script doesn't get the adapter back from the port either.
-`storage is FileStorage` and `storage as FileStorage` are flagged there,
-and so is a node lookup such as `$Storage as FileStorage`, since the
-scene chose that adapter. A cast of what the script creates or loads
-passes, as in
-`preload("file_storage.tscn").instantiate() as FileStorage`. A local
-`var local: FileStorage = storage` is flagged when `storage` is a node
-lookup, or a variable or parameter whose written type isn't an adapter.
-When gdarch finds no written type for the value, the variable passes.
+A wiring script doesn't get the adapter back from the port either. The
+rule flags `storage is FileStorage` and `storage as FileStorage` there,
+and a node lookup such as `$Storage as FileStorage`, since the scene
+chose that adapter. A cast of what the script creates or loads passes,
+as in `preload("file_storage.tscn").instantiate() as FileStorage`.
+
+The rule also flags a local `var local: FileStorage = storage`, when
+`storage` is a node lookup, or a variable or parameter that the script
+types with a class other than an adapter. The local passes when gdarch
+can't tell the class from that declaration: a value with no written type,
+a type written through a constant, an inner class or a dotted type. A
+function call, an element such as `storages[0]` and a cast such as
+`$Storage as Storage` pass too.
 
 A script that the top-level `test-files` lists may name adapters too,
 since the test of an adapter has to create it.
@@ -6682,7 +6685,7 @@ classDiagram
         private accesses
         member types
         kept types
-        downcasts
+        existing value types
         relays
         resource paths
     }
@@ -6801,7 +6804,7 @@ these lists is in file order.
 | private accesses | A member with a leading `_` read on another object, as in `hud._label` | `private-member-access` |
 | member types | What each member variable holds, from its type hint, a `Foo.new()` or `as Foo` value, a node lookup, an engine getter, a lambda or `Callable()` | Signal receivers and `member-by-name` |
 | kept types | Where a type name gives a member variable, a parameter or a return value its type, written or inferred with `:=` | `port-only-use` |
-| downcasts | Where a type name follows `is` or `as`, or types a local variable, and the value already exists, as in `storage as FileStorage` | `port-only-use` |
+| existing value types | Where a type name follows `is` or `as`, or types a local variable, and the value already exists, as in `storage as FileStorage` | `port-only-use` |
 | members by name | A `call()`, `callv()`, `call_deferred()`, `set()` or `get()` whose first argument is a string literal, with what it's called on as far as the script tells | `member-by-name` |
 | relays | Each function whose whole body emits one of the script's own signals | Signal flows |
 | resource paths | Each string literal that is a whole `res://` or `uid://` path | `missing-resource-path` |
