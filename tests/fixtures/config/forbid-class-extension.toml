@@ -1,0 +1,8 @@
+# No file writes `Steam`, which `extension-classes` lists. `app/hud.tscn`
+# writes `ClipPlayer`, which it doesn't list.
+extension-classes = ["Steam"]
+
+[[forbid]]
+id = "no-extension"
+message = "Use the engine's own classes."
+class = ["Steam", "ClipPlayer"]

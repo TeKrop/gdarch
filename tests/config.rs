@@ -356,7 +356,8 @@ fn require_rules_flag_each_missing_companion_once() {
 /// signal, so `tween.finished.emit()` and `tween.emit_signal("finished")` do too.
 /// Its `class` rule keys `var timer: Timer` and `Timer.new()` as `Timer`, and
 /// `GameLog.Kind.MOVE` as `GameLog.Kind`. Its `scene_property` rule keys
-/// `pivot_offset` on two nodes of `app/panel.tscn` as `pivot_offset`.
+/// `pivot_offset` on two nodes of `app/panel.tscn` as `pivot_offset`. The
+/// `class` rule keys two `Timer` nodes of `app/hud.tscn` as `Timer`.
 #[test]
 fn calls_that_differ_in_their_arguments_share_one_baseline_entry() {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("forbid-call-keys");
@@ -381,6 +382,8 @@ fn calls_that_differ_in_their_arguments_share_one_baseline_entry() {
     assert!(baseline.contains(entry), "{baseline}");
     let entry = "\"rule\": \"layout-in-code\",\n      \"path\": \"app/panel.tscn\",\n      \"key\": \"pivot_offset\",\n      \"count\": 2";
     assert!(baseline.contains(entry), "{baseline}");
+    let entry = "\"rule\": \"no-timers-or-logs\",\n      \"path\": \"app/hud.tscn\",\n      \"key\": \"Timer\",\n      \"count\": 2";
+    assert!(baseline.contains(entry), "{baseline}");
 }
 
 /// The short names `Entry` and `Kind` of `forbid.toml`'s `class` rule name
@@ -397,6 +400,32 @@ fn a_short_class_name_gets_no_warning() {
             "{warnings:?}"
         );
     }
+}
+
+/// A `class` entry gets no warning when `extension-classes` lists it, or
+/// when a scene writes it as a node's type: that node is flagged.
+#[test]
+fn an_extension_class_entry_gets_no_warning() {
+    let config = fixture("config").join("forbid-class-extension.toml");
+    let outcome = check_config(&fixture("forbid"), config).unwrap();
+    assert!(outcome.warnings.is_empty(), "{:?}", outcome.warnings);
+    let report = report(&outcome);
+    assert!(
+        report.contains("app/hud.tscn:12:1: error[no-extension]"),
+        "{report}"
+    );
+}
+
+/// A `.tres` file holds no node, so a rule with only `class` reads none.
+#[test]
+fn a_class_rule_reads_no_resource_file() {
+    let config = fixture("config").join("forbid-class-paths-resource.toml");
+    let error = check_config(&fixture("forbid"), config).unwrap_err();
+    let error = error.to_string();
+    assert!(
+        error.contains("`app/glow.tres` matches no `.gd` or `.tscn` file"),
+        "{error}"
+    );
 }
 
 #[test]

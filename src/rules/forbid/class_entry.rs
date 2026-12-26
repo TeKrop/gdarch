@@ -60,9 +60,10 @@ impl ClassEntry {
 }
 
 /// The class names code can write: the engine classes of one Godot version,
-/// each `class_name` of the project with `GameLog.Entry` for its inner
-/// classes and enums, and the shorter names (`Entry`, `Kind`) that count
-/// only in the file that declares them and in its subclasses (SPEC.md §6.1).
+/// the classes `extension-classes` lists, each `class_name` of the project
+/// with `GameLog.Entry` for its inner classes and enums, and the shorter
+/// names (`Entry`, `Kind`) that count only in the file that declares them
+/// and in its subclasses (SPEC.md §6.1).
 #[derive(Debug)]
 pub(super) struct Classes {
     godot: GodotVersion,
@@ -76,7 +77,7 @@ pub(super) struct Classes {
 impl Classes {
     /// The class names of `project`, as it is checked.
     pub(super) fn of(project: &Project) -> Self {
-        let mut global = HashSet::new();
+        let mut global: HashSet<String> = project.extension_classes.iter().cloned().collect();
         let mut own = HashMap::new();
         for (path, script) in &project.scripts {
             own.insert(path.as_str(), add_script_classes(script, &mut global));

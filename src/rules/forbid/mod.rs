@@ -1,6 +1,6 @@
 //! `[[forbid]]` project rules: calls the files they cover must not make,
-//! class names they must not write, signals they must not emit and scene
-//! properties they must not set (SPEC.md §6).
+//! class names they must not write or give a node, signals they must not
+//! emit and scene properties they must not set (SPEC.md §6).
 use std::ops::Range;
 use std::sync::OnceLock;
 
@@ -13,7 +13,8 @@ use entries::{Entries, Entry, entries};
 use super::{ALL_READ_TYPES, ExcludeEntries, Glob, Note, Rule, unread_reason};
 use crate::config::{Config, Forbid};
 use crate::model::{
-    Call, Error, FileKind, Project, ScriptFacts, Span, Violation, WrittenName, is_external,
+    Call, Error, FileKind, Project, SceneNode, ScriptFacts, Span, Violation, WrittenName,
+    is_external,
 };
 
 mod call_entry;
@@ -173,9 +174,9 @@ impl ProjectRule {
         }
     }
 
-    /// Adds a violation for each class name a script the rule reads writes
-    /// that one of `entries` matches, naming the first in config order:
-    /// over the class name, keyed by it (SPEC.md §6.3).
+    /// Adds a violation for each class name a script the rule reads writes,
+    /// and each node type a scene it reads writes, that one of `entries`
+    /// matches.
     fn check_classes(
         &self,
         project: &Project,
@@ -192,6 +193,34 @@ impl ProjectRule {
                 self.class_violation(file, written, classes, entries)
             }),
         );
+        let nodes = self.read_scene_nodes(project);
+        out.extend(nodes.filter_map(|(file, node)| self.node_violation(file, node, entries)));
+    }
+
+    /// Each node of a scene the rule reads, with the scene's path.
+    fn read_scene_nodes<'p>(
+        &self,
+        project: &'p Project,
+    ) -> impl Iterator<Item = (&'p String, &'p SceneNode)> {
+        let scenes = self.read_files(project);
+        let scenes = scenes.filter_map(|file| Some((file, project.scenes.get(file)?)));
+        scenes.flat_map(|(file, scene)| scene.nodes.iter().map(move |node| (file, node)))
+    }
+
+    /// The violation at `node` in the scene `file`, when one of `entries`
+    /// matches the type its header writes, naming the first in config
+    /// order: over the header, keyed by the type (SPEC.md §6.3).
+    fn node_violation(
+        &self,
+        file: &str,
+        node: &SceneNode,
+        entries: &Entries<ClassEntry>,
+    ) -> Option<Violation> {
+        let class = node.kind.as_deref()?;
+        let mut parsed = entries.parsed.iter();
+        let entry = parsed.find(|entry| entry.matcher.matches(class))?;
+        let message = self.matched_message(&entry.text);
+        Some(self.violation_at(file, node.span, message, class.to_string()))
     }
 
     /// The violation at the class `written` names in `file`, when one of
@@ -284,34 +313,40 @@ impl ProjectRule {
 }
 
 impl Matchers {
-    /// Whether the rule reads the project file `file` by its type: `call`,
-    /// `class` and `emit` read `.gd` files, `scene_property` reads `.tscn`
-    /// and `.tres` files (SPEC.md §6.1).
+    /// Whether the rule reads the project file `file` by its type: `call`
+    /// and `emit` read `.gd` files, `class` reads `.gd` and `.tscn` files,
+    /// `scene_property` reads `.tscn` and `.tres` files (SPEC.md §6.1).
     fn reads_type(&self, file: &str) -> bool {
         match FileKind::of(file) {
             Some(FileKind::Script) => self.reads_scripts(),
-            Some(FileKind::Scene) => self.reads_scenes(),
+            Some(FileKind::Scene) => {
+                self.reads_properties() || (self.reads_classes() && !file.ends_with(".tres"))
+            }
             _ => false,
         }
     }
 
     /// Whether the rule reads `.gd` files.
     const fn reads_scripts(&self) -> bool {
-        !(self.calls.parsed.is_empty()
-            && self.classes.parsed.is_empty()
-            && self.emits.parsed.is_empty())
+        self.reads_classes() || !(self.calls.parsed.is_empty() && self.emits.parsed.is_empty())
     }
 
-    /// Whether the rule reads `.tscn` and `.tres` files.
-    const fn reads_scenes(&self) -> bool {
+    /// Whether the rule reads class names, in `.gd` and `.tscn` files.
+    const fn reads_classes(&self) -> bool {
+        !self.classes.parsed.is_empty()
+    }
+
+    /// Whether the rule reads properties, in `.tscn` and `.tres` files.
+    const fn reads_properties(&self) -> bool {
         !self.scene_properties.parsed.is_empty()
     }
 
     /// The file types the rule reads, as a config error names them.
     const fn read_types(&self) -> &'static str {
-        match (self.reads_scripts(), self.reads_scenes()) {
+        match (self.reads_scripts(), self.reads_properties()) {
             (true, true) => ALL_READ_TYPES,
             (false, true) => "`.tscn` or `.tres`",
+            _ if self.reads_classes() => "`.gd` or `.tscn`",
             _ => "`.gd`",
         }
     }
@@ -355,7 +390,8 @@ impl Rule for ProjectRule {
 
 /// The config warning message for the `class` entry `entry` when it names
 /// an autoload, names no class code can write, or matches none with `*`
-/// (SPEC.md §6.2). `None` when it names or matches a class.
+/// (SPEC.md §6.2). `None` when it names or matches a class, or a node type
+/// that a scene writes.
 fn class_message(project: &Project, known: &Classes, entry: &Entry<ClassEntry>) -> Option<String> {
     let text = &entry.text;
     if project
@@ -368,7 +404,7 @@ fn class_message(project: &Project, known: &Classes, entry: &Entry<ClassEntry>) 
              forbid its use with `forbidden-use`"
         ));
     }
-    if known.any_matches(&entry.matcher) {
+    if known.any_matches(&entry.matcher) || is_node_type(project, &entry.matcher) {
         return None;
     }
     let verb = if entry.matcher.is_glob() {
@@ -381,4 +417,12 @@ fn class_message(project: &Project, known: &Classes, entry: &Entry<ClassEntry>) 
         "`class` entry `{text}` {verb} no class of Godot {godot} and no `class_name`, \
          inner class or enum of the project, so it flags nothing"
     ))
+}
+
+/// Whether `entry` matches the type of a node in a scene of `project`, such
+/// as an extension's class that `extension-classes` doesn't list.
+fn is_node_type(project: &Project, entry: &ClassEntry) -> bool {
+    let nodes = project.scenes.values().flat_map(|scene| &scene.nodes);
+    let mut types = nodes.filter_map(|node| node.kind.as_deref());
+    types.any(|class| entry.matches(class))
 }

@@ -33,7 +33,8 @@ pub(crate) struct Forbid {
     pub(crate) call: Option<Spanned<Vec<Spanned<String>>>>,
     /// Class names the files must not write, engine or project, each a
     /// dotted chain the way the code writes it: `Timer`, `GameLog.Entry`,
-    /// `GameLog.*`, `*Server2D`. A declaration never matches.
+    /// `GameLog.*`, `*Server2D`. A declaration never matches. In a scene,
+    /// the type of each node the file writes one for.
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "Option<Vec<String>>"))]
     pub(crate) class: Option<Spanned<Vec<Spanned<String>>>>,

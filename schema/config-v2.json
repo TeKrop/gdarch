@@ -21,7 +21,7 @@
       }
     },
     "forbid": {
-      "description": "Project rules: calls the scripts they cover must not make, listed in\n`call`, class names they must not write, listed in `class`, signals\nthey must not emit, listed in `emit`, and scene properties they must\nnot set, listed in `scene_property`.",
+      "description": "Project rules: calls the scripts they cover must not make, listed in\n`call`, class names they must not write and node types their scenes\nmust not hold, listed in `class`, signals they must not emit, listed\nin `emit`, and scene properties they must not set, listed in\n`scene_property`.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/Forbid"
@@ -948,7 +948,7 @@
           }
         },
         "class": {
-          "description": "Class names the files must not write, engine or project, each a\ndotted chain the way the code writes it: `Timer`, `GameLog.Entry`,\n`GameLog.*`, `*Server2D`. A declaration never matches.",
+          "description": "Class names the files must not write, engine or project, each a\ndotted chain the way the code writes it: `Timer`, `GameLog.Entry`,\n`GameLog.*`, `*Server2D`. A declaration never matches. In a scene,\nthe type of each node the file writes one for.",
           "type": [
             "array",
             "null"
