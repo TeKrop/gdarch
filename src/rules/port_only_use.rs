@@ -9,7 +9,7 @@ use crate::model::{Dependency, FileKind, Level, Mechanism, Project, Violation};
 /// The fixture: a port, two adapters, and the files that use them. A link's
 /// id starts with its mechanism group, which `docs/src/gdarch.css` colors.
 const DIAGRAM: &str = r#"flowchart TB
-    accDescr: storage/storage.gd is the port, file_storage.gd extends it and cached_storage.gd extends file_storage.gd. game.gd naming the port passes, as do main.gd in wiring-scripts naming file_storage.gd and main.tscn attaching it. main.gd typing a member variable with file_storage.gd is flagged. game.gd naming file_storage.gd or preloading cached_storage.gd is flagged.
+    accDescr: storage/storage.gd is the port, file_storage.gd extends it and cached_storage.gd extends file_storage.gd. game.gd naming the port passes, as do main.gd in wiring-scripts naming file_storage.gd and main.tscn attaching it. main.gd typing a member variable with file_storage.gd or casting an existing value to it is flagged. game.gd naming file_storage.gd or preloading cached_storage.gd is flagged.
     game["game.gd"]:::script
     main["main.gd, in wiring-scripts"]:::script
     scene["main.tscn"]:::scene
@@ -24,6 +24,7 @@ const DIAGRAM: &str = r#"flowchart TB
     game compile3@-.->|"class-ref (flagged)"| file
     game compile4@-.->|"preload (flagged)"| cached
     main compile5@-.->|"member type (flagged)"| file
+    main compile6@-.->|"cast (flagged)"| file
 "#;
 
 const WIRING: &str = r#"wiring-scripts = ["main.gd"]
@@ -83,12 +84,12 @@ const FOLDER_DIAGRAM: &str = r#"flowchart TB
 declare_rule! {
     /// Flags code that names an adapter of a declared port, outside the
     /// adapter's own file and the `wiring-scripts`. In a wiring script, it
-    /// flags only the type of what the script keeps. A port is a script that
-    /// says what the game needs, such as saving and loading a score. An
-    /// adapter is a script that `extends` the port, directly or through
-    /// another adapter, and does the work with one technology. Code that names
-    /// the port keeps working when the adapter changes, and code that names
-    /// the adapter doesn't.
+    /// flags only the type of what the script keeps and of a value that
+    /// already exists. A port is a script that says what the game needs, such
+    /// as saving and loading a score. An adapter is a script that `extends`
+    /// the port, directly or through another adapter, and does the work with
+    /// one technology. Code that names the port keeps working when the adapter
+    /// changes, and code that names the adapter doesn't.
     ///
     /// A script names an adapter through its `class_name`, in a type hint, a
     /// value or a `.new()` call, or through its path in `preload()` or
@@ -110,6 +111,20 @@ declare_rule! {
     /// inner class of the adapter, as in `FileStorage.Mode`, isn't flagged. A
     /// type written through a constant, as in
     /// `const Adapter = preload("file_storage.gd")`, isn't either.
+    ///
+    /// A wiring script doesn't get the adapter back from the port either. The
+    /// rule flags `storage is FileStorage` and `storage as FileStorage` there,
+    /// and a node lookup such as `$Storage as FileStorage`, since the scene
+    /// chose that adapter. A cast of what the script creates or loads passes,
+    /// as in `preload("file_storage.tscn").instantiate() as FileStorage`.
+    ///
+    /// The rule also flags a local `var local: FileStorage = storage`, when
+    /// `storage` is a node lookup, or a variable or parameter that the script
+    /// types with a class other than an adapter. The local passes when gdarch
+    /// can't tell the class from that declaration: a value with no written type
+    /// or typed `Variant`, a type written through a constant, an inner class or
+    /// a dotted type. A function call, an element such as `storages[0]` and a
+    /// cast such as `$Storage as Storage` pass too.
     ///
     /// A script that the top-level `test-files` lists may name adapters too,
     /// since the test of an adapter has to create it.
@@ -283,7 +298,7 @@ impl Rule for PortOnlyUse {
         let named = project.dependencies.iter().filter(|d| names_in_code(d));
         let found = named.filter_map(|d| Some((d, *adapters.get(d.to.as_str())?)));
         out.extend(found.filter_map(|(d, port)| {
-            let place = flagged_place(project, d)?;
+            let place = flagged_place(project, &adapters, d)?;
             Some(violation(d, port, place))
         }));
     }
@@ -332,18 +347,42 @@ fn types_what_it_keeps(project: &Project, d: &Dependency) -> bool {
     facts.is_some_and(|facts| facts.kept_types.contains(&d.span))
 }
 
+/// Whether `d` gives its script an adapter back from a value it already has. A
+/// variable typed with one of `adapters` already gives it.
+fn types_an_existing_value(
+    project: &Project,
+    adapters: &BTreeMap<&str, &str>,
+    d: &Dependency,
+) -> bool {
+    let facts = project.scripts.get(&d.from);
+    let mut types = facts
+        .into_iter()
+        .flat_map(|facts| &facts.existing_value_types);
+    let Some(existing) = types.find(|existing| existing.span == d.span) else {
+        return false;
+    };
+    let mut named = project.dependencies.iter().filter(|n| n.from == d.from);
+    !named.any(|n| Some(n.span) == existing.declared_as && adapters.contains_key(n.to.as_str()))
+}
+
 /// How the message says where `d` names an adapter, or `None` where it may: in
 /// a test file, and in a wiring script for anything but the type of what the
-/// script keeps.
-fn flagged_place(project: &Project, d: &Dependency) -> Option<&'static str> {
+/// script keeps or of a value it already has.
+fn flagged_place(
+    project: &Project,
+    adapters: &BTreeMap<&str, &str>,
+    d: &Dependency,
+) -> Option<&'static str> {
     if project.is_test(&d.from) {
         return None;
     }
     if !project.listed.wiring_scripts.contains(&d.from) {
         return Some("outside its own file and the wiring scripts");
     }
-    types_what_it_keeps(project, d)
-        .then_some("as the type of a member variable, a parameter or a return value")
+    if types_what_it_keeps(project, d) {
+        return Some("as the type of a member variable, a parameter or a return value");
+    }
+    types_an_existing_value(project, adapters, d).then_some("as the type of an existing value")
 }
 
 /// The violation for `d`, which names an adapter of `port` at `place`.
@@ -386,6 +425,7 @@ mod tests {
         let files = [
             ("storage.gd", "class_name Storage\n"),
             ("file.gd", "class_name File\nextends Storage\n"),
+            ("cached.gd", "class_name Cached\nextends File\n"),
             ("main.gd", source),
         ];
         let config = "wiring-scripts = [\"main.gd\"]\n\
@@ -427,7 +467,6 @@ mod tests {
     fn a_wiring_script_creates_and_configures_an_adapter() {
         let passing = [
             "var a: Storage = File.new()",
-            "var a: Storage = $File as File",
             "var a := File.new() as Storage",
             "var a = File.new()",
             "const A = preload(\"res://file.gd\")",
@@ -436,7 +475,6 @@ mod tests {
             "func f():\n\tvar a: File = File.new()",
             "func f():\n\tvar a := File.new()",
             "func f():\n\tfor a: File in []: pass",
-            "func f(a): return a is File",
             "var a: File.Mode",
             "var a: Dictionary[String, File.Inner]",
             "var a := $File as File.Inner",
@@ -445,5 +483,116 @@ mod tests {
         for source in passing {
             assert_eq!(wiring_lines(source), [0; 0], "{source}");
         }
+    }
+
+    /// The lines the rule flags in a function whose third line is `line`,
+    /// below a member variable `kept` typed with the port.
+    fn function_lines(line: &str) -> Vec<usize> {
+        wiring_lines(&format!(
+            "var kept: Storage\nfunc f(p: Storage, u):\n\t{line}\n"
+        ))
+    }
+
+    #[test]
+    fn a_wiring_script_never_gets_the_adapter_back_from_a_value() {
+        let flagged = [
+            "print(kept is File)",
+            "print(kept is not File)",
+            "print(u is Array[File])",
+            "(kept as File).path()",
+            "var a := kept as File",
+            "var a := (self.kept) as File",
+            "var a := u as Array[File]",
+            "var a := _make() as File",
+            "var a := $File as File",
+            "var a: Storage = $File as File",
+            "var a: File = kept",
+            "var a: File = (self.kept)",
+            "var a: File = p",
+            "var a: File = $File",
+            "var a: File = get_node(\"File\")",
+            "for s: Storage in []: var a: File = s",
+        ];
+        for line in flagged {
+            assert_eq!(function_lines(line), [3], "{line}");
+        }
+    }
+
+    #[test]
+    fn a_wiring_script_types_a_local_with_the_adapter_it_creates() {
+        let passing = [
+            "var a := File.new() as File",
+            "var a := preload(\"res://file.tscn\").instantiate() as File",
+            "var a := (load(\"res://file.tscn\").instantiate()) as File",
+            "var a: File = u.instantiate()",
+            "var a := preload(\"res://file.tres\") as File",
+            "var a := load(\"res://file.tres\") as File",
+            "var a := ResourceLoader.load(\"res://file.tres\") as File",
+            "var a := (ResourceLoader).load(\"res://file.tres\") as File",
+            "var a: File",
+            "print(kept is File.Inner)",
+            "print(kept as Storage)",
+            // The type of the value is unknown, or already an adapter.
+            "var a: File = u",
+            "var a: File = _make()",
+            "for c: Cached in []: var a: File = c",
+            "for s: Alias in []: var a: File = s",
+            "for s: Array[File] in []: var a: Array[File] = s",
+        ];
+        for line in passing {
+            let source = format!("{line}\nconst Alias = preload(\"res://file.gd\")");
+            assert_eq!(function_lines(&source), [0; 0], "{line}");
+        }
+    }
+
+    #[test]
+    fn a_value_types_a_local_by_the_declaration_it_names() {
+        let member = "var s: Storage\n";
+        let found = [
+            ("func f(x):\n\tmatch x:\n\t\tvar s: var a: File = s", None),
+            ("func f():\n\tconst s = null\n\tvar a: File = s", None),
+            ("var b:\n\tset(s):\n\t\tvar a: File = s", None),
+            ("var b:\n\tset(v):\n\t\tvar a: File = s", Some(4)),
+            (
+                "class In extends File:\n\tpass\nfunc f(p: In):\n\tvar a: File = p",
+                None,
+            ),
+            (
+                "class In:\n\tconst Storage = 3\nfunc f():\n\tvar a: File = s",
+                Some(5),
+            ),
+            (
+                "func g():\n\tconst Storage = 3\nfunc f():\n\tvar a: File = s",
+                Some(5),
+            ),
+            ("var b: Storage:\n\tset(v):\n\t\tvar a: File = v", Some(4)),
+            ("var b: File:\n\tset(v): var a: File = v", Some(2)),
+            (
+                "func f(x):\n\tmatch x:\n\t\tvar s: pass\n\tvar a: File = s",
+                Some(5),
+            ),
+            (
+                "func f(x):\n\tif x:\n\t\tconst s = null\n\tvar a: File = s",
+                Some(5),
+            ),
+            ("func f(p: Variant):\n\tvar a: File = p", None),
+            ("func f(p: File.In):\n\tvar a: File = p", None),
+            ("func f():\n\tvar a: File = $File as Storage", None),
+        ];
+        for (source, line) in found {
+            let lines = wiring_lines(&format!("{member}{source}\n"));
+            assert_eq!(lines, Vec::from_iter(line), "{source}");
+        }
+    }
+
+    #[test]
+    fn a_wiring_script_that_is_an_adapter_may_type_its_own_class_with_another() {
+        let lines = |value: &str| {
+            wiring_lines(&format!(
+                "class_name Main\nextends File\nfunc f(own: Main, port: Storage):\n\tvar a: File = {value}\n"
+            ))
+        };
+        assert_eq!(lines("own"), [0; 0]);
+        assert_eq!(lines("port"), [4]);
     }
 }

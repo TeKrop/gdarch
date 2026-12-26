@@ -45,6 +45,7 @@ classDiagram
         private accesses
         member types
         kept types
+        existing value types
         relays
         resource paths
     }
@@ -163,6 +164,7 @@ these lists is in file order.
 | private accesses | A member with a leading `_` read on another object, as in `hud._label` | `private-member-access` |
 | member types | What each member variable holds, from its type hint, a `Foo.new()` or `as Foo` value, a node lookup, an engine getter, a lambda or `Callable()` | Signal receivers and `member-by-name` |
 | kept types | Where a type name gives a member variable, a parameter or a return value its type, written or inferred with `:=` | `port-only-use` |
+| existing value types | Where a type name follows `is` or `as`, or types a local variable, and the value already exists, as in `storage as FileStorage` | `port-only-use` |
 | members by name | A `call()`, `callv()`, `call_deferred()`, `set()` or `get()` whose first argument is a string literal, with what it's called on as far as the script tells | `member-by-name` |
 | relays | Each function whose whole body emits one of the script's own signals | Signal flows |
 | resource paths | Each string literal that is a whole `res://` or `uid://` path | `missing-resource-path` |

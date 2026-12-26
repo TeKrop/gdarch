@@ -75,6 +75,18 @@ pub(crate) struct Facts {
     pub(crate) import_paths: Vec<String>,
 }
 
+/// A type name that a script gives a value it already has: in `x is Foo`, in
+/// `x as Foo` or in a local `var y: Foo = x`.
+#[derive(Debug, Clone, Copy, Serialize)]
+pub(crate) struct ExistingValueType {
+    /// The span of the [`Reference`] the name makes, if any.
+    pub(crate) span: Span,
+    /// The type name that the declaration of `x` writes, only for a local
+    /// `var y: Foo = x`. `port-only-use` passes when it names an adapter.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) declared_as: Option<Span>,
+}
+
 /// What one `.gd` file declares and references, unresolved.
 #[derive(Debug, Default, Serialize)]
 pub(crate) struct ScriptFacts {
@@ -99,6 +111,10 @@ pub(crate) struct ScriptFacts {
     /// of the [`Reference`] the name makes, if any.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) kept_types: Vec<Span>,
+    /// The type names that the script tests, casts or assigns an existing
+    /// value to.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) existing_value_types: Vec<ExistingValueType>,
     /// The functions whose whole body is one emit of a signal of the script.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) relays: Vec<Relay>,

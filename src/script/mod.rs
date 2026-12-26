@@ -9,17 +9,19 @@ use gdsyntax::rowan::WalkEvent;
 use gdsyntax::{SyntaxNode, SyntaxToken, SyntaxTree};
 
 use crate::model::{
-    Declaration, DeclarationKind, Mechanism, ParseError, Reference, ResourcePath, ScriptFacts,
-    Span, Target, WrittenName, class_path, is_resource_path, without_bom,
+    Declaration, DeclarationKind, Mechanism, ParseError, Reference, ScriptFacts, Span, Target,
+    WrittenName, class_path, without_bom,
 };
 
 mod calls;
 mod classes;
 mod comments;
+mod existing_values;
 mod kept_types;
 mod members;
 mod node_access;
 mod objects;
+mod resource_paths;
 mod signals;
 
 /// Facts about the script at project-relative `path`.
@@ -51,7 +53,7 @@ pub(crate) fn extract(path: &str, bytes: &[u8]) -> ScriptFacts {
 
 /// Adds what `node` itself holds to `facts`: a node access, a signal use,
 /// a name in a string, a member variable type, the name of a kept type, a
-/// resource path or a call.
+/// type of an existing value, a resource path or a call.
 fn node_facts(tree: &SyntaxTree, node: &SyntaxNode, facts: &mut ScriptFacts) {
     facts
         .node_accesses
@@ -69,28 +71,17 @@ fn node_facts(tree: &SyntaxTree, node: &SyntaxNode, facts: &mut ScriptFacts) {
     facts.relays.extend(signals::relay(tree, node));
     facts.member_types.extend(objects::member_type(tree, node));
     facts.kept_types.extend(kept_types::kept_type(tree, node));
-    facts.resource_paths.extend(resource_path(tree, node));
+    facts
+        .existing_value_types
+        .extend(existing_values::existing_value_type(tree, node));
+    facts
+        .resource_paths
+        .extend(resource_paths::resource_path(tree, node));
     let call = calls::call(tree, node);
     facts
         .emits
         .extend(call.as_ref().and_then(|call| calls::emit(node, call)));
     facts.calls.extend(call);
-}
-
-/// The path `node` writes when it is a complete `res://` or `uid://`
-/// string literal. A string that `%` or `+` builds a path from names no
-/// file by itself.
-fn resource_path(tree: &SyntaxTree, node: &SyntaxNode) -> Option<ResourcePath> {
-    let (path, token) = string_literal(&ast::Expr::cast(node.clone())?)?;
-    let built = node
-        .parent()
-        .and_then(ast::BinaryExpr::cast)
-        .and_then(|binary| binary.op())
-        .is_some_and(|op| matches!(op, ast::BinaryOp::Add | ast::BinaryOp::Modulo));
-    (is_resource_path(&path) && !built).then(|| ResourcePath {
-        path,
-        span: token_span(tree, &token),
-    })
 }
 
 /// Where `token` sits.
@@ -972,6 +963,37 @@ mod tests {
             format!("{} {receiver} -> {:?}", used.span.line, used.object)
         })
         .collect()
+    }
+
+    #[test]
+    fn a_setter_parameter_has_the_type_of_its_property() {
+        let untyped = |property: &str| {
+            let source = format!("{property}:\n\tset(c):\n\t\tc.call(\"done\")\n");
+            let facts = extract("a.gd", source.as_bytes());
+            facts.members_by_name[0].untyped
+        };
+        assert!(!untyped("var a: Callable"));
+        assert!(!untyped("var a := Foo.new()"));
+        assert!(untyped("var a"));
+        assert!(untyped("var a = Foo.new()"));
+    }
+
+    #[test]
+    fn a_match_binding_hides_a_member_only_in_its_branch() {
+        let untyped = |body: &str| {
+            let source = format!("var s\nfunc f(x):\n\tmatch x:\n\t\tvar s: {body}\n");
+            let facts = extract("a.gd", source.as_bytes());
+            facts.members_by_name[0].untyped
+        };
+        assert!(!untyped("s.call(\"done\")"));
+        assert!(untyped("pass\n\ts.call(\"done\")"));
+    }
+
+    #[test]
+    fn a_setter_parameter_holds_nothing_its_untyped_property_starts_with() {
+        let source = "var a = Foo.new():\n\tset(c):\n\t\tc.call(\"done\")\n";
+        let facts = extract("a.gd", source.as_bytes());
+        assert_eq!(facts.members_by_name[0].receiver, None);
     }
 
     /// A function that connects to signals on receivers of every kind.

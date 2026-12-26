@@ -6,7 +6,9 @@ tests/fixtures/port-only-use/game.gd:3:24: error[port-only-use] names `storage/c
 tests/fixtures/port-only-use/game.gd:5:24: error[port-only-use] names `storage/file_storage.gd`, an adapter of the port `storage/storage.gd`, outside its own file and the wiring scripts
 tests/fixtures/port-only-use/game.gd:6:19: error[port-only-use] names `storage/file_storage.gd`, an adapter of the port `storage/storage.gd`, outside its own file and the wiring scripts
 tests/fixtures/port-only-use/main.gd:3:11: error[port-only-use] names `storage/file_storage.gd`, an adapter of the port `storage/storage.gd`, as the type of a member variable, a parameter or a return value
+tests/fixtures/port-only-use/main.gd:13:16: error[port-only-use] names `storage/file_storage.gd`, an adapter of the port `storage/storage.gd`, as the type of an existing value
+tests/fixtures/port-only-use/main.gd:14:21: error[port-only-use] names `storage/file_storage.gd`, an adapter of the port `storage/storage.gd`, as the type of an existing value
 
 Checked 6 files (5 gd, 1 tscn) in [TIME]
-Found 4 errors
+Found 6 errors
 Read the rule with gdarch rule port-only-use

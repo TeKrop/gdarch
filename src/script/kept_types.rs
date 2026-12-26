@@ -4,7 +4,7 @@ use gdsyntax::ast::{self, AstNode};
 use gdsyntax::kind::SyntaxKind;
 use gdsyntax::{SyntaxNode, SyntaxToken, SyntaxTree};
 
-use super::objects::{declared_type, infers_type, is_member_variable};
+use super::objects::{declared_type, holder, infers_type, is_member_variable, sole_name};
 use super::{string_literal, token_span};
 use crate::model::Span;
 
@@ -18,13 +18,6 @@ pub(super) fn kept_type(tree: &SyntaxTree, node: &SyntaxNode) -> Option<Span> {
         None => created_class(node).filter(|_| types_its_holder(node))?,
     };
     (name.kind() != SyntaxKind::VOID_KW).then(|| token_span(tree, &name))
-}
-
-/// The name of `written`, or `None` for a dotted type.
-fn sole_name(written: &ast::Type) -> Option<SyntaxToken> {
-    let mut names = written.names();
-    let name = names.next()?;
-    names.next().is_none().then_some(name)
 }
 
 /// The class that `node` creates an object of: `Foo` in `Foo.new()`, or the
@@ -44,10 +37,7 @@ fn created_class(node: &SyntaxNode) -> Option<SyntaxToken> {
 /// Whether the type `written` is, or is an argument of, the type of a member
 /// variable, a parameter or a return value.
 fn is_kept(written: &SyntaxNode) -> bool {
-    let mut around = written.ancestors();
-    let Some(holder) =
-        around.find(|n| !matches!(n.kind(), SyntaxKind::TYPE | SyntaxKind::TYPE_ARGS))
-    else {
+    let Some(holder) = holder(written) else {
         return false;
     };
     match holder.kind() {
