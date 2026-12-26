@@ -23,6 +23,9 @@ declare_rule! {
     /// player.health -= 10            # passes
     /// $Child._ready()                # passes, an engine virtual method
     /// ```
+    ///
+    /// The rule never flags a script that the top-level `test-files` lists,
+    /// since a test sometimes has to use private members.
     pub(crate) struct PrivateMemberAccess {}
     meta: Meta {
         id: "private-member-access",
@@ -97,6 +100,7 @@ impl Rule for PrivateMemberAccess {
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
         let accesses = per_script(project, |script| &script.private_accesses)
+            .filter(|(file, _)| !project.is_test(file))
             .filter(|(_, access)| !project.godot.is_virtual_method(&access.name));
         for (file, access) in accesses {
             let message = format!(

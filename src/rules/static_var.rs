@@ -14,9 +14,10 @@ declare_rule! {
     /// A private `static var`, whose name starts with `_`, passes, so a cache
     /// such as `_cache` needs no suppression. This relies on
     /// `private-member-access`, which flags a script that reads or writes
-    /// `Icons._cache`. When that rule is `off` or excludes a file, gdarch
-    /// doesn't flag such an access there. Neither rule flags a subclass that
-    /// uses the bare name `_cache`.
+    /// `Icons._cache`. gdarch doesn't flag such an access in a file that
+    /// `private-member-access` excludes or that `test-files` lists, or
+    /// anywhere when `private-member-access` is `off`. Neither rule flags a
+    /// subclass that uses the bare name `_cache`.
     ///
     /// Files that may keep static state go in the rule's `exclude`.
     ///

@@ -61,6 +61,11 @@ declare_rule! {
     /// func heal(target) -> void:
     ///     target.get("hp")
     /// ```
+    ///
+    /// In a script that the top-level `test-files` lists, a name that starts
+    /// with `_` passes, since a test sometimes has to use private members.
+    /// `$Game.get("_parts")` passes there, and `$Page.set("compact", true)` is
+    /// still flagged.
     pub(crate) struct MemberByName {}
     meta: Meta {
         id: "member-by-name",
@@ -140,6 +145,9 @@ impl Rule for MemberByName {
             let flagged = flagged(script, project.chain_origins.get(file));
             flagged.map(move |call| (file, call))
         });
+        // `private-member-access` doesn't flag the typed form in a test either.
+        let calls =
+            calls.filter(|(file, call)| !(call.member.starts_with('_') && project.is_test(file)));
         for (file, call) in calls {
             let message = format!(
                 "`{}()` names the {} `{}` by a string",

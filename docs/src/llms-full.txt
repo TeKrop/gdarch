@@ -99,7 +99,7 @@ The rules that don't suit a test then skip these files, and `unused-file` no lon
 When another rule flags your tests and you disagree, add them to that rule's own `exclude`:
 
 ```toml
-[rules.private-member-access]
+[rules.static-var]
 exclude = ["tests"]
 ```
 
@@ -316,9 +316,10 @@ A later entry wins: the built-in default, then each preset from the root of the 
 Project-relative globs of the test files, such as test suites and their
 helpers. They stay in the project. `unused-file` doesn't count them as
 users. `foreign-node-access`, `long-node-path`, `node-search`,
-`overloaded-script`, `port-only-use`, `public-interface` and
-`unused-file` don't flag them. Every other rule treats them like any
-project file.
+`overloaded-script`, `port-only-use`, `private-member-access`,
+`public-interface` and `unused-file` don't flag them. `member-by-name`
+doesn't flag a name that starts with `_` in them. Every other rule
+treats them like any project file.
 
 Default: `[]`.
 
@@ -2231,6 +2232,11 @@ func heal(target) -> void:
     target.get("hp")
 ```
 
+In a script that the top-level `test-files` lists, a name that starts
+with `_` passes, since a test sometimes has to use private members.
+`$Game.get("_parts")` passes there, and `$Page.set("compact", true)` is
+still flagged.
+
 ## How to fix
 
 Call the method or use the property directly. For a deferred call, use the method's [Callable](https://docs.godotengine.org/en/4.8/classes/class_callable.html): `spawn.call_deferred()` instead of `call_deferred("spawn")`.
@@ -2974,9 +2980,10 @@ same value: it is global state. Inner classes are checked too.
 A private `static var`, whose name starts with `_`, passes, so a cache
 such as `_cache` needs no suppression. This relies on
 `private-member-access`, which flags a script that reads or writes
-`Icons._cache`. When that rule is `off` or excludes a file, gdarch
-doesn't flag such an access there. Neither rule flags a subclass that
-uses the bare name `_cache`.
+`Icons._cache`. gdarch doesn't flag such an access in a file that
+`private-member-access` excludes or that `test-files` lists, or
+anywhere when `private-member-access` is `off`. Neither rule flags a
+subclass that uses the bare name `_cache`.
 
 Files that may keep static state go in the rule's `exclude`.
 
@@ -4189,6 +4196,9 @@ super._ready()                 # passes
 player.health -= 10            # passes
 $Child._ready()                # passes, an engine virtual method
 ```
+
+The rule never flags a script that the top-level `test-files` lists,
+since a test sometimes has to use private members.
 
 ## How to fix
 

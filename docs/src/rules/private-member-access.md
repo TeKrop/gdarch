@@ -26,6 +26,9 @@ player.health -= 10            # passes
 $Child._ready()                # passes, an engine virtual method
 ```
 
+The rule never flags a script that the top-level `test-files` lists,
+since a test sometimes has to use private members.
+
 ## How to fix
 
 Give the owner a public member for what others need: a method, a [signal](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html), or a property without the `_`.
