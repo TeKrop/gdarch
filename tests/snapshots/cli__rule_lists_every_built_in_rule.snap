@@ -14,8 +14,6 @@ class-ref-cycle           coupling     strict               off      A dependenc
 dependency-cycle          coupling     recommended, strict  error    A dependency cycle between files
 dropped-scene-child       boundaries   recommended, strict  error    A node added inside a subscene that Godot drops on save
 editable-children         node access  strict               off      A scene that reaches inside a subscene it instances
-fan-in                    coupling     strict               off      A file that more than max files depend on
-fan-out                   coupling     strict               off      A file that depends on more than max files
 folder-cycle              coupling     recommended, strict  error    A dependency cycle between folder groups
 forbidden-use             boundaries   recommended, strict  error    A dependency that a forbidden entry rules out
 foreign-node-access       node access  strict               off      get_node() or get_parent() called on another node
@@ -26,6 +24,7 @@ member-by-name            coupling     strict               off      A method or
 missing-resource-path     boundaries   recommended, strict  error    A res:// or uid:// path that names nothing
 node-path-leaves-scene    node access  recommended, strict  error    An exported NodePath in a scene that points outside it
 node-search               node access  strict               off      A find_child() or find_children() call
+overloaded-script         coupling     strict               off      A large script that depends on many files
 port-only-use             boundaries   recommended, strict  error    Code that names a port's adapter outside the wiring
 private-member-access     boundaries   strict               off      A _member used on anything but self
 protected-use             boundaries   recommended, strict  error    A use of protected files from a file outside allow

@@ -1,5 +1,5 @@
 //! The `Rule` trait, `declare_rule!`, the registry and one file per built-in.
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::mem;
 use std::ops::Range;
 
@@ -11,8 +11,8 @@ use toml::de::{DeTable, DeValue, ValueDeserializer};
 use crate::config::{Config, LevelFlag, Preset};
 pub(crate) use crate::model::Family;
 use crate::model::{
-    Dependency, Error, Level, ListedFiles, NodeAccess, Project, Related, RuleInfo, RuleOrigin,
-    STALE_RULE, ScriptFacts, Span, Violation, Warning,
+    Error, Level, ListedFiles, NodeAccess, Project, RuleInfo, RuleOrigin, STALE_RULE, ScriptFacts,
+    Span, Violation, Warning,
 };
 
 mod allowed_autoloads;
@@ -20,8 +20,6 @@ mod class_ref_cycle;
 mod dependency_cycle;
 mod dropped_scene_child;
 mod editable_children;
-mod fan_in;
-mod fan_out;
 mod folder_cycle;
 mod forbid;
 mod forbidden_use;
@@ -34,6 +32,7 @@ mod member_by_name;
 mod missing_resource_path;
 mod node_path_leaves_scene;
 mod node_search;
+mod overloaded_script;
 mod port_only_use;
 mod private_member_access;
 mod protected_use;
@@ -182,7 +181,7 @@ impl Family {
     pub(crate) const fn summary(self) -> &'static str {
         match self {
             Self::Coupling => {
-                "How files depend on each other: cycles, files that many others use or that use many others, global state and deep inheritance."
+                "How files depend on each other: cycles, large scripts that use many files, global state and deep inheritance."
             }
             Self::Boundaries => {
                 "Which files may use which: layers, ports and their adapters, protected files, forbidden uses and private members."
@@ -277,7 +276,7 @@ pub(crate) trait Builtin: Rule + DeserializeOwned + 'static {
     /// The struct's `///` comment, the prose of the rule's page.
     const DOCS: &'static str;
 
-    /// The settings schema `schema/config-v2.json` gives the rule's `[rules]` entry.
+    /// The settings schema `schema/config-v3.json` gives the rule's `[rules]` entry.
     #[cfg(test)]
     fn settings_schema() -> schemars::Schema;
 }
@@ -368,8 +367,6 @@ pub(crate) fn builtins() -> Vec<Registered> {
         registered::<dependency_cycle::DependencyCycle>(),
         registered::<dropped_scene_child::DroppedSceneChild>(),
         registered::<editable_children::EditableChildren>(),
-        registered::<fan_in::FanIn>(),
-        registered::<fan_out::FanOut>(),
         registered::<folder_cycle::FolderCycle>(),
         registered::<forbidden_use::ForbiddenUse>(),
         registered::<foreign_node_access::ForeignNodeAccess>(),
@@ -380,6 +377,7 @@ pub(crate) fn builtins() -> Vec<Registered> {
         registered::<missing_resource_path::MissingResourcePath>(),
         registered::<node_path_leaves_scene::NodePathLeavesScene>(),
         registered::<node_search::NodeSearch>(),
+        registered::<overloaded_script::OverloadedScript>(),
         registered::<port_only_use::PortOnlyUse>(),
         registered::<private_member_access::PrivateMemberAccess>(),
         registered::<protected_use::ProtectedUse>(),
@@ -811,45 +809,6 @@ fn resolve<'d>(
     resolved
 }
 
-/// Each file's distinct other files, each at its first dependency in sort
-/// order. `ends` gives a dependency's `(file, other)`. A file paired with
-/// itself counts for nothing.
-fn distinct_others<'p>(
-    dependencies: impl Iterator<Item = &'p Dependency>,
-    ends: impl Fn(&'p Dependency) -> (&'p str, &'p str),
-) -> BTreeMap<&'p str, BTreeMap<&'p str, &'p Dependency>> {
-    let mut others: BTreeMap<&str, BTreeMap<&str, &Dependency>> = BTreeMap::new();
-    for d in dependencies {
-        let (file, other) = ends(d);
-        if file != other {
-            others.entry(file).or_default().entry(other).or_insert(d);
-        }
-    }
-    others
-}
-
-/// The threshold violation of `rule` at `path`, whose value is the count of
-/// `others` and whose related entries are their dependencies, by file and line.
-fn fan_violation(
-    rule: &'static str,
-    path: &str,
-    others: &BTreeMap<&str, &Dependency>,
-    message: String,
-) -> Violation {
-    // Sorted by file and line, so the listing reads top-down.
-    let mut dependencies: Vec<&Dependency> = others.values().copied().collect();
-    dependencies.sort();
-    Violation {
-        rule: rule.into(),
-        path: path.to_string(),
-        message,
-        key: vec![(path.to_string(), rule.to_string())],
-        value: Some(others.len()),
-        related: dependencies.into_iter().map(Related::dependency).collect(),
-        ..Violation::default()
-    }
-}
-
 /// Every node lookup of `project`, with the path of the script it sits in.
 fn node_accesses(project: &Project) -> impl Iterator<Item = (&str, &NodeAccess)> {
     per_script(project, |script| &script.node_accesses)
@@ -952,9 +911,9 @@ mod tests {
     use super::*;
     use crate::engine::GodotVersion;
 
-    /// A stand-in for `fan-out`, which `strict` sets to `warn` (SPEC.md §7.5).
-    const FAN_OUT: Meta = Meta {
-        id: "fan-out",
+    /// A stand-in for `overloaded-script`, which `strict` sets to `warn` (SPEC.md §7.5).
+    const OVERLOADED: Meta = Meta {
+        id: "overloaded-script",
         summary: "",
         help: "",
         family: Family::Coupling,
@@ -974,27 +933,27 @@ mod tests {
         sources: &[],
     };
 
-    /// The registry entry for `FAN_OUT`.
-    fn fan_out_registered() -> Registered {
+    /// The registry entry for `OVERLOADED`.
+    fn overloaded_registered() -> Registered {
         Registered {
-            meta: FAN_OUT,
+            meta: OVERLOADED,
             docs: "",
-            build: build::<FanOut>,
+            build: build::<Overloaded>,
             settings_schema: || schemars::json_schema!({}),
         }
     }
 
-    /// A resolved `fan-out` entry, with its settings as a plain table.
+    /// A resolved `overloaded-script` entry, with its settings as a plain table.
     #[derive(Debug, PartialEq)]
     struct Merged {
         level: Option<Level>,
         settings: toml::Table,
     }
 
-    /// The `fan-out` entries of the config `text`, resolved.
-    fn fan_out(text: &str) -> Merged {
+    /// The `overloaded-script` entries of the config `text`, resolved.
+    fn overloaded(text: &str) -> Merged {
         let config = crate::config::from_text(text).unwrap();
-        let resolved = resolve(FAN_OUT.id, None, &config, &config.document().unwrap());
+        let resolved = resolve(OVERLOADED.id, None, &config, &config.document().unwrap());
         let settings = Spanned::new(0..0, DeValue::Table(resolved.settings));
         let settings = toml::Table::deserialize(ValueDeserializer::from(settings)).unwrap();
         Merged {
@@ -1023,60 +982,60 @@ mod tests {
 
     #[test]
     fn each_field_resolves_on_its_own_through_the_merge_order() {
-        let resolved = fan_out(
+        let resolved = overloaded(
             r#"
             preset = "mine"
             [presets.mine]
             extends = "strict"
-            fan-out = { max = 12 }
+            overloaded-script = { max-dependencies = 12 }
             [rules]
-            fan-out = "error"
+            overloaded-script = "error"
             "#,
         );
         let expected = Merged {
             level: Some(Level::Error),
-            settings: toml::toml! { max = 12 },
+            settings: toml::toml! { max-dependencies = 12 },
         };
         assert_eq!(resolved, expected);
     }
 
     #[test]
     fn the_parent_chain_applies_from_its_root_down() {
-        let resolved = fan_out(
+        let resolved = overloaded(
             r#"
             preset = "child"
             [presets.child]
             extends = "parent"
-            fan-out = { exclude = ["c"] }
+            overloaded-script = { exclude = ["c"] }
             [presets.parent]
             extends = "strict"
-            fan-out = { level = "error", max = 3, exclude = ["a", "b"] }
+            overloaded-script = { level = "error", max-dependencies = 3, exclude = ["a", "b"] }
             "#,
         );
         let expected = Merged {
             level: Some(Level::Error),
-            settings: toml::toml! { max = 3 exclude = ["c"] },
+            settings: toml::toml! { max-dependencies = 3 exclude = ["c"] },
         };
         assert_eq!(resolved, expected);
     }
 
     #[test]
     fn a_custom_preset_that_extends_nothing_leaves_unlisted_rules_off() {
-        let resolved = fan_out("preset = \"mine\"\n[presets.mine]\n");
+        let resolved = overloaded("preset = \"mine\"\n[presets.mine]\n");
         assert_eq!(resolved.level, None);
     }
 
-    /// The settings `FAN_OUT` takes.
+    /// The settings `OVERLOADED` takes.
     #[derive(serde::Deserialize)]
-    #[serde(deny_unknown_fields)]
-    struct FanOut {
+    #[serde(deny_unknown_fields, rename_all = "kebab-case")]
+    struct Overloaded {
         #[expect(dead_code, reason = "the stand-in rule checks nothing")]
-        max: u32,
+        max_dependencies: u32,
     }
 
-    impl Rule for FanOut {
+    impl Rule for Overloaded {
         fn id(&self) -> &str {
-            FAN_OUT.id
+            OVERLOADED.id
         }
 
         fn check(&self, _: &Project, _: &mut Vec<Violation>) {}
@@ -1084,11 +1043,11 @@ mod tests {
 
     #[test]
     fn exclude_is_every_rules_setting_and_never_reaches_its_struct() {
-        let text = "[rules]\nfan-out = { level = \"error\", max = 3, exclude = [\"a\", \"b\"] }\n";
+        let text = "[rules]\noverloaded-script = { level = \"error\", max-dependencies = 3, exclude = [\"a\", \"b\"] }\n";
         let config = crate::config::from_text(text).unwrap();
         let Registry {
             enabled, warnings, ..
-        } = enable(&[fan_out_registered()], &config).unwrap();
+        } = enable(&[overloaded_registered()], &config).unwrap();
         assert_eq!(warnings, []);
         let globs: Vec<&str> = enabled[0]
             .exclude
@@ -1101,27 +1060,30 @@ mod tests {
 
     #[test]
     fn a_setting_on_a_rule_that_resolves_to_off_is_a_config_warning() {
-        let text = "[presets.unused]\nfan-out = \"error\"\n[rules]\nfan-out = { max = 12 }\n";
+        let text = "[presets.unused]\noverloaded-script = \"error\"\n[rules]\noverloaded-script = { max-dependencies = 12 }\n";
         let config = crate::config::from_text(text).unwrap();
         let Registry {
             enabled, warnings, ..
-        } = enable(&[fan_out_registered()], &config).unwrap();
-        assert!(enabled.is_empty(), "recommended leaves fan-out out");
+        } = enable(&[overloaded_registered()], &config).unwrap();
+        assert!(
+            enabled.is_empty(),
+            "recommended leaves overloaded-script out"
+        );
         let [warning] = warnings.as_slice() else {
             panic!("expected one warning, got {warnings:?}")
         };
         assert_eq!(
             warning.message,
-            "`fan-out` is off, so its settings do nothing"
+            "`overloaded-script` is off, so its settings do nothing"
         );
         assert_eq!(warning.position.as_ref().map(|at| at.line), Some(4));
     }
 
     #[test]
     fn a_missing_setting_points_at_the_rule_entry() {
-        let config = crate::config::from_text("[rules]\nfan-out = \"warn\"\n").unwrap();
-        let error = enable(&[fan_out_registered()], &config).err().unwrap();
-        assert!(error.to_string().contains("gdarch.toml:2:11"), "{error}");
+        let config = crate::config::from_text("[rules]\noverloaded-script = \"warn\"\n").unwrap();
+        let error = enable(&[overloaded_registered()], &config).err().unwrap();
+        assert!(error.to_string().contains("gdarch.toml:2:21"), "{error}");
     }
 
     #[test]
@@ -1263,8 +1225,8 @@ mod tests {
         let path = "func f():\n\t$A/B/C.show()\n";
         for (id, entry, source) in [
             (
-                "fan-out",
-                r#"{ level = "warn", max = 0, exempt = ["port.gd"] }"#,
+                "overloaded-script",
+                r#"{ level = "warn", max-dependencies = 0, min-lines = 0, exempt = ["port.gd"] }"#,
                 names_adapter,
             ),
             ("foreign-node-access", r#""warn""#, lookup),
@@ -1312,30 +1274,6 @@ mod tests {
         assert!(glob.err().unwrap().contains("res:// path"));
     }
 
-    #[test]
-    fn distinct_others_keeps_each_other_file_once_at_its_first_use_and_skips_self_use() {
-        let dependency = |from: &str, line, to: &str| Dependency {
-            from: from.to_string(),
-            span: Span::on_line(line),
-            to: to.to_string(),
-            mechanism: crate::model::Mechanism::Preload,
-            confidence: crate::model::Confidence::Certain,
-        };
-        let dependencies = [
-            dependency("a", 1, "b"),
-            dependency("a", 2, "a"),
-            dependency("a", 3, "c"),
-            dependency("a", 4, "b"),
-        ];
-        let others = distinct_others(dependencies.iter(), |d| (&d.from, &d.to));
-        let lines: Vec<(&str, usize)> = others["a"]
-            .iter()
-            .map(|(other, d)| (*other, d.span.line))
-            .collect();
-        assert_eq!(lines, [("b", 1), ("c", 3)]);
-        assert_eq!(others.len(), 1, "a self-use alone makes no entry");
-    }
-
     /// The level `config` resolves for the built-in `id`.
     fn level_of(id: &str, config: &str) -> Option<Level> {
         let builtins = builtins();
@@ -1350,14 +1288,12 @@ mod tests {
     }
 
     #[test]
-    fn presets_hold_the_fan_rules_and_allowed_autoloads_in_strict_only() {
+    fn presets_hold_overloaded_script_and_allowed_autoloads_in_strict_only() {
         let strict = "preset = \"strict\"\n";
-        for id in ["fan-out", "fan-in"] {
+        for id in ["overloaded-script", "allowed-autoloads"] {
             assert_eq!(level_of(id, ""), None, "recommended leaves {id} off");
             assert_eq!(level_of(id, strict), Some(Level::Warn), "{id}");
         }
-        assert_eq!(level_of("allowed-autoloads", ""), None);
-        assert_eq!(level_of("allowed-autoloads", strict), Some(Level::Warn));
         let on = "[rules]\nallowed-autoloads = \"error\"\n";
         assert_eq!(level_of("allowed-autoloads", on), Some(Level::Error));
         let strict_on = format!("{strict}{on}");

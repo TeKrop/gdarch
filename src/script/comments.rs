@@ -1,5 +1,5 @@
 //! The comments of a script and the lines that hold code, which
-//! suppressions read (SPEC.md §3.1).
+//! suppressions and `overloaded-script` read (SPEC.md §3.1).
 use gdsyntax::SyntaxTree;
 use gdsyntax::kind::SyntaxKind;
 use gdsyntax::rowan::NodeOrToken;

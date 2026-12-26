@@ -45,7 +45,7 @@ Out of v0.1:
 - An editor plugin or LSP server. v1.0 needs the Godot editor plugin (16.2).
 - Integration with gdsuite. gdarch is standalone with its own `gdarch.toml`.
 - Style and naming rules, which gdlint covers.
-- Complexity metrics that measure code inside a file (cognitive and cyclomatic complexity, function and file length). Interface width is a coupling rule (`public-interface`), not a complexity metric, because it counts what other files can depend on.
+- Complexity metrics that measure code inside a file (cognitive and cyclomatic complexity, function and file length). Interface width is a coupling rule (`public-interface`), not a complexity metric, because it counts what other files can depend on. File length is no rule of its own either, but it can be a condition of a coupling rule, as in `overloaded-script`.
 - Repo-structure checks other than companion files (6.7), such as lists that must match across `.md` and `.txt` files. Project rules don't read files outside the project either, such as files the top-level `exclude` removes or text types other than `.gd`, `.tscn` and `.tres` (6.4).
 - Performance rules, such as `get_node()` inside `_process()`.
 - Signal chain length and signal loops, which have no published source.
@@ -121,7 +121,7 @@ The parser is **gdsyntax**, pinned to an exact version. The `script` module is t
 - member variable types: what each class member variable holds, from its type hint, a `Foo.new()` or `as Foo` value, a node lookup or an engine getter;
 - private member accesses `x._name` with the receiver;
 - members named by a string: `call()`, `callv()`, `call_deferred()`, `set()` and `get()` with a string or `StringName` literal first, with what the receiver is when the script tells: the own object, a typed local or parameter, a node lookup, an engine getter, a member variable of the class whose declaration says what it holds, or an element of a typed array or dictionary. A member chain, or a name the class doesn't declare, is kept as written for the graph to resolve;
-- comment and `##` doc-comment spans, which suppressions read;
+- comment and `##` doc-comment spans, and the lines that hold code, which suppressions and `overloaded-script` read;
 - calls, for the `call` matcher: each call expression with its callee, its receiver chain as written (each segment with whether the code calls it, a leading `self.` dropped) and its span (see [6.1](#61-matching));
 - class names, for the `class` matcher: each class name written in code with its span, apart from the name a declaration creates;
 - parse errors, which turn into parse warnings.
@@ -228,9 +228,9 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 - Rules that do nothing without user data (`layer-dependency`, `port-only-use`, `protected-use`, `forbidden-use`) sit in `recommended` and pass when nothing is declared.
 - Every rule has an `exclude` setting (see [8.2](#82-per-rule-exclude)) and a `level`.
 
-### 5.2 The 30 rules
+### 5.2 The 29 rules
 
-`recommended` has 13 rules at `error`. `strict` adds 17 at `warn`, `allowed-autoloads`, `unused-file`, `member-by-name` and `root-attach` among them.
+`recommended` has 13 rules at `error`. `strict` adds 16 at `warn`, `allowed-autoloads`, `unused-file`, `member-by-name` and `root-attach` among them.
 
 | ID | Family | Settings and defaults | Preset |
 |---|---|---|---|
@@ -248,8 +248,7 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 | `signal-bubbling` | signals | none | recommended |
 | `signal-by-name` | signals | none | recommended |
 | `class-ref-cycle` | coupling | `exempt = []` | strict |
-| `fan-out` | coupling | `max = 15`, `exempt = []` | strict |
-| `fan-in` | coupling | `max = 8` | strict |
+| `overloaded-script` | coupling | `max-dependencies = 10`, `min-lines = 300`, `exempt = []` | strict |
 | `script-inheritance-depth` | coupling | `max = 3` | strict |
 | `scene-inheritance-depth` | coupling | `max = 1` | strict |
 | `static-var` | coupling | none | strict |
@@ -276,7 +275,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 - **Flags** one tangle of project files per violation, over the dependencies that aren't a `class-ref`. `path` is the first member in sort order that isn't an external file, with no line or column. The named paths are all member files. `related` holds the dependencies inside the tangle. A tangle made only of external files isn't reported.
 - **Message:** `N files depend on each other through M dependencies: a.gd -> b.gd -> a.gd`, where M counts distinct file pairs and the chain is one shortest cycle from `path` back to it, ties going to the first path in sort order.
 - **regular:** the summary line, one shortest cycle through `path` (breadth-first search over sorted successors, ties broken by sort order), then `... X more dependencies between Y more files, see --format full`. X counts the distinct file pairs off the shown cycle, and Y the member files off it. When every member is on the cycle, the line ends `between the same files`. A count of 1 takes the singular (`1 more dependency`, `1 more file`). With nothing left out, the line is omitted.
-- **`exempt`.** Project-relative globs, in the syntax of `fan-out`'s `exempt`. The rule drops every dependency of a matching file before it finds tangles, so that file is in no tangle. A hub that the team accepts in cycles for good, such as an autoload every subsystem calls back into, goes here. The other files of the hub's tangle can still form smaller tangles, which the rule reports. Per-rule `exclude` accepts a whole tangle or nothing (8.2). Top-level `exclude` stops every rule from checking the file. It also stops every reference to the file's `class_name` or autoload from resolving. Baseline entries for file pairs that touch an exempt file stop matching, so they go stale (9.4) until `gdarch baseline` runs again. Accepted debt goes in the baseline. [Issue 220](https://github.com/TeKrop/gdarch/issues/220) has the corpus data behind this choice.
+- **`exempt`.** Project-relative globs, in the syntax of `overloaded-script`'s `exempt`. The rule drops every dependency of a matching file before it finds tangles, so that file is in no tangle. A hub that the team accepts in cycles for good, such as an autoload every subsystem calls back into, goes here. The other files of the hub's tangle can still form smaller tangles, which the rule reports. Per-rule `exclude` accepts a whole tangle or nothing (8.2). Top-level `exclude` stops every rule from checking the file. It also stops every reference to the file's `class_name` or autoload from resolving. Baseline entries for file pairs that touch an exempt file stop matching, so they go stale (9.4) until `gdarch baseline` runs again. Accepted debt goes in the baseline. [Issue 220](https://github.com/TeKrop/gdarch/issues/220) has the corpus data behind this choice.
 - **Sources:** Martin, acyclic dependencies principle; import-linter acyclic siblings (verified for packages).
 - **Baseline:** one entry per distinct file pair inside the tangle. A tangle passes only when every inner file pair is baselined. New pairs come first in `related`.
 
@@ -306,22 +305,19 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 - **Baseline:** one entry per inner file pair, the same key as `dependency-cycle`.
 - **Corpus:** with no config, 2 tangles on teklondike `111519f`, 3 on material-maker `842d7e1`, 3 on Pixelorama `dbeabd7`.
 
-#### `fan-out`
+#### `overloaded-script`
 
-- **Flags** a project file that depends on more than `max` distinct project files. The rule never flags a file that `wiring-scripts` (7.2) lists, or a test file (7.2). `path` is the file, with no line. `related` holds the first dependency on each counted target, by line, with the real path of the file it reaches.
-- **Doesn't count** an `instances` dependency, whatever the source file, the base scene of an inherited scene included. A file that the source also reaches through another mechanism still counts. That is gdarch's choice: an instance is a real dependency, but Godot's docs present instancing as the way to structure a game.
-- **One target.** A scene whose root node runs a project script counts as that script, so the scene and the script are one target, and so are two scenes that share a root script. An inherited scene that sets no script has its base scene's. A scene doesn't count its own root script, or another scene with the same root script. The rule still measures the scene and the script as two files, each with its own count.
+- **Flags** a script that depends on more than `max-dependencies` distinct project files and has at least `min-lines` lines of code. Both conditions must hold, and `min-lines = 0` drops the second. The rule never flags a scene or a resource, a script that `wiring-scripts` (7.2) lists, or a test file (7.2). `path` is the script, with no line. `related` holds the first dependency on each counted target, by line, with the real path of the file it reaches.
+- **Lines of code** are the lines that hold a token other than a comment or whitespace (3.1), the ones that suppressions read (8.1).
+- **Message** gives both measures: `depends on 15 project files (max 10) and has 536 lines of code (min 300)`.
+- **Doesn't count** an `instances` dependency. Only scenes have them, so no script does today.
+- **One target.** A scene whose root node runs a project script counts as that script, so the scene and the script are one target, and so are two scenes that share a root script. An inherited scene that sets no script has its base scene's. A script doesn't count a scene whose root it runs on.
 - **`exempt`.** Targets matching these globs don't count. The globs match the real path of the target, before a scene counts as its root script, so exempting only `alert.gd` leaves `alert.tscn` counted.
+- **Defaults.** 10 and 300 are gdarch's. [Issue 374](https://github.com/TeKrop/gdarch/issues/374) compares them with other thresholds on 8 projects, and says why the rule replaces `fan-in` and `fan-out`, why it reads size and not the number of users, and why it leaves scenes out.
+- **Corpus:** 13 scripts on GodSVG, 15 on GoZen, 9 on Material Maker, 19 on Pixelorama, and none on godot-game-template, godot-open-rpg, tps-demo and teklondike's `app/`.
 - **regular:** the summary line, the first 3 `related` entries, then `... N more files, see --format full` when there are more (`1 more file` in the singular). **full**, `json` and `github` list every `related` entry.
-- **Sources:** Martin, package metrics (loose: no number); Godot docs, Creating instances (loose: names no metric); Godot docs, Scene organization (loose: no number).
-- **Baseline:** threshold rule, key `fan-out`, stores `value`.
-
-#### `fan-in`
-
-- **Flags** a project file that more than `max` distinct project files depend on. The rule never flags an event bus, an autoload whose script declares only signals. Use `exclude` for other files used everywhere on purpose. `path` is the file, with no line. `related` holds each user's first dependency on it, by file and line. A test file (7.2) doesn't count as a user.
-- **regular:** the summary line, the first 3 `related` entries, then `... N more files, see --format full` when there are more (`1 more file` in the singular). **full**, `json` and `github` list every `related` entry.
-- **Source:** Martin, package metrics (loose: Martin calls high fan-in fine for stable code).
-- **Baseline:** threshold rule, key `fan-in`, stores `value`.
+- **Sources:** PMD, `GodClass` (loose: Java, measures complexity); NDepend, Avoid excessive class coupling (loose: .NET); Martin, package metrics (loose: no number); Godot docs, Scene organization (loose: no number).
+- **Baseline:** threshold rule, key `overloaded-script`, stores the number of dependencies as `value`. An entry goes stale when the script drops below `min-lines`. Known limit: a baselined script can gain lines without a new violation.
 
 #### `allowed-autoloads`
 
@@ -778,8 +774,8 @@ app/ui/hud.gd: error[tests-mirror-app] tests/ mirrors app/. Missing `tests/ui/`.
 | `preset` | one preset name: `recommended`, `strict` or a custom one. Not a list. |
 | `exclude` | gitignore patterns that remove files from the project. They aren't vertices, get no violations, and dependencies into them aren't counted. Applies on top of `.gdignore`. `addons/` stays external without it. Project rules don't read these files either (6.4). |
 | `extension-classes` | the class names a GDExtension library registers, which gdarch can't read from the compiled library. A listed name resolves like an engine class with no known members (4.4), and counts as a class name for the `class` entries of `[[forbid]]`, in scripts too (6.1). An extension class that isn't listed matches them only in scenes. An entry that isn't a GDScript identifier is a config error. A dump made in the project fills the list: `jq -r '.classes[] \| select(.api_type == "extension") \| .name' extension_api.json`. |
-| `wiring-scripts` | project-relative globs of the scripts that create the project's objects and pass them to the code that uses them, such as `["main.gd"]`, anchored at the project root. `port-only-use` lets them name adapters, and `fan-out` doesn't flag them. A glob that matches no file, or a file that isn't `.gd`, is a config error. A wiring script still counts as a user of each file it depends on, in `fan-in`. |
-| `test-files` | project-relative globs of the test files, helpers included, such as `["tests"]`, anchored at the project root. `fan-in` and `unused-file` don't count one as a user. `fan-out`, `foreign-node-access`, `long-node-path`, `node-search`, `port-only-use`, `public-interface` and `unused-file` report no violation on one. The list is fixed, not a setting. Every other rule treats a test file like any project file, `[[forbid]]` and `[[require]]` included. A glob that matches no project file is a config error. |
+| `wiring-scripts` | project-relative globs of the scripts that create the project's objects and pass them to the code that uses them, such as `["main.gd"]`, anchored at the project root. `port-only-use` lets them name adapters, and `overloaded-script` doesn't flag them. A glob that matches no file, or a file that isn't `.gd`, is a config error. |
+| `test-files` | project-relative globs of the test files, helpers included, such as `["tests"]`, anchored at the project root. `unused-file` doesn't count one as a user. `foreign-node-access`, `long-node-path`, `node-search`, `overloaded-script`, `port-only-use`, `public-interface` and `unused-file` report no violation on one. The list is fixed, not a setting. Every other rule treats a test file like any project file, `[[forbid]]` and `[[require]]` included. A glob that matches no project file is a config error. |
 | `[presets.<name>]` | a custom preset, see 7.3 |
 | `[rules]` | rule entries keyed by rule ID, built-in or project |
 | `[[forbid]]` | a project rule, see 6 |
@@ -794,8 +790,8 @@ app/ui/hud.gd: error[tests-mirror-app] tests/ mirrors app/. Missing `tests/ui/`.
 ```toml
 [rules]
 signal-by-name = "warn"                                   # level only
-fan-out = { max = 12 }                                    # settings only, level from the preset
-fan-in = { level = "error", max = 10, exclude = ["app/log"] }
+overloaded-script = { min-lines = 400 }                   # settings only, level from the preset
+public-interface = { level = "error", max-methods = 30, exclude = ["app/log"] }
 ```
 
 - An entry is a level string or a table of `level` and the rule's settings.
@@ -812,9 +808,9 @@ Each field is resolved on its own, and a later step wins:
 4. `[rules]`;
 5. `check`'s `--error`, `--warn` and `--ignore` flags (11), in command-line order.
 
-A list replaces the earlier list and never appends to it. The flags set a rule's level only, never its settings. Each takes a built-in or project rule ID, or `all` for every rule, rules at `off` included, and the last flag for a rule wins: `--ignore all --error fan-out` runs only `fan-out`. An ID that names no rule exits 2, as an unknown ID in `[rules]` does, so `all` can't be a project rule's ID. A rule that config turns on and a flag turns off gets no config warning for its settings (7.10), its allows stay quiet (8.3), and its baseline entries aren't stale (9.4).
+A list replaces the earlier list and never appends to it. The flags set a rule's level only, never its settings. Each takes a built-in or project rule ID, or `all` for every rule, rules at `off` included, and the last flag for a rule wins: `--ignore all --error overloaded-script` runs only `overloaded-script`. An ID that names no rule exits 2, as an unknown ID in `[rules]` does, so `all` can't be a project rule's ID. A rule that config turns on and a flag turns off gets no config warning for its settings (7.10), its allows stay quiet (8.3), and its baseline entries aren't stale (9.4).
 
-Example: `strict` sets `fan-out` to `warn`, `[presets.mine]` extends it with `max = 12`, and `[rules]` sets `fan-out = "error"`. The result is `error` with `max = 12`.
+Example: `strict` sets `overloaded-script` to `warn`, `[presets.mine]` extends it with `min-lines = 400`, and `[rules]` sets `overloaded-script = "error"`. The result is `error` with `min-lines = 400`.
 
 ### 7.6 Layers
 
@@ -917,7 +913,7 @@ var p := get_parent()  # gdarch:allow upward-node-access -- tool script, runs in
 
 - Syntax: `# gdarch:allow <id>[, <id>...] -- <reason>`. Several IDs share one reason. Only `#` comments count, and a `##` doc comment is never a suppression. A comment whose text, after the `#` and any spaces, starts with `gdarch:allow` is an allow, and one that doesn't follow the syntax is malformed.
 - On its own line, an allow covers the next line that holds code, past blank and comment lines. At the end of a line, it covers that line.
-- An allow in the file's header covers that file's file-level violations (`fan-in`, `fan-out`, `public-interface`, `script-inheritance-depth`). The header is the comment lines before the first code line. An allow on a code line never covers a file-level violation.
+- An allow in the file's header covers that file's file-level violations (`overloaded-script`, `public-interface`, `script-inheritance-depth`). The header is the comment lines before the first code line. An allow on a code line never covers a file-level violation.
 - A missing or empty reason, an unknown rule ID or a malformed `gdarch:allow` gives a warning at the comment, or at the ID, and the check goes on, as ruff warns on a bad `# noqa` code (checked with ruff 0.14.0). A malformed allow covers nothing. An unknown ID covers nothing, and the comment's other IDs still apply. These warnings cover the whole project, whatever the focus.
 - `.tscn`, `.tres` and `project.godot` have no inline allows, because Godot 4.7.2 drops comments when it saves text resources (tested headless with `ResourceSaver.save`). A `;` comment in them that looks like an allow is ignored with no warning.
 - Tangles have no line, so they have no inline allow.
@@ -926,17 +922,17 @@ var p := get_parent()  # gdarch:allow upward-node-access -- tool script, runs in
 
 ```toml
 [rules]
-fan-in = { exclude = ["app/log"] }
+public-interface = { exclude = ["app/log"] }
 folder-cycle = { exclude = ["app/magik"] }
 dependency-cycle = { exclude = ["app/magik"] }
 ```
 
 - Every rule, built-in or project, has an `exclude` list of project-relative globs, where a directory stands for every file below it. It follows the merge order, and lists replace.
-- The rule still sees excluded files, so their dependencies still count for other files. It just reports no violation on them. So `fan-in` still counts an excluded test as a user, and doesn't count one that `test-files` lists (7.2). A project that wants no violation on its tests from a rule that `test-files` leaves on, such as `private-member-access`, uses that rule's `exclude`.
+- The rule still sees excluded files, so their dependencies still count for other files. It just reports no violation on them. So `unused-file` still counts an excluded test as a user, and doesn't count one that `test-files` lists (7.2). A project that wants no violation on its tests from a rule that `test-files` leaves on, such as `private-member-access`, uses that rule's `exclude`.
 - A violation is excluded only when every path it names matches. Related locations aren't named paths. A `dependency-cycle` or `class-ref-cycle` violation names all member files, and a `folder-cycle` violation names all member folder groups, where a group matches when every project file in it matches. So `exclude` accepts a whole tangle or nothing, and `dependency-cycle = { exclude = ["app/magik"] }` accepts cycles that stay inside `magik` while one reaching outside still fails.
 - There is no reason field. A TOML comment does that job.
 - `exclude` is permanent acceptance. The baseline is for existing debt that should shrink.
-- `exempt` is different. On `fan-out`, matching targets aren't counted. On `dependency-cycle` and `class-ref-cycle`, the rule drops the dependencies of matching files before it finds tangles (5.3).
+- `exempt` is different. On `overloaded-script`, matching targets aren't counted. On `dependency-cycle` and `class-ref-cycle`, the rule drops the dependencies of matching files before it finds tangles (5.3).
 
 ### 8.3 Unused allows and entries
 
@@ -993,7 +989,7 @@ An entry names no matcher, so in a `[[forbid]]` rule with `call = ["finished"]` 
 
 ### 9.3 Threshold rules
 
-`fan-in`, `fan-out`, `public-interface`, `script-inheritance-depth` and `scene-inheritance-depth` store `value`. When the measured value goes above the stored value, the run reports the violation again, and fails only if the rule is at `error` (10.4). A value at or below it is accepted, even when it's still over the threshold. This is how per-file caps that only go down work, since the config has none.
+`overloaded-script`, `public-interface`, `script-inheritance-depth` and `scene-inheritance-depth` store `value`. When the measured value goes above the stored value, the run reports the violation again, and fails only if the rule is at `error` (10.4). A value at or below it is accepted, even when it's still over the threshold. This is how per-file caps that only go down work, since the config has none.
 
 ### 9.4 Stale entries
 
@@ -1052,7 +1048,7 @@ The third line tells the reader how to open the page of each built-in rule shown
 
 ```
 Read the rule with gdarch rule dependency-cycle
-Read a rule with gdarch rule <id>: dependency-cycle, fan-in
+Read a rule with gdarch rule <id>: dependency-cycle, overloaded-script
 ```
 
 When they show a stale entry, a last line follows: `Run gdarch baseline to drop or lower the stale entries`, or `the stale entry` for one.
@@ -1461,7 +1457,7 @@ No aliases, no `watch` and no `new-rule` scaffold.
 
 - **Runner.** `cargo insta test --unreferenced reject` runs unit tests, integration tests and doctests, and fails when a `.snap` file belongs to no test.
 - **Script rules** are tested by their doc-comment examples. A test pulls each `gdscript` block out of `DOCS` and expects at least one violation of that rule for a flagged block and none for a clean one.
-- **Fixture rules.** A rule whose check needs more than one file has `tests/fixtures/<rule-id>/` with a `project.godot`, a `gdarch.toml` that enables only that rule, and the files. An integration test runs `gdarch::check` on each fixture and snapshots the `regular` output. These rules are `dependency-cycle`, `class-ref-cycle`, `folder-cycle`, `layer-dependency`, `fan-in`, `fan-out`, `port-only-use`, `protected-use`, `forbidden-use`, `local-bus-signal`, `node-path-leaves-scene`, `scene-inheritance-depth`, `editable-children`, `signal-bubbling`, `allowed-autoloads`, `missing-resource-path` and `dropped-scene-child`.
+- **Fixture rules.** A rule whose check needs more than one file has `tests/fixtures/<rule-id>/` with a `project.godot`, a `gdarch.toml` that enables only that rule, and the files. An integration test runs `gdarch::check` on each fixture and snapshots the `regular` output. These rules are `dependency-cycle`, `class-ref-cycle`, `folder-cycle`, `layer-dependency`, `overloaded-script`, `port-only-use`, `protected-use`, `forbidden-use`, `local-bus-signal`, `node-path-leaves-scene`, `scene-inheritance-depth`, `editable-children`, `signal-bubbling`, `allowed-autoloads`, `missing-resource-path` and `dropped-scene-child`.
 - **Facts.** Extraction of `discover`, `script`, `scene` and `project` is snapshot-tested on a fixture.
 - **Formats.** Each output format has its own snapshot tests, and `json` is checked against `output-v2.json`.
 - **Baseline.** Snapshot tests on a fixture cover a grown count, a swap, a stale entry and a lowered threshold value.
@@ -1483,7 +1479,7 @@ No aliases, no `watch` and no `new-rule` scaffold.
 | Introduction and getting started: install, first run, reading the output | hand |
 | Rules index: one table per family, each rule with what it flags, its presets and its level | generated |
 | One page per family, `rules/<family>/index.md`, with its description and its table. The file name makes it the index page of the family's nav section, which holds the family's rule pages | generated |
-| One page per built-in rule (26) | generated |
+| One page per built-in rule (29) | generated |
 | Presets: one table of the rules any preset holds, with what each flags and its level in each preset | generated |
 | Sources: every source, with the rules that cite it | generated |
 | Project rules guide | hand |
@@ -1493,7 +1489,7 @@ No aliases, no `watch` and no `new-rule` scaffold.
 | CLI reference, from clap: each command's help, with its description and examples, in the terminal palette | generated |
 | Contributor guide: the checklist in 12.4 | hand |
 | How gdarch works: the pipeline, the domains and their models, with Mermaid diagrams | hand |
-| `schema/config-v2.json` and `schema/output-v2.json`, from `schemars` | generated |
+| `schema/config-v3.json` and `schema/output-v2.json`, from `schemars` | generated |
 
 A rule page shows the doc-comment prose, then `## Diagram` with the rule's optional Mermaid diagram (`diagram` in its `Meta`, left out of `gdarch rule <id>`), then `## How to fix` with the `fix` from its `Meta`: prose that names the Godot feature and links its 4.7 docs page, then the files before and after the fix, from the fixture projects `tests/fixtures/<id>-fix/before/` and `tests/fixtures/<id>-fix/after/`. A test checks that the rule flags the first and passes the second. Then comes `## Why` with the `why` from its `Meta` (also in `gdarch rule <id>`), the settings with defaults, the presets and level, the baseline key, and each source as a line like `Verified: KidsCanCode, node communication 4.x`, followed by its note. Each source names its publisher apart from its title. The sources page has one section per publisher and one subsection per title, and lists the rules that cite each one.
 
@@ -1505,7 +1501,7 @@ The CLI reference shows each help screen as a plain `text` block. The pages hold
 - The `nav` in `docs/zensical.toml` is generated too, between two marker comments, so a new rule needs no hand edit. A new hand page goes in `nav()` or `NAV_TAIL` in `src/docs/nav.rs`. The nav has one tab per top-level entry: gdarch, the home page, then User guide, Rules, Internals and Sources. The home page's title is the banner image, so the page shows no title text. The rest of the file is hand-written.
 - There are no versioned docs. The site shows the latest release.
 - Each schema file has its version in its name and stays in the repo, so old schema URLs keep working when a deploy replaces the site.
-- An added config key edits the current config schema in place. A removed or renamed key starts a new number, and the old file stays unchanged, read by no test, as `output-v1.json` does (10.3). `config-v2.json` started when `pattern`, `scan`, `match`, `no_match` and `[vars]` went (6), so an editor pointing at `config-v1.json` still accepts a config that uses none of them.
+- An added config key edits the current config schema in place. A removed or renamed key starts a new number, and the old file stays unchanged, read by no test, as `output-v1.json` does (10.3). `config-v2.json` started when `pattern`, `scan`, `match`, `no_match` and `[vars]` went (6), so an editor pointing at `config-v1.json` still accepts a config that uses none of them. `config-v3.json` started when `overloaded-script` replaced `fan-in` and `fan-out` (5.3).
 
 ### 15.4 Deploy
 
@@ -1638,7 +1634,7 @@ Places where the tickets left a gap or disagreed, and the reading this spec take
 
 - **25 rules, not 22.** [Rules for the gaps in the teklondike audit](https://github.com/TeKrop/gdarch/issues/17) counted "18 to 22, strict adds 12" without `folder-cycle`, which [Folder-level dependency cycles](https://github.com/TeKrop/gdarch/issues/16) had added. [Which import-linter contracts gdarch offers](https://github.com/TeKrop/gdarch/issues/109) added `protected-use`. Every amendment together gives 11 in `recommended`, 13 more in `strict`, and `allowed-autoloads`. [Split class-ref cycles out of dependency-cycle into a strict rule](https://github.com/TeKrop/gdarch/issues/190) added `class-ref-cycle`. `folder-cycle` moved from `strict` to `recommended` because its sources are verified, as `dependency-cycle`'s are. [Revisit the forbidden contract for "A may not use X"](https://github.com/TeKrop/gdarch/issues/297) added `forbidden-use`, which #109 had rejected: a layer stack puts each file in one layer of one order, so banning A from B and C from D also bans A from D and C from B, and `protected-use` warns on every folder its `allow` lists only to leave one out.
 - **The `std::fs` ban** was handed to [Speed targets and a cache-ready pipeline](https://github.com/TeKrop/gdarch/issues/27) after it closed, and nobody decided it. The user decided it while this spec was written: ban, with `discover`, `config` and `baseline` exempt (12.7, 13.4).
-- **Threshold key names.** Config uses `max` for every single-threshold rule, following the `fan-out = { max = 12 }` example and the "named after the threshold" rule in [Config format and preset selection](https://github.com/TeKrop/gdarch/issues/7).
+- **Threshold key names.** Config uses `max` for every single-threshold rule, following an example and the "named after the threshold" rule in [Config format and preset selection](https://github.com/TeKrop/gdarch/issues/7).
 - **Cycle baseline entries.** "Keyed by rule ID, from-file and to-file" maps to the entry shape as `path` = from-file and `key` = to-file.
 - **Per-rule baseline keys** for rules the baseline ticket didn't name one by one follow its categories: node path rules key on the path or call as written, `editable-children` on the subscene path, `static-var` on the variable name, depth rules on `depth`.
 - **Tangle fields in JSON.** The tickets say `json` "lists the member files and every dependency" without naming fields. This spec adds `members` and puts dependencies in `related` with target and mechanism.
@@ -1712,3 +1708,4 @@ Places where the tickets left a gap or disagreed, and the reading this spec take
 | [How a class or scene_property entry is written](https://github.com/TeKrop/gdarch/issues/326) | `class` and `scene_property` entries, `*` |
 | [Does a class declaration match the class matcher](https://github.com/TeKrop/gdarch/issues/327) | declarations never match |
 | [A [[forbid]] matcher for the node types of a scene](https://github.com/TeKrop/gdarch/issues/371) | `class` reads node types |
+| [Replace fan-in and fan-out with overloaded-script, for large scripts with many dependencies](https://github.com/TeKrop/gdarch/issues/374) | `overloaded-script` |

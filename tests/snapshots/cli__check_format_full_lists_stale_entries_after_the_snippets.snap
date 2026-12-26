@@ -35,9 +35,6 @@ error[node-search]: `find_child("New")` searches the tree for a node
   |
 help: Export a node property and assign the node in the scene that holds both
 
-error[stale-baseline-entry]: `fan-out`: baseline allows 3, measured 2
---> tests/fixtures/baseline/hub.gd
-
 error[stale-baseline-entry]: `gone-rule` `anything`: matches no violation
 --> tests/fixtures/baseline/log.gd
 
@@ -46,6 +43,9 @@ error[stale-baseline-entry]: `node-search` `find_child("Enemy")`: baseline allow
 
 error[stale-baseline-entry]: `node-search` `find_child("Old")`: matches no violation
 --> tests/fixtures/baseline/swap.gd
+
+error[stale-baseline-entry]: `overloaded-script`: baseline allows 3, measured 2
+--> tests/fixtures/baseline/hub.gd
 
 Checked 5 files (5 gd) in [TIME]
 Found 3 errors and 4 stale baseline entries, and the baseline accepted 3 violations

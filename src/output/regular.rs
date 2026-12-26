@@ -225,7 +225,7 @@ pub(super) fn folder_dependency_line(
 }
 
 /// The most related lines `regular` prints for a threshold violation, such
-/// as the files a `fan-in` counts. A hub file can have hundreds.
+/// as the files an `overloaded-script` depends on.
 const THRESHOLD_EXAMPLES: usize = 3;
 
 /// The first [`THRESHOLD_EXAMPLES`] related lines, then a line counting the
@@ -254,19 +254,19 @@ mod tests {
     use super::*;
     use crate::output::plain;
 
-    /// A threshold violation whose related entries come from `users`.
-    fn threshold_violation(users: &[&str]) -> Violation {
-        let related = users.iter().map(|user| Related {
-            path: (*user).to_string(),
+    /// A threshold violation whose related entries reach `targets`.
+    fn threshold_violation(targets: &[&str]) -> Violation {
+        let related = targets.iter().map(|target| Related {
+            path: "hud.gd".to_string(),
             line: 2,
-            to: Some("score.gd".to_string()),
+            to: Some((*target).to_string()),
             note: "preload".to_string(),
         });
         Violation {
-            rule: "fan-in".into(),
-            path: "score.gd".to_string(),
+            rule: "overloaded-script".into(),
+            path: "hud.gd".to_string(),
             message: "depends".to_string(),
-            value: Some(users.len()),
+            value: Some(targets.len()),
             related: related.collect(),
             ..Violation::default()
         }
@@ -287,9 +287,9 @@ mod tests {
         assert_eq!(
             lines,
             [
-                "    a.gd:2 -> score.gd (preload)",
-                "    b.gd:2 -> score.gd (preload)",
-                "    c.gd:2 -> score.gd (preload)",
+                "    hud.gd:2 -> a.gd (preload)",
+                "    hud.gd:2 -> b.gd (preload)",
+                "    hud.gd:2 -> c.gd (preload)",
                 "    ... 2 more files, see --format full",
             ]
         );

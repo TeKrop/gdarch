@@ -125,7 +125,7 @@ Leaves out the summary lines, the line naming the rules and the line on stale en
 
 ### `--error <ID>`, `--warn <ID>`, `--ignore <ID>`
 
-Run a rule at `error` or `warn`, or turn it off, for this run only. The ID is a built-in or project rule, or `all` for every rule, the ones at `off` included. Each flag can repeat, and the last flag for a rule wins, so `--ignore all --error fan-out` runs only `fan-out`. They apply after the config (see [merge order](../config.md)) and change a rule's level, never its settings. `--error all` fails the run on every warning the baseline doesn't accept. A baseline entry whose rule only a flag turns off isn't stale, and the allows and `exclude` entries of such a rule don't warn. An ID that names no rule exits 2. `gdarch baseline` takes none of these flags.
+Run a rule at `error` or `warn`, or turn it off, for this run only. The ID is a built-in or project rule, or `all` for every rule, the ones at `off` included. Each flag can repeat, and the last flag for a rule wins, so `--ignore all --error overloaded-script` runs only `overloaded-script`. They apply after the config (see [merge order](../config.md)) and change a rule's level, never its settings. `--error all` fails the run on every warning the baseline doesn't accept. A baseline entry whose rule only a flag turns off isn't stale, and the allows and `exclude` entries of such a rule don't warn. An ID that names no rule exits 2. `gdarch baseline` takes none of these flags.
 
 ### `--min-level <LEVEL>`
 
@@ -181,7 +181,7 @@ See which rules and files have the most violations:
 $ gdarch check --statistics
 Rules
   12  node-search
-   3  fan-in
+   3  overloaded-script
 
 Files
    9  scenes/player.gd
@@ -199,7 +199,7 @@ Total  15
 
 Checked 41 files (30 gd, 8 tscn, 3 tres) in 0.12s
 Found 3 errors and 12 warnings
-Read a rule with gdarch rule <id>: fan-in, node-search
+Read a rule with gdarch rule <id>: node-search, overloaded-script
 ```
 
 Check as Godot 4.7, whatever version the project declares:

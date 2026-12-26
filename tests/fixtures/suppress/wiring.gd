@@ -1,4 +1,4 @@
-# gdarch:allow fan-out -- the wiring script uses every part
+# gdarch:allow overloaded-script -- the wiring script uses every part
 extends Node
 
 const A = preload("res://magik/a.gd")

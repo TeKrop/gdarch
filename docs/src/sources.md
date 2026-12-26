@@ -84,14 +84,6 @@ Cited by [`allowed-autoloads`](rules/allowed-autoloads.md) (loose), [`upward-nod
 
 Loose. Cited by [`root-attach`](rules/root-attach.md).
 
-### Creating instances
-
-<https://docs.godotengine.org/en/4.8/getting_started/step_by_step/instancing.html>
-
-> using a design based on scene instantiation means you need little other architectural code.
-
-Loose. Cited by [`fan-out`](rules/fan-out.md).
-
 ### File system
 
 <https://docs.godotengine.org/en/4.8/tutorials/scripting/filesystem.html>
@@ -164,7 +156,7 @@ Verified. Cited by [`signal-by-name`](rules/signal-by-name.md).
 
 > Whichever object owns the other objects should manage the relationships between them.
 
-Cited by [`fan-out`](rules/fan-out.md) (loose), [`foreign-node-access`](rules/foreign-node-access.md) (loose), [`member-by-name`](rules/member-by-name.md) (loose), [`node-path-leaves-scene`](rules/node-path-leaves-scene.md) (verified), [`root-attach`](rules/root-attach.md) (loose), [`upward-node-access`](rules/upward-node-access.md) (verified).
+Cited by [`foreign-node-access`](rules/foreign-node-access.md) (loose), [`member-by-name`](rules/member-by-name.md) (loose), [`node-path-leaves-scene`](rules/node-path-leaves-scene.md) (verified), [`overloaded-script`](rules/overloaded-script.md) (loose), [`root-attach`](rules/root-attach.md) (loose), [`upward-node-access`](rules/upward-node-access.md) (verified).
 
 ### Scene unique nodes
 
@@ -302,6 +294,26 @@ Verified. Cited by [`port-only-use`](rules/port-only-use.md).
 
 Loose. Cited by [`script-inheritance-depth`](rules/script-inheritance-depth.md).
 
+## NDepend
+
+### Avoid excessive class coupling
+
+<https://www.ndepend.com/default-rules/NDepend-Rules-Explorer.html>
+
+> High coupling suggests too many responsibilities, violating the Single Responsibility Principle
+
+Loose. Cited by [`overloaded-script`](rules/overloaded-script.md).
+
+## PMD
+
+### GodClass
+
+<https://docs.pmd-code.org/latest/pmd_rules_java_design.html#godclass>
+
+> God classes do too many things, are very big and overly complex. They should be split apart to be more object-oriented.
+
+Loose. Cited by [`overloaded-script`](rules/overloaded-script.md).
+
 ## Robert C. Martin
 
 ### Granularity, the Acyclic Dependencies Principle
@@ -316,13 +328,9 @@ Verified. Cited by [`class-ref-cycle`](rules/class-ref-cycle.md), [`dependency-c
 
 <https://web.archive.org/web/20020904021210/http://www.objectmentor.com/resources/articles/oodmetrc.pdf>
 
-> Ca : Afferent Couplings : The number of classes outside this category that depend upon classes within this category.
-
 > Ce : Efferent Couplings : The number of classes inside this category that depend upon classes outside this categories.
 
-> Responsible classes tend to be stable because any change has a large impact.
-
-Loose. Cited by [`fan-in`](rules/fan-in.md), [`fan-out`](rules/fan-out.md).
+Loose. Cited by [`overloaded-script`](rules/overloaded-script.md).
 
 ### The Clean Architecture
 

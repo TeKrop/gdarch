@@ -1,0 +1,16 @@
+---
+source: tests/rules.rs
+expression: "regular(\"overloaded-script\")"
+---
+tests/fixtures/overloaded-script/hud.gd: warning[overloaded-script] depends on 3 project files (max 2) and has 4 lines of code (min 4)
+    tests/fixtures/overloaded-script/hud.gd:2 -> tests/fixtures/overloaded-script/score.gd (preload)
+    tests/fixtures/overloaded-script/hud.gd:3 -> tests/fixtures/overloaded-script/clock.gd (preload)
+    tests/fixtures/overloaded-script/hud.gd:4 -> tests/fixtures/overloaded-script/lives.gd (preload)
+tests/fixtures/overloaded-script/menu.gd: warning[overloaded-script] depends on 3 project files (max 2) and has 5 lines of code (min 4)
+    tests/fixtures/overloaded-script/menu.gd:2 -> tests/fixtures/overloaded-script/score.gd (preload)
+    tests/fixtures/overloaded-script/menu.gd:3 -> tests/fixtures/overloaded-script/clock.gd (preload)
+    tests/fixtures/overloaded-script/menu.gd:5 -> tests/fixtures/overloaded-script/events.gd (preload)
+
+Checked 9 files (9 gd) in [TIME]
+Found 2 warnings
+Read the rule with gdarch rule overloaded-script

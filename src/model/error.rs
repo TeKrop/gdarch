@@ -44,7 +44,7 @@ pub enum Error {
     },
     /// A `--error`, `--warn` or `--ignore` flag names no built-in or project rule.
     UnknownRuleFlag {
-        /// The flag as given, as in `--ignore fan-outt`.
+        /// The flag as given, as in `--ignore overloaded-scriptt`.
         flag: String,
     },
 }

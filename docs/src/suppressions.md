@@ -34,10 +34,10 @@ var p := get_parent()  # gdarch:allow upward-node-access -- tool script, runs in
 
 ### File-level violations
 
-`fan-in`, `fan-out`, `public-interface` and `script-inheritance-depth` report on a whole file, with no line. To allow one, put the comment in the file's header, the comment lines before the first line of code:
+`overloaded-script`, `public-interface` and `script-inheritance-depth` report on a whole file, with no line. To allow one, put the comment in the file's header, the comment lines before the first line of code:
 
 ```gdscript
-# gdarch:allow fan-in -- every screen logs through this file
+# gdarch:allow public-interface -- one method per kind of log line
 extends Node
 ```
 
@@ -48,7 +48,7 @@ An allow on a line of code never covers a file-level violation.
 A comment whose text starts with `gdarch:allow` must follow the syntax. A missing or empty reason, an unknown rule ID or any other malformed allow gives a warning, and the check goes on:
 
 ```text
-warning: bad.gd:3:36: unknown rule `no-such-rule` in `gdarch:allow`
+warning: bad.gd:3:47: unknown rule `no-such-rule` in `gdarch:allow`
 ```
 
 A malformed allow covers nothing. An unknown ID covers nothing either, and the other IDs of the same comment still apply. The violation a typo meant to hide still shows, so the typo can't go unseen.
@@ -64,8 +64,8 @@ Every rule, built-in or project, takes an `exclude` list in `gdarch.toml`. Each 
 
 ```toml
 [rules]
-# The logger is meant to be used everywhere.
-fan-in = { exclude = ["app/log"] }
+# The logger has one method per kind of log line.
+public-interface = { exclude = ["app/log"] }
 # magik is a third-party folder we don't refactor.
 folder-cycle = { exclude = ["app/magik"] }
 dependency-cycle = { exclude = ["app/magik"] }
@@ -85,13 +85,13 @@ The rule still reads excluded files, so their dependencies still count for other
 An allow that covers no violation, and an `exclude` entry that excludes none, give a warning on stderr:
 
 ```text
-warning: loud.gd:3:55: `gdarch:allow fan-out` covers no violation
+warning: loud.gd:3:55: `gdarch:allow overloaded-script` covers no violation
 warning: gdarch.toml:7:20: dependency-cycle: exclude entry `nothing` excludes no violation
 ```
 
 Each ID of an allow counts on its own, and the warning names the ID that covered nothing. Remove it once the code it allowed is gone. A warning never changes the exit code.
 
-gdarch doesn't warn about the allows of a rule that is `off`, so switching to a smaller preset doesn't print a warning for each of them. An `exclude` entry of a rule that is `off` gives one warning instead: `` `fan-out` is off, so its settings do nothing ``.
+gdarch doesn't warn about the allows of a rule that is `off`, so switching to a smaller preset doesn't print a warning for each of them. An `exclude` entry of a rule that is `off` gives one warning instead: `` `overloaded-script` is off, so its settings do nothing ``.
 
 When you name files or folders on `gdarch check`, an unused allow warns only when its script is among them, and an unused `exclude` entry only when it matches a file among them.
 
@@ -111,9 +111,9 @@ A new violation fails the run only when its rule is at `error`. To fail on new w
   "baseline_version": 1,
   "entries": [
     {
-      "rule": "fan-out",
+      "rule": "overloaded-script",
       "path": "hub.gd",
-      "key": "fan-out",
+      "key": "overloaded-script",
       "value": 2
     },
     {
@@ -135,7 +135,7 @@ grown.gd:5:2: error[node-search] `find_child("Player")` searches the tree for a 
 grown.gd:6:2: error[node-search] `find_child("Player")` searches the tree for a node (baseline allows 1, found 2)
 ```
 
-The rules with a threshold, `fan-in`, `fan-out`, `public-interface`, `script-inheritance-depth` and `scene-inheritance-depth`, store the measured `value` instead. When the file measures above it, the check reports the violation again. That fails the run only when the rule is at `error`. The [`strict` preset](presets.md) sets all five rules to `warn`, so there it doesn't fail the run. The check accepts a file at or below its value, even when it is still over the rule's threshold. `gdarch baseline` lowers the value when the file improves and never raises it without `--add`.
+The rules with a threshold, `overloaded-script`, `public-interface`, `script-inheritance-depth` and `scene-inheritance-depth`, store the measured `value` instead. When the file measures above it, the check reports the violation again. That fails the run only when the rule is at `error`. The [`strict` preset](presets.md) sets all four rules to `warn`, so there it doesn't fail the run. The check accepts a file at or below its value, even when it is still over the rule's threshold. For `overloaded-script`, the value is the number of dependencies, and a script that drops below `min-lines` has no violation left, so its entry goes [stale](#stale-entries). `gdarch baseline` lowers the value when the file improves and never raises it without `--add`.
 
 The baseline records `warn` violations too, and matching ignores the level. Raising a rule from `warn` to `error` doesn't break a baselined project.
 
@@ -148,7 +148,7 @@ lowered.gd: error[stale-baseline-entry] `node-search` `find_child("Enemy")`: bas
 swap.gd: error[stale-baseline-entry] `node-search` `find_child("Old")`: matches no violation
 ```
 
-Each line names the entry's rule and key, and leaves the key out when it is the rule ID, as for `fan-out`. The summary ends with `Run gdarch baseline to drop or lower the stale entries`.
+Each line names the entry's rule and key, and leaves the key out when it is the rule ID, as for `overloaded-script`. The summary ends with `Run gdarch baseline to drop or lower the stale entries`.
 
 This is how the baseline shrinks. A fix leaves a stale entry, and `gdarch baseline` lowers or removes it. Turning a rule off for a while drops its entries.
 

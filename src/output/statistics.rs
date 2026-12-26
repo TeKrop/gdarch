@@ -103,7 +103,7 @@ mod tests {
     /// What `each_table_counts_by_its_key_most_first_then_by_name` expects.
     const EXPECTED: &str = "\
 Rules
-  10  fan-in
+  10  overloaded-script
    1  no-ui
    1  node-search
    1  stale-baseline-entry
@@ -146,15 +146,15 @@ Total  14
             violation(STALE_RULE, RuleOrigin::Baseline, "c.gd", Level::Error),
         ];
         // Ten of one rule widen every count to two columns.
-        let fan_in = |_| {
+        let overloaded_script = |_| {
             violation(
-                "fan-in",
+                "overloaded-script",
                 RuleOrigin::built_in(Family::Coupling, ""),
                 "a.gd",
                 Level::Warn,
             )
         };
-        violations.extend((0..10).map(fan_in));
+        violations.extend((0..10).map(overloaded_script));
         let violations: Vec<&Violation> = violations.iter().collect();
         let text = statistics(&violations, "../game/", str::to_owned);
         assert_eq!(plain(&text), EXPECTED);
@@ -163,7 +163,7 @@ Total  14
     #[test]
     fn github_escapes_a_newline_in_a_path() {
         let injected = violation(
-            "fan-in",
+            "overloaded-script",
             RuleOrigin::built_in(Family::Coupling, ""),
             "a.gd\n::warning::injected",
             Level::Warn,

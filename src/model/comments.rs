@@ -1,4 +1,5 @@
-//! The comments of a script, which suppressions read (SPEC.md §3.1, §8.1).
+//! The comments of a script and the lines that hold code, which suppressions
+//! and `overloaded-script` read (SPEC.md §3.1, §5.3, §8.1).
 use super::Position;
 
 /// A script's `#` and `##` comments, and the lines that hold code.

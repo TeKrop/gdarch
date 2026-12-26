@@ -909,11 +909,11 @@ fn completions_offer_the_built_in_rule_ids() {
 fn check_level_flags_end_with_the_last_flag_for_a_rule() {
     assert_check_snapshot!(gdarch().args([
         "check",
-        "tests/fixtures/fan-out",
+        "tests/fixtures/overloaded-script",
         "--ignore",
         "all",
         "--error",
-        "fan-out"
+        "overloaded-script"
     ]));
 }
 
@@ -922,9 +922,9 @@ fn check_level_flags_turn_a_rule_off_after_an_earlier_flag_for_it() {
     let output = gdarch()
         .args([
             "check",
-            "tests/fixtures/fan-out",
+            "tests/fixtures/overloaded-script",
             "--error",
-            "fan-out",
+            "overloaded-script",
             "--ignore",
             "all",
         ])
@@ -957,13 +957,13 @@ fn check_warn_all_passes_a_project_with_errors() {
 fn check_exits_2_on_a_level_flag_for_an_unknown_rule() {
     assert_check_snapshot!(gdarch().args([
         "check",
-        "tests/fixtures/fan-out",
+        "tests/fixtures/overloaded-script",
         "--ignore",
-        "fan-outt"
+        "overloaded-scriptt"
     ]));
 }
 
-/// `fan-out` and the project rule `no-print` are off only because of the
+/// `overloaded-script` and the project rule `no-print` are off only because of the
 /// flags, so their entries aren't stale.
 #[test]
 fn check_ignore_leaves_the_rules_baseline_entries_alone() {
@@ -971,13 +971,13 @@ fn check_ignore_leaves_the_rules_baseline_entries_alone() {
         "check",
         "tests/fixtures/baseline",
         "--ignore",
-        "fan-out",
+        "overloaded-script",
         "--ignore",
         "no-print"
     ]));
 }
 
-/// The suppress fixture has allows for `no-print` and `fan-out` that cover
+/// The suppress fixture has allows for `no-print` and `overloaded-script` that cover
 /// nothing, and `exclude` entries for `no-print` and `folder-cycle`.
 #[test]
 fn check_ignore_quiets_the_rules_allows_and_settings() {
@@ -988,7 +988,7 @@ fn check_ignore_quiets_the_rules_allows_and_settings() {
             "--ignore",
             "no-print",
             "--ignore",
-            "fan-out",
+            "overloaded-script",
             "--ignore",
             "folder-cycle",
         ])
@@ -1042,9 +1042,9 @@ fn check_format_json_min_level_error_hides_warnings_and_counts_them() {
 
 #[test]
 fn baseline_refuses_the_level_flags() {
-    for flags in [["--ignore", "fan-out"], ["--min-level", "error"]] {
+    for flags in [["--ignore", "overloaded-script"], ["--min-level", "error"]] {
         let output = gdarch()
-            .args(["baseline", "tests/fixtures/fan-out"])
+            .args(["baseline", "tests/fixtures/overloaded-script"])
             .args(flags)
             .output()
             .unwrap();
@@ -1060,7 +1060,7 @@ fn check_statistics_counts_by_rule_file_family_and_level_instead_of_listing() {
         "--warn",
         "all",
         "--error",
-        "fan-out",
+        "overloaded-script",
         "--statistics"
     ]));
 }

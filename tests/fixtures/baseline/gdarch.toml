@@ -4,7 +4,7 @@ preset = "only"
 
 [rules]
 node-search = "error"
-fan-out = { level = "error", max = 1 }
+overloaded-script = { level = "error", max-dependencies = 1, min-lines = 3 }
 
 [[forbid]]
 id = "no-print"

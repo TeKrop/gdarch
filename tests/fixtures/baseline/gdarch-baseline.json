@@ -3,12 +3,6 @@
   "baseline_version": 1,
   "entries": [
     {
-      "rule": "fan-out",
-      "path": "hub.gd",
-      "key": "fan-out",
-      "value": 3
-    },
-    {
       "rule": "gone-rule",
       "path": "log.gd",
       "key": "anything",
@@ -37,6 +31,12 @@
       "path": "swap.gd",
       "key": "find_child(\"Old\")",
       "count": 1
+    },
+    {
+      "rule": "overloaded-script",
+      "path": "hub.gd",
+      "key": "overloaded-script",
+      "value": 3
     }
   ]
 }

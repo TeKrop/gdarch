@@ -52,18 +52,10 @@ fn cycle_exempt() {
 }
 
 #[test]
-fn fan_out() {
+fn overloaded_script() {
     insta::with_settings!({ filters => vec![common::TIME] }, {
-        insta::assert_snapshot!(regular("fan-out"));
-        insta::assert_snapshot!("fan_out_full", full("fan-out"));
-    });
-}
-
-#[test]
-fn fan_in() {
-    insta::with_settings!({ filters => vec![common::TIME] }, {
-        insta::assert_snapshot!(regular("fan-in"));
-        insta::assert_snapshot!("fan_in_full", full("fan-in"));
+        insta::assert_snapshot!(regular("overloaded-script"));
+        insta::assert_snapshot!("overloaded_script_full", full("overloaded-script"));
     });
 }
 

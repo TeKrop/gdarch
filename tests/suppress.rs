@@ -66,7 +66,7 @@ fn an_allow_naming_an_unknown_rule_warns_at_the_id_and_the_check_goes_on() {
     let warnings: Vec<String> = outcome.warnings.iter().map(ToString::to_string).collect();
     assert_eq!(
         warnings,
-        ["bad.gd:3:36: unknown rule `no-such-rule` in `gdarch:allow`"]
+        ["bad.gd:3:47: unknown rule `no-such-rule` in `gdarch:allow`"]
     );
 }
 

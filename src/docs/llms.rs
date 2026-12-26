@@ -309,13 +309,13 @@ fn site_link_resolves_a_relative_target_against_the_page() {
     let links = [
         (
             "../presets.md#strict",
-            "rules/fan-out.md",
+            "rules/overloaded-script.md",
             "presets.html#strict",
         ),
         (
-            "../fan-out.md",
+            "../overloaded-script.md",
             "rules/coupling/index.md",
-            "rules/fan-out.html",
+            "rules/overloaded-script.html",
         ),
         (
             "output.md#exit-codes",
@@ -325,8 +325,8 @@ fn site_link_resolves_a_relative_target_against_the_page() {
         ("./config.md", "cli/check.md", "cli/config.html"),
         (
             "#examples",
-            "rules/fan-out.md",
-            "rules/fan-out.html#examples",
+            "rules/overloaded-script.md",
+            "rules/overloaded-script.html#examples",
         ),
     ];
     for (target, page, path) in links {
@@ -361,17 +361,17 @@ fn llms_txt_lists_each_tab_as_a_section_and_page_tabs_as_optional() {
         "        { \"Getting started\" = \"getting-started.md\" },\n",
         "        { \"Command line\" = [\"cli/index.md\", { \"check\" = \"cli/check.md\" }] },\n",
         "    ] },\n",
-        "    { \"Rules\" = [\"rules/index.md\", { \"fan-out\" = \"rules/fan-out.md\" }] },\n",
+        "    { \"Rules\" = [\"rules/index.md\", { \"overloaded-script\" = \"rules/overloaded-script.md\" }] },\n",
         "    { \"Roadmap\" = \"roadmap.md\" },\n",
         "]\n",
     ))
     .unwrap();
     let site = Site::from_nav(&nav["nav"]);
-    let fan_out = builtins()
+    let overloaded_script = builtins()
         .into_iter()
-        .find(|builtin| builtin.meta.id == "fan-out")
+        .find(|builtin| builtin.meta.id == "overloaded-script")
         .unwrap();
-    let text = site.llms_txt(&[fan_out]);
+    let text = site.llms_txt(&[overloaded_script]);
     let (_, list) = text.split_once("\n## ").unwrap();
     assert_eq!(
         format!("## {list}"),
@@ -383,7 +383,7 @@ fn llms_txt_lists_each_tab_as_a_section_and_page_tabs_as_optional() {
                 "- [check]({site}cli/check.html)\n",
                 "\n## Rules\n\n",
                 "- [Rules]({site}rules/index.html)\n",
-                "- [fan-out]({site}rules/fan-out.html): A file that depends on more than `max` files\n",
+                "- [overloaded-script]({site}rules/overloaded-script.html): A large script that depends on many files\n",
                 "\n## Optional\n\n",
                 "- [gdarch]({site}index.html)\n",
                 "- [Roadmap]({site}roadmap.html)\n",

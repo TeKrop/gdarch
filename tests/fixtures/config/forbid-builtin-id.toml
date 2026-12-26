@@ -1,4 +1,4 @@
 [[forbid]]
-id = "fan-in"
+id = "overloaded-script"
 message = "No print."
 call = ["print"]

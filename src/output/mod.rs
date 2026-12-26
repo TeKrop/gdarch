@@ -537,16 +537,16 @@ mod tests {
     #[test]
     fn the_rules_line_names_each_reported_rule_once_in_sort_order() {
         assert_eq!(
-            rules(&["fan-in", "dependency-cycle", "fan-in"]),
-            "Read a rule with gdarch rule <id>: dependency-cycle, fan-in\n"
+            rules(&["overloaded-script", "dependency-cycle", "overloaded-script"]),
+            "Read a rule with gdarch rule <id>: dependency-cycle, overloaded-script\n"
         );
     }
 
     #[test]
     fn one_reported_rule_gets_the_full_command() {
         assert_eq!(
-            rules(&["fan-in", "fan-in"]),
-            "Read the rule with gdarch rule fan-in\n"
+            rules(&["overloaded-script", "overloaded-script"]),
+            "Read the rule with gdarch rule overloaded-script\n"
         );
     }
 

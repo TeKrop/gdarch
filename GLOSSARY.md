@@ -20,7 +20,7 @@ How much a rule's violations count: off, warn or error. Only violations at error
 _Avoid_: severity
 
 **Threshold**
-A number a rule compares against, such as a maximum fan-out. Each rule has a default and the user can override it.
+A number a rule compares against, such as a maximum number of dependencies. Each rule has a default and the user can override it.
 
 **Violation**
 One place in the project where a rule's check fails: a line, a file, or a tangle.
@@ -33,7 +33,7 @@ A list of files in the config on which one rule reports no violations. The rule 
 _Avoid_: ignore, exemption
 
 **Exempt file**
-A file that matches a rule's `exempt` globs. On a cycle rule, the rule drops the file's dependencies, so the file is in no tangle, and on `fan-out` the file isn't counted as a target.
+A file that matches a rule's `exempt` globs. On a cycle rule, the rule drops the file's dependencies, so the file is in no tangle, and on `overloaded-script` the file isn't counted as a target.
 
 **Focus**
 The files and folders named on the command line for one check. A focused check still analyzes the whole project, and reports only the violations that touch the focus.
@@ -62,7 +62,7 @@ _Avoid_: node, module, unit
 A project file under `addons/`. Rules can count dependencies into it but never flag code inside it, and gdarch doesn't count its unresolved references.
 
 **Test file**
-A project file that the config lists in `test-files`: a test suite, a test scene or a helper they use. It stays in the dependency graph, but `fan-in` and `unused-file` don't count it as a user, and a few rules never flag it.
+A project file that the config lists in `test-files`: a test suite, a test scene or a helper they use. It stays in the dependency graph, but `unused-file` doesn't count it as a user, and a few rules never flag it.
 
 **Reference**
 One place where a script, scene or resource names another file or class, as the file writes it. A reference that resolves to a project file becomes a dependency.
@@ -131,7 +131,7 @@ An HTML page the tool writes about one project. It shows facts about the project
 _Avoid_: dashboard, audit
 
 **Fact**
-Something the report states about the project that is not a rule's verdict, such as a project file's fan-in or the number of event buses.
+Something the report states about the project that is not a rule's verdict, such as how many files use a project file or the number of event buses.
 _Avoid_: insight, finding, metric
 
 **Script facts**
