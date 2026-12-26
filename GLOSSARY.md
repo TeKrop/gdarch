@@ -110,6 +110,14 @@ _Avoid_: factory
 One of the parts of a folder that are compared with each other: a subfolder together with every project file below it, or the project files sitting directly in the folder. Every folder, the project root included, splits into folder groups this way. External files are in no folder group.
 _Avoid_: group, package, module
 
+**Two-way link**
+Two folder groups of the same folder that depend directly on each other. Its small side is the direction with fewer file pairs. The two are always in the same tangle, but a tangle can hold no two-way link.
+_Avoid_: mutual dependency, bidirectional dependency
+
+**Instability**
+How much a folder group depends on other files rather than being depended on, from 0 to 1. It is the number of its files that depend on files outside it, divided by that number plus the number of files outside that depend on it. The definition is Robert C. Martin's, for packages.
+_Avoid_: coupling score
+
 **Event bus**
 An autoload whose script declares only signals, so distant nodes can emit and connect without holding references to each other.
 _Avoid_: signal bus, Events singleton
@@ -133,6 +141,10 @@ _Avoid_: dashboard, audit
 **Fact**
 Something the report states about the project that is not a rule's verdict, such as how many files use a project file or the number of event buses.
 _Avoid_: insight, finding, metric
+
+**Entry point**
+The main scene or an autoload: a file Godot loads first when the game starts. It is narrower than a root of `unused-file`, which can also be a file under `addons/` or any path that `project.godot` writes.
+_Avoid_: root, start file
 
 **Script facts**
 What one script declares and the references it writes, before anything is resolved across files. They are not facts in the report's sense.
