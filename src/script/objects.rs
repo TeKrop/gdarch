@@ -347,10 +347,13 @@ fn local(at: &SyntaxNode, name: &str) -> Option<SyntaxNode> {
     None
 }
 
-/// The parameter or loop variable `name` that `node` declares for code at
-/// `position`: a parameter that ends before it, or a loop variable whose
-/// body holds it. Each declaration's value sits before `position`, so
-/// reading it never comes back to the same use.
+/// The declaration of the parameter or loop variable `name` that `node`
+/// gives code at `position`: a parameter that ends before it, or a loop
+/// variable whose body holds it. A setter's parameter gives its property,
+/// whose type Godot copies to it (`modules/gdscript/gdscript_analyzer.cpp`,
+/// 4.7-stable, lines 1425-1428; 4.8-stable, lines 1449-1452). Each
+/// declaration's value sits before `position`, so reading it never comes
+/// back to the same use.
 fn scope_variable(node: &SyntaxNode, name: &str, position: TextSize) -> Option<SyntaxNode> {
     if let Some(each) = ast::ForStmt::cast(node.clone()) {
         let in_body = each.body()?.syntax().text_range().contains(position);
@@ -359,10 +362,16 @@ fn scope_variable(node: &SyntaxNode, name: &str, position: TextSize) -> Option<S
             .is_some_and(|variable| variable.text() == name);
         return (in_body && named).then(|| node.clone());
     }
+    if let Some(setter) = ast::Setter::cast(node.clone()) {
+        let params = setter.params()?;
+        params
+            .params()
+            .find(|param| param.name().is_some_and(|n| n.text() == name))?;
+        return node.ancestors().find(|n| n.kind() == SyntaxKind::VAR);
+    }
     let params = ast::Func::cast(node.clone())
         .and_then(|func| func.params())
-        .or_else(|| ast::LambdaExpr::cast(node.clone())?.params())
-        .or_else(|| ast::Setter::cast(node.clone())?.params())?;
+        .or_else(|| ast::LambdaExpr::cast(node.clone())?.params())?;
     let mut earlier = params
         .params()
         .filter(|param| param.syntax().text_range().end() <= position);

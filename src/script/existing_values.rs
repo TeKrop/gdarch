@@ -71,10 +71,11 @@ fn is_creating_method(method: &ast::AttributeExpr) -> bool {
     }
 }
 
-/// The type `written`, by its name `name`, of a local variable whose value is a node lookup or a variable whose declaration writes a type.
+/// The type `written`, by its name `name`, of a local variable whose value is
+/// a node lookup or a variable whose declaration writes a type.
 // shortcut: a call, a cast, an element, a variable with no written type, a dotted
-// type, a constant and an inner class give `None`, since telling their class takes more
-// than one declaration. Use `Resolver` if a project needs them.
+// type, `Variant`, a constant and an inner class give `None`, since one declaration
+// doesn't tell their class. Use `Resolver` if a project needs them.
 fn local_type(
     tree: &SyntaxTree,
     written: &ast::Type,
@@ -92,6 +93,9 @@ fn local_type(
     }
     let declaration = declaration_of(&value)?;
     let declared_as = sole_name(&declared_type(&declaration)?)?;
+    if declared_as.text() == "Variant" {
+        return None;
+    }
     (!hides_class(&declaration, declared_as.text())).then(|| ExistingValueType {
         span,
         declared_as: Some(token_span(tree, &declared_as)),

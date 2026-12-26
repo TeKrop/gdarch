@@ -47,10 +47,10 @@ as in `preload("file_storage.tscn").instantiate() as FileStorage`.
 The rule also flags a local `var local: FileStorage = storage`, when
 `storage` is a node lookup, or a variable or parameter that the script
 types with a class other than an adapter. The local passes when gdarch
-can't tell the class from that declaration: a value with no written type,
-a type written through a constant, an inner class or a dotted type. A
-function call, an element such as `storages[0]` and a cast such as
-`$Storage as Storage` pass too.
+can't tell the class from that declaration: a value with no written type
+or typed `Variant`, a type written through a constant, an inner class or
+a dotted type. A function call, an element such as `storages[0]` and a
+cast such as `$Storage as Storage` pass too.
 
 A script that the top-level `test-files` lists may name adapters too,
 since the test of an adapter has to create it.

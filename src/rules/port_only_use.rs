@@ -121,10 +121,10 @@ declare_rule! {
     /// The rule also flags a local `var local: FileStorage = storage`, when
     /// `storage` is a node lookup, or a variable or parameter that the script
     /// types with a class other than an adapter. The local passes when gdarch
-    /// can't tell the class from that declaration: a value with no written type,
-    /// a type written through a constant, an inner class or a dotted type. A
-    /// function call, an element such as `storages[0]` and a cast such as
-    /// `$Storage as Storage` pass too.
+    /// can't tell the class from that declaration: a value with no written type
+    /// or typed `Variant`, a type written through a constant, an inner class or
+    /// a dotted type. A function call, an element such as `storages[0]` and a
+    /// cast such as `$Storage as Storage` pass too.
     ///
     /// A script that the top-level `test-files` lists may name adapters too,
     /// since the test of an adapter has to create it.
@@ -349,6 +349,9 @@ fn types_what_it_keeps(project: &Project, d: &Dependency) -> bool {
 
 /// Whether `d` gives its script an adapter back from a value it already has. A
 /// variable typed with one of `adapters` already gives it.
+// shortcut: a wiring script that is itself an adapter makes no dependency on its
+// own class, so a local that takes a value typed with that class is flagged. Read
+// the class names of the script if a project needs it.
 fn types_an_existing_value(
     project: &Project,
     adapters: &BTreeMap<&str, &str>,
@@ -564,6 +567,9 @@ mod tests {
                 "func g():\n\tconst Storage = 3\nfunc f():\n\tvar a: File = s",
                 Some(5),
             ),
+            ("var b: Storage:\n\tset(v):\n\t\tvar a: File = v", Some(4)),
+            ("var b: File:\n\tset(v): var a: File = v", Some(2)),
+            ("func f(p: Variant):\n\tvar a: File = p", None),
             ("func f(p: File.In):\n\tvar a: File = p", None),
             ("func f():\n\tvar a: File = $File as Storage", None),
         ];

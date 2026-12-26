@@ -965,6 +965,17 @@ mod tests {
         .collect()
     }
 
+    #[test]
+    fn a_setter_parameter_has_the_type_of_its_property() {
+        let untyped = |property: &str| {
+            let source = format!("{property}:\n\tset(c):\n\t\tc.call(\"done\")\n");
+            let facts = extract("a.gd", source.as_bytes());
+            facts.members_by_name[0].untyped
+        };
+        assert!(!untyped("var a: Callable"));
+        assert!(untyped("var a"));
+    }
+
     /// A function that connects to signals on receivers of every kind.
     const RECEIVERS: &str = "func f(param: Hud, untyped, list: Array[Item]):
 \tvar local := Foo.new()
