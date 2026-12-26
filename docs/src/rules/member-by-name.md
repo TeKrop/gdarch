@@ -58,7 +58,7 @@ func heal(target) -> void:
 
 In a script that the top-level `test-files` lists, a name that starts
 with `_` passes, since a test sometimes has to use private members.
-`game.get("_parts")` passes there, and `page.set("compact", true)` is
+`$Game.get("_parts")` passes there, and `$Page.set("compact", true)` is
 still flagged.
 
 ## How to fix
