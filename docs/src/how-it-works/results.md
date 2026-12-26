@@ -65,9 +65,9 @@ baseline](../suppressions.md) shows how to write both.
 `gdarch-baseline.json` records how many violations of each rule, path and
 key the project accepts, or for a threshold rule the measured value. A check
 hides a violation when the baseline accepts every one of its keys, and
-counts it as baselined. When a key is found more often than its entry
-allows, the check reports every occurrence, and they fail the run only at
-`error`. An entry that matches nothing, or allows more than the
+counts it as baselined. When the check finds a key more often than its
+entry allows, it reports every occurrence. Those violations fail the run only
+at `error`. An entry that matches nothing, or allows more than the
 check found, is stale. A stale entry inside the focus fails the check, so
 the baseline only shrinks.
 

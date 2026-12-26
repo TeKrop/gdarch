@@ -97,7 +97,9 @@ When you name files or folders on `gdarch check`, an unused allow warns only whe
 
 ## The baseline
 
-A project that has run without gdarch often has many violations on its first run, and fixing them all before CI can pass isn't realistic. The baseline records the violations the project has today, so the check reports only new ones. A new violation fails the run only when its rule is at `error`. To fail on new warnings too, run `gdarch check --error all`. That flag also runs the rules at `off`, whose violations `gdarch baseline` didn't record. To leave those rules off, set the rules you want to `error` in `gdarch.toml` instead.
+A project that has run without gdarch often has many violations on its first run, and fixing them all before CI can pass isn't realistic. The baseline records the violations the project has today, so the check reports only new ones.
+
+A new violation fails the run only when its rule is at `error`. To fail on new warnings too, run `gdarch check --error all`. That flag also runs the rules at `off`, whose violations `gdarch baseline` didn't record. To leave those rules off, set the rules you want to `error` in `gdarch.toml` instead.
 
 ### The file
 
@@ -133,7 +135,7 @@ grown.gd:5:2: error[node-search] `find_child("Player")` searches the tree for a 
 grown.gd:6:2: error[node-search] `find_child("Player")` searches the tree for a node (baseline allows 1, found 2)
 ```
 
-The rules with a threshold, `fan-in`, `fan-out`, `public-interface`, `script-inheritance-depth` and `scene-inheritance-depth`, store the measured `value` instead. When the file measures above it, the check reports the violation again. That fails the run only when the rule is at `error`. The `strict` preset sets all five rules to `warn`, so there the run still exits 0. The check accepts a file at or below its value, even when it is still over the rule's threshold. `gdarch baseline` lowers the value when the file improves and never raises it without `--add`.
+The rules with a threshold, `fan-in`, `fan-out`, `public-interface`, `script-inheritance-depth` and `scene-inheritance-depth`, store the measured `value` instead. When the file measures above it, the check reports the violation again. That fails the run only when the rule is at `error`. The [`strict` preset](presets.md) sets all five rules to `warn`, so there it doesn't fail the run. The check accepts a file at or below its value, even when it is still over the rule's threshold. `gdarch baseline` lowers the value when the file improves and never raises it without `--add`.
 
 The baseline records `warn` violations too, and matching ignores the level. Raising a rule from `warn` to `error` doesn't break a baselined project.
 
