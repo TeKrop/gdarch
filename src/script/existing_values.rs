@@ -64,7 +64,7 @@ fn is_creating_method(method: &ast::AttributeExpr) -> bool {
     match name.text() {
         "new" | "instantiate" => true,
         "load" | "load_threaded_get" => matches!(
-            method.base(),
+            method.base().and_then(unparenthesized),
             Some(ast::Expr::Name(base)) if base.name().is_some_and(|n| n.text() == "ResourceLoader")
         ),
         _ => false,
@@ -75,7 +75,8 @@ fn is_creating_method(method: &ast::AttributeExpr) -> bool {
 /// a node lookup or a variable whose declaration writes a type.
 // shortcut: a call, a cast, an element, a variable with no written type, a dotted
 // type, `Variant`, a constant and an inner class give `None`, since one declaration
-// doesn't tell their class. Use `Resolver` if a project needs them.
+// doesn't tell their class. Use `Resolver` if a project needs them. The script's own
+// class gives `None` too: the graph has no dependency of a script on itself.
 fn local_type(
     tree: &SyntaxTree,
     written: &ast::Type,
@@ -93,11 +94,17 @@ fn local_type(
     }
     let declaration = declaration_of(&value)?;
     let declared_as = sole_name(&declared_type(&declaration)?)?;
-    if declared_as.text() == "Variant" {
+    if declared_as.text() == "Variant" || is_own_class(tree, declared_as.text()) {
         return None;
     }
     (!hides_class(&declaration, declared_as.text())).then(|| ExistingValueType {
         span,
         declared_as: Some(token_span(tree, &declared_as)),
     })
+}
+
+/// Whether `name` is the `class_name` of the script.
+fn is_own_class(tree: &SyntaxTree, name: &str) -> bool {
+    let own = tree.file().class_name().and_then(|class| class.name());
+    own.is_some_and(|own| own.text() == name)
 }

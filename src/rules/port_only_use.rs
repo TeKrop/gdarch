@@ -349,9 +349,6 @@ fn types_what_it_keeps(project: &Project, d: &Dependency) -> bool {
 
 /// Whether `d` gives its script an adapter back from a value it already has. A
 /// variable typed with one of `adapters` already gives it.
-// shortcut: a wiring script that is itself an adapter makes no dependency on its
-// own class, so a local that takes a value typed with that class is flagged. Read
-// the class names of the script if a project needs it.
 fn types_an_existing_value(
     project: &Project,
     adapters: &BTreeMap<&str, &str>,
@@ -531,6 +528,7 @@ mod tests {
             "var a := preload(\"res://file.tres\") as File",
             "var a := load(\"res://file.tres\") as File",
             "var a := ResourceLoader.load(\"res://file.tres\") as File",
+            "var a := (ResourceLoader).load(\"res://file.tres\") as File",
             "var a: File",
             "print(kept is File.Inner)",
             "print(kept as Storage)",
@@ -569,6 +567,14 @@ mod tests {
             ),
             ("var b: Storage:\n\tset(v):\n\t\tvar a: File = v", Some(4)),
             ("var b: File:\n\tset(v): var a: File = v", Some(2)),
+            (
+                "func f(x):\n\tmatch x:\n\t\tvar s: pass\n\tvar a: File = s",
+                Some(5),
+            ),
+            (
+                "func f(x):\n\tif x:\n\t\tconst s = null\n\tvar a: File = s",
+                Some(5),
+            ),
             ("func f(p: Variant):\n\tvar a: File = p", None),
             ("func f(p: File.In):\n\tvar a: File = p", None),
             ("func f():\n\tvar a: File = $File as Storage", None),
@@ -577,5 +583,16 @@ mod tests {
             let lines = wiring_lines(&format!("{member}{source}\n"));
             assert_eq!(lines, Vec::from_iter(line), "{source}");
         }
+    }
+
+    #[test]
+    fn a_wiring_script_that_is_an_adapter_may_type_its_own_class_with_another() {
+        let lines = |value: &str| {
+            wiring_lines(&format!(
+                "class_name Main\nextends File\nfunc f(own: Main, port: Storage):\n\tvar a: File = {value}\n"
+            ))
+        };
+        assert_eq!(lines("own"), [0; 0]);
+        assert_eq!(lines("port"), [4]);
     }
 }

@@ -5,7 +5,6 @@ use gdsyntax::kind::SyntaxKind;
 use gdsyntax::rowan::{Direction, TextSize};
 use gdsyntax::{SyntaxNode, SyntaxToken, SyntaxTree};
 
-use super::is_local_scope;
 use super::node_access::node_access;
 use crate::model::{MemberType, Object, Origin, Start, Step};
 
@@ -41,24 +40,41 @@ pub(super) fn call_receiver(tree: &SyntaxTree, expr: &ast::Expr) -> Option<Objec
     Some(held(declared(tree, &declaration)?))
 }
 
-/// Whether a `const` or a `match` binding of a function around `at`
-/// declares `name`.
-// shortcut: it hides the name in the whole function, not only after its
-// declaration. Upgrade if a false negative shows up in a corpus.
+/// Whether the code at `at` sees a local `const` or a `match` binding `name`:
+/// a constant declared earlier in a block around it, or a binding of a `match`
+/// branch around it.
 fn is_local_constant(at: &SyntaxNode, name: &str) -> bool {
-    let functions = at.ancestors().filter(is_local_scope);
-    let mut constants = functions
-        .flat_map(|function| function.descendants())
-        .filter_map(constant_name);
-    constants.any(|constant| constant.text() == name)
+    for node in at.ancestors() {
+        // A function or a member variable ends the walk: past it are members.
+        if node.parent().is_some_and(|parent| is_class_body(&parent)) {
+            return false;
+        }
+        let mut earlier = node.siblings(Direction::Prev).skip(1);
+        if binds(&node, name) || earlier.any(|sibling| is_constant_named(&sibling, name)) {
+            return true;
+        }
+    }
+    false
 }
 
-/// The name `node` declares when it is a `const` or a `match` binding.
-fn constant_name(node: SyntaxNode) -> Option<SyntaxToken> {
-    match ast::Const::cast(node.clone()) {
-        Some(constant) => constant.name(),
-        None => ast::BindPattern::cast(node)?.name(),
+/// Whether `node` is a `match` branch whose own pattern binds `name`.
+fn binds(node: &SyntaxNode, name: &str) -> bool {
+    if node.kind() != SyntaxKind::MATCH_BRANCH {
+        return false;
     }
+    let patterns = node.children().filter(|n| n.kind() != SyntaxKind::SUITE);
+    let mut bindings = patterns
+        .flat_map(|pattern| pattern.descendants())
+        .filter_map(ast::BindPattern::cast);
+    bindings.any(|binding| binding.name().is_some_and(|n| n.text() == name))
+}
+
+/// Whether `node` is a `const` that declares `name`.
+fn is_constant_named(node: &SyntaxNode, name: &str) -> bool {
+    let constant = ast::Const::cast(node.clone());
+    constant
+        .and_then(|constant| constant.name())
+        .is_some_and(|token| token.text() == name)
 }
 
 /// Whether `expr` names a variable the script declares with no type: a
@@ -349,9 +365,10 @@ fn local(at: &SyntaxNode, name: &str) -> Option<SyntaxNode> {
 
 /// The declaration of the parameter or loop variable `name` that `node`
 /// gives code at `position`: a parameter that ends before it, or a loop
-/// variable whose body holds it. A setter's parameter gives its property,
-/// whose type Godot copies to it (`modules/gdscript/gdscript_analyzer.cpp`,
-/// 4.7-stable, lines 1425-1428; 4.8-stable, lines 1449-1452). Each
+/// variable whose body holds it. A setter's parameter gives its property
+/// when that has a type, which Godot copies to the parameter
+/// (`modules/gdscript/gdscript_analyzer.cpp`, 4.7-stable, lines 1425-1428;
+/// 4.8-stable, lines 1449-1452), else itself. Each
 /// declaration's value sits before `position`, so reading it never comes
 /// back to the same use.
 fn scope_variable(node: &SyntaxNode, name: &str, position: TextSize) -> Option<SyntaxNode> {
@@ -364,10 +381,15 @@ fn scope_variable(node: &SyntaxNode, name: &str, position: TextSize) -> Option<S
     }
     if let Some(setter) = ast::Setter::cast(node.clone()) {
         let params = setter.params()?;
-        params
-            .params()
-            .find(|param| param.name().is_some_and(|n| n.text() == name))?;
-        return node.ancestors().find(|n| n.kind() == SyntaxKind::VAR);
+        let mut params = params.params();
+        let param = params.find(|param| param.name().is_some_and(|n| n.text() == name))?;
+        let property = node.ancestors().find(|n| n.kind() == SyntaxKind::VAR)?;
+        let is_typed = declared_type(&property).is_some() || infers_type(&property);
+        return Some(if is_typed {
+            property
+        } else {
+            param.syntax().clone()
+        });
     }
     let params = ast::Func::cast(node.clone())
         .and_then(|func| func.params())

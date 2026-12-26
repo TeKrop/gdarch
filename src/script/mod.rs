@@ -973,7 +973,27 @@ mod tests {
             facts.members_by_name[0].untyped
         };
         assert!(!untyped("var a: Callable"));
+        assert!(!untyped("var a := Foo.new()"));
         assert!(untyped("var a"));
+        assert!(untyped("var a = Foo.new()"));
+    }
+
+    #[test]
+    fn a_match_binding_hides_a_member_only_in_its_branch() {
+        let untyped = |body: &str| {
+            let source = format!("var s\nfunc f(x):\n\tmatch x:\n\t\tvar s: {body}\n");
+            let facts = extract("a.gd", source.as_bytes());
+            facts.members_by_name[0].untyped
+        };
+        assert!(!untyped("s.call(\"done\")"));
+        assert!(untyped("pass\n\ts.call(\"done\")"));
+    }
+
+    #[test]
+    fn a_setter_parameter_holds_nothing_its_untyped_property_starts_with() {
+        let source = "var a = Foo.new():\n\tset(c):\n\t\tc.call(\"done\")\n";
+        let facts = extract("a.gd", source.as_bytes());
+        assert_eq!(facts.members_by_name[0].receiver, None);
     }
 
     /// A function that connects to signals on receivers of every kind.
