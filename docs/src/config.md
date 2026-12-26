@@ -155,7 +155,8 @@ test-files = ["tests"]
 
 Project-relative globs of the scripts that create the project's objects and
 pass them to the code that uses them. `port-only-use` lets them name
-adapters, and `overloaded-script` doesn't flag them.
+adapters, except to type what they keep, and `overloaded-script` doesn't
+flag them.
 
 Default: `[]`.
 

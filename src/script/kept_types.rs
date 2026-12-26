@@ -1,0 +1,65 @@
+//! The type names that say what a script keeps: the types of its member
+//! variables, parameters and return values.
+use gdsyntax::ast::{self, AstNode};
+use gdsyntax::kind::SyntaxKind;
+use gdsyntax::{SyntaxNode, SyntaxToken, SyntaxTree};
+
+use super::objects::{declared_type, infers_type, is_class_body};
+use super::{string_literal, token_span};
+use crate::model::Span;
+
+/// Where `node` names the type of a member variable, a parameter or a return
+/// value, written or inferred with `:=`. A type argument, as in
+/// `Array[Foo]`, counts too.
+pub(super) fn kept_type(tree: &SyntaxTree, node: &SyntaxNode) -> Option<Span> {
+    let name = match ast::Type::cast(node.clone()) {
+        Some(written) => written.names().next().filter(|_| is_kept(node))?,
+        None => created_class(node).filter(|_| types_its_holder(node))?,
+    };
+    (name.kind() != SyntaxKind::VOID_KW).then(|| token_span(tree, &name))
+}
+
+/// The class that `node` creates an object of: `Foo` in `Foo.new()`, or the
+/// path in `preload("res://foo.gd").new()`.
+fn created_class(node: &SyntaxNode) -> Option<SyntaxToken> {
+    let ast::Expr::Attribute(method) = ast::CallExpr::cast(node.clone())?.callee()? else {
+        return None;
+    };
+    method.name().filter(|name| name.text() == "new")?;
+    match method.base()? {
+        ast::Expr::Name(class) => class.name(),
+        ast::Expr::Preload(preload) => Some(string_literal(&preload.path()?)?.1),
+        _ => None,
+    }
+}
+
+/// Whether the type `written` is, or is an argument of, the type of a member
+/// variable, a parameter or a return value.
+fn is_kept(written: &SyntaxNode) -> bool {
+    let mut around = written.ancestors();
+    let holder = around.find(|n| !matches!(n.kind(), SyntaxKind::TYPE | SyntaxKind::TYPE_ARGS));
+    holder.is_some_and(|holder| match holder.kind() {
+        SyntaxKind::RETURN_TYPE => true,
+        SyntaxKind::CAST => types_its_holder(&holder),
+        _ => is_member_or_parameter(&holder),
+    })
+}
+
+/// Whether a member variable or a parameter takes its type from `value`, as
+/// in `var store := Foo.new()`.
+fn types_its_holder(value: &SyntaxNode) -> bool {
+    let mut around = value.ancestors().skip(1);
+    let holder = around.find(|n| n.kind() != SyntaxKind::PAREN_EXPR);
+    holder.is_some_and(|holder| {
+        is_member_or_parameter(&holder) && declared_type(&holder).is_none() && infers_type(&holder)
+    })
+}
+
+/// Whether `node` declares a member variable or a parameter.
+fn is_member_or_parameter(node: &SyntaxNode) -> bool {
+    match node.kind() {
+        SyntaxKind::PARAM => true,
+        SyntaxKind::VAR => node.parent().is_some_and(|parent| is_class_body(&parent)),
+        _ => false,
+    }
+}

@@ -119,7 +119,7 @@ fn is_untyped(declaration: &SyntaxNode) -> bool {
 
 /// Whether `declaration` takes its type from a value or a loop: a `var` or
 /// parameter with `:=`, or a loop variable over a typed array.
-fn infers_type(declaration: &SyntaxNode) -> bool {
+pub(super) fn infers_type(declaration: &SyntaxNode) -> bool {
     if let Some(var) = ast::Var::cast(declaration.clone()) {
         return var.is_inferred();
     }
@@ -303,7 +303,7 @@ fn declared(tree: &SyntaxTree, declaration: &SyntaxNode) -> Option<Origin> {
 }
 
 /// The type a parameter, variable or loop variable declares, if any.
-fn declared_type(declaration: &SyntaxNode) -> Option<ast::Type> {
+pub(super) fn declared_type(declaration: &SyntaxNode) -> Option<ast::Type> {
     ast::Var::cast(declaration.clone())
         .and_then(|var| var.declared_type())
         .or_else(|| ast::Param::cast(declaration.clone())?.declared_type())
@@ -384,7 +384,7 @@ fn class_member(at: &SyntaxNode, name: &str) -> Option<SyntaxNode> {
 }
 
 /// Whether `node` holds a class's members: the file, or an inner class body.
-fn is_class_body(node: &SyntaxNode) -> bool {
+pub(super) fn is_class_body(node: &SyntaxNode) -> bool {
     matches!(
         node.kind(),
         SyntaxKind::SOURCE_FILE | SyntaxKind::CLASS_BODY

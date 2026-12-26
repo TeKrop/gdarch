@@ -496,7 +496,7 @@
           ]
         },
         "port-only-use": {
-          "description": "Flags code that names an adapter of a declared port, outside the adapter's own file and the `wiring-scripts`. A port is a script that says what the game needs, such as saving and loading a score. An adapter is a script that `extends` the port, directly or through another adapter, and does the work with one technology. Code that names the port keeps working when the adapter changes, and code that names the adapter doesn't.",
+          "description": "Flags code that names an adapter of a declared port, outside the adapter's own file and the `wiring-scripts`. In a wiring script, it flags only the type of what the script keeps. A port is a script that says what the game needs, such as saving and loading a score. An adapter is a script that `extends` the port, directly or through another adapter, and does the work with one technology. Code that names the port keeps working when the adapter changes, and code that names the adapter doesn't.",
           "anyOf": [
             {
               "$ref": "#/$defs/RuleLevel"
@@ -879,7 +879,7 @@
       }
     },
     "wiring-scripts": {
-      "description": "Project-relative globs of the scripts that create the project's objects and\npass them to the code that uses them. `port-only-use` lets them name\nadapters, and `overloaded-script` doesn't flag them.",
+      "description": "Project-relative globs of the scripts that create the project's objects and\npass them to the code that uses them. `port-only-use` lets them name\nadapters, except to type what they keep, and `overloaded-script` doesn't\nflag them.",
       "type": "array",
       "default": [],
       "items": {

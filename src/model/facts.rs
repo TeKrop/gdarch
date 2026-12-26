@@ -94,6 +94,11 @@ pub(crate) struct ScriptFacts {
     /// The class member variables whose declaration says what they hold.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) member_types: Vec<MemberType>,
+    /// Where the script names the type of a member variable, a parameter or a
+    /// return value, written or inferred with `:=`. Each span is that of the
+    /// [`Reference`] the name makes, if any.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) kept_types: Vec<Span>,
     /// The functions whose whole body is one emit of a signal of the script.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) relays: Vec<Relay>,
