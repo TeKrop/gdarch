@@ -16,6 +16,7 @@ use crate::model::{
 mod calls;
 mod classes;
 mod comments;
+mod downcasts;
 mod kept_types;
 mod members;
 mod node_access;
@@ -51,7 +52,7 @@ pub(crate) fn extract(path: &str, bytes: &[u8]) -> ScriptFacts {
 
 /// Adds what `node` itself holds to `facts`: a node access, a signal use,
 /// a name in a string, a member variable type, the name of a kept type, a
-/// resource path or a call.
+/// downcast, a resource path or a call.
 fn node_facts(tree: &SyntaxTree, node: &SyntaxNode, facts: &mut ScriptFacts) {
     facts
         .node_accesses
@@ -69,6 +70,7 @@ fn node_facts(tree: &SyntaxTree, node: &SyntaxNode, facts: &mut ScriptFacts) {
     facts.relays.extend(signals::relay(tree, node));
     facts.member_types.extend(objects::member_type(tree, node));
     facts.kept_types.extend(kept_types::kept_type(tree, node));
+    facts.downcasts.extend(downcasts::downcast(tree, node));
     facts.resource_paths.extend(resource_path(tree, node));
     let call = calls::call(tree, node);
     facts

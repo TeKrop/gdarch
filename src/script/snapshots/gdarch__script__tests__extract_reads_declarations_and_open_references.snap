@@ -455,6 +455,16 @@ expression: facts
       "end_column": 16
     }
   ],
+  "downcasts": [
+    {
+      "span": {
+        "line": 14,
+        "column": 15,
+        "end_line": 14,
+        "end_column": 19
+      }
+    }
+  ],
   "resource_paths": [
     {
       "path": "res://weapons/bullet.gd",

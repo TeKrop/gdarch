@@ -21,7 +21,7 @@ pub(super) fn kept_type(tree: &SyntaxTree, node: &SyntaxNode) -> Option<Span> {
 }
 
 /// The name of `written`, or `None` for a dotted type.
-fn sole_name(written: &ast::Type) -> Option<SyntaxToken> {
+pub(super) fn sole_name(written: &ast::Type) -> Option<SyntaxToken> {
     let mut names = written.names();
     let name = names.next()?;
     names.next().is_none().then_some(name)
@@ -41,13 +41,17 @@ fn created_class(node: &SyntaxNode) -> Option<SyntaxToken> {
     }
 }
 
+/// The node that the type `written` belongs to, past the type it is an
+/// argument of, if any.
+pub(super) fn holder(written: &SyntaxNode) -> Option<SyntaxNode> {
+    let mut around = written.ancestors();
+    around.find(|n| !matches!(n.kind(), SyntaxKind::TYPE | SyntaxKind::TYPE_ARGS))
+}
+
 /// Whether the type `written` is, or is an argument of, the type of a member
 /// variable, a parameter or a return value.
 fn is_kept(written: &SyntaxNode) -> bool {
-    let mut around = written.ancestors();
-    let Some(holder) =
-        around.find(|n| !matches!(n.kind(), SyntaxKind::TYPE | SyntaxKind::TYPE_ARGS))
-    else {
+    let Some(holder) = holder(written) else {
         return false;
     };
     match holder.kind() {

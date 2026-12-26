@@ -10,7 +10,8 @@ tags:
 
 Flags code that names an adapter of a declared port, outside the
 adapter's own file and the `wiring-scripts`. In a wiring script, it
-flags only the type of what the script keeps. A port is a script that
+flags only the type of what the script keeps and of a value that
+already exists. A port is a script that
 says what the game needs, such as saving and loading a score. An
 adapter is a script that `extends` the port, directly or through
 another adapter, and does the work with one technology. Code that names
@@ -38,6 +39,16 @@ inner class of the adapter, as in `FileStorage.Mode`, isn't flagged. A
 type written through a constant, as in
 `const Adapter = preload("file_storage.gd")`, isn't either.
 
+A wiring script doesn't get the adapter back from the port either.
+`storage is FileStorage` and `storage as FileStorage` are flagged there,
+and so is a node lookup such as `$Storage as FileStorage`, since the
+scene chose that adapter. A cast of what the script creates or loads
+passes, as in
+`preload("file_storage.tscn").instantiate() as FileStorage`. A local
+`var local: FileStorage = storage` is flagged when `storage` is a node
+lookup, or a variable or parameter whose written type isn't an adapter.
+When gdarch finds no written type for the value, the variable passes.
+
 A script that the top-level `test-files` lists may name adapters too,
 since the test of an adapter has to create it.
 
@@ -52,7 +63,7 @@ The rule passes when `ports` is empty.
 
 ```mermaid
 flowchart TB
-    accDescr: storage/storage.gd is the port, file_storage.gd extends it and cached_storage.gd extends file_storage.gd. game.gd naming the port passes, as do main.gd in wiring-scripts naming file_storage.gd and main.tscn attaching it. main.gd typing a member variable with file_storage.gd is flagged. game.gd naming file_storage.gd or preloading cached_storage.gd is flagged.
+    accDescr: storage/storage.gd is the port, file_storage.gd extends it and cached_storage.gd extends file_storage.gd. game.gd naming the port passes, as do main.gd in wiring-scripts naming file_storage.gd and main.tscn attaching it. main.gd typing a member variable with file_storage.gd or casting an existing value to it is flagged. game.gd naming file_storage.gd or preloading cached_storage.gd is flagged.
     game["game.gd"]:::script
     main["main.gd, in wiring-scripts"]:::script
     scene["main.tscn"]:::scene
@@ -67,6 +78,7 @@ flowchart TB
     game compile3@-.->|"class-ref (flagged)"| file
     game compile4@-.->|"preload (flagged)"| cached
     main compile5@-.->|"member type (flagged)"| file
+    main compile6@-.->|"cast (flagged)"| file
 ```
 
 ## Examples

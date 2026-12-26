@@ -71,7 +71,7 @@ pub(super) fn untyped_variable(expr: &ast::Expr) -> bool {
 /// The declaration of the variable `expr` names, bare or through `self`:
 /// a local or parameter in scope, else a member variable of the class the
 /// code sits in.
-fn declaration_of(expr: &ast::Expr) -> Option<SyntaxNode> {
+pub(super) fn declaration_of(expr: &ast::Expr) -> Option<SyntaxNode> {
     match expr {
         ast::Expr::Paren(paren) => declaration_of(&paren.inner()?),
         ast::Expr::Name(name) => {
@@ -124,7 +124,7 @@ fn may_hold_callable(declaration: &SyntaxNode) -> bool {
 
 /// `expr` without the parentheses around it, at any depth. `None` when a
 /// pair of parentheses holds nothing.
-fn unparenthesized(expr: ast::Expr) -> Option<ast::Expr> {
+pub(super) fn unparenthesized(expr: ast::Expr) -> Option<ast::Expr> {
     match expr {
         ast::Expr::Paren(paren) => unparenthesized(paren.inner()?),
         expr => Some(expr),
