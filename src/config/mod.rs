@@ -53,15 +53,15 @@ struct Raw {
     extension_classes: Vec<Spanned<String>>,
     /// Project-relative globs of the scripts that create the project's objects and
     /// pass them to the code that uses them. `port-only-use` lets them name
-    /// adapters, and `fan-out` doesn't flag them.
+    /// adapters, and `overloaded-script` doesn't flag them.
     #[serde(default, rename = "wiring-scripts")]
     #[cfg_attr(test, schemars(with = "Vec<String>"))]
     wiring_scripts: Vec<Spanned<String>>,
     /// Project-relative globs of the test files, such as test suites and their
-    /// helpers. They stay in the project. `fan-in` and `unused-file` don't
-    /// count them as users. `fan-out`, `foreign-node-access`, `long-node-path`,
-    /// `node-search`, `port-only-use`, `public-interface` and `unused-file`
-    /// don't flag them. Every other rule treats them like any project file.
+    /// helpers. They stay in the project. `unused-file` doesn't count them as
+    /// users. `foreign-node-access`, `long-node-path`, `node-search`,
+    /// `overloaded-script`, `port-only-use`, `public-interface` and
+    /// `unused-file` don't flag them. Every other rule treats them like any project file.
     #[serde(default, rename = "test-files")]
     #[cfg_attr(test, schemars(with = "Vec<String>"))]
     test_files: Vec<Spanned<String>>,
@@ -165,7 +165,7 @@ impl LevelFlag {
         Self { level, rule }
     }
 
-    /// The flag as the command line writes it, as in `--ignore fan-out`.
+    /// The flag as the command line writes it, as in `--ignore overloaded-script`.
     pub(crate) fn command_line(&self) -> String {
         let flag = self.level.map_or("ignore", Level::name);
         format!("--{flag} {}", self.rule)

@@ -43,7 +43,7 @@ Found 2 errors
 Read the rule with gdarch rule dependency-cycle
 ```
 
-The message of a cycle names one shortest loop through the reported file. The indented lines show each dependency on that loop, then count the dependencies it leaves out. A threshold rule such as `fan-out` prints its first 3 places and counts the rest.
+The message of a cycle names one shortest loop through the reported file. The indented lines show each dependency on that loop, then count the dependencies it leaves out. A threshold rule such as `overloaded-script` prints its first 3 places and counts the rest.
 
 After the violations, each [stale baseline entry](suppressions.md#stale-entries) prints a line with the rule ID `stale-baseline-entry`.
 
@@ -121,13 +121,13 @@ One pretty-printed document. [`schema/output-v2.json`](https://github.com/TeKrop
   },
   "violations": [
     {
-      "rule": "fan-out",
+      "rule": "overloaded-script",
       "level": "error",
       "path": "hub.gd",
-      "message": "depends on 2 project files, more than the max of 1",
-      "docs_url": "https://tekrop.github.io/gdarch/rules/fan-out.html",
-      "help": "Split the file so each part uses fewer files",
-      "keys": [{ "path": "hub.gd", "key": "fan-out" }],
+      "message": "depends on 2 project files (max 1) and has 3 lines of code (min 3)",
+      "docs_url": "https://tekrop.github.io/gdarch/rules/overloaded-script.html",
+      "help": "Split the script so each part does one job and uses fewer files",
+      "keys": [{ "path": "hub.gd", "key": "overloaded-script" }],
       "baselined": true,
       "related": [
         { "path": "hub.gd", "line": 2, "target": "grown.gd", "mechanism": "preload" },

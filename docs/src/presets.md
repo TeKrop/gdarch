@@ -25,8 +25,6 @@ The rules of `recommended`, plus the rules with loose sources, thresholds nobody
 | [`dependency-cycle`](rules/dependency-cycle.md) | A dependency cycle between files | :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |
 | [`dropped-scene-child`](rules/dropped-scene-child.md) | A node added inside a subscene that Godot drops on save | :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |
 | [`editable-children`](rules/editable-children.md) | A scene that reaches inside a subscene it instances | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |
-| [`fan-in`](rules/fan-in.md) | A file that more than `max` files depend on | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |
-| [`fan-out`](rules/fan-out.md) | A file that depends on more than `max` files | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |
 | [`folder-cycle`](rules/folder-cycle.md) | A dependency cycle between folder groups | :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |
 | [`forbidden-use`](rules/forbidden-use.md) | A dependency that a `forbidden` entry rules out | :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |
 | [`foreign-node-access`](rules/foreign-node-access.md) | `get_node()` or `get_parent()` called on another node | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |
@@ -37,6 +35,7 @@ The rules of `recommended`, plus the rules with loose sources, thresholds nobody
 | [`missing-resource-path`](rules/missing-resource-path.md) | A `res://` or `uid://` path that names nothing | :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |
 | [`node-path-leaves-scene`](rules/node-path-leaves-scene.md) | An exported `NodePath` in a scene that points outside it | :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |
 | [`node-search`](rules/node-search.md) | A `find_child()` or `find_children()` call | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |
+| [`overloaded-script`](rules/overloaded-script.md) | A large script that depends on many files | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |
 | [`port-only-use`](rules/port-only-use.md) | Code that names a port's adapter outside the wiring | :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |
 | [`private-member-access`](rules/private-member-access.md) | A `_member` used on anything but `self` | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |
 | [`protected-use`](rules/protected-use.md) | A use of protected files from a file outside `allow` | :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |

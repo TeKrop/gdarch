@@ -1,0 +1,8 @@
+wiring-scripts = ["main.gd"]
+
+preset = "only"
+
+[presets.only]
+
+[rules]
+overloaded-script = { level = "warn", max-dependencies = 2, min-lines = 4, exempt = ["log.gd"] }

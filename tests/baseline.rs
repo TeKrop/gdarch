@@ -221,6 +221,25 @@ fn an_entry_turns_stale_when_its_violation_goes_away_by_config() {
     );
 }
 
+/// `overloaded-script` needs both of its conditions, so a script that keeps its
+/// dependencies but drops below `min-lines` has no violation left.
+#[test]
+fn an_overloaded_script_entry_turns_stale_below_min_lines() {
+    let dir = copy("min-lines");
+    let script = fs::read_to_string(dir.join("hub.gd")).unwrap();
+    let hub = |dir: &Path| {
+        let lines = stale_lines(dir).into_iter();
+        lines.filter(|line| line.contains("hub.gd:")).collect()
+    };
+    let before: Vec<String> = hub(&dir);
+    assert!(before[0].contains("measured 2"), "{before:#?}");
+
+    let shorter = script.replace("extends Node\n", "# extends Node\n\n");
+    fs::write(dir.join("hub.gd"), shorter).unwrap();
+    let after: Vec<String> = hub(&dir);
+    assert!(after[0].contains("matches no violation"), "{after:#?}");
+}
+
 /// A bad allow no longer stops the run, so `gdarch baseline` must warn on
 /// it, or it would record the violation the typo meant to hide.
 #[test]

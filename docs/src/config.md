@@ -6,7 +6,7 @@ tags:
 
 # :lucide-settings: Configuration
 
-gdarch reads `gdarch.toml` next to `project.godot`, and `--config` names another file. `gdarch init` writes a starter file whose first line links to this page. `schema/config-v2.json` describes the same keys for editors.
+gdarch reads `gdarch.toml` next to `project.godot`, and `--config` names another file. `gdarch init` writes a starter file whose first line links to this page. `schema/config-v3.json` describes the same keys for editors.
 
 This file holds every default, so gdarch runs the same with it as with no file:
 
@@ -132,17 +132,17 @@ level = "warn"
 dependency-cycle = { exclude = ["app/magik"] }
 ```
 
-Built-in rule IDs: [`allowed-autoloads`](rules/allowed-autoloads.md), [`class-ref-cycle`](rules/class-ref-cycle.md), [`dependency-cycle`](rules/dependency-cycle.md), [`dropped-scene-child`](rules/dropped-scene-child.md), [`editable-children`](rules/editable-children.md), [`fan-in`](rules/fan-in.md), [`fan-out`](rules/fan-out.md), [`folder-cycle`](rules/folder-cycle.md), [`forbidden-use`](rules/forbidden-use.md), [`foreign-node-access`](rules/foreign-node-access.md), [`layer-dependency`](rules/layer-dependency.md), [`local-bus-signal`](rules/local-bus-signal.md), [`long-node-path`](rules/long-node-path.md), [`member-by-name`](rules/member-by-name.md), [`missing-resource-path`](rules/missing-resource-path.md), [`node-path-leaves-scene`](rules/node-path-leaves-scene.md), [`node-search`](rules/node-search.md), [`port-only-use`](rules/port-only-use.md), [`private-member-access`](rules/private-member-access.md), [`protected-use`](rules/protected-use.md), [`public-interface`](rules/public-interface.md), [`root-attach`](rules/root-attach.md), [`root-node-access`](rules/root-node-access.md), [`scene-inheritance-depth`](rules/scene-inheritance-depth.md), [`script-inheritance-depth`](rules/script-inheritance-depth.md), [`signal-bubbling`](rules/signal-bubbling.md), [`signal-by-name`](rules/signal-by-name.md), [`static-var`](rules/static-var.md), [`unused-file`](rules/unused-file.md), [`upward-node-access`](rules/upward-node-access.md).
+Built-in rule IDs: [`allowed-autoloads`](rules/allowed-autoloads.md), [`class-ref-cycle`](rules/class-ref-cycle.md), [`dependency-cycle`](rules/dependency-cycle.md), [`dropped-scene-child`](rules/dropped-scene-child.md), [`editable-children`](rules/editable-children.md), [`folder-cycle`](rules/folder-cycle.md), [`forbidden-use`](rules/forbidden-use.md), [`foreign-node-access`](rules/foreign-node-access.md), [`layer-dependency`](rules/layer-dependency.md), [`local-bus-signal`](rules/local-bus-signal.md), [`long-node-path`](rules/long-node-path.md), [`member-by-name`](rules/member-by-name.md), [`missing-resource-path`](rules/missing-resource-path.md), [`node-path-leaves-scene`](rules/node-path-leaves-scene.md), [`node-search`](rules/node-search.md), [`overloaded-script`](rules/overloaded-script.md), [`port-only-use`](rules/port-only-use.md), [`private-member-access`](rules/private-member-access.md), [`protected-use`](rules/protected-use.md), [`public-interface`](rules/public-interface.md), [`root-attach`](rules/root-attach.md), [`root-node-access`](rules/root-node-access.md), [`scene-inheritance-depth`](rules/scene-inheritance-depth.md), [`script-inheritance-depth`](rules/script-inheritance-depth.md), [`signal-bubbling`](rules/signal-bubbling.md), [`signal-by-name`](rules/signal-by-name.md), [`static-var`](rules/static-var.md), [`unused-file`](rules/unused-file.md), [`upward-node-access`](rules/upward-node-access.md).
 
 A later entry wins: the built-in default, then each preset from the root of the `extends` chain to the chosen one, then `[rules]`. For one run, [`gdarch check`](cli/check.md) `--error`, `--warn` and `--ignore` set a rule's level after all of them.
 
 ## `test-files`
 
 Project-relative globs of the test files, such as test suites and their
-helpers. They stay in the project. `fan-in` and `unused-file` don't
-count them as users. `fan-out`, `foreign-node-access`, `long-node-path`,
-`node-search`, `port-only-use`, `public-interface` and `unused-file`
-don't flag them. Every other rule treats them like any project file.
+helpers. They stay in the project. `unused-file` doesn't count them as
+users. `foreign-node-access`, `long-node-path`, `node-search`,
+`overloaded-script`, `port-only-use`, `public-interface` and
+`unused-file` don't flag them. Every other rule treats them like any project file.
 
 Default: `[]`.
 
@@ -154,7 +154,7 @@ test-files = ["tests"]
 
 Project-relative globs of the scripts that create the project's objects and
 pass them to the code that uses them. `port-only-use` lets them name
-adapters, and `fan-out` doesn't flag them.
+adapters, and `overloaded-script` doesn't flag them.
 
 Default: `[]`.
 

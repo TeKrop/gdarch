@@ -69,16 +69,16 @@ exit_code: 1
       "related": []
     },
     {
-      "rule": "fan-out",
+      "rule": "overloaded-script",
       "level": "error",
       "path": "hub.gd",
-      "message": "depends on 2 project files, more than the max of 1",
-      "docs_url": "https://tekrop.github.io/gdarch/rules/fan-out.html",
-      "help": "Split the file so each part uses fewer files",
+      "message": "depends on 2 project files (max 1) and has 3 lines of code (min 3)",
+      "docs_url": "https://tekrop.github.io/gdarch/rules/overloaded-script.html",
+      "help": "Split the script so each part does one job and uses fewer files",
       "keys": [
         {
           "path": "hub.gd",
-          "key": "fan-out"
+          "key": "overloaded-script"
         }
       ],
       "baselined": true,
@@ -152,12 +152,6 @@ exit_code: 1
   ],
   "stale": [
     {
-      "rule": "fan-out",
-      "path": "hub.gd",
-      "key": "fan-out",
-      "value": 3
-    },
-    {
       "rule": "gone-rule",
       "path": "log.gd",
       "key": "anything",
@@ -174,6 +168,12 @@ exit_code: 1
       "path": "swap.gd",
       "key": "find_child(\"Old\")",
       "count": 1
+    },
+    {
+      "rule": "overloaded-script",
+      "path": "hub.gd",
+      "key": "overloaded-script",
+      "value": 3
     }
   ],
   "warnings": [],

@@ -440,7 +440,7 @@ fn the_committed_config_schema_and_reference_match_the_config_types() {
     // Back in a `Schema`, the keywords print in schemars' order again.
     let ordered = schemars::Schema::try_from(schema.clone()).unwrap();
     let text = format!("{}\n", serde_json::to_string_pretty(&ordered).unwrap());
-    assert_generated("schema/config-v2.json", &text);
+    assert_generated("schema/config-v3.json", &text);
     assert_generated("docs/src/config.md", &config_page(&schema));
 }
 

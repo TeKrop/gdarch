@@ -4,4 +4,4 @@ config_version=5
 
 [application]
 
-config/name="fan-out-fix"
+config/name="overloaded-script-fix"

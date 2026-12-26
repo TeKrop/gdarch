@@ -510,8 +510,20 @@ mod tests {
 
     #[test]
     fn a_threshold_value_fails_only_when_it_goes_up() {
-        let entries = [entry("fan-in", "a.gd", "fan-in", Amount::Value(10))];
-        let at = |value| [violation("fan-in", "a.gd", "fan-in", Some(value))];
+        let entries = [entry(
+            "overloaded-script",
+            "a.gd",
+            "overloaded-script",
+            Amount::Value(10),
+        )];
+        let at = |value| {
+            [violation(
+                "overloaded-script",
+                "a.gd",
+                "overloaded-script",
+                Some(value),
+            )]
+        };
         let Classified { verdicts, stale } = classify(&at(10), &entries);
         let accepted = are_accepted(&verdicts);
         assert_eq!((accepted, stale), (vec![true], vec![]));
@@ -528,7 +540,7 @@ mod tests {
         assert_eq!(stale[0].found, Some(Amount::Value(9)));
         assert_eq!(
             stale[0].message(),
-            "`fan-in`: baseline allows 10, measured 9"
+            "`overloaded-script`: baseline allows 10, measured 9"
         );
     }
 
@@ -615,14 +627,19 @@ mod tests {
     fn with_no_file_a_rewrite_records_every_violation() {
         let violations = [
             get_node("x"),
-            violation("fan-in", "a.gd", "fan-in", Some(7)),
+            violation("overloaded-script", "a.gd", "overloaded-script", Some(7)),
         ];
         let (written, change) = update(&violations, None, BaselineUpdate::Rewrite);
         assert_eq!(
             written,
             [
-                entry("fan-in", "a.gd", "fan-in", Amount::Value(7)),
                 entry("node-search", "a.gd", "x", Amount::Count(1)),
+                entry(
+                    "overloaded-script",
+                    "a.gd",
+                    "overloaded-script",
+                    Amount::Value(7)
+                ),
             ]
         );
         assert_eq!(change.added, 2);

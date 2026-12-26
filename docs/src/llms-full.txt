@@ -94,7 +94,7 @@ A test reaches into the scene it checks, for example `popup.get_node("%X")`, and
 test-files = ["tests"]
 ```
 
-The rules that don't suit a test then skip these files, and `fan-in` and `unused-file` no longer count a test as a user of the code it calls. The other rules still read them, so [`missing-resource-path`](https://tekrop.github.io/gdarch/rules/missing-resource-path.html) reports a `preload()` that a file move broke. [`test-files`](https://tekrop.github.io/gdarch/config.html#test-files) names the rules that change.
+The rules that don't suit a test then skip these files, and `unused-file` no longer counts a test as a user of the code it calls. The other rules still read them, so [`missing-resource-path`](https://tekrop.github.io/gdarch/rules/missing-resource-path.html) reports a `preload()` that a file move broke. [`test-files`](https://tekrop.github.io/gdarch/config.html#test-files) names the rules that change.
 
 When another rule flags your tests and you disagree, add them to that rule's own `exclude`:
 
@@ -152,8 +152,6 @@ The rules of `recommended`, plus the rules with loose sources, thresholds nobody
 | [`dependency-cycle`](https://tekrop.github.io/gdarch/rules/dependency-cycle.html) | A dependency cycle between files | error | error |
 | [`dropped-scene-child`](https://tekrop.github.io/gdarch/rules/dropped-scene-child.html) | A node added inside a subscene that Godot drops on save | error | error |
 | [`editable-children`](https://tekrop.github.io/gdarch/rules/editable-children.html) | A scene that reaches inside a subscene it instances | off | warn |
-| [`fan-in`](https://tekrop.github.io/gdarch/rules/fan-in.html) | A file that more than `max` files depend on | off | warn |
-| [`fan-out`](https://tekrop.github.io/gdarch/rules/fan-out.html) | A file that depends on more than `max` files | off | warn |
 | [`folder-cycle`](https://tekrop.github.io/gdarch/rules/folder-cycle.html) | A dependency cycle between folder groups | error | error |
 | [`forbidden-use`](https://tekrop.github.io/gdarch/rules/forbidden-use.html) | A dependency that a `forbidden` entry rules out | error | error |
 | [`foreign-node-access`](https://tekrop.github.io/gdarch/rules/foreign-node-access.html) | `get_node()` or `get_parent()` called on another node | off | warn |
@@ -164,6 +162,7 @@ The rules of `recommended`, plus the rules with loose sources, thresholds nobody
 | [`missing-resource-path`](https://tekrop.github.io/gdarch/rules/missing-resource-path.html) | A `res://` or `uid://` path that names nothing | error | error |
 | [`node-path-leaves-scene`](https://tekrop.github.io/gdarch/rules/node-path-leaves-scene.html) | An exported `NodePath` in a scene that points outside it | error | error |
 | [`node-search`](https://tekrop.github.io/gdarch/rules/node-search.html) | A `find_child()` or `find_children()` call | off | warn |
+| [`overloaded-script`](https://tekrop.github.io/gdarch/rules/overloaded-script.html) | A large script that depends on many files | off | warn |
 | [`port-only-use`](https://tekrop.github.io/gdarch/rules/port-only-use.html) | Code that names a port's adapter outside the wiring | error | error |
 | [`private-member-access`](https://tekrop.github.io/gdarch/rules/private-member-access.html) | A `_member` used on anything but `self` | off | warn |
 | [`protected-use`](https://tekrop.github.io/gdarch/rules/protected-use.html) | A use of protected files from a file outside `allow` | error | error |
@@ -182,7 +181,7 @@ Source: https://tekrop.github.io/gdarch/config.html
 
 # Configuration
 
-gdarch reads `gdarch.toml` next to `project.godot`, and `--config` names another file. `gdarch init` writes a starter file whose first line links to this page. `schema/config-v2.json` describes the same keys for editors.
+gdarch reads `gdarch.toml` next to `project.godot`, and `--config` names another file. `gdarch init` writes a starter file whose first line links to this page. `schema/config-v3.json` describes the same keys for editors.
 
 This file holds every default, so gdarch runs the same with it as with no file:
 
@@ -308,17 +307,17 @@ level = "warn"
 dependency-cycle = { exclude = ["app/magik"] }
 ```
 
-Built-in rule IDs: [`allowed-autoloads`](https://tekrop.github.io/gdarch/rules/allowed-autoloads.html), [`class-ref-cycle`](https://tekrop.github.io/gdarch/rules/class-ref-cycle.html), [`dependency-cycle`](https://tekrop.github.io/gdarch/rules/dependency-cycle.html), [`dropped-scene-child`](https://tekrop.github.io/gdarch/rules/dropped-scene-child.html), [`editable-children`](https://tekrop.github.io/gdarch/rules/editable-children.html), [`fan-in`](https://tekrop.github.io/gdarch/rules/fan-in.html), [`fan-out`](https://tekrop.github.io/gdarch/rules/fan-out.html), [`folder-cycle`](https://tekrop.github.io/gdarch/rules/folder-cycle.html), [`forbidden-use`](https://tekrop.github.io/gdarch/rules/forbidden-use.html), [`foreign-node-access`](https://tekrop.github.io/gdarch/rules/foreign-node-access.html), [`layer-dependency`](https://tekrop.github.io/gdarch/rules/layer-dependency.html), [`local-bus-signal`](https://tekrop.github.io/gdarch/rules/local-bus-signal.html), [`long-node-path`](https://tekrop.github.io/gdarch/rules/long-node-path.html), [`member-by-name`](https://tekrop.github.io/gdarch/rules/member-by-name.html), [`missing-resource-path`](https://tekrop.github.io/gdarch/rules/missing-resource-path.html), [`node-path-leaves-scene`](https://tekrop.github.io/gdarch/rules/node-path-leaves-scene.html), [`node-search`](https://tekrop.github.io/gdarch/rules/node-search.html), [`port-only-use`](https://tekrop.github.io/gdarch/rules/port-only-use.html), [`private-member-access`](https://tekrop.github.io/gdarch/rules/private-member-access.html), [`protected-use`](https://tekrop.github.io/gdarch/rules/protected-use.html), [`public-interface`](https://tekrop.github.io/gdarch/rules/public-interface.html), [`root-attach`](https://tekrop.github.io/gdarch/rules/root-attach.html), [`root-node-access`](https://tekrop.github.io/gdarch/rules/root-node-access.html), [`scene-inheritance-depth`](https://tekrop.github.io/gdarch/rules/scene-inheritance-depth.html), [`script-inheritance-depth`](https://tekrop.github.io/gdarch/rules/script-inheritance-depth.html), [`signal-bubbling`](https://tekrop.github.io/gdarch/rules/signal-bubbling.html), [`signal-by-name`](https://tekrop.github.io/gdarch/rules/signal-by-name.html), [`static-var`](https://tekrop.github.io/gdarch/rules/static-var.html), [`unused-file`](https://tekrop.github.io/gdarch/rules/unused-file.html), [`upward-node-access`](https://tekrop.github.io/gdarch/rules/upward-node-access.html).
+Built-in rule IDs: [`allowed-autoloads`](https://tekrop.github.io/gdarch/rules/allowed-autoloads.html), [`class-ref-cycle`](https://tekrop.github.io/gdarch/rules/class-ref-cycle.html), [`dependency-cycle`](https://tekrop.github.io/gdarch/rules/dependency-cycle.html), [`dropped-scene-child`](https://tekrop.github.io/gdarch/rules/dropped-scene-child.html), [`editable-children`](https://tekrop.github.io/gdarch/rules/editable-children.html), [`folder-cycle`](https://tekrop.github.io/gdarch/rules/folder-cycle.html), [`forbidden-use`](https://tekrop.github.io/gdarch/rules/forbidden-use.html), [`foreign-node-access`](https://tekrop.github.io/gdarch/rules/foreign-node-access.html), [`layer-dependency`](https://tekrop.github.io/gdarch/rules/layer-dependency.html), [`local-bus-signal`](https://tekrop.github.io/gdarch/rules/local-bus-signal.html), [`long-node-path`](https://tekrop.github.io/gdarch/rules/long-node-path.html), [`member-by-name`](https://tekrop.github.io/gdarch/rules/member-by-name.html), [`missing-resource-path`](https://tekrop.github.io/gdarch/rules/missing-resource-path.html), [`node-path-leaves-scene`](https://tekrop.github.io/gdarch/rules/node-path-leaves-scene.html), [`node-search`](https://tekrop.github.io/gdarch/rules/node-search.html), [`overloaded-script`](https://tekrop.github.io/gdarch/rules/overloaded-script.html), [`port-only-use`](https://tekrop.github.io/gdarch/rules/port-only-use.html), [`private-member-access`](https://tekrop.github.io/gdarch/rules/private-member-access.html), [`protected-use`](https://tekrop.github.io/gdarch/rules/protected-use.html), [`public-interface`](https://tekrop.github.io/gdarch/rules/public-interface.html), [`root-attach`](https://tekrop.github.io/gdarch/rules/root-attach.html), [`root-node-access`](https://tekrop.github.io/gdarch/rules/root-node-access.html), [`scene-inheritance-depth`](https://tekrop.github.io/gdarch/rules/scene-inheritance-depth.html), [`script-inheritance-depth`](https://tekrop.github.io/gdarch/rules/script-inheritance-depth.html), [`signal-bubbling`](https://tekrop.github.io/gdarch/rules/signal-bubbling.html), [`signal-by-name`](https://tekrop.github.io/gdarch/rules/signal-by-name.html), [`static-var`](https://tekrop.github.io/gdarch/rules/static-var.html), [`unused-file`](https://tekrop.github.io/gdarch/rules/unused-file.html), [`upward-node-access`](https://tekrop.github.io/gdarch/rules/upward-node-access.html).
 
 A later entry wins: the built-in default, then each preset from the root of the `extends` chain to the chosen one, then `[rules]`. For one run, [`gdarch check`](https://tekrop.github.io/gdarch/cli/check.html) `--error`, `--warn` and `--ignore` set a rule's level after all of them.
 
 ## `test-files`
 
 Project-relative globs of the test files, such as test suites and their
-helpers. They stay in the project. `fan-in` and `unused-file` don't
-count them as users. `fan-out`, `foreign-node-access`, `long-node-path`,
-`node-search`, `port-only-use`, `public-interface` and `unused-file`
-don't flag them. Every other rule treats them like any project file.
+helpers. They stay in the project. `unused-file` doesn't count them as
+users. `foreign-node-access`, `long-node-path`, `node-search`,
+`overloaded-script`, `port-only-use`, `public-interface` and
+`unused-file` don't flag them. Every other rule treats them like any project file.
 
 Default: `[]`.
 
@@ -330,7 +329,7 @@ test-files = ["tests"]
 
 Project-relative globs of the scripts that create the project's objects and
 pass them to the code that uses them. `port-only-use` lets them name
-adapters, and `fan-out` doesn't flag them.
+adapters, and `overloaded-script` doesn't flag them.
 
 Default: `[]`.
 
@@ -417,10 +416,10 @@ var p := get_parent()  # gdarch:allow upward-node-access -- tool script, runs in
 
 ### File-level violations
 
-`fan-in`, `fan-out`, `public-interface` and `script-inheritance-depth` report on a whole file, with no line. To allow one, put the comment in the file's header, the comment lines before the first line of code:
+`overloaded-script`, `public-interface` and `script-inheritance-depth` report on a whole file, with no line. To allow one, put the comment in the file's header, the comment lines before the first line of code:
 
 ```gdscript
-# gdarch:allow fan-in -- every screen logs through this file
+# gdarch:allow public-interface -- one method per kind of log line
 extends Node
 ```
 
@@ -431,7 +430,7 @@ An allow on a line of code never covers a file-level violation.
 A comment whose text starts with `gdarch:allow` must follow the syntax. A missing or empty reason, an unknown rule ID or any other malformed allow gives a warning, and the check goes on:
 
 ```text
-warning: bad.gd:3:36: unknown rule `no-such-rule` in `gdarch:allow`
+warning: bad.gd:3:47: unknown rule `no-such-rule` in `gdarch:allow`
 ```
 
 A malformed allow covers nothing. An unknown ID covers nothing either, and the other IDs of the same comment still apply. The violation a typo meant to hide still shows, so the typo can't go unseen.
@@ -447,8 +446,8 @@ Every rule, built-in or project, takes an `exclude` list in `gdarch.toml`. Each 
 
 ```toml
 [rules]
-# The logger is meant to be used everywhere.
-fan-in = { exclude = ["app/log"] }
+# The logger has one method per kind of log line.
+public-interface = { exclude = ["app/log"] }
 # magik is a third-party folder we don't refactor.
 folder-cycle = { exclude = ["app/magik"] }
 dependency-cycle = { exclude = ["app/magik"] }
@@ -468,13 +467,13 @@ The rule still reads excluded files, so their dependencies still count for other
 An allow that covers no violation, and an `exclude` entry that excludes none, give a warning on stderr:
 
 ```text
-warning: loud.gd:3:55: `gdarch:allow fan-out` covers no violation
+warning: loud.gd:3:55: `gdarch:allow overloaded-script` covers no violation
 warning: gdarch.toml:7:20: dependency-cycle: exclude entry `nothing` excludes no violation
 ```
 
 Each ID of an allow counts on its own, and the warning names the ID that covered nothing. Remove it once the code it allowed is gone. A warning never changes the exit code.
 
-gdarch doesn't warn about the allows of a rule that is `off`, so switching to a smaller preset doesn't print a warning for each of them. An `exclude` entry of a rule that is `off` gives one warning instead: `` `fan-out` is off, so its settings do nothing ``.
+gdarch doesn't warn about the allows of a rule that is `off`, so switching to a smaller preset doesn't print a warning for each of them. An `exclude` entry of a rule that is `off` gives one warning instead: `` `overloaded-script` is off, so its settings do nothing ``.
 
 When you name files or folders on `gdarch check`, an unused allow warns only when its script is among them, and an unused `exclude` entry only when it matches a file among them.
 
@@ -494,9 +493,9 @@ A new violation fails the run only when its rule is at `error`. To fail on new w
   "baseline_version": 1,
   "entries": [
     {
-      "rule": "fan-out",
+      "rule": "overloaded-script",
       "path": "hub.gd",
-      "key": "fan-out",
+      "key": "overloaded-script",
       "value": 2
     },
     {
@@ -518,7 +517,7 @@ grown.gd:5:2: error[node-search] `find_child("Player")` searches the tree for a 
 grown.gd:6:2: error[node-search] `find_child("Player")` searches the tree for a node (baseline allows 1, found 2)
 ```
 
-The rules with a threshold, `fan-in`, `fan-out`, `public-interface`, `script-inheritance-depth` and `scene-inheritance-depth`, store the measured `value` instead. When the file measures above it, the check reports the violation again. That fails the run only when the rule is at `error`. The [`strict` preset](https://tekrop.github.io/gdarch/presets.html) sets all five rules to `warn`, so there it doesn't fail the run. The check accepts a file at or below its value, even when it is still over the rule's threshold. `gdarch baseline` lowers the value when the file improves and never raises it without `--add`.
+The rules with a threshold, `overloaded-script`, `public-interface`, `script-inheritance-depth` and `scene-inheritance-depth`, store the measured `value` instead. When the file measures above it, the check reports the violation again. That fails the run only when the rule is at `error`. The [`strict` preset](https://tekrop.github.io/gdarch/presets.html) sets all four rules to `warn`, so there it doesn't fail the run. The check accepts a file at or below its value, even when it is still over the rule's threshold. `gdarch baseline` lowers the value when the file improves and never raises it without `--add`.
 
 The baseline records `warn` violations too, and matching ignores the level. Raising a rule from `warn` to `error` doesn't break a baselined project.
 
@@ -531,7 +530,7 @@ lowered.gd: error[stale-baseline-entry] `node-search` `find_child("Enemy")`: bas
 swap.gd: error[stale-baseline-entry] `node-search` `find_child("Old")`: matches no violation
 ```
 
-Each line names the entry's rule and key, and leaves the key out when it is the rule ID, as for `fan-out`. The summary ends with `Run gdarch baseline to drop or lower the stale entries`.
+Each line names the entry's rule and key, and leaves the key out when it is the rule ID, as for `overloaded-script`. The summary ends with `Run gdarch baseline to drop or lower the stale entries`.
 
 This is how the baseline shrinks. A fix leaves a stale entry, and `gdarch baseline` lowers or removes it. Turning a rule off for a while drops its entries.
 
@@ -614,7 +613,7 @@ Found 2 errors
 Read the rule with gdarch rule dependency-cycle
 ```
 
-The message of a cycle names one shortest loop through the reported file. The indented lines show each dependency on that loop, then count the dependencies it leaves out. A threshold rule such as `fan-out` prints its first 3 places and counts the rest.
+The message of a cycle names one shortest loop through the reported file. The indented lines show each dependency on that loop, then count the dependencies it leaves out. A threshold rule such as `overloaded-script` prints its first 3 places and counts the rest.
 
 After the violations, each [stale baseline entry](https://tekrop.github.io/gdarch/suppressions.html#stale-entries) prints a line with the rule ID `stale-baseline-entry`.
 
@@ -692,13 +691,13 @@ One pretty-printed document. [`schema/output-v2.json`](https://github.com/TeKrop
   },
   "violations": [
     {
-      "rule": "fan-out",
+      "rule": "overloaded-script",
       "level": "error",
       "path": "hub.gd",
-      "message": "depends on 2 project files, more than the max of 1",
-      "docs_url": "https://tekrop.github.io/gdarch/rules/fan-out.html",
-      "help": "Split the file so each part uses fewer files",
-      "keys": [{ "path": "hub.gd", "key": "fan-out" }],
+      "message": "depends on 2 project files (max 1) and has 3 lines of code (min 3)",
+      "docs_url": "https://tekrop.github.io/gdarch/rules/overloaded-script.html",
+      "help": "Split the script so each part does one job and uses fewer files",
+      "keys": [{ "path": "hub.gd", "key": "overloaded-script" }],
       "baselined": true,
       "related": [
         { "path": "hub.gd", "line": 2, "target": "grown.gd", "mechanism": "preload" },
@@ -982,7 +981,7 @@ Leaves out the summary lines, the line naming the rules and the line on stale en
 
 ### `--error <ID>`, `--warn <ID>`, `--ignore <ID>`
 
-Run a rule at `error` or `warn`, or turn it off, for this run only. The ID is a built-in or project rule, or `all` for every rule, the ones at `off` included. Each flag can repeat, and the last flag for a rule wins, so `--ignore all --error fan-out` runs only `fan-out`. They apply after the config (see [merge order](https://tekrop.github.io/gdarch/config.html)) and change a rule's level, never its settings. `--error all` fails the run on every warning the baseline doesn't accept. A baseline entry whose rule only a flag turns off isn't stale, and the allows and `exclude` entries of such a rule don't warn. An ID that names no rule exits 2. `gdarch baseline` takes none of these flags.
+Run a rule at `error` or `warn`, or turn it off, for this run only. The ID is a built-in or project rule, or `all` for every rule, the ones at `off` included. Each flag can repeat, and the last flag for a rule wins, so `--ignore all --error overloaded-script` runs only `overloaded-script`. They apply after the config (see [merge order](https://tekrop.github.io/gdarch/config.html)) and change a rule's level, never its settings. `--error all` fails the run on every warning the baseline doesn't accept. A baseline entry whose rule only a flag turns off isn't stale, and the allows and `exclude` entries of such a rule don't warn. An ID that names no rule exits 2. `gdarch baseline` takes none of these flags.
 
 ### `--min-level <LEVEL>`
 
@@ -1038,7 +1037,7 @@ See which rules and files have the most violations:
 $ gdarch check --statistics
 Rules
   12  node-search
-   3  fan-in
+   3  overloaded-script
 
 Files
    9  scenes/player.gd
@@ -1056,7 +1055,7 @@ Total  15
 
 Checked 41 files (30 gd, 8 tscn, 3 tres) in 0.12s
 Found 3 errors and 12 warnings
-Read a rule with gdarch rule <id>: fan-in, node-search
+Read a rule with gdarch rule <id>: node-search, overloaded-script
 ```
 
 Check as Godot 4.7, whatever version the project declares:
@@ -1439,10 +1438,9 @@ How files depend on each other: cycles, files that many others use or that use m
 | [`allowed-autoloads`](https://tekrop.github.io/gdarch/rules/allowed-autoloads.html) | An autoload that isn't in `allow` | `strict` warn | off |
 | [`class-ref-cycle`](https://tekrop.github.io/gdarch/rules/class-ref-cycle.html) | A dependency cycle between files that needs a class-ref | `strict` warn | off |
 | [`dependency-cycle`](https://tekrop.github.io/gdarch/rules/dependency-cycle.html) | A dependency cycle between files | `recommended` error, `strict` error | error |
-| [`fan-in`](https://tekrop.github.io/gdarch/rules/fan-in.html) | A file that more than `max` files depend on | `strict` warn | off |
-| [`fan-out`](https://tekrop.github.io/gdarch/rules/fan-out.html) | A file that depends on more than `max` files | `strict` warn | off |
 | [`folder-cycle`](https://tekrop.github.io/gdarch/rules/folder-cycle.html) | A dependency cycle between folder groups | `recommended` error, `strict` error | error |
 | [`member-by-name`](https://tekrop.github.io/gdarch/rules/member-by-name.html) | A method or property named by a string in a call | `strict` warn | off |
+| [`overloaded-script`](https://tekrop.github.io/gdarch/rules/overloaded-script.html) | A large script that depends on many files | `strict` warn | off |
 | [`public-interface`](https://tekrop.github.io/gdarch/rules/public-interface.html) | A class with too many public members | `strict` warn | off |
 | [`scene-inheritance-depth`](https://tekrop.github.io/gdarch/rules/scene-inheritance-depth.html) | An inherited scene more than `max` steps deep | `strict` warn | off |
 | [`script-inheritance-depth`](https://tekrop.github.io/gdarch/rules/script-inheritance-depth.html) | A class more than `max` classes deep in its `extends` chain | `strict` warn | off |
@@ -1503,10 +1501,9 @@ How files depend on each other: cycles, files that many others use or that use m
 | [`allowed-autoloads`](https://tekrop.github.io/gdarch/rules/allowed-autoloads.html) | An autoload that isn't in `allow` | `strict` warn | off |
 | [`class-ref-cycle`](https://tekrop.github.io/gdarch/rules/class-ref-cycle.html) | A dependency cycle between files that needs a class-ref | `strict` warn | off |
 | [`dependency-cycle`](https://tekrop.github.io/gdarch/rules/dependency-cycle.html) | A dependency cycle between files | `recommended` error, `strict` error | error |
-| [`fan-in`](https://tekrop.github.io/gdarch/rules/fan-in.html) | A file that more than `max` files depend on | `strict` warn | off |
-| [`fan-out`](https://tekrop.github.io/gdarch/rules/fan-out.html) | A file that depends on more than `max` files | `strict` warn | off |
 | [`folder-cycle`](https://tekrop.github.io/gdarch/rules/folder-cycle.html) | A dependency cycle between folder groups | `recommended` error, `strict` error | error |
 | [`member-by-name`](https://tekrop.github.io/gdarch/rules/member-by-name.html) | A method or property named by a string in a call | `strict` warn | off |
+| [`overloaded-script`](https://tekrop.github.io/gdarch/rules/overloaded-script.html) | A large script that depends on many files | `strict` warn | off |
 | [`public-interface`](https://tekrop.github.io/gdarch/rules/public-interface.html) | A class with too many public members | `strict` warn | off |
 | [`scene-inheritance-depth`](https://tekrop.github.io/gdarch/rules/scene-inheritance-depth.html) | An inherited scene more than `max` steps deep | `strict` warn | off |
 | [`script-inheritance-depth`](https://tekrop.github.io/gdarch/rules/script-inheritance-depth.html) | A class more than `max` classes deep in its `extends` chain | `strict` warn | off |
@@ -2021,362 +2018,6 @@ One entry per distinct file pair inside the tangle. A tangle passes only when ev
 
   > Cannot instantiate the scene '%s' because the current scene exists within one of its nodes.
 
-Source: https://tekrop.github.io/gdarch/rules/fan-in.html
-
-# `fan-in`
-
-Flags a project file that more than `max` distinct project files
-depend on. Every change to such a file can break all of them, so it
-is hard to change.
-
-Each user counts once, however many times it uses the file, and a
-file using itself doesn't count. A file that the top-level `test-files`
-lists is no user either, since a test of a file is no reason to split
-it. The rule never flags a file under
-`addons/`. It never flags an event bus, an autoload whose script
-declares only signals, since every node that talks through it uses it by
-design. The violation reports the measured count.
-
-For example, with `max = 2`, a file that three files use is flagged,
-and a file that two files use passes.
-
-## Diagram
-
-```mermaid
-flowchart LR
-    accDescr: hud.gd, menu.gd and level.gd all preload score.gd, which has 3 users and is flagged. hud.gd and level.gd preload lives.gd, which has 2 users and passes.
-    hud["hud.gd"]:::script
-    menu["menu.gd"]:::script
-    level["level.gd"]:::script
-    subgraph flagged["Flagged, 3 users"]
-        score["score.gd"]:::script
-    end
-    subgraph clean["Passes, 2 users"]
-        lives["lives.gd"]:::script
-    end
-    hud compile1@-->|preload| score
-    menu compile2@-->|preload| score
-    level compile3@-->|preload| score
-    hud compile4@-->|preload| lives
-    level compile5@-->|preload| lives
-```
-
-## How to fix
-
-First decide whether the file is a utility that rarely changes, such as a constants file. Many users are then fine, as the Why section explains, so keep the warning or raise `max`. Otherwise split the file so each part serves fewer files.
-
-Below, with `max = 2`, `hud.gd`, `menu.gd` and `level.gd` all preload `game_state.gd`, which holds the score and the high score in [static variables](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_basics.html#static-variables). After the fix, `score.gd` and `high_score.gd` hold one each. `hud.gd` preloads only `score.gd`, `menu.gd` only `high_score.gd`, and `level.gd` both, so each file has two users.
-
-### Before
-
-`game_state.gd`:
-
-```gdscript
-
-static var score := 0
-static var high_score := 0
-```
-
-`hud.gd`:
-
-```gdscript
-extends Label
-
-const GameState = preload("res://game_state.gd")
-
-
-func _process(_delta: float) -> void:
-	text = "Score: %d" % GameState.score
-```
-
-### After
-
-`score.gd`:
-
-```gdscript
-
-static var value := 0
-```
-
-`high_score.gd`:
-
-```gdscript
-
-static var value := 0
-```
-
-`hud.gd`:
-
-```gdscript
-extends Label
-
-const Score = preload("res://score.gd")
-
-
-func _process(_delta: float) -> void:
-	text = "Score: %d" % Score.value
-```
-
-`level.gd`:
-
-```gdscript
-extends Node2D
-
-const Score = preload("res://score.gd")
-const HighScore = preload("res://high_score.gd")
-
-
-func add_score(points: int) -> void:
-	Score.value += points
-	HighScore.value = maxi(HighScore.value, Score.value)
-```
-
-## Why
-
-Godot puts no limit on how many files use one script or scene. Martin counts a package's afferent couplings, the classes outside it that depend on it, and calls a heavily used package responsible. Such a package is hard to change, since every change reaches its users. He also calls that fine for code that rarely changes, so a high count isn't always a fault. The source backs the measure only loosely and gives no number, so the default of 8 is gdarch's, and the rule sits in `strict` at `warn`.
-
-## Settings
-
-| Setting | Default | Meaning |
-|---|---|---|
-| `max` | `8` | The most distinct project files that may depend on a file. |
-
-In `gdarch.toml`, with each setting at its default:
-
-```toml
-[rules.fan-in]
-level = "warn"
-max = 8
-```
-
-## Presets
-
-Family: coupling. Added in gdarch 0.1.0.
-
-| Preset | Level |
-|---|---|
-| [`strict`](https://tekrop.github.io/gdarch/presets.html#strict) | warn |
-
-With no config, the rule's level is `off`.
-
-## Baseline
-
-A threshold entry with key `fan-in` that stores the measured count. The file passes while its count stays at or below the stored one.
-
-## Sources
-
-- Loose: [Robert C. Martin, OO Design Quality Metrics: An Analysis of Dependencies](https://web.archive.org/web/20020904021210/http://www.objectmentor.com/resources/articles/oodmetrc.pdf). About C++ class categories, not Godot. No number.
-
-  > Ca : Afferent Couplings : The number of classes outside this category that depend upon classes within this category.
-
-- Loose: [Robert C. Martin, OO Design Quality Metrics: An Analysis of Dependencies](https://web.archive.org/web/20020904021210/http://www.objectmentor.com/resources/articles/oodmetrc.pdf). Martin calls high fan-in fine for stable code.
-
-  > Responsible classes tend to be stable because any change has a large impact.
-
-Source: https://tekrop.github.io/gdarch/rules/fan-out.html
-
-# `fan-out`
-
-Flags a project file that depends on more than `max` distinct project
-files. A file that uses many others changes whenever any of them
-changes. Split it, or move what it coordinates behind fewer files.
-
-Each target counts once, however many times the file uses it, and a
-file using itself doesn't count. A scene and the script on its root
-node are one target, and a scene doesn't count its own root script, or
-another scene with the same root script. An inherited scene that sets no
-script has its base scene's.
-
-Instancing a scene doesn't count, and neither does inheriting one. If
-the file also uses that scene another way, such as with a `preload`, the
-scene still counts.
-
-Targets matching an `exempt` glob don't count either, which suits a
-logger or a constants file that every file may use. A glob that matches
-only the scene or only its root script leaves the other one counted.
-
-The rule never flags a script that the top-level `wiring-scripts` lists,
-since a composition root uses every adapter it creates, or a file that
-`test-files` lists, since a test uses the files it checks and the
-helpers it needs. The violation reports the measured count.
-
-For example, with `max = 2`, a file that uses `score.gd`, `clock.gd`
-and `lives.gd` is flagged. With `exempt = ["log.gd"]`, a file that uses
-`score.gd`, `clock.gd` and `log.gd` counts two and passes.
-
-## Diagram
-
-```mermaid
-flowchart LR
-    accDescr: hud.gd preloads score.gd, clock.gd and lives.gd, 3 targets, and is flagged. menu.gd preloads score.gd and clock.gd, and the exempt log.gd, which counts 2 targets and passes.
-    subgraph flagged["Flagged, 3 targets"]
-        hud["hud.gd"]:::script
-    end
-    subgraph clean["Passes, 2 targets counted"]
-        menu["menu.gd"]:::script
-    end
-    score["score.gd"]:::script
-    clock["clock.gd"]:::script
-    lives["lives.gd"]:::script
-    log["log.gd (exempt)"]:::script
-    hud compile1@-->|preload| score
-    hud compile2@-->|preload| clock
-    hud compile3@-->|preload| lives
-    menu compile4@-->|preload| score
-    menu compile5@-->|preload| clock
-    menu compile6@-.->|preload| log
-```
-
-## Examples
-
-### A menu and its subscenes
-
-`menu.tscn` instances `alert.tscn` and `shop.tscn`, and its root node runs `menu.gd`. None of the three counts for `menu.tscn`. `menu.gd` declares `@onready var _alert: Alert = %Alert`, and the same for `Shop`. Each line depends on a script and on the scene whose root runs it, which are one target, so `menu.gd` counts two and passes.
-
-```toml
-[rules]
-fan-out = { level = "warn", max = 2 }
-```
-
-```mermaid
-flowchart LR
-    accDescr: menu.tscn attaches its root script menu.gd and instances alert.tscn and shop.tscn, which counts 0 targets. menu.gd names the class of alert.gd and reaches alert.tscn by node path, one target, and does the same with shop.gd and shop.tscn, a second target. Nothing is flagged.
-    menuscene["menu.tscn, 0 targets"]:::scene
-    menu["menu.gd, 2 targets"]:::script
-    subgraph alertpair["One target"]
-        alertscene["alert.tscn"]:::scene
-        alert["alert.gd"]:::script
-    end
-    subgraph shoppair["One target"]
-        shopscene["shop.tscn"]:::scene
-        shop["shop.gd"]:::script
-    end
-    menuscene wiring1@-.->|"attaches (not counted)"| menu
-    menuscene wiring2@-.->|"instances (not counted)"| alertscene
-    menuscene wiring3@-.->|"instances (not counted)"| shopscene
-    menu compile1@-->|class-ref| alert
-    menu runtime1@-->|node-path| alertscene
-    menu compile2@-->|class-ref| shop
-    menu runtime2@-->|node-path| shopscene
-```
-
-## How to fix
-
-Split the file so each part uses fewer files. In a scene, give each part its own node and script, as the [scene organization guide](https://docs.godotengine.org/en/4.8/tutorials/best_practices/scene_organization.html) suggests. Passing dependencies in through [exported node references](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_exports.html#nodes) also takes them off the file, but the scene that wires the nodes then depends on each node's script.
-
-Below, with `max = 2`, `hud.gd` uses three files. After the fix, `stats_label.gd` uses `score.gd` and `lives.gd`, `clock_label.gd` uses `clock.gd`, and `hud.tscn` puts each script on its own `Label`.
-
-### Before
-
-`hud.gd`:
-
-```gdscript
-extends Control
-
-const Score = preload("res://score.gd")
-const Lives = preload("res://lives.gd")
-const Clock = preload("res://clock.gd")
-
-
-func _process(_delta: float) -> void:
-	$Stats.text = "Score: %d  Lives: %d" % [Score.value, Lives.value]
-	$Clock.text = "%d s" % Clock.value
-```
-
-### After
-
-`stats_label.gd`:
-
-```gdscript
-extends Label
-
-const Score = preload("res://score.gd")
-const Lives = preload("res://lives.gd")
-
-
-func _process(_delta: float) -> void:
-	text = "Score: %d  Lives: %d" % [Score.value, Lives.value]
-```
-
-`clock_label.gd`:
-
-```gdscript
-extends Label
-
-const Clock = preload("res://clock.gd")
-
-
-func _process(_delta: float) -> void:
-	text = "%d s" % Clock.value
-```
-
-`hud.tscn`:
-
-```ini
-[gd_scene format=3 uid="uid://hud_scene"]
-
-[ext_resource type="Script" path="res://stats_label.gd" id="1_stats"]
-[ext_resource type="Script" path="res://clock_label.gd" id="2_clock"]
-
-[node name="Hud" type="Control"]
-
-[node name="Stats" type="Label" parent="."]
-script = ExtResource("1_stats")
-
-[node name="Clock" type="Label" parent="."]
-script = ExtResource("2_clock")
-```
-
-## Why
-
-Godot puts no limit on how many scripts, scenes and resources a file uses, but its scene organization guide asks for scenes with no dependencies, and for injecting the ones a scene can't avoid. Martin counts a package's efferent couplings, the classes it depends on outside itself, and calls a package with many of them unstable, because any change around it forces a change in it. He gives no number, so the default of 15 is gdarch's, and the rule sits in `strict` at `warn`.
-
-An instance is a real dependency, and no source says that a metric should ignore it. Leaving it out is gdarch's choice, because Godot's docs present instancing as the way to structure a game. Counting a scene and its root script as one target is gdarch's choice too: `@onready var _alert: Alert = %Alert` uses one thing and depends on both files.
-
-## Settings
-
-| Setting | Default | Meaning |
-|---|---|---|
-| `max` | `15` | The most distinct project files a file may depend on. |
-| `exempt` | `[]` | Project-relative globs of targets that don't count, in the gitignore syntax of the top-level `exclude`. A directory stands for every file below it, and a glob with no `/` matches at any depth. |
-
-In `gdarch.toml`, with each setting at its default:
-
-```toml
-[rules.fan-out]
-level = "warn"
-max = 15
-exempt = []
-```
-
-## Presets
-
-Family: coupling. Added in gdarch 0.1.0.
-
-| Preset | Level |
-|---|---|
-| [`strict`](https://tekrop.github.io/gdarch/presets.html#strict) | warn |
-
-With no config, the rule's level is `off`.
-
-## Baseline
-
-A threshold entry with key `fan-out` that stores the measured count. The file passes while its count stays at or below the stored one.
-
-## Sources
-
-- Loose: [Godot, Scene organization](https://docs.godotengine.org/en/4.8/tutorials/best_practices/scene_organization.html). About scenes, not every file. No number.
-
-  > If at all possible, you should design scenes to have no dependencies.
-
-- Loose: [Godot, Creating instances](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/instancing.html). Why instances don't count. The page names no metric.
-
-  > using a design based on scene instantiation means you need little other architectural code.
-
-- Loose: [Robert C. Martin, OO Design Quality Metrics: An Analysis of Dependencies](https://web.archive.org/web/20020904021210/http://www.objectmentor.com/resources/articles/oodmetrc.pdf). About C++ class categories, not Godot. No number.
-
-  > Ce : Efferent Couplings : The number of classes inside this category that depend upon classes outside this categories.
-
 Source: https://tekrop.github.io/gdarch/rules/folder-cycle.html
 
 # `folder-cycle`
@@ -2662,6 +2303,225 @@ One entry per call, keyed by the member name.
 - Loose: [Godot, Godot interfaces](https://docs.godotengine.org/en/4.8/tutorials/best_practices/godot_interfaces.html). Its example labels `child.call("set_visible", false)` a dynamic lookup, next to `child.set_visible(false)`, and judges neither.
 
   > In the case of CanvasItem.visible, one can access the methods, set_visible and is_visible like any other method.
+
+Source: https://tekrop.github.io/gdarch/rules/overloaded-script.html
+
+# `overloaded-script`
+
+Flags a script that depends on more than `max-dependencies` distinct
+project files and has at least `min-lines` lines of code. Such a script
+often does several jobs, and it can break whenever any of the files it
+uses changes. Split it so each part does one job.
+
+Both conditions must hold. A short script that only assembles others
+passes, and so does a long script that uses few files. Blank lines and
+comments aren't lines of code. Set `min-lines` to 0 to count
+dependencies alone.
+
+Each target counts once, however many times the script uses it, and a
+script using itself doesn't count. A scene and the script on its root
+node are one target, and a script doesn't count a scene whose root it
+runs on. An inherited scene that sets no script has its base scene's.
+
+Targets matching an `exempt` glob don't count either, which suits a
+logger or a constants file that every script may use. A glob that
+matches only the scene or only its root script leaves the other one
+counted.
+
+The rule never flags a scene or a resource. It never flags a script that
+the top-level `wiring-scripts` lists, since a composition root uses every
+adapter it creates, or one that `test-files` lists, since a test uses the
+files it checks and the helpers it needs. The violation reports both
+measures.
+
+For example, with `max-dependencies = 2` and `min-lines = 4`, a script
+of 4 lines that uses `score.gd`, `clock.gd` and `lives.gd` is flagged,
+and a script of 3 lines that uses the same files passes. With
+`exempt = ["log.gd"]`, a script that uses `score.gd`, `clock.gd` and
+`log.gd` counts two and passes.
+
+## Diagram
+
+```mermaid
+flowchart LR
+    accDescr: hud.gd has 4 lines of code and preloads score.gd, clock.gd and lives.gd, 3 targets, and is flagged. short.gd preloads the same 3 files but has only 3 lines of code, and passes. menu.gd has 4 lines of code and preloads score.gd and clock.gd, and the exempt log.gd, which counts 2 targets, and passes.
+    subgraph flagged["Flagged, 3 targets and 4 lines"]
+        hud["hud.gd"]:::script
+    end
+    subgraph small["Passes, 3 targets but 3 lines"]
+        short["short.gd"]:::script
+    end
+    subgraph clean["Passes, 4 lines but 2 targets counted"]
+        menu["menu.gd"]:::script
+    end
+    score["score.gd"]:::script
+    clock["clock.gd"]:::script
+    lives["lives.gd"]:::script
+    log["log.gd (exempt)"]:::script
+    hud compile1@-->|preload| score
+    hud compile2@-->|preload| clock
+    hud compile3@-->|preload| lives
+    short compile4@-->|preload| score
+    short compile5@-->|preload| clock
+    short compile6@-->|preload| lives
+    menu compile7@-->|preload| score
+    menu compile8@-->|preload| clock
+    menu compile9@-.->|preload| log
+```
+
+## Examples
+
+### A menu script and its subscenes
+
+`menu.gd` runs on a scene that instances `alert.tscn` and `shop.tscn`. It declares `@onready var _alert: Alert = %Alert`, and the same for `Shop`. Each line depends on a script and on the scene whose root runs it, which are one target, so `menu.gd` counts two and passes.
+
+```toml
+[rules]
+overloaded-script = { level = "warn", max-dependencies = 2, min-lines = 0 }
+```
+
+```mermaid
+flowchart LR
+    accDescr: menu.gd names the class of alert.gd and reaches alert.tscn by node path, one target, and does the same with shop.gd and shop.tscn, a second target. It counts 2 targets and passes.
+    menu["menu.gd, 2 targets"]:::script
+    subgraph alertpair["One target"]
+        alertscene["alert.tscn"]:::scene
+        alert["alert.gd"]:::script
+    end
+    subgraph shoppair["One target"]
+        shopscene["shop.tscn"]:::scene
+        shop["shop.gd"]:::script
+    end
+    menu compile1@-->|class-ref| alert
+    menu runtime1@-->|node-path| alertscene
+    menu compile2@-->|class-ref| shop
+    menu runtime2@-->|node-path| shopscene
+```
+
+## How to fix
+
+Split the script so each part does one job and uses fewer files. In a scene, give each part its own node and script, as the [scene organization guide](https://docs.godotengine.org/en/4.8/tutorials/best_practices/scene_organization.html) suggests. Passing dependencies in through [exported node references](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_exports.html#nodes) doesn't help on its own, since the script still names each node's class.
+
+Below, with `max-dependencies = 2` and `min-lines = 5`, `hud.gd` has 7 lines of code and uses three files. After the fix, `stats_label.gd` uses `score.gd` and `lives.gd`, `clock_label.gd` uses `clock.gd`, and `hud.tscn` puts each script on its own `Label`.
+
+### Before
+
+`hud.gd`:
+
+```gdscript
+extends Control
+
+const Score = preload("res://score.gd")
+const Lives = preload("res://lives.gd")
+const Clock = preload("res://clock.gd")
+
+
+func _process(_delta: float) -> void:
+	$Stats.text = "Score: %d  Lives: %d" % [Score.value, Lives.value]
+	$Clock.text = "%d s" % Clock.value
+```
+
+### After
+
+`stats_label.gd`:
+
+```gdscript
+extends Label
+
+const Score = preload("res://score.gd")
+const Lives = preload("res://lives.gd")
+
+
+func _process(_delta: float) -> void:
+	text = "Score: %d  Lives: %d" % [Score.value, Lives.value]
+```
+
+`clock_label.gd`:
+
+```gdscript
+extends Label
+
+const Clock = preload("res://clock.gd")
+
+
+func _process(_delta: float) -> void:
+	text = "%d s" % Clock.value
+```
+
+`hud.tscn`:
+
+```ini
+[gd_scene format=3 uid="uid://hud_scene"]
+
+[ext_resource type="Script" path="res://stats_label.gd" id="1_stats"]
+[ext_resource type="Script" path="res://clock_label.gd" id="2_clock"]
+
+[node name="Hud" type="Control"]
+
+[node name="Stats" type="Label" parent="."]
+script = ExtResource("1_stats")
+
+[node name="Clock" type="Label" parent="."]
+script = ExtResource("2_clock")
+```
+
+## Why
+
+Many dependencies alone don't make a script worth splitting, since a short one may only assemble others. Neither does size alone. Together they point at a script that does several jobs. PMD's `GodClass` and NDepend's class coupling rule also ask for both a large class and heavy use of other classes, though they measure size by complexity. Martin counts the classes a package depends on outside itself, and calls a package with many of them unstable, because any change around it forces a change in it.
+
+No source gives a number for GDScript. The defaults of 10 and 300 are gdarch's, chosen by [reading scripts of 8 Godot projects](https://github.com/TeKrop/gdarch/issues/374), so the rule sits in `strict` at `warn`.
+
+Counting a scene and its root script as one target is gdarch's choice too: `@onready var _alert: Alert = %Alert` uses one thing and depends on both files.
+
+## Settings
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `max-dependencies` | `10` | The most distinct project files a script of `min-lines` or more may depend on. |
+| `min-lines` | `300` | The fewest lines of code a flagged script has. Blank lines and comments don't count, and 0 drops this condition. |
+| `exempt` | `[]` | Project-relative globs of targets that don't count, in the gitignore syntax of the top-level `exclude`. A directory stands for every file below it, and a glob with no `/` matches at any depth. |
+
+In `gdarch.toml`, with each setting at its default:
+
+```toml
+[rules.overloaded-script]
+level = "warn"
+max-dependencies = 10
+min-lines = 300
+exempt = []
+```
+
+## Presets
+
+Family: coupling. Added in gdarch 0.4.0.
+
+| Preset | Level |
+|---|---|
+| [`strict`](https://tekrop.github.io/gdarch/presets.html#strict) | warn |
+
+With no config, the rule's level is `off`.
+
+## Baseline
+
+A threshold entry with key `overloaded-script` that stores the number of dependencies. The script passes while its number stays at or below the stored one, even if it gains lines. The entry goes stale when the script drops below `min-lines`.
+
+## Sources
+
+- Loose: [Godot, Scene organization](https://docs.godotengine.org/en/4.8/tutorials/best_practices/scene_organization.html). About scenes, not scripts. No number.
+
+  > If at all possible, you should design scenes to have no dependencies.
+
+- Loose: [PMD, GodClass](https://docs.pmd-code.org/latest/pmd_rules_java_design.html#godclass). About Java classes. Measures complexity, not lines.
+
+  > God classes do too many things, are very big and overly complex. They should be split apart to be more object-oriented.
+
+- Loose: [NDepend, Avoid excessive class coupling](https://www.ndepend.com/default-rules/NDepend-Rules-Explorer.html). About .NET types. Its numbers don't fit GDScript.
+
+  > High coupling suggests too many responsibilities, violating the Single Responsibility Principle
+
+- Loose: [Robert C. Martin, OO Design Quality Metrics: An Analysis of Dependencies](https://web.archive.org/web/20020904021210/http://www.objectmentor.com/resources/articles/oodmetrc.pdf). About C++ class categories, not Godot. No number.
+
+  > Ce : Efferent Couplings : The number of classes inside this category that depend upon classes outside this categories.
 
 Source: https://tekrop.github.io/gdarch/rules/public-interface.html
 
@@ -7548,7 +7408,7 @@ then `[rules]`. A list replaces the earlier list. A setting on a rule that
 resolves to `off` gives a config warning. An excluded file isn't a project file.
 An `exclude` entry that removes no file gives a config warning on stderr,
 and the warning doesn't change the exit code. `gdarch init` writes a starter
-file. `schema/config-v2.json` describes the file's keys.
+file. `schema/config-v3.json` describes the file's keys.
 
 Source: https://tekrop.github.io/gdarch/how-it-works/results.html
 

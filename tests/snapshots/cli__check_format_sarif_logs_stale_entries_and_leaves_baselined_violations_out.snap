@@ -125,26 +125,6 @@ exit_code: 1
           "ruleIndex": 1,
           "level": "error",
           "message": {
-            "text": "`fan-out`: baseline allows 3, measured 2"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "tests/fixtures/baseline/hub.gd"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              }
-            }
-          ]
-        },
-        {
-          "ruleId": "stale-baseline-entry",
-          "ruleIndex": 1,
-          "level": "error",
-          "message": {
             "text": "`gone-rule` `anything`: matches no violation"
           },
           "locations": [
@@ -192,6 +172,26 @@ exit_code: 1
               "physicalLocation": {
                 "artifactLocation": {
                   "uri": "tests/fixtures/baseline/swap.gd"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "stale-baseline-entry",
+          "ruleIndex": 1,
+          "level": "error",
+          "message": {
+            "text": "`overloaded-script`: baseline allows 3, measured 2"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/baseline/hub.gd"
                 },
                 "region": {
                   "startLine": 1

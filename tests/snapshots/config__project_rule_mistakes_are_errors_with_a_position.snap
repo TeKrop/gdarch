@@ -3,7 +3,7 @@ source: tests/config.rs
 expression: config_errors(&names)
 ---
 [CONFIG]/forbid-unknown-key.toml:5:1: unknown field `level`, expected one of `id`, `message`, `paths`, `exclude`, `call`, `class`, `emit`, `scene_property`
-[CONFIG]/forbid-builtin-id.toml:2:6: `fan-in` is a built-in rule, give the project rule another ID
+[CONFIG]/forbid-builtin-id.toml:2:6: `overloaded-script` is a built-in rule, give the project rule another ID
 [CONFIG]/forbid-stale-id.toml:2:6: `stale-baseline-entry` names stale baseline entries, give the project rule another ID
 [CONFIG]/forbid-duplicate-id.toml:7:6: another project rule already has the ID `no-print`
 [CONFIG]/forbid-rule-setting.toml:2:12: no-print: a project rule takes only a level here, set the rest in its `[[forbid]]` table

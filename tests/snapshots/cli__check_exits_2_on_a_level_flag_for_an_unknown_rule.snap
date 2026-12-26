@@ -4,13 +4,13 @@ info:
   program: gdarch
   args:
     - check
-    - tests/fixtures/fan-out
+    - tests/fixtures/overloaded-script
     - "--ignore"
-    - fan-outt
+    - overloaded-scriptt
 ---
 success: false
 exit_code: 2
 ----- stdout -----
 
 ----- stderr -----
-error: `--ignore fan-outt` names no built-in or project rule
+error: `--ignore overloaded-scriptt` names no built-in or project rule

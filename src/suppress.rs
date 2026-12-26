@@ -350,7 +350,7 @@ mod tests {
     #[test]
     fn an_own_line_allow_covers_the_next_code_line_and_a_trailing_one_its_own() {
         let source = "\
-# gdarch:allow fan-in -- header
+# gdarch:allow overloaded-script -- header
 extends Node
 
 func f():
