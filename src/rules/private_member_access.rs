@@ -13,6 +13,9 @@ declare_rule! {
     /// Engine virtual methods such as `_ready` pass, because the engine
     /// declares them with the `_` itself.
     ///
+    /// The rule never flags a script that the top-level `test-files` lists,
+    /// since a test sometimes has to read private state.
+    ///
     /// ```gdscript
     /// player._health -= 10           # flagged
     /// hud._refresh()                 # flagged
@@ -97,6 +100,7 @@ impl Rule for PrivateMemberAccess {
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
         let accesses = per_script(project, |script| &script.private_accesses)
+            .filter(|(file, _)| !project.is_test(file))
             .filter(|(_, access)| !project.godot.is_virtual_method(&access.name));
         for (file, access) in accesses {
             let message = format!(

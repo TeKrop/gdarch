@@ -97,7 +97,7 @@ The rules that don't suit a test then skip these files, and `unused-file` no lon
 When another rule flags your tests and you disagree, add them to that rule's own `exclude`:
 
 ```toml
-[rules.private-member-access]
+[rules.static-var]
 exclude = ["tests"]
 ```
 

@@ -56,6 +56,11 @@ func heal(target) -> void:
     target.get("hp")
 ```
 
+In a script that the top-level `test-files` lists, a name that starts
+with `_` passes, since a test sometimes has to read private state.
+`game.get("_parts")` passes there, and `page.set("compact", true)` is
+still flagged.
+
 ## How to fix
 
 Call the method or use the property directly. For a deferred call, use the method's [Callable](https://docs.godotengine.org/en/4.8/classes/class_callable.html): `spawn.call_deferred()` instead of `call_deferred("spawn")`.

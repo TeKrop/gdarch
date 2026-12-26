@@ -61,9 +61,10 @@ struct Raw {
     /// Project-relative globs of the test files, such as test suites and their
     /// helpers. They stay in the project. `unused-file` doesn't count them as
     /// users. `foreign-node-access`, `long-node-path`, `node-search`,
-    /// `overloaded-script`, `port-only-use`, `public-interface` and
-    /// `unused-file` don't flag them. Every other rule treats them like any
-    /// project file.
+    /// `overloaded-script`, `port-only-use`, `private-member-access`,
+    /// `public-interface` and `unused-file` don't flag them. `member-by-name`
+    /// doesn't flag a name that starts with `_` in them. Every other rule
+    /// treats them like any project file.
     #[serde(default, rename = "test-files")]
     #[cfg_attr(test, schemars(with = "Vec<String>"))]
     test_files: Vec<Spanned<String>>,

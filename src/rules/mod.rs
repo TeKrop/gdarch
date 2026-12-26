@@ -1218,7 +1218,7 @@ mod tests {
     }
 
     #[test]
-    fn rules_about_reach_and_size_skip_test_files() {
+    fn rules_that_do_not_suit_a_test_skip_test_files() {
         let names_adapter = "const File = preload(\"res://app/file.gd\")\n";
         let lookup = "func f():\n\t$A.get_node(\"B\")\n";
         let search = "func f():\n\tfind_child(\"B\")\n";
@@ -1242,6 +1242,16 @@ mod tests {
                 r#"{ level = "warn", max-signals = 0 }"#,
                 "signal a\n",
             ),
+            (
+                "private-member-access",
+                r#""warn""#,
+                "func f(b):\n\tb._x()\n",
+            ),
+            (
+                "member-by-name",
+                r#""warn""#,
+                "func f():\n\t$A.get(\"_x\")\n",
+            ),
         ] {
             assert_skips_test_files(id, entry, source);
         }
@@ -1251,10 +1261,10 @@ mod tests {
     fn other_rules_still_flag_test_files() {
         let files = [(
             "tests/a.gd",
-            "const X = preload(\"res://gone.gd\")\nfunc f(b):\n\tb._x()\n\tprint(1)\n",
+            "const X = preload(\"res://gone.gd\")\nfunc f():\n\t$A.set(\"x\", 1)\n\tprint(1)\n",
         )];
         let text = "test-files = [\"tests\"]\npreset = \"strict\"\n\n[[forbid]]\nid = \"no-print\"\nmessage = \"No print.\"\npaths = [\"tests/\"]\ncall = [\"print\"]\n";
-        for id in ["missing-resource-path", "private-member-access", "no-print"] {
+        for id in ["missing-resource-path", "member-by-name", "no-print"] {
             assert_eq!(flagged_paths(&files, text, id), ["tests/a.gd"], "{id}");
         }
     }
