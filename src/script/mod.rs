@@ -502,7 +502,7 @@ mod tests {
     #![expect(clippy::disallowed_methods, reason = "the test reads its fixture")]
 
     use super::*;
-    use crate::model::{Object, Origin, Receiver, Start};
+    use crate::model::{Object, Origin, Start};
 
     #[test]
     fn a_byte_order_mark_takes_no_column() {
@@ -915,22 +915,22 @@ mod tests {
             let mut calls = facts.members_by_name.iter();
             calls
                 .find(|call| call.span.line == line)
-                .map(|call| &call.receiver)
+                .expect("a call on the line")
         };
-        let (dictionary, untyped) = (on_line(7), on_line(9));
+        let (dictionary, untyped) = (&on_line(7).receiver, on_line(9).untyped);
         assert!(
             matches!(
                 dictionary,
-                Some(Receiver::Object(Object {
-                    start: Start::Held(Origin::Class(class)),
+                Some(Object {
+                    start: Start::Held(Origin::Collection { class, element }),
                     ..
-                })) if class == "Dictionary"
+                }) if class == "Dictionary" && element == "int"
             ),
             "`d.get()` runs on the parameter typed `Dictionary`, got {dictionary:?}"
         );
         assert!(
-            matches!(untyped, Some(Receiver::Untyped)),
-            "`b.call()` runs on the parameter declared with no type, got {untyped:?}"
+            untyped,
+            "`b.call()` runs on the parameter declared with no type"
         );
     }
 
@@ -951,9 +951,9 @@ mod tests {
         assert_eq!(
             found,
             [
-                r#"2 Some("$Player") died Connect(Method { receiver: None, object: Some(Object { start: Own { class: None }, members: [] }), name: "_on_died" })"#,
+                r#"2 Some("$Player") died Connect(Method { receiver: None, object: Some(Object { start: Own { class: None }, steps: [] }), name: "_on_died" })"#,
                 r#"3 None died Connect(Emit("hit"))"#,
-                r#"4 Some("b") pressed Connect(Method { receiver: Some("hud"), object: Some(Object { start: Own { class: None }, members: ["hud"] }), name: "refresh" })"#,
+                r#"4 Some("b") pressed Connect(Method { receiver: Some("hud"), object: Some(Object { start: Own { class: None }, steps: [Member("hud")] }), name: "refresh" })"#,
                 r#"5 Some("Events") won Emit"#,
                 "6 None won Emit",
                 "7 None x Connect(Other)",
@@ -1007,21 +1007,21 @@ func g(param):
         assert_eq!(
             objects(source),
             [
-                r#"6 member -> Some(Object { start: Own { class: None }, members: ["member"] })"#,
-                r#"7 param -> Some(Object { start: Held(Class("Hud")), members: [] })"#,
+                r#"6 member -> Some(Object { start: Own { class: None }, steps: [Member("member")] })"#,
+                r#"7 param -> Some(Object { start: Held(Class("Hud")), steps: [] })"#,
                 "8 untyped -> None",
-                r#"9 local -> Some(Object { start: Held(Class("Foo")), members: [] })"#,
-                r#"10 cast -> Some(Object { start: Held(Class("Qux")), members: [] })"#,
-                r#"11 node -> Some(Object { start: Held(Lookup { line: 4, text: "$D" }), members: [] })"#,
-                "12 timer -> Some(Object { start: Held(Engine), members: [] })",
-                r#"13 shortcuts.profile -> Some(Object { start: Own { class: None }, members: ["shortcuts", "profile"] })"#,
-                r#"15 item -> Some(Object { start: Held(Class("Item")), members: [] })"#,
-                r#"17 typed -> Some(Object { start: Held(Class("Foo")), members: [] })"#,
-                "18 list[0] -> None",
-                r#"19 (param as Bar) -> Some(Object { start: Held(Class("Bar")), members: [] })"#,
-                r#"20 param -> Some(Object { start: Held(Class("Hud")), members: [] })"#,
-                r#"21 self.param -> Some(Object { start: Own { class: None }, members: ["param"] })"#,
-                "22 self -> Some(Object { start: Own { class: None }, members: [] })",
+                r#"9 local -> Some(Object { start: Held(Class("Foo")), steps: [] })"#,
+                r#"10 cast -> Some(Object { start: Held(Class("Qux")), steps: [] })"#,
+                r#"11 node -> Some(Object { start: Held(Lookup { line: 4, text: "$D" }), steps: [] })"#,
+                "12 timer -> Some(Object { start: Held(Engine), steps: [] })",
+                r#"13 shortcuts.profile -> Some(Object { start: Own { class: None }, steps: [Member("shortcuts"), Member("profile")] })"#,
+                r#"15 item -> Some(Object { start: Held(Class("Item")), steps: [] })"#,
+                r#"17 typed -> Some(Object { start: Held(Class("Foo")), steps: [] })"#,
+                r#"18 list[0] -> Some(Object { start: Held(Collection { class: "Array", element: "Item" }), steps: [Element] })"#,
+                r#"19 (param as Bar) -> Some(Object { start: Held(Class("Bar")), steps: [] })"#,
+                r#"20 param -> Some(Object { start: Held(Class("Hud")), steps: [] })"#,
+                r#"21 self.param -> Some(Object { start: Own { class: None }, steps: [Member("param")] })"#,
+                "22 self -> Some(Object { start: Own { class: None }, steps: [] })",
                 "24 param -> None",
             ],
             "an untyped parameter hides the member of the same name"
@@ -1035,8 +1035,8 @@ func g(param):
         assert_eq!(
             objects(source),
             [
-                r#"4 hud -> Some(Object { start: Held(Class("Hud")), members: [] })"#,
-                r#"5 hud -> Some(Object { start: Own { class: None }, members: ["hud"] })"#,
+                r#"4 hud -> Some(Object { start: Held(Class("Hud")), steps: [] })"#,
+                r#"5 hud -> Some(Object { start: Own { class: None }, steps: [Member("hud")] })"#,
             ]
         );
     }
@@ -1048,8 +1048,8 @@ func g(param):
         assert_eq!(
             objects(source),
             [
-                r#"3 Events -> Some(Object { start: Own { class: Some("Inner") }, members: ["Events"] })"#,
-                r#"4 self.hud -> Some(Object { start: Own { class: Some("Inner") }, members: ["hud"] })"#,
+                r#"3 Events -> Some(Object { start: Own { class: Some("Inner") }, steps: [Member("Events")] })"#,
+                r#"4 self.hud -> Some(Object { start: Own { class: Some("Inner") }, steps: [Member("hud")] })"#,
             ]
         );
     }
@@ -1063,7 +1063,7 @@ func g(param):
 \tget_viewport().size_changed.connect(h)
 \tawait get_window().focus_entered
 ";
-        let engine = "Some(Object { start: Held(Engine), members: [] })";
+        let engine = "Some(Object { start: Held(Engine), steps: [] })";
         let objects = objects(source);
         let found: Vec<_> = objects
             .iter()

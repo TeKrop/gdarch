@@ -55,8 +55,53 @@ func unresolved_chains(untyped, part: Game.Part) -> void:
 	part.label.call("ok")
 	untyped.hud.call("ok")
 	Overlay.hud.call("ok")
-	inherited_nodes[0].call("ok")
-	games[0].hud.call("ok")
 	emit_signal.call("ok")
 	var on_done = game.on_done
 	on_done.call("ok")
+
+
+func elements_in_chains() -> void:
+	games[0].hud.call("go")
+	hud_at(0).call("ok")
+	game.huds[0].call("go")
+	game.huds[0].title.set("text", "hi")
+	inherited_nodes[0].call("go")
+	Global.game.huds[0].call_deferred("go")
+	game.callbacks[0].call("ok")
+	game.rows[0].get("hp")
+	game.grid[0][0].call("ok")
+	game.hud[0].call("ok")
+	self[0].call("ok")
+
+
+func locals_from_elements() -> void:
+	var first := games[0]
+	first.call("go")
+	first.hud.call("go")
+	var plain = games[0]
+	plain.get("position")
+	var callback := callbacks[0]
+	callback.call("ok")
+	var untyped_callback = callbacks[0]
+	untyped_callback.call("ok")
+	var anything = game.loose[0]
+	anything.call("go")
+	anything.get("ok")
+
+
+func constant_element() -> void:
+	const games = [{"hud": 1}]
+	games[0].hud.call("ok")
+	var row := games[0]
+	row.get("ok")
+
+
+func bound_element(value) -> void:
+	match value:
+		[var games]:
+			var row := games[0]
+			row.get("ok")
+
+
+func hud_at(index: int) -> Hud:
+	return game.huds[index]

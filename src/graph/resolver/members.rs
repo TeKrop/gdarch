@@ -2,7 +2,7 @@
 use std::iter;
 
 use super::{Parent, Resolver, ScriptClass, split_outer};
-use crate::model::{DeclarationKind, Object, Origin, ScriptFacts, Start};
+use crate::model::{DeclarationKind, Object, Origin, ScriptFacts, Start, Step};
 
 impl<'f> Resolver<'f> {
     /// The script on the `extends` chain of the script at `path` that
@@ -25,45 +25,85 @@ impl<'f> Resolver<'f> {
         name: &str,
     ) -> Option<Member<'f>> {
         let mut chain = self.chain(path, class)?;
-        let declarer =
-            chain.find(|class| self.declared.contains_key(&(class.path, class.class, name)))?;
+        let (declarer, kind) = chain.find_map(|class| self.declaration_in(class, name))?;
         let facts = self.scripts.get(declarer.path)?;
         let mut types = facts.member_types.iter();
         let typed =
             types.rfind(|member| member.class.as_deref() == declarer.class && member.name == name);
         Some(Member {
             declarer: declarer.path,
+            kind,
             origin: typed.map(|member| &member.origin),
         })
     }
 
-    /// What `object`, named in the script at `path`, holds, read one member
-    /// at a time through what each declaration says. `None` when a
-    /// declaration doesn't say, or when a step before the last holds
-    /// anything but an object of a project class. `Lookups::start` in
+    /// `class` and the kind of the member `name`, when its own body declares it.
+    fn declaration_in(
+        &self,
+        class: ScriptClass<'f>,
+        name: &str,
+    ) -> Option<(ScriptClass<'f>, DeclarationKind)> {
+        let kind = self.declared.get(&(class.path, class.class, name))?;
+        Some((class, *kind))
+    }
+
+    /// What `object`, named in the script at `path`, holds, read one step
+    /// at a time through what each declaration says. A method read as a value
+    /// is a `Callable`. `None` when a declaration doesn't say, or when a
+    /// step before the last holds anything but an object of a project class
+    /// or a typed collection. `Lookups::start` in
     /// `node_paths/signals.rs` starts the same walk for a connection's
     /// receiver, and gives scripts where this gives a type.
     pub(in crate::graph) fn held_origin(&self, path: &str, object: &Object) -> Option<Origin> {
-        let (origin, members) = match (&object.start, object.members.split_first()) {
-            (Start::Held(origin), _) => (origin.clone(), object.members.as_slice()),
-            (Start::Own { class }, Some((first, rest))) => {
+        let (origin, steps) = match (&object.start, object.steps.split_first()) {
+            (Start::Held(origin), _) => (origin.clone(), object.steps.as_slice()),
+            (Start::Own { class }, Some((Step::Member(first), rest))) => {
                 (self.own_origin(path, class.as_deref(), first)?, rest)
             }
-            (Start::Own { .. }, None) => return None,
+            (Start::Own { .. }, Some((Step::Element, _)) | None) => return None,
         };
-        let mut members = members.iter();
-        members.try_fold(origin, |origin, name| self.member_origin(&origin, name))
+        let mut steps = steps.iter();
+        steps.try_fold(origin, |origin, step| self.step_origin(&origin, step))
     }
 
-    /// What the member `name` of an object of the type `origin` holds.
-    fn member_origin(&self, origin: &Origin, name: &str) -> Option<Origin> {
-        let Origin::Class(class) = origin else {
-            return None;
-        };
+    /// What `step`, read on an object of the type `origin`, holds.
+    fn step_origin(&self, origin: &Origin, step: &Step) -> Option<Origin> {
+        match (origin, step) {
+            (Origin::Class(class), Step::Member(name)) => self.member_origin(class, name),
+            (Origin::Collection { element, .. }, Step::Element) => {
+                Some(Origin::Class(element.clone()))
+            }
+            _ => None,
+        }
+    }
+
+    /// What the member `name` of an object of the project class `class` holds.
+    fn member_origin(&self, class: &str, name: &str) -> Option<Origin> {
         let Parent::Script(class) = self.class_parent(class) else {
             return None;
         };
-        self.member(class.path, class.class, name)?.origin.cloned()
+        self.member(class.path, class.class, name)?.held()
+    }
+
+    /// A `Callable` when `object`, named in the script at `path`, is a method
+    /// or a `Callable` variable read on the name of a project class, as in
+    /// `Util.log_it`. gdarch resolves no other chain that starts at a class
+    /// name.
+    pub(in crate::graph) fn static_callable(&self, path: &str, object: &Object) -> Option<Origin> {
+        let (Start::Own { class }, [Step::Member(owner), Step::Member(name)]) =
+            (&object.start, object.steps.as_slice())
+        else {
+            return None;
+        };
+        let class = class.as_deref();
+        let own = self.member(path, class, owner).map(|member| member.kind);
+        let declared = own.or_else(|| self.outer_kind(path, class, owner));
+        // Any other declaration hides the class.
+        if declared.is_some_and(|kind| kind != DeclarationKind::ClassName) {
+            return None;
+        }
+        let origin = self.member_origin(owner, name)?;
+        (origin == Origin::callable()).then_some(origin)
     }
 
     /// What the name `name` holds in the class `class` of the script at
@@ -72,20 +112,20 @@ impl<'f> Resolver<'f> {
     /// hides the autoload.
     fn own_origin(&self, path: &str, class: Option<&str>, name: &str) -> Option<Origin> {
         match self.member(path, class, name) {
-            Some(member) => member.origin.cloned(),
-            None if self.outer_declares(path, class, name) => None,
+            Some(member) => member.held(),
+            None if self.outer_kind(path, class, name).is_some() => None,
             None => self.autoload(name).map(|_| Origin::Class(name.to_string())),
         }
     }
 
-    /// Whether a class around the class `class` of the script at `path`, the
-    /// file's included, declares `name`.
-    fn outer_declares(&self, path: &str, class: Option<&str>, name: &str) -> bool {
-        let mut outward = iter::successors(class, |class| {
+    /// The kind of the nearest declaration of `name` in the class `class` of
+    /// the script at `path` or a class around it, the file's included.
+    fn outer_kind(&self, path: &str, class: Option<&str>, name: &str) -> Option<DeclarationKind> {
+        let outward = iter::successors(class, |class| {
             class.rsplit_once('.').map(|(outer, _)| outer)
         });
-        let declares = |class| self.declared.contains_key(&(path, class, name));
-        declares(None) || outward.any(|class| declares(Some(class)))
+        let mut outward = outward.map(Some).chain(iter::once(None));
+        outward.find_map(|class| self.declared.get(&(path, class, name)).copied())
     }
 
     /// The facts of the script at `path`, then of each project script it
@@ -138,6 +178,19 @@ impl<'f> Resolver<'f> {
 pub(in crate::graph) struct Member<'f> {
     /// The script whose class declares it.
     pub(in crate::graph) declarer: &'f str,
+    /// What kind of declaration it is.
+    kind: DeclarationKind,
     /// What it holds, when its declaration says.
     pub(in crate::graph) origin: Option<&'f Origin>,
+}
+
+impl Member<'_> {
+    /// What reading it as a value gives: a `Callable` for a method, else
+    /// what its declaration says it holds.
+    fn held(&self) -> Option<Origin> {
+        if self.kind.is_method() {
+            return Some(Origin::callable());
+        }
+        self.origin.cloned()
+    }
 }

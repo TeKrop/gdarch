@@ -1,0 +1,7 @@
+preset = "only"
+test-files = ["tests"]
+
+[presets.only]
+
+[rules]
+member-by-name = { level = "error", flag-unknown-receivers = true }

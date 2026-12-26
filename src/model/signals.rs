@@ -52,21 +52,32 @@ pub(crate) struct SignalUse {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) receiver: Option<String>,
     /// What the receiver is, as far as the script tells. `None` when it is
-    /// dynamic: an untyped parameter, an index or another call.
+    /// dynamic: an untyped parameter or another call. An index is kept as a
+    /// [`Step::Element`], which no connection resolves.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) object: Option<Object>,
     pub(crate) signal: String,
     pub(crate) span: Span,
 }
 
-/// An object as a script names it: where it starts, then each member read
-/// on it in turn. `shortcuts.profile_option_button` starts at the type of
-/// `shortcuts` and reads `profile_option_button`.
+/// An object as a script names it: where it starts, then each member or
+/// element read on it in turn. `shortcuts.profile_option_button` starts at
+/// the type of `shortcuts` and reads `profile_option_button`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub(crate) struct Object {
     pub(crate) start: Start,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub(crate) members: Vec<String>,
+    pub(crate) steps: Vec<Step>,
+}
+
+/// One thing a script reads on an [`Object`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Step {
+    /// The member with this name: `hud` in `game.hud`.
+    Member(String),
+    /// An element of a collection: `[0]` in `game.huds[0]`.
+    Element,
 }
 
 /// Where an [`Object`] starts.
@@ -95,12 +106,26 @@ pub(crate) enum Origin {
     /// An object of the type named `Foo` or `Foo.Inner`: a project class or
     /// an engine one.
     Class(String),
+    /// A typed collection: `Array[Foo]`, or `Dictionary[Key, Foo]`.
+    Collection {
+        /// `Array` or `Dictionary`.
+        class: String,
+        /// The type of its elements, `Foo`.
+        element: String,
+    },
     /// The node a lookup finds, by the line and text of its [`NodeAccess`].
     ///
     /// [`NodeAccess`]: crate::model::NodeAccess
     Lookup { line: usize, text: String },
     /// An engine object that a getter such as `get_tree()` returns.
     Engine,
+}
+
+impl Origin {
+    /// A `Callable`: a method read as a value, a lambda or `Callable(x, "y")`.
+    pub(crate) fn callable() -> Self {
+        Self::Class("Callable".to_string())
+    }
 }
 
 /// A class member variable whose declaration says what it holds.

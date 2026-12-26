@@ -399,7 +399,7 @@ expression: facts
     {
       "member": "x",
       "method": "call",
-      "receiver": "untyped",
+      "untyped": true,
       "span": {
         "line": 36,
         "column": 8,

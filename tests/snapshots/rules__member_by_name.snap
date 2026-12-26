@@ -20,6 +20,15 @@ tests/fixtures/member-by-name/chains.gd:38:18: error[member-by-name] `call()` na
 tests/fixtures/member-by-name/chains.gd:39:10: error[member-by-name] `call()` names the method `go` by a string
 tests/fixtures/member-by-name/chains.gd:40:12: error[member-by-name] `call()` names the method `go` by a string
 tests/fixtures/member-by-name/chains.gd:42:6: error[member-by-name] `call()` names the method `go` by a string
+tests/fixtures/member-by-name/chains.gd:64:15: error[member-by-name] `call()` names the method `go` by a string
+tests/fixtures/member-by-name/chains.gd:66:15: error[member-by-name] `call()` names the method `go` by a string
+tests/fixtures/member-by-name/chains.gd:67:21: error[member-by-name] `set()` names the property `text` by a string
+tests/fixtures/member-by-name/chains.gd:68:21: error[member-by-name] `call()` names the method `go` by a string
+tests/fixtures/member-by-name/chains.gd:69:22: error[member-by-name] `call_deferred()` names the method `go` by a string
+tests/fixtures/member-by-name/chains.gd:79:8: error[member-by-name] `call()` names the method `go` by a string
+tests/fixtures/member-by-name/chains.gd:80:12: error[member-by-name] `call()` names the method `go` by a string
+tests/fixtures/member-by-name/chains.gd:82:8: error[member-by-name] `get()` names the property `position` by a string
+tests/fixtures/member-by-name/chains.gd:88:11: error[member-by-name] `call()` names the method `go` by a string
 tests/fixtures/member-by-name/spawner.gd:10:2: error[member-by-name] `call()` names the method `spawn` by a string
 tests/fixtures/member-by-name/spawner.gd:11:7: error[member-by-name] `set()` names the property `visible` by a string
 tests/fixtures/member-by-name/spawner.gd:12:9: error[member-by-name] `call_deferred()` names the method `hide` by a string
@@ -40,5 +49,5 @@ tests/fixtures/member-by-name/spawner.gd:65:10: error[member-by-name] `call()` n
 tests/fixtures/member-by-name/spawner.gd:81:9: error[member-by-name] `set()` names the property `text` by a string
 
 Checked 8 files (7 gd, 1 tscn) in [TIME]
-Found 36 errors
+Found 45 errors
 Read the rule with gdarch rule member-by-name

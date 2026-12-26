@@ -2207,7 +2207,8 @@ holds. `game.hud.call("refresh")` is flagged when `game` is a `Game`
 and the script of `Game` declares `var hud: Hud`. A `call()` on an
 autoload, or on a member that a parent script declares, is flagged
 too. An element of a typed array or dictionary counts as its element
-type, so the `call()` below is flagged.
+type, on its own or inside a chain such as `game.huds[0].title`, so the
+`call()` below is flagged.
 
 ```gdscript
 # flagged
@@ -2238,6 +2239,25 @@ In a script that the top-level `test-files` lists, a name that starts
 with `_` passes, since a test sometimes has to use private members.
 `$Game.get("_parts")` passes there, and `$Page.set("compact", true)` is
 still flagged.
+
+With `flag-unknown-receivers = true`, the rule also flags `call()`,
+`callv()` and `call_deferred()` on a receiver gdarch can't tell.
+
+```gdscript
+# passes, unless flag-unknown-receivers is on
+var nodes: Array = []
+func wake() -> void:
+    nodes[0].call("spawn")
+    $Hud.get_child(0).call("refresh")
+```
+
+Every receiver gdarch knows is a `Callable`, a `Dictionary` or a
+`Variant` still passes. So does a project method that gdarch finds in
+the script's own class, in a class it extends, on an object whose type
+it can tell or on a `class_name`, as in `spawn.call_deferred("goblin")`
+or `Util.log_it.call("x")`. Any other method is flagged, even when its
+first argument is a real string. The usual case is an engine method, as
+in `emit_signal.call_deferred("died")`.
 
 ## How to fix
 
@@ -2279,15 +2299,20 @@ func spawn() -> void:
 
 ## Why
 
-A call such as `call("spawn")` hides the use of `spawn` from Godot and from gdarch. Godot looks the name up only when the line runs, so a renamed method or property fails there and not when the script loads, and the editor can't complete it. Every method has a typed form: `spawn()`, `spawn.call_deferred()` or `spawn.callv(args)`, and every property can be read and written directly. A receiver typed as a `Dictionary` or a `Callable` passes, since its `get()` takes a key and its `call()` an argument. A receiver that gdarch can't tell passes too, since it may hold a `Callable`. That is a `Variant`, an element of an untyped array, or a method's `Callable` such as `emit_signal.call_deferred("died")`. It is also a member chain with a step whose declaration doesn't say what it holds, or with an engine object before the last step, as in `label.owner`. A property path such as `parameters/playback` has no typed form, so it passes. On a parameter, local, loop variable or member variable declared with no type, the rule flags `call()`, `callv()` and `call_deferred()` only, since its `get()` and `set()` most often take a `Dictionary` key. When such a variable holds a `Callable`, type it `Callable` and its `call()` passes.
+A call such as `call("spawn")` hides the use of `spawn` from Godot and from gdarch. Godot looks the name up only when the line runs, so a renamed method or property fails there and not when the script loads, and the editor can't complete it. Every method has a typed form: `spawn()`, `spawn.call_deferred()` or `spawn.callv(args)`, and every property can be read and written directly. A receiver typed as a `Dictionary` or a `Callable` passes, since its `get()` takes a key and its `call()` an argument. A `Variant` and the `Callable` of a project method pass too. A receiver that gdarch can't tell passes unless `flag-unknown-receivers` is `true`, since it may hold a `Callable`. That is an element of an untyped array, the result of a method such as `get_child(0)`, or an engine method's `Callable` such as `emit_signal.call_deferred("died")`. It is also a member chain with a step whose declaration doesn't say what it holds, or with an engine object before the last step, as in `label.owner`. A property path such as `parameters/playback` has no typed form, so it passes. On a parameter, local, loop variable or member variable declared with no type, the rule flags `call()`, `callv()` and `call_deferred()` only, since its `get()` and `set()` most often take a `Dictionary` key. When such a variable holds a `Callable`, type it `Callable` and its `call()` passes.
 
 ## Settings
 
-None besides `level`.
+| Setting | Default | Meaning |
+|---|---|---|
+| `flag-unknown-receivers` | `false` | `true` also flags `call()`, `callv()` and `call_deferred()` with a string or `StringName` literal first on a receiver gdarch can't tell. `get()` and `set()` there still pass, since such a receiver most often holds a `Dictionary`. |
+
+In `gdarch.toml`, with each setting at its default:
 
 ```toml
-[rules]
-member-by-name = "warn"
+[rules.member-by-name]
+level = "warn"
+flag-unknown-receivers = false
 ```
 
 ## Presets
@@ -6761,7 +6786,7 @@ these lists is in file order.
 | signal uses | Every `connect()`, `emit()` and `await` of a signal, with the object the signal belongs to as far as the script tells, and the handler of a connection | [Signal receivers and flows](https://tekrop.github.io/gdarch/how-it-works/graph/signals.html) |
 | signals by name | A `connect()` or `emit_signal()` whose first argument is a string literal | `signal-by-name` |
 | private accesses | A member with a leading `_` read on another object, as in `hud._label` | `private-member-access` |
-| member types | What each member variable holds, from its type hint, a `Foo.new()` or `as Foo` value, a node lookup or an engine getter | Signal receivers and `member-by-name` |
+| member types | What each member variable holds, from its type hint, a `Foo.new()` or `as Foo` value, a node lookup, an engine getter, a lambda or `Callable()` | Signal receivers and `member-by-name` |
 | kept types | Where a type name gives a member variable, a parameter or a return value its type, written or inferred with `:=` | `port-only-use` |
 | members by name | A `call()`, `callv()`, `call_deferred()`, `set()` or `get()` whose first argument is a string literal, with what it's called on as far as the script tells | `member-by-name` |
 | relays | Each function whose whole body emits one of the script's own signals | Signal flows |
@@ -6940,7 +6965,7 @@ The analyzed project bundles the graph that every rule reads.
 | autoloads | Every `[autoload]` entry of `project.godot`, in file order |
 | scripts | Each script's [facts](https://tekrop.github.io/gdarch/how-it-works/facts.html), whole |
 | class depths | How many project classes deep each class of each script is, the file's class first |
-| chain origins | What each member chain that a call names a member on holds, such as `game.hud` in `game.hud.call("go")` |
+| chain origins | What each member chain or element that a call names a member on holds, such as `game.hud` in `game.hud.call("go")` or `games[0]` in `games[0].call("go")` |
 | scenes | What the rules read of each scene and resource: nodes, `[editable]` entries and exported `NodePath` values |
 | inherited scenes | Every scene whose root instances another file |
 | warnings | One per `class_name` or uid that an earlier file declares |
@@ -7727,7 +7752,7 @@ reference through the class, autoload, uid and file tables. `node_paths/`
 resolves node lookups against each scene's composed tree, and its
 `signals.rs` builds the `signal-connect` dependencies and the signal flows.
 `tangles.rs` finds tangles, and `missing.rs` finds resource paths that name
-nothing on disk. `receivers.rs` resolves the member chains that
+nothing on disk. `receivers.rs` resolves the member chains and elements that
 `member-by-name` reads.
 
 Source: https://tekrop.github.io/gdarch/contributing.html
