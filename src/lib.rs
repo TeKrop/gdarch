@@ -24,6 +24,7 @@ mod model;
 mod options;
 mod output;
 mod project;
+mod prototype_dump;
 mod rules;
 mod scene;
 mod script;
@@ -194,6 +195,7 @@ pub fn check(root: &Path, options: &CheckOptions) -> Result<Outcome, Error> {
         mut stale,
     } = baseline::classify(&violations, &entries);
     baseline::explain(&mut violations, &verdicts);
+    prototype_dump::dump(&project, &violations, &verdicts);
     stale.retain(|stale| model::in_focus(&stale.entry.path, &focus_paths));
     stale.retain(|stale| !flagged_off.contains(&stale.entry.rule));
     let (shown, baselined) = split_in_focus(violations, &verdicts, &focus_paths);
