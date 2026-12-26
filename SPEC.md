@@ -463,7 +463,7 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 #### `static-var`
 
 - **Flags** every public `static var` in any project script, with or without `class_name`, inner classes included. `static func` and `const` are never flagged. Files opt out with the rule's `exclude`, and single lines with a suppression.
-- **Passes** a private `static var`, whose name starts with `_`, such as `_cache`. The rule exists because any script that names the class can read and write the value, and `private-member-access` flags that access to a private one. The exemption relies on that rule: when it is `off` or excludes a file, gdarch doesn't flag such an access there. A private `static var` can still be mutable state that all instances share, and gdarch accepts that loss. There is no setting for it. [Issue 375](https://github.com/TeKrop/gdarch/issues/375) has the reasons.
+- **Passes** a private `static var`, whose name starts with `_`, such as `_cache`. The rule exists because any script that names the class can read and write the value, and `private-member-access` flags that access to a private one. This relies on that rule. When it is `off` or excludes a file, gdarch doesn't flag such an access there. Neither rule flags a subclass that uses the bare name `_cache`, nor a private `static var` that holds mutable state all instances share. There is no setting for it. [Issue 375](https://github.com/TeKrop/gdarch/issues/375) has the reasons.
 - **Sources:** Nystrom, Game Programming Patterns, Singleton (verified); Godot docs, GDScript basics, static variables (verified for the fact that they are shared).
 - **Framing.** Godot's autoloads versus regular nodes page offers `static var` as a way to share variables "without having to create a separate autoload". gdarch counts both as global state, and the rule page says so. Hevery, Root cause of singletons, is left out: its site no longer resolves.
 - **Baseline:** key is the variable name.
@@ -1710,3 +1710,4 @@ Places where the tickets left a gap or disagreed, and the reading this spec take
 | [Does a class declaration match the class matcher](https://github.com/TeKrop/gdarch/issues/327) | declarations never match |
 | [A [[forbid]] matcher for the node types of a scene](https://github.com/TeKrop/gdarch/issues/371) | `class` reads node types |
 | [Replace fan-in and fan-out with overloaded-script, for large scripts with many dependencies](https://github.com/TeKrop/gdarch/issues/374) | `overloaded-script` |
+| [Do not flag a private static var](https://github.com/TeKrop/gdarch/issues/375) | `static-var` passes private names |
