@@ -987,13 +987,13 @@ An entry is `rule` + `path` + `key` + `count`, or `value` for threshold rules. T
 - `[[require]]`: the missing companion;
 - `dependency-cycle`, `class-ref-cycle` and `folder-cycle`: one entry per inner file pair, `path` the from-file and `key` the to-file.
 
-A run groups its violations by rule, path and key. If it finds more than the count allows, every occurrence of that key fails, and its message ends with `(baseline allows 2, found 3)`, or `(baseline allows 50, measured 53)` for a threshold rule. A stale entry uses the same wording. A violation with several keys, like a tangle, is baselined only when every key is.
+A run groups its violations by rule, path and key. If it finds more than the count allows, it reports every occurrence of that key, and the message ends with `(baseline allows 2, found 3)`, or `(baseline allows 50, measured 53)` for a threshold rule. A stale entry uses the same wording. A violation with several keys, like a tangle, is baselined only when every key is.
 
 An entry names no matcher, so in a `[[forbid]]` rule with `call = ["finished"]` and `emit = ["finished"]`, `finished()` and `finished.emit()` share the key `finished` and one count. This is a known limit. A matcher prefix in the key (`emit:finished`) can come later if a rule needs it, and only that rule's entries would go stale.
 
 ### 9.3 Threshold rules
 
-`fan-in`, `fan-out`, `public-interface`, `script-inheritance-depth` and `scene-inheritance-depth` store `value`. A run fails when the measured value goes above the stored value. A value at or below it passes, even when it's still over the threshold. This is how per-file caps that only go down work, since the config has none.
+`fan-in`, `fan-out`, `public-interface`, `script-inheritance-depth` and `scene-inheritance-depth` store `value`. When the measured value goes above the stored value, the run reports the violation again, and fails only if the rule is at `error` (10.4). A value at or below it is accepted, even when it's still over the threshold. This is how per-file caps that only go down work, since the config has none.
 
 ### 9.4 Stale entries
 
@@ -1009,7 +1009,7 @@ The baseline records warn-level violations too, and matching ignores the level. 
 
 - With no baseline file, it writes every current violation.
 - With a file, it only removes stale entries and lowers counts and values. `--add` also adds new entries.
-- `--add` also raises a count or value that grew. Without `--add`, the excess stays out of the file and keeps failing.
+- `--add` also raises a count or value that grew. Without `--add`, the excess stays out of the file and every run keeps reporting it.
 - Without `--add` and with new violations, it prints one summary line to stderr: `2 entries removed, 1 lowered, 3 new violations not added. Run `gdarch baseline --add` to add them.`
 - It first prints the run's warnings on stderr, as `check` does, so a bad `gdarch:allow` that hides nothing can't get its violation recorded unseen.
 - It prints `Wrote gdarch-baseline.json: +N added, -M removed` to stderr, where `added` counts new and raised entries, exits 0 when it writes the file, and exits 2 on a config error. A malformed file stays as it is.

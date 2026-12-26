@@ -40,7 +40,7 @@ The files and folders named on the command line for one check. A focused check s
 _Avoid_: filter, scope, target
 
 **Baseline**
-A recorded snapshot of a project's existing violations. Each entry names a rule, a project file and what the violations are about, with no line, and says how many of them it accepts. Violations in the baseline don't fail a check, and new ones do.
+A recorded snapshot of a project's existing violations. Each entry names a rule, a project file and what the violations are about, with no line, and says how many of them it accepts. A check hides the violations in the baseline and reports new ones, which fail it only at `error`.
 
 **Stale entry**
 A baseline entry that accepts more violations than the project now has, or that matches none. A stale entry fails a check, so the baseline only shrinks as violations get fixed.

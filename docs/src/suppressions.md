@@ -97,7 +97,7 @@ When you name files or folders on `gdarch check`, an unused allow warns only whe
 
 ## The baseline
 
-A project that has run without gdarch often has many violations on its first run, and fixing them all before CI can pass isn't realistic. The baseline records the violations the project has today, so only new ones fail the check.
+A project that has run without gdarch often has many violations on its first run, and fixing them all before CI can pass isn't realistic. The baseline records the violations the project has today, so the check reports only new ones. A new violation fails the run only when its rule is at `error`. To fail on new warnings too, run `gdarch check --error all`. That flag also runs the rules at `off`, whose violations `gdarch baseline` didn't record. To leave those rules off, set the rules you want to `error` in `gdarch.toml` instead.
 
 ### The file
 
@@ -126,14 +126,14 @@ A project that has run without gdarch often has many violations on its first run
 
 The key is readable text, never a line number, so an entry survives edits above the violation. Each rule's page has a Baseline section that says what its key is, for example [`node-search`](rules/node-search.md#baseline). A `dependency-cycle` or `folder-cycle` violation has one entry per pair of files in it, and the baseline accepts it only when every pair has one.
 
-`count` says how many violations of that key the file may have. If the check finds more, every one of them fails, and the message says by how much:
+`count` says how many violations of that key the file may have. If the check finds more, it reports every one of them, and the message says by how much:
 
 ```text
 grown.gd:5:2: error[node-search] `find_child("Player")` searches the tree for a node (baseline allows 1, found 2)
 grown.gd:6:2: error[node-search] `find_child("Player")` searches the tree for a node (baseline allows 1, found 2)
 ```
 
-The rules with a threshold, `fan-in`, `fan-out`, `public-interface`, `script-inheritance-depth` and `scene-inheritance-depth`, store the measured `value` instead. The check fails when the file measures above it. A file at or below its value passes, even when it is still over the rule's threshold. `gdarch baseline` lowers the value when the file improves and never raises it without `--add`.
+The rules with a threshold, `fan-in`, `fan-out`, `public-interface`, `script-inheritance-depth` and `scene-inheritance-depth`, store the measured `value` instead. When the file measures above it, the check reports the violation again. That fails the run only when the rule is at `error`. The `strict` preset sets all five rules to `warn`, so there the run still exits 0. The check accepts a file at or below its value, even when it is still over the rule's threshold. `gdarch baseline` lowers the value when the file improves and never raises it without `--add`.
 
 The baseline records `warn` violations too, and matching ignores the level. Raising a rule from `warn` to `error` doesn't break a baselined project.
 
@@ -168,7 +168,7 @@ The baseline only shrinks. When you fix a recorded violation, its entry becomes 
 | `gdarch baseline` with a file | Removes stale entries and lowers counts and values. Never adds a violation. |
 | `gdarch baseline --add` | Also records new violations and raises counts and values that grew. |
 
-Without `--add`, new violations stay out of the file and keep failing the check. The command says so:
+Without `--add`, new violations stay out of the file and the check keeps reporting them. The command says so:
 
 ```text
 2 entries removed, 1 lowered, 3 new violations not added. Run `gdarch baseline --add` to add them.

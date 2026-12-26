@@ -55,7 +55,7 @@ Run `gdarch check` in the folder that holds `project.godot`, or in any folder be
 
 - `gdarch rule <id>` prints a rule's page: why it exists and how to fix a violation.
 - `gdarch init` writes a starter `gdarch.toml`.
-- `gdarch baseline` records today's violations in `gdarch-baseline.json`, so CI fails only on new ones.
+- `gdarch baseline` records today's violations in `gdarch-baseline.json`, so CI reports only new ones.
 
 The exit code is 0 when no `error` is left, 1 when one is, and 2 when the check couldn't run.
 
