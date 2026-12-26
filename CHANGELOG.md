@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1](https://github.com/TeKrop/gdarch/compare/v0.4.0...v0.4.1) - 2026-12-26
+
+### Added
+
+- Flag a cast to an adapter and an is test in a wiring script ([#391](https://github.com/TeKrop/gdarch/pull/391))
+- Add flag-unknown-receivers to member-by-name ([#388](https://github.com/TeKrop/gdarch/pull/388))
+
 ## [0.4.0](https://github.com/TeKrop/gdarch/compare/v0.3.2...v0.4.0) - 2026-12-26
 
 ### Added
