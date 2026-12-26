@@ -38,9 +38,12 @@ impl<'f> Resolver<'f> {
     }
 
     /// What `object`, named in the script at `path`, holds, read one member
-    /// at a time through the type each declares. `None` when a step
-    /// declares no type, or one that is no project class.
-    pub(in crate::graph) fn held(&self, path: &str, object: &Object) -> Option<Origin> {
+    /// at a time through what each declaration says. `None` when a
+    /// declaration doesn't say, or when a step before the last holds
+    /// anything but an object of a project class. `Lookups::start` in
+    /// `node_paths/signals.rs` starts the same walk for a connection's
+    /// receiver, and gives scripts where this gives a type.
+    pub(in crate::graph) fn held_origin(&self, path: &str, object: &Object) -> Option<Origin> {
         let (origin, members) = match (&object.start, object.members.split_first()) {
             (Start::Held(origin), _) => (origin.clone(), object.members.as_slice()),
             (Start::Own { class }, Some((first, rest))) => {
@@ -65,12 +68,24 @@ impl<'f> Resolver<'f> {
 
     /// What the name `name` holds in the class `class` of the script at
     /// `path`: a member on its `extends` chain, else an autoload, whose name
-    /// is also a type.
+    /// is also a type. `None` when a class around it declares `name`, which
+    /// hides the autoload.
     fn own_origin(&self, path: &str, class: Option<&str>, name: &str) -> Option<Origin> {
         match self.member(path, class, name) {
             Some(member) => member.origin.cloned(),
+            None if self.outer_declares(path, class, name) => None,
             None => self.autoload(name).map(|_| Origin::Class(name.to_string())),
         }
+    }
+
+    /// Whether a class around the class `class` of the script at `path`, the
+    /// file's included, declares `name`.
+    fn outer_declares(&self, path: &str, class: Option<&str>, name: &str) -> bool {
+        let mut outward = iter::successors(class, |class| {
+            class.rsplit_once('.').map(|(outer, _)| outer)
+        });
+        let declares = |class| self.declared.contains_key(&(path, class, name));
+        declares(None) || outward.any(|class| declares(Some(class)))
     }
 
     /// The facts of the script at `path`, then of each project script it

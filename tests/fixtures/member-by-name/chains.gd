@@ -5,6 +5,7 @@ var callbacks: Array[Callable]
 var rows: Array[Dictionary]
 var by_name: Dictionary[String, Node]
 var loose: Array
+var games: Array[Game]
 var game: Game
 
 
@@ -54,6 +55,8 @@ func unresolved_chains(untyped, part: Game.Part) -> void:
 	part.label.call("ok")
 	untyped.hud.call("ok")
 	Overlay.hud.call("ok")
+	inherited_nodes[0].call("ok")
+	games[0].hud.call("ok")
 	emit_signal.call("ok")
 	var on_done = game.on_done
 	on_done.call("ok")

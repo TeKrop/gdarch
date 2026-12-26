@@ -51,4 +51,5 @@ reference through the class, autoload, uid and file tables. `node_paths/`
 resolves node lookups against each scene's composed tree, and its
 `signals.rs` builds the `signal-connect` dependencies and the signal flows.
 `tangles.rs` finds tangles, and `missing.rs` finds resource paths that name
-nothing on disk.
+nothing on disk. `receivers.rs` resolves the member chains that
+`member-by-name` reads.

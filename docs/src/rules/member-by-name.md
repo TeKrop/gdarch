@@ -24,11 +24,12 @@ set_deferred("visible", true)     # passes, no typed form
 $Tree.get("parameters/playback")  # passes, a property path
 ```
 
-gdarch follows a member chain through the type each member declares.
-`game.hud.call("refresh")` is flagged when `game` is a `Game` and the
-script of `Game` declares `var hud: Hud`. An element of a typed array
-or dictionary counts as its element type, so the `call()` below is
-flagged.
+gdarch follows a member chain through what each declaration says it
+holds. `game.hud.call("refresh")` is flagged when `game` is a `Game`
+and the script of `Game` declares `var hud: Hud`. A `call()` on an
+autoload, or on a member that a parent script declares, is flagged
+too. An element of a typed array or dictionary counts as its element
+type, so the `call()` below is flagged.
 
 ```gdscript
 # flagged
@@ -95,7 +96,7 @@ func spawn() -> void:
 
 ## Why
 
-A call such as `call("spawn")` hides the use of `spawn` from Godot and from gdarch. Godot looks the name up only when the line runs, so a renamed method or property fails there and not when the script loads, and the editor can't complete it. Every method has a typed form: `spawn()`, `spawn.call_deferred()` or `spawn.callv(args)`, and every property can be read and written directly. A receiver typed as a `Dictionary` or a `Callable` passes, since its `get()` takes a key and its `call()` an argument. So does a `Variant`, an element of an untyped array, a member chain with a step that has no declared type or an engine type, such as `label.owner`, and a method's `Callable` such as `emit_signal.call_deferred("died")`, since gdarch can't tell what they hold, and a property path such as `parameters/playback`, which has no typed form. On a parameter, local, loop variable or member variable declared with no type, the rule flags `call()`, `callv()` and `call_deferred()` only, since its `get()` and `set()` most often take a `Dictionary` key. When such a variable holds a `Callable`, type it `Callable` and its `call()` passes.
+A call such as `call("spawn")` hides the use of `spawn` from Godot and from gdarch. Godot looks the name up only when the line runs, so a renamed method or property fails there and not when the script loads, and the editor can't complete it. Every method has a typed form: `spawn()`, `spawn.call_deferred()` or `spawn.callv(args)`, and every property can be read and written directly. A receiver typed as a `Dictionary` or a `Callable` passes, since its `get()` takes a key and its `call()` an argument. A receiver that gdarch can't tell passes too, since it may hold a `Callable`. That is a `Variant`, an element of an untyped array, or a method's `Callable` such as `emit_signal.call_deferred("died")`. It is also a member chain with a step whose declaration doesn't say what it holds, or with an engine object before the last step, as in `label.owner`. A property path such as `parameters/playback` has no typed form, so it passes. On a parameter, local, loop variable or member variable declared with no type, the rule flags `call()`, `callv()` and `call_deferred()` only, since its `get()` and `set()` most often take a `Dictionary` key. When such a variable holds a `Callable`, type it `Callable` and its `call()` passes.
 
 ## Settings
 

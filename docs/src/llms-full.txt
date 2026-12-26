@@ -2554,11 +2554,12 @@ set_deferred("visible", true)     # passes, no typed form
 $Tree.get("parameters/playback")  # passes, a property path
 ```
 
-gdarch follows a member chain through the type each member declares.
-`game.hud.call("refresh")` is flagged when `game` is a `Game` and the
-script of `Game` declares `var hud: Hud`. An element of a typed array
-or dictionary counts as its element type, so the `call()` below is
-flagged.
+gdarch follows a member chain through what each declaration says it
+holds. `game.hud.call("refresh")` is flagged when `game` is a `Game`
+and the script of `Game` declares `var hud: Hud`. A `call()` on an
+autoload, or on a member that a parent script declares, is flagged
+too. An element of a typed array or dictionary counts as its element
+type, so the `call()` below is flagged.
 
 ```gdscript
 # flagged
@@ -2625,7 +2626,7 @@ func spawn() -> void:
 
 ## Why
 
-A call such as `call("spawn")` hides the use of `spawn` from Godot and from gdarch. Godot looks the name up only when the line runs, so a renamed method or property fails there and not when the script loads, and the editor can't complete it. Every method has a typed form: `spawn()`, `spawn.call_deferred()` or `spawn.callv(args)`, and every property can be read and written directly. A receiver typed as a `Dictionary` or a `Callable` passes, since its `get()` takes a key and its `call()` an argument. So does a `Variant`, an element of an untyped array, a member chain with a step that has no declared type or an engine type, such as `label.owner`, and a method's `Callable` such as `emit_signal.call_deferred("died")`, since gdarch can't tell what they hold, and a property path such as `parameters/playback`, which has no typed form. On a parameter, local, loop variable or member variable declared with no type, the rule flags `call()`, `callv()` and `call_deferred()` only, since its `get()` and `set()` most often take a `Dictionary` key. When such a variable holds a `Callable`, type it `Callable` and its `call()` passes.
+A call such as `call("spawn")` hides the use of `spawn` from Godot and from gdarch. Godot looks the name up only when the line runs, so a renamed method or property fails there and not when the script loads, and the editor can't complete it. Every method has a typed form: `spawn()`, `spawn.call_deferred()` or `spawn.callv(args)`, and every property can be read and written directly. A receiver typed as a `Dictionary` or a `Callable` passes, since its `get()` takes a key and its `call()` an argument. A receiver that gdarch can't tell passes too, since it may hold a `Callable`. That is a `Variant`, an element of an untyped array, or a method's `Callable` such as `emit_signal.call_deferred("died")`. It is also a member chain with a step whose declaration doesn't say what it holds, or with an engine object before the last step, as in `label.owner`. A property path such as `parameters/playback` has no typed form, so it passes. On a parameter, local, loop variable or member variable declared with no type, the rule flags `call()`, `callv()` and `call_deferred()` only, since its `get()` and `set()` most often take a `Dictionary` key. When such a variable holds a `Callable`, type it `Callable` and its `call()` passes.
 
 ## Settings
 
@@ -6739,6 +6740,7 @@ classDiagram
         node accesses
         signal uses
         signals by name
+        members by name
         private accesses
         member types
         relays
@@ -6857,7 +6859,8 @@ these lists is in file order.
 | signal uses | Every `connect()`, `emit()` and `await` of a signal, with the object the signal belongs to as far as the script tells, and the handler of a connection | [Signal receivers and flows](https://tekrop.github.io/gdarch/how-it-works/graph/signals.html) |
 | signals by name | A `connect()` or `emit_signal()` whose first argument is a string literal | `signal-by-name` |
 | private accesses | A member with a leading `_` read on another object, as in `hud._label` | `private-member-access` |
-| member types | What each member variable holds, from its type hint, a `Foo.new()` or `as Foo` value, a node lookup or an engine getter | Signal receivers |
+| member types | What each member variable holds, from its type hint, a `Foo.new()` or `as Foo` value, a node lookup or an engine getter | Signal receivers and `member-by-name` |
+| members by name | A `call()`, `callv()`, `call_deferred()`, `set()` or `get()` whose first argument is a string literal, with what it's called on as far as the script tells | `member-by-name` |
 | relays | Each function whose whole body emits one of the script's own signals | Signal flows |
 | resource paths | Each string literal that is a whole `res://` or `uid://` path | `missing-resource-path` |
 | comments | Each `#` and `##` comment with its line and column, and the lines that hold code | [Suppressions](https://tekrop.github.io/gdarch/suppressions.html) |
@@ -7034,6 +7037,7 @@ The analyzed project bundles the graph that every rule reads.
 | autoloads | Every `[autoload]` entry of `project.godot`, in file order |
 | scripts | Each script's [facts](https://tekrop.github.io/gdarch/how-it-works/facts.html), whole |
 | class depths | How many project classes deep each class of each script is, the file's class first |
+| chain origins | What each member chain that a call names a member on holds, such as `game.hud` in `game.hud.call("go")` |
 | scenes | What the rules read of each scene and resource: nodes, `[editable]` entries and exported `NodePath` values |
 | inherited scenes | Every scene whose root instances another file |
 | warnings | One per `class_name` or uid that an earlier file declares |
@@ -7819,7 +7823,8 @@ reference through the class, autoload, uid and file tables. `node_paths/`
 resolves node lookups against each scene's composed tree, and its
 `signals.rs` builds the `signal-connect` dependencies and the signal flows.
 `tangles.rs` finds tangles, and `missing.rs` finds resource paths that name
-nothing on disk.
+nothing on disk. `receivers.rs` resolves the member chains that
+`member-by-name` reads.
 
 Source: https://tekrop.github.io/gdarch/contributing.html
 

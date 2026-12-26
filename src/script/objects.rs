@@ -3,8 +3,9 @@
 use gdsyntax::ast::{self, AstNode};
 use gdsyntax::kind::SyntaxKind;
 use gdsyntax::rowan::{Direction, TextSize};
-use gdsyntax::{SyntaxNode, SyntaxTree};
+use gdsyntax::{SyntaxNode, SyntaxToken, SyntaxTree};
 
+use super::is_local_scope;
 use super::node_access::node_access;
 use crate::model::{MemberType, Object, Origin, Start};
 
@@ -27,10 +28,14 @@ pub(super) fn object(tree: &SyntaxTree, expr: &ast::Expr) -> Option<Object> {
 /// code sits in, `hud` or `self.hud`, counts as what its declaration says
 /// it holds, and a name that class doesn't declare stays a member of its
 /// object. An element of a typed collection, `nodes[0]`, counts as its
-/// element type. `None` when the script can't tell.
+/// element type. `None` when the script can't tell, as for a local
+/// constant.
 pub(super) fn call_receiver(tree: &SyntaxTree, expr: &ast::Expr) -> Option<Object> {
     if let Some(ast::Expr::Subscript(element)) = unparenthesized(expr.clone()) {
         return Some(held(type_origin(&value_type(&element)?)?));
+    }
+    if starts_at_constant(expr) {
+        return None;
     }
     let object = object(tree, expr)?;
     let (Start::Own { .. }, [member]) = (&object.start, object.members.as_slice()) else {
@@ -40,6 +45,39 @@ pub(super) fn call_receiver(tree: &SyntaxTree, expr: &ast::Expr) -> Option<Objec
         return Some(object);
     };
     Some(held(declared(tree, &declaration)?))
+}
+
+/// Whether `expr` starts at a bare name that a `const` or a `match` binding
+/// of a function around it declares.
+// shortcut: it hides the name in the whole function, not only after its
+// declaration. Upgrade if a false negative shows up in a corpus.
+fn starts_at_constant(expr: &ast::Expr) -> bool {
+    let Some(name) = first_name(expr) else {
+        return false;
+    };
+    let functions = expr.syntax().ancestors().filter(is_local_scope);
+    let mut constants = functions
+        .flat_map(|function| function.descendants())
+        .filter_map(constant_name);
+    constants.any(|constant| constant.text() == name.text())
+}
+
+/// The bare name `expr` starts at: `a` in `a`, `a.b` and `(a.b).c`.
+fn first_name(expr: &ast::Expr) -> Option<SyntaxToken> {
+    match expr {
+        ast::Expr::Paren(paren) => first_name(&paren.inner()?),
+        ast::Expr::Attribute(attribute) => first_name(&attribute.base()?),
+        ast::Expr::Name(name) => name.name(),
+        _ => None,
+    }
+}
+
+/// The name `node` declares when it is a `const` or a `match` binding.
+fn constant_name(node: SyntaxNode) -> Option<SyntaxToken> {
+    match ast::Const::cast(node.clone()) {
+        Some(constant) => constant.name(),
+        None => ast::BindPattern::cast(node)?.name(),
+    }
 }
 
 /// Whether `expr` names a variable the script declares with no type: a
