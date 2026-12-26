@@ -7,11 +7,18 @@ tags:
 
 # `static-var`
 
-Flags every `static var`, in any script, with or without
+Flags every public `static var`, in any script, with or without
 `class_name`. A static variable belongs to the class, so every
 instance and every script that names the class reads and writes the
-same value: it is global state. Inner classes and private caches
-such as `_cache` are flagged too. `static func` and `const` pass.
+same value: it is global state. Inner classes are checked too.
+`static func` and `const` pass.
+
+A private `static var`, whose name starts with `_`, passes, so a cache
+such as `_cache` needs no suppression. This relies on
+`private-member-access`, which flags a script that reads or writes
+`Icons._cache`. When that rule is `off` or excludes a file, gdarch
+doesn't flag such an access there. Neither rule flags a subclass that
+uses the bare name `_cache`.
 
 Files that may keep static state go in the rule's `exclude`.
 
@@ -26,9 +33,14 @@ static var best := 0
 ```
 
 ```gdscript
-# flagged, a private cache in an inner class
+# flagged, in an inner class
 class Icons:
-    static var _cache := {}
+    static var cache := {}
+```
+
+```gdscript
+# passes, a private cache
+static var _cache := {}
 ```
 
 ```gdscript
@@ -102,7 +114,7 @@ extends Resource
 
 ## Why
 
-GDScript 4.1 added `static var`. Its value lives on the class, so any script that names the class can change it, and it keeps its value between scenes and between tests. That is a global variable with a class name in front. Nystrom's chapter on singletons says such global state makes code harder to reason about and couples the code that shares it. gdarch flags private ones too, because every instance still shares them.
+GDScript 4.1 added `static var`. Its value lives on the class, so any script that names the class can change it, and it keeps its value between scenes and between tests. That is a global variable with a class name in front. Nystrom's chapter on singletons says such global state makes code harder to reason about and couples the code that shares it. Every instance shares a private one too, but its name tells other scripts to leave it alone, so gdarch passes it.
 
 ## Settings
 

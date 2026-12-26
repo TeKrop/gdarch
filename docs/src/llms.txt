@@ -32,7 +32,7 @@ Run `gdarch check --format json` for the violations and `gdarch rule <id>` for h
 - [public-interface](https://tekrop.github.io/gdarch/rules/public-interface.html): A class with too many public members
 - [scene-inheritance-depth](https://tekrop.github.io/gdarch/rules/scene-inheritance-depth.html): An inherited scene more than `max` steps deep
 - [script-inheritance-depth](https://tekrop.github.io/gdarch/rules/script-inheritance-depth.html): A class more than `max` classes deep in its `extends` chain
-- [static-var](https://tekrop.github.io/gdarch/rules/static-var.html): A `static var`, which is global state
+- [static-var](https://tekrop.github.io/gdarch/rules/static-var.html): A public `static var`, which is global state
 - [unused-file](https://tekrop.github.io/gdarch/rules/unused-file.html): A file that no root reaches
 - [Boundaries](https://tekrop.github.io/gdarch/rules/boundaries/index.html)
 - [dropped-scene-child](https://tekrop.github.io/gdarch/rules/dropped-scene-child.html): A node added inside a subscene that Godot drops on save
