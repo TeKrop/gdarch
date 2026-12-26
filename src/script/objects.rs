@@ -119,7 +119,7 @@ fn is_untyped(declaration: &SyntaxNode) -> bool {
 
 /// Whether `declaration` takes its type from a value or a loop: a `var` or
 /// parameter with `:=`, or a loop variable over a typed array.
-fn infers_type(declaration: &SyntaxNode) -> bool {
+pub(super) fn infers_type(declaration: &SyntaxNode) -> bool {
     if let Some(var) = ast::Var::cast(declaration.clone()) {
         return var.is_inferred();
     }
@@ -156,8 +156,7 @@ fn unparenthesized(expr: ast::Expr) -> Option<ast::Expr> {
 /// The class member variable `node` declares, with what it holds, when its
 /// declaration says.
 pub(super) fn member_type(tree: &SyntaxTree, node: &SyntaxNode) -> Option<MemberType> {
-    let var = ast::Var::cast(node.clone())?;
-    node.parent().filter(is_class_body)?;
+    let var = ast::Var::cast(node.clone()).filter(|_| is_member_variable(node))?;
     Some(MemberType {
         class: class_of(node),
         name: var.name()?.text().to_string(),
@@ -303,7 +302,7 @@ fn declared(tree: &SyntaxTree, declaration: &SyntaxNode) -> Option<Origin> {
 }
 
 /// The type a parameter, variable or loop variable declares, if any.
-fn declared_type(declaration: &SyntaxNode) -> Option<ast::Type> {
+pub(super) fn declared_type(declaration: &SyntaxNode) -> Option<ast::Type> {
     ast::Var::cast(declaration.clone())
         .and_then(|var| var.declared_type())
         .or_else(|| ast::Param::cast(declaration.clone())?.declared_type())
@@ -381,6 +380,11 @@ fn class_member(at: &SyntaxNode, name: &str) -> Option<SyntaxNode> {
     let members = body.children().filter_map(ast::Var::cast);
     let mut named = members.filter(|var| var.name().is_some_and(|n| n.text() == name));
     named.next().map(|var| var.syntax().clone())
+}
+
+/// Whether `node` declares a member variable of a class.
+pub(super) fn is_member_variable(node: &SyntaxNode) -> bool {
+    node.kind() == SyntaxKind::VAR && node.parent().is_some_and(|parent| is_class_body(&parent))
 }
 
 /// Whether `node` holds a class's members: the file, or an inner class body.

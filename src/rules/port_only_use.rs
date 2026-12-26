@@ -9,7 +9,7 @@ use crate::model::{Dependency, FileKind, Level, Mechanism, Project, Violation};
 /// The fixture: a port, two adapters, and the files that use them. A link's
 /// id starts with its mechanism group, which `docs/src/gdarch.css` colors.
 const DIAGRAM: &str = r#"flowchart TB
-    accDescr: storage/storage.gd is the port, file_storage.gd extends it and cached_storage.gd extends file_storage.gd. game.gd naming the port passes, as do main.gd in wiring-scripts naming file_storage.gd and main.tscn attaching it. game.gd naming file_storage.gd or preloading cached_storage.gd is flagged.
+    accDescr: storage/storage.gd is the port, file_storage.gd extends it and cached_storage.gd extends file_storage.gd. game.gd naming the port passes, as do main.gd in wiring-scripts naming file_storage.gd and main.tscn attaching it. main.gd typing a member variable with file_storage.gd is flagged. game.gd naming file_storage.gd or preloading cached_storage.gd is flagged.
     game["game.gd"]:::script
     main["main.gd, in wiring-scripts"]:::script
     scene["main.tscn"]:::scene
@@ -23,6 +23,7 @@ const DIAGRAM: &str = r#"flowchart TB
     scene wiring1@-->|attaches| file
     game compile3@-.->|"class-ref (flagged)"| file
     game compile4@-.->|"preload (flagged)"| cached
+    main compile5@-.->|"member type (flagged)"| file
 "#;
 
 const WIRING: &str = r#"wiring-scripts = ["main.gd"]
@@ -81,7 +82,8 @@ const FOLDER_DIAGRAM: &str = r#"flowchart TB
 
 declare_rule! {
     /// Flags code that names an adapter of a declared port, outside the
-    /// adapter's own file and the `wiring-scripts`. A port is a script that
+    /// adapter's own file and the `wiring-scripts`. In a wiring script, it
+    /// flags only the type of what the script keeps. A port is a script that
     /// says what the game needs, such as saving and loading a score. An
     /// adapter is a script that `extends` the port, directly or through
     /// another adapter, and does the work with one technology. Code that names
@@ -98,6 +100,17 @@ declare_rule! {
     /// The top-level `wiring-scripts` choose the adapters: they create them and
     /// hand them to the code that uses them, so they may name adapters. With no
     /// `wiring-scripts`, only scenes, resources and autoloads choose adapters.
+    ///
+    /// A wiring script still types what it keeps with the port. An adapter in
+    /// the type of a member variable, a parameter or a return value is flagged
+    /// there, `@export` variables included. So is a type that `:=` infers from
+    /// `FileStorage.new()`, `preload("file_storage.gd").new()` or
+    /// `as FileStorage`. A local variable may have the adapter's type, so the
+    /// script can configure the adapter before it hands it over. An enum or an
+    /// inner class of the adapter, as in `FileStorage.Mode`, isn't flagged. A
+    /// type written through a constant, as in
+    /// `const Adapter = preload("file_storage.gd")`, isn't either.
+    ///
     /// A script that the top-level `test-files` lists may name adapters too,
     /// since the test of an adapter has to create it.
     ///
@@ -115,7 +128,7 @@ declare_rule! {
     meta: Meta {
         id: "port-only-use",
         summary: "Code that names a port's adapter outside the wiring",
-        help: "Use the port's `class_name` and set the adapter in `wiring-scripts` or a scene",
+        help: "Type it with the port's `class_name`, and set it in `wiring-scripts` or a scene",
         family: Family::Boundaries,
         scope: Scope::Line,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],
@@ -137,7 +150,10 @@ declare_rule! {
                 prose: "`main.gd` creates a `FileStorage` and passes it to \
                         `Game.new(storage)`, and `game.gd` takes it in \
                         `_init(storage: Storage)`. Only `main.gd` names the adapter, so \
-                        switching to another storage changes `main.gd` alone.",
+                        switching to another storage changes `main.gd` alone. If \
+                        `main.gd` keeps the storage in a member variable, it writes \
+                        `var storage: Storage`, since `var storage: FileStorage` is \
+                        flagged.",
                 config: WIRING,
                 diagram: WIRING_DIAGRAM,
             },
@@ -265,11 +281,11 @@ impl Rule for PortOnlyUse {
         let ports = all_script_files("port", &self.ports, &project.files).unwrap_or_default();
         let adapters = adapters(project, &ports);
         let named = project.dependencies.iter().filter(|d| names_in_code(d));
-        let unwired = named
-            .filter(|d| !project.listed.wiring_scripts.contains(&d.from))
-            .filter(|d| !project.is_test(&d.from));
-        let found = unwired.filter_map(|d| Some((d, *adapters.get(d.to.as_str())?)));
-        out.extend(found.map(|(d, port)| violation(d, port)));
+        let found = named.filter_map(|d| Some((d, *adapters.get(d.to.as_str())?)));
+        out.extend(found.filter_map(|(d, port)| {
+            let place = flagged_place(project, d)?;
+            Some(violation(d, port, place))
+        }));
     }
 
     fn review(&self, project: &Project) -> Result<Vec<Note>, Note> {
@@ -307,16 +323,36 @@ fn is_extends(d: &Dependency) -> bool {
     d.mechanism == Mechanism::Extends
 }
 
-/// The violation for `d`, which names an adapter of `port`.
-fn violation(d: &Dependency, port: &str) -> Violation {
+/// Whether `d` names the type of a member variable, a parameter or a return
+/// value of its script.
+// shortcut: a type written through a constant, `const Adapter = preload(...)`,
+// makes no reference, so it passes. Follow the constant if a project needs it.
+fn types_what_it_keeps(project: &Project, d: &Dependency) -> bool {
+    let facts = project.scripts.get(&d.from);
+    facts.is_some_and(|facts| facts.kept_types.contains(&d.span))
+}
+
+/// How the message says where `d` names an adapter, or `None` where it may: in
+/// a test file, and in a wiring script for anything but the type of what the
+/// script keeps.
+fn flagged_place(project: &Project, d: &Dependency) -> Option<&'static str> {
+    if project.is_test(&d.from) {
+        return None;
+    }
+    if !project.listed.wiring_scripts.contains(&d.from) {
+        return Some("outside its own file and the wiring scripts");
+    }
+    types_what_it_keeps(project, d)
+        .then_some("as the type of a member variable, a parameter or a return value")
+}
+
+/// The violation for `d`, which names an adapter of `port` at `place`.
+fn violation(d: &Dependency, port: &str, place: &str) -> Violation {
     Violation {
         rule: PortOnlyUse::META.id.into(),
         path: d.from.clone(),
         span: Some(d.span),
-        message: format!(
-            "names `{}`, an adapter of the port `{port}`, outside its own file and the wiring scripts",
-            d.to
-        ),
+        message: format!("names `{}`, an adapter of the port `{port}`, {place}", d.to),
         key: vec![(d.from.clone(), d.to.clone())],
         ..Violation::default()
     }
@@ -342,5 +378,72 @@ mod tests {
         let adapters = adapters(&project, &BTreeSet::from(["port.gd"]));
         let found: Vec<(&str, &str)> = adapters.into_iter().collect();
         assert_eq!(found, [("cached.gd", "port.gd"), ("file.gd", "port.gd")]);
+    }
+
+    /// The lines of `main.gd`, a wiring script holding `source`, that the
+    /// rule flags. `storage.gd` is the port and `file.gd` its adapter `File`.
+    fn wiring_lines(source: &str) -> Vec<usize> {
+        let files = [
+            ("storage.gd", "class_name Storage\n"),
+            ("file.gd", "class_name File\nextends Storage\n"),
+            ("main.gd", source),
+        ];
+        let config = "wiring-scripts = [\"main.gd\"]\n\
+                      [rules.port-only-use]\nports = [\"storage.gd\"]\n";
+        let checked =
+            crate::in_memory::check(GodotVersion::V4_7, &files, config).expect("valid config");
+        let found = checked.violations.iter();
+        let found = found.filter(|v| v.rule == PortOnlyUse::META.id && v.path == "main.gd");
+        found.filter_map(|v| Some(v.span?.line)).collect()
+    }
+
+    #[test]
+    fn a_wiring_script_types_what_it_keeps_with_the_port() {
+        let flagged = [
+            "var a: File",
+            "var a: File = File.new()",
+            "static var a: File",
+            "@export var a: File",
+            "var a: Array[File]",
+            "var a: Dictionary[String, File]",
+            "var a := File.new()",
+            "var a := (File.new())",
+            "var a := preload(\"res://file.gd\").new()",
+            "@onready var a := $File as File",
+            "class Inner:\tvar a: File",
+            "signal made(a: File)",
+            "func f(a: File): pass",
+            "func f(a := File.new()): pass",
+            "func f() -> File: return null",
+            "func f() -> Array[File]: return []",
+            "func f(): return func(a: File) -> void: pass",
+        ];
+        for source in flagged {
+            assert_eq!(wiring_lines(source), [1], "{source}");
+        }
+    }
+
+    #[test]
+    fn a_wiring_script_creates_and_configures_an_adapter() {
+        let passing = [
+            "var a: Storage = File.new()",
+            "var a: Storage = $File as File",
+            "var a := File.new() as Storage",
+            "var a = File.new()",
+            "const A = preload(\"res://file.gd\")",
+            "var a := preload(\"res://file.gd\")",
+            "func f(a: Storage = File.new()): pass",
+            "func f():\n\tvar a: File = File.new()",
+            "func f():\n\tvar a := File.new()",
+            "func f():\n\tfor a: File in []: pass",
+            "func f(a): return a is File",
+            "var a: File.Mode",
+            "var a: Dictionary[String, File.Inner]",
+            "var a := $File as File.Inner",
+            "func f(): return load(\"res://file.gd\").new()",
+        ];
+        for source in passing {
+            assert_eq!(wiring_lines(source), [0; 0], "{source}");
+        }
     }
 }

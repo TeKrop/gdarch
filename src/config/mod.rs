@@ -53,7 +53,8 @@ struct Raw {
     extension_classes: Vec<Spanned<String>>,
     /// Project-relative globs of the scripts that create the project's objects and
     /// pass them to the code that uses them. `port-only-use` lets them name
-    /// adapters, and `overloaded-script` doesn't flag them.
+    /// adapters, except as the type of a member variable, a parameter or a return
+    /// value, and `overloaded-script` doesn't flag them.
     #[serde(default, rename = "wiring-scripts")]
     #[cfg_attr(test, schemars(with = "Vec<String>"))]
     wiring_scripts: Vec<Spanned<String>>,

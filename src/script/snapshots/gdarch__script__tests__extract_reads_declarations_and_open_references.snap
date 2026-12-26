@@ -423,6 +423,38 @@ expression: facts
       }
     }
   ],
+  "kept_types": [
+    {
+      "line": 9,
+      "column": 14,
+      "end_line": 9,
+      "end_column": 20
+    },
+    {
+      "line": 13,
+      "column": 20,
+      "end_line": 13,
+      "end_column": 25
+    },
+    {
+      "line": 13,
+      "column": 30,
+      "end_line": 13,
+      "end_column": 40
+    },
+    {
+      "line": 19,
+      "column": 23,
+      "end_line": 19,
+      "end_column": 29
+    },
+    {
+      "line": 33,
+      "column": 12,
+      "end_line": 33,
+      "end_column": 16
+    }
+  ],
   "resource_paths": [
     {
       "path": "res://weapons/bullet.gd",
