@@ -46,6 +46,6 @@ The rules of `recommended`, plus the rules with loose sources, thresholds nobody
 | [`script-inheritance-depth`](rules/script-inheritance-depth.md) | A class more than `max` classes deep in its `extends` chain | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |
 | [`signal-bubbling`](rules/signal-bubbling.md) | A signal re-emitted through two or more parents in a row | :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |
 | [`signal-by-name`](rules/signal-by-name.md) | A signal connected or emitted by its name as a string | :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |
-| [`static-var`](rules/static-var.md) | A `static var`, which is global state | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |
+| [`static-var`](rules/static-var.md) | A public `static var`, which is global state | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |
 | [`unused-file`](rules/unused-file.md) | A file that no root reaches | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |
 | [`upward-node-access`](rules/upward-node-access.md) | A script that reaches up the scene tree | :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |

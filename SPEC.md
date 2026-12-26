@@ -264,7 +264,7 @@ A **tangle** is a set of two or more project files, or of two or more folder gro
 | `allowed-autoloads` | coupling | `allow = []` | strict |
 | `unused-file` | coupling | `entries = []` | strict |
 
-`allowed-autoloads` is in `strict` at `warn`. Its empty default list flags every autoload, which is the point: each autoload warns until the team lists it in `allow`. `static var` is the other global, and `strict` warns on both.
+`allowed-autoloads` is in `strict` at `warn`. Its empty default list flags every autoload, which is the point: each autoload warns until the team lists it in `allow`. A public `static var` is the other global, and `strict` warns on both.
 
 ### 5.3 What each rule flags
 
@@ -462,7 +462,8 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 #### `static-var`
 
-- **Flags** every `static var` in any project script, with or without `class_name`, inner classes and private caches like `_cache` included. `static func` and `const` are never flagged. Files opt out with the rule's `exclude`, and single lines with a suppression.
+- **Flags** every public `static var` in any project script, with or without `class_name`, inner classes included. `static func` and `const` are never flagged. Files opt out with the rule's `exclude`, and single lines with a suppression.
+- **Passes** a private `static var`, whose name starts with `_`, such as `_cache`. The rule exists because any script that names the class can read and write the value, and `private-member-access` flags that access to a private one. The exemption relies on that rule: when it is `off` or excludes a file, gdarch doesn't flag such an access there. A private `static var` can still be mutable state that all instances share, and gdarch accepts that loss. There is no setting for it. [Issue 375](https://github.com/TeKrop/gdarch/issues/375) has the reasons.
 - **Sources:** Nystrom, Game Programming Patterns, Singleton (verified); Godot docs, GDScript basics, static variables (verified for the fact that they are shared).
 - **Framing.** Godot's autoloads versus regular nodes page offers `static var` as a way to share variables "without having to create a separate autoload". gdarch counts both as global state, and the rule page says so. Hevery, Root cause of singletons, is left out: its site no longer resolves.
 - **Baseline:** key is the variable name.

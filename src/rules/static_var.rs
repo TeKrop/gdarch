@@ -5,11 +5,17 @@ use super::{
 use crate::model::{DeclarationKind, Level, Project, Violation};
 
 declare_rule! {
-    /// Flags every `static var`, in any script, with or without
+    /// Flags every public `static var`, in any script, with or without
     /// `class_name`. A static variable belongs to the class, so every
     /// instance and every script that names the class reads and writes the
-    /// same value: it is global state. Inner classes and private caches
-    /// such as `_cache` are flagged too. `static func` and `const` pass.
+    /// same value: it is global state. Inner classes are checked too.
+    /// `static func` and `const` pass.
+    ///
+    /// A private `static var`, whose name starts with `_`, passes, so a cache
+    /// such as `_cache` needs no suppression. This relies on
+    /// `private-member-access`, which flags a script that reads or writes
+    /// `Icons._cache`. When that rule is `off` or excludes a file, gdarch
+    /// doesn't flag such an access there.
     ///
     /// Files that may keep static state go in the rule's `exclude`.
     ///
@@ -24,9 +30,14 @@ declare_rule! {
     /// ```
     ///
     /// ```gdscript
-    /// # flagged, a private cache in an inner class
+    /// # flagged, in an inner class
     /// class Icons:
-    ///     static var _cache := {}
+    ///     static var cache := {}
+    /// ```
+    ///
+    /// ```gdscript
+    /// # passes, a private cache
+    /// static var _cache := {}
     /// ```
     ///
     /// ```gdscript
@@ -39,7 +50,7 @@ declare_rule! {
     pub(crate) struct StaticVar {}
     meta: Meta {
         id: "static-var",
-        summary: "A `static var`, which is global state",
+        summary: "A public `static var`, which is global state",
         help: "Keep the state on an object a scene owns and pass it to its users",
         family: Family::Coupling,
         scope: Scope::Line,
@@ -51,8 +62,8 @@ declare_rule! {
               between scenes and between tests. That is a global variable with a \
               class name in front. Nystrom's chapter on singletons says such global \
               state makes code harder to reason about and couples the code that \
-              shares it. gdarch flags private ones too, because every instance \
-              still shares them.",
+              shares it. Every instance shares a private one too, but its name \
+              tells other scripts to leave it alone, so gdarch passes it.",
         diagram: None,
         examples: &[],
         fix: Fix {
@@ -124,7 +135,8 @@ impl Rule for StaticVar {
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
         let statics = per_script(project, |script| &script.declarations)
-            .filter(|(_, declaration)| declaration.kind == DeclarationKind::StaticVar);
+            .filter(|(_, declaration)| declaration.kind == DeclarationKind::StaticVar)
+            .filter(|(_, declaration)| declaration.public);
         for (file, declaration) in statics {
             let message = format!(
                 "`static var {}` keeps state that every user of the class shares",
