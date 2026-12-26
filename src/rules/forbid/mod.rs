@@ -1,6 +1,7 @@
 //! `[[forbid]]` project rules: calls the files they cover must not make,
 //! class names they must not write or give a node, signals they must not
 //! emit and scene properties they must not set (SPEC.md §6).
+use std::collections::BTreeSet;
 use std::ops::Range;
 use std::sync::OnceLock;
 
@@ -31,6 +32,8 @@ pub(super) struct ProjectRule {
     paths: Option<Vec<Glob>>,
     exclude: ExcludeEntries,
     matchers: Matchers,
+    /// The classes that the config's `extension-classes` lists.
+    extension_classes: BTreeSet<String>,
     /// The project's class names, read on first use by a rule with
     /// `class` entries: `review` and `check` get the same project.
     classes: OnceLock<Classes>,
@@ -67,6 +70,7 @@ pub(super) fn build(config: &Config, forbid: &Forbid) -> Result<ProjectRule, Err
         paths,
         exclude,
         matchers,
+        extension_classes: config.extension_classes().clone(),
         classes: OnceLock::new(),
     })
 }
@@ -242,7 +246,8 @@ impl ProjectRule {
 
     /// The class names of `project`, read once per rule.
     fn classes(&self, project: &Project) -> &Classes {
-        self.classes.get_or_init(|| Classes::of(project))
+        self.classes
+            .get_or_init(|| Classes::of(project, &self.extension_classes))
     }
 
     /// The config warnings at the `class` entries `entries` (SPEC.md §6.2).

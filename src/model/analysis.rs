@@ -165,8 +165,6 @@ pub(crate) struct Project {
     pub(crate) warnings: Vec<Warning>,
     /// The Godot version whose engine names the project was checked against.
     pub(crate) godot: GodotVersion,
-    /// The classes that the config's `extension-classes` lists.
-    pub(crate) extension_classes: BTreeSet<String>,
     /// [`OnDisk::files`](super::OnDisk::files): every file a `[[require]]`
     /// companion can be, sorted. It also tells why a project rule's glob
     /// reads nothing.

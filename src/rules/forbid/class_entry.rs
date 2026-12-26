@@ -1,6 +1,6 @@
 //! The grammar of a `class` entry of `[[forbid]]`, and how a written name
 //! is told to be a class (SPEC.md §6.1, §6.2).
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use super::entries::glob;
 use crate::engine::GodotVersion;
@@ -75,9 +75,10 @@ pub(super) struct Classes {
 }
 
 impl Classes {
-    /// The class names of `project`, as it is checked.
-    pub(super) fn of(project: &Project) -> Self {
-        let mut global: HashSet<String> = project.extension_classes.iter().cloned().collect();
+    /// The class names of `project`, as it is checked, and the listed
+    /// `extension_classes`.
+    pub(super) fn of(project: &Project, extension_classes: &BTreeSet<String>) -> Self {
+        let mut global: HashSet<String> = extension_classes.iter().cloned().collect();
         let mut own = HashMap::new();
         for (path, script) in &project.scripts {
             own.insert(path.as_str(), add_script_classes(script, &mut global));
