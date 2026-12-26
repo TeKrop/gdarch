@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use crate::engine::GodotVersion;
 
 use super::{
-    Autoload, Editable, Mechanism, NodePathValue, SceneFacts, SceneNode, SceneProperty,
+    Autoload, Editable, Mechanism, NodePathValue, Origin, SceneFacts, SceneNode, SceneProperty,
     ScriptFacts, Span, Warning,
 };
 
@@ -153,6 +153,11 @@ pub(crate) struct Project {
     /// project class above its own class also declares, `addons/` included.
     /// A script with none has no entry.
     pub(crate) overrides: BTreeMap<String, BTreeSet<usize>>,
+    /// What the member chain that a call names a member on holds, such as
+    /// `game.hud` in `game.hud.call("go")`, by script path, then by index
+    /// into its [`ScriptFacts::members_by_name`]. A chain gdarch can't
+    /// resolve has no entry.
+    pub(crate) chain_origins: BTreeMap<String, BTreeMap<usize, Origin>>,
     /// What the rules read of each scene and resource, by path.
     pub(crate) scenes: BTreeMap<String, Scene>,
     /// The project script that runs on the root node of each scene, by scene

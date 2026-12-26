@@ -25,13 +25,20 @@ pub(super) fn object(tree: &SyntaxTree, expr: &ast::Expr) -> Option<Object> {
 
 /// What `expr` is as the receiver of a call. A member of the class the
 /// code sits in, `hud` or `self.hud`, counts as what its declaration says
-/// it holds. `None` when the script can't tell.
+/// it holds, and a name that class doesn't declare stays a member of its
+/// object. An element of a typed collection, `nodes[0]`, counts as its
+/// element type. `None` when the script can't tell.
 pub(super) fn call_receiver(tree: &SyntaxTree, expr: &ast::Expr) -> Option<Object> {
+    if let Some(ast::Expr::Subscript(element)) = unparenthesized(expr.clone()) {
+        return Some(held(type_origin(&value_type(&element)?)?));
+    }
     let object = object(tree, expr)?;
     let (Start::Own { .. }, [member]) = (&object.start, object.members.as_slice()) else {
         return Some(object);
     };
-    let declaration = class_member(expr.syntax(), member)?;
+    let Some(declaration) = class_member(expr.syntax(), member) else {
+        return Some(object);
+    };
     Some(held(declared(tree, &declaration)?))
 }
 
@@ -270,6 +277,13 @@ fn declared_type(declaration: &SyntaxNode) -> Option<ast::Type> {
 fn element_type(each: &ast::ForStmt) -> Option<ast::Type> {
     let declaration = declaration_of(&each.iterable()?)?;
     declared_type(&declaration)?.arguments().next()
+}
+
+/// `Foo` when `element` indexes a variable that declares `Array[Foo]` or
+/// `Dictionary[Key, Foo]`, bare or through `self`.
+fn value_type(element: &ast::SubscriptExpr) -> Option<ast::Type> {
+    let declaration = declaration_of(&element.base()?)?;
+    declared_type(&declaration)?.arguments().last()
 }
 
 /// The declaration of the local or parameter `name` that `at` sees: a

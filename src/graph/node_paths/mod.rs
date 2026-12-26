@@ -263,7 +263,7 @@ mod tests {
 
     use crate::engine::GodotVersion;
     use crate::in_memory::project_of;
-    use crate::model::Mechanism;
+    use crate::model::{Mechanism, OnDisk};
 
     /// The facts of the scene `text` at `path`, read as Godot 4.7.
     fn scene(path: &str, text: &str) -> crate::model::SceneFacts {
@@ -675,8 +675,7 @@ script = ExtResource("2")
             .iter()
             .map(|(path, text)| scene(path, text))
             .collect();
-        let (existing, hidden, extension_classes) =
-            (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
+        let (on_disk, extension_classes) = (OnDisk::default(), BTreeSet::new());
         let resolver = super::Resolver {
             scripts: BTreeMap::new(),
             declared: HashMap::new(),
@@ -686,8 +685,7 @@ script = ExtResource("2")
             uids: BTreeMap::new(),
             asset_uids: BTreeSet::new(),
             files: files.iter().copied().collect(),
-            existing: &existing,
-            hidden: &hidden,
+            on_disk: &on_disk,
             extension_classes: &extension_classes,
             godot: GodotVersion::V4_7,
         };

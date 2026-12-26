@@ -2,6 +2,7 @@
 mod missing;
 mod node_paths;
 mod reach;
+mod receivers;
 mod resolver;
 mod tangles;
 
@@ -40,11 +41,7 @@ fn scripts_by_path(scripts: &[ScriptFacts]) -> BTreeMap<&str, &ScriptFacts> {
 /// in `build` may read those.
 pub(crate) fn build(
     files: Vec<String>,
-    OnDisk {
-        existing,
-        hidden,
-        files: disk_files,
-    }: OnDisk,
+    on_disk: OnDisk,
     Facts {
         scripts: script_facts,
         mut scenes,
@@ -67,10 +64,9 @@ pub(crate) fn build(
         classes: class_paths(scripts, &mut warnings),
         autoloads: autoload_paths(settings),
         uids: uid_paths(scenes, &uid_files, &project_files, &mut warnings),
-        asset_uids: asset_uids(&uid_files, &project_files, &existing),
+        asset_uids: asset_uids(&uid_files, &project_files, &on_disk.existing),
         files: project_files,
-        existing: &existing,
-        hidden: &hidden,
+        on_disk: &on_disk,
         extension_classes,
         godot,
     };
@@ -88,12 +84,13 @@ pub(crate) fn build(
         reach: reach::reach(&files, settings, &import_paths, resolved.uses, &resolver),
         class_depths: class_depths(scripts, &resolver),
         overrides: overrides(scripts, &resolver),
+        chain_origins: receivers::chain_origins(scripts, &resolver),
         scenes: node_paths::analyzed_scenes(scenes, moved_scenes, &resolver),
         inherited_scenes: inherited_scenes(scenes, &resolver),
         warnings,
         godot,
-        disk_files,
         // Last, since the resolver borrows them.
+        disk_files: on_disk.files,
         scripts: into_by_path(script_facts),
         files,
     }

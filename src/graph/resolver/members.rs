@@ -1,8 +1,8 @@
 //! The members and signals a script declares along its `extends` chain.
 use std::iter;
 
-use super::{Resolver, ScriptClass, split_outer};
-use crate::model::{DeclarationKind, Origin, ScriptFacts};
+use super::{Parent, Resolver, ScriptClass, split_outer};
+use crate::model::{DeclarationKind, Object, Origin, ScriptFacts, Start};
 
 impl<'f> Resolver<'f> {
     /// The script on the `extends` chain of the script at `path` that
@@ -35,6 +35,42 @@ impl<'f> Resolver<'f> {
             declarer: declarer.path,
             origin: typed.map(|member| &member.origin),
         })
+    }
+
+    /// What `object`, named in the script at `path`, holds, read one member
+    /// at a time through the type each declares. `None` when a step
+    /// declares no type, or one that is no project class.
+    pub(in crate::graph) fn held(&self, path: &str, object: &Object) -> Option<Origin> {
+        let (origin, members) = match (&object.start, object.members.split_first()) {
+            (Start::Held(origin), _) => (origin.clone(), object.members.as_slice()),
+            (Start::Own { class }, Some((first, rest))) => {
+                (self.own_origin(path, class.as_deref(), first)?, rest)
+            }
+            (Start::Own { .. }, None) => return None,
+        };
+        let mut members = members.iter();
+        members.try_fold(origin, |origin, name| self.member_origin(&origin, name))
+    }
+
+    /// What the member `name` of an object of the type `origin` holds.
+    fn member_origin(&self, origin: &Origin, name: &str) -> Option<Origin> {
+        let Origin::Class(class) = origin else {
+            return None;
+        };
+        let Parent::Script(class) = self.class_parent(class) else {
+            return None;
+        };
+        self.member(class.path, class.class, name)?.origin.cloned()
+    }
+
+    /// What the name `name` holds in the class `class` of the script at
+    /// `path`: a member on its `extends` chain, else an autoload, whose name
+    /// is also a type.
+    fn own_origin(&self, path: &str, class: Option<&str>, name: &str) -> Option<Origin> {
+        match self.member(path, class, name) {
+            Some(member) => member.origin.cloned(),
+            None => self.autoload(name).map(|_| Origin::Class(name.to_string())),
+        }
     }
 
     /// The facts of the script at `path`, then of each project script it

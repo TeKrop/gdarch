@@ -2,6 +2,24 @@
 source: tests/rules.rs
 expression: "regular(\"member-by-name\")"
 ---
+tests/fixtures/member-by-name/chains.gd:12:11: error[member-by-name] `call()` names the method `go` by a string
+tests/fixtures/member-by-name/chains.gd:13:11: error[member-by-name] `call_deferred()` names the method `go` by a string
+tests/fixtures/member-by-name/chains.gd:14:16: error[member-by-name] `callv()` names the method `go` by a string
+tests/fixtures/member-by-name/chains.gd:15:13: error[member-by-name] `set()` names the property `visible` by a string
+tests/fixtures/member-by-name/chains.gd:16:12: error[member-by-name] `get()` names the property `position` by a string
+tests/fixtures/member-by-name/chains.gd:17:17: error[member-by-name] `call()` names the method `go` by a string
+tests/fixtures/member-by-name/chains.gd:29:11: error[member-by-name] `call()` names the method `go` by a string
+tests/fixtures/member-by-name/chains.gd:30:16: error[member-by-name] `call_deferred()` names the method `go` by a string
+tests/fixtures/member-by-name/chains.gd:31:18: error[member-by-name] `set()` names the property `text` by a string
+tests/fixtures/member-by-name/chains.gd:32:22: error[member-by-name] `callv()` names the method `go` by a string
+tests/fixtures/member-by-name/chains.gd:33:13: error[member-by-name] `call()` names the method `go` by a string
+tests/fixtures/member-by-name/chains.gd:34:17: error[member-by-name] `call()` names the method `go` by a string
+tests/fixtures/member-by-name/chains.gd:35:12: error[member-by-name] `call()` names the method `go` by a string
+tests/fixtures/member-by-name/chains.gd:36:9: error[member-by-name] `call()` names the method `go` by a string
+tests/fixtures/member-by-name/chains.gd:37:18: error[member-by-name] `call()` names the method `go` by a string
+tests/fixtures/member-by-name/chains.gd:38:10: error[member-by-name] `call()` names the method `go` by a string
+tests/fixtures/member-by-name/chains.gd:39:12: error[member-by-name] `call()` names the method `go` by a string
+tests/fixtures/member-by-name/chains.gd:41:6: error[member-by-name] `call()` names the method `go` by a string
 tests/fixtures/member-by-name/spawner.gd:10:2: error[member-by-name] `call()` names the method `spawn` by a string
 tests/fixtures/member-by-name/spawner.gd:11:7: error[member-by-name] `set()` names the property `visible` by a string
 tests/fixtures/member-by-name/spawner.gd:12:9: error[member-by-name] `call_deferred()` names the method `hide` by a string
@@ -21,6 +39,6 @@ tests/fixtures/member-by-name/spawner.gd:58:8: error[member-by-name] `call()` na
 tests/fixtures/member-by-name/spawner.gd:65:10: error[member-by-name] `call()` names the method `spawn` by a string
 tests/fixtures/member-by-name/spawner.gd:81:9: error[member-by-name] `set()` names the property `text` by a string
 
-Checked 1 file (1 gd) in [TIME]
-Found 18 errors
+Checked 7 files (6 gd, 1 tscn) in [TIME]
+Found 36 errors
 Read the rule with gdarch rule member-by-name

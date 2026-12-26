@@ -1,6 +1,6 @@
 use super::{
     Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, declare_rule,
-    per_script, script_violation,
+    script_violation,
 };
 use crate::model::{self, Level, Origin, Project, Receiver, Start, Violation};
 
@@ -26,6 +26,19 @@ declare_rule! {
     /// stats.get("hp")                   # passes, stats is a Dictionary
     /// set_deferred("visible", true)     # passes, no typed form
     /// $Tree.get("parameters/playback")  # passes, a property path
+    /// ```
+    ///
+    /// gdarch follows a member chain through the type each member declares.
+    /// `game.hud.call("refresh")` is flagged when `game` is a `Game` and the
+    /// script of `Game` declares `var hud: Hud`. An element of a typed array
+    /// or dictionary counts as its element type, so the `call()` below is
+    /// flagged.
+    ///
+    /// ```gdscript
+    /// # flagged
+    /// var nodes: Array[Node]
+    /// func wake() -> void:
+    ///     nodes[0].call("spawn")
     /// ```
     ///
     /// Below, `target` is a parameter declared with no type, so its `call()`
@@ -63,8 +76,9 @@ declare_rule! {
               `spawn.callv(args)`, and every property can be read and written \
               directly. A receiver typed as a `Dictionary` or a `Callable` passes, \
               since its `get()` takes a key and its `call()` an argument. So does \
-              a `Variant`, a member chain such as `hud.label`, a member a parent \
-              script declares and a method's `Callable` such as \
+              a `Variant`, an element of an untyped array, a member chain with a \
+              step that has no declared type or an engine type, such as \
+              `label.owner`, and a method's `Callable` such as \
               `emit_signal.call_deferred(\"died\")`, since gdarch can't tell what \
               they hold, and a property path such as `parameters/playback`, which \
               has no typed form. On a parameter, local, loop variable or member \
@@ -117,8 +131,13 @@ impl Rule for MemberByName {
     }
 
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
-        let calls = per_script(project, |script| &script.members_by_name);
-        for (file, call) in calls.filter(|(_, call)| names_a_member(call)) {
+        let scripts = project.scripts.iter();
+        let calls = scripts.flat_map(|(file, script)| {
+            let origins = project.chain_origins.get(file);
+            let calls = script.members_by_name.iter().enumerate();
+            calls.map(move |(index, call)| (file, call, origins.and_then(|o| o.get(&index))))
+        });
+        for (file, call, _) in calls.filter(|(_, call, chain)| names_a_member(call, *chain)) {
             let message = format!(
                 "`{}()` names the {} `{}` by a string",
                 call.method,
@@ -138,26 +157,30 @@ impl Rule for MemberByName {
 
 /// Whether `call` is made on an object whose method or property its
 /// literal names: the script's own, a node, an engine object, or a class
-/// other than those in [`NOT_A_MEMBER_NAME`]. A member read on the object hides
-/// what it holds, so the call passes. A name with a `/`, such as
-/// `parameters/playback`, is a property path with no typed form. On a
-/// variable declared with no type, only the calls count: its `get()` and
-/// `set()` most often take a `Dictionary` key.
-fn names_a_member(call: &model::MemberByName) -> bool {
+/// other than those in [`NOT_A_MEMBER_NAME`]. `chain` is what the member
+/// chain it is made on holds, and an unresolved chain passes. A name with a
+/// `/`, such as `parameters/playback`, is a property path with no typed
+/// form. On a variable declared with no type, only the calls count: its
+/// `get()` and `set()` most often take a `Dictionary` key.
+fn names_a_member(call: &model::MemberByName, chain: Option<&Origin>) -> bool {
     if call.member.contains('/') {
         return false;
     }
     match &call.receiver {
         Receiver::Untyped => call.method.names_a_method(),
-        Receiver::Object(object) => object.members.is_empty() && has_named_member(&object.start),
+        Receiver::Object(object) if object.members.is_empty() => match &object.start {
+            Start::Own { .. } => true,
+            Start::Held(origin) => has_named_member(origin),
+        },
+        Receiver::Object(_) => chain.is_some_and(has_named_member),
     }
 }
 
-/// Whether a literal names a member of the object that starts at `start`:
-/// it does on every object but one held as a class in [`NOT_A_MEMBER_NAME`].
-fn has_named_member(start: &Start) -> bool {
-    match start {
-        Start::Own { .. } | Start::Held(Origin::Lookup { .. } | Origin::Engine) => true,
-        Start::Held(Origin::Class(class)) => !NOT_A_MEMBER_NAME.contains(&class.as_str()),
+/// Whether a literal names a member of what `origin` holds: it does on
+/// every object but one of a class in [`NOT_A_MEMBER_NAME`].
+fn has_named_member(origin: &Origin) -> bool {
+    match origin {
+        Origin::Lookup { .. } | Origin::Engine => true,
+        Origin::Class(class) => !NOT_A_MEMBER_NAME.contains(&class.as_str()),
     }
 }
