@@ -202,7 +202,7 @@ With no config, the rule's level is `off`.
 
 ## Baseline
 
-A threshold entry with key `overloaded-script` that stores the number of dependencies. The script passes while its number stays at or below the stored one, even if it gains lines. The entry goes stale when the script drops below `min-lines`.
+A threshold entry with key `overloaded-script` that stores the number of dependencies. gdarch accepts the violation while its number stays at or below the stored one, even if the script gains lines. The entry goes stale, which fails the check, when the number drops below the stored one or the script drops below `min-lines`. Run `gdarch baseline` to lower or remove it.
 
 ## Sources
 

@@ -141,9 +141,11 @@ declare_rule! {
             },
         ],
         baseline: "A threshold entry with key `overloaded-script` that stores the number \
-                   of dependencies. The script passes while its number stays at or below \
-                   the stored one, even if it gains lines. The entry goes stale when the \
-                   script drops below `min-lines`.",
+                   of dependencies. gdarch accepts the violation while its number stays at \
+                   or below the stored one, even if the script gains lines. The entry goes \
+                   stale, which fails the check, when the number drops below the stored one \
+                   or the script drops below `min-lines`. Run `gdarch baseline` to lower or \
+                   remove it.",
         why: "Many dependencies alone don't make a script worth splitting, since a short \
               one may only assemble others. Neither does size alone. Together they point \
               at a script that does several jobs. PMD's `GodClass` and NDepend's class \

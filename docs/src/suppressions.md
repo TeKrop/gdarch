@@ -135,7 +135,7 @@ grown.gd:5:2: error[node-search] `find_child("Player")` searches the tree for a 
 grown.gd:6:2: error[node-search] `find_child("Player")` searches the tree for a node (baseline allows 1, found 2)
 ```
 
-The rules with a threshold, `overloaded-script`, `public-interface`, `script-inheritance-depth` and `scene-inheritance-depth`, store the measured `value` instead. When the file measures above it, the check reports the violation again. That fails the run only when the rule is at `error`. The [`strict` preset](presets.md) sets all four rules to `warn`, so there it doesn't fail the run. The check accepts a file at or below its value, even when it is still over the rule's threshold. `gdarch baseline` lowers the value when the file improves and never raises it without `--add`.
+The rules with a threshold, `overloaded-script`, `public-interface`, `script-inheritance-depth` and `scene-inheritance-depth`, store the measured `value` instead. When the file measures above it, the check reports the violation again. That fails the run only when the rule is at `error`. The [`strict` preset](presets.md) sets all four rules to `warn`, so there it doesn't fail the run. The check accepts a file at or below its value, even when it is still over the rule's threshold. For `overloaded-script`, the value is the number of dependencies, and a script that drops below `min-lines` has no violation left, so its entry goes [stale](#stale-entries). `gdarch baseline` lowers the value when the file improves and never raises it without `--add`.
 
 The baseline records `warn` violations too, and matching ignores the level. Raising a rule from `warn` to `error` doesn't break a baselined project.
 
