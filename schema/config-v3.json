@@ -372,6 +372,10 @@
                     "type": "string"
                   }
                 },
+                "flag-unknown-receivers": {
+                  "type": "boolean",
+                  "default": false
+                },
                 "level": {
                   "$ref": "#/$defs/RuleLevel"
                 }

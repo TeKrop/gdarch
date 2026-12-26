@@ -520,30 +520,23 @@ pub(crate) struct PrivateAccess {
     pub(crate) span: Span,
 }
 
-/// A method or property named by a string or `StringName` literal on an
-/// object the script can tell or on a variable declared with no type:
+/// A method or property named by a string or `StringName` literal:
 /// `call("spawn")`, `$Child.set("visible", v)` or `func f(x): x.call("go")`.
 #[derive(Debug, Clone, Serialize)]
 pub(crate) struct MemberByName {
     /// The name the literal holds.
     pub(crate) member: String,
     pub(crate) method: MemberMethod,
-    /// What the call is made on.
-    pub(crate) receiver: Receiver,
+    /// What the call is made on, when the script can tell, or the member
+    /// chain that `graph` resolves through other scripts.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) receiver: Option<Object>,
+    /// Whether the call is made on a variable declared with no type: a
+    /// parameter, local, loop variable or member variable of the class the
+    /// code sits in, whose value can't be a `Callable` as far as the script
+    /// tells.
+    pub(crate) untyped: bool,
     pub(crate) span: Span,
-}
-
-/// What a [`MemberByName`] call is made on.
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub(crate) enum Receiver {
-    /// An object the script can tell, or a member chain that `graph`
-    /// resolves through other scripts.
-    Object(Object),
-    /// A parameter, local, loop variable or member variable of the class
-    /// the code sits in, declared with no type and holding nothing the
-    /// script can tell.
-    Untyped,
 }
 
 /// The `Object` method a [`MemberByName`] call names its member to.

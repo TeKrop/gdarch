@@ -2,7 +2,7 @@
 use std::collections::BTreeMap;
 
 use super::resolver::Resolver;
-use crate::model::{MemberByName, Origin, Receiver, ScriptFacts};
+use crate::model::{MemberByName, Origin, ScriptFacts};
 
 /// What each member chain that a call names a member on holds, for
 /// [`Project::chain_origins`](crate::model::Project::chain_origins).
@@ -31,10 +31,7 @@ fn chain_origin(
     call: &MemberByName,
     resolver: &Resolver<'_>,
 ) -> Option<Origin> {
-    match &call.receiver {
-        Receiver::Object(object) if !object.members.is_empty() => {
-            resolver.held_origin(&script.path, object)
-        }
-        Receiver::Object(_) | Receiver::Untyped => None,
-    }
+    let chain = call.receiver.as_ref().filter(|on| !on.steps.is_empty())?;
+    let held = resolver.held_origin(&script.path, chain);
+    held.or_else(|| resolver.static_callable(&script.path, chain))
 }

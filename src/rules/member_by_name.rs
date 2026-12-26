@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 
 use super::{
-    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, declare_rule,
-    script_violation,
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Setting, Source, Strength,
+    declare_rule, script_violation,
 };
-use crate::model::{self, Level, Origin, Project, Receiver, ScriptFacts, Start, Violation};
+use crate::model::{self, Level, Origin, Project, ScriptFacts, Start, Violation};
 
 /// The types whose `get`, `set`, `call`, `callv` or `call_deferred` takes a
 /// first argument that names no member: a `Dictionary` key, a `Callable`
@@ -35,7 +35,8 @@ declare_rule! {
     /// and the script of `Game` declares `var hud: Hud`. A `call()` on an
     /// autoload, or on a member that a parent script declares, is flagged
     /// too. An element of a typed array or dictionary counts as its element
-    /// type, so the `call()` below is flagged.
+    /// type, on its own or inside a chain such as `game.huds[0].title`, so the
+    /// `call()` below is flagged.
     ///
     /// ```gdscript
     /// # flagged
@@ -66,7 +67,28 @@ declare_rule! {
     /// with `_` passes, since a test sometimes has to use private members.
     /// `$Game.get("_parts")` passes there, and `$Page.set("compact", true)` is
     /// still flagged.
-    pub(crate) struct MemberByName {}
+    ///
+    /// With `flag-unknown-receivers = true`, the rule also flags `call()`,
+    /// `callv()` and `call_deferred()` on a receiver gdarch can't tell. In a
+    /// project that types its code, few such calls take a real argument.
+    ///
+    /// ```gdscript
+    /// # passes, unless flag-unknown-receivers is on
+    /// var nodes: Array = []
+    /// func wake() -> void:
+    ///     nodes[0].call("spawn")
+    ///     $Hud.get_child(0).call("refresh")
+    /// ```
+    ///
+    /// The `Callable` of a project method still passes, as in
+    /// `spawn.call_deferred("goblin")`, and so does every receiver gdarch
+    /// knows is a `Callable`, a `Dictionary` or a `Variant`. The `Callable` of
+    /// an engine method or a signal is flagged, as in
+    /// `emit_signal.call_deferred("died")`.
+    pub(crate) struct MemberByName {
+        #[serde(default)]
+        flag_unknown_receivers: bool,
+    }
     meta: Meta {
         id: "member-by-name",
         summary: "A method or property named by a string in a call",
@@ -74,7 +96,15 @@ declare_rule! {
         family: Family::Coupling,
         scope: Scope::Line,
         presets: &[(Preset::Strict, Level::Warn)],
-        settings: &[],
+        settings: &[Setting {
+            name: "flag-unknown-receivers",
+            default: "false",
+            doc: "`true` also flags `call()`, `callv()` and `call_deferred()` with a \
+                  string or `StringName` literal first on a receiver gdarch can't \
+                  tell. `get()` and `set()` there still pass, since such a receiver \
+                  most often holds a `Dictionary`.",
+            fields: &[],
+        }],
         baseline: "One entry per call, keyed by the member name.",
         why: "A call such as `call(\"spawn\")` hides the use of `spawn` from \
               Godot and from gdarch. Godot looks the name up only when the line \
@@ -84,11 +114,13 @@ declare_rule! {
               `spawn.callv(args)`, and every property can be read and written \
               directly. A receiver typed as a `Dictionary` or a `Callable` passes, \
               since its `get()` takes a key and its `call()` an argument. A \
-              receiver that gdarch can't tell passes too, since it may hold a \
-              `Callable`. That is a `Variant`, an element of an untyped array, or a \
-              method's `Callable` such as `emit_signal.call_deferred(\"died\")`. It \
-              is also a member chain with a step whose declaration doesn't say what \
-              it holds, or with an engine object before the last step, as in \
+              `Variant` and the `Callable` of a project method pass too. A receiver \
+              that gdarch can't tell passes unless `flag-unknown-receivers` is \
+              `true`, since it may hold a `Callable`. That is an element of an \
+              untyped array, the result of a method such as `get_child(0)`, or an \
+              engine method's `Callable` such as `emit_signal.call_deferred(\"died\")`. \
+              It is also a member chain with a step whose declaration doesn't say \
+              what it holds, or with an engine object before the last step, as in \
               `label.owner`. A property path such as `parameters/playback` has no \
               typed form, so it passes. On a parameter, local, loop variable or member \
               variable declared with no type, the rule flags `call()`, `callv()` \
@@ -142,7 +174,7 @@ impl Rule for MemberByName {
     fn check(&self, project: &Project, out: &mut Vec<Violation>) {
         let scripts = project.scripts.iter();
         let calls = scripts.flat_map(|(file, script)| {
-            let flagged = flagged(script, project.chain_origins.get(file));
+            let flagged = self.flagged(script, project.chain_origins.get(file));
             flagged.map(move |call| (file, call))
         });
         // `private-member-access` doesn't flag the typed form in a test either.
@@ -166,38 +198,50 @@ impl Rule for MemberByName {
     }
 }
 
-/// The calls of `script` that name a member by a string. `origins` is what
-/// the member chains they are made on hold, by index.
-fn flagged<'p>(
-    script: &'p ScriptFacts,
-    origins: Option<&'p BTreeMap<usize, Origin>>,
-) -> impl Iterator<Item = &'p model::MemberByName> {
-    let calls = script.members_by_name.iter().enumerate();
-    let flagged = calls.filter(move |(index, call)| {
-        let chain = origins.and_then(|origins| origins.get(index));
-        names_a_member(call, chain)
-    });
-    flagged.map(|(_, call)| call)
+impl MemberByName {
+    /// The calls of `script` that name a member by a string. `origins` is
+    /// what the member chains they are made on hold, by index.
+    fn flagged<'p>(
+        &self,
+        script: &'p ScriptFacts,
+        origins: Option<&'p BTreeMap<usize, Origin>>,
+    ) -> impl Iterator<Item = &'p model::MemberByName> {
+        let calls = script.members_by_name.iter().enumerate();
+        let flagged = calls.filter(move |(index, call)| {
+            let chain = origins.and_then(|origins| origins.get(index));
+            self.flags(call, chain)
+        });
+        flagged.map(|(_, call)| call)
+    }
+
+    /// Whether the rule flags `call`, made on the member chain that holds
+    /// `chain`, if any. A name with a `/`, such as `parameters/playback`, is
+    /// a property path with no typed form. On a receiver gdarch can't tell,
+    /// only the calls count, when its variable has no type or
+    /// `flag-unknown-receivers` is on: its `get()` and `set()` most often
+    /// take a `Dictionary` key.
+    fn flags(&self, call: &model::MemberByName, chain: Option<&Origin>) -> bool {
+        if call.member.contains('/') {
+            return false;
+        }
+        names_a_member(call, chain).unwrap_or_else(|| {
+            call.method.names_a_method() && (call.untyped || self.flag_unknown_receivers)
+        })
+    }
 }
 
-/// Whether `call` is made on an object whose method or property its
-/// literal names: the script's own, a node, an engine object, or a class
-/// other than those in [`NOT_A_MEMBER_NAME`]. `chain` is what the member
-/// chain it is made on holds, and an unresolved chain passes. A name with a
-/// `/`, such as `parameters/playback`, is a property path with no typed
-/// form. On a variable declared with no type, only the calls count: its
-/// `get()` and `set()` most often take a `Dictionary` key.
-fn names_a_member(call: &model::MemberByName, chain: Option<&Origin>) -> bool {
-    if call.member.contains('/') {
-        return false;
+/// Whether the literal of `call` names a method or property of the object it
+/// is made on: the script's own, a node, an engine object, or a class other
+/// than those in [`NOT_A_MEMBER_NAME`]. `chain` is what the member chain it
+/// is made on holds. `None` when gdarch can't tell the object.
+fn names_a_member(call: &model::MemberByName, chain: Option<&Origin>) -> Option<bool> {
+    let object = call.receiver.as_ref()?;
+    if !object.steps.is_empty() {
+        return chain.map(has_named_member);
     }
-    match &call.receiver {
-        Receiver::Untyped => call.method.names_a_method(),
-        Receiver::Object(object) if object.members.is_empty() => match &object.start {
-            Start::Own { .. } => true,
-            Start::Held(origin) => has_named_member(origin),
-        },
-        Receiver::Object(_) => chain.is_some_and(has_named_member),
+    match &object.start {
+        Start::Own { .. } => Some(true),
+        Start::Held(origin) => Some(has_named_member(origin)),
     }
 }
 
@@ -206,6 +250,8 @@ fn names_a_member(call: &model::MemberByName, chain: Option<&Origin>) -> bool {
 fn has_named_member(origin: &Origin) -> bool {
     match origin {
         Origin::Lookup { .. } | Origin::Engine => true,
-        Origin::Class(class) => !NOT_A_MEMBER_NAME.contains(&class.as_str()),
+        Origin::Class(class) | Origin::Collection { class, .. } => {
+            !NOT_A_MEMBER_NAME.contains(&class.as_str())
+        }
     }
 }

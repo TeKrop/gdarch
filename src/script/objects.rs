@@ -7,7 +7,7 @@ use gdsyntax::{SyntaxNode, SyntaxToken, SyntaxTree};
 
 use super::is_local_scope;
 use super::node_access::node_access;
-use crate::model::{MemberType, Object, Origin, Start};
+use crate::model::{MemberType, Object, Origin, Start, Step};
 
 /// The functions that return an engine object. Every member read on that
 /// object counts as the engine's too.
@@ -20,6 +20,7 @@ pub(super) fn object(tree: &SyntaxTree, expr: &ast::Expr) -> Option<Object> {
         ast::Expr::Paren(paren) => object(tree, &paren.inner()?),
         ast::Expr::Name(name) => bare_name(tree, name),
         ast::Expr::Attribute(attribute) => read_member(tree, attribute),
+        ast::Expr::Subscript(element) => read_element(tree, element),
         _ => Some(held(origin(tree, expr)?)),
     }
 }
@@ -27,18 +28,14 @@ pub(super) fn object(tree: &SyntaxTree, expr: &ast::Expr) -> Option<Object> {
 /// What `expr` is as the receiver of a call. A member of the class the
 /// code sits in, `hud` or `self.hud`, counts as what its declaration says
 /// it holds, and a name that class doesn't declare stays a member of its
-/// object. An element of a typed collection, `nodes[0]`, counts as its
-/// element type. `None` when the script can't tell, as for a local
-/// constant.
+/// object. `None` when the script can't tell, as for a local constant.
 pub(super) fn call_receiver(tree: &SyntaxTree, expr: &ast::Expr) -> Option<Object> {
-    if let Some(ast::Expr::Subscript(element)) = unparenthesized(expr.clone()) {
-        return Some(held(type_origin(&value_type(&element)?)?));
-    }
     if starts_at_constant(expr) {
         return None;
     }
     let object = object(tree, expr)?;
-    let (Start::Own { .. }, [member]) = (&object.start, object.members.as_slice()) else {
+    let (Start::Own { .. }, [Step::Member(member)]) = (&object.start, object.steps.as_slice())
+    else {
         return Some(object);
     };
     let Some(declaration) = class_member(expr.syntax(), member) else {
@@ -62,11 +59,12 @@ fn starts_at_constant(expr: &ast::Expr) -> bool {
     constants.any(|constant| constant.text() == name.text())
 }
 
-/// The bare name `expr` starts at: `a` in `a`, `a.b` and `(a.b).c`.
+/// The bare name `expr` starts at: `a` in `a`, `a.b`, `(a.b).c` and `a[0]`.
 fn first_name(expr: &ast::Expr) -> Option<SyntaxToken> {
     match expr {
         ast::Expr::Paren(paren) => first_name(&paren.inner()?),
         ast::Expr::Attribute(attribute) => first_name(&attribute.base()?),
+        ast::Expr::Subscript(element) => first_name(&element.base()?),
         ast::Expr::Name(name) => name.name(),
         _ => None,
     }
@@ -132,16 +130,13 @@ pub(super) fn infers_type(declaration: &SyntaxNode) -> bool {
 }
 
 /// Whether `declaration` is a `var` whose value may hold a `Callable`: a
-/// member chain such as `gen.set_parameter`, a bare name such as a method
-/// `spawn`, or a lambda.
+/// member chain such as `gen.set_parameter`, or a bare name such as a method
+/// `spawn`.
 fn may_hold_callable(declaration: &SyntaxNode) -> bool {
     let value = ast::Var::cast(declaration.clone())
         .and_then(|var| var.initializer())
         .and_then(unparenthesized);
-    matches!(
-        value,
-        Some(ast::Expr::Attribute(_) | ast::Expr::Name(_) | ast::Expr::Lambda(_))
-    )
+    matches!(value, Some(ast::Expr::Attribute(_) | ast::Expr::Name(_)))
 }
 
 /// `expr` without the parentheses around it, at any depth. `None` when a
@@ -164,22 +159,22 @@ pub(super) fn member_type(tree: &SyntaxTree, node: &SyntaxNode) -> Option<Member
     })
 }
 
-/// An object that starts at what a variable or value holds, with no member
+/// An object that starts at what a variable or value holds, with nothing
 /// read on it yet.
 const fn held(origin: Origin) -> Object {
     Object {
         start: Start::Held(origin),
-        members: Vec::new(),
+        steps: Vec::new(),
     }
 }
 
-/// The object of the class that `at` sits in, with `members` read on it.
-pub(super) fn own(at: &SyntaxNode, members: Vec<String>) -> Object {
+/// The object of the class that `at` sits in, with `steps` read on it.
+pub(super) fn own(at: &SyntaxNode, steps: Vec<Step>) -> Object {
     Object {
         start: Start::Own {
             class: class_of(at),
         },
-        members,
+        steps,
     }
 }
 
@@ -200,8 +195,20 @@ fn class_of(node: &SyntaxNode) -> Option<String> {
 fn read_member(tree: &SyntaxTree, attribute: &ast::AttributeExpr) -> Option<Object> {
     let mut object = object(tree, &attribute.base()?)?;
     if object.start != Start::Held(Origin::Engine) {
-        object.members.push(attribute.name()?.text().to_string());
+        let name = attribute.name()?.text().to_string();
+        object.steps.push(Step::Member(name));
     }
+    Some(object)
+}
+
+/// `element` as one more element read on its base's object. `None` on an
+/// engine getter's object, since gdarch doesn't know what it holds.
+fn read_element(tree: &SyntaxTree, element: &ast::SubscriptExpr) -> Option<Object> {
+    let mut object = object(tree, &element.base()?)?;
+    if object.start == Start::Held(Origin::Engine) {
+        return None;
+    }
+    object.steps.push(Step::Element);
     Some(object)
 }
 
@@ -211,7 +218,7 @@ fn bare_name(tree: &SyntaxTree, name: &ast::NameRef) -> Option<Object> {
     let text = name.name()?.text().to_string();
     match local(name.syntax(), &text) {
         Some(declaration) => local_object(tree, &declaration),
-        None => Some(own(name.syntax(), vec![text])),
+        None => Some(own(name.syntax(), vec![Step::Member(text)])),
     }
 }
 
@@ -226,25 +233,27 @@ fn local_object(tree: &SyntaxTree, declaration: &SyntaxNode) -> Option<Object> {
     object(tree, &var.initializer()?)
 }
 
-/// What the value `expr` holds: `Foo.new()`, `x as Foo`, a node lookup or
-/// an engine getter's object.
+/// What the value `expr` holds: `Foo.new()`, `x as Foo`, a node lookup, an
+/// engine getter's object or a lambda.
 fn origin(tree: &SyntaxTree, expr: &ast::Expr) -> Option<Origin> {
     match expr {
         ast::Expr::Paren(paren) => origin(tree, &paren.inner()?),
         ast::Expr::Cast(cast) => type_origin(&cast.target_type()?),
         ast::Expr::GetNode(get) => lookup(tree, get.syntax()),
         ast::Expr::Call(call) => call_origin(tree, call),
+        ast::Expr::Lambda(_) => Some(Origin::callable()),
         _ => None,
     }
 }
 
 /// What the call `call` returns: an engine getter's object, a new object of
-/// a class, or a node lookup's node.
+/// a class, a `Callable` or a node lookup's node.
 fn call_origin(tree: &SyntaxTree, call: &ast::CallExpr) -> Option<Origin> {
     match call.callee()? {
         ast::Expr::Name(name) if ENGINE_GETTERS.contains(&name.name()?.text()) => {
             Some(Origin::Engine)
         }
+        ast::Expr::Name(name) if name.name()?.text() == "Callable" => Some(Origin::callable()),
         ast::Expr::Attribute(method) => method_origin(tree, call, &method),
         _ => lookup(tree, call.syntax()),
     }
@@ -279,10 +288,21 @@ fn lookup(tree: &SyntaxTree, node: &SyntaxNode) -> Option<Origin> {
     })
 }
 
-/// An object of the type `written`, `Foo` or `Foo.Inner`.
+/// An object of the type `written`: `Foo`, `Foo.Inner`, `Array[Foo]` or
+/// `Dictionary[Key, Foo]`.
 fn type_origin(written: &ast::Type) -> Option<Origin> {
+    let class = type_name(written)?;
+    let element = written.arguments().last();
+    Some(match element.as_ref().and_then(type_name) {
+        Some(element) => Origin::Collection { class, element },
+        None => Origin::Class(class),
+    })
+}
+
+/// The name `written` gives, without what is in its brackets.
+fn type_name(written: &ast::Type) -> Option<String> {
     let names: Vec<String> = written.names().map(|n| n.text().to_string()).collect();
-    (!names.is_empty()).then(|| Origin::Class(names.join(".")))
+    (!names.is_empty()).then(|| names.join("."))
 }
 
 /// What the parameter, variable or loop variable `declaration` holds: its
@@ -314,13 +334,6 @@ pub(super) fn declared_type(declaration: &SyntaxNode) -> Option<ast::Type> {
 fn element_type(each: &ast::ForStmt) -> Option<ast::Type> {
     let declaration = declaration_of(&each.iterable()?)?;
     declared_type(&declaration)?.arguments().next()
-}
-
-/// `Foo` when `element` indexes a variable that declares `Array[Foo]` or
-/// `Dictionary[Key, Foo]`, bare or through `self`.
-fn value_type(element: &ast::SubscriptExpr) -> Option<ast::Type> {
-    let declaration = declaration_of(&element.base()?)?;
-    declared_type(&declaration)?.arguments().last()
 }
 
 /// The declaration of the local or parameter `name` that `at` sees: a

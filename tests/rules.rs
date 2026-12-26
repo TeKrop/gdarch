@@ -167,6 +167,15 @@ fn member_by_name() {
     });
 }
 
+/// `flag-unknown-receivers` flags a string `call()` on a receiver gdarch
+/// can't tell. A `Callable`, a method of the project and every `get()` pass.
+#[test]
+fn member_by_name_unknown_receivers() {
+    insta::with_settings!({ filters => vec![common::TIME] }, {
+        insta::assert_snapshot!(regular("member-by-name-unknown"));
+    });
+}
+
 #[test]
 fn root_attach() {
     insta::with_settings!({ filters => vec![common::TIME] }, {

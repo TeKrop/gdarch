@@ -10,7 +10,7 @@ use super::{is_own_lookup, scenes_by_path};
 use crate::graph::resolver::Resolver;
 use crate::model::{
     Confidence, DeclarationKind, Dependency, Handler, Mechanism, Object, Origin, SceneFacts,
-    ScriptFacts, SignalFlow, SignalUse, SignalUseKind, Span, Start, Unresolved,
+    ScriptFacts, SignalFlow, SignalUse, SignalUseKind, Span, Start, Step, Unresolved,
 };
 
 /// What the signal connections of every script and scene give.
@@ -154,46 +154,60 @@ impl Lookups<'_, '_> {
         self.members_of(members, start)
     }
 
-    /// The nodes `object` starts at, and the members read on them after.
+    /// The nodes `object` starts at, and what is read on them after.
     /// `Resolver::held_origin` starts the same walk for a `member-by-name`
     /// call.
     fn start<'o>(
         &self,
         script: &ScriptFacts,
         object: &'o Object,
-    ) -> Option<(BTreeSet<FoundNode>, &'o [String])> {
-        match (&object.start, object.members.split_first()) {
+    ) -> Option<(BTreeSet<FoundNode>, &'o [Step])> {
+        match (&object.start, object.steps.split_first()) {
             (Start::Held(origin), _) => {
                 let start = self.origin_targets(&script.path, origin)?;
-                Some((start, &object.members))
+                Some((start, &object.steps))
             }
             (Start::Own { .. }, None) => {
                 Some((BTreeSet::from([unmoved(script.path.clone())]), &[]))
             }
-            (Start::Own { class }, Some((first, rest))) => {
+            (Start::Own { class }, Some((Step::Member(first), rest))) => {
                 Some((self.own_member(script, class.as_deref(), first)?, rest))
             }
+            (Start::Own { .. }, Some((Step::Element, _))) => None,
         }
     }
 
-    /// The nodes reading each of `members` in turn on `targets` gives.
+    /// The nodes reading each of `steps` in turn on `targets` gives.
     /// `None` when any step can't be inferred.
     fn members_of(
         &self,
-        members: &[String],
-        mut targets: BTreeSet<FoundNode>,
+        steps: &[Step],
+        targets: BTreeSet<FoundNode>,
     ) -> Option<BTreeSet<FoundNode>> {
-        for member in members {
-            let steps = targets
-                .iter()
-                .map(|target| self.member_targets(target, member));
-            targets = steps
+        let mut steps = steps.iter();
+        steps.try_fold(targets, |targets, step| self.step_targets(&targets, step))
+    }
+
+    /// The nodes reading `step` on each of `targets` gives. `None` when one
+    /// can't be inferred, as for an element.
+    fn step_targets(
+        &self,
+        targets: &BTreeSet<FoundNode>,
+        step: &Step,
+    ) -> Option<BTreeSet<FoundNode>> {
+        let Step::Member(name) = step else {
+            return None;
+        };
+        let found = targets
+            .iter()
+            .map(|target| self.member_targets(target, name));
+        Some(
+            found
                 .collect::<Option<Vec<_>>>()?
                 .into_iter()
                 .flatten()
-                .collect();
-        }
-        Some(targets)
+                .collect(),
+        )
     }
 
     /// The nodes the member `name` of the object of `class` in `script` can
@@ -233,10 +247,12 @@ impl Lookups<'_, '_> {
     /// The nodes that `origin`, declared in the script `path`, can be.
     fn origin_targets(&self, path: &str, origin: &Origin) -> Option<BTreeSet<FoundNode>> {
         match origin {
-            Origin::Class(name) => Some(BTreeSet::from([FoundNode {
-                script: self.resolver.class_script(name).map(str::to_string),
-                below: false,
-            }])),
+            Origin::Class(name) | Origin::Collection { class: name, .. } => {
+                Some(BTreeSet::from([FoundNode {
+                    script: self.resolver.class_script(name).map(str::to_string),
+                    below: false,
+                }]))
+            }
             Origin::Engine => Some(engine_object()),
             Origin::Lookup { line, text } => self.found.get(&(path, *line, text.as_str())).cloned(),
         }

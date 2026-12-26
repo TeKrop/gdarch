@@ -8,6 +8,11 @@ var stats: Dictionary
 var anything: Variant
 var target
 var part: Part
+var huds: Array[Hud]
+var callbacks: Array[Callable]
+var rows: Array[Dictionary]
+var grid: Array[Array]
+var loose: Array
 @onready var child = $Child
 
 

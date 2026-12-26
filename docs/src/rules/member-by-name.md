@@ -29,7 +29,8 @@ holds. `game.hud.call("refresh")` is flagged when `game` is a `Game`
 and the script of `Game` declares `var hud: Hud`. A `call()` on an
 autoload, or on a member that a parent script declares, is flagged
 too. An element of a typed array or dictionary counts as its element
-type, so the `call()` below is flagged.
+type, on its own or inside a chain such as `game.huds[0].title`, so the
+`call()` below is flagged.
 
 ```gdscript
 # flagged
@@ -60,6 +61,24 @@ In a script that the top-level `test-files` lists, a name that starts
 with `_` passes, since a test sometimes has to use private members.
 `$Game.get("_parts")` passes there, and `$Page.set("compact", true)` is
 still flagged.
+
+With `flag-unknown-receivers = true`, the rule also flags `call()`,
+`callv()` and `call_deferred()` on a receiver gdarch can't tell. In a
+project that types its code, few such calls take a real argument.
+
+```gdscript
+# passes, unless flag-unknown-receivers is on
+var nodes: Array = []
+func wake() -> void:
+    nodes[0].call("spawn")
+    $Hud.get_child(0).call("refresh")
+```
+
+The `Callable` of a project method still passes, as in
+`spawn.call_deferred("goblin")`, and so does every receiver gdarch
+knows is a `Callable`, a `Dictionary` or a `Variant`. The `Callable` of
+an engine method or a signal is flagged, as in
+`emit_signal.call_deferred("died")`.
 
 ## How to fix
 
@@ -101,15 +120,20 @@ func spawn() -> void:
 
 ## Why
 
-A call such as `call("spawn")` hides the use of `spawn` from Godot and from gdarch. Godot looks the name up only when the line runs, so a renamed method or property fails there and not when the script loads, and the editor can't complete it. Every method has a typed form: `spawn()`, `spawn.call_deferred()` or `spawn.callv(args)`, and every property can be read and written directly. A receiver typed as a `Dictionary` or a `Callable` passes, since its `get()` takes a key and its `call()` an argument. A receiver that gdarch can't tell passes too, since it may hold a `Callable`. That is a `Variant`, an element of an untyped array, or a method's `Callable` such as `emit_signal.call_deferred("died")`. It is also a member chain with a step whose declaration doesn't say what it holds, or with an engine object before the last step, as in `label.owner`. A property path such as `parameters/playback` has no typed form, so it passes. On a parameter, local, loop variable or member variable declared with no type, the rule flags `call()`, `callv()` and `call_deferred()` only, since its `get()` and `set()` most often take a `Dictionary` key. When such a variable holds a `Callable`, type it `Callable` and its `call()` passes.
+A call such as `call("spawn")` hides the use of `spawn` from Godot and from gdarch. Godot looks the name up only when the line runs, so a renamed method or property fails there and not when the script loads, and the editor can't complete it. Every method has a typed form: `spawn()`, `spawn.call_deferred()` or `spawn.callv(args)`, and every property can be read and written directly. A receiver typed as a `Dictionary` or a `Callable` passes, since its `get()` takes a key and its `call()` an argument. A `Variant` and the `Callable` of a project method pass too. A receiver that gdarch can't tell passes unless `flag-unknown-receivers` is `true`, since it may hold a `Callable`. That is an element of an untyped array, the result of a method such as `get_child(0)`, or an engine method's `Callable` such as `emit_signal.call_deferred("died")`. It is also a member chain with a step whose declaration doesn't say what it holds, or with an engine object before the last step, as in `label.owner`. A property path such as `parameters/playback` has no typed form, so it passes. On a parameter, local, loop variable or member variable declared with no type, the rule flags `call()`, `callv()` and `call_deferred()` only, since its `get()` and `set()` most often take a `Dictionary` key. When such a variable holds a `Callable`, type it `Callable` and its `call()` passes.
 
 ## Settings
 
-None besides `level`.
+| Setting | Default | Meaning |
+|---|---|---|
+| `flag-unknown-receivers` | `false` | `true` also flags `call()`, `callv()` and `call_deferred()` with a string or `StringName` literal first on a receiver gdarch can't tell. `get()` and `set()` there still pass, since such a receiver most often holds a `Dictionary`. |
+
+In `gdarch.toml`, with each setting at its default:
 
 ```toml
-[rules]
-member-by-name = "warn"
+[rules.member-by-name]
+level = "warn"
+flag-unknown-receivers = false
 ```
 
 ## Presets
