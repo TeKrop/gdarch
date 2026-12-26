@@ -1,0 +1,6 @@
+# `app/hud.tscn` writes `ClipPlayer`, but the rule reads no scene.
+[[forbid]]
+id = "no-extension"
+message = "Use the engine's own classes."
+class = ["ClipPlayer"]
+paths = ["app/**/*.gd"]

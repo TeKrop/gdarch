@@ -1,6 +1,6 @@
 //! The grammar of a `class` entry of `[[forbid]]`, and how a written name
 //! is told to be a class (SPEC.md §6.1, §6.2).
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use super::entries::glob;
 use crate::engine::GodotVersion;
@@ -60,9 +60,10 @@ impl ClassEntry {
 }
 
 /// The class names code can write: the engine classes of one Godot version,
-/// each `class_name` of the project with `GameLog.Entry` for its inner
-/// classes and enums, and the shorter names (`Entry`, `Kind`) that count
-/// only in the file that declares them and in its subclasses (SPEC.md §6.1).
+/// the classes `extension-classes` lists, each `class_name` of the project
+/// with `GameLog.Entry` for its inner classes and enums, and the shorter
+/// names (`Entry`, `Kind`) that count only in the file that declares them
+/// and in its subclasses (SPEC.md §6.1).
 #[derive(Debug)]
 pub(super) struct Classes {
     godot: GodotVersion,
@@ -74,9 +75,10 @@ pub(super) struct Classes {
 }
 
 impl Classes {
-    /// The class names of `project`, as it is checked.
-    pub(super) fn of(project: &Project) -> Self {
-        let mut global = HashSet::new();
+    /// The class names of `project`, as it is checked, and the listed
+    /// `extension_classes`.
+    pub(super) fn of(project: &Project, extension_classes: &BTreeSet<String>) -> Self {
+        let mut global: HashSet<String> = extension_classes.iter().cloned().collect();
         let mut own = HashMap::new();
         for (path, script) in &project.scripts {
             own.insert(path.as_str(), add_script_classes(script, &mut global));

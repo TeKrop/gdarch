@@ -1,4 +1,16 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://app/panel.tscn" id="1_panel"]
+
 [node name="Hud" type="Label"]
 text = "Game.label"
+
+[node name="Tick" type="Timer" parent="."]
+
+[node name="Tock" type="Timer" parent="."]
+
+[node name="Clip" type="ClipPlayer" parent="."]
+
+[node name="Timer" parent="." instance=ExtResource("1_panel")]
+
+[node name="Zone" type="Area2D" parent="."]

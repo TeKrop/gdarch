@@ -35,7 +35,9 @@ exclude = ["prototypes", "tools/**/*_old.gd"]
 ## `extension-classes`
 
 Class names a `GDExtension` library registers, which gdarch resolves as
-engine classes it knows no members of.
+engine classes it knows no members of. The `class` entries of `[[forbid]]`
+match a listed class in scripts and scenes, and any other extension class
+in scenes only.
 
 Default: `[]`.
 
@@ -46,9 +48,10 @@ extension-classes = ["Steam", "FMODStudio"]
 ## `forbid`
 
 Project rules: calls the scripts they cover must not make, listed in
-`call`, class names they must not write, listed in `class`, signals
-they must not emit, listed in `emit`, and scene properties they must
-not set, listed in `scene_property`.
+`call`, class names they must not write and node types their scenes
+must not hold, listed in `class`, signals they must not emit, listed
+in `emit`, and scene properties they must not set, listed in
+`scene_property`.
 
 ```toml
 [[forbid]]

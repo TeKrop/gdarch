@@ -27,6 +27,8 @@ tests/fixtures/forbid/app/game_log.gd:8:14: error[no-timers-or-logs] Time and lo
 tests/fixtures/forbid/app/game_log.gd:11:23: error[no-timers-or-logs] Time and log through the game clock. Matches `GameLog`.
 tests/fixtures/forbid/app/game_log.gd:12:9: error[no-timers-or-logs] Time and log through the game clock. Matches `GameLog`.
 tests/fixtures/forbid/app/glow.tres:4:1: error[layout-in-code] Set layout and shader parameters in code. Matches `shader_parameter/*`.
+tests/fixtures/forbid/app/hud.tscn:8:1: error[no-timers-or-logs] Time and log through the game clock. Matches `Timer`.
+tests/fixtures/forbid/app/hud.tscn:10:1: error[no-timers-or-logs] Time and log through the game clock. Matches `Timer`.
 tests/fixtures/forbid/app/log.gd:5:2: error[calls-through-helpers] Call through the helpers. Matches `print`.
 tests/fixtures/forbid/app/log_child.gd:1:9: error[no-timers-or-logs] Time and log through the game clock. Matches `GameLog`.
 tests/fixtures/forbid/app/log_child.gd:5:9: error[no-timers-or-logs] Time and log through the game clock. Matches `Entry`.
@@ -37,4 +39,4 @@ tests/fixtures/forbid/app/panel.tscn:11:1: error[layout-in-code] Set layout and 
 tests/fixtures/forbid/app/panel.tscn:13:1: error[layout-in-code] Set layout and shader parameters in code. Matches `metadata/clé`.
 
 Checked 13 files (9 gd, 2 tscn, 2 tres) in [TIME], 3 references not resolved, listed in --format json
-Found 30 errors and 2 warnings
+Found 32 errors and 2 warnings

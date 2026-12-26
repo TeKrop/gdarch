@@ -1,6 +1,7 @@
 //! `[[forbid]]` project rules: calls the files they cover must not make,
-//! class names they must not write, signals they must not emit and scene
-//! properties they must not set (SPEC.md §6).
+//! class names they must not write or give a node, signals they must not
+//! emit and scene properties they must not set (SPEC.md §6).
+use std::collections::BTreeSet;
 use std::ops::Range;
 use std::sync::OnceLock;
 
@@ -13,7 +14,8 @@ use entries::{Entries, Entry, entries};
 use super::{ALL_READ_TYPES, ExcludeEntries, Glob, Note, Rule, unread_reason};
 use crate::config::{Config, Forbid};
 use crate::model::{
-    Call, Error, FileKind, Project, ScriptFacts, Span, Violation, WrittenName, is_external,
+    Call, Error, FileKind, Project, Scene, SceneNode, ScriptFacts, Span, Violation, WrittenName,
+    is_external, is_tres,
 };
 
 mod call_entry;
@@ -30,6 +32,8 @@ pub(super) struct ProjectRule {
     paths: Option<Vec<Glob>>,
     exclude: ExcludeEntries,
     matchers: Matchers,
+    /// The classes that the config's `extension-classes` lists.
+    extension_classes: BTreeSet<String>,
     /// The project's class names, read on first use by a rule with
     /// `class` entries: `review` and `check` get the same project.
     classes: OnceLock<Classes>,
@@ -66,6 +70,7 @@ pub(super) fn build(config: &Config, forbid: &Forbid) -> Result<ProjectRule, Err
         paths,
         exclude,
         matchers,
+        extension_classes: config.extension_classes().clone(),
         classes: OnceLock::new(),
     })
 }
@@ -173,9 +178,9 @@ impl ProjectRule {
         }
     }
 
-    /// Adds a violation for each class name a script the rule reads writes
-    /// that one of `entries` matches, naming the first in config order:
-    /// over the class name, keyed by it (SPEC.md §6.3).
+    /// Adds a violation for each class name a script the rule reads writes,
+    /// and each node type a scene it reads writes, that one of `entries`
+    /// matches.
     fn check_classes(
         &self,
         project: &Project,
@@ -192,11 +197,43 @@ impl ProjectRule {
                 self.class_violation(file, written, classes, entries)
             }),
         );
+        let nodes = self.read_scene_nodes(project);
+        out.extend(nodes.filter_map(|(file, node)| self.node_violation(file, node, entries)));
+    }
+
+    /// Each node of a scene the rule reads, with the scene's path.
+    fn read_scene_nodes<'p>(
+        &self,
+        project: &'p Project,
+    ) -> impl Iterator<Item = (&'p String, &'p SceneNode)> {
+        let scenes = self.read_scenes(project);
+        scenes.flat_map(|(file, scene)| scene.nodes.iter().map(move |node| (file, node)))
+    }
+
+    /// Each scene or resource the rule reads, with its path.
+    fn read_scenes<'p>(
+        &self,
+        project: &'p Project,
+    ) -> impl Iterator<Item = (&'p String, &'p Scene)> {
+        let files = self.read_files(project);
+        files.filter_map(|file| Some((file, project.scenes.get(file)?)))
+    }
+
+    /// The violation at `node` in the scene `file`, when one of `entries`
+    /// matches the type its header writes: over the header, keyed by the
+    /// type (SPEC.md §6.3).
+    fn node_violation(
+        &self,
+        file: &str,
+        node: &SceneNode,
+        entries: &Entries<ClassEntry>,
+    ) -> Option<Violation> {
+        let class = node.kind.as_deref()?;
+        self.matched_class_violation(file, class, node.span, entries)
     }
 
     /// The violation at the class `written` names in `file`, when one of
-    /// `entries` matches it, naming the first in config order: over the
-    /// class name, keyed by it (SPEC.md §6.3).
+    /// `entries` matches it: over the class name, keyed by it (SPEC.md §6.3).
     fn class_violation(
         &self,
         file: &str,
@@ -205,6 +242,18 @@ impl ProjectRule {
         entries: &Entries<ClassEntry>,
     ) -> Option<Violation> {
         let (class, span) = classes.class_in(file, written)?;
+        self.matched_class_violation(file, class, span, entries)
+    }
+
+    /// The violation at `span` in `file`, keyed by `class`, when one of
+    /// `entries` matches `class`, naming the first in config order.
+    fn matched_class_violation(
+        &self,
+        file: &str,
+        class: &str,
+        span: Span,
+        entries: &Entries<ClassEntry>,
+    ) -> Option<Violation> {
         let mut parsed = entries.parsed.iter();
         let entry = parsed.find(|entry| entry.matcher.matches(class))?;
         let message = self.matched_message(&entry.text);
@@ -213,7 +262,8 @@ impl ProjectRule {
 
     /// The class names of `project`, read once per rule.
     fn classes(&self, project: &Project) -> &Classes {
-        self.classes.get_or_init(|| Classes::of(project))
+        self.classes
+            .get_or_init(|| Classes::of(project, &self.extension_classes))
     }
 
     /// The config warnings at the `class` entries `entries` (SPEC.md §6.2).
@@ -224,10 +274,56 @@ impl ProjectRule {
         }
         let known = self.classes(project);
         let notes = entries.parsed.iter();
-        let notes = notes.filter_map(|entry| Some((entry, class_message(project, known, entry)?)));
+        let notes =
+            notes.filter_map(|entry| Some((entry, self.class_message(project, known, entry)?)));
         notes
             .map(|(entry, message)| Note::at(entry.span.clone(), message))
             .collect()
+    }
+
+    /// The config warning message for the `class` entry `entry` when it names
+    /// an autoload, names no class code can write, or matches none with `*`
+    /// (SPEC.md §6.2). `None` when it names or matches a class, or a node type
+    /// of a scene the rule reads.
+    fn class_message(
+        &self,
+        project: &Project,
+        known: &Classes,
+        entry: &Entry<ClassEntry>,
+    ) -> Option<String> {
+        let text = &entry.text;
+        if project
+            .autoloads
+            .iter()
+            .any(|autoload| autoload.name == *text)
+        {
+            return Some(format!(
+                "`class` entry `{text}` names an autoload, which is no class: \
+                 forbid its use with `forbidden-use`"
+            ));
+        }
+        if known.any_matches(&entry.matcher) || self.reads_node_type(project, &entry.matcher) {
+            return None;
+        }
+        let verb = if entry.matcher.is_glob() {
+            "matches"
+        } else {
+            "names"
+        };
+        let godot = project.godot;
+        Some(format!(
+            "`class` entry `{text}` {verb} no class of Godot {godot}, `extension-classes` or the \
+             project, no enum of the project and no node type of a scene the rule reads, \
+             so it flags nothing"
+        ))
+    }
+
+    /// Whether `entry` matches the type of a node in a scene the rule reads,
+    /// such as an extension's class that `extension-classes` doesn't list.
+    fn reads_node_type(&self, project: &Project, entry: &ClassEntry) -> bool {
+        let nodes = self.read_scene_nodes(project);
+        let mut types = nodes.filter_map(|(_, node)| node.kind.as_deref());
+        types.any(|class| entry.matches(class))
     }
 
     /// Each fact that `of` picks in a script the rule reads, with the
@@ -284,34 +380,40 @@ impl ProjectRule {
 }
 
 impl Matchers {
-    /// Whether the rule reads the project file `file` by its type: `call`,
-    /// `class` and `emit` read `.gd` files, `scene_property` reads `.tscn`
-    /// and `.tres` files (SPEC.md §6.1).
+    /// Whether the rule reads the project file `file` by its type: `call`
+    /// and `emit` read `.gd` files, `class` reads `.gd` and `.tscn` files,
+    /// `scene_property` reads `.tscn` and `.tres` files (SPEC.md §6.1).
     fn reads_type(&self, file: &str) -> bool {
         match FileKind::of(file) {
             Some(FileKind::Script) => self.reads_scripts(),
-            Some(FileKind::Scene) => self.reads_scenes(),
+            // A `.tres` file holds no node.
+            Some(FileKind::Scene) if is_tres(file) => self.reads_properties(),
+            Some(FileKind::Scene) => self.reads_properties() || self.reads_classes(),
             _ => false,
         }
     }
 
     /// Whether the rule reads `.gd` files.
     const fn reads_scripts(&self) -> bool {
-        !(self.calls.parsed.is_empty()
-            && self.classes.parsed.is_empty()
-            && self.emits.parsed.is_empty())
+        self.reads_classes() || !(self.calls.parsed.is_empty() && self.emits.parsed.is_empty())
     }
 
-    /// Whether the rule reads `.tscn` and `.tres` files.
-    const fn reads_scenes(&self) -> bool {
+    /// Whether the rule reads class names, in `.gd` and `.tscn` files.
+    const fn reads_classes(&self) -> bool {
+        !self.classes.parsed.is_empty()
+    }
+
+    /// Whether the rule reads properties, in `.tscn` and `.tres` files.
+    const fn reads_properties(&self) -> bool {
         !self.scene_properties.parsed.is_empty()
     }
 
     /// The file types the rule reads, as a config error names them.
     const fn read_types(&self) -> &'static str {
-        match (self.reads_scripts(), self.reads_scenes()) {
+        match (self.reads_scripts(), self.reads_properties()) {
             (true, true) => ALL_READ_TYPES,
             (false, true) => "`.tscn` or `.tres`",
+            _ if self.reads_classes() => "`.gd` or `.tscn`",
             _ => "`.gd`",
         }
     }
@@ -351,34 +453,4 @@ impl Rule for ProjectRule {
         notes.extend(self.exclude.unused(covered));
         Ok(notes)
     }
-}
-
-/// The config warning message for the `class` entry `entry` when it names
-/// an autoload, names no class code can write, or matches none with `*`
-/// (SPEC.md §6.2). `None` when it names or matches a class.
-fn class_message(project: &Project, known: &Classes, entry: &Entry<ClassEntry>) -> Option<String> {
-    let text = &entry.text;
-    if project
-        .autoloads
-        .iter()
-        .any(|autoload| autoload.name == *text)
-    {
-        return Some(format!(
-            "`class` entry `{text}` names an autoload, which is no class: \
-             forbid its use with `forbidden-use`"
-        ));
-    }
-    if known.any_matches(&entry.matcher) {
-        return None;
-    }
-    let verb = if entry.matcher.is_glob() {
-        "matches"
-    } else {
-        "names"
-    };
-    let godot = project.godot;
-    Some(format!(
-        "`class` entry `{text}` {verb} no class of Godot {godot} and no `class_name`, \
-         inner class or enum of the project, so it flags nothing"
-    ))
 }

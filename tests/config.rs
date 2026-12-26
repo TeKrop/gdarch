@@ -356,7 +356,8 @@ fn require_rules_flag_each_missing_companion_once() {
 /// signal, so `tween.finished.emit()` and `tween.emit_signal("finished")` do too.
 /// Its `class` rule keys `var timer: Timer` and `Timer.new()` as `Timer`, and
 /// `GameLog.Kind.MOVE` as `GameLog.Kind`. Its `scene_property` rule keys
-/// `pivot_offset` on two nodes of `app/panel.tscn` as `pivot_offset`.
+/// `pivot_offset` on two nodes of `app/panel.tscn` as `pivot_offset`. The
+/// `class` rule keys two `Timer` nodes of `app/hud.tscn` as `Timer`.
 #[test]
 fn calls_that_differ_in_their_arguments_share_one_baseline_entry() {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("forbid-call-keys");
@@ -381,6 +382,8 @@ fn calls_that_differ_in_their_arguments_share_one_baseline_entry() {
     assert!(baseline.contains(entry), "{baseline}");
     let entry = "\"rule\": \"layout-in-code\",\n      \"path\": \"app/panel.tscn\",\n      \"key\": \"pivot_offset\",\n      \"count\": 2";
     assert!(baseline.contains(entry), "{baseline}");
+    let entry = "\"rule\": \"no-timers-or-logs\",\n      \"path\": \"app/hud.tscn\",\n      \"key\": \"Timer\",\n      \"count\": 2";
+    assert!(baseline.contains(entry), "{baseline}");
 }
 
 /// The short names `Entry` and `Kind` of `forbid.toml`'s `class` rule name
@@ -397,6 +400,56 @@ fn a_short_class_name_gets_no_warning() {
             "{warnings:?}"
         );
     }
+}
+
+/// A `class` entry gets no warning when `extension-classes` lists it, or
+/// when a scene writes it as a node's type: that node is flagged.
+#[test]
+fn an_extension_class_entry_gets_no_warning() {
+    let config = fixture("config").join("forbid-class-extension.toml");
+    let outcome = check_config(&fixture("forbid"), config).unwrap();
+    assert!(outcome.warnings.is_empty(), "{:?}", outcome.warnings);
+    let report = report(&outcome);
+    assert!(
+        report.contains("app/hud.tscn:12:1: error[no-extension]"),
+        "{report}"
+    );
+}
+
+/// A node type counts only in a scene the rule reads: `ClipPlayer` warns
+/// when `paths` leaves out the scene that writes it.
+#[test]
+fn a_node_type_of_an_unread_scene_warns() {
+    let config = fixture("config").join("forbid-class-unread-scene.toml");
+    let outcome = check_config(&fixture("forbid"), config).unwrap();
+    let warnings: Vec<String> = outcome.warnings.iter().map(ToString::to_string).collect();
+    assert!(
+        warnings.len() == 1 && warnings[0].contains("`class` entry `ClipPlayer` names no class"),
+        "{warnings:?}"
+    );
+}
+
+/// A `class` entry matches the type of a node as written: not its base
+/// class, nor the type of a `[sub_resource]` or `[ext_resource]`.
+#[test]
+fn a_class_entry_matches_only_the_written_node_type() {
+    let config = fixture("config").join("forbid-class-node-types.toml");
+    let outcome = check_config(&fixture("forbid"), config).unwrap();
+    let report = report(&outcome);
+    assert_eq!(report.matches("error[node-types]").count(), 1, "{report}");
+    assert!(report.contains("Matches `Area2D`."), "{report}");
+}
+
+/// A `.tres` file holds no node, so a rule with only `class` reads none.
+#[test]
+fn a_class_rule_reads_no_resource_file() {
+    let config = fixture("config").join("forbid-class-paths-resource.toml");
+    let error = check_config(&fixture("forbid"), config).unwrap_err();
+    let error = error.to_string();
+    assert!(
+        error.contains("`app/glow.tres` matches no `.gd` or `.tscn` file"),
+        "{error}"
+    );
 }
 
 #[test]

@@ -137,7 +137,7 @@ The parser stays swappable. Switching to a gdsyntax fork is a `Cargo.toml` chang
 `.tscn` and `.tres` share one text format (`ResourceLoaderText`). gdarch parses it properly, not line by line. `SceneFacts` holds:
 
 - `ext_resource` entries with `uid`, `path` and `type`, and `sub_resource` entries;
-- the node tree from `[node name= parent= type=]` headers, root first, with `instance=ExtResource(...)`, `groups=[...]` and `unique_name_in_owner = true`;
+- the node tree from `[node name= parent= type=]` headers, root first, with `instance=ExtResource(...)`, `groups=[...]` and `unique_name_in_owner = true`. The `class` matcher reads the `type` of these headers (6.1);
 - `script = ExtResource(...)`, and `SubResource(...)` for built-in scripts stored in `script/source`;
 - `[connection signal= from= to= method=]` entries with `flags`, `binds` and `unbinds`;
 - `[editable path=]` entries;
@@ -555,7 +555,7 @@ A `[[forbid]]` rule matches facts, never text. The set of matchers is closed, an
 | Matcher | Reads | Matches |
 |---|---|---|
 | `call` | `.gd` | A call expression, by the callee and the receiver chain as written: `print(x)`, `Time.get_ticks_msec()`, `get_tree().change_scene_to_file(p)`, `Log.info(x)`. Any callee, engine or project. `call`, `emit_signal` and `connect` are ordinary methods here, with no condition on their arguments. A function named without a call (`timeout.connect(print)`, `Callable(self, "print")`) doesn't match. |
-| `class` | `.gd` | A class name written in code, engine (`Area2D`, `Timer`, `PhysicsServer2D`) or project (`class_name`, inner class, enum), in any position: a variable, parameter or return type, `is`, `as`, `extends`, `Foo.new()`, the receiver of a static call. The whole written name counts: `GameLog.Entry` names the inner class and `GameLog.Kind.MOVE` the enum `GameLog.Kind`, not `GameLog`, while `GameLog.new()` names `GameLog`. gdarch tells them apart from what the project declares. A declaration never matches: `class_name GameLog`, `class Entry:` and `enum Kind` create the name and don't use it. The `extends` part of a declaration does (`class Entry extends GameLog:` flags `GameLog`), and so do uses in the declaring file. Autoload names are not classes. |
+| `class` | `.gd`, `.tscn` | In a script, a class name written in code, engine (`Area2D`, `Timer`, `PhysicsServer2D`), extension (listed in `extension-classes`, 7.2) or project (`class_name`, inner class, enum), in any position: a variable, parameter or return type, `is`, `as`, `extends`, `Foo.new()`, the receiver of a static call. The whole written name counts: `GameLog.Entry` names the inner class and `GameLog.Kind.MOVE` the enum `GameLog.Kind`, not `GameLog`, while `GameLog.new()` names `GameLog`. gdarch tells them apart from what the project declares. A declaration never matches: `class_name GameLog`, `class Entry:` and `enum Kind` create the name and don't use it. The `extends` part of a declaration does (`class Entry extends GameLog:` flags `GameLog`), and so do uses in the declaring file. Autoload names are not classes. In a scene, the `type` a `[node]` header writes: `[node name="Zone" type="Area2D" parent="."]`. The types of `[sub_resource]` and `[ext_resource]` entries don't match. An extension class that `extension-classes` doesn't list matches only in a scene. |
 | `emit` | `.gd` | An emit of a named signal, with its receiver as written: `tween.finished.emit()`, and `tween.emit_signal("finished")` with a literal name. |
 | `scene_property` | `.tscn`, `.tres` | A `key = value` property line in a `[node]`, `[sub_resource]` or `[resource]` section, by its key. No node type filter. |
 
@@ -565,7 +565,10 @@ Known limits, all from matching what the code writes:
 
 - `var t := Time` then `t.get_ticks_msec()` doesn't match `Time.get_*`.
 - A name is never resolved. In `game_log.gd` or a subclass of `GameLog`, `Entry.new()` and `var e: Entry` don't match `GameLog.Entry`. A rule that wants them adds `Entry`.
-- With no position filter, `class = ["*Spell"]` flags `Spell` in every position, so it can't ban `is *Spell` and keep `var ward: WardSpell`. Such a rule lists its classes.
+- An instanced node, or a node an inherited scene overrides, has no `type` in its header, so it never matches.
+- Godot writes the engine class of a node, never the `class_name` of its script (`SceneState::_parse_node`, `scene/resources/packed_scene.cpp`, 4.7-stable, lines 1052-1064; 4.8-stable, lines 1136-1148). `class = ["Player"]` flags no node that runs `player.gd`. The entry gives no warning, since it can match in a script.
+- A subclass never matches its base: `CollisionObject2D` doesn't flag an `Area2D`, in a script or a scene.
+- With no position filter, `class = ["*Spell"]` flags `Spell` in every position, so it can't ban `is *Spell` and keep `var ward: WardSpell`. Such a rule lists its classes. `class = ["Node"]` also flags each `Node` of a scene. A rule for scripts only sets `paths = ["app/**/*.gd"]`.
 
 Project rules don't match member access by name, field writes, declarations, literal arguments (`has_feature("editor")`), substrings of identifiers, comparisons, dictionary literals or string contents. Checks like these go to a separate script.
 
@@ -614,7 +617,7 @@ Config errors, in every matcher: a bare string instead of a list, an empty list,
 Config warnings (7.10):
 
 - a duplicate entry in one list;
-- a `class` entry without `*` that names no class of the target Godot version and no `class_name`, inner class or enum of the project, or a `class` entry with `*` that matches none of them. gdarch knows no engine enums, so `Node.ProcessMode` gets this warning too. An entry with no dot that is the short name of a project inner class or enum (`Entry`, `Kind`) gets none, since it matches code the file writes. Like a port no script extends, the rule isn't wrong, it does nothing;
+- a `class` entry without `*` that names no class of the target Godot version, no class `extension-classes` lists, no `class_name`, inner class or enum of the project and no node type of a scene the rule reads, or a `class` entry with `*` that matches none of them. gdarch knows no engine enums, so `Node.ProcessMode` gets this warning too. An entry with no dot that is the short name of a project inner class or enum (`Entry`, `Kind`) gets none, since it matches code the file writes. Like a port no script extends, the rule isn't wrong, it does nothing;
 - a `class` entry that names an autoload, with its own message, which points to `forbidden-use`.
 
 `call`, `emit` and `scene_property` entries get no name check. A typo such as `call = ["prnt"]` looks the same as a rule the project respects.
@@ -622,7 +625,7 @@ Config warnings (7.10):
 ### 6.3 Violations
 
 - One violation per occurrence, not one per line.
-- The span follows 10.1: the whole call expression for `call` and `emit`, from the written receiver chain to the closing parenthesis, over several lines when the call is split; the whole written class name for `class`; the property from its key to the end of its value for `scene_property`.
+- The span follows 10.1: the whole call expression for `call` and `emit`, from the written receiver chain to the closing parenthesis, over several lines when the call is split; the whole written class name for `class` in a script, and the `[node]` header in a scene; the property from its key to the end of its value for `scene_property`.
 - The message is the rule's `message`, then ``Matches `<entry>`.``, with the entry as written in the config:
 
 ```text
@@ -642,10 +645,11 @@ The baseline key is the code rewritten as the narrowest entry that would match i
 | `emit` | `self.finished.emit()` | `finished` |
 | `class` | `var t: Timer` and `Timer.new()` in one file | `Timer`, count 2 |
 | `class` | `GameLog.Kind.MOVE` | `GameLog.Kind` |
+| `class` | `type="Timer"` on two nodes of one scene | `Timer`, count 2 |
 | `scene_property` | `pivot_offset = Vector2(8, 8)` on two nodes of one scene | `pivot_offset`, count 2 |
 
 - `call` and `emit`: the receiver chain as written with a leading `self.` dropped, `()` kept on a called segment and arguments dropped in every segment. A receiver an entry can't write (`$Anim`, `%Name`, `a[0]`, `super`) stays as written, whitespace collapsed and comments dropped. An emit keys by the signal and its receiver chain, so both ways to emit give one key.
-- `class`: the whole class name the matcher recognized, without the members after it and without its position.
+- `class`: the whole class name the matcher recognized, without the members after it and without its position. In a scene, the node's type, without its name or path.
 - `scene_property`: the key alone, without the node path or the value, so renaming a node in the editor makes no entry stale.
 
 Reformatting a call, changing an argument or editing the config entry (`Time.get_ticks_msec` to `Time.get_*`) changes no key. `get_node("A").play()` and `get_node("B").play()` share one key with a count of 2.
@@ -764,7 +768,7 @@ app/ui/hud.gd: error[tests-mirror-app] tests/ mirrors app/. Missing `tests/ui/`.
 |---|---|
 | `preset` | one preset name: `recommended`, `strict` or a custom one. Not a list. |
 | `exclude` | gitignore patterns that remove files from the project. They aren't vertices, get no violations, and dependencies into them aren't counted. Applies on top of `.gdignore`. `addons/` stays external without it. Project rules don't read these files either (6.4). |
-| `extension-classes` | the class names a GDExtension library registers, which gdarch can't read from the compiled library. A listed name resolves like an engine class with no known members (4.4). An entry that isn't a GDScript identifier is a config error. A dump made in the project fills the list: `jq -r '.classes[] \| select(.api_type == "extension") \| .name' extension_api.json`. |
+| `extension-classes` | the class names a GDExtension library registers, which gdarch can't read from the compiled library. A listed name resolves like an engine class with no known members (4.4), and counts as a class name for the `class` entries of `[[forbid]]`, in scripts too (6.1). An extension class that isn't listed matches them only in scenes. An entry that isn't a GDScript identifier is a config error. A dump made in the project fills the list: `jq -r '.classes[] \| select(.api_type == "extension") \| .name' extension_api.json`. |
 | `wiring-scripts` | project-relative globs of the scripts that create the project's objects and pass them to the code that uses them, such as `["main.gd"]`, anchored at the project root. `port-only-use` lets them name adapters, and `fan-out` doesn't flag them. A glob that matches no file, or a file that isn't `.gd`, is a config error. A wiring script still counts as a user of each file it depends on, in `fan-in`. |
 | `test-files` | project-relative globs of the test files, helpers included, such as `["tests"]`, anchored at the project root. `fan-in` and `unused-file` don't count one as a user. `fan-out`, `foreign-node-access`, `long-node-path`, `node-search`, `port-only-use`, `public-interface` and `unused-file` report no violation on one. The list is fixed, not a setting. Every other rule treats a test file like any project file, `[[forbid]]` and `[[require]]` included. A glob that matches no project file is a config error. |
 | `[presets.<name>]` | a custom preset, see 7.3 |
@@ -1698,3 +1702,4 @@ Places where the tickets left a gap or disagreed, and the reading this spec take
 | [The baseline key of a project rule violation](https://github.com/TeKrop/gdarch/issues/325) | `[[forbid]]` keys |
 | [How a class or scene_property entry is written](https://github.com/TeKrop/gdarch/issues/326) | `class` and `scene_property` entries, `*` |
 | [Does a class declaration match the class matcher](https://github.com/TeKrop/gdarch/issues/327) | declarations never match |
+| [A [[forbid]] matcher for the node types of a scene](https://github.com/TeKrop/gdarch/issues/371) | `class` reads node types |
