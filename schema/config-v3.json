@@ -879,7 +879,7 @@
       }
     },
     "wiring-scripts": {
-      "description": "Project-relative globs of the scripts that create the project's objects and\npass them to the code that uses them. `port-only-use` lets them name\nadapters, except to type what they keep, and `overloaded-script` doesn't\nflag them.",
+      "description": "Project-relative globs of the scripts that create the project's objects and\npass them to the code that uses them. `port-only-use` lets them name\nadapters, except as the type of a member variable, a parameter or a return\nvalue, and `overloaded-script` doesn't flag them.",
       "type": "array",
       "default": [],
       "items": {

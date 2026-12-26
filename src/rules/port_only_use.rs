@@ -104,10 +104,12 @@ declare_rule! {
     /// A wiring script still types what it keeps with the port. An adapter in
     /// the type of a member variable, a parameter or a return value is flagged
     /// there, `@export` variables included. So is a type that `:=` infers from
-    /// `FileStorage.new()` or `as FileStorage`. A local variable may have the
-    /// adapter's type, so the script can configure the adapter before it hands
-    /// it over. A type written through a constant, as in
-    /// `const Adapter = preload("file_storage.gd")`, isn't flagged.
+    /// `FileStorage.new()`, `preload("file_storage.gd").new()` or
+    /// `as FileStorage`. A local variable may have the adapter's type, so the
+    /// script can configure the adapter before it hands it over. An enum or an
+    /// inner class of the adapter, as in `FileStorage.Mode`, isn't flagged. A
+    /// type written through a constant, as in
+    /// `const Adapter = preload("file_storage.gd")`, isn't either.
     ///
     /// A script that the top-level `test-files` lists may name adapters too,
     /// since the test of an adapter has to create it.
@@ -126,7 +128,7 @@ declare_rule! {
     meta: Meta {
         id: "port-only-use",
         summary: "Code that names a port's adapter outside the wiring",
-        help: "Use the port's `class_name` and set the adapter in `wiring-scripts` or a scene",
+        help: "Type it with the port's `class_name`, and set it in `wiring-scripts` or a scene",
         family: Family::Boundaries,
         scope: Scope::Line,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],
@@ -279,9 +281,11 @@ impl Rule for PortOnlyUse {
         let ports = all_script_files("port", &self.ports, &project.files).unwrap_or_default();
         let adapters = adapters(project, &ports);
         let named = project.dependencies.iter().filter(|d| names_in_code(d));
-        let checked = named.filter(|d| !project.is_test(&d.from));
-        let found = checked.filter_map(|d| Some((d, *adapters.get(d.to.as_str())?)));
-        out.extend(found.filter_map(|(d, port)| violation(project, d, port)));
+        let found = named.filter_map(|d| Some((d, *adapters.get(d.to.as_str())?)));
+        out.extend(found.filter_map(|(d, port)| {
+            let place = flagged_place(project, d)?;
+            Some(violation(d, port, place))
+        }));
     }
 
     fn review(&self, project: &Project) -> Result<Vec<Note>, Note> {
@@ -328,26 +332,30 @@ fn types_what_it_keeps(project: &Project, d: &Dependency) -> bool {
     facts.is_some_and(|facts| facts.kept_types.contains(&d.span))
 }
 
-/// The violation for `d`, which names an adapter of `port`. `None` when a
-/// wiring script names it for anything but the type of what it keeps.
-fn violation(project: &Project, d: &Dependency, port: &str) -> Option<Violation> {
-    let wiring = project.listed.wiring_scripts.contains(&d.from);
-    if wiring && !types_what_it_keeps(project, d) {
+/// How the message says where `d` names an adapter, or `None` where it may: in
+/// a test file, and in a wiring script for anything but the type of what the
+/// script keeps.
+fn flagged_place(project: &Project, d: &Dependency) -> Option<&'static str> {
+    if project.is_test(&d.from) {
         return None;
     }
-    let place = if wiring {
-        "as the type of a member variable, a parameter or a return value"
-    } else {
-        "outside its own file and the wiring scripts"
-    };
-    Some(Violation {
+    if !project.listed.wiring_scripts.contains(&d.from) {
+        return Some("outside its own file and the wiring scripts");
+    }
+    types_what_it_keeps(project, d)
+        .then_some("as the type of a member variable, a parameter or a return value")
+}
+
+/// The violation for `d`, which names an adapter of `port` at `place`.
+fn violation(d: &Dependency, port: &str, place: &str) -> Violation {
+    Violation {
         rule: PortOnlyUse::META.id.into(),
         path: d.from.clone(),
         span: Some(d.span),
         message: format!("names `{}`, an adapter of the port `{port}`, {place}", d.to),
         key: vec![(d.from.clone(), d.to.clone())],
         ..Violation::default()
-    })
+    }
 }
 
 #[cfg(test)]
@@ -429,6 +437,9 @@ mod tests {
             "func f():\n\tvar a := File.new()",
             "func f():\n\tfor a: File in []: pass",
             "func f(a): return a is File",
+            "var a: File.Mode",
+            "var a: Dictionary[String, File.Inner]",
+            "var a := $File as File.Inner",
             "func f(): return load(\"res://file.gd\").new()",
         ];
         for source in passing {

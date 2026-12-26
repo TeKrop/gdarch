@@ -156,8 +156,7 @@ fn unparenthesized(expr: ast::Expr) -> Option<ast::Expr> {
 /// The class member variable `node` declares, with what it holds, when its
 /// declaration says.
 pub(super) fn member_type(tree: &SyntaxTree, node: &SyntaxNode) -> Option<MemberType> {
-    let var = ast::Var::cast(node.clone())?;
-    node.parent().filter(is_class_body)?;
+    let var = ast::Var::cast(node.clone()).filter(|_| is_member_variable(node))?;
     Some(MemberType {
         class: class_of(node),
         name: var.name()?.text().to_string(),
@@ -383,8 +382,13 @@ fn class_member(at: &SyntaxNode, name: &str) -> Option<SyntaxNode> {
     named.next().map(|var| var.syntax().clone())
 }
 
+/// Whether `node` declares a member variable of a class.
+pub(super) fn is_member_variable(node: &SyntaxNode) -> bool {
+    node.kind() == SyntaxKind::VAR && node.parent().is_some_and(|parent| is_class_body(&parent))
+}
+
 /// Whether `node` holds a class's members: the file, or an inner class body.
-pub(super) fn is_class_body(node: &SyntaxNode) -> bool {
+fn is_class_body(node: &SyntaxNode) -> bool {
     matches!(
         node.kind(),
         SyntaxKind::SOURCE_FILE | SyntaxKind::CLASS_BODY

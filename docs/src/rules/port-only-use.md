@@ -31,10 +31,12 @@ hand them to the code that uses them, so they may name adapters. With no
 A wiring script still types what it keeps with the port. An adapter in
 the type of a member variable, a parameter or a return value is flagged
 there, `@export` variables included. So is a type that `:=` infers from
-`FileStorage.new()` or `as FileStorage`. A local variable may have the
-adapter's type, so the script can configure the adapter before it hands
-it over. A type written through a constant, as in
-`const Adapter = preload("file_storage.gd")`, isn't flagged.
+`FileStorage.new()`, `preload("file_storage.gd").new()` or
+`as FileStorage`. A local variable may have the adapter's type, so the
+script can configure the adapter before it hands it over. An enum or an
+inner class of the adapter, as in `FileStorage.Mode`, isn't flagged. A
+type written through a constant, as in
+`const Adapter = preload("file_storage.gd")`, isn't either.
 
 A script that the top-level `test-files` lists may name adapters too,
 since the test of an adapter has to create it.
