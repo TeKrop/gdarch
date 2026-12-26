@@ -8,7 +8,7 @@ info:
     - "--warn"
     - all
     - "--error"
-    - fan-out
+    - overloaded-script
     - "--statistics"
 ---
 success: false

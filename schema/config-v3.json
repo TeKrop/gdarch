@@ -871,7 +871,7 @@
       "default": {}
     },
     "test-files": {
-      "description": "Project-relative globs of the test files, such as test suites and their\nhelpers. They stay in the project. `unused-file` doesn't count them as\nusers. `foreign-node-access`, `long-node-path`, `node-search`,\n`overloaded-script`, `port-only-use`, `public-interface` and\n`unused-file` don't flag them. Every other rule treats them like any project file.",
+      "description": "Project-relative globs of the test files, such as test suites and their\nhelpers. They stay in the project. `unused-file` doesn't count them as\nusers. `foreign-node-access`, `long-node-path`, `node-search`,\n`overloaded-script`, `port-only-use`, `public-interface` and\n`unused-file` don't flag them. Every other rule treats them like any\nproject file.",
       "type": "array",
       "default": [],
       "items": {

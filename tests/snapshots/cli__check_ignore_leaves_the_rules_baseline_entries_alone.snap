@@ -6,7 +6,7 @@ info:
     - check
     - tests/fixtures/baseline
     - "--ignore"
-    - fan-out
+    - overloaded-script
     - "--ignore"
     - no-print
 ---

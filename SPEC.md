@@ -1457,7 +1457,7 @@ No aliases, no `watch` and no `new-rule` scaffold.
 
 - **Runner.** `cargo insta test --unreferenced reject` runs unit tests, integration tests and doctests, and fails when a `.snap` file belongs to no test.
 - **Script rules** are tested by their doc-comment examples. A test pulls each `gdscript` block out of `DOCS` and expects at least one violation of that rule for a flagged block and none for a clean one.
-- **Fixture rules.** A rule whose check needs more than one file has `tests/fixtures/<rule-id>/` with a `project.godot`, a `gdarch.toml` that enables only that rule, and the files. An integration test runs `gdarch::check` on each fixture and snapshots the `regular` output. These rules are `dependency-cycle`, `class-ref-cycle`, `folder-cycle`, `layer-dependency`, `fan-in`, `fan-out`, `port-only-use`, `protected-use`, `forbidden-use`, `local-bus-signal`, `node-path-leaves-scene`, `scene-inheritance-depth`, `editable-children`, `signal-bubbling`, `allowed-autoloads`, `missing-resource-path` and `dropped-scene-child`.
+- **Fixture rules.** A rule whose check needs more than one file has `tests/fixtures/<rule-id>/` with a `project.godot`, a `gdarch.toml` that enables only that rule, and the files. An integration test runs `gdarch::check` on each fixture and snapshots the `regular` output. These rules are `dependency-cycle`, `class-ref-cycle`, `folder-cycle`, `layer-dependency`, `overloaded-script`, `port-only-use`, `protected-use`, `forbidden-use`, `local-bus-signal`, `node-path-leaves-scene`, `scene-inheritance-depth`, `editable-children`, `signal-bubbling`, `allowed-autoloads`, `missing-resource-path` and `dropped-scene-child`.
 - **Facts.** Extraction of `discover`, `script`, `scene` and `project` is snapshot-tested on a fixture.
 - **Formats.** Each output format has its own snapshot tests, and `json` is checked against `output-v2.json`.
 - **Baseline.** Snapshot tests on a fixture cover a grown count, a swap, a stale entry and a lowered threshold value.
@@ -1479,7 +1479,7 @@ No aliases, no `watch` and no `new-rule` scaffold.
 | Introduction and getting started: install, first run, reading the output | hand |
 | Rules index: one table per family, each rule with what it flags, its presets and its level | generated |
 | One page per family, `rules/<family>/index.md`, with its description and its table. The file name makes it the index page of the family's nav section, which holds the family's rule pages | generated |
-| One page per built-in rule (26) | generated |
+| One page per built-in rule (29) | generated |
 | Presets: one table of the rules any preset holds, with what each flags and its level in each preset | generated |
 | Sources: every source, with the rules that cite it | generated |
 | Project rules guide | hand |
@@ -1634,7 +1634,7 @@ Places where the tickets left a gap or disagreed, and the reading this spec take
 
 - **25 rules, not 22.** [Rules for the gaps in the teklondike audit](https://github.com/TeKrop/gdarch/issues/17) counted "18 to 22, strict adds 12" without `folder-cycle`, which [Folder-level dependency cycles](https://github.com/TeKrop/gdarch/issues/16) had added. [Which import-linter contracts gdarch offers](https://github.com/TeKrop/gdarch/issues/109) added `protected-use`. Every amendment together gives 11 in `recommended`, 13 more in `strict`, and `allowed-autoloads`. [Split class-ref cycles out of dependency-cycle into a strict rule](https://github.com/TeKrop/gdarch/issues/190) added `class-ref-cycle`. `folder-cycle` moved from `strict` to `recommended` because its sources are verified, as `dependency-cycle`'s are. [Revisit the forbidden contract for "A may not use X"](https://github.com/TeKrop/gdarch/issues/297) added `forbidden-use`, which #109 had rejected: a layer stack puts each file in one layer of one order, so banning A from B and C from D also bans A from D and C from B, and `protected-use` warns on every folder its `allow` lists only to leave one out.
 - **The `std::fs` ban** was handed to [Speed targets and a cache-ready pipeline](https://github.com/TeKrop/gdarch/issues/27) after it closed, and nobody decided it. The user decided it while this spec was written: ban, with `discover`, `config` and `baseline` exempt (12.7, 13.4).
-- **Threshold key names.** Config uses `max` for every single-threshold rule, following an example in that ticket and the "named after the threshold" rule in [Config format and preset selection](https://github.com/TeKrop/gdarch/issues/7).
+- **Threshold key names.** Config uses `max` for every single-threshold rule, following an example and the "named after the threshold" rule in [Config format and preset selection](https://github.com/TeKrop/gdarch/issues/7).
 - **Cycle baseline entries.** "Keyed by rule ID, from-file and to-file" maps to the entry shape as `path` = from-file and `key` = to-file.
 - **Per-rule baseline keys** for rules the baseline ticket didn't name one by one follow its categories: node path rules key on the path or call as written, `editable-children` on the subscene path, `static-var` on the variable name, depth rules on `depth`.
 - **Tangle fields in JSON.** The tickets say `json` "lists the member files and every dependency" without naming fields. This spec adds `members` and puts dependencies in `related` with target and mechanism.
@@ -1708,3 +1708,4 @@ Places where the tickets left a gap or disagreed, and the reading this spec take
 | [How a class or scene_property entry is written](https://github.com/TeKrop/gdarch/issues/326) | `class` and `scene_property` entries, `*` |
 | [Does a class declaration match the class matcher](https://github.com/TeKrop/gdarch/issues/327) | declarations never match |
 | [A [[forbid]] matcher for the node types of a scene](https://github.com/TeKrop/gdarch/issues/371) | `class` reads node types |
+| [Replace fan-in and fan-out with overloaded-script, for large scripts with many dependencies](https://github.com/TeKrop/gdarch/issues/374) | `overloaded-script` |

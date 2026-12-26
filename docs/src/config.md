@@ -142,7 +142,8 @@ Project-relative globs of the test files, such as test suites and their
 helpers. They stay in the project. `unused-file` doesn't count them as
 users. `foreign-node-access`, `long-node-path`, `node-search`,
 `overloaded-script`, `port-only-use`, `public-interface` and
-`unused-file` don't flag them. Every other rule treats them like any project file.
+`unused-file` don't flag them. Every other rule treats them like any
+project file.
 
 Default: `[]`.
 

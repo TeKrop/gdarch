@@ -6,7 +6,7 @@ tags:
 
 # :lucide-link: Coupling
 
-How files depend on each other: cycles, files that many others use or that use many others, global state and deep inheritance.
+How files depend on each other: cycles, large scripts that use many files, global state and deep inheritance.
 
 | Rule | What it flags | Presets | Default level |
 |---|---|---|---|

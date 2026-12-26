@@ -317,7 +317,8 @@ Project-relative globs of the test files, such as test suites and their
 helpers. They stay in the project. `unused-file` doesn't count them as
 users. `foreign-node-access`, `long-node-path`, `node-search`,
 `overloaded-script`, `port-only-use`, `public-interface` and
-`unused-file` don't flag them. Every other rule treats them like any project file.
+`unused-file` don't flag them. Every other rule treats them like any
+project file.
 
 Default: `[]`.
 
@@ -1431,7 +1432,7 @@ Every built-in rule by family, then project rules. Each family's table gives wha
 
 ## [Coupling](https://tekrop.github.io/gdarch/rules/coupling/index.html)
 
-How files depend on each other: cycles, files that many others use or that use many others, global state and deep inheritance.
+How files depend on each other: cycles, large scripts that use many files, global state and deep inheritance.
 
 | Rule | What it flags | Presets | Default level |
 |---|---|---|---|
@@ -1494,7 +1495,7 @@ Source: https://tekrop.github.io/gdarch/rules/coupling/index.html
 
 # Coupling
 
-How files depend on each other: cycles, files that many others use or that use many others, global state and deep inheritance.
+How files depend on each other: cycles, large scripts that use many files, global state and deep inheritance.
 
 | Rule | What it flags | Presets | Default level |
 |---|---|---|---|

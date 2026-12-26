@@ -270,6 +270,8 @@ impl OverloadedScript {
             .dependencies
             .iter()
             .filter(|d| project.scripts.contains_key(&d.from))
+            // Only scenes have such dependencies today. The rule must not count
+            // them, whatever their source.
             .filter(|d| d.mechanism != Mechanism::Instances)
             .filter(|d| !self.exempt.matches(&d.to))
             .filter(|d| !project.listed.wiring_scripts.contains(&d.from))
@@ -362,7 +364,12 @@ mod tests {
     /// The `overloaded-script` violations of `files` with the settings `settings`.
     fn flagged(files: &[(&str, &str)], settings: &str) -> Vec<Violation> {
         let config = format!("[rules]\noverloaded-script = {{ level = \"warn\", {settings} }}\n");
-        let checked = check(GodotVersion::V4_7, files, &config).expect("valid config");
+        flagged_under(files, &config)
+    }
+
+    /// The `overloaded-script` violations of `files` under the config `config`.
+    fn flagged_under(files: &[(&str, &str)], config: &str) -> Vec<Violation> {
+        let checked = check(GodotVersion::V4_7, files, config).expect("valid config");
         let violations = checked.violations.into_iter();
         violations
             .filter(|v| v.rule == OverloadedScript::META.id)
@@ -394,11 +401,7 @@ mod tests {
             .iter()
             .map(|(path, text)| (path.as_str(), text.as_str()))
             .collect();
-        let checked = check(GodotVersion::V4_7, &files, config).expect("valid config");
-        let violations = checked.violations.into_iter();
-        violations
-            .filter(|v| v.rule == OverloadedScript::META.id)
-            .collect()
+        flagged_under(&files, config)
     }
 
     #[test]
@@ -579,15 +582,15 @@ unique_name_in_owner = true
         let menu = menu_scene("alert.tscn");
         let files = alert_files(&menu);
         for (exempt, left) in [("alert.gd", "alert.tscn"), ("alert.tscn", "alert.gd")] {
-            let settings = format!("max-dependencies = 0, min-lines = 0, exempt = [\"{exempt}\"]");
+            let settings = format!("{ANY}, exempt = [\"{exempt}\"]");
             let found = counts(&files, &settings);
             assert_eq!(found, [("menu.gd".to_string(), 1)], "exempt = {exempt}");
             let related = &flagged(&files, &settings)[0].related;
             assert_eq!(related.len(), 1, "exempt = {exempt}: {related:?}");
             assert_eq!(related[0].to.as_deref(), Some(left), "exempt = {exempt}");
         }
-        let both = r#"max-dependencies = 0, min-lines = 0, exempt = ["alert.*"]"#;
-        assert_eq!(counts(&files, both), []);
+        let both = format!("{ANY}, exempt = [\"alert.*\"]");
+        assert_eq!(counts(&files, &both), []);
     }
 
     #[test]

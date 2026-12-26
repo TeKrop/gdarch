@@ -181,7 +181,7 @@ impl Family {
     pub(crate) const fn summary(self) -> &'static str {
         match self {
             Self::Coupling => {
-                "How files depend on each other: cycles, files that many others use or that use many others, global state and deep inheritance."
+                "How files depend on each other: cycles, large scripts that use many files, global state and deep inheritance."
             }
             Self::Boundaries => {
                 "Which files may use which: layers, ports and their adapters, protected files, forbidden uses and private members."
