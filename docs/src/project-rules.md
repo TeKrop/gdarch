@@ -6,10 +6,11 @@ tags:
 
 # :lucide-pencil-ruler: Project rules
 
-The built-in rules check the architecture that most Godot projects share. Your project also has conventions of its own: every `print()` goes through a logger, only the input folder reads `Input`, no script outside the save system opens a file. A project rule checks one of these conventions. You write it as a table in `gdarch.toml`, and gdarch runs it next to the built-ins on every `gdarch check`. There are two kinds:
+The built-in rules check the architecture that most Godot projects share. Your project also has conventions of its own: every `print()` goes through a logger, only the input folder reads `Input`, no script outside the save system opens a file. A project rule checks one of these conventions. You write it as a table in `gdarch.toml`, and gdarch runs it next to the built-ins on every `gdarch check`. There are three kinds:
 
 - A `[[forbid]]` table names code that the files it covers must not hold: calls, class names, node types, signal emits and scene properties. Each place that matches is a violation.
-- A `[[require]]` table gives each source file a companion file or folder, such as a test suite. A source whose companion is missing is a violation. See [Companion files](#companion-files).
+- A `[[require]]` table names a call that must go with another piece of code: a script with a `_process()` also calls `set_process()`. A script without the call is a violation. See [Required calls](#required-calls).
+- A `[[companion]]` table gives each source file a companion file or folder, such as a test suite. A source whose companion is missing is a violation. See [Companion files](#companion-files).
 
 > [!TIP]
 > Project rules are for needs that the built-in rules don't cover. If yours looks like one that many Godot projects share, [open an issue](https://github.com/TeKrop/gdarch/issues/new) to ask for a built-in rule. A built-in rule reads the dependency graph as well as the parse tree, and it comes with a docs page and sources.
@@ -33,7 +34,7 @@ The violation shows `message`, then the entry that matched:
 app/main.gd:12:2: error[print-through-log] Every print() in app/ goes through Log. Matches `print`.
 ```
 
-A rule needs `id`, `message` and at least one matcher.
+A `[[forbid]]` rule needs `id`, `message` and at least one matcher.
 
 ## Matchers
 
@@ -165,18 +166,64 @@ Paths are globs relative to the project root, and a directory stands for every f
 
 A `[[forbid]]` rule reads the same files as the built-in rules: the `.gd`, `.tscn` and `.tres` files of the project. It doesn't read a file that the top-level `exclude` removes, or another text type such as `.po` or `project.godot`. The top-level `exclude` means that gdarch leaves those files out, for every rule. When you want a forbid rule on your tests, keep `tests/` in the project. The rule reads your tests whether or not [`test-files`](config.md#test-files) lists them. List them there when you also want the built-in rules that don't suit a test to skip them.
 
-## Companion files
+## Required calls
 
-A `[[require]]` rule says that each source file has a companion file or folder. It doesn't read what a file holds. This rule asks for a test folder per folder of `app/`, and a suite per game script:
+A `[[require]]` rule says that a script which declares or calls one thing also calls another. The first rule below asks each script with a `_process()` for a way to stop it. The second asks each script that creates a `Thread` to join it, which Godot requires before it frees the thread:
 
 ```toml
 [[require]]
+id = "process-has-off-switch"
+message = "A script with _process() also calls set_process()."
+paths = ["app/"]
+when = { func = ["_process"] }
+call = ["set_process"]
+
+[[require]]
+id = "thread-is-joined"
+message = "A script that starts a Thread also joins it."
+paths = ["app/"]
+when = { call = ["Thread.new"] }
+call = ["*.wait_to_finish"]
+```
+
+`when` says which scripts the rule applies to. It holds one of two lists:
+
+- `func` lists names of methods the script declares, with `*` as a glob. `_*process` matches `_process` and `_physics_process`.
+- `call` lists calls the script makes, written as the [`call` entries](#call-and-emit) of a `[[forbid]]` rule.
+
+The `call` list of the table takes the same entries. A script passes when it makes one of these calls, anywhere in the file, inner classes included.
+
+gdarch reports one violation per script, at the first declaration or call that matches `when`:
+
+```text
+app/ui/dial.gd:8:6: error[process-has-off-switch] A script with _process() also calls set_process(). Matches `_process`, with no call to `set_process`.
+```
+
+The rule checks that the call is there, not that it is in the right place: a script whose only call is `set_process(true)` passes. A call in a base class or in another file doesn't count.
+
+The fields of a `[[require]]` table follow. gdarch rejects unknown keys.
+
+| Field | Required | Default | Config error when |
+|---|---|---|---|
+| `id` | yes | | the same errors as in `[[forbid]]` |
+| `message` | yes | | empty or several lines |
+| `paths` | no | every project script | the same errors as in `[[forbid]]`. The rule reads only `.gd` files. |
+| `exclude` | no | `[]` | the same errors as in `[[forbid]]` |
+| `when` | yes | | no key, or both `func` and `call`. A `func` entry holds only letters, digits, `_` and `*`. |
+| `call` | yes | | see [Entries](#entries) |
+
+## Companion files
+
+A `[[companion]]` rule says that each source file has a companion file or folder. It doesn't read what a file holds. This rule asks for a test folder per folder of `app/`, and a suite per game script:
+
+```toml
+[[companion]]
 id = "tests-mirror-app"
 message = "tests/ mirrors app/."
 glob = "app/*/*.gd"
 companion = "tests/{1}/"
 
-[[require]]
+[[companion]]
 id = "suite-per-game-script"
 message = "One suite per script in app/game/."
 glob = "app/game/*.gd"
@@ -196,17 +243,20 @@ gdarch reports one violation per missing companion, at the first source in path 
 app/card/ace.gd: error[tests-mirror-app] tests/ mirrors app/. Missing `tests/card/`.
 ```
 
-The fields of a `[[require]]` table follow. gdarch rejects unknown keys.
+The fields of a `[[companion]]` table follow. gdarch rejects unknown keys.
 
 | Field | Required | Default | Config error when |
 |---|---|---|---|
-| `id` | yes | | the same errors as in `[[forbid]]`. IDs are unique across both kinds. |
+| `id` | yes | | the same errors as in `[[forbid]]`. IDs are unique across the three kinds. |
 | `message` | yes | | empty or several lines |
 | `glob` | yes | | absolute, `res://`, `..`, uses `?`, `[...]` or `{...}`, has a `**` that isn't a whole folder name, or matches no project file. When `glob` matches files that the top-level `exclude` or a `.gdignore` removes, the error says so. When it matches only files of other types, the error says it matches no `.gd`, `.tscn` or `.tres` file. When it matches only external files, the error says gdarch never flags them, and when it also matches removed files, the error names those instead. |
 | `exclude` | no | `[]` | the same errors as in `[[forbid]]` |
 | `companion` | yes | | absolute, `res://`, `..`, or names `{0}` or a wildcard past the last one of `glob` |
 
 The sources are project files, so `glob` never matches a file that the top-level `exclude` removes or an external file.
+
+> [!NOTE]
+> Up to 0.4.1, this table was named `[[require]]`. When your config still has a `[[require]]` table with `glob` and `companion`, rename its header to `[[companion]]`. Its fields and its baseline entries don't change.
 
 ## Levels and the baseline
 
@@ -224,7 +274,7 @@ message = "Every print() in app/ goes through Log."
 call = ["print"]
 ```
 
-The baseline records a project rule's violations like a built-in's. A `[[forbid]]` violation is keyed by the code rewritten as an entry, as [Violations](#violations) shows, and a `[[require]]` violation by the missing companion. A `gdarch:allow` in a file's header covers a `[[require]]` violation of that file. A project rule has no docs page, so `gdarch rule` doesn't list it and its violations have no `docs_url`.
+The baseline records a project rule's violations like a built-in's. A `[[forbid]]` violation is keyed by the code rewritten as an entry, as [Violations](#violations) shows, a `[[require]]` violation by the name of the method or by the call that matched `when`, and a `[[companion]]` violation by the missing companion. A `gdarch:allow` in a file's header covers a `[[companion]]` violation of that file. A project rule has no docs page, so `gdarch rule` doesn't list it and its violations have no `docs_url`.
 
 > [!WARNING]
 > A project rule can't share its ID with a built-in rule. If a later release adds a built-in rule with your rule's ID, the config fails to load until you rename yours.

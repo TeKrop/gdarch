@@ -74,9 +74,10 @@ classDiagram
 
 Project rules are the other kind of rule. A team writes them as tables in
 `gdarch.toml`: a `[[forbid]]` table names calls, class names, signal emits
-and scene properties that the files it covers must not hold, and a
-`[[require]]` table gives each source file a companion. They cite no source,
-start at `error`, and have no docs page.
+and scene properties that the files it covers must not hold, a `[[require]]`
+table names a call that each script which declares a method or makes another
+call must also make, and a `[[companion]]` table gives each source file a
+companion. They cite no source, start at `error`, and have no docs page.
 [Project rules](../project-rules.md) explains how to write one.
 
 ## Level
@@ -109,4 +110,4 @@ then `[rules]`. A list replaces the earlier list. A setting on a rule that
 resolves to `off` gives a config warning. An excluded file isn't a project file.
 An `exclude` entry that removes no file gives a config warning on stderr,
 and the warning doesn't change the exit code. `gdarch init` writes a starter
-file. `schema/config-v3.json` describes the file's keys.
+file. `schema/config-v4.json` describes the file's keys.

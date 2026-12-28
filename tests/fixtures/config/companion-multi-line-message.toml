@@ -1,4 +1,4 @@
-[[require]]
+[[companion]]
 id = "suite-per-script"
 message = """One suite
 per script."""

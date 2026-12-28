@@ -236,21 +236,61 @@ fn class_entries_that_flag_nothing_warn() {
 fn require_rule_mistakes_are_errors_with_a_position() {
     let names = [
         "require-unknown-key",
-        "require-glob-class",
-        "require-glob-partial-double-star",
-        "require-placeholder-zero",
-        "require-placeholder-past-last",
-        "require-glob-no-file",
-        "require-glob-excluded",
-        "require-glob-other-type",
-        "require-glob-mixed",
-        "require-glob-external",
-        "require-glob-external-and-excluded",
-        "require-companion-parent-path",
-        "require-res-glob",
+        "require-no-when",
+        "require-no-call",
+        "require-when-empty",
+        "require-when-two",
+        "require-when-emit",
+        "require-func-empty",
+        "require-func-star",
+        "require-func-double-star",
+        "require-func-parentheses",
+        "require-when-call-self",
+        "require-call-empty",
+        "require-call-parentheses",
+        "require-paths-no-file",
+        "require-paths-scene",
+        "require-paths-empty",
         "require-duplicate-id",
-        "require-rule-setting",
-        "require-multi-line-message",
+    ];
+    insta::assert_snapshot!(config_errors(&names));
+}
+
+/// A `[[require]]` table with `glob` and `companion` is the form that
+/// `[[companion]]` replaced: the error sits on its header and says to
+/// rename it (SPEC.md §6.8).
+#[test]
+fn an_old_require_table_says_to_rename_it() {
+    insta::assert_snapshot!(config_errors(&["require-old-form"]));
+}
+
+#[test]
+fn a_repeated_require_entry_and_an_unused_exclude_warn() {
+    let outcome = check_with("require-duplicate").unwrap();
+    let warnings: Vec<String> = outcome.warnings.iter().map(ToString::to_string).collect();
+    let root = fixture("config").display().to_string();
+    insta::assert_snapshot!(redact(&warnings.join("\n"), &root));
+}
+
+#[test]
+fn companion_rule_mistakes_are_errors_with_a_position() {
+    let names = [
+        "companion-unknown-key",
+        "companion-glob-class",
+        "companion-glob-partial-double-star",
+        "companion-placeholder-zero",
+        "companion-placeholder-past-last",
+        "companion-glob-no-file",
+        "companion-glob-excluded",
+        "companion-glob-other-type",
+        "companion-glob-mixed",
+        "companion-glob-external",
+        "companion-glob-external-and-excluded",
+        "companion-companion-parent-path",
+        "companion-res-glob",
+        "companion-duplicate-id",
+        "companion-rule-setting",
+        "companion-multi-line-message",
     ];
     insta::assert_snapshot!(config_errors(&names));
 }
@@ -335,15 +375,48 @@ fn project_rules_flag_what_their_matchers_match() {
     });
 }
 
-/// Require rules: one violation per missing companion at the first source
+/// Require rules: one violation per script, on the first declaration or call
+/// that matches `when`, unless the file makes one of the calls in `call`,
+/// from any class of the file and with or without `self.`. A call in a
+/// comment or a string doesn't count, an inline allow and `exclude` apply, and
+/// `addons/` is never flagged.
+#[test]
+fn require_rules_flag_each_script_that_misses_the_call() {
+    let config = fixture("config").join("require.toml");
+    let outcome = check_config(&fixture("require"), config).unwrap();
+    let root = fixture("config").display().to_string();
+    insta::with_settings!({ filters => vec![TIME] }, {
+        insta::assert_snapshot!(redact(&report(&outcome), &root));
+    });
+}
+
+/// `require.toml` keys a violation by the name of the method or by the call
+/// rewritten as an entry, so moving either in its file changes no key.
+#[test]
+fn a_require_violation_is_keyed_by_what_matched_when() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("require-keys");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let config = dir.join("gdarch.toml");
+    std::fs::copy(fixture("config").join("require.toml"), &config).unwrap();
+    let rewrite = gdarch::BaselineUpdate::Rewrite;
+    gdarch::update_baseline(&fixture("require"), Some(&config), rewrite).unwrap();
+    let baseline = std::fs::read_to_string(dir.join("gdarch-baseline.json")).unwrap();
+    for (path, key) in [("app/spin.gd", "_process"), ("app/worker.gd", "Thread.new")] {
+        let entry = format!("\"path\": \"{path}\",\n      \"key\": \"{key}\"");
+        assert!(baseline.contains(&entry), "{baseline}");
+    }
+}
+
+/// Companion rules: one violation per missing companion at the first source
 /// that needs it, companions under the excluded `tests/` and a `.gdignore`
 /// folder count, one inside a nested project doesn't, an excluded source
 /// needs none, an empty `**` match drops its slash, and a header allow
 /// covers the file.
 #[test]
-fn require_rules_flag_each_missing_companion_once() {
-    let config = fixture("config").join("require.toml");
-    let outcome = check_config(&fixture("require"), config).unwrap();
+fn companion_rules_flag_each_missing_companion_once() {
+    let config = fixture("config").join("companion.toml");
+    let outcome = check_config(&fixture("companion"), config).unwrap();
     let root = fixture("config").display().to_string();
     insta::with_settings!({ filters => vec![TIME] }, {
         insta::assert_snapshot!(redact(&report(&outcome), &root));

@@ -1,0 +1,7 @@
+---
+source: tests/config.rs
+expression: "redact(&warnings.join(\"\\n\"), &root)"
+---
+[CONFIG]/require-duplicate.toml:6:30: off-switch: `when.func` lists `_process` twice
+[CONFIG]/require-duplicate.toml:7:24: off-switch: `call` lists `set_process` twice
+[CONFIG]/require-duplicate.toml:5:12: off-switch: `exclude` entry `nowhere.gd` removes no file

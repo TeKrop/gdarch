@@ -16,15 +16,17 @@ use toml::de::DeTable;
 
 use crate::model::{Error, Level, Position, Warning, is_name_char};
 
+mod companion;
 mod forbid;
 mod init;
 mod require;
 
+pub(crate) use companion::Companion;
 pub(crate) use forbid::Forbid;
 #[cfg(test)]
 pub(crate) use init::STARTER;
 pub(crate) use init::init;
-pub(crate) use require::Require;
+pub(crate) use require::{Require, When};
 
 const FILE_NAME: &str = "gdarch.toml";
 
@@ -83,9 +85,13 @@ struct Raw {
     /// `scene_property`.
     #[serde(default)]
     forbid: Vec<Forbid>,
-    /// Project rules: a companion file or folder each source file needs.
+    /// Project rules: a call that each script which declares a method or makes
+    /// another call must also make.
     #[serde(default)]
     require: Vec<Require>,
+    /// Project rules: a companion file or folder each source file needs.
+    #[serde(default)]
+    companion: Vec<Companion>,
 }
 
 /// Rule entries keyed by rule ID, as `[rules]` and each custom preset hold them.
@@ -270,6 +276,7 @@ pub(crate) struct Config {
     test_files: Vec<Spanned<String>>,
     forbid: Vec<Forbid>,
     require: Vec<Require>,
+    companion: Vec<Companion>,
     /// The level flags of the command line, in their order. A later one wins.
     flags: Vec<LevelFlag>,
 }
@@ -285,10 +292,18 @@ impl Config {
         &self.require
     }
 
-    /// The IDs of the `[[forbid]]` then the `[[require]]` tables, in file order.
+    /// The `[[companion]]` tables, in file order.
+    pub(crate) fn companion(&self) -> &[Companion] {
+        &self.companion
+    }
+
+    /// The IDs of the `[[forbid]]`, the `[[require]]` then the `[[companion]]`
+    /// tables, each in file order.
     pub(crate) fn project_ids(&self) -> impl Iterator<Item = &Spanned<String>> {
         let forbid = self.forbid.iter().map(|table| &table.id);
-        forbid.chain(self.require.iter().map(|table| &table.id))
+        let require = self.require.iter().map(|table| &table.id);
+        let companion = self.companion.iter().map(|table| &table.id);
+        forbid.chain(require).chain(companion)
     }
 
     /// The top-level `exclude` patterns, rooted at the project root.
@@ -389,8 +404,10 @@ pub(crate) fn load(root: &Path, explicit: Option<&Path>) -> Result<Config, Error
 }
 
 fn parse(root: &Path, file: ConfigFile) -> Result<Config, Error> {
-    let raw: Raw = toml::from_str(&file.text)
-        .map_err(|error| file.error(&error.span().unwrap_or_default(), error.message()))?;
+    let raw: Raw = toml::from_str(&file.text).map_err(|error| {
+        let as_written = || file.error(&error.span().unwrap_or_default(), error.message());
+        require::old_form_error(&file).unwrap_or_else(as_written)
+    })?;
     let rules = rule_entries(&file, raw.rules, None)?;
     let mut presets = custom_presets(&file, raw.presets)?;
     let (chain, built_in) = match &raw.preset {
@@ -408,6 +425,7 @@ fn parse(root: &Path, file: ConfigFile) -> Result<Config, Error> {
     let extension_classes = extension_classes(&file, raw.extension_classes)?;
     forbid::validate(&file, &raw.forbid)?;
     require::validate(&file, &raw.require)?;
+    companion::validate(&file, &raw.companion)?;
     let unchosen_entries = presets.into_values().flat_map(|preset| preset.rules);
     Ok(Config {
         wiring_scripts: raw.wiring_scripts,
@@ -421,6 +439,7 @@ fn parse(root: &Path, file: ConfigFile) -> Result<Config, Error> {
         extension_classes,
         forbid: raw.forbid,
         require: raw.require,
+        companion: raw.companion,
         flags: Vec::new(),
     })
 }
@@ -589,6 +608,28 @@ fn validate_message(
         return Err(file.error(&message.span(), text));
     }
     Ok(())
+}
+
+/// The config error of the first of `message`, `paths` and `exclude`, the
+/// fields of the project rule `id` that say which files it reads, that
+/// SPEC.md §6.4 rejects without reading the project.
+fn validate_read_files(
+    file: &ConfigFile,
+    id: &Spanned<String>,
+    message: &Spanned<String>,
+    paths: Option<&Spanned<Vec<Spanned<String>>>>,
+    exclude: &[Spanned<String>],
+) -> Result<(), Error> {
+    validate_message(file, id, message)?;
+    if let Some(paths) = paths
+        && paths.get_ref().is_empty()
+    {
+        let id = id.get_ref();
+        let message = format!("{id}: `paths` is empty, leave it out to read every project file");
+        return Err(file.error(&paths.span(), message));
+    }
+    let paths = paths.into_iter().flat_map(Spanned::get_ref);
+    validate_paths(file, id, paths.chain(exclude))
 }
 
 /// The config error of the first of `paths`, paths of the project rule `id`,

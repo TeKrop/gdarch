@@ -3,9 +3,9 @@ source: tests/config.rs
 expression: config_errors(&names)
 ---
 [CONFIG]/forbid-call-string.toml:4:8: invalid type: string "print", expected a sequence
-[CONFIG]/forbid-call-empty.toml:4:8: no-print: `call` is empty, leave it out
+[CONFIG]/forbid-call-empty.toml:4:8: no-print: `call` is empty, list at least one entry
 [CONFIG]/forbid-call-empty-entry.toml:4:18: no-print: `call` holds an empty entry
-[CONFIG]/forbid-call-star.toml:4:9: no-print: `call` entry `*` matches everything, list what the rule forbids
+[CONFIG]/forbid-call-star.toml:4:9: no-print: `call` entry `*` matches everything, list what the rule looks for
 [CONFIG]/forbid-call-empty-segment.toml:4:9: no-print: `call` entry `Time..get` has an empty segment
 [CONFIG]/forbid-call-bad-character.toml:4:9: no-print: `call` entry `Time.get-ticks` holds `-`, which no name in a call chain holds
 [CONFIG]/forbid-call-arguments.toml:4:9: no-print: `call` entry `get_node("A").play` writes arguments inside `()`, write `()` alone
@@ -18,9 +18,9 @@ expression: config_errors(&names)
 [CONFIG]/forbid-call-paths-other-type.toml:5:10: no-print: `paths` entry `icon.png` matches no `.gd` file
 [CONFIG]/forbid-emit-ends-emit.toml:4:9: tweens-finish-in-motion: `emit` entry `*.finished.emit()` ends with `.emit`, write the signal: `*.finished`
 [CONFIG]/forbid-class-string.toml:4:9: invalid type: string "Timer", expected a sequence
-[CONFIG]/forbid-class-empty.toml:4:9: no-timer: `class` is empty, leave it out
+[CONFIG]/forbid-class-empty.toml:4:9: no-timer: `class` is empty, list at least one entry
 [CONFIG]/forbid-class-empty-entry.toml:4:10: no-timer: `class` holds an empty entry
-[CONFIG]/forbid-class-star.toml:4:10: no-timer: `class` entry `*` matches everything, list what the rule forbids
+[CONFIG]/forbid-class-star.toml:4:10: no-timer: `class` entry `*` matches everything, list what the rule looks for
 [CONFIG]/forbid-class-empty-segment.toml:4:10: no-timer: `class` entry `GameLog..Entry` has an empty segment
 [CONFIG]/forbid-class-bad-character.toml:4:10: no-timer: `class` entry `Game-Log` holds `-`, which no class name holds
 [CONFIG]/forbid-class-parentheses.toml:4:10: no-timer: `class` entry `Timer.new()` holds `()`, write the class name alone

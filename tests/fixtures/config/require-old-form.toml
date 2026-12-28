@@ -1,0 +1,10 @@
+[[forbid]]
+id = "no-print"
+message = "No print."
+call = ["print"]
+
+[[require]]
+id = "tests-mirror-app"
+message = "tests/ mirrors app/."
+glob = "app/*/*.gd"
+companion = "tests/{1}/"

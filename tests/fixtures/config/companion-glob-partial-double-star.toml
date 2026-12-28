@@ -1,7 +1,5 @@
-exclude = ["game"]
-
-[[require]]
+[[companion]]
 id = "suite-per-script"
 message = "One suite per script."
-glob = "game/*.gd"
+glob = "scenes**/*.gd"
 companion = "tests/test_{1}.gd"

@@ -1,5 +1,8 @@
-[[require]]
+[rules]
+suite-per-script = { level = "warn", max = 3 }
+
+[[companion]]
 id = "suite-per-script"
 message = "One suite per script."
-glob = "res://scenes/*.gd"
+glob = "*.gd"
 companion = "tests/test_{1}.gd"

@@ -229,7 +229,7 @@ fn is_walked(entry: &ignore::DirEntry, skipped: &[PathBuf]) -> bool {
     !entry.file_name().as_encoded_bytes().starts_with(b".")
 }
 
-/// Whether `entry` is a file a `[[require]]` companion can be: a file outside
+/// Whether `entry` is a file a `[[companion]]` companion can be: a file outside
 /// `hidden_root`, or below it when it is a `.gdignore` folder.
 fn can_be_companion(entry: &ignore::DirEntry, hidden_root: Option<&HiddenRoot>) -> bool {
     let is_file = entry.file_type().is_some_and(|kind| kind.is_file());

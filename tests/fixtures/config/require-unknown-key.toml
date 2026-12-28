@@ -1,6 +1,6 @@
 [[require]]
-id = "suite-per-script"
-message = "One suite per script."
-glob = "*.gd"
-companion = "tests/test_{1}.gd"
-pattern = 'x'
+id = "off-switch"
+message = "Stops."
+when = { func = ["_process"] }
+call = ["set_process"]
+class = ["Timer"]

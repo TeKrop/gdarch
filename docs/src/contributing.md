@@ -35,7 +35,7 @@ just install-tools
 5. If the rule needs more than one script to test, such as a rule on the dependency graph, add a fixture project in `tests/fixtures/<id>/` and a test in `tests/rules.rs`. Then accept its snapshot with `just snapshots`. A unit test in the rule's file can instead build a small project in memory with `in_memory::check`, the crate's test helper in `src/in_memory.rs`. A case that needs a `.gdignore` folder, a nested project or an `exclude` still needs a fixture project on disk.
 6. Run `just generate` and commit the regenerated pages and schemas. It writes the rule's page, its row in the rules and presets tables, the sources page and the site's nav.
 
-`just test` catches a missed step. A test checks that every file in `src/rules/` except `mod.rs`, `glob.rs`, `require.rs` and the `forbid/` folder is in `builtins()`, and that IDs are unique and kebab-case. A missing snapshot fails, and so does a page that `just generate` would change.
+`just test` catches a missed step. A test checks that every file in `src/rules/` except `mod.rs`, the project rules and the helpers that rules share is in `builtins()`, and that IDs are unique and kebab-case. A missing snapshot fails, and so does a page that `just generate` would change.
 
 ## Before you open a pull request
 

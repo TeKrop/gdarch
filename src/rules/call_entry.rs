@@ -1,6 +1,6 @@
-//! The grammar of a `call` entry of `[[forbid]]`, and how it matches a
+//! The grammar of a `call` entry of `[[forbid]]` and `[[require]]`, and how it matches a
 //! call (SPEC.md §6.2).
-use super::entries::glob;
+use super::entries::{Entries, glob};
 use crate::model::{Call, SegmentKind, is_name_char};
 
 /// One `call` entry: a dotted chain written the way the code is.
@@ -89,6 +89,15 @@ impl CallEntry {
         fits && tail
             .zip(&self.receiver)
             .all(|((kind, text), entry)| entry.matches(kind, text))
+    }
+}
+
+impl Entries<CallEntry> {
+    /// The text of the first entry, in config order, that matches `call`.
+    pub(super) fn matching(&self, call: &Call) -> Option<&str> {
+        let mut parsed = self.parsed.iter();
+        let entry = parsed.find(|entry| entry.matcher.matches(call))?;
+        Some(&entry.text)
     }
 }
 

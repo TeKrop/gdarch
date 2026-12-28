@@ -175,7 +175,11 @@ const EXAMPLES: &[(&str, &str)] = &[
     ),
     (
         "require",
-        "[[require]]\nid = \"suite-per-game-script\"\nmessage = \"One suite per script in app/game/.\"\nglob = \"app/game/*.gd\"\nexclude = [\"app/game/rule.gd\"]\ncompanion = \"tests/game/test_{1}.gd\"\n",
+        "[[require]]\nid = \"process-has-off-switch\"\nmessage = \"A script with _process() also calls set_process().\"\npaths = [\"app/\"]\nwhen = { func = [\"_process\"] }\ncall = [\"set_process\"]\n",
+    ),
+    (
+        "companion",
+        "[[companion]]\nid = \"suite-per-game-script\"\nmessage = \"One suite per script in app/game/.\"\nglob = \"app/game/*.gd\"\nexclude = [\"app/game/rule.gd\"]\ncompanion = \"tests/game/test_{1}.gd\"\n",
     ),
     ("preset", "preset = \"strict\"\n"),
     (
@@ -196,7 +200,7 @@ const EXAMPLES: &[(&str, &str)] = &[
 pub(super) fn config_page(schema: &Value) -> String {
     let properties = schema["properties"].as_object().unwrap();
     let mut page = format!(
-        "{}\ngdarch reads `gdarch.toml` next to `project.godot`, and `--config` names another file. `gdarch init` writes a starter file whose first line links to this page. `schema/config-v3.json` describes the same keys for editors.\n\nThis file sets each top-level key that has a default to that default, so gdarch runs the same with it as with no file:\n\n```toml\n{}```\n\nIt leaves out the settings of each rule. The [rule pages](rules/index.md) list their defaults.\n",
+        "{}\ngdarch reads `gdarch.toml` next to `project.godot`, and `--config` names another file. `gdarch init` writes a starter file whose first line links to this page. `schema/config-v4.json` describes the same keys for editors.\n\nThis file sets each top-level key that has a default to that default, so gdarch runs the same with it as with no file:\n\n```toml\n{}```\n\nIt leaves out the settings of each rule. The [rule pages](rules/index.md) list their defaults.\n",
         page_title("settings", DiataxisKind::Reference, "Configuration"),
         default_file(properties)
     );
@@ -220,7 +224,7 @@ pub(super) fn config_page(schema: &Value) -> String {
         if key == "rules" {
             page.push_str("\nA later entry wins: the built-in default, then each preset from the root of the `extends` chain to the chosen one, then `[rules]`. For one run, [`gdarch check`](cli/check.md) `--error`, `--warn` and `--ignore` set a rule's level after all of them.\n");
         }
-        if key == "forbid" || key == "require" {
+        if key == "forbid" || key == "require" || key == "companion" {
             page.push_str("\n[Project rules](project-rules.md) explains how to write one and lists its fields.\n");
         }
     }

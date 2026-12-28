@@ -7,20 +7,18 @@ use std::sync::OnceLock;
 
 use toml::Spanned;
 
-use call_entry::CallEntry;
 use class_entry::{ClassEntry, Classes};
-use entries::{Entries, Entry, entries};
 
-use super::{ALL_READ_TYPES, ExcludeEntries, Glob, Note, Rule, unread_reason};
+use super::call_entry::CallEntry;
+use super::entries::{Entries, Entry, entries};
+use super::{ALL_READ_TYPES, Note, ReadFiles, Rule};
 use crate::config::{Config, Forbid};
 use crate::model::{
     Call, Error, FileKind, Project, Scene, SceneNode, ScriptFacts, Span, Violation, WrittenName,
-    is_external, is_tres,
+    is_tres,
 };
 
-mod call_entry;
 mod class_entry;
-mod entries;
 mod scene_property;
 
 /// One project rule, built from its `[[forbid]]` table.
@@ -28,9 +26,7 @@ mod scene_property;
 pub(super) struct ProjectRule {
     id: String,
     message: String,
-    /// `None` reads every project file.
-    paths: Option<Vec<Glob>>,
-    exclude: ExcludeEntries,
+    files: ReadFiles,
     matchers: Matchers,
     /// The classes that the config's `extension-classes` lists.
     extension_classes: BTreeSet<String>,
@@ -57,18 +53,12 @@ pub(super) fn build(config: &Config, forbid: &Forbid) -> Result<ProjectRule, Err
         config.error(span, format!("{}: {message}", forbid.id.get_ref()))
     };
     let matchers = matchers(forbid).map_err(|(span, message)| error(&span, message))?;
-    let paths = forbid.paths.as_ref().map(|paths| {
-        let globs = paths.get_ref().iter();
-        globs.map(|glob| Glob::new(glob).map_err(|message| error(&glob.span(), message)))
-    });
-    let paths = paths.map(Iterator::collect).transpose()?;
-    let exclude = ExcludeEntries::new(&forbid.exclude, &forbid.id)
-        .map_err(|(span, message)| error(&span.span(), message))?;
+    let files = ReadFiles::new(forbid.paths.as_ref(), &forbid.exclude, &forbid.id)
+        .map_err(|(span, message)| error(&span, message))?;
     Ok(ProjectRule {
         id: forbid.id.get_ref().clone(),
         message: forbid.message.get_ref().clone(),
-        paths,
-        exclude,
+        files,
         matchers,
         extension_classes: config.extension_classes().clone(),
         classes: OnceLock::new(),
@@ -120,19 +110,9 @@ impl ProjectRule {
         project.files.iter().filter(|file| self.reads(file))
     }
 
-    /// Whether the project file `file` is one of `paths`, isn't external and
-    /// has a type the rule reads, before `exclude` applies.
-    fn covers(&self, file: &str) -> bool {
-        let in_paths = self
-            .paths
-            .as_ref()
-            .is_none_or(|paths| paths.iter().any(|glob| glob.matches(file)));
-        in_paths && !is_external(file) && self.matchers.reads_type(file)
-    }
-
     /// Whether the rule reads the project file `file`.
     fn reads(&self, file: &str) -> bool {
-        self.covers(file) && !self.exclude.removes(file)
+        self.matchers.reads_type(file) && self.files.contains(file)
     }
 
     /// The violation at `call` in `file`, which `entry` matches: over the
@@ -170,11 +150,8 @@ impl ProjectRule {
         out: &mut Vec<Violation>,
     ) {
         for (file, call) in self.read_picked(project, of) {
-            let entry = entries
-                .parsed
-                .iter()
-                .find(|entry| entry.matcher.matches(call));
-            out.extend(entry.map(|entry| self.call_violation(file, call, &entry.text)));
+            let entry = entries.matching(call);
+            out.extend(entry.map(|entry| self.call_violation(file, call, entry)));
         }
     }
 
@@ -358,25 +335,6 @@ impl ProjectRule {
             .chain(self.class_notes(project, classes))
             .collect()
     }
-
-    /// A config error at the first `paths` entry that matches no file of a
-    /// type the matchers read (SPEC.md §6.4).
-    fn unread_type_error(&self, project: &Project) -> Option<Note> {
-        let mut paths = self.paths.iter().flatten();
-        let glob = paths.find(|glob| !self.reads_a_type_of(glob, project))?;
-        let text = &glob.text;
-        let types = self.matchers.read_types();
-        let message = format!(
-            "`paths` entry `{text}` matches no {types} file, and the rule's matchers read no other type"
-        );
-        Some(glob.note(message))
-    }
-
-    /// Whether `glob` matches a project file of a type the rule reads.
-    fn reads_a_type_of(&self, glob: &Glob, project: &Project) -> bool {
-        glob.files(&project.files)
-            .any(|file| self.matchers.reads_type(file))
-    }
 }
 
 impl Matchers {
@@ -438,19 +396,12 @@ impl Rule for ProjectRule {
     }
 
     fn review(&self, project: &Project) -> Result<Vec<Note>, Note> {
-        let mut paths = self.paths.iter().flatten();
-        if let Some(glob) = paths.find(|glob| glob.matches_no_file(project)) {
-            let text = &glob.text;
-            let types = self.matchers.read_types();
-            let reason = unread_reason(project, types, |file| glob.matches(file));
-            return Err(glob.note(format!("`paths` entry `{text}` {reason}")));
-        }
-        if let Some(note) = self.unread_type_error(project) {
-            return Err(note);
-        }
+        let types = self.matchers.read_types();
+        let unused = self
+            .files
+            .review(project, types, |file| self.matchers.reads_type(file))?;
         let mut notes = self.matcher_notes(project);
-        let covered = project.files.iter().filter(|file| self.covers(file));
-        notes.extend(self.exclude.unused(covered));
+        notes.extend(unused);
         Ok(notes)
     }
 }

@@ -1,0 +1,7 @@
+[[require]]
+id = "off-switch"
+message = "Stops."
+paths = ["*.gd"]
+exclude = ["nowhere.gd"]
+when = { func = ["_process", "_process"] }
+call = ["set_process", "set_process"]

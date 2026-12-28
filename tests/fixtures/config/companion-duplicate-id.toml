@@ -1,7 +1,9 @@
-[rules]
-suite-per-script = { level = "warn", max = 3 }
+[[forbid]]
+id = "suite-per-script"
+message = "No print."
+call = ["print"]
 
-[[require]]
+[[companion]]
 id = "suite-per-script"
 message = "One suite per script."
 glob = "*.gd"

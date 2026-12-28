@@ -1,4 +1,4 @@
-//! The entries of a `[[forbid]]` matcher list, and the checks every
+//! The entries of a `[[forbid]]` or `[[require]]` matcher list, and the checks every
 //! matcher shares on them (SPEC.md §6.2).
 use std::ops::Range;
 
@@ -40,7 +40,10 @@ pub(super) fn entries<T>(
     parse: fn(&str) -> Result<T, String>,
 ) -> Result<Entries<T>, (Range<usize>, String)> {
     if list.get_ref().is_empty() {
-        return Err((list.span(), format!("`{field}` is empty, leave it out")));
+        return Err((
+            list.span(),
+            format!("`{field}` is empty, list at least one entry"),
+        ));
     }
     let mut entries = Entries::default();
     for entry in list.get_ref() {
@@ -50,7 +53,7 @@ pub(super) fn entries<T>(
             "" => return Err((entry.span(), format!("`{field}` holds an empty entry"))),
             "*" => {
                 return Err(error(
-                    "matches everything, list what the rule forbids".to_string(),
+                    "matches everything, list what the rule looks for".to_string(),
                 ));
             }
             _ => {}

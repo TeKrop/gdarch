@@ -2,12 +2,12 @@
 //! is told to be a class (SPEC.md §6.1, §6.2).
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use super::entries::glob;
 use crate::engine::GodotVersion;
 use crate::model::{
     Declaration, DeclarationKind, Dependency, Mechanism, Project, ScriptFacts, Span, WrittenName,
     class_path, is_name_char,
 };
+use crate::rules::entries::glob;
 
 /// One `class` entry: a dotted class name, each segment a glob.
 #[derive(Debug)]

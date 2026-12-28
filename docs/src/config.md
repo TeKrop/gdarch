@@ -6,7 +6,7 @@ tags:
 
 # :lucide-settings: Configuration
 
-gdarch reads `gdarch.toml` next to `project.godot`, and `--config` names another file. `gdarch init` writes a starter file whose first line links to this page. `schema/config-v3.json` describes the same keys for editors.
+gdarch reads `gdarch.toml` next to `project.godot`, and `--config` names another file. `gdarch init` writes a starter file whose first line links to this page. `schema/config-v4.json` describes the same keys for editors.
 
 This file sets each top-level key that has a default to that default, so gdarch runs the same with it as with no file:
 
@@ -23,6 +23,21 @@ wiring-scripts = []
 ```
 
 It leaves out the settings of each rule. The [rule pages](rules/index.md) list their defaults.
+
+## `companion`
+
+Project rules: a companion file or folder each source file needs.
+
+```toml
+[[companion]]
+id = "suite-per-game-script"
+message = "One suite per script in app/game/."
+glob = "app/game/*.gd"
+exclude = ["app/game/rule.gd"]
+companion = "tests/game/test_{1}.gd"
+```
+
+[Project rules](project-rules.md) explains how to write one and lists its fields.
 
 ## `exclude`
 
@@ -100,15 +115,16 @@ dependency-cycle = "warn"
 
 ## `require`
 
-Project rules: a companion file or folder each source file needs.
+Project rules: a call that each script which declares a method or makes
+another call must also make.
 
 ```toml
 [[require]]
-id = "suite-per-game-script"
-message = "One suite per script in app/game/."
-glob = "app/game/*.gd"
-exclude = ["app/game/rule.gd"]
-companion = "tests/game/test_{1}.gd"
+id = "process-has-off-switch"
+message = "A script with _process() also calls set_process()."
+paths = ["app/"]
+when = { func = ["_process"] }
+call = ["set_process"]
 ```
 
 [Project rules](project-rules.md) explains how to write one and lists its fields.
@@ -169,6 +185,11 @@ wiring-scripts = ["main.gd", "boot/*.gd"]
 
 ## Types
 
+### `Companion`
+
+One `[[companion]]` table: a project rule that gives each source file a
+companion file or folder.
+
 ### `CustomPreset`
 
 A custom preset: the preset it extends, and rule entries keyed by rule ID.
@@ -201,8 +222,8 @@ One `[[rules.protected-use.protected]]` table.
 
 ### `Require`
 
-One `[[require]]` table: a project rule that gives each source file a
-companion file or folder.
+One `[[require]]` table: a project rule that asks each script which
+declares or calls one thing to call another.
 
 ### `RuleEntry`
 
@@ -213,3 +234,9 @@ A level string, or a table of `level` and the rule's settings.
 A rule's level as `[rules]` or a custom preset sets it.
 
 Values: `off`, `warn`, `error`.
+
+### `When`
+
+What a script holds for a `[[require]]` rule to apply to it: a method it
+declares, listed in `func`, or a call it makes, listed in `call`. A table
+names one of the two.
