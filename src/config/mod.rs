@@ -625,7 +625,7 @@ fn validate_read_files(
         && paths.get_ref().is_empty()
     {
         let id = id.get_ref();
-        let message = format!("{id}: `paths` is empty, leave it out to read every project file");
+        let message = format!("{id}: `paths` is empty, leave it out to read the whole project");
         return Err(file.error(&paths.span(), message));
     }
     let paths = paths.into_iter().flat_map(Spanned::get_ref);

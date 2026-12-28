@@ -17,5 +17,5 @@ expression: config_errors(&names)
 [CONFIG]/require-call-parentheses.toml:5:9: off-switch: `call` entry `set_process()` ends with `()`, write the callee alone: `set_process`
 [CONFIG]/require-paths-no-file.toml:4:10: off-switch: `paths` entry `nowhere/` matches no project file
 [CONFIG]/require-paths-scene.toml:4:10: off-switch: `paths` entry `scenes/*.tscn` matches no `.gd` file, and the rule's matchers read no other type
-[CONFIG]/require-paths-empty.toml:4:9: off-switch: `paths` is empty, leave it out to read every project file
+[CONFIG]/require-paths-empty.toml:4:9: off-switch: `paths` is empty, leave it out to read the whole project
 [CONFIG]/require-duplicate-id.toml:2:6: another project rule already has the ID `off-switch`

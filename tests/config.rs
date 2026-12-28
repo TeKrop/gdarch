@@ -286,7 +286,7 @@ fn companion_rule_mistakes_are_errors_with_a_position() {
         "companion-glob-mixed",
         "companion-glob-external",
         "companion-glob-external-and-excluded",
-        "companion-companion-parent-path",
+        "companion-parent-path",
         "companion-res-glob",
         "companion-duplicate-id",
         "companion-rule-setting",

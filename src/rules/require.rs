@@ -103,12 +103,12 @@ impl Trigger {
             Self::Func(entries) => {
                 let methods = script.declarations.iter().filter(|found| is_method(found));
                 let matches = methods.filter_map(|method| func_match(entries, method));
-                matches.min_by_key(|found| (found.span.line, found.span.column))
+                first_in_file(matches)
             }
             Self::Call(entries) => {
                 let calls = script.calls.iter();
                 let matches = calls.filter_map(|call| call_match(entries, call));
-                matches.min_by_key(|found| (found.span.line, found.span.column))
+                first_in_file(matches)
             }
         }
     }
@@ -120,6 +120,11 @@ impl Trigger {
             Self::Call(entries) => &entries.duplicates,
         }
     }
+}
+
+/// The one of `matches` that comes first in the file, by line then column.
+fn first_in_file<'r>(matches: impl Iterator<Item = Match<'r>>) -> Option<Match<'r>> {
+    matches.min_by_key(|found| (found.span.line, found.span.column))
 }
 
 /// The match of `method` with the first of `entries` that globs its name.

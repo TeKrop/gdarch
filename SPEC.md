@@ -763,7 +763,7 @@ Unknown keys are config errors.
 - Both `call` lists take the entries of 6.2, with the same config errors. A repeated entry in any list is a config warning.
 - The scope is the file. A call in any class of the file satisfies the rule, wherever the declaration or call that matched `when` sits.
 
-There is one violation per script, at the first declaration or call in the file that matches `when`: over the method's name for `func`, over the whole call for `call`. The message is the rule's `message`, then the `when` entry that matched and the `call` entries. The baseline key is the method's name, or the call rewritten as an entry (6.3).
+There is one violation per script, at the first declaration or call in the file that matches `when`: over the method's name for `func`, over the whole call for `call`. The message is the rule's `message`, then ``Matches `<when entry>`, with no call to `<call entry>`.`` The `when` entry is the one that matched. Several `call` entries each take backticks and are joined by "or": ``with no call to `set_process` or `*.set_process`.`` The baseline key is the method's name, or the call rewritten as an entry (6.3).
 
 ```text
 app/ui/dial.gd:8:6: error[process-has-off-switch] A script with _process() also calls set_process(). Matches `_process`, with no call to `set_process`.
@@ -1286,7 +1286,7 @@ pub(crate) trait Rule {
 4. Fixture rule only: add `tests/fixtures/<rule-id>/` and accept the snapshot with `cargo insta review`.
 5. Run `just generate` and commit the regenerated pages and schemas.
 
-`cargo test` catches a missed step. A test checks that every file in `src/rules/` except `mod.rs`, `glob.rs`, `require.rs` and the `forbid/` folder is in the registry, and that IDs are unique and kebab-case. A missing snapshot fails, and stale pages fail the drift test.
+`cargo test` catches a missed step. A test checks that every file in `src/rules/` except `mod.rs`, the project rules and the helpers that rules share is in the registry, and that IDs are unique and kebab-case. A missing snapshot fails, and stale pages fail the drift test.
 
 ### 12.5 Output
 
@@ -1777,5 +1777,6 @@ Places where the tickets left a gap or disagreed, and the reading this spec take
 | [How a class or scene_property entry is written](https://github.com/TeKrop/gdarch/issues/326) | `class` and `scene_property` entries, `*` |
 | [Does a class declaration match the class matcher](https://github.com/TeKrop/gdarch/issues/327) | declarations never match |
 | [A [[forbid]] matcher for the node types of a scene](https://github.com/TeKrop/gdarch/issues/371) | `class` reads node types |
+| [[[require]]: a script that declares or calls X must also call Y](https://github.com/TeKrop/gdarch/issues/395) | `[[require]]` asks for a call, `[[companion]]` takes its old form |
 | [Replace fan-in and fan-out with overloaded-script, for large scripts with many dependencies](https://github.com/TeKrop/gdarch/issues/374) | `overloaded-script` |
 | [Do not flag a private static var](https://github.com/TeKrop/gdarch/issues/375) | `static-var` passes private names |

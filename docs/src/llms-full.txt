@@ -6309,7 +6309,7 @@ A `[[forbid]]` rule reads the same files as the built-in rules: the `.gd`, `.tsc
 
 ## Required calls
 
-A `[[require]]` rule says that a script which declares or calls one thing also calls another. The first rule below asks each script with a `_process()` for a way to stop it. The second asks each script that creates a `Thread` to join it, which Godot requires before it frees the thread:
+A `[[require]]` rule says that a script which declares or calls one thing also calls another. The first rule below asks each script with a `_process()` for a way to stop it. The second asks each script that creates a `Thread` to join it, because Godot warns when a started thread is destroyed without a call to `wait_to_finish()`:
 
 ```toml
 [[require]]

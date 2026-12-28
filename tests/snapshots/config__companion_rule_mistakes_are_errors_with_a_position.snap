@@ -13,7 +13,7 @@ expression: config_errors(&names)
 [CONFIG]/companion-glob-mixed.toml:6:8: suite-per-script: `glob` `scenes/*` matches files the top-level `exclude` or a `.gdignore` removes, and no project file
 [CONFIG]/companion-glob-external.toml:4:8: suite-per-script: `glob` `addons/*/*.gd` matches only files under `addons/`, which gdarch never flags
 [CONFIG]/companion-glob-external-and-excluded.toml:6:8: suite-per-script: `glob` `**/*.gd` matches files the top-level `exclude` or a `.gdignore` removes, and no project file
-[CONFIG]/companion-companion-parent-path.toml:5:13: suite-per-script: `../tests/test_{1}.gd` leaves the project with `..`
+[CONFIG]/companion-parent-path.toml:5:13: suite-per-script: `../tests/test_{1}.gd` leaves the project with `..`
 [CONFIG]/companion-res-glob.toml:4:8: suite-per-script: `res://scenes/*.gd` is a res:// path, write it relative to the project root
 [CONFIG]/companion-duplicate-id.toml:7:6: another project rule already has the ID `suite-per-script`
 [CONFIG]/companion-rule-setting.toml:2:20: suite-per-script: a project rule takes only a level here, set the rest in its `[[companion]]` table

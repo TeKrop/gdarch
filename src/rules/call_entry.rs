@@ -115,7 +115,7 @@ fn text_error(text: &str) -> Option<&'static str> {
     } else if open.is_some() {
         Some("holds a `(` without `)`")
     } else if text == "*.*" {
-        Some("matches every call with a receiver, list what the rule forbids")
+        Some("matches every call with a receiver, list what the rule looks for")
     } else {
         None
     }
