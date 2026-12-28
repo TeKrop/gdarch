@@ -154,8 +154,12 @@ fn is_script(file: &str) -> bool {
 
 impl RequireRule {
     /// The violation in the script `file`, when `when` matches it and it
-    /// makes none of the calls.
+    /// makes none of the calls. `None` for a script that doesn't parse, since
+    /// the parser may have lost the call.
     fn violation(&self, file: &str, script: &ScriptFacts) -> Option<Violation> {
+        if script.parse_error.is_some() {
+            return None;
+        }
         let found = self.when.first_match(script)?;
         let mut calls = script.calls.iter();
         if calls.any(|call| self.calls.matching(call).is_some()) {
@@ -184,7 +188,7 @@ impl Rule for RequireRule {
         let files = project
             .files
             .iter()
-            .filter(|file| self.files.contains(file));
+            .filter(|file| is_script(file) && self.files.contains(file));
         let scripts = files.filter_map(|file| Some((file, project.scripts.get(file)?)));
         out.extend(scripts.filter_map(|(file, script)| self.violation(file, script)));
     }

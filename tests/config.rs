@@ -379,7 +379,8 @@ fn project_rules_flag_what_their_matchers_match() {
 /// that matches `when`, unless the file makes one of the calls in `call`,
 /// from any class of the file and with or without `self.`. A call in a
 /// comment or a string doesn't count, an inline allow and `exclude` apply, and
-/// `addons/` is never flagged.
+/// `addons/` is never flagged. Nor is a script that doesn't parse, whose
+/// call the parser may have lost.
 #[test]
 fn require_rules_flag_each_script_that_misses_the_call() {
     let config = fixture("config").join("require.toml");

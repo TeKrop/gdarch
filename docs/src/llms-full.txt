@@ -6340,7 +6340,7 @@ gdarch reports one violation per script, at the first declaration or call that m
 app/ui/dial.gd:8:6: error[process-has-off-switch] A script with _process() also calls set_process(). Matches `_process`, with no call to `set_process`.
 ```
 
-The rule checks that the call is there, not that it is in the right place: a script whose only call is `set_process(true)` passes. A call in a base class or in another file doesn't count.
+The rule checks that the call is there, not that it is in the right place: a script whose only call is `set_process(true)` passes. A call in a base class or in another file doesn't count. A script that doesn't parse gets no violation, since gdarch may not see the call.
 
 The fields of a `[[require]]` table follow. gdarch rejects unknown keys.
 

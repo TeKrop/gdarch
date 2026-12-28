@@ -761,6 +761,7 @@ Unknown keys are config errors.
 
 - A `func` entry is a method name, with `*` as a glob: `_process`, `_*process`. It matches a `func` or `static func` declaration, in an inner class too. A character other than identifier characters and `*`, `**` and a lone `*` are config errors.
 - Both `call` lists take the entries of 6.2, with the same config errors. A repeated entry in any list is a config warning.
+- A script that doesn't parse gets no violation, since the parser may have lost the call. The parse warning still shows (3.1).
 - The scope is the file. A call in any class of the file satisfies the rule, wherever the declaration or call that matched `when` sits.
 
 There is one violation per script, at the first declaration or call in the file that matches `when`: over the method's name for `func`, over the whole call for `call`. The message is the rule's `message`, then ``Matches `<when entry>`, with no call to `<call entry>`.`` The `when` entry is the one that matched. Several `call` entries each take backticks and are joined by "or": ``with no call to `set_process` or `*.set_process`.`` The baseline key is the method's name, or the call rewritten as an entry (6.3).
