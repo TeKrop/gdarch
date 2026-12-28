@@ -1,0 +1,5 @@
+---
+source: tests/config.rs
+expression: "config_errors(&[\"require-old-form\"])"
+---
+[CONFIG]/require-old-form.toml:6:1: tests-mirror-app: `[[require]]` with `glob` and `companion` is now `[[companion]]`. Rename the table header. Its fields don't change.

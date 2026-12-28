@@ -37,7 +37,7 @@ Tests may import any module. `strata.toml` lists these dependencies, and
 | Missing paths | `src/graph/missing.rs` | `MissingPath`, in `src/model/analysis.rs` |
 | Engine names | `src/engine.rs`, `src/engine/<version>/*.txt` | `GodotVersion` |
 | Rules | `src/rules/` | `Rule`, `Meta`, `Source`, `Strength` |
-| Project rules | `src/rules/forbid/`, `src/rules/require.rs`, `src/config/forbid.rs`, `src/config/require.rs` | `ProjectRule`, `Forbid`, `Require` |
+| Project rules | `src/rules/forbid/`, `src/rules/require.rs`, `src/rules/companion.rs`, `src/config/forbid.rs`, `src/config/require.rs`, `src/config/companion.rs` | `ProjectRule`, `RequireRule`, `CompanionRule` |
 | Results | `src/model/violation.rs` | `Violation`, `Related`, `Level` |
 | Suppressions and exclusions | `src/suppress.rs`, `src/script/comments.rs` | `Suppression`, `Comments` |
 | Baseline | `src/baseline.rs`, `src/model/baseline.rs` | `BaselineEntry`, `Amount`, `StaleEntry` |

@@ -1,0 +1,5 @@
+[[require]]
+id = "off-switch"
+message = "Stops."
+when = { emit = ["finished"] }
+call = ["set_process"]

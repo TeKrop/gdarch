@@ -16,10 +16,13 @@ use crate::model::{
 };
 
 mod allowed_autoloads;
+mod call_entry;
 mod class_ref_cycle;
+mod companion;
 mod dependency_cycle;
 mod dropped_scene_child;
 mod editable_children;
+mod entries;
 mod folder_cycle;
 mod forbid;
 mod forbidden_use;
@@ -49,7 +52,7 @@ mod unused_file;
 mod upward_node_access;
 
 pub(crate) use folder_cycle::tangle_files;
-use glob::{ALL_READ_TYPES, ExcludeEntries, unread_reason};
+use glob::{ALL_READ_TYPES, ExcludeEntries, ReadFiles, unread_reason};
 pub(crate) use glob::{Exempt, Glob, all_script_files};
 
 pub(crate) trait Rule {
@@ -276,7 +279,7 @@ pub(crate) trait Builtin: Rule + DeserializeOwned + 'static {
     /// The struct's `///` comment, the prose of the rule's page.
     const DOCS: &'static str;
 
-    /// The settings schema `schema/config-v3.json` gives the rule's `[rules]` entry.
+    /// The settings schema `schema/config-v4.json` gives the rule's `[rules]` entry.
     #[cfg(test)]
     fn settings_schema() -> schemars::Schema;
 }
@@ -651,6 +654,7 @@ fn take_exclude(id: &str, resolved: &mut Resolved<'_>, config: &Config) -> Resul
 enum ProjectKind {
     Forbid,
     Require,
+    Companion,
 }
 
 impl ProjectKind {
@@ -659,14 +663,15 @@ impl ProjectKind {
         match self {
             Self::Forbid => "[[forbid]]",
             Self::Require => "[[require]]",
+            Self::Companion => "[[companion]]",
         }
     }
 
-    /// Where the rule's violations sit: a `[[require]]` rule flags a whole file.
+    /// Where the rule's violations sit: a `[[companion]]` rule flags a whole file.
     const fn scope(self) -> Scope {
         match self {
-            Self::Forbid => Scope::Line,
-            Self::Require => Scope::File,
+            Self::Forbid | Self::Require => Scope::Line,
+            Self::Companion => Scope::File,
         }
     }
 }
@@ -679,8 +684,8 @@ struct BuiltProject {
     kind: ProjectKind,
 }
 
-/// The project rules of `config`, `[[forbid]]` then `[[require]]`. An ID must be kebab-case, unique
-/// across both kinds and no built-in's.
+/// The project rules of `config`, `[[forbid]]`, `[[require]]` then
+/// `[[companion]]`. An ID must be kebab-case, unique across the kinds and no built-in's.
 fn project_rules(builtins: &[Registered], config: &Config) -> Result<Vec<BuiltProject>, Error> {
     let mut seen = BTreeSet::new();
     for id in config.project_ids() {
@@ -702,6 +707,13 @@ fn project_rules(builtins: &[Registered], config: &Config) -> Result<Vec<BuiltPr
             rule: Box::new(require::build(config, table)?),
             span: table.id.span(),
             kind: ProjectKind::Require,
+        });
+    }
+    for table in config.companion() {
+        rules.push(BuiltProject {
+            rule: Box::new(companion::build(config, table)?),
+            span: table.id.span(),
+            kind: ProjectKind::Companion,
         });
     }
     Ok(rules)
@@ -1321,16 +1333,26 @@ mod tests {
         );
     }
 
+    /// What `src/rules` holds next to the built-in rules: what rules share,
+    /// and the project rules.
+    const NOT_BUILT_IN: [&str; 7] = [
+        "mod.rs",
+        "glob.rs",
+        "entries.rs",
+        "call_entry.rs",
+        "forbid",
+        "require.rs",
+        "companion.rs",
+    ];
+
     #[test]
     fn every_rule_file_is_registered_once_with_a_kebab_case_id() {
         #[expect(clippy::disallowed_methods, reason = "the test lists the rule files")]
         let entries = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/src/rules")).unwrap();
         // A rule is a file `x.rs`, or a folder `x` when it has submodules.
-        // `glob.rs` holds the glob type that rule settings share, and
-        // `forbid` and `require.rs` the project rules.
         let mut files: Vec<String> = entries
             .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-            .filter(|name| !["mod.rs", "glob.rs", "forbid", "require.rs"].contains(&name.as_str()))
+            .filter(|name| !NOT_BUILT_IN.contains(&name.as_str()))
             .map(|name| name.trim_end_matches(".rs").to_string())
             .collect();
         files.sort();

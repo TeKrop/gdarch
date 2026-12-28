@@ -34,7 +34,7 @@ In v0.1:
 
 - Godot 4.7 and 4.8, GDScript only. This is the one place SPEC lists the supported versions. Cite every supported tag with its own lines, and link to the newest supported version that has a stable release.
 - A CLI with four commands: `check`, `baseline`, `init`, `rule`.
-- 29 built-in rules in two presets, plus `[[forbid]]` and `[[require]]` project rules.
+- 29 built-in rules in two presets, plus `[[forbid]]`, `[[require]]` and `[[companion]]` project rules.
 - Inline suppressions, per-rule exclusions and a baseline.
 - Five output formats: `concise`, `regular`, `full`, `json`, `github`.
 - A Zensical site on GitHub Pages, binaries for six targets, and a crates.io package from 0.1.0.
@@ -46,7 +46,7 @@ Out of v0.1:
 - Integration with gdsuite. gdarch is standalone with its own `gdarch.toml`.
 - Style and naming rules, which gdlint covers.
 - Complexity metrics that measure code inside a file (cognitive and cyclomatic complexity, function and file length). Interface width is a coupling rule (`public-interface`), not a complexity metric, because it counts what other files can depend on. File length is no rule of its own either, but it can be a condition of a coupling rule, as in `overloaded-script`.
-- Repo-structure checks other than companion files (6.7), such as lists that must match across `.md` and `.txt` files. Project rules don't read files outside the project either, such as files the top-level `exclude` removes or text types other than `.gd`, `.tscn` and `.tres` (6.4).
+- Repo-structure checks other than companion files (6.8), such as lists that must match across `.md` and `.txt` files. Project rules don't read files outside the project either, such as files the top-level `exclude` removes or text types other than `.gd`, `.tscn` and `.tres` (6.4).
 - Performance rules, such as `get_node()` inside `_process()`.
 - Signal chain length and signal loops, which have no published source.
 - Checks that only guard export correctness, such as requiring the `[editable]` tag, or snake_case file and folder names. `missing-resource-path` already flags a `res://` path whose case differs from the file ([issue 184](https://github.com/TeKrop/gdarch/issues/184)).
@@ -82,7 +82,7 @@ The project root is the folder holding `project.godot`. gdarch finds it by searc
 - An `.import` file is not a vertex either. `icon.png.import` holds the uid of `icon.png` as `uid=` in its `[remap]` section, where the editor writes it on every import (`editor/file_system/editor_file_system.cpp`, 4.7-stable, lines 2683-2717; 4.8-stable, lines 2688-2722). Discovery reads its bytes, and the `scene` module parses it for the uid table. For `unused-file`, the `scene` module also keeps every complete `res://` or `uid://` string of an `.import` file, such as a model's external material in `[params]` `_subresources`, but not the paths of an option that the same dictionary turns off with `<option>/enabled = false`. Godot loads an external material only while `use_external/enabled` is true (`editor/import/3d/resource_importer_scene.cpp`, 4.7-stable, line 1650; 4.8-stable, lines 1638-1643 and 1687). gdarch never reads `.godot/uid_cache.bin`, which is editor state in a folder discovery skips.
 - Other files (`.png`, `.glb` and so on) are not vertices. A path to one still counts as existing for `missing-resource-path`.
 - A **test file** is a project file that the top-level `test-files` matches (7.2). It stays a vertex, and only the rules listed in 7.2 treat it differently. gdarch detects no test on its own: a base class such as `GutTest` or `GdUnitTestSuite` would miss the helpers, which extend neither.
-- Users can also drop test folders from the project with the top-level `exclude`. No rule then reads them, a `[[forbid]]` rule included, and a `[[require]]` `glob` doesn't take them as sources (6.4).
+- Users can also drop test folders from the project with the top-level `exclude`. No rule then reads them, a `[[forbid]]` or `[[require]]` rule included, and a `[[companion]]` `glob` doesn't take them as sources (6.4).
 
 ### 2.4 The target Godot version
 
@@ -559,12 +559,13 @@ Each entry gives the check, its sources with strength, and its baseline key (see
 
 ## 6. Project rules
 
-A project rule is a table in `gdarch.toml`, of one of two kinds. It cites no source.
+A project rule is a table in `gdarch.toml`, of one of three kinds. It cites no source.
 
 - `[[forbid]]` (6.1 to 6.4, 6.6): code the files it covers must not hold, named through four matchers that read the syntax tree.
-- `[[require]]` (6.7): a companion file or folder each source file needs.
+- `[[require]]` (6.7): a call that each script which declares a method or makes another call must also make.
+- `[[companion]]` (6.8): a companion file or folder each source file needs.
 
-Both kinds share `id`, `message` and `exclude`, with the same config errors, and the machinery of 6.5. An ID is unique across both kinds. A project rule reads only project files and never flags an external file.
+The kinds share `id`, `message` and `exclude`, with the same config errors, and the machinery of 6.5. An ID is unique across the kinds. A project rule reads only project files and never flags an external file.
 
 ### 6.1 Matching
 
@@ -588,7 +589,7 @@ Known limits, all from matching what the code writes:
 - A subclass never matches its base: `CollisionObject2D` doesn't flag an `Area2D`, in a script or a scene.
 - With no position filter, `class = ["*Spell"]` flags `Spell` in every position, so it can't ban `is *Spell` and keep `var ward: WardSpell`. Such a rule lists its classes. `class = ["Node"]` also flags each `Node` of a scene. A rule for scripts only sets `paths = ["app/**/*.gd"]`.
 
-Project rules don't match member access by name, field writes, declarations, literal arguments (`has_feature("editor")`), substrings of identifiers, comparisons, dictionary literals or string contents. Checks like these go to a separate script.
+Only the `func` list of `[[require]]` reads declarations (6.7). Project rules don't match member access by name, field writes, other declarations, literal arguments (`has_feature("editor")`), substrings of identifiers, comparisons, dictionary literals or string contents. Checks like these go to a separate script.
 
 ### 6.2 Entries
 
@@ -700,11 +701,11 @@ class = ["Timer"]
 
 Paths are globs relative to the project root, and a directory stands for every file below it. `exclude` follows gitignore rules, so a bare `log.gd` matches that name in any folder. Project rules read only project files and never flag external files.
 
-A `[[forbid]]` rule reads the same files as the built-in rules: the `.gd`, `.tscn` and `.tres` files that discovery keeps (2.3). It never reads a file that the top-level `exclude` removes, nor another text type such as `.po` or `project.godot`. If a rule read past them, the project would mean one set of files for the built-in rules and another for project rules, and `exclude` would no longer mean that gdarch leaves these files out. Checks across other text files are out of scope (1). A project that keeps conventions for its tests keeps `tests/` in the project, and can list it in `test-files` (7.2) so the built-in rules that don't suit a test skip it. A `[[require]]` companion differs because gdarch only checks that it exists and never reads it (6.7).
+A `[[forbid]]` rule reads the same files as the built-in rules: the `.gd`, `.tscn` and `.tres` files that discovery keeps (2.3). It never reads a file that the top-level `exclude` removes, nor another text type such as `.po` or `project.godot`. If a rule read past them, the project would mean one set of files for the built-in rules and another for project rules, and `exclude` would no longer mean that gdarch leaves these files out. Checks across other text files are out of scope (1). A project that keeps conventions for its tests keeps `tests/` in the project, and can list it in `test-files` (7.2) so the built-in rules that don't suit a test skip it. A `[[require]]` rule reads the `.gd` files among them. A `[[companion]]` companion differs because gdarch only checks that it exists and never reads it (6.8).
 
 ### 6.5 Shared machinery
 
-A project rule's ID works in `[rules]` level overrides and custom presets, like a built-in ID. It starts at `error` whatever the preset, and neither table has a `level` field. Suppressions and the baseline work on it unchanged: a `[[forbid]]` violation has a span, keyed by the code rewritten as an entry (6.3), and a `[[require]]` violation covers a file, keyed by the missing companion. `--statistics` counts both kinds under `project rules`. If a later release adds a built-in with the same ID, the user renames their rule.
+A project rule's ID works in `[rules]` level overrides and custom presets, like a built-in ID. It starts at `error` whatever the preset, and no project rule table has a `level` field. Suppressions and the baseline work on it unchanged: a `[[forbid]]` violation has a span, keyed by the code rewritten as an entry (6.3), a `[[require]]` violation has one too, keyed by the method or call that matched `when` (6.7), and a `[[companion]]` violation covers a file, keyed by the missing companion. `--statistics` counts every kind under `project rules`. If a later release adds a built-in with the same ID, the user renames their rule.
 
 ### 6.6 Example
 
@@ -731,16 +732,64 @@ teklondike's 31 forbid rules in `scripts/archlint.toml` are a test corpus, not a
 
 ### 6.7 `[[require]]`
 
-A `[[require]]` rule says that each source file has a companion file or folder. It doesn't check what a file contains.
+A `[[require]]` rule says that a script which declares or calls one thing also calls another.
 
 ```toml
 [[require]]
+id = "process-has-off-switch"
+message = "A script with _process() also calls set_process()."
+paths = ["app/"]
+when = { func = ["_process"] }
+call = ["set_process"]
+
+[[require]]
+id = "thread-is-joined"
+message = "A script that creates a Thread also joins one."
+paths = ["app/"]
+when = { call = ["Thread.new"] }
+call = ["*.wait_to_finish"]
+```
+
+Unknown keys are config errors.
+
+| Field | Required | Meaning | Config error when |
+|---|---|---|---|
+| `id`, `message` | yes | as in `[[forbid]]` | as in `[[forbid]]` |
+| `paths`, `exclude` | no | as in `[[forbid]]`. The rule reads only `.gd` files. | as in `[[forbid]]` |
+| `when` | yes | what a script holds for the rule to apply to it: a table with one key, `func` or `call` | has no key or both, or a wrong entry |
+| `call` | yes | the calls that satisfy the rule. One is enough. | a wrong entry (6.2) |
+
+- A `func` entry is a method name, with `*` as a glob: `_process`, `_*process`. It matches a `func` or `static func` declaration, in an inner class too. A character other than identifier characters and `*`, `**` and a lone `*` are config errors.
+- Both `call` lists take the entries of 6.2, with the same config errors. A repeated entry in any list is a config warning.
+- A script that doesn't parse gets no violation, since the parser may have lost the call. The parse warning still shows (3.1).
+- The scope is the file. A call in any class of the file satisfies the rule, wherever the declaration or call that matched `when` sits.
+
+There is one violation per script, at the first declaration or call in the file that matches `when`: over the method's name for `func`, over the whole call for `call`. The message is the rule's `message`, then ``Matches `<when entry>`, with no call to `<call entry>`.`` The `when` entry is the one that matched. Several `call` entries each take backticks and are joined by "or": ``with no call to `set_process` or `*.set_process`.`` The baseline key is the method's name, or the call rewritten as an entry (6.3).
+
+```text
+app/ui/dial.gd:8:6: error[process-has-off-switch] A script with _process() also calls set_process(). Matches `_process`, with no call to `set_process`.
+```
+
+Known limits, all from matching what the code writes:
+
+- The rule checks that the call exists, not that it is in the right place. A `set_process(true)` alone passes.
+- `wait_to_finish()` on another thread of the same file passes.
+- A call in a base class or in another file doesn't count, nor does a method named without a call (`hidden.connect(set_process)`).
+
+No built-in rule asks for `set_process()`: of the 52 scripts with a `_process()` in the public corpora, 36 never call it, and gdarch can't tell which of them have work on every frame.
+
+### 6.8 `[[companion]]`
+
+A `[[companion]]` rule says that each source file has a companion file or folder. It doesn't check what a file contains.
+
+```toml
+[[companion]]
 id = "tests-mirror-app"
 message = "tests/ mirrors app/."
 glob = "app/*/*.gd"
 companion = "tests/{1}/"
 
-[[require]]
+[[companion]]
 id = "suite-per-game-script"
 message = "One suite per script in app/game/."
 glob = "app/game/*.gd"
@@ -770,6 +819,12 @@ There is one file-level violation per missing companion, at the first source in 
 app/ui/hud.gd: error[tests-mirror-app] tests/ mirrors app/. Missing `tests/ui/`.
 ```
 
+Up to 0.4.1 this table was `[[require]]`. A `[[require]]` table with `glob` or `companion` and no `when` is a config error at its header that says to rename it:
+
+```text
+error: gdarch.toml:180:1: tests-mirror-app: `[[require]]` with `glob` and `companion` is now `[[companion]]`. Rename the table header. Its fields don't change.
+```
+
 ## 7. Configuration
 
 ### 7.1 The file
@@ -788,11 +843,12 @@ app/ui/hud.gd: error[tests-mirror-app] tests/ mirrors app/. Missing `tests/ui/`.
 | `exclude` | gitignore patterns that remove files from the project. They aren't vertices, get no violations, and dependencies into them aren't counted. Applies on top of `.gdignore`. `addons/` stays external without it. Project rules don't read these files either (6.4). |
 | `extension-classes` | the class names a GDExtension library registers, which gdarch can't read from the compiled library. A listed name resolves like an engine class with no known members (4.4), and counts as a class name for the `class` entries of `[[forbid]]`, in scripts too (6.1). An extension class that isn't listed matches them only in scenes. An entry that isn't a GDScript identifier is a config error. A dump made in the project fills the list: `jq -r '.classes[] \| select(.api_type == "extension") \| .name' extension_api.json`. |
 | `wiring-scripts` | project-relative globs of the scripts that create the project's objects and pass them to the code that uses them, such as `["main.gd"]`, anchored at the project root. `port-only-use` lets them name adapters, except as the type of a member variable, a parameter, a return value or an existing value, and `overloaded-script` doesn't flag them. A glob that matches no file, or a file that isn't `.gd`, is a config error. |
-| `test-files` | project-relative globs of the test files, helpers included, such as `["tests"]`, anchored at the project root. `unused-file` doesn't count one as a user. `foreign-node-access`, `long-node-path`, `node-search`, `overloaded-script`, `port-only-use`, `private-member-access`, `public-interface` and `unused-file` report no violation on one. `member-by-name` reports none on a name that starts with `_`. These exemptions are fixed, not a setting. Every other rule treats a test file like any project file, `[[forbid]]` and `[[require]]` included. A glob that matches no project file is a config error. |
+| `test-files` | project-relative globs of the test files, helpers included, such as `["tests"]`, anchored at the project root. `unused-file` doesn't count one as a user. `foreign-node-access`, `long-node-path`, `node-search`, `overloaded-script`, `port-only-use`, `private-member-access`, `public-interface` and `unused-file` report no violation on one. `member-by-name` reports none on a name that starts with `_`. These exemptions are fixed, not a setting. Every other rule treats a test file like any project file, `[[forbid]]`, `[[require]]` and `[[companion]]` included. A glob that matches no project file is a config error. |
 | `[presets.<name>]` | a custom preset, see 7.3 |
 | `[rules]` | rule entries keyed by rule ID, built-in or project |
 | `[[forbid]]` | a project rule, see 6 |
-| `[[require]]` | a project rule that needs a companion file, see 6.7 |
+| `[[require]]` | a project rule that needs a call, see 6.7 |
+| `[[companion]]` | a project rule that needs a companion file, see 6.8 |
 
 ### 7.3 Presets
 
@@ -907,7 +963,7 @@ Config warnings print on stderr like parse warnings. They aren't violations, the
 - a port that no script extends;
 - a top-level `exclude` entry that removes nothing;
 - a project rule's `exclude` entry that removes nothing;
-- a duplicate entry in one `[[forbid]]` matcher list (6.2);
+- a duplicate entry in one `[[forbid]]` or `[[require]]` matcher list (6.2, 6.7);
 - a `class` entry that names no class, or names an autoload (6.2);
 - `project.godot` targets a Godot version older than the oldest supported one (2.4);
 - `project.godot` targets a Godot version newer than the newest supported one (2.4);
@@ -993,7 +1049,8 @@ An entry is `rule` + `path` + `key` + `count`, or `value` for threshold rules. T
 - node-access rules: the call as written, whitespace collapsed;
 - signal rules: the signal name;
 - `[[forbid]]`: the code rewritten as an entry (6.3);
-- `[[require]]`: the missing companion;
+- `[[require]]`: the method or call that matched `when` (6.7);
+- `[[companion]]`: the missing companion;
 - `dependency-cycle`, `class-ref-cycle` and `folder-cycle`: one entry per inner file pair, `path` the from-file and `key` the to-file.
 
 A run groups its violations by rule, path and key. If it finds more than the count allows, it reports every occurrence of that key, and the message ends with `(baseline allows 2, found 3)`, or `(baseline allows 50, measured 53)` for a threshold rule. A stale entry uses the same wording. A violation with several keys, like a tangle, is baselined only when every key is.
@@ -1230,7 +1287,7 @@ pub(crate) trait Rule {
 4. Fixture rule only: add `tests/fixtures/<rule-id>/` and accept the snapshot with `cargo insta review`.
 5. Run `just generate` and commit the regenerated pages and schemas.
 
-`cargo test` catches a missed step. A test checks that every file in `src/rules/` except `mod.rs`, `glob.rs`, `require.rs` and the `forbid/` folder is in the registry, and that IDs are unique and kebab-case. A missing snapshot fails, and stale pages fail the drift test.
+`cargo test` catches a missed step. A test checks that every file in `src/rules/` except `mod.rs`, the project rules and the helpers that rules share is in the registry, and that IDs are unique and kebab-case. A missing snapshot fails, and stale pages fail the drift test.
 
 ### 12.5 Output
 
@@ -1502,7 +1559,7 @@ No aliases, no `watch` and no `new-rule` scaffold.
 | CLI reference, from clap: each command's help, with its description and examples, in the terminal palette | generated |
 | Contributor guide: the checklist in 12.4 | hand |
 | How gdarch works: the pipeline, the domains and their models, with Mermaid diagrams | hand |
-| `schema/config-v3.json` and `schema/output-v2.json`, from `schemars` | generated |
+| `schema/config-v4.json` and `schema/output-v2.json`, from `schemars` | generated |
 
 A rule page shows the doc-comment prose, then `## Diagram` with the rule's optional Mermaid diagram (`diagram` in its `Meta`, left out of `gdarch rule <id>`), then `## How to fix` with the `fix` from its `Meta`: prose that names the Godot feature and links its 4.7 docs page, then the files before and after the fix, from the fixture projects `tests/fixtures/<id>-fix/before/` and `tests/fixtures/<id>-fix/after/`. A test checks that the rule flags the first and passes the second. Then comes `## Why` with the `why` from its `Meta` (also in `gdarch rule <id>`), the settings with defaults, the presets and level, the baseline key, and each source as a line like `Verified: KidsCanCode, node communication 4.x`, followed by its note. Each source names its publisher apart from its title. The sources page has one section per publisher and one subsection per title, and lists the rules that cite each one.
 
@@ -1514,7 +1571,7 @@ The CLI reference shows each help screen as a plain `text` block. The pages hold
 - The `nav` in `docs/zensical.toml` is generated too, between two marker comments, so a new rule needs no hand edit. A new hand page goes in `nav()` or `NAV_TAIL` in `src/docs/nav.rs`. The nav has one tab per top-level entry: gdarch, the home page, then User guide, Rules, Internals and Sources. The home page's title is the banner image, so the page shows no title text. The rest of the file is hand-written.
 - There are no versioned docs. The site shows the latest release.
 - Each schema file has its version in its name and stays in the repo, so old schema URLs keep working when a deploy replaces the site.
-- An added config key edits the current config schema in place. A removed or renamed key starts a new number, and the old file stays unchanged, read by no test, as `output-v1.json` does (10.3). `config-v2.json` started when `pattern`, `scan`, `match`, `no_match` and `[vars]` went (6), so an editor pointing at `config-v1.json` still accepts a config that uses none of them. `config-v3.json` started when `overloaded-script` replaced `fan-in` and `fan-out` (5.3).
+- An added config key edits the current config schema in place. A removed or renamed key starts a new number, and the old file stays unchanged, read by no test, as `output-v1.json` does (10.3). `config-v2.json` started when `pattern`, `scan`, `match`, `no_match` and `[vars]` went (6), so an editor pointing at `config-v1.json` still accepts a config that uses none of them. `config-v3.json` started when `overloaded-script` replaced `fan-in` and `fan-out` (5.3). `config-v4.json` started when `[[companion]]` took over the fields of `[[require]]` (6.8).
 
 ### 15.4 Deploy
 
@@ -1721,5 +1778,6 @@ Places where the tickets left a gap or disagreed, and the reading this spec take
 | [How a class or scene_property entry is written](https://github.com/TeKrop/gdarch/issues/326) | `class` and `scene_property` entries, `*` |
 | [Does a class declaration match the class matcher](https://github.com/TeKrop/gdarch/issues/327) | declarations never match |
 | [A [[forbid]] matcher for the node types of a scene](https://github.com/TeKrop/gdarch/issues/371) | `class` reads node types |
+| [[[require]]: a script that declares or calls X must also call Y](https://github.com/TeKrop/gdarch/issues/395) | `[[require]]` asks for a call, `[[companion]]` takes its old form |
 | [Replace fan-in and fan-out with overloaded-script, for large scripts with many dependencies](https://github.com/TeKrop/gdarch/issues/374) | `overloaded-script` |
 | [Do not flag a private static var](https://github.com/TeKrop/gdarch/issues/375) | `static-var` passes private names |

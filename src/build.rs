@@ -19,7 +19,7 @@ pub(crate) struct Built {
 
 /// The project graph built from every file in `files`, without the
 /// unresolved items of external files. `on_disk` holds every file on disk,
-/// which the project keeps for `[[require]]` rules, and `extension_classes`
+/// which the project keeps for `[[companion]]` rules, and `extension_classes`
 /// the `GDExtension` class names the config lists. `godot` is the Godot
 /// version to check against. `listed` holds the files that the config's
 /// top-level file lists match.

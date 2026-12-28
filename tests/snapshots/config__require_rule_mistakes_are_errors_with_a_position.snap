@@ -2,19 +2,20 @@
 source: tests/config.rs
 expression: config_errors(&names)
 ---
-[CONFIG]/require-unknown-key.toml:6:1: unknown field `pattern`, expected one of `id`, `message`, `glob`, `exclude`, `companion`
-[CONFIG]/require-glob-class.toml:4:8: suite-per-script: `[ab].gd` uses `?`, `[...]` or `{...}`, write `*` or `**`
-[CONFIG]/require-glob-partial-double-star.toml:4:8: suite-per-script: `scenes**/*.gd` has a `**` that isn't a whole segment
-[CONFIG]/require-placeholder-zero.toml:5:13: suite-per-script: `companion` names `{0}`, but wildcards count from `{1}`
-[CONFIG]/require-placeholder-past-last.toml:5:13: suite-per-script: `companion` names `{2}`, but `glob` has 1 wildcard
-[CONFIG]/require-glob-no-file.toml:4:8: suite-per-script: `glob` `app/*.gd` matches no project file
-[CONFIG]/require-glob-excluded.toml:6:8: suite-per-script: `glob` `game/*.gd` matches files the top-level `exclude` or a `.gdignore` removes, and no project file
-[CONFIG]/require-glob-other-type.toml:4:8: suite-per-script: `glob` `*.png` matches no `.gd`, `.tscn` or `.tres` file
-[CONFIG]/require-glob-mixed.toml:6:8: suite-per-script: `glob` `scenes/*` matches files the top-level `exclude` or a `.gdignore` removes, and no project file
-[CONFIG]/require-glob-external.toml:4:8: suite-per-script: `glob` `addons/*/*.gd` matches only files under `addons/`, which gdarch never flags
-[CONFIG]/require-glob-external-and-excluded.toml:6:8: suite-per-script: `glob` `**/*.gd` matches files the top-level `exclude` or a `.gdignore` removes, and no project file
-[CONFIG]/require-companion-parent-path.toml:5:13: suite-per-script: `../tests/test_{1}.gd` leaves the project with `..`
-[CONFIG]/require-res-glob.toml:4:8: suite-per-script: `res://scenes/*.gd` is a res:// path, write it relative to the project root
-[CONFIG]/require-duplicate-id.toml:7:6: another project rule already has the ID `suite-per-script`
-[CONFIG]/require-rule-setting.toml:2:20: suite-per-script: a project rule takes only a level here, set the rest in its `[[require]]` table
-[CONFIG]/require-multi-line-message.toml:3:11: suite-per-script: `message` must be one line of text
+[CONFIG]/require-unknown-key.toml:6:1: unknown field `class`, expected one of `id`, `message`, `paths`, `exclude`, `when`, `call`
+[CONFIG]/require-no-when.toml:1:1: missing field `when`
+[CONFIG]/require-no-call.toml:1:1: missing field `call`
+[CONFIG]/require-when-empty.toml:4:8: `when` names no matcher, add `func` or `call`
+[CONFIG]/require-when-two.toml:4:8: `when` names two matchers, keep `func` or `call`
+[CONFIG]/require-when-emit.toml:4:10: unknown field `emit`, expected `func` or `call`
+[CONFIG]/require-func-empty.toml:4:17: off-switch: `when.func` is empty, list at least one entry
+[CONFIG]/require-func-star.toml:4:18: off-switch: `when.func` entry `*` matches everything, list what the rule looks for
+[CONFIG]/require-func-double-star.toml:4:18: off-switch: `when.func` entry `_**process` holds `**`, write `*`
+[CONFIG]/require-func-parentheses.toml:4:18: off-switch: `when.func` entry `_process()` holds `(`, which no method name holds
+[CONFIG]/require-when-call-self.toml:4:18: off-switch: `when.call` entry `self.start` starts with `self.`, which the code never keeps: leave it out
+[CONFIG]/require-call-empty.toml:5:8: off-switch: `call` is empty, list at least one entry
+[CONFIG]/require-call-parentheses.toml:5:9: off-switch: `call` entry `set_process()` ends with `()`, write the callee alone: `set_process`
+[CONFIG]/require-paths-no-file.toml:4:10: off-switch: `paths` entry `nowhere/` matches no project file
+[CONFIG]/require-paths-scene.toml:4:10: off-switch: `paths` entry `scenes/*.tscn` matches no `.gd` file, and the rule's matchers read no other type
+[CONFIG]/require-paths-empty.toml:4:9: off-switch: `paths` is empty, leave it out to read the whole project
+[CONFIG]/require-duplicate-id.toml:2:6: another project rule already has the ID `off-switch`

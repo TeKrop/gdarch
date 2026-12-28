@@ -1,0 +1,6 @@
+[[require]]
+id = "off-switch"
+message = "Stops."
+paths = ["scenes/*.tscn"]
+when = { func = ["_process"] }
+call = ["set_process"]

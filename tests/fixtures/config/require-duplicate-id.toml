@@ -1,10 +1,11 @@
-[[forbid]]
-id = "suite-per-script"
-message = "No print."
-call = ["print"]
+[[companion]]
+id = "off-switch"
+message = "A suite."
+glob = "*.gd"
+companion = "test_{1}.gd"
 
 [[require]]
-id = "suite-per-script"
-message = "One suite per script."
-glob = "*.gd"
-companion = "tests/test_{1}.gd"
+id = "off-switch"
+message = "Stops."
+when = { func = ["_process"] }
+call = ["set_process"]

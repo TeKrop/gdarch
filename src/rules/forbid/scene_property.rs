@@ -1,8 +1,8 @@
 //! The grammar of a `scene_property` entry of `[[forbid]]`, and how it
 //! flags property lines (SPEC.md §6.2, §6.3).
 use super::ProjectRule;
-use super::entries::{Entries, glob};
 use crate::model::{Project, SceneProperty, Violation};
+use crate::rules::entries::{Entries, glob};
 
 /// Checks the `scene_property` entry `text`: any character but whitespace,
 /// with `*` the only special one (SPEC.md §6.2).

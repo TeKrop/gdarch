@@ -1,0 +1,4 @@
+[[require]]
+id = "off-switch"
+message = "Stops."
+call = ["set_process"]

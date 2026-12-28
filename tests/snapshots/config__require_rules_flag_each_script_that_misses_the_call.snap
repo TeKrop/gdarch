@@ -1,0 +1,9 @@
+---
+source: tests/config.rs
+expression: "redact(&report(&outcome), &root)"
+---
+tests/fixtures/require/app/spin.gd:11:6: error[process-has-off-switch] A script with _process() also calls set_process(). Matches `_*process`, with no call to `set_process` or `set_physics_process`.
+tests/fixtures/require/app/worker.gd:7:12: error[thread-is-joined] A script that creates a Thread also joins one. Matches `Thread.new`, with no call to `*.wait_to_finish`.
+
+Checked 9 files (9 gd) in [TIME], 1 unparsed
+Found 2 errors

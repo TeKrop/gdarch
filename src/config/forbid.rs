@@ -2,7 +2,7 @@
 use serde::Deserialize;
 use toml::Spanned;
 
-use super::{ConfigFile, validate_message, validate_paths};
+use super::{ConfigFile, validate_read_files};
 use crate::model::Error;
 
 /// One `[[forbid]]` table: a project rule.
@@ -56,22 +56,8 @@ pub(crate) struct Forbid {
 /// The config error of the first `[[forbid]]` field of `forbids` that SPEC.md
 /// §6.4 rejects without reading the project.
 pub(super) fn validate(file: &ConfigFile, forbids: &[Forbid]) -> Result<(), Error> {
-    forbids
-        .iter()
-        .try_for_each(|forbid| validate_forbid(file, forbid))
-}
-
-/// The config error of the first field of `forbid` that SPEC.md §6.4 rejects
-/// without reading the project.
-fn validate_forbid(file: &ConfigFile, forbid: &Forbid) -> Result<(), Error> {
-    let id = forbid.id.get_ref();
-    validate_message(file, &forbid.id, &forbid.message)?;
-    if let Some(paths) = &forbid.paths
-        && paths.get_ref().is_empty()
-    {
-        let message = format!("{id}: `paths` is empty, leave it out to read every project file");
-        return Err(file.error(&paths.span(), message));
-    }
-    let paths = forbid.paths.iter().flat_map(Spanned::get_ref);
-    validate_paths(file, &forbid.id, paths.chain(&forbid.exclude))
+    forbids.iter().try_for_each(|table| {
+        let paths = table.paths.as_ref();
+        validate_read_files(file, &table.id, &table.message, paths, &table.exclude)
+    })
 }

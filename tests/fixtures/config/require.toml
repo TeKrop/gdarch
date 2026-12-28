@@ -1,23 +1,13 @@
-# `tests/` is excluded, yet its files count as companions: under a
-# `.gdignore` folder too, but not inside a nested project.
-exclude = ["tests/"]
+[[require]]
+id = "process-has-off-switch"
+message = "A script with _process() also calls set_process()."
+paths = ["app/"]
+exclude = ["app/old/"]
+when = { func = ["_*process"] }
+call = ["set_process", "set_physics_process"]
 
 [[require]]
-id = "tests-mirror-app"
-message = "tests/ mirrors app/."
-glob = "app/*/*.gd"
-companion = "tests/{1}/"
-
-[[require]]
-id = "suite-per-game-script"
-message = "One suite per script in app/game/."
-glob = "app/game/*.gd"
-exclude = ["app/game/rule.gd"]
-companion = "tests/game/test_{1}.gd"
-
-# An empty `**` match takes its slash with it: `app/main.tscn` needs `app/main.gd`.
-[[require]]
-id = "scene-with-script"
-message = "Each scene has a script of the same name."
-glob = "app/**/*.tscn"
-companion = "app/{1}/{2}.gd"
+id = "thread-is-joined"
+message = "A script that creates a Thread also joins one."
+when = { call = ["Thread.new"] }
+call = ["*.wait_to_finish"]

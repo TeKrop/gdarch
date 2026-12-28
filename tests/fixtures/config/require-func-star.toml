@@ -1,0 +1,5 @@
+[[require]]
+id = "off-switch"
+message = "Stops."
+when = { func = ["*"] }
+call = ["set_process"]

@@ -9,7 +9,7 @@ use toml::Spanned;
 
 use super::Note;
 use crate::config::res_path_error;
-use crate::model::{FileKind, Project};
+use crate::model::{FileKind, Project, is_external};
 
 /// One glob of a rule setting, in the gitignore syntax of the top-level
 /// `exclude` but always anchored at the project root, as written and as a
@@ -92,7 +92,7 @@ impl Glob {
     }
 }
 
-/// The file types a `pattern` rule and `[[require]]` read, as a config
+/// The file types a `pattern` rule and `[[companion]]` read, as a config
 /// error names them.
 pub(crate) const ALL_READ_TYPES: &str = "`.gd`, `.tscn` or `.tres`";
 
@@ -121,7 +121,7 @@ pub(crate) fn unread_reason(
         "matches files the top-level `exclude` or a `.gdignore` removes, and no project file"
             .to_owned()
     } else if on_disk.iter().any(is_project_file) {
-        // Only `[[require]]` gets here: a `[[forbid]]` glob that matches an
+        // Only `[[companion]]` gets here: a `[[forbid]]` glob that matches an
         // external file matches a project file.
         "matches only files under `addons/`, which gdarch never flags".to_owned()
     } else {
@@ -208,6 +208,78 @@ pub(crate) fn all_script_files<'p>(
         matched.extend(script_files(setting, glob, files).map_err(|message| (index, message))?);
     }
     Ok(matched)
+}
+
+/// The files a `[[forbid]]` or `[[require]]` rule reads: its `paths` without
+/// its `exclude` (SPEC.md §6.4).
+#[derive(Debug)]
+pub(super) struct ReadFiles {
+    /// `None` reads every project file.
+    paths: Option<Vec<Glob>>,
+    exclude: ExcludeEntries,
+}
+
+impl ReadFiles {
+    /// The files that `paths` and `exclude`, fields of the project rule whose
+    /// ID is `id`, name, or the span and message of the config error.
+    pub(super) fn new(
+        paths: Option<&Spanned<Vec<Spanned<String>>>>,
+        exclude: &[Spanned<String>],
+        id: &Spanned<String>,
+    ) -> Result<Self, (Range<usize>, String)> {
+        let paths = paths.map(|paths| {
+            let globs = paths.get_ref().iter();
+            globs.map(|glob| Glob::new(glob).map_err(|message| (glob.span(), message)))
+        });
+        Ok(Self {
+            paths: paths.map(Iterator::collect).transpose()?,
+            exclude: ExcludeEntries::new(exclude, id)
+                .map_err(|(entry, message)| (entry.span(), message))?,
+        })
+    }
+
+    /// Whether the project file `file` is one of `paths` and isn't external,
+    /// before `exclude` applies.
+    fn covers(&self, file: &str) -> bool {
+        let in_paths = self
+            .paths
+            .as_ref()
+            .is_none_or(|paths| paths.iter().any(|glob| glob.matches(file)));
+        in_paths && !is_external(file)
+    }
+
+    /// Whether the rule reads the project file `file`, when it reads the
+    /// file's type.
+    pub(super) fn contains(&self, file: &str) -> bool {
+        self.covers(file) && !self.exclude.removes(file)
+    }
+
+    /// The config warnings the two fields give on `project`, or the config
+    /// error at the first `paths` entry that matches no file of a type the
+    /// rule reads, which `reads_type` tells and `read_types` names.
+    pub(super) fn review(
+        &self,
+        project: &Project,
+        read_types: &str,
+        reads_type: impl Fn(&str) -> bool,
+    ) -> Result<Vec<Note>, Note> {
+        let paths = || self.paths.iter().flatten();
+        if let Some(glob) = paths().find(|glob| glob.matches_no_file(project)) {
+            let text = &glob.text;
+            let reason = unread_reason(project, read_types, |file| glob.matches(file));
+            return Err(glob.note(format!("`paths` entry `{text}` {reason}")));
+        }
+        let mut unread = paths().filter(|glob| !glob.files(&project.files).any(&reads_type));
+        if let Some(glob) = unread.next() {
+            let text = &glob.text;
+            return Err(glob.note(format!(
+                "`paths` entry `{text}` matches no {read_types} file, and the rule's matchers read no other type"
+            )));
+        }
+        let files = project.files.iter();
+        let covered = files.filter(|file| self.covers(file) && reads_type(file));
+        Ok(self.exclude.unused(covered))
+    }
 }
 
 /// The `exclude` list of a project rule: gitignore patterns for files it

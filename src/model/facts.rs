@@ -801,7 +801,7 @@ pub(crate) struct OnDisk {
     pub(crate) hidden: BTreeSet<String>,
     /// The path of every file the walk reached, excluded or below a
     /// `.gdignore` folder, but not inside a nested project: what a
-    /// `[[require]]` companion can be. It also tells why a project rule's
+    /// `[[companion]]` companion can be. It also tells why a project rule's
     /// glob reads nothing.
     pub(crate) files: BTreeSet<String>,
 }

@@ -170,7 +170,7 @@ pub(crate) struct Project {
     pub(crate) warnings: Vec<Warning>,
     /// The Godot version whose engine names the project was checked against.
     pub(crate) godot: GodotVersion,
-    /// [`OnDisk::files`](super::OnDisk::files): every file a `[[require]]`
+    /// [`OnDisk::files`](super::OnDisk::files): every file a `[[companion]]`
     /// companion can be, sorted. It also tells why a project rule's glob
     /// reads nothing.
     pub(crate) disk_files: BTreeSet<String>,
