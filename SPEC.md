@@ -744,7 +744,7 @@ call = ["set_process"]
 
 [[require]]
 id = "thread-is-joined"
-message = "A script that starts a Thread also joins it."
+message = "A script that creates a Thread also joins one."
 paths = ["app/"]
 when = { call = ["Thread.new"] }
 call = ["*.wait_to_finish"]

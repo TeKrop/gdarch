@@ -168,7 +168,7 @@ A `[[forbid]]` rule reads the same files as the built-in rules: the `.gd`, `.tsc
 
 ## Required calls
 
-A `[[require]]` rule says that a script which declares or calls one thing also calls another. The first rule below asks each script with a `_process()` for a way to stop it. The second asks each script that creates a `Thread` to join it, because Godot warns when a started thread is destroyed without a call to `wait_to_finish()`:
+A `[[require]]` rule says that a script which declares or calls one thing also calls another. The first rule below asks each script with a `_process()` for a way to stop it. The second asks each script that creates a `Thread` to join one, because a debug build of Godot warns when a started thread is destroyed without a call to `wait_to_finish()`:
 
 ```toml
 [[require]]
@@ -180,7 +180,7 @@ call = ["set_process"]
 
 [[require]]
 id = "thread-is-joined"
-message = "A script that starts a Thread also joins it."
+message = "A script that creates a Thread also joins one."
 paths = ["app/"]
 when = { call = ["Thread.new"] }
 call = ["*.wait_to_finish"]
@@ -199,7 +199,7 @@ gdarch reports one violation per script, at the first declaration or call that m
 app/ui/dial.gd:8:6: error[process-has-off-switch] A script with _process() also calls set_process(). Matches `_process`, with no call to `set_process`.
 ```
 
-The rule checks that the call is there, not that it is in the right place: a script whose only call is `set_process(true)` passes. A call in a base class or in another file doesn't count. A script that doesn't parse gets no violation, since gdarch may not see the call.
+The rule checks that the call is there, not that it is in the right place: a script whose only call is `set_process(true)` passes. Nor can it tell which object the call is on: a script that creates one `Thread` and calls `wait_to_finish()` on another passes. A call in a base class or in another file doesn't count. A script that doesn't parse gets no violation, since gdarch may not see the call.
 
 The fields of a `[[require]]` table follow. gdarch rejects unknown keys.
 
