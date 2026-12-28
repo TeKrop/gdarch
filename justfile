@@ -203,7 +203,8 @@ site-links:
 site-serve: site-pages
     uv run zensical serve -f docs/zensical.toml --open
 
-# Clone the corpora at their pinned commits into .corpora/, each only when missing. Set
+# Clone the corpora at their pinned commits into .corpora/, each only when missing. A corpus
+# that can't be cloned gives a warning and is skipped. Set
 # GDARCH_TEKLONDIKE=<path to the private repo> to add teklondike, cloned from its HEAD.
 corpora:
     #!/usr/bin/env bash
@@ -211,9 +212,10 @@ corpora:
     clone() {
         dir=.corpora/$1
         [ -d "$dir" ] && return
-        git init -q "$dir"
-        git -C "$dir" fetch -q --depth 1 "$2" "$3"
-        git -C "$dir" checkout -q FETCH_HEAD
+        git init -q "$dir" && git -C "$dir" fetch -q --depth 1 "$2" "$3" && git -C "$dir" checkout -q FETCH_HEAD && return
+        # Remove the partial clone, or the next run would take it for a complete one.
+        rm -rf "$dir"
+        echo "${GITHUB_ACTIONS:+::warning::}Skipped corpus $1: could not clone $2"
     }
     clone material-maker https://github.com/RodZill4/material-maker.git 842d7e17cdf1060793b4ae57d70d98f1b7b972a6
     clone pixelorama https://github.com/Orama-Interactive/Pixelorama.git dbeabd784aabd960313c0b0cad45ea9eef868497
