@@ -2,3 +2,9 @@
 exclude_path = ["docs/site/404.html"]
 # llms-full.txt is plain text, so lychee reads URLs inside shell examples, such as v${GDARCH_VERSION}.
 exclude = ['\$%7B']
+# A 429 means the host limits the runner's IP, not that the page is gone.
+accept = ["100..=103", "200..=299", "429"]
+
+# Go easy on the Godot docs, which rate-limited the weekly check (#398).
+[hosts."docs.godotengine.org"]
+request_interval = "1s"
