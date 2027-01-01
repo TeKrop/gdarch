@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 
 use super::{
     Builtin, Exempt, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Setting, Source,
-    Strength, declare_rule,
+    Strength, cut_dependency, declare_rule,
 };
 use crate::graph;
 use crate::model::{
@@ -85,15 +85,15 @@ declare_rule! {
         diagram: Some(DIAGRAM),
         examples: &[],
         fix: Fix {
-            prose: "Find a dependency on the cycle that you can cut. When a child node calls its parent, \
-                     give the child a [signal](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html) \
-                     to emit instead, and let the parent connect to it. The child then no \
-                     longer refers to the parent's script. When two scripts share code, \
-                     move that code into a third script that both use.\n\n\
-                     Below, `item.gd` preloads `shop.gd` to call `earn`, and `shop.gd` \
-                     preloads `item.gd` to create items. After the fix, `item.gd` emits \
-                     `sold` and `shop.gd` connects to it, so only `shop.gd` depends on \
-                     `item.gd`.",
+            prose: concat!(
+                cut_dependency!(from_owner),
+                "\n\nThe `class-ref-cycle` page shows a script before and after it takes the \
+                 value.\n\n\
+                 Below, `item.gd` preloads `shop.gd` to call `earn`, and `shop.gd` \
+                 preloads `item.gd` to create items. After the fix, `item.gd` emits \
+                 `sold` and `shop.gd` connects to it, so only `shop.gd` depends on \
+                 `item.gd`.",
+            ),
             before: &[
                 FixtureFile {
                     path: "shop.gd",

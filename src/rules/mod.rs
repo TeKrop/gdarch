@@ -333,6 +333,45 @@ macro_rules! declare_rule {
 }
 use declare_rule;
 
+/// The three answers to a wrong-way dependency, the warning against hiding it
+/// and the rules that flag a hidden one, which the fix prose of each cycle rule quotes. It's a macro because
+/// `concat!` takes no `const`. `gdarch rule` joins list items that no blank
+/// line separates into one paragraph, and doesn't render a list in a callout.
+macro_rules! cut_dependency {
+    // With how to find the dependency to cut, for the rules about file cycles.
+    (from_owner) => {
+        concat!(
+            "Find the dependency that points the wrong way. It is often the one from a \
+             child back to its owner, the script that creates or holds it. Then take \
+             the first answer that fits:\n\n",
+            cut_dependency!()
+        )
+    };
+    () => {
+        "1. Do both sides use the same type or the same code? Move it into its own \
+         file, which both use.\n\n\
+         2. Does the child only read values from its owner? Pass it the values, not \
+         the owner, as in `show_health(health: int)` instead of \
+         `show_health(player: Player)`.\n\n\
+         3. Does the child tell its owner that something happened? Give the child a \
+         [signal](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html) \
+         to emit, and let the owner connect to it.\n\n\
+         > [!WARNING]\n\
+         > Don't hide the cycle behind an untyped variable, a call by name or \
+         `get_parent()`. The child still needs its owner, even when gdarch no longer \
+         sees the dependency.\n\n\
+         Other rules flag some of these:\n\n\
+         - `upward-node-access`, in `recommended` and `strict`, flags a script that \
+         calls its own `get_parent()`.\n\
+         - `member-by-name`, in `strict`, flags a call by name such as \
+         `level.call(\"add_score\", 1)`. It misses some calls, such as one whose \
+         name isn't a literal, or `get()` and `set()` on an untyped variable.\n\
+         - No rule flags a public member used on an untyped variable, as in \
+         `level.add_score(1)`."
+    };
+}
+use cut_dependency;
+
 /// Builds a built-in from the settings its config entries merge to, with
 /// the span of each value.
 type Build = fn(Spanned<DeValue<'_>>) -> Result<Box<dyn Rule>, toml::de::Error>;
@@ -1543,5 +1582,12 @@ mod tests {
             assert_eq!(violations_of(id, &after), 0, "{after} fails {id}");
             assert_quotes(&after, fix.after);
         }
+    }
+
+    #[test]
+    fn passing_the_value_cuts_the_class_ref_cycle() {
+        let id = "class-ref-cycle";
+        assert_eq!(violations_of(id, "class-ref-cycle-value-fix/before"), 1);
+        assert_eq!(violations_of(id, "class-ref-cycle-value-fix/after"), 0);
     }
 }

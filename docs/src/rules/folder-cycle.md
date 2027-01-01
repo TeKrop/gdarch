@@ -52,7 +52,24 @@ flowchart LR
 
 ## How to fix
 
-Find the dependency that points the wrong way, and move the file it points to into a folder that both sides may use. A script with a [`class_name`](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_basics.html#registering-named-classes) keeps its name when it moves, so the scripts that use it by name don't change.
+Find the dependency that points the wrong way. If a file is in the wrong folder, move it. That is often the file the dependency points to. Put it in a folder that both sides may use. A script with a [`class_name`](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_basics.html#registering-named-classes) keeps its name when it moves, so the scripts that use it by name don't change.
+
+If every file is in the right folder, cut the dependency. Take the first answer that fits, and put any new file in a folder that both sides may use:
+
+1. Do both sides use the same type or the same code? Move it into its own file, which both use.
+
+2. Does the child only read values from its owner? Pass it the values, not the owner, as in `show_health(health: int)` instead of `show_health(player: Player)`.
+
+3. Does the child tell its owner that something happened? Give the child a [signal](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html) to emit, and let the owner connect to it.
+
+> [!WARNING]
+> Don't hide the cycle behind an untyped variable, a call by name or `get_parent()`. The child still needs its owner, even when gdarch no longer sees the dependency.
+
+Other rules flag some of these:
+
+- `upward-node-access`, in `recommended` and `strict`, flags a script that calls its own `get_parent()`.
+- `member-by-name`, in `strict`, flags a call by name such as `level.call("add_score", 1)`. It misses some calls, such as one whose name isn't a literal, or `get()` and `set()` on an untyped variable.
+- No rule flags a public member used on an untyped variable, as in `level.add_score(1)`.
 
 Below, `ui/health_bar.gd` uses `Damage` from `combat`, and `Damage` uses `Palette` from `ui`, so `combat` and `ui` depend on each other. After the fix, `palette.gd` sits in `theme`, and `ui` depends on `combat`, which depends on `theme`.
 

@@ -35,12 +35,38 @@ smaller tangles, which the rule reports.
 
 [1m[32mHow to fix[0m
 
-Find a dependency on the cycle that you can cut. When a child node calls
-its parent, give the child a signal
+Find the dependency that points the wrong way. It is often the one from
+a child back to its owner, the script that creates or holds it. Then
+take the first answer that fits:
+
+1. Do both sides use the same type or the same code? Move it into its
+own file, which both use.
+
+2. Does the child only read values from its owner? Pass it the values,
+not the owner, as in [1m[36mshow_health(health: int)[0m instead of
+[1m[36mshow_health(player: Player)[0m.
+
+3. Does the child tell its owner that something happened? Give the child
+a signal
 (https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html)
-to emit instead, and let the parent connect to it. The child then no
-longer refers to the parent's script. When two scripts share code, move
-that code into a third script that both use.
+to emit, and let the owner connect to it.
+
+  [!WARNING] Don't hide the cycle behind an untyped variable, a call by
+  name or [1m[36mget_parent()[0m. The child still needs its owner, even when
+  gdarch no longer sees the dependency.
+
+Other rules flag some of these:
+
+- [1m[36mupward-node-access[0m, in [1m[36mrecommended[0m and [1m[36mstrict[0m, flags a script that
+  calls its own [1m[36mget_parent()[0m.
+- [1m[36mmember-by-name[0m, in [1m[36mstrict[0m, flags a call by name such as
+  [1m[36mlevel.call("add_score", 1)[0m. It misses some calls, such as one whose
+  name isn't a literal, or [1m[36mget()[0m and [1m[36mset()[0m on an untyped variable.
+- No rule flags a public member used on an untyped variable, as in
+  [1m[36mlevel.add_score(1)[0m.
+
+The [1m[36mclass-ref-cycle[0m page shows a script before and after it takes the
+value.
 
 Below, [1m[36mitem.gd[0m preloads [1m[36mshop.gd[0m to call [1m[36mearn[0m, and [1m[36mshop.gd[0m preloads
 [1m[36mitem.gd[0m to create items. After the fix, [1m[36mitem.gd[0m emits [1m[36msold[0m and [1m[36mshop.gd[0m

@@ -1,7 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
-    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, declare_rule,
+    Builtin, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength, cut_dependency,
+    declare_rule,
 };
 use crate::graph::strongly_connected;
 use crate::model::{
@@ -72,15 +73,23 @@ declare_rule! {
         diagram: Some(DIAGRAM),
         examples: &[],
         fix: Fix {
-            prose: "Find the dependency that points the wrong way, and move the file it \
-                     points to into a folder that both sides may use. A script with a \
-                     [`class_name`](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_basics.html#registering-named-classes) \
-                     keeps its name when it moves, so the scripts that use it by name \
-                     don't change.\n\n\
-                     Below, `ui/health_bar.gd` uses `Damage` from `combat`, and `Damage` \
-                     uses `Palette` from `ui`, so `combat` and `ui` depend on each other. \
-                     After the fix, `palette.gd` sits in `theme`, and `ui` depends on \
-                     `combat`, which depends on `theme`.",
+            prose: concat!(
+                "Find the dependency that points the wrong way. If a file is in the wrong \
+                 folder, move it. That is often the file the dependency points to. Put it \
+                 in a folder that both sides may use. A script with a \
+                 [`class_name`](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_basics.html#registering-named-classes) \
+                 keeps its name when it moves, so the scripts that use it by name \
+                 don't change.\n\n\
+                 If every file is in the right folder, cut the dependency. Take the first \
+                 answer that fits, and put any new file in a folder that both sides may \
+                 use:\n\n",
+                cut_dependency!(),
+                "\n\n\
+                 Below, `ui/health_bar.gd` uses `Damage` from `combat`, and `Damage` \
+                 uses `Palette` from `ui`, so `combat` and `ui` depend on each other. \
+                 After the fix, `palette.gd` sits in `theme`, and `ui` depends on \
+                 `combat`, which depends on `theme`.",
+            ),
             before: &[
                 FixtureFile {
                     path: "combat/damage.gd",

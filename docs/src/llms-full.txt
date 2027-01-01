@@ -1748,9 +1748,46 @@ flowchart LR
 
 ## How to fix
 
-Find a dependency on the cycle that you can cut. When a child node calls its parent, give the child a [signal](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html) to emit instead, and let the parent connect to it. The child then no longer refers to the parent's script. When two scripts share code, move that code into a third script that both use.
+Find the dependency that points the wrong way. It is often the one from a child back to its owner, the script that creates or holds it. Then take the first answer that fits:
 
-Below, `Player` casts its parent to `Level` to add a point, and `Level` types its child as `Player`. After the fix, `Player` emits `coin_collected` and `Level` connects to it, so only `Level` depends on `Player`.
+1. Do both sides use the same type or the same code? Move it into its own file, which both use.
+
+2. Does the child only read values from its owner? Pass it the values, not the owner, as in `show_health(health: int)` instead of `show_health(player: Player)`.
+
+3. Does the child tell its owner that something happened? Give the child a [signal](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html) to emit, and let the owner connect to it.
+
+> [!WARNING]
+> Don't hide the cycle behind an untyped variable, a call by name or `get_parent()`. The child still needs its owner, even when gdarch no longer sees the dependency.
+
+Other rules flag some of these:
+
+- `upward-node-access`, in `recommended` and `strict`, flags a script that calls its own `get_parent()`.
+- `member-by-name`, in `strict`, flags a call by name such as `level.call("add_score", 1)`. It misses some calls, such as one whose name isn't a literal, or `get()` and `set()` on an untyped variable.
+- No rule flags a public member used on an untyped variable, as in `level.add_score(1)`.
+
+To pass the value, start from a `Player` that types its health bar as `HealthBar` and calls `health_bar.show_health(self)`. `health_bar.gd` types its parameter as `Player`, which closes the cycle:
+
+```gdscript
+class_name HealthBar
+extends ProgressBar
+
+
+func show_health(player: Player) -> void:
+	value = player.health
+```
+
+When `Player` calls `health_bar.show_health(health)` instead, only `Player` depends on `HealthBar`:
+
+```gdscript
+class_name HealthBar
+extends ProgressBar
+
+
+func show_health(health: int) -> void:
+	value = health
+```
+
+In the next example, the child reports an event. `Player` casts its parent to `Level` to add a point, and `Level` types its child as `Player`. After the fix, `Player` emits `coin_collected` and `Level` connects to it, so only `Level` depends on `Player`.
 
 ### Before
 
@@ -1927,7 +1964,24 @@ flowchart LR
 
 ## How to fix
 
-Find a dependency on the cycle that you can cut. When a child node calls its parent, give the child a [signal](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html) to emit instead, and let the parent connect to it. The child then no longer refers to the parent's script. When two scripts share code, move that code into a third script that both use.
+Find the dependency that points the wrong way. It is often the one from a child back to its owner, the script that creates or holds it. Then take the first answer that fits:
+
+1. Do both sides use the same type or the same code? Move it into its own file, which both use.
+
+2. Does the child only read values from its owner? Pass it the values, not the owner, as in `show_health(health: int)` instead of `show_health(player: Player)`.
+
+3. Does the child tell its owner that something happened? Give the child a [signal](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html) to emit, and let the owner connect to it.
+
+> [!WARNING]
+> Don't hide the cycle behind an untyped variable, a call by name or `get_parent()`. The child still needs its owner, even when gdarch no longer sees the dependency.
+
+Other rules flag some of these:
+
+- `upward-node-access`, in `recommended` and `strict`, flags a script that calls its own `get_parent()`.
+- `member-by-name`, in `strict`, flags a call by name such as `level.call("add_score", 1)`. It misses some calls, such as one whose name isn't a literal, or `get()` and `set()` on an untyped variable.
+- No rule flags a public member used on an untyped variable, as in `level.add_score(1)`.
+
+The `class-ref-cycle` page shows a script before and after it takes the value.
 
 Below, `item.gd` preloads `shop.gd` to call `earn`, and `shop.gd` preloads `item.gd` to create items. After the fix, `item.gd` emits `sold` and `shop.gd` connects to it, so only `shop.gd` depends on `item.gd`.
 
@@ -2098,7 +2152,24 @@ flowchart LR
 
 ## How to fix
 
-Find the dependency that points the wrong way, and move the file it points to into a folder that both sides may use. A script with a [`class_name`](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_basics.html#registering-named-classes) keeps its name when it moves, so the scripts that use it by name don't change.
+Find the dependency that points the wrong way. If a file is in the wrong folder, move it. That is often the file the dependency points to. Put it in a folder that both sides may use. A script with a [`class_name`](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_basics.html#registering-named-classes) keeps its name when it moves, so the scripts that use it by name don't change.
+
+If every file is in the right folder, cut the dependency. Take the first answer that fits, and put any new file in a folder that both sides may use:
+
+1. Do both sides use the same type or the same code? Move it into its own file, which both use.
+
+2. Does the child only read values from its owner? Pass it the values, not the owner, as in `show_health(health: int)` instead of `show_health(player: Player)`.
+
+3. Does the child tell its owner that something happened? Give the child a [signal](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html) to emit, and let the owner connect to it.
+
+> [!WARNING]
+> Don't hide the cycle behind an untyped variable, a call by name or `get_parent()`. The child still needs its owner, even when gdarch no longer sees the dependency.
+
+Other rules flag some of these:
+
+- `upward-node-access`, in `recommended` and `strict`, flags a script that calls its own `get_parent()`.
+- `member-by-name`, in `strict`, flags a call by name such as `level.call("add_score", 1)`. It misses some calls, such as one whose name isn't a literal, or `get()` and `set()` on an untyped variable.
+- No rule flags a public member used on an untyped variable, as in `level.add_score(1)`.
 
 Below, `ui/health_bar.gd` uses `Damage` from `combat`, and `Damage` uses `Palette` from `ui`, so `combat` and `ui` depend on each other. After the fix, `palette.gd` sits in `theme`, and `ui` depends on `combat`, which depends on `theme`.
 
