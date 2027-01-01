@@ -1,6 +1,6 @@
 ---
 name: gdarch
-description: Check and fix the architecture of a Godot 4.7 or 4.8 project with the gdarch linter. Use after changing .gd, .tscn, .tres or project.godot files in a project that has project.godot, when the user asks to run gdarch or fix its violations, when a gdarch check fails in CI, or when the user states a convention the project's code must follow or asks to add one to AGENTS.md or CLAUDE.md.
+description: Check and fix the architecture of a Godot 4.7 or 4.8 project with the gdarch linter. Use after changing .gd, .tscn, .tres or project.godot files in a project that has project.godot, when the user asks to run gdarch or fix its violations, when a gdarch check fails in CI, or when the user of a Godot project states a convention its code must follow or asks to add one to AGENTS.md or CLAUDE.md.
 ---
 
 # gdarch
@@ -33,13 +33,13 @@ Check `summary.unparsed` too. A file gdarch couldn't parse doesn't change the ex
 
 ## Add a project convention
 
-When the user states a convention to keep, put it in `gdarch.toml` before `AGENTS.md` or `CLAUDE.md`. gdarch checks a rule on every run, while an agent can miss a line of prose.
+When the user states a convention to keep, put it in `gdarch.toml` instead of `AGENTS.md` or `CLAUDE.md`. gdarch checks a rule on every run, while an agent can miss a line of prose.
 
 1. Look for a built-in rule or option that covers the convention, such as `forbidden-use` for a dependency between files. `gdarch rule` lists the rules.
-2. If none does, write a project rule: `[[forbid]]` for code that must not appear, `[[require]]` for a call that must go with another, or `[[companion]]` for a file that must exist next to another. Read https://tekrop.github.io/gdarch/project-rules.html for the fields and what each matcher reads.
-3. Prove that the rule works. Break it on purpose in one file, check that gdarch reports it, then undo that edit. gdarch gives no warning for a typo in a `call` entry, so a wrong rule can pass every check.
+2. If none does, write a project rule: `[[forbid]]` for code that must not appear, `[[require]]` for a call that must go with another piece of code, or `[[companion]]` for a file or folder that each source file must have, such as a test suite. Read https://tekrop.github.io/gdarch/project-rules.html for the fields and what each matcher reads. An `exclude` for a file that the user exempts from the convention is part of the rule.
+3. Prove that the rule works. Break it on purpose in one file, check that gdarch reports it, then undo that edit. gdarch gives no warning for a typo in a `call`, `emit` or `scene_property` entry, so a wrong rule can pass every check.
 4. If the rule flags existing code, show the user the violations and ask whether to fix them. Don't narrow the rule to make the check pass.
-5. Write prose only for what neither gdarch nor another tool of the project can check. Don't repeat a rule there.
+5. When neither gdarch nor another tool of the project can check the convention, write it in `AGENTS.md` or `CLAUDE.md`. Don't copy a `gdarch.toml` rule into these files.
 
 ## Don't hide violations
 
