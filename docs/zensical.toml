@@ -10,7 +10,7 @@ use_directory_urls = false
 docs_dir = "src"
 site_dir = "site"
 extra_css = ["termynal.css", "gdarch.css"]
-extra_javascript = ["mermaid.min.js", "gd-mermaid.js", "termynal.js", "gd-termynal.js"]
+extra_javascript = ["mermaid.min.js", "gd-mermaid.js", "termynal.js", "gd-termynal.js", "gd-roadmap.js"]
 # Start of the nav that `just generate` writes from the code.
 nav = [
     { "gdarch" = "index.md" },

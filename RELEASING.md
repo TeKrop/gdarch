@@ -9,7 +9,7 @@ Merging the release PR releases. No other merge does.
 
 To build without releasing, run `Release` from the Actions tab with `tag = dry-run`. If the run after a merge fails, fix the cause and run `Release` by hand with `tag = vX.Y.Z`, since the version is already bumped.
 
-To put an issue on the roadmap, give it the `roadmap` label. `ROADMAP.md` links to the open issues with that label, and the docs render it as the roadmap page. They render `CHANGELOG.md` as the release notes page.
+To put an issue on the roadmap, give it the `roadmap` label and an `area:` label, whose description is its heading on the page. `ROADMAP.md` links to the open issues with that label, and the docs render it as the roadmap page. They render `CHANGELOG.md` as the release notes page.
 
 Tools in `[package.metadata.bin]`, Zensical in `uv.lock` and butler in `itch.yml` (version and hash) are bumped by hand. Dependabot covers the rest.
 
