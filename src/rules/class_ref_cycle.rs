@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use super::dependency_cycle::{EXEMPT, exempted_tangles, violation};
 use super::{
     Builtin, Exempt, Family, Fix, FixtureFile, Meta, Preset, Rule, Scope, Source, Strength,
-    declare_rule,
+    cut_dependency, declare_rule,
 };
 use crate::model::{Level, Project, Violation};
 
@@ -85,15 +85,24 @@ declare_rule! {
         diagram: Some(DIAGRAM),
         examples: &[],
         fix: Fix {
-            prose: "Find a dependency on the cycle that you can cut. When a child node calls its parent, \
-                     give the child a [signal](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html) \
-                     to emit instead, and let the parent connect to it. The child then no \
-                     longer refers to the parent's script. When two scripts share code, \
-                     move that code into a third script that both use.\n\n\
-                     Below, `Player` casts its parent to `Level` to add a point, and `Level` \
-                     types its child as `Player`. After the fix, `Player` emits \
-                     `coin_collected` and `Level` connects to it, so only `Level` depends \
-                     on `Player`.",
+            prose: concat!(
+                "Find the dependency that points the wrong way. It is often the one from a \
+                 child, or from a script that others use, back to its owner. Then take the \
+                 first answer that fits:\n\n",
+                cut_dependency!(),
+                "\n\nTo pass the value, start from a `Player` that types its health bar as \
+                 `HealthBar` and calls `health_bar.show_health(self)`. `health_bar.gd` \
+                 names `Player` back, which closes the cycle:\n\n```gdscript\n",
+                include_str!("../../tests/fixtures/class-ref-cycle-value-fix/before/health_bar.gd"),
+                "```\n\nWhen `Player` calls `health_bar.show_health(health)` instead, only \
+                 `Player` depends on `HealthBar`:\n\n```gdscript\n",
+                include_str!("../../tests/fixtures/class-ref-cycle-value-fix/after/health_bar.gd"),
+                "```\n\n\
+                 In the next example, the child reports an event. `Player` casts its \
+                 parent to `Level` to add a point, and `Level` types its child as \
+                 `Player`. After the fix, `Player` emits `coin_collected` and `Level` \
+                 connects to it, so only `Level` depends on `Player`.",
+            ),
             before: &[
                 FixtureFile {
                     path: "player.gd",

@@ -50,9 +50,46 @@ flowchart LR
 
 ## How to fix
 
-Find a dependency on the cycle that you can cut. When a child node calls its parent, give the child a [signal](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html) to emit instead, and let the parent connect to it. The child then no longer refers to the parent's script. When two scripts share code, move that code into a third script that both use.
+Find the dependency that points the wrong way. It is often the one from a child, or from a script that others use, back to its owner. Then take the first answer that fits:
 
-Below, `Player` casts its parent to `Level` to add a point, and `Level` types its child as `Player`. After the fix, `Player` emits `coin_collected` and `Level` connects to it, so only `Level` depends on `Player`.
+1. Do both sides use the same type or the same code? Move it into its own file, which both use.
+
+2. Does the child only read values from its owner? Pass it the values, not the owner, as in `show_health(health: int)` instead of `show_health(player: Player)`.
+
+3. Does the child tell its owner that something happened? Give the child a [signal](https://docs.godotengine.org/en/4.8/getting_started/step_by_step/signals.html) to emit, and let the owner connect to it.
+
+> [!WARNING]
+> Don't hide the cycle behind an untyped variable, a call by name or `get_parent()`. The child still needs its owner, even when gdarch no longer sees the dependency.
+
+Other rules flag some of these:
+
+- `upward-node-access`, in `recommended` and `strict`, flags a script that calls its own `get_parent()`.
+- `member-by-name`, in `strict`, flags a call by name such as `level.call("add_score", 1)`. It misses a name that isn't a literal, and `get()` and `set()` on an untyped variable.
+- No rule flags a member used on an untyped variable, as in `level.add_score(1)`.
+
+To pass the value, start from a `Player` that types its health bar as `HealthBar` and calls `health_bar.show_health(self)`. `health_bar.gd` names `Player` back, which closes the cycle:
+
+```gdscript
+class_name HealthBar
+extends ProgressBar
+
+
+func show_health(player: Player) -> void:
+	value = player.health
+```
+
+When `Player` calls `health_bar.show_health(health)` instead, only `Player` depends on `HealthBar`:
+
+```gdscript
+class_name HealthBar
+extends ProgressBar
+
+
+func show_health(health: int) -> void:
+	value = health
+```
+
+In the next example, the child reports an event. `Player` casts its parent to `Level` to add a point, and `Level` types its child as `Player`. After the fix, `Player` emits `coin_collected` and `Level` connects to it, so only `Level` depends on `Player`.
 
 ### :lucide-circle-x:{ .fix-before } Before
 
