@@ -52,7 +52,7 @@ A rule that ships with the tool and cites at least one source.
 A rule a user writes for their own project, as a `[[forbid]]`, a `[[require]]` or a `[[companion]]` table. A forbid rule names code its files must not hold, through one or more matchers. A require rule names a call that each script which declares a method or makes another call must also make. A companion rule gives each source file a companion file or folder, such as a test suite. A project rule cites no source.
 
 **Matcher**
-A kind of code a project rule can name. A forbid rule has four: a call, a class name (in code or as a node's type), a signal emit or a scene property. The `when` of a require rule takes a declared method (`func`) or a call. Each matcher takes a list of names as the code writes them, such as `Time.get_*` or `*.finished`. A matcher reads facts, never the text of a line, so a string or comment never matches, and a call split over two lines matches once.
+A kind of code a project rule can name. A forbid rule has eight: a call, a class name (in code or as a node's type), a signal emit, a scene property, a field write, a declared method, a declared member variable or a loaded file. The `when` of a require rule takes a declared method (`func`) or a call. Each matcher takes a list of names as the code writes them, such as `Time.get_*` or `*.finished`, except the loaded file, which takes path globs. A matcher reads facts, never the text of a line, so a string or comment never matches, and a call split over two lines matches once.
 
 **Project file**
 A `.gd`, `.tscn` or `.tres` file the tool analyzes. It is one vertex of the dependency graph.
