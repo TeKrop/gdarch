@@ -79,6 +79,7 @@ This project checks its architecture with gdarch. After changing `.gd`, `.tscn`,
 4. Run the check again until it exits 0.
 5. Don't add a `# gdarch:allow` comment, an `exclude`, a `test-files` entry or a baseline entry, and don't run `gdarch baseline --add`, unless I ask.
 6. After moving or renaming a file, its baseline entries go stale and its violations look new. Tell me, and say that `gdarch baseline --add` records them.
+7. When I state a convention the code must follow, put it in `gdarch.toml` if a built-in rule or a [project rule](https://tekrop.github.io/gdarch/project-rules.html) can check it. Break the rule on purpose once to see gdarch report it, then undo that. Write it in this file only when no tool can check it.
 ```
 
 ### As an Agent Skill

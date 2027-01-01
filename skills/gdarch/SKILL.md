@@ -1,6 +1,6 @@
 ---
 name: gdarch
-description: Check and fix the architecture of a Godot 4.7 or 4.8 project with the gdarch linter. Use after changing .gd, .tscn, .tres or project.godot files in a project that has project.godot, when the user asks to run gdarch or fix its violations, or when a gdarch check fails in CI.
+description: Check and fix the architecture of a Godot 4.7 or 4.8 project with the gdarch linter. Use after changing .gd, .tscn, .tres or project.godot files in a project that has project.godot, when the user asks to run gdarch or fix its violations, when a gdarch check fails in CI, or when the user states a convention the project's code must follow or asks to add one to AGENTS.md or CLAUDE.md.
 ---
 
 # gdarch
@@ -30,6 +30,16 @@ To report only on the files you changed, name them after the command. gdarch sti
 5. Run the check again until it exits 0 and no violation is left outside the baseline. Fix the `error` violations first, since they fail the run, then the warnings. `--min-level error` hides the warnings and keeps the exit code.
 
 Check `summary.unparsed` too. A file gdarch couldn't parse doesn't change the exit code, so its violations may be missing.
+
+## Add a project convention
+
+When the user states a convention to keep, put it in `gdarch.toml` before `AGENTS.md` or `CLAUDE.md`. gdarch checks a rule on every run, while an agent can miss a line of prose.
+
+1. Look for a built-in rule or option that covers the convention, such as `forbidden-use` for a dependency between files. `gdarch rule` lists the rules.
+2. If none does, write a project rule: `[[forbid]]` for code that must not appear, `[[require]]` for a call that must go with another, or `[[companion]]` for a file that must exist next to another. Read https://tekrop.github.io/gdarch/project-rules.html for the fields and what each matcher reads.
+3. Prove that the rule works. Break it on purpose in one file, check that gdarch reports it, then undo that edit. gdarch gives no warning for a typo in a `call` entry, so a wrong rule can pass every check.
+4. If the rule flags existing code, show the user the violations and ask whether to fix them. Don't narrow the rule to make the check pass.
+5. Write prose only for what neither gdarch nor another tool of the project can check. Don't repeat a rule there.
 
 ## Don't hide violations
 
