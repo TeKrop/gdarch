@@ -1,11 +1,3 @@
 # Roadmap
 
-Planned work, grouped by theme. Items have no order and no dates. Each links its issue, where the discussion happens. [#113](https://github.com/TeKrop/gdarch/issues/113) tracks them all.
-
-## Integrations
-
-- Godot editor integration and an Asset Library listing ([#175](https://github.com/TeKrop/gdarch/issues/175))
-
-## Reports
-
-- A spec for an HTML architecture report ([#30](https://github.com/TeKrop/gdarch/issues/30))
+The roadmap is the list of [open issues with the `roadmap` label](https://github.com/TeKrop/gdarch/issues?q=is%3Aissue+is%3Aopen+label%3Aroadmap). They have no order and no dates. Each issue is where the discussion of that feature happens.
