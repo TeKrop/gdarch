@@ -111,8 +111,7 @@ func draw_report() -> void:
 	if hidden > 0:
 		summary.text += ", %d accepted by the baseline" % hidden
 	if shown.is_empty():
-		_message("No violations.\n%d files checked with gdarch %s." % [report.summary.files, report.version]
-			+ ("\nThe baseline accepts %d older violations. Tick \"Show accepted\" to read them." % hidden if hidden else ""))
+		_clean(hidden)
 		return
 	var variant: Control = VARIANTS[current][1].new()
 	variant.at_side = at_side
@@ -128,3 +127,28 @@ func _message(text: String) -> void:
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	body.add_child(label)
+
+
+## Nothing to report: a green check, a title, then what was checked.
+func _clean(hidden: int) -> void:
+	var box := VBoxContainer.new()
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	body.add_child(box)
+	var icon := TextureRect.new()
+	icon.texture = get_theme_icon("StatusSuccess", "EditorIcons")
+	icon.custom_minimum_size = Vector2(48, 48) * EditorInterface.get_editor_scale()
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	box.add_child(icon)
+	var lines := ["No violations", "%d files checked with gdarch %s" % [report.summary.files, report.version]]
+	if hidden:
+		lines.append("The baseline accepts %d older violations. Tick \"Show accepted\" to read them." % hidden)
+	for i in lines.size():
+		var label := Label.new()
+		label.text = lines[i]
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		if i == 0:
+			label.add_theme_font_size_override("font_size", int(get_theme_default_font_size() * 1.5))
+			label.add_theme_color_override("font_color", get_theme_color("success_color", "Editor"))
+		box.add_child(label)
