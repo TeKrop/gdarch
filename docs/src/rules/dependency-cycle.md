@@ -55,7 +55,7 @@ flowchart LR
 
 ## How to fix
 
-Find the dependency that points the wrong way. It is often the one from a child, or from a script that others use, back to its owner. Then take the first answer that fits:
+Find the dependency that points the wrong way. It is often the one from a child back to its owner, the script that creates or holds it. Then take the first answer that fits:
 
 1. Do both sides use the same type or the same code? Move it into its own file, which both use.
 
@@ -69,8 +69,10 @@ Find the dependency that points the wrong way. It is often the one from a child,
 Other rules flag some of these:
 
 - `upward-node-access`, in `recommended` and `strict`, flags a script that calls its own `get_parent()`.
-- `member-by-name`, in `strict`, flags a call by name such as `level.call("add_score", 1)`. It misses a name that isn't a literal, and `get()` and `set()` on an untyped variable.
-- No rule flags a member used on an untyped variable, as in `level.add_score(1)`.
+- `member-by-name`, in `strict`, flags a call by name such as `level.call("add_score", 1)`. It misses some calls, such as one whose name isn't a literal, or `get()` and `set()` on an untyped variable.
+- No rule flags a public member used on an untyped variable, as in `level.add_score(1)`.
+
+The `class-ref-cycle` page shows a script before and after it takes the value.
 
 Below, `item.gd` preloads `shop.gd` to call `earn`, and `shop.gd` preloads `item.gd` to create items. After the fix, `item.gd` emits `sold` and `shop.gd` connects to it, so only `shop.gd` depends on `item.gd`.
 

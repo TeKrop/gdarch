@@ -36,8 +36,8 @@ smaller tangles, which the rule reports.
 [1m[32mHow to fix[0m
 
 Find the dependency that points the wrong way. It is often the one from
-a child, or from a script that others use, back to its owner. Then take
-the first answer that fits:
+a child back to its owner, the script that creates or holds it. Then
+take the first answer that fits:
 
 1. Do both sides use the same type or the same code? Move it into its
 own file, which both use.
@@ -60,10 +60,13 @@ Other rules flag some of these:
 - [1m[36mupward-node-access[0m, in [1m[36mrecommended[0m and [1m[36mstrict[0m, flags a script that
   calls its own [1m[36mget_parent()[0m.
 - [1m[36mmember-by-name[0m, in [1m[36mstrict[0m, flags a call by name such as
-  [1m[36mlevel.call("add_score", 1)[0m. It misses a name that isn't a literal, and
-  [1m[36mget()[0m and [1m[36mset()[0m on an untyped variable.
-- No rule flags a member used on an untyped variable, as in
+  [1m[36mlevel.call("add_score", 1)[0m. It misses some calls, such as one whose
+  name isn't a literal, or [1m[36mget()[0m and [1m[36mset()[0m on an untyped variable.
+- No rule flags a public member used on an untyped variable, as in
   [1m[36mlevel.add_score(1)[0m.
+
+The [1m[36mclass-ref-cycle[0m page shows a script before and after it takes the
+value.
 
 Below, [1m[36mitem.gd[0m preloads [1m[36mshop.gd[0m to call [1m[36mearn[0m, and [1m[36mshop.gd[0m preloads
 [1m[36mitem.gd[0m to create items. After the fix, [1m[36mitem.gd[0m emits [1m[36msold[0m and [1m[36mshop.gd[0m

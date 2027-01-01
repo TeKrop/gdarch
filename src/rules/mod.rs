@@ -333,11 +333,20 @@ macro_rules! declare_rule {
 }
 use declare_rule;
 
-/// The three answers to a wrong-way dependency and the warning against hiding
-/// it, which the fix prose of each cycle rule quotes. It's a macro because
+/// The three answers to a wrong-way dependency, the warning against hiding it
+/// and the rules that flag a hidden one, which the fix prose of each cycle rule quotes. It's a macro because
 /// `concat!` takes no `const`. `gdarch rule` joins list items that no blank
 /// line separates into one paragraph, and doesn't render a list in a callout.
 macro_rules! cut_dependency {
+    // With how to find the dependency to cut, for the rules about file cycles.
+    (from_owner) => {
+        concat!(
+            "Find the dependency that points the wrong way. It is often the one from a \
+             child back to its owner, the script that creates or holds it. Then take \
+             the first answer that fits:\n\n",
+            cut_dependency!()
+        )
+    };
     () => {
         "1. Do both sides use the same type or the same code? Move it into its own \
          file, which both use.\n\n\
@@ -355,9 +364,9 @@ macro_rules! cut_dependency {
          - `upward-node-access`, in `recommended` and `strict`, flags a script that \
          calls its own `get_parent()`.\n\
          - `member-by-name`, in `strict`, flags a call by name such as \
-         `level.call(\"add_score\", 1)`. It misses a name that isn't a literal, and \
-         `get()` and `set()` on an untyped variable.\n\
-         - No rule flags a member used on an untyped variable, as in \
+         `level.call(\"add_score\", 1)`. It misses some calls, such as one whose \
+         name isn't a literal, or `get()` and `set()` on an untyped variable.\n\
+         - No rule flags a public member used on an untyped variable, as in \
          `level.add_score(1)`."
     };
 }

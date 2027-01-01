@@ -75,8 +75,8 @@ declare_rule! {
         fix: Fix {
             prose: concat!(
                 "Find the dependency that points the wrong way. If a file is in the wrong \
-                 folder, move it. That is often the file the dependency points to, which \
-                 goes into a folder that both sides may use. A script with a \
+                 folder, move it. That is often the file the dependency points to. Put it \
+                 in a folder that both sides may use. A script with a \
                  [`class_name`](https://docs.godotengine.org/en/4.8/tutorials/scripting/gdscript/gdscript_basics.html#registering-named-classes) \
                  keeps its name when it moves, so the scripts that use it by name \
                  don't change.\n\n\

@@ -50,7 +50,7 @@ flowchart LR
 
 ## How to fix
 
-Find the dependency that points the wrong way. It is often the one from a child, or from a script that others use, back to its owner. Then take the first answer that fits:
+Find the dependency that points the wrong way. It is often the one from a child back to its owner, the script that creates or holds it. Then take the first answer that fits:
 
 1. Do both sides use the same type or the same code? Move it into its own file, which both use.
 
@@ -64,10 +64,10 @@ Find the dependency that points the wrong way. It is often the one from a child,
 Other rules flag some of these:
 
 - `upward-node-access`, in `recommended` and `strict`, flags a script that calls its own `get_parent()`.
-- `member-by-name`, in `strict`, flags a call by name such as `level.call("add_score", 1)`. It misses a name that isn't a literal, and `get()` and `set()` on an untyped variable.
-- No rule flags a member used on an untyped variable, as in `level.add_score(1)`.
+- `member-by-name`, in `strict`, flags a call by name such as `level.call("add_score", 1)`. It misses some calls, such as one whose name isn't a literal, or `get()` and `set()` on an untyped variable.
+- No rule flags a public member used on an untyped variable, as in `level.add_score(1)`.
 
-To pass the value, start from a `Player` that types its health bar as `HealthBar` and calls `health_bar.show_health(self)`. `health_bar.gd` names `Player` back, which closes the cycle:
+To pass the value, start from a `Player` that types its health bar as `HealthBar` and calls `health_bar.show_health(self)`. `health_bar.gd` types its parameter as `Player`, which closes the cycle:
 
 ```gdscript
 class_name HealthBar

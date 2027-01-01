@@ -86,13 +86,10 @@ declare_rule! {
         examples: &[],
         fix: Fix {
             prose: concat!(
-                "Find the dependency that points the wrong way. It is often the one from a \
-                 child, or from a script that others use, back to its owner. Then take the \
-                 first answer that fits:\n\n",
-                cut_dependency!(),
+                cut_dependency!(from_owner),
                 "\n\nTo pass the value, start from a `Player` that types its health bar as \
                  `HealthBar` and calls `health_bar.show_health(self)`. `health_bar.gd` \
-                 names `Player` back, which closes the cycle:\n\n```gdscript\n",
+                 types its parameter as `Player`, which closes the cycle:\n\n```gdscript\n",
                 include_str!("../../tests/fixtures/class-ref-cycle-value-fix/before/health_bar.gd"),
                 "```\n\nWhen `Player` calls `health_bar.show_health(health)` instead, only \
                  `Player` depends on `HealthBar`:\n\n```gdscript\n",

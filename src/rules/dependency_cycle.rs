@@ -86,11 +86,9 @@ declare_rule! {
         examples: &[],
         fix: Fix {
             prose: concat!(
-                "Find the dependency that points the wrong way. It is often the one from a \
-                 child, or from a script that others use, back to its owner. Then take the \
-                 first answer that fits:\n\n",
-                cut_dependency!(),
-                "\n\n\
+                cut_dependency!(from_owner),
+                "\n\nThe `class-ref-cycle` page shows a script before and after it takes the \
+                 value.\n\n\
                  Below, `item.gd` preloads `shop.gd` to call `earn`, and `shop.gd` \
                  preloads `item.gd` to create items. After the fix, `item.gd` emits \
                  `sold` and `shop.gd` connects to it, so only `shop.gd` depends on \
