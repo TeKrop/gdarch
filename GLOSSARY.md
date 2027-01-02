@@ -138,6 +138,10 @@ _Avoid_: flattened tree, full tree
 An HTML page the tool writes about one project. It shows facts about the project's architecture next to its violations. The plain-text and JSON outputs are not reports.
 _Avoid_: dashboard, audit
 
+**Editor plugin**
+The Godot addon that runs the tool and shows its violations inside the editor.
+_Avoid_: addon and extension, except for its folder and its package
+
 **Fact**
 Something the report states about the project that is not a rule's verdict, such as how many files use a project file or the number of event buses.
 _Avoid_: insight, finding, metric
