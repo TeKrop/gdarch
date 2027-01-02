@@ -7,7 +7,7 @@ tags:
 
 # `root-attach`
 
-This script adds a node outside its own scene. The node stays when you change scenes, and no scene file shows that it's there.
+This script adds a node outside its own scene. The node can stay when you change scenes, and no scene file shows that it's there.
 
 Flags `add_child()` called on `get_tree().root` or
 `get_tree().get_root()`, directly or through its `Callable`, as in

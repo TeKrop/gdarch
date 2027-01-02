@@ -7,7 +7,7 @@ tags:
 
 # `long-node-path`
 
-This path depends on several nodes between the script and its target. Moving or renaming one can break it, and you only find out when the line runs.
+Moving or renaming a node on this path can break it, and you only find out when the line runs. The longer the path, the more nodes it depends on.
 
 Flags a node path with more than `max` segments, in `$`, `%`,
 `get_node()`, `get_node_or_null()` and `has_node()`. Every segment

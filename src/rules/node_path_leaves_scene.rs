@@ -56,7 +56,7 @@ declare_rule! {
         id: "node-path-leaves-scene",
         summary: "An exported `NodePath` that points outside its scene",
         problem: "This `NodePath` points outside its own scene. The scene depends on a node it doesn't hold, so it may not work when you run it alone or use it elsewhere.",
-        help: "Export it on the scene's root, and set it on the instance in the parent scene",
+        help: "Clear it here, export it on the scene's root, and set it in the parent scene",
         family: Family::NodeAccess,
         scope: Scope::Line,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],

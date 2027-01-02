@@ -2295,7 +2295,7 @@ Source: https://tekrop.github.io/gdarch/rules/member-by-name.html
 
 # `member-by-name`
 
-Godot checks this name only when the line runs. If you rename or mistype the method or property, the script still loads, and the line errors or does nothing.
+Godot checks this name only when the line runs. After a rename or a typo, the script still loads, and the line errors, does nothing or gives `null`.
 
 Flags `call()`, `callv()`, `call_deferred()`, `set()` and `get()`
 called with a string or `StringName` literal as the member name, on
@@ -2456,7 +2456,7 @@ Source: https://tekrop.github.io/gdarch/rules/overloaded-script.html
 
 # `overloaded-script`
 
-This script is long and uses many other files, so it probably does several jobs. A change to any of those files can break it.
+This script is over the limits for its length and the files it uses, so it probably does several jobs. A change to any of those files can break it.
 
 Flags a script that depends on more than `max-dependencies` distinct
 project files and has at least `min-lines` lines of code. Such a script
@@ -2857,7 +2857,7 @@ Source: https://tekrop.github.io/gdarch/rules/scene-inheritance-depth.html
 
 # `scene-inheritance-depth`
 
-A change to any scene this one inherits from also changes this one, and it can't remove the nodes it inherits.
+A change to any scene this one inherits from can also change this one, and it can't remove the nodes it inherits.
 
 Flags an inherited scene, one whose root node is an instance of
 another scene, that is more than `max` steps deep. Each change to a
@@ -4835,7 +4835,7 @@ Source: https://tekrop.github.io/gdarch/rules/foreign-node-access.html
 
 # `foreign-node-access`
 
-This script looks for a node through another node. It breaks when that node's children or parent change, and you only find out when the line runs.
+This script looks for a node through another node. It can break when that node's children or parent change, and you only find out when the line runs.
 
 Flags `get_node()`, `get_node_or_null()`, `has_node()` and
 `get_parent()` called on another node, your own children included, so
@@ -4986,7 +4986,7 @@ Source: https://tekrop.github.io/gdarch/rules/long-node-path.html
 
 # `long-node-path`
 
-This path depends on several nodes between the script and its target. Moving or renaming one can break it, and you only find out when the line runs.
+Moving or renaming a node on this path can break it, and you only find out when the line runs. The longer the path, the more nodes it depends on.
 
 Flags a node path with more than `max` segments, in `$`, `%`,
 `get_node()`, `get_node_or_null()` and `has_node()`. Every segment
@@ -5408,7 +5408,7 @@ Source: https://tekrop.github.io/gdarch/rules/root-attach.html
 
 # `root-attach`
 
-This script adds a node outside its own scene. The node stays when you change scenes, and no scene file shows that it's there.
+This script adds a node outside its own scene. The node can stay when you change scenes, and no scene file shows that it's there.
 
 Flags `add_child()` called on `get_tree().root` or
 `get_tree().get_root()`, directly or through its `Callable`, as in
@@ -5660,7 +5660,7 @@ Source: https://tekrop.github.io/gdarch/rules/upward-node-access.html
 
 # `upward-node-access`
 
-This script looks for a node above or beside its own. It only works under the parent it expects, so moving the node breaks the scene.
+This script looks for a node above or beside its own. It expects a certain parent, so moving the node can break the scene.
 
 Flags a script that reaches up the scene tree: a `get_parent()` call
 on the node itself or on `get_viewport()`, and a node path that

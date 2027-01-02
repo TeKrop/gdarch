@@ -50,7 +50,7 @@ declare_rule! {
     meta: Meta {
         id: "long-node-path",
         summary: "A node path that goes through too many nodes",
-        problem: "This path depends on several nodes between the script and its target. Moving or renaming one can break it, and you only find out when the line runs.",
+        problem: "Moving or renaming a node on this path can break it, and you only find out when the line runs. The longer the path, the more nodes it depends on.",
         help: "Mark the node as unique in the editor and reach it with `%Name`",
         family: Family::NodeAccess,
         scope: Scope::Line,

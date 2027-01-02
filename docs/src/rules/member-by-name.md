@@ -7,7 +7,7 @@ tags:
 
 # `member-by-name`
 
-Godot checks this name only when the line runs. If you rename or mistype the method or property, the script still loads, and the line errors or does nothing.
+Godot checks this name only when the line runs. After a rename or a typo, the script still loads, and the line errors, does nothing or gives `null`.
 
 Flags `call()`, `callv()`, `call_deferred()`, `set()` and `get()`
 called with a string or `StringName` literal as the member name, on

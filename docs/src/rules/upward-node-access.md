@@ -8,7 +8,7 @@ tags:
 
 # `upward-node-access`
 
-This script looks for a node above or beside its own. It only works under the parent it expects, so moving the node breaks the scene.
+This script looks for a node above or beside its own. It expects a certain parent, so moving the node can break the scene.
 
 Flags a script that reaches up the scene tree: a `get_parent()` call
 on the node itself or on `get_viewport()`, and a node path that

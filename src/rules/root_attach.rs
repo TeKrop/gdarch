@@ -24,7 +24,7 @@ declare_rule! {
     meta: Meta {
         id: "root-attach",
         summary: "A node added directly to the root of the scene tree",
-        problem: "This script adds a node outside its own scene. The node stays when you change scenes, and no scene file shows that it's there.",
+        problem: "This script adds a node outside its own scene. The node can stay when you change scenes, and no scene file shows that it's there.",
         help: "Add the node under your own scene, or emit a signal for a scene above to add it",
         family: Family::NodeAccess,
         scope: Scope::Line,

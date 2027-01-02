@@ -52,7 +52,7 @@ declare_rule! {
     meta: Meta {
         id: "foreign-node-access",
         summary: "`get_node()` or `get_parent()` called on another node",
-        problem: "This script looks for a node through another node. It breaks when that node's children or parent change, and you only find out when the line runs.",
+        problem: "This script looks for a node through another node. It can break when that node's children or parent change, and you only find out when the line runs.",
         help: "Use a `%Name` node of your own scene, or add a method to the other node",
         family: Family::NodeAccess,
         scope: Scope::Line,
