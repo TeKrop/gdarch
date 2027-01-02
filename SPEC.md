@@ -615,7 +615,7 @@ Known limits of `write`:
 - An alias doesn't match: `var p = board.piles`, then `p.clear()`.
 - The receiver's type is unknown, so `game.log.clear()` counts even when `log` is an object. `clear()` and `fill()` are the usual cases, on a `PopupMenu` or an `Image`.
 - `Global.size.x = 3` writes `Global.size.x`, so a rule on `size` also lists `Global.size.*`.
-- `get_items().append(x)`, `set_indexed()` and a `set()` or `set_deferred()` whose first argument isn't a literal don't match.
+- `get_items().append(x)` and `set_indexed()` don't match. Nor does a `set()` whose first argument is neither a literal name nor an integer literal, or a `set_deferred()` whose name isn't a literal.
 - `set()` on a container reads as `Object.set` unless its first argument is an integer literal. So `board.piles.set(i, c)` writes nothing, and `board.piles.set("k", c)` writes `board.piles.k`, not `board.piles`.
 - `board["stock"] = c` writes `board`, not `board.stock`.
 - An entry with no dot, such as `face_up`, also matches a local variable of that name. Such a rule needs narrow `paths`.

@@ -6368,7 +6368,7 @@ gdarch compares names and knows no types, which has these effects:
 - `set()` on an array or a dictionary counts as a write of it only with an integer literal. `board.piles.set(i, c)` writes nothing, and `board.piles.set("k", c)` writes `board.piles.k`.
 - `board["stock"] = c` writes `board`, not `board.stock`.
 - `Global.size.x = 3` writes `Global.size.x`. When your rule is about `size`, also list `Global.size.*`.
-- `get_items().append(x)`, `set_indexed()` and a `set()` or `set_deferred()` whose first argument isn't a literal never match.
+- `get_items().append(x)` and `set_indexed()` never match. Nor does a `set()` whose first argument is neither a literal name nor an integer literal, or a `set_deferred()` whose name isn't a literal.
 - An entry with no dot, such as `face_up`, also matches a local variable of that name. Limit such a rule with `paths`.
 
 ### `func` and `var`
