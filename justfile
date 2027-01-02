@@ -246,7 +246,37 @@ bench: corpora
     done
     cargo bin hyperfine --warmup 2 --ignore-failure --export-markdown bench.md "${args[@]}"
 
-# Run everything CI runs. This recipe changes no files.
+# Run the editor plugin's tests in a headless Godot editor, with this repo's gdarch.
+# GODOT names the Godot to run; the default is the `godot` on PATH.
+plugin-test:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cargo build --locked
+    bin=$(cd "${CARGO_TARGET_DIR:-target}/debug" && pwd)
+    # The plugin looks in the cargo folder first, so an empty one hides an installed gdarch.
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    CARGO_HOME="$tmp" PATH="$bin:$PATH" "${GODOT:-godot}" --headless --editor --path editor --script res://tests/run.gd
+
+# The gdscript-formatter release that `just plugin-lint` accepts.
+gdscript_formatter_version := "0.28.0"
+
+# Check the editor plugin's code with gdarch's strict preset and gdscript-formatter.
+plugin-lint:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    got=$(gdscript-formatter --version) || { echo "Install gdscript-formatter {{ gdscript_formatter_version }} from https://github.com/GDQuest/GDScript-formatter/releases" >&2; exit 1; }
+    [ "$got" = "gdscript-formatter {{ gdscript_formatter_version }}" ] || { echo "Found $got, expected {{ gdscript_formatter_version }}." >&2; exit 1; }
+    gdscript-formatter --check editor
+    # gdarch flags nothing under addons/, so check a copy at the root of its own project.
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    cp -r editor/addons/gdarch/. "$tmp"
+    touch "$tmp/project.godot"
+    echo 'preset = "strict"' > "$tmp/gdarch.toml"
+    cargo run --quiet --locked -- check --error all "$tmp"
+
+# Run everything the `check` job of CI runs. This recipe changes no files.
 check:
     cargo fmt --all --check
     just lint

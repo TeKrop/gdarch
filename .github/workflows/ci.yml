@@ -108,6 +108,74 @@ jobs:
           path: .bin
           key: bin-${{ runner.os }}-${{ hashFiles('Cargo.toml') }}
 
+  # It also runs on a Markdown-only PR: GitHub reports a skipped matrix job under its bare name,
+  # so the required checks, which carry the matrix names, would stay pending.
+  editor-plugin:
+    name: editor-plugin (${{ matrix.system }}, Godot ${{ matrix.godot }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: linux
+            runner: ubuntu-24.04
+            godot: "4.7"
+            archive: linux.x86_64
+            sha256: 0b1a6c54c2c619c12e169fe9241edda4b81080b519451cec2984bf0d2c6cb73c
+            binary: Godot_v4.7-stable_linux.x86_64
+          - system: linux
+            runner: ubuntu-24.04
+            godot: "4.8"
+            archive: linux.x86_64
+            sha256: df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893
+            binary: Godot_v4.8-stable_linux.x86_64
+          - system: windows
+            runner: windows-2025
+            godot: "4.8"
+            archive: win64.exe
+            sha256: a7e86c1dcbf8a1846f5f26c3d35a2bdd222459b5fc74c52f13f4422941e38001
+            # The other .exe prints nothing to the log.
+            binary: Godot_v4.8-stable_win64_console.exe
+          - system: macos
+            runner: macos-15
+            godot: "4.8"
+            archive: macos.arm64
+            sha256: dfeed8673bc0795672fd895cec7ec0b0a7fe11185b1bff75cfe9883af6f1868a
+            binary: Godot.app/Contents/MacOS/Godot
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: extractions/setup-just@v4
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+      - name: Install Godot
+        env:
+          ARCHIVE: Godot_v${{ matrix.godot }}-stable_${{ matrix.archive }}.zip
+          SHA256: ${{ matrix.sha256 }}
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/godot.zip" "https://github.com/godotengine/godot/releases/download/${{ matrix.godot }}-stable/$ARCHIVE"
+          openssl dgst -sha256 -r "$RUNNER_TEMP/godot.zip" | grep -q "^$SHA256 " || { echo "::error::$ARCHIVE has another SHA-256"; exit 1; }
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          echo "GODOT=$RUNNER_TEMP/godot/${{ matrix.binary }}" >> "$GITHUB_ENV"
+      - run: just plugin-test
+      - name: Install gdscript-formatter
+        if: matrix.system == 'linux'
+        run: |
+          version=$(just --evaluate gdscript_formatter_version)
+          curl -fsSL -o "$RUNNER_TEMP/formatter.zip" "https://github.com/GDQuest/GDScript-formatter/releases/download/$version/gdscript-formatter-$version-linux-x86_64.zip"
+          # The hash of the 0.28.0 archive. Change it with the version in the justfile.
+          echo "c59a96c0de55f98568945eb60c91de6d20e994545cb36145425ec1558174de04  $RUNNER_TEMP/formatter.zip" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/formatter"
+          unzip -p "$RUNNER_TEMP/formatter.zip" > "$RUNNER_TEMP/formatter/gdscript-formatter"
+          chmod +x "$RUNNER_TEMP/formatter/gdscript-formatter"
+          echo "$RUNNER_TEMP/formatter" >> "$GITHUB_PATH"
+      - if: matrix.system == 'linux'
+        run: just plugin-lint
+
   pr-title:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
