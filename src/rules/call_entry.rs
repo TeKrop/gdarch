@@ -341,9 +341,8 @@ mod tests {
         for (entry, code, want, key) in WRITE_ROWS {
             let source = format!("func f():\n\t{code}\n");
             let facts = crate::script::extract("a.gd", source.as_bytes());
-            let [write] = facts.writes.as_slice() else {
-                panic!("one write expected in {code}");
-            };
+            assert_eq!(facts.writes.len(), 1, "one write expected in {code}");
+            let write = &facts.writes[0];
             let entry = CallEntry::parse_write(entry).unwrap();
             assert_eq!(entry.matches(write), want, "{entry:?} on {code}");
             assert_eq!(write.key, key, "{code}");
