@@ -55,8 +55,8 @@ declare_rule! {
     meta: Meta {
         id: "script-inheritance-depth",
         summary: "A class that inherits through too many classes",
-        problem: "This class inherits through too many of your classes. You have to read them all to understand it, and a change to any of them can break it.",
-        help: "Move what this class adds into a child node with its own script",
+        problem: "To understand this class, you have to read every class it inherits from, and a change to any of them can break it.",
+        help: "Move what this class adds into its own script, such as on a child node",
         family: Family::Coupling,
         scope: Scope::File,
         presets: &[(Preset::Strict, Level::Warn)],

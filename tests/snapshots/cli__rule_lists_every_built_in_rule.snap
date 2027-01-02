@@ -13,7 +13,7 @@ allowed-autoloads         coupling     strict               off      An autoload
 class-ref-cycle           coupling     strict               off      Files that need each other through a class_name
 dependency-cycle          coupling     recommended, strict  error    Files that depend on each other
 dropped-scene-child       boundaries   recommended, strict  error    An added node that Godot drops when it saves the scene
-editable-children         node access  strict               off      A scene that opens up the inside of another scene
+editable-children         node access  strict               off      A scene that turns on Editable Children for another scene
 folder-cycle              coupling     recommended, strict  error    Folders that depend on each other
 forbidden-use             boundaries   recommended, strict  error    A use of a file that a forbidden entry rules out
 foreign-node-access       node access  strict               off      get_node() or get_parent() called on another node
@@ -36,7 +36,7 @@ script-inheritance-depth  coupling     strict               off      A class tha
 signal-bubbling           signals      recommended, strict  error    A signal passed up through two or more parents in a row
 signal-by-name            signals      recommended, strict  error    A signal named by a string when connected or emitted
 static-var                coupling     strict               off      A public static var, which any script can change
-unused-file               coupling     strict               off      A file that the game never uses
+unused-file               coupling     strict               off      A file that the game doesn't seem to use
 upward-node-access        node access  recommended, strict  error    A script that reaches up the scene tree
 
 ----- stderr -----

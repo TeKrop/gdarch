@@ -7,7 +7,7 @@ tags:
 
 # `scene-inheritance-depth`
 
-This scene inherits through too many scenes. A change to any of them also changes this one, and it can't remove the nodes it inherits.
+A change to any scene this one inherits from also changes this one, and it can't remove the nodes it inherits.
 
 Flags an inherited scene, one whose root node is an instance of
 another scene, that is more than `max` steps deep. Each change to a

@@ -50,9 +50,9 @@ declare_rule! {
     pub(crate) struct EditableChildren {}
     meta: Meta {
         id: "editable-children",
-        summary: "A scene that opens up the inside of another scene",
+        summary: "A scene that turns on Editable Children for another scene",
         problem: "This scene turns on Editable Children for a scene it instances. Renaming or moving a node inside that other scene can then break this one.",
-        help: "Add an `@export` to the other scene's script and set it on the instance",
+        help: "Turn Editable Children off, and set an `@export` of that scene instead",
         family: Family::NodeAccess,
         scope: Scope::Line,
         presets: &[(Preset::Strict, Level::Warn)],

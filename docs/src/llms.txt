@@ -33,7 +33,7 @@ Run `gdarch check --format json` for the violations and `gdarch rule <id>` for h
 - [scene-inheritance-depth](https://tekrop.github.io/gdarch/rules/scene-inheritance-depth.html): A scene that inherits through too many scenes
 - [script-inheritance-depth](https://tekrop.github.io/gdarch/rules/script-inheritance-depth.html): A class that inherits through too many classes
 - [static-var](https://tekrop.github.io/gdarch/rules/static-var.html): A public `static var`, which any script can change
-- [unused-file](https://tekrop.github.io/gdarch/rules/unused-file.html): A file that the game never uses
+- [unused-file](https://tekrop.github.io/gdarch/rules/unused-file.html): A file that the game doesn't seem to use
 - [Boundaries](https://tekrop.github.io/gdarch/rules/boundaries/index.html)
 - [dropped-scene-child](https://tekrop.github.io/gdarch/rules/dropped-scene-child.html): An added node that Godot drops when it saves the scene
 - [forbidden-use](https://tekrop.github.io/gdarch/rules/forbidden-use.html): A use of a file that a `forbidden` entry rules out
@@ -43,7 +43,7 @@ Run `gdarch check --format json` for the violations and `gdarch rule <id>` for h
 - [private-member-access](https://tekrop.github.io/gdarch/rules/private-member-access.html): A private `_member` used on another object
 - [protected-use](https://tekrop.github.io/gdarch/rules/protected-use.html): A use of a protected file by a file outside `allow`
 - [Node access](https://tekrop.github.io/gdarch/rules/node-access/index.html)
-- [editable-children](https://tekrop.github.io/gdarch/rules/editable-children.html): A scene that opens up the inside of another scene
+- [editable-children](https://tekrop.github.io/gdarch/rules/editable-children.html): A scene that turns on Editable Children for another scene
 - [foreign-node-access](https://tekrop.github.io/gdarch/rules/foreign-node-access.html): `get_node()` or `get_parent()` called on another node
 - [long-node-path](https://tekrop.github.io/gdarch/rules/long-node-path.html): A node path that goes through too many nodes
 - [node-path-leaves-scene](https://tekrop.github.io/gdarch/rules/node-path-leaves-scene.html): An exported `NodePath` that points outside its scene

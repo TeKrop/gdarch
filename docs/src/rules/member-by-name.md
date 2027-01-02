@@ -7,14 +7,15 @@ tags:
 
 # `member-by-name`
 
-Godot looks this name up only when the line runs. If you rename or mistype the method or property, the script still loads, then this line fails.
+Godot checks this name only when the line runs. If you rename or mistype the method or property, the script still loads, and the line errors or does nothing.
 
 Flags `call()`, `callv()`, `call_deferred()`, `set()` and `get()`
 called with a string or `StringName` literal as the member name, on
 an object the script can tell. On a variable declared with no type,
 it flags only `call()`, `callv()` and `call_deferred()`. Godot only
-looks the name up when the line runs, so a renamed method or property
-fails at that point.
+looks the name up when the line runs, so a renamed method is an
+error at that point, and a renamed property does nothing in `set()`
+and gives `null` in `get()`.
 
 ```gdscript
 call_deferred("spawn")            # flagged
@@ -123,7 +124,7 @@ func spawn() -> void:
 
 ## Why
 
-A call such as `call("spawn")` hides the use of `spawn` from Godot and from gdarch. Godot looks the name up only when the line runs, so a renamed method or property fails there and not when the script loads, and the editor can't complete it. Every method has a typed form: `spawn()`, `spawn.call_deferred()` or `spawn.callv(args)`, and every property can be read and written directly. A receiver typed as a `Dictionary` or a `Callable` passes, since its `get()` takes a key and its `call()` an argument. A `Variant` and the `Callable` of a project method pass too. A receiver that gdarch can't tell passes unless `flag-unknown-receivers` is `true`, since it may hold a `Callable`. That is an element of an untyped array, the result of a method such as `get_child(0)`, or an engine method's `Callable` such as `emit_signal.call_deferred("died")`. It is also a member chain with a step whose declaration doesn't say what it holds, or with an engine object before the last step, as in `label.owner`. A property path such as `parameters/playback` has no typed form, so it passes. On a parameter, local, loop variable or member variable declared with no type, the rule flags `call()`, `callv()` and `call_deferred()` only, since its `get()` and `set()` most often take a `Dictionary` key. When such a variable holds a `Callable`, type it `Callable` and its `call()` passes.
+A call such as `call("spawn")` hides the use of `spawn` from Godot and from gdarch. Godot looks the name up only when the line runs, so the script still loads after a rename. A missing method is then an error, but `set()` does nothing and `get()` gives `null`. The editor can't complete the name either. Every method has a typed form: `spawn()`, `spawn.call_deferred()` or `spawn.callv(args)`, and every property can be read and written directly. A receiver typed as a `Dictionary` or a `Callable` passes, since its `get()` takes a key and its `call()` an argument. A `Variant` and the `Callable` of a project method pass too. A receiver that gdarch can't tell passes unless `flag-unknown-receivers` is `true`, since it may hold a `Callable`. That is an element of an untyped array, the result of a method such as `get_child(0)`, or an engine method's `Callable` such as `emit_signal.call_deferred("died")`. It is also a member chain with a step whose declaration doesn't say what it holds, or with an engine object before the last step, as in `label.owner`. A property path such as `parameters/playback` has no typed form, so it passes. On a parameter, local, loop variable or member variable declared with no type, the rule flags `call()`, `callv()` and `call_deferred()` only, since its `get()` and `set()` most often take a `Dictionary` key. When such a variable holds a `Callable`, type it `Callable` and its `call()` passes.
 
 ## Settings
 

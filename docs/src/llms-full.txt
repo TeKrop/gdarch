@@ -151,7 +151,7 @@ The rules of `recommended`, plus the rules with loose sources, thresholds nobody
 | [`class-ref-cycle`](https://tekrop.github.io/gdarch/rules/class-ref-cycle.html) | Files that need each other through a `class_name` | off | warn |
 | [`dependency-cycle`](https://tekrop.github.io/gdarch/rules/dependency-cycle.html) | Files that depend on each other | error | error |
 | [`dropped-scene-child`](https://tekrop.github.io/gdarch/rules/dropped-scene-child.html) | An added node that Godot drops when it saves the scene | error | error |
-| [`editable-children`](https://tekrop.github.io/gdarch/rules/editable-children.html) | A scene that opens up the inside of another scene | off | warn |
+| [`editable-children`](https://tekrop.github.io/gdarch/rules/editable-children.html) | A scene that turns on Editable Children for another scene | off | warn |
 | [`folder-cycle`](https://tekrop.github.io/gdarch/rules/folder-cycle.html) | Folders that depend on each other | error | error |
 | [`forbidden-use`](https://tekrop.github.io/gdarch/rules/forbidden-use.html) | A use of a file that a `forbidden` entry rules out | error | error |
 | [`foreign-node-access`](https://tekrop.github.io/gdarch/rules/foreign-node-access.html) | `get_node()` or `get_parent()` called on another node | off | warn |
@@ -174,7 +174,7 @@ The rules of `recommended`, plus the rules with loose sources, thresholds nobody
 | [`signal-bubbling`](https://tekrop.github.io/gdarch/rules/signal-bubbling.html) | A signal passed up through two or more parents in a row | error | error |
 | [`signal-by-name`](https://tekrop.github.io/gdarch/rules/signal-by-name.html) | A signal named by a string when connected or emitted | error | error |
 | [`static-var`](https://tekrop.github.io/gdarch/rules/static-var.html) | A public `static var`, which any script can change | off | warn |
-| [`unused-file`](https://tekrop.github.io/gdarch/rules/unused-file.html) | A file that the game never uses | off | warn |
+| [`unused-file`](https://tekrop.github.io/gdarch/rules/unused-file.html) | A file that the game doesn't seem to use | off | warn |
 | [`upward-node-access`](https://tekrop.github.io/gdarch/rules/upward-node-access.html) | A script that reaches up the scene tree | error | error |
 
 Source: https://tekrop.github.io/gdarch/config.html
@@ -1481,7 +1481,7 @@ How files depend on each other: cycles, large scripts that use many files, globa
 | [`scene-inheritance-depth`](https://tekrop.github.io/gdarch/rules/scene-inheritance-depth.html) | A scene that inherits through too many scenes | `strict` warn | off |
 | [`script-inheritance-depth`](https://tekrop.github.io/gdarch/rules/script-inheritance-depth.html) | A class that inherits through too many classes | `strict` warn | off |
 | [`static-var`](https://tekrop.github.io/gdarch/rules/static-var.html) | A public `static var`, which any script can change | `strict` warn | off |
-| [`unused-file`](https://tekrop.github.io/gdarch/rules/unused-file.html) | A file that the game never uses | `strict` warn | off |
+| [`unused-file`](https://tekrop.github.io/gdarch/rules/unused-file.html) | A file that the game doesn't seem to use | `strict` warn | off |
 
 ## [Boundaries](https://tekrop.github.io/gdarch/rules/boundaries/index.html)
 
@@ -1503,7 +1503,7 @@ How a script reaches other nodes, and how much of the scene tree's shape it then
 
 | Rule | What it flags | Presets | Default level |
 |---|---|---|---|
-| [`editable-children`](https://tekrop.github.io/gdarch/rules/editable-children.html) | A scene that opens up the inside of another scene | `strict` warn | off |
+| [`editable-children`](https://tekrop.github.io/gdarch/rules/editable-children.html) | A scene that turns on Editable Children for another scene | `strict` warn | off |
 | [`foreign-node-access`](https://tekrop.github.io/gdarch/rules/foreign-node-access.html) | `get_node()` or `get_parent()` called on another node | `strict` warn | off |
 | [`long-node-path`](https://tekrop.github.io/gdarch/rules/long-node-path.html) | A node path that goes through too many nodes | `strict` warn | off |
 | [`node-path-leaves-scene`](https://tekrop.github.io/gdarch/rules/node-path-leaves-scene.html) | An exported `NodePath` that points outside its scene | `recommended` error, `strict` error | error |
@@ -1544,7 +1544,7 @@ How files depend on each other: cycles, large scripts that use many files, globa
 | [`scene-inheritance-depth`](https://tekrop.github.io/gdarch/rules/scene-inheritance-depth.html) | A scene that inherits through too many scenes | `strict` warn | off |
 | [`script-inheritance-depth`](https://tekrop.github.io/gdarch/rules/script-inheritance-depth.html) | A class that inherits through too many classes | `strict` warn | off |
 | [`static-var`](https://tekrop.github.io/gdarch/rules/static-var.html) | A public `static var`, which any script can change | `strict` warn | off |
-| [`unused-file`](https://tekrop.github.io/gdarch/rules/unused-file.html) | A file that the game never uses | `strict` warn | off |
+| [`unused-file`](https://tekrop.github.io/gdarch/rules/unused-file.html) | A file that the game doesn't seem to use | `strict` warn | off |
 
 Source: https://tekrop.github.io/gdarch/rules/allowed-autoloads.html
 
@@ -1925,7 +1925,7 @@ Source: https://tekrop.github.io/gdarch/rules/dependency-cycle.html
 
 # `dependency-cycle`
 
-These files depend on each other, directly or through one another. You can't read, test, reuse or move one without the others.
+Each of these files needs the others, directly or through one another. You can't read, test, reuse or move one alone.
 
 Flags each tangle: two or more project files that all reach each
 other through dependencies other than a `class-ref`. Cut one
@@ -2295,14 +2295,15 @@ Source: https://tekrop.github.io/gdarch/rules/member-by-name.html
 
 # `member-by-name`
 
-Godot looks this name up only when the line runs. If you rename or mistype the method or property, the script still loads, then this line fails.
+Godot checks this name only when the line runs. If you rename or mistype the method or property, the script still loads, and the line errors or does nothing.
 
 Flags `call()`, `callv()`, `call_deferred()`, `set()` and `get()`
 called with a string or `StringName` literal as the member name, on
 an object the script can tell. On a variable declared with no type,
 it flags only `call()`, `callv()` and `call_deferred()`. Godot only
-looks the name up when the line runs, so a renamed method or property
-fails at that point.
+looks the name up when the line runs, so a renamed method is an
+error at that point, and a renamed property does nothing in `set()`
+and gives `null` in `get()`.
 
 ```gdscript
 call_deferred("spawn")            # flagged
@@ -2411,7 +2412,7 @@ func spawn() -> void:
 
 ## Why
 
-A call such as `call("spawn")` hides the use of `spawn` from Godot and from gdarch. Godot looks the name up only when the line runs, so a renamed method or property fails there and not when the script loads, and the editor can't complete it. Every method has a typed form: `spawn()`, `spawn.call_deferred()` or `spawn.callv(args)`, and every property can be read and written directly. A receiver typed as a `Dictionary` or a `Callable` passes, since its `get()` takes a key and its `call()` an argument. A `Variant` and the `Callable` of a project method pass too. A receiver that gdarch can't tell passes unless `flag-unknown-receivers` is `true`, since it may hold a `Callable`. That is an element of an untyped array, the result of a method such as `get_child(0)`, or an engine method's `Callable` such as `emit_signal.call_deferred("died")`. It is also a member chain with a step whose declaration doesn't say what it holds, or with an engine object before the last step, as in `label.owner`. A property path such as `parameters/playback` has no typed form, so it passes. On a parameter, local, loop variable or member variable declared with no type, the rule flags `call()`, `callv()` and `call_deferred()` only, since its `get()` and `set()` most often take a `Dictionary` key. When such a variable holds a `Callable`, type it `Callable` and its `call()` passes.
+A call such as `call("spawn")` hides the use of `spawn` from Godot and from gdarch. Godot looks the name up only when the line runs, so the script still loads after a rename. A missing method is then an error, but `set()` does nothing and `get()` gives `null`. The editor can't complete the name either. Every method has a typed form: `spawn()`, `spawn.call_deferred()` or `spawn.callv(args)`, and every property can be read and written directly. A receiver typed as a `Dictionary` or a `Callable` passes, since its `get()` takes a key and its `call()` an argument. A `Variant` and the `Callable` of a project method pass too. A receiver that gdarch can't tell passes unless `flag-unknown-receivers` is `true`, since it may hold a `Callable`. That is an element of an untyped array, the result of a method such as `get_child(0)`, or an engine method's `Callable` such as `emit_signal.call_deferred("died")`. It is also a member chain with a step whose declaration doesn't say what it holds, or with an engine object before the last step, as in `label.owner`. A property path such as `parameters/playback` has no typed form, so it passes. On a parameter, local, loop variable or member variable declared with no type, the rule flags `call()`, `callv()` and `call_deferred()` only, since its `get()` and `set()` most often take a `Dictionary` key. When such a variable holds a `Callable`, type it `Callable` and its `call()` passes.
 
 ## Settings
 
@@ -2856,7 +2857,7 @@ Source: https://tekrop.github.io/gdarch/rules/scene-inheritance-depth.html
 
 # `scene-inheritance-depth`
 
-This scene inherits through too many scenes. A change to any of them also changes this one, and it can't remove the nodes it inherits.
+A change to any scene this one inherits from also changes this one, and it can't remove the nodes it inherits.
 
 Flags an inherited scene, one whose root node is an instance of
 another scene, that is more than `max` steps deep. Each change to a
@@ -2974,7 +2975,7 @@ Source: https://tekrop.github.io/gdarch/rules/script-inheritance-depth.html
 
 # `script-inheritance-depth`
 
-This class inherits through too many of your classes. You have to read them all to understand it, and a change to any of them can break it.
+To understand this class, you have to read every class it inherits from, and a change to any of them can break it.
 
 Flags a class more than `max` project classes deep in its `extends`
 chain. A deep chain spreads one object's behavior over many files,
@@ -3505,7 +3506,7 @@ Source: https://tekrop.github.io/gdarch/rules/forbidden-use.html
 
 # `forbidden-use`
 
-Your config says this file may not use the other one. Using it ties together two parts of the project that you chose to keep apart.
+Your config says this file may not use the other one. Using it makes one part of the project depend on another that you chose to keep apart.
 
 Flags a direct dependency from files that may not use other files.
 Each entry of `forbidden` lists the files that depend in `from` and
@@ -3970,7 +3971,7 @@ Source: https://tekrop.github.io/gdarch/rules/missing-resource-path.html
 
 # `missing-resource-path`
 
-No file or folder has this path or uid, so Godot fails to load it or warns each time. Often, the file was moved outside the Godot editor.
+No file or folder has this path or uid, so loading it fails or warns. Often, a file was moved outside Godot. A file the game creates later is flagged too.
 
 Flags a `res://` or `uid://` path that names no file or folder on
 disk, as happens when a file moves outside the Godot editor.
@@ -4354,7 +4355,7 @@ Source: https://tekrop.github.io/gdarch/rules/private-member-access.html
 
 # `private-member-access`
 
-A leading `_` marks a member as private. Its owner can change or remove it without notice, and this code would then break.
+A leading `_` marks a member as private. The script that declares it can change or remove it without notice, and this code would then break.
 
 Flags `x._name`, a member with a leading `_` read or called on
 anything but `self`. The style guide of Godot's scripting language
@@ -4684,7 +4685,7 @@ How a script reaches other nodes, and how much of the scene tree's shape it then
 
 | Rule | What it flags | Presets | Default level |
 |---|---|---|---|
-| [`editable-children`](https://tekrop.github.io/gdarch/rules/editable-children.html) | A scene that opens up the inside of another scene | `strict` warn | off |
+| [`editable-children`](https://tekrop.github.io/gdarch/rules/editable-children.html) | A scene that turns on Editable Children for another scene | `strict` warn | off |
 | [`foreign-node-access`](https://tekrop.github.io/gdarch/rules/foreign-node-access.html) | `get_node()` or `get_parent()` called on another node | `strict` warn | off |
 | [`long-node-path`](https://tekrop.github.io/gdarch/rules/long-node-path.html) | A node path that goes through too many nodes | `strict` warn | off |
 | [`node-path-leaves-scene`](https://tekrop.github.io/gdarch/rules/node-path-leaves-scene.html) | An exported `NodePath` that points outside its scene | `recommended` error, `strict` error | error |
@@ -4985,7 +4986,7 @@ Source: https://tekrop.github.io/gdarch/rules/long-node-path.html
 
 # `long-node-path`
 
-This path names every node on the way to its target. Moving or renaming any of them breaks it, and you only find out when the line runs.
+This path depends on several nodes between the script and its target. Moving or renaming one can break it, and you only find out when the line runs.
 
 Flags a node path with more than `max` segments, in `$`, `%`,
 `get_node()`, `get_node_or_null()` and `has_node()`. Every segment
@@ -5134,7 +5135,7 @@ Source: https://tekrop.github.io/gdarch/rules/node-path-leaves-scene.html
 
 # `node-path-leaves-scene`
 
-This `NodePath` points to a node outside the scene that sets it. The scene only works under a parent that has that node, so you can't run it alone.
+This `NodePath` points outside its own scene. The scene depends on a node it doesn't hold, so it may not work when you run it alone or use it elsewhere.
 
 Flags an exported `NodePath` value in a `.tscn` file that points
 outside the scene: a path that climbs with `..` above the scene's
@@ -5407,7 +5408,7 @@ Source: https://tekrop.github.io/gdarch/rules/root-attach.html
 
 # `root-attach`
 
-This script adds a node outside its own scene. No scene owns the new node, and you can't reuse or test this scene alone.
+This script adds a node outside its own scene. The node stays when you change scenes, and no scene file shows that it's there.
 
 Flags `add_child()` called on `get_tree().root` or
 `get_tree().get_root()`, directly or through its `Callable`, as in
@@ -5528,7 +5529,7 @@ Source: https://tekrop.github.io/gdarch/rules/root-node-access.html
 
 # `root-node-access`
 
-This lookup names every node from the root to its target. Moving or renaming any of them breaks it, and you only find out when the line runs.
+This lookup depends on where nodes sit under the root. Moving or renaming one on the way breaks it, and you only find out when the line runs.
 
 Flags a node lookup that starts at the root of the scene tree:
 `get_node()`, `get_node_or_null()` or `has_node()` called on

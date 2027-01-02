@@ -17,8 +17,9 @@ declare_rule! {
     /// called with a string or `StringName` literal as the member name, on
     /// an object the script can tell. On a variable declared with no type,
     /// it flags only `call()`, `callv()` and `call_deferred()`. Godot only
-    /// looks the name up when the line runs, so a renamed method or property
-    /// fails at that point.
+    /// looks the name up when the line runs, so a renamed method is an
+    /// error at that point, and a renamed property does nothing in `set()`
+    /// and gives `null` in `get()`.
     ///
     /// ```gdscript
     /// call_deferred("spawn")            # flagged
@@ -93,8 +94,8 @@ declare_rule! {
     meta: Meta {
         id: "member-by-name",
         summary: "A method or property named by a string in a call",
-        problem: "Godot looks this name up only when the line runs. If you rename or mistype the method or property, the script still loads, then this line fails.",
-        help: "Call the method or use the property, as in `spawn()` or `visible = false`",
+        problem: "Godot checks this name only when the line runs. If you rename or mistype the method or property, the script still loads, and the line errors or does nothing.",
+        help: "Use it directly: `spawn()`, `spawn.call_deferred()` or `visible = false`",
         family: Family::Coupling,
         scope: Scope::Line,
         presets: &[(Preset::Strict, Level::Warn)],
@@ -110,8 +111,9 @@ declare_rule! {
         baseline: "One entry per call, keyed by the member name.",
         why: "A call such as `call(\"spawn\")` hides the use of `spawn` from \
               Godot and from gdarch. Godot looks the name up only when the line \
-              runs, so a renamed method or property fails there and not when the \
-              script loads, and the editor can't complete it. Every \
+              runs, so the script still loads after a rename. A missing method is \
+              then an error, but `set()` does nothing and `get()` gives `null`. \
+              The editor can't complete the name either. Every \
               method has a typed form: `spawn()`, `spawn.call_deferred()` or \
               `spawn.callv(args)`, and every property can be read and written \
               directly. A receiver typed as a `Dictionary` or a `Callable` passes, \

@@ -43,7 +43,7 @@ declare_rule! {
     meta: Meta {
         id: "scene-inheritance-depth",
         summary: "A scene that inherits through too many scenes",
-        problem: "This scene inherits through too many scenes. A change to any of them also changes this one, and it can't remove the nodes it inherits.",
+        problem: "A change to any scene this one inherits from also changes this one, and it can't remove the nodes it inherits.",
         help: "Instance the base scene as a child instead of inheriting it",
         family: Family::Coupling,
         scope: Scope::Line,

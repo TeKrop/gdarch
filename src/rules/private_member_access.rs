@@ -30,7 +30,7 @@ declare_rule! {
     meta: Meta {
         id: "private-member-access",
         summary: "A private `_member` used on another object",
-        problem: "A leading `_` marks a member as private. Its owner can change or remove it without notice, and this code would then break.",
+        problem: "A leading `_` marks a member as private. The script that declares it can change or remove it without notice, and this code would then break.",
         help: "Add a public method, signal or property to the script that owns it",
         family: Family::Boundaries,
         scope: Scope::Line,

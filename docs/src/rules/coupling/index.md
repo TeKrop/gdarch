@@ -20,4 +20,4 @@ How files depend on each other: cycles, large scripts that use many files, globa
 | [`scene-inheritance-depth`](../scene-inheritance-depth.md) | A scene that inherits through too many scenes | `strict` :lucide-triangle-alert:{ .level-warn } warn | :lucide-circle-minus:{ .level-off } off |
 | [`script-inheritance-depth`](../script-inheritance-depth.md) | A class that inherits through too many classes | `strict` :lucide-triangle-alert:{ .level-warn } warn | :lucide-circle-minus:{ .level-off } off |
 | [`static-var`](../static-var.md) | A public `static var`, which any script can change | `strict` :lucide-triangle-alert:{ .level-warn } warn | :lucide-circle-minus:{ .level-off } off |
-| [`unused-file`](../unused-file.md) | A file that the game never uses | `strict` :lucide-triangle-alert:{ .level-warn } warn | :lucide-circle-minus:{ .level-off } off |
+| [`unused-file`](../unused-file.md) | A file that the game doesn't seem to use | `strict` :lucide-triangle-alert:{ .level-warn } warn | :lucide-circle-minus:{ .level-off } off |

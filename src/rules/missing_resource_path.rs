@@ -53,7 +53,7 @@ declare_rule! {
     meta: Meta {
         id: "missing-resource-path",
         summary: "A `res://` or `uid://` path to a missing file",
-        problem: "No file or folder has this path or uid, so Godot fails to load it or warns each time. Often, the file was moved outside the Godot editor.",
+        problem: "No file or folder has this path or uid, so loading it fails or warns. Often, a file was moved outside Godot. A file the game creates later is flagged too.",
         help: "Change it to the file's new path, or to its `uid://`",
         family: Family::Boundaries,
         scope: Scope::Line,

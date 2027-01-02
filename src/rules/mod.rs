@@ -290,7 +290,7 @@ pub(crate) trait Builtin: Rule + DeserializeOwned + 'static {
 /// Wraps a built-in's struct and implements [`Builtin`] with its `META`,
 /// copying the struct's `///` comment into `DOCS`. The struct's fields are
 /// its settings, deserialized from its `[rules]` entry. A built-in with no
-/// source, no `problem`, no `why` or no fix fails to compile.
+/// source, no `problem`, no `help`, no `why` or no fix fails to compile.
 macro_rules! declare_rule {
     (
         $(#[doc = $doc:literal])*

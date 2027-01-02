@@ -24,7 +24,7 @@ The rules of `recommended`, plus the rules with loose sources, thresholds nobody
 | [`class-ref-cycle`](rules/class-ref-cycle.md) | Files that need each other through a `class_name` | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |
 | [`dependency-cycle`](rules/dependency-cycle.md) | Files that depend on each other | :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |
 | [`dropped-scene-child`](rules/dropped-scene-child.md) | An added node that Godot drops when it saves the scene | :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |
-| [`editable-children`](rules/editable-children.md) | A scene that opens up the inside of another scene | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |
+| [`editable-children`](rules/editable-children.md) | A scene that turns on Editable Children for another scene | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |
 | [`folder-cycle`](rules/folder-cycle.md) | Folders that depend on each other | :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |
 | [`forbidden-use`](rules/forbidden-use.md) | A use of a file that a `forbidden` entry rules out | :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |
 | [`foreign-node-access`](rules/foreign-node-access.md) | `get_node()` or `get_parent()` called on another node | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |
@@ -47,5 +47,5 @@ The rules of `recommended`, plus the rules with loose sources, thresholds nobody
 | [`signal-bubbling`](rules/signal-bubbling.md) | A signal passed up through two or more parents in a row | :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |
 | [`signal-by-name`](rules/signal-by-name.md) | A signal named by a string when connected or emitted | :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |
 | [`static-var`](rules/static-var.md) | A public `static var`, which any script can change | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |
-| [`unused-file`](rules/unused-file.md) | A file that the game never uses | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |
+| [`unused-file`](rules/unused-file.md) | A file that the game doesn't seem to use | :lucide-circle-minus:{ .level-off } off | :lucide-triangle-alert:{ .level-warn } warn |
 | [`upward-node-access`](rules/upward-node-access.md) | A script that reaches up the scene tree | :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |

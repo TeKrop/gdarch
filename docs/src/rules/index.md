@@ -24,7 +24,7 @@ How files depend on each other: cycles, large scripts that use many files, globa
 | [`scene-inheritance-depth`](scene-inheritance-depth.md) | A scene that inherits through too many scenes | `strict` :lucide-triangle-alert:{ .level-warn } warn | :lucide-circle-minus:{ .level-off } off |
 | [`script-inheritance-depth`](script-inheritance-depth.md) | A class that inherits through too many classes | `strict` :lucide-triangle-alert:{ .level-warn } warn | :lucide-circle-minus:{ .level-off } off |
 | [`static-var`](static-var.md) | A public `static var`, which any script can change | `strict` :lucide-triangle-alert:{ .level-warn } warn | :lucide-circle-minus:{ .level-off } off |
-| [`unused-file`](unused-file.md) | A file that the game never uses | `strict` :lucide-triangle-alert:{ .level-warn } warn | :lucide-circle-minus:{ .level-off } off |
+| [`unused-file`](unused-file.md) | A file that the game doesn't seem to use | `strict` :lucide-triangle-alert:{ .level-warn } warn | :lucide-circle-minus:{ .level-off } off |
 
 ## [:lucide-brick-wall: Boundaries](boundaries/index.md)
 
@@ -46,7 +46,7 @@ How a script reaches other nodes, and how much of the scene tree's shape it then
 
 | Rule | What it flags | Presets | Default level |
 |---|---|---|---|
-| [`editable-children`](editable-children.md) | A scene that opens up the inside of another scene | `strict` :lucide-triangle-alert:{ .level-warn } warn | :lucide-circle-minus:{ .level-off } off |
+| [`editable-children`](editable-children.md) | A scene that turns on Editable Children for another scene | `strict` :lucide-triangle-alert:{ .level-warn } warn | :lucide-circle-minus:{ .level-off } off |
 | [`foreign-node-access`](foreign-node-access.md) | `get_node()` or `get_parent()` called on another node | `strict` :lucide-triangle-alert:{ .level-warn } warn | :lucide-circle-minus:{ .level-off } off |
 | [`long-node-path`](long-node-path.md) | A node path that goes through too many nodes | `strict` :lucide-triangle-alert:{ .level-warn } warn | :lucide-circle-minus:{ .level-off } off |
 | [`node-path-leaves-scene`](node-path-leaves-scene.md) | An exported `NodePath` that points outside its scene | `recommended` :lucide-circle-x:{ .level-error } error, `strict` :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |

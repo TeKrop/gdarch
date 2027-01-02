@@ -10,7 +10,7 @@ How a script reaches other nodes, and how much of the scene tree's shape it then
 
 | Rule | What it flags | Presets | Default level |
 |---|---|---|---|
-| [`editable-children`](../editable-children.md) | A scene that opens up the inside of another scene | `strict` :lucide-triangle-alert:{ .level-warn } warn | :lucide-circle-minus:{ .level-off } off |
+| [`editable-children`](../editable-children.md) | A scene that turns on Editable Children for another scene | `strict` :lucide-triangle-alert:{ .level-warn } warn | :lucide-circle-minus:{ .level-off } off |
 | [`foreign-node-access`](../foreign-node-access.md) | `get_node()` or `get_parent()` called on another node | `strict` :lucide-triangle-alert:{ .level-warn } warn | :lucide-circle-minus:{ .level-off } off |
 | [`long-node-path`](../long-node-path.md) | A node path that goes through too many nodes | `strict` :lucide-triangle-alert:{ .level-warn } warn | :lucide-circle-minus:{ .level-off } off |
 | [`node-path-leaves-scene`](../node-path-leaves-scene.md) | An exported `NodePath` that points outside its scene | `recommended` :lucide-circle-x:{ .level-error } error, `strict` :lucide-circle-x:{ .level-error } error | :lucide-circle-x:{ .level-error } error |

@@ -64,7 +64,7 @@ declare_rule! {
     meta: Meta {
         id: "dependency-cycle",
         summary: "Files that depend on each other",
-        problem: "These files depend on each other, directly or through one another. You can't read, test, reuse or move one without the others.",
+        problem: "Each of these files needs the others, directly or through one another. You can't read, test, reuse or move one alone.",
         help: "Use a signal one way, or move what the files share into another script",
         family: Family::Coupling,
         scope: Scope::Tangle,

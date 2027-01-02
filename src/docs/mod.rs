@@ -295,7 +295,7 @@ mod tests {
         let row = "| dependency-cycle | coupling | recommended, strict | error | Files that depend on each other |";
         assert!(list.lines().any(|line| line == row), "{list}");
         let page = rule_docs(Some("dependency-cycle")).unwrap();
-        let start = "# `dependency-cycle`\n\nThese files depend on each other, directly or through one another.";
+        let start = "# `dependency-cycle`\n\nEach of these files needs the others, directly or through one another.";
         assert!(page.starts_with(start), "{page}");
         let error = rule_docs(Some("no-such-rule")).unwrap_err();
         assert!(matches!(error, Error::UnknownRule { id } if id == "no-such-rule"));

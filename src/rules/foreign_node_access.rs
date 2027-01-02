@@ -53,7 +53,7 @@ declare_rule! {
         id: "foreign-node-access",
         summary: "`get_node()` or `get_parent()` called on another node",
         problem: "This script looks for a node through another node. It breaks when that node's children or parent change, and you only find out when the line runs.",
-        help: "Reach the node from your own scene, such as with a `%Name` unique node",
+        help: "Use a `%Name` node of your own scene, or add a method to the other node",
         family: Family::NodeAccess,
         scope: Scope::Line,
         presets: &[(Preset::Strict, Level::Warn)],

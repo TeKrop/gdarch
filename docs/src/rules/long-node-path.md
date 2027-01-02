@@ -7,7 +7,7 @@ tags:
 
 # `long-node-path`
 
-This path names every node on the way to its target. Moving or renaming any of them breaks it, and you only find out when the line runs.
+This path depends on several nodes between the script and its target. Moving or renaming one can break it, and you only find out when the line runs.
 
 Flags a node path with more than `max` segments, in `$`, `%`,
 `get_node()`, `get_node_or_null()` and `has_node()`. Every segment

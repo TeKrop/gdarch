@@ -47,7 +47,7 @@ declare_rule! {
     meta: Meta {
         id: "root-node-access",
         summary: "A node looked up from the root of the scene tree",
-        problem: "This lookup names every node from the root to its target. Moving or renaming any of them breaks it, and you only find out when the line runs.",
+        problem: "This lookup depends on where nodes sit under the root. Moving or renaming one on the way breaks it, and you only find out when the line runs.",
         help: "Emit a signal and let the scene that holds both nodes connect it",
         family: Family::NodeAccess,
         scope: Scope::Line,
