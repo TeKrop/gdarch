@@ -71,13 +71,14 @@ fn named_emit(node: &SyntaxNode, call: &Call) -> Option<Call> {
 }
 
 /// The write `node` makes of a named field, as a call whose callee is the
-/// field (SPEC.md §6.1): `a.b` for `a.b[0] = 1`, `a.b.append(1)` and
-/// `a.set("b", 1)`. `call` is the call `node` is, if it is one.
+/// field (SPEC.md §6.1): `a.b` for `a.b[0] = 1`, `a.b.append(1)`,
+/// `a.b.set(0, 1)` and `a.set("b", 1)`. `call` is the call `node` is, if it is one.
 pub(super) fn write(tree: &SyntaxTree, node: &SyntaxNode, call: Option<&Call>) -> Option<Call> {
     let Some(call) = call else {
         return assignment(tree, node);
     };
     match call.callee() {
+        "set" if has_index(node) => Chain::receiver(node)?.into_write(call.span),
         "set" | "set_deferred" => named_write(node, call),
         method if is_mutating(method) => Chain::receiver(node)?.into_write(call.span),
         _ => None,
@@ -106,6 +107,18 @@ fn named_write(node: &SyntaxNode, call: &Call) -> Option<Call> {
     let mut chain = Chain::receiver(node)?;
     chain.push_name(&field);
     chain.into_write(call.span)
+}
+
+/// Whether the first argument of the call `node` is an integer literal.
+/// `Object.set` takes a property name, so such a `set()` is a container's.
+fn has_index(node: &SyntaxNode) -> bool {
+    let first = ast::CallExpr::cast(node.clone()).and_then(|call| call.arguments().next());
+    let Some(ast::Expr::Literal(literal)) = first else {
+        return false;
+    };
+    literal
+        .token()
+        .is_some_and(|token| token.kind() == SyntaxKind::INT)
 }
 
 /// Whether `method` changes the `Array`, `Dictionary` or `Packed*Array` it

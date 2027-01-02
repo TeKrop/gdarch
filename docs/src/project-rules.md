@@ -132,6 +132,7 @@ An entry takes the syntax of `call`, with the field as its last segment: `board.
 - `=` and every compound assignment, such as `+=`. `var x = 1` is a declaration, not a write.
 - A call to a method that changes an `Array`, a `Dictionary` or a `Packed*Array`, such as `append()`, `erase()`, `clear()` or `sort()`. It writes the field it is called on.
 - `set()` and `set_deferred()` with a literal name. `board.set("piles", c)` writes `board.piles`.
+- `set()` with an integer literal as its first argument. `board.piles.set(0, c)` writes `board.piles`.
 
 The indexes and parentheses in the code don't count, so `board.piles[1][0] = c` writes `board.piles`. The entry covers the whole chain:
 
@@ -148,10 +149,10 @@ gdarch compares names and knows no types, which has these effects:
 
 - An alias doesn't match: `var p = board.piles`, then `p.clear()`.
 - A method of the same name on another object matches. `game.log.clear()` counts as a write of `game.log` even when `log` is a node.
-- `set()` on an array or a dictionary doesn't count as a write of it. `board.piles.set(0, c)` writes nothing, and `board.piles.set("k", c)` writes `board.piles.k`.
+- `set()` on an array or a dictionary counts as a write of it only with an integer literal. `board.piles.set(i, c)` writes nothing, and `board.piles.set("k", c)` writes `board.piles.k`.
 - `board["stock"] = c` writes `board`, not `board.stock`.
 - `Global.size.x = 3` writes `Global.size.x`. When your rule is about `size`, also list `Global.size.*`.
-- `get_items().append(x)`, `set_indexed()` and a `set()` or `set_deferred()` whose name isn't a literal never match.
+- `get_items().append(x)`, `set_indexed()` and a `set()` or `set_deferred()` whose first argument isn't a literal never match.
 - An entry with no dot, such as `face_up`, also matches a local variable of that name. Limit such a rule with `paths`.
 
 ### `func` and `var`

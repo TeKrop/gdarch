@@ -155,5 +155,50 @@ expression: writes
       "end_line": 13,
       "end_column": 27
     }
+  },
+  {
+    "key": "board.piles",
+    "receiver": [
+      {
+        "kind": "Name",
+        "end": 5
+      }
+    ],
+    "span": {
+      "line": 23,
+      "column": 2,
+      "end_line": 23,
+      "end_column": 23
+    }
+  },
+  {
+    "key": "board.piles",
+    "receiver": [
+      {
+        "kind": "Name",
+        "end": 5
+      }
+    ],
+    "span": {
+      "line": 24,
+      "column": 2,
+      "end_line": 24,
+      "end_column": 31
+    }
+  },
+  {
+    "key": "board.piles",
+    "receiver": [
+      {
+        "kind": "Name",
+        "end": 5
+      }
+    ],
+    "span": {
+      "line": 27,
+      "column": 2,
+      "end_line": 27,
+      "end_column": 24
+    }
   }
 ]
