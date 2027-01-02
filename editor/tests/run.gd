@@ -50,9 +50,6 @@ func _initialize() -> void:
 
 func test_the_search_takes_the_cargo_folder_before_path() -> void:
 	var cargo_home := OS.get_environment("CARGO_HOME")
-	print("DIAG os=", OS.get_name(), " cargo=", cargo_home, " len=", OS.get_environment("PATH").length())
-	for folder in OS.get_environment("PATH").split(";", false).slice(0, 6):
-		print("DIAG ", folder, " ", FileAccess.file_exists(folder.path_join("gdarch.exe")))
 	var from_path: String = _addon("binary.gd").find()
 	_equal(from_path.get_file().get_basename(), "gdarch", "the gdarch on PATH")
 	_equal(from_path.is_absolute_path(), true, "an absolute path")

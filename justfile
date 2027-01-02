@@ -253,10 +253,11 @@ plugin-test:
     set -euo pipefail
     cargo build --locked
     bin=$(cd "${CARGO_TARGET_DIR:-target}/debug" && pwd)
+    # Git Bash can give `D:/...` here, and the colon would split it in PATH.
+    if command -v cygpath > /dev/null; then bin=$(cygpath -u "$bin"); fi
     # The plugin looks in the cargo folder first, so an empty one hides an installed gdarch.
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
-    echo "DIAG bin=$bin tmp=$tmp"; ls -la "$bin" | grep -i "gdarch" || true; uname -a; echo "DIAG PATH=$PATH" | cut -c1-600
     CARGO_HOME="$tmp" PATH="$bin:$PATH" "${GODOT:-godot}" --headless --editor --path editor --script res://tests/run.gd
 
 # The gdscript-formatter release that `just plugin-lint` accepts. ci.yml has its SHA-256.
