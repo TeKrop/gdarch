@@ -51,7 +51,7 @@ annotate-snippets = "0.12"
 anstream = "1"
 clap = { version = "4.6.7", features = ["derive"] }
 clap_complete = "4.6.12"
-fancy-regex = "0.21.0"
+fancy-regex = "0.22.0"
 gdsyntax = "=0.3.1"
 ignore = "0.4.34"
 rayon = "1.12.0"
@@ -62,7 +62,7 @@ toml = "1.2.1"
 [dev-dependencies]
 insta = { version = "1.49.0", features = ["filters", "json", "redactions"] }
 insta-cmd = "0.7.0"
-jsonschema = { version = "0.66.1", default-features = false }
+jsonschema = { version = "0.67.0", default-features = false }
 schemars = "1.2.3"
 
 [lints.rust]
