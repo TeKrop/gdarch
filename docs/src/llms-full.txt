@@ -8134,7 +8134,7 @@ Run `just check`. It runs `cargo fmt --check`, clippy, the complexity and module
 
 When your change touches `editor/`, which holds the Godot editor plugin, run its two recipes too. `just check` leaves them out because they need tools it doesn't install:
 
-- `just plugin-test` runs the plugin's tests in Godot. Set `GODOT` to the path of a Godot 4.7 or 4.8 editor when `godot` isn't on your `PATH`.
+- `just plugin-test` runs the plugin's tests in Godot. When `godot` isn't on your `PATH`, set `GODOT` to the path of a Godot 4.7 or 4.8 editor.
 - `just plugin-lint` checks the plugin's code with gdarch's `strict` preset and [`gdscript-formatter`](https://github.com/GDQuest/GDScript-formatter). The recipe names the version to install.
 
 CI runs them on Linux, and runs the tests on Windows and macOS too.

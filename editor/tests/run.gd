@@ -33,7 +33,8 @@ class ErrorCounter:
 
 func _initialize() -> void:
 	OS.add_logger(_errors)
-	# The editor adds itself to the tree after this function.
+	# Nodes enter the tree only after this function (scene/main/scene_tree.cpp, 4.7-stable,
+	# lines 589-590; 4.8-stable, lines 590-591).
 	await process_frame
 	_load_every_script()
 	if _failures == 0:
@@ -67,10 +68,10 @@ func test_the_search_takes_the_cargo_folder_before_path() -> void:
 
 func test_a_command_returns_its_code_and_both_outputs() -> void:
 	var gdarch: String = _addon("binary.gd").find()
-	var good: Dictionary = await _addon("runner.gd").run(gdarch, ["--schema-version"])
+	var good: Dictionary = await _addon("runner.gd").new().run(gdarch, ["--schema-version"])
 	_equal(good, { "exit_code": 0, "stdout": "3\n", "stderr": "" }, "--schema-version")
 
-	var bad: Dictionary = await _addon("runner.gd").run(gdarch, ["check", "/no/such/folder"])
+	var bad: Dictionary = await _addon("runner.gd").new().run(gdarch, ["check", "/no/such/folder"])
 	_equal(bad.exit_code, 2, "the exit code of a bad path")
 	_equal(bad.stderr.is_empty(), false, "stderr has the reason")
 
@@ -78,7 +79,7 @@ func test_a_command_returns_its_code_and_both_outputs() -> void:
 func test_output_larger_than_a_pipe_arrives_whole() -> void:
 	var gdarch: String = _addon("binary.gd").find()
 	var arguments := ["check", "--format", "json", _project_with_violations(2000)]
-	var result: Dictionary = await _addon("runner.gd").run(gdarch, arguments)
+	var result: Dictionary = await _addon("runner.gd").new().run(gdarch, arguments)
 	_equal(result.stdout.length() > 200_000, true, "the JSON is larger than a pipe")
 	var document: Dictionary = JSON.parse_string(result.stdout)
 	_equal(int(document.summary.errors), 2000, "the errors of the JSON")
@@ -86,21 +87,28 @@ func test_output_larger_than_a_pipe_arrives_whole() -> void:
 
 func test_a_check_reads_the_json_and_deletes_its_file() -> void:
 	var gdarch: String = _addon("binary.gd").find()
-	var document: Dictionary = await _addon("check.gd").run(gdarch, _project_with_violations(3))
+	var document: Dictionary = await _addon("check.gd").new().run(
+		gdarch,
+		_project_with_violations(3),
+	)
 	_equal(document.has("error"), false, "no error")
 	_equal(int(document.summary.errors), 3, "the errors of the summary")
-	_equal(FileAccess.file_exists(_addon("check.gd").output_path()), false, "the file is left")
+	_equal(
+		FileAccess.file_exists(_addon("check.gd").output_path()),
+		false,
+		"the output file exists",
+	)
 
 
 func test_a_check_that_fails_says_why_in_one_line() -> void:
 	var gdarch: String = _addon("binary.gd").find()
 	var project := _project_with_violations(1)
 	_write(project.path_join("gdarch.toml"), "preset = [")
-	var failed: Dictionary = await _addon("check.gd").run(gdarch, project)
+	var failed: Dictionary = await _addon("check.gd").new().run(gdarch, project)
 	_equal(failed.error.contains("gdarch.toml"), true, "the error names the file")
 	_equal(failed.error.contains("\n"), false, "the error has one line")
 
-	var missing: Dictionary = await _addon("check.gd").run("/no/such/gdarch", project)
+	var missing: Dictionary = await _addon("check.gd").new().run("/no/such/gdarch", project)
 	_equal(missing.error.begins_with("gdarch failed"), true, "a binary that can't start")
 	_equal(missing.error.contains("\n"), false, "the error has one line")
 
@@ -111,7 +119,7 @@ func test_the_dock_checks_the_project_on_a_click() -> void:
 	_equal(dock.layout_key, "gdarch", "the layout key")
 	_equal(dock.default_slot, EditorDock.DOCK_SLOT_BOTTOM, "the slot")
 
-	var button: Button = dock.find_children("*", "Button", true, false)[0]
+	var button: Button = _button(dock)
 	button.pressed.emit()
 	_equal(button.disabled, true, "the button during a check")
 	var deadline := Time.get_ticks_msec() + LIMIT_MS
@@ -129,14 +137,18 @@ func test_the_plugin_adds_its_dock() -> void:
 	_equal(_docks_of_the_plugin().size(), 1, "the docks of the plugin")
 
 
-func test_a_dock_freed_during_a_check_leaves_no_file() -> void:
+func test_a_dock_freed_during_a_check_stops_it() -> void:
 	var dock := _new_dock()
-	var button: Button = dock.find_children("*", "Button", true, false)[0]
+	var button: Button = _button(dock)
 	button.pressed.emit()
 	dock.free()
-	# The check goes on alone. It writes its file, then deletes it.
-	await create_timer(2.0).timeout
-	_equal(FileAccess.file_exists(_addon("check.gd").output_path()), false, "the file is left")
+	# A gdarch that still runs would write its file in this time.
+	var written := false
+	var deadline := Time.get_ticks_msec() + 2000
+	while not written and Time.get_ticks_msec() < deadline:
+		await process_frame
+		written = FileAccess.file_exists(_addon("check.gd").output_path())
+	_equal(written, false, "the output file exists")
 
 
 func test_the_dock_shows_the_counts_and_the_failures() -> void:
@@ -144,11 +156,12 @@ func test_the_dock_shows_the_counts_and_the_failures() -> void:
 	dock.show_result({ "summary": { "errors": 1.0, "warnings": 2.0 } })
 	_equal(_status(dock), "1 error, 2 warnings", "the counts")
 	_equal(dock.title, "gdarch (3)", "the title with violations")
+	dock.show_result({ "error": "gdarch failed" })
+	_equal(_status(dock), "gdarch failed", "the failure")
+	_equal(dock.title, "gdarch (3)", "the title after a failure")
 	dock.show_result({ "summary": { "errors": 0.0, "warnings": 0.0 } })
 	_equal(_status(dock), "0 errors, 0 warnings", "no violation")
 	_equal(dock.title, "gdarch", "the title without violations")
-	dock.show_result({ "error": "gdarch failed" })
-	_equal(_status(dock), "gdarch failed", "the failure")
 	dock.free()
 
 
@@ -156,7 +169,7 @@ func test_the_dock_says_when_there_is_no_binary() -> void:
 	var path := OS.get_environment("PATH")
 	OS.set_environment("PATH", "")
 	var dock := _new_dock()
-	var button: Button = dock.find_children("*", "Button", true, false)[0]
+	var button: Button = _button(dock)
 	button.pressed.emit()
 	_equal(_status(dock).begins_with("This plugin needs gdarch"), true, "the text")
 	_equal(button.disabled, false, "the button")
@@ -164,7 +177,8 @@ func test_the_dock_says_when_there_is_no_binary() -> void:
 	dock.free()
 
 
-## A broken script loads anyway, and `can_instantiate` is what tells it apart.
+## A broken script loads anyway (modules/gdscript/gdscript_resource_format.cpp, 4.7-stable, line
+## 50; 4.8-stable, line 54), and `can_instantiate` is what tells it apart.
 func _load_every_script() -> void:
 	for file in DirAccess.get_files_at(ADDON):
 		if file.get_extension() == "gd":
@@ -202,6 +216,10 @@ func _docks_of_the_plugin() -> Array[Node]:
 		func(dock: EditorDock) -> bool:
 			return dock.layout_key == "gdarch",
 	)
+
+
+func _button(dock: EditorDock) -> Button:
+	return dock.find_children("*", "Button", true, false)[0]
 
 
 func _status(dock: EditorDock) -> String:

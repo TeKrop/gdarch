@@ -246,8 +246,8 @@ bench: corpora
     done
     cargo bin hyperfine --warmup 2 --ignore-failure --export-markdown bench.md "${args[@]}"
 
-# Run the editor plugin's tests in a headless Godot editor, with this repo's gdarch.
 # GODOT names the Godot to run; the default is the `godot` on PATH.
+# Run the editor plugin's tests in a headless Godot editor, with this repo's gdarch.
 plugin-test:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -258,7 +258,7 @@ plugin-test:
     trap 'rm -rf "$tmp"' EXIT
     CARGO_HOME="$tmp" PATH="$bin:$PATH" "${GODOT:-godot}" --headless --editor --path editor --script res://tests/run.gd
 
-# The gdscript-formatter release that `just plugin-lint` accepts.
+# The gdscript-formatter release that `just plugin-lint` accepts. ci.yml has its SHA-256.
 gdscript_formatter_version := "0.28.0"
 
 # Check the editor plugin's code with gdarch's strict preset and gdscript-formatter.

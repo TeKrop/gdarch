@@ -6,6 +6,7 @@ const Binary := preload("binary.gd")
 const Check := preload("check.gd")
 const NO_BINARY := "This plugin needs gdarch, a command-line tool that checks your project."
 
+var _checker := Check.new()
 var _button := Button.new()
 var _status := Label.new()
 
@@ -31,16 +32,21 @@ func _init() -> void:
 	add_child(line)
 
 
-## Shows what `check.gd` returned: the counts, or the error.
+## gdarch outlives the editor, so a dock that goes away stops its check.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_checker.stop()
+
+
+## Shows what `check.gd` returned: the counts, or the error. An error keeps the
+## title, since `gdarch` alone means no violation.
 func show_result(result: Dictionary) -> void:
-	title = "gdarch"
 	if result.has("error"):
 		_show_status(result.error)
 		return
 	var errors := int(result.summary.errors)
 	var warnings := int(result.summary.warnings)
-	if errors + warnings > 0:
-		title = "gdarch (%d)" % (errors + warnings)
+	title = "gdarch (%d)" % (errors + warnings) if errors + warnings > 0 else "gdarch"
 	_show_status("%s, %s" % [_count(errors, "error"), _count(warnings, "warning")])
 
 
@@ -51,7 +57,7 @@ func _check() -> void:
 		return
 	_button.disabled = true
 	_show_status("Checking...")
-	show_result(await Check.run(binary, ProjectSettings.globalize_path("res://")))
+	show_result(await _checker.run(binary, ProjectSettings.globalize_path("res://")))
 	_button.disabled = false
 
 
