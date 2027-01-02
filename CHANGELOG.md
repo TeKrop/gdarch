@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.1](https://github.com/TeKrop/gdarch/compare/v0.5.0...v0.5.1) - 2027-01-02
+
+### Added
+
+- Count set() with an index as a write in [[forbid]] ([#431](https://github.com/TeKrop/gdarch/pull/431))
+- Add the load matcher to [[forbid]] ([#430](https://github.com/TeKrop/gdarch/pull/430))
+- Add the func and var matchers to [[forbid]] ([#428](https://github.com/TeKrop/gdarch/pull/428))
+- Add the write matcher to [[forbid]] ([#426](https://github.com/TeKrop/gdarch/pull/426))
+
+### Other
+
+- *(deps)* bump the cargo group with 2 updates ([#425](https://github.com/TeKrop/gdarch/pull/425))
+- Show the roadmap from the roadmap label ([#423](https://github.com/TeKrop/gdarch/pull/423))
+- Tell agents to put a convention in gdarch.toml first ([#416](https://github.com/TeKrop/gdarch/pull/416))
+- Say how to choose a fix on the cycle rule pages ([#400](https://github.com/TeKrop/gdarch/pull/400))
+
 ## [0.5.0](https://github.com/TeKrop/gdarch/compare/v0.4.1...v0.5.0) - 2026-12-28
 
 ### Added
