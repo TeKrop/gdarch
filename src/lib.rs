@@ -4,7 +4,7 @@
 //! styles its own lines with [`error_line`], [`warning_line`],
 //! [`status_line`] and [`paint`], and its help screens with [`HEADING`],
 //! [`LITERAL`] and [`PLACEHOLDER`].
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -188,6 +188,7 @@ pub fn check(root: &Path, options: &CheckOptions) -> Result<Outcome, Error> {
         mut warnings,
         parse_warnings,
         flagged_off,
+        project_messages,
     } = analyzed;
     let baseline::Classified {
         verdicts,
@@ -202,10 +203,11 @@ pub fn check(root: &Path, options: &CheckOptions) -> Result<Outcome, Error> {
     warnings.append(&mut project.warnings);
     let mut summary = summary(&project, &shown, parse_warnings.len());
     summary.baselined = baselined.len();
-    let mut report = report(&root, files, shown, project.unresolved);
+    let mut report = report(&root, files, shown, project);
     report.baselined = baselined;
     report.stale = stale;
     report.godot = godot;
+    report.project_messages = project_messages;
     Ok(Outcome {
         summary,
         warnings,
@@ -258,6 +260,8 @@ struct Analyzed {
     parse_warnings: Vec<Warning>,
     /// The IDs of the rules that only a level flag turns off.
     flagged_off: BTreeSet<String>,
+    /// The config `message` of each project rule, by rule ID.
+    project_messages: BTreeMap<String, String>,
 }
 
 /// Reads the config and the project in `root`, runs the rules at their
@@ -333,6 +337,7 @@ fn analyze_files(
         warnings,
         parse_warnings,
         flagged_off,
+        project_messages: config.project_messages(),
     })
 }
 
@@ -384,14 +389,14 @@ fn holds_a_file(project: &model::Project, focus_path: &str) -> bool {
     focus_path.is_empty() || files.any(|file| model::is_inside(file, focus_path))
 }
 
-/// What the reporters need: `violations`, `unresolved`, the paths from the
-/// cwd, and the text of each file in `files` that a violation with a line
+/// What the reporters need: `violations`, the unresolved references and the
+/// scenes of `project`, the paths from the cwd, and the text of each file in `files` that a violation with a line
 /// names, at that line or in its related entries.
 fn report(
     root: &Path,
     files: Vec<model::SourceFile>,
     violations: Vec<model::Violation>,
-    unresolved: Vec<model::Unresolved>,
+    project: model::Project,
 ) -> output::Report {
     let named: BTreeSet<&str> = violations
         .iter()
@@ -411,7 +416,8 @@ fn report(
         .collect();
     output::Report {
         violations,
-        unresolved,
+        unresolved: project.unresolved,
+        scenes: project.scenes,
         file_texts,
         root_from_cwd: discover::root_from_cwd(root),
         ..output::Report::default()

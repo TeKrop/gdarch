@@ -82,6 +82,8 @@ fn escaped_violation(violation: &Violation) -> Violation {
             .map(String::as_str)
             .map(escaped_string)
             .collect(),
+        cycle: violation.cycle.clone(),
+        pairs: violation.pairs.clone(),
         member_kind: violation.member_kind,
         related: violation.related.iter().map(escaped_related).collect(),
         origin: violation.origin,

@@ -14,7 +14,7 @@ exit_code: 1
 {
   "tool": "gdarch",
   "version": "[VERSION]",
-  "schema_version": 2,
+  "schema_version": 3,
   "godot": {
     "version": "4.8",
     "declared": null
@@ -150,6 +150,20 @@ exit_code: 1
       "related": []
     }
   ],
+  "rules": {
+    "no-print": {
+      "title": "no-print",
+      "problem": "Log through Log."
+    },
+    "node-search": {
+      "title": "A `find_child()` or `find_children()` call",
+      "problem": "This script searches for a node by name or type. The scene can't show which node the script needs, and a second match can change the result."
+    },
+    "overloaded-script": {
+      "title": "A large script that depends on many files",
+      "problem": "This script is over the limits for its length and the files it uses, so it probably does several jobs. A change to any of those files can break it."
+    }
+  },
   "stale": [
     {
       "rule": "gone-rule",

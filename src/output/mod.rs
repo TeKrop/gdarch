@@ -24,7 +24,8 @@ pub use style::{HEADING, LITERAL, PLACEHOLDER, error_line, paint, status_line, w
 
 use crate::Outcome;
 use crate::model::{
-    Level, Related, RuleOrigin, STALE_RULE, StaleEntry, Summary, TargetGodot, Unresolved, Violation,
+    Level, Related, RuleOrigin, STALE_RULE, Scene, StaleEntry, Summary, TargetGodot, Unresolved,
+    Violation,
 };
 
 /// How `check` writes its outcome.
@@ -72,6 +73,11 @@ pub(crate) struct Report {
     pub(crate) unresolved: Vec<Unresolved>,
     /// The text of each file a violation's line points into, by project path.
     pub(crate) file_texts: BTreeMap<String, String>,
+    /// What the rules read of each scene and resource, by path. Only `json`
+    /// reads it, for the node a line is about.
+    pub(crate) scenes: BTreeMap<String, Scene>,
+    /// The config `message` of each project rule, by rule ID. Only `json` reads it.
+    pub(crate) project_messages: BTreeMap<String, String>,
     /// The project root as seen from the cwd, joined with `/` and ending with
     /// one, or empty. Every format but `json` puts it before every path.
     pub(crate) root_from_cwd: String,

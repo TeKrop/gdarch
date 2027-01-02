@@ -22,8 +22,8 @@ pub(crate) use facts::{
     ExtResource, Facts, FileKind, Mechanism, MemberByName, MemberCall, MemberMethod, NodeAccess,
     NodeAccessKind, NodePathValue, OnDisk, PROJECT_GODOT, ParseError, PrivateAccess,
     ProjectSettings, Reference, ResourcePath, ResultUse, SceneFacts, SceneNode, SceneProperty,
-    ScriptFacts, ScriptValue, Segment, SegmentKind, SourceFile, Span, SubResource, Target, UidFile,
-    WrittenName, class_path, is_name_char, is_resource_path, is_tres, without_bom,
+    SceneSection, ScriptFacts, ScriptValue, Segment, SegmentKind, SourceFile, Span, SubResource,
+    Target, UidFile, WrittenName, class_path, is_name_char, is_resource_path, is_tres, without_bom,
 };
 pub(crate) use node_path::{node_path, walk, without_property};
 pub(crate) use signals::{
@@ -31,6 +31,6 @@ pub(crate) use signals::{
     SignalUseKind, Start, Step,
 };
 pub(crate) use violation::{
-    Family, MemberKind, Related, RuleInfo, RuleOrigin, Violation, in_focus, is_inside,
+    Family, MemberKind, MemberPair, Related, RuleInfo, RuleOrigin, Violation, in_focus, is_inside,
 };
 pub use violation::{Level, Summary};

@@ -1,0 +1,67 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/signal-bubbling/level.tscn
+    - "--format"
+    - json
+---
+success: false
+exit_code: 1
+----- stdout -----
+{
+  "tool": "gdarch",
+  "version": "[VERSION]",
+  "schema_version": 3,
+  "godot": {
+    "version": "4.8",
+    "declared": null
+  },
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "hidden": 0,
+    "baselined": 0,
+    "files": 8,
+    "gd": 4,
+    "tscn": 4,
+    "tres": 0,
+    "unparsed": 0,
+    "unresolved": 0
+  },
+  "violations": [
+    {
+      "rule": "signal-bubbling",
+      "level": "error",
+      "path": "level.tscn",
+      "line": 11,
+      "column": 1,
+      "node": "World",
+      "message": "re-emits `player_died` of `world.gd` as `lost`, and `world.gd` already re-emits a child's signal as `player_died`",
+      "docs_url": "https://tekrop.github.io/gdarch/rules/signal-bubbling.html",
+      "help": "Connect to the node where the signal starts, or use a signal on an autoload",
+      "keys": [
+        {
+          "path": "level.tscn",
+          "key": "player_died"
+        }
+      ],
+      "baselined": false,
+      "related": []
+    }
+  ],
+  "rules": {
+    "signal-bubbling": {
+      "title": "A signal passed up through two or more parents in a row",
+      "problem": "Each parent passes this signal on by emitting one of its own. To find where the event starts, you have to open every file on the way."
+    }
+  },
+  "stale": [],
+  "warnings": [],
+  "parse_warnings": [],
+  "unresolved": []
+}
+
+----- stderr -----

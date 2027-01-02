@@ -1,0 +1,113 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/forbid/app/art.tscn
+    - "--format"
+    - json
+---
+success: false
+exit_code: 1
+----- stdout -----
+{
+  "tool": "gdarch",
+  "version": "[VERSION]",
+  "schema_version": 3,
+  "godot": {
+    "version": "4.8",
+    "declared": null
+  },
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "hidden": 0,
+    "baselined": 0,
+    "files": 18,
+    "gd": 12,
+    "tscn": 3,
+    "tres": 3,
+    "unparsed": 0,
+    "unresolved": 8
+  },
+  "violations": [
+    {
+      "rule": "missing-resource-path",
+      "level": "error",
+      "path": "app/art.tscn",
+      "line": 4,
+      "column": 1,
+      "message": "`uid://unknown` names no file or folder",
+      "docs_url": "https://tekrop.github.io/gdarch/rules/missing-resource-path.html",
+      "help": "Change it to the file's new path, or to its `uid://`",
+      "keys": [
+        {
+          "path": "app/art.tscn",
+          "key": "uid://unknown"
+        }
+      ],
+      "baselined": false,
+      "related": []
+    }
+  ],
+  "rules": {
+    "missing-resource-path": {
+      "title": "A `res://` or `uid://` path to a missing file",
+      "problem": "No file or folder has this path or uid, so loading it fails or warns. Often, a file was moved outside Godot. A file the game creates later is flagged too."
+    }
+  },
+  "stale": [],
+  "warnings": [],
+  "parse_warnings": [],
+  "unresolved": [
+    {
+      "path": "app/calls.gd",
+      "line": 14,
+      "mechanism": "class-ref",
+      "target": "timeout"
+    },
+    {
+      "path": "app/game.gd",
+      "line": 5,
+      "mechanism": "class-ref",
+      "target": "Game"
+    },
+    {
+      "path": "app/game.gd",
+      "line": 6,
+      "mechanism": "class-ref",
+      "target": "Game"
+    },
+    {
+      "path": "app/loads.gd",
+      "line": 13,
+      "mechanism": "load",
+      "target": "res://app/ui/gone.png"
+    },
+    {
+      "path": "app/loads.gd",
+      "line": 19,
+      "mechanism": "load",
+      "target": "ui/card.png"
+    },
+    {
+      "path": "app/loads.gd",
+      "line": 20,
+      "mechanism": "load",
+      "target": "uid://unknown"
+    },
+    {
+      "path": "app/loads.gd",
+      "line": 22,
+      "mechanism": "load"
+    },
+    {
+      "path": "app/loads.gd",
+      "line": 23,
+      "mechanism": "load"
+    }
+  ]
+}
+
+----- stderr -----

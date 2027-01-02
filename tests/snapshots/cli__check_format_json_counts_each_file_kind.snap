@@ -14,7 +14,7 @@ exit_code: 1
 {
   "tool": "gdarch",
   "version": "[VERSION]",
-  "schema_version": 2,
+  "schema_version": 3,
   "godot": {
     "version": "4.8",
     "declared": null
@@ -54,6 +54,28 @@ exit_code: 1
         "level.tscn",
         "stats.tres"
       ],
+      "cycle": [
+        "level.tscn",
+        "stats.tres",
+        "level.tscn"
+      ],
+      "pairs": [
+        {
+          "from": "level.tscn",
+          "to": "stats.tres",
+          "related": [
+            0,
+            1
+          ]
+        },
+        {
+          "from": "stats.tres",
+          "to": "level.tscn",
+          "related": [
+            2
+          ]
+        }
+      ],
       "related": [
         {
           "path": "level.tscn",
@@ -64,6 +86,7 @@ exit_code: 1
         {
           "path": "level.tscn",
           "line": 33,
+          "node": "Door",
           "target": "stats.tres",
           "mechanism": "resource-ref"
         },
@@ -130,6 +153,16 @@ exit_code: 1
       "related": []
     }
   ],
+  "rules": {
+    "dependency-cycle": {
+      "title": "Files that depend on each other",
+      "problem": "Each of these files needs the others, directly or through one another. You can't read, test, reuse or move one alone."
+    },
+    "missing-resource-path": {
+      "title": "A `res://` or `uid://` path to a missing file",
+      "problem": "No file or folder has this path or uid, so loading it fails or warns. Often, a file was moved outside Godot. A file the game creates later is flagged too."
+    }
+  },
   "stale": [],
   "warnings": [],
   "parse_warnings": [],

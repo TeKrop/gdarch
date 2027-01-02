@@ -8,8 +8,8 @@ use std::fmt;
 use crate::engine::GodotVersion;
 use crate::model::{
     Connection, Editable, ExtResource, Mechanism, NodePathValue, ParseError, Reference,
-    ResourcePath, SceneFacts, SceneNode, SceneProperty, ScriptValue, Span, SubResource, Target,
-    is_resource_path, node_path,
+    ResourcePath, SceneFacts, SceneNode, SceneProperty, SceneSection, ScriptValue, Span,
+    SubResource, Target, is_resource_path, is_tres, node_path,
 };
 use crate::text::{self, Property, Section, Value};
 
@@ -72,9 +72,21 @@ impl Extractor {
         self.facts.properties.extend(properties);
     }
 
+    /// Records where the section of a `.tscn` starts and the node it is about.
+    fn record_section(&mut self, section: &Section<'_>) {
+        if is_tres(&self.facts.path) {
+            return;
+        }
+        self.facts.sections.push(SceneSection {
+            line: section.span.line,
+            node: section_node(section),
+        });
+    }
+
     fn section(&mut self, section: &Section<'_>) {
         self.check_header(section);
         self.record_properties(section);
+        self.record_section(section);
         match section.tag {
             "gd_scene" | "gd_resource" => self.facts.uid = section.text("uid"),
             "ext_resource" => self.ext_resource(section),
@@ -376,6 +388,21 @@ impl Extractor {
             .collect();
         facts.references.extend(references);
         self.facts
+    }
+}
+
+/// The path from the scene root of the node that `section` is about. A
+/// connection is about its `from` node, where Godot connects the signal
+/// (SPEC.md §10.3).
+fn section_node(section: &Section<'_>) -> Option<String> {
+    match section.tag {
+        "node" => {
+            let name = section.text("name")?;
+            Some(node_path(section.text("parent").as_deref(), &name))
+        }
+        "connection" => section.text("from"),
+        "editable" => section.text("path"),
+        _ => None,
     }
 }
 

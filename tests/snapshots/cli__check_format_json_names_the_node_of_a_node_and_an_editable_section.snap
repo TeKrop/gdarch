@@ -1,0 +1,86 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/editable-children
+    - "--format"
+    - json
+---
+success: true
+exit_code: 0
+----- stdout -----
+{
+  "tool": "gdarch",
+  "version": "[VERSION]",
+  "schema_version": 3,
+  "godot": {
+    "version": "4.8",
+    "declared": null
+  },
+  "summary": {
+    "errors": 0,
+    "warnings": 2,
+    "hidden": 0,
+    "baselined": 0,
+    "files": 4,
+    "gd": 0,
+    "tscn": 4,
+    "tres": 0,
+    "unparsed": 0,
+    "unresolved": 0
+  },
+  "violations": [
+    {
+      "rule": "editable-children",
+      "level": "warn",
+      "path": "level.tscn",
+      "line": 8,
+      "column": 1,
+      "node": "Guard",
+      "message": "the scene adds nodes inside subscene `Guard`, with Editable Children on",
+      "docs_url": "https://tekrop.github.io/gdarch/rules/editable-children.html",
+      "help": "Turn Editable Children off, and set an `@export` of that scene instead",
+      "keys": [
+        {
+          "path": "level.tscn",
+          "key": "Guard"
+        }
+      ],
+      "baselined": false,
+      "related": []
+    },
+    {
+      "rule": "editable-children",
+      "level": "warn",
+      "path": "level.tscn",
+      "line": 16,
+      "column": 1,
+      "node": "Tinted",
+      "message": "the scene turns on Editable Children for subscene `Tinted`, which opens its inner nodes to edits",
+      "docs_url": "https://tekrop.github.io/gdarch/rules/editable-children.html",
+      "help": "Turn Editable Children off, and set an `@export` of that scene instead",
+      "keys": [
+        {
+          "path": "level.tscn",
+          "key": "Tinted"
+        }
+      ],
+      "baselined": false,
+      "related": []
+    }
+  ],
+  "rules": {
+    "editable-children": {
+      "title": "A scene that turns on Editable Children for another scene",
+      "problem": "This scene turns on Editable Children for a scene it instances. Renaming or moving a node inside that other scene can then break this one."
+    }
+  },
+  "stale": [],
+  "warnings": [],
+  "parse_warnings": [],
+  "unresolved": []
+}
+
+----- stderr -----

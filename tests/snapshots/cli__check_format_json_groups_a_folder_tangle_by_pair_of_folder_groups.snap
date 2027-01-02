@@ -1,0 +1,285 @@
+---
+source: tests/cli.rs
+info:
+  program: gdarch
+  args:
+    - check
+    - tests/fixtures/folder-cycle
+    - "--format"
+    - json
+---
+success: false
+exit_code: 1
+----- stdout -----
+{
+  "tool": "gdarch",
+  "version": "[VERSION]",
+  "schema_version": 3,
+  "godot": {
+    "version": "4.8",
+    "declared": null
+  },
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "hidden": 0,
+    "baselined": 0,
+    "files": 12,
+    "gd": 12,
+    "tscn": 0,
+    "tres": 0,
+    "unparsed": 0,
+    "unresolved": 0
+  },
+  "violations": [
+    {
+      "rule": "folder-cycle",
+      "level": "error",
+      "path": ".",
+      "message": "3 folder groups depend on each other through 5 folder dependencies (5 file pairs): . -> game -> .",
+      "docs_url": "https://tekrop.github.io/gdarch/rules/folder-cycle.html",
+      "help": "Move what one folder needs from the other into a folder both can use",
+      "keys": [
+        {
+          "path": "game/rules.gd",
+          "key": "log.gd"
+        },
+        {
+          "path": "game/rules.gd",
+          "key": "ui/hud.gd"
+        },
+        {
+          "path": "main.gd",
+          "key": "game/rules.gd"
+        },
+        {
+          "path": "ui/menu.gd",
+          "key": "game/board.gd"
+        },
+        {
+          "path": "ui/menu.gd",
+          "key": "main.gd"
+        }
+      ],
+      "baselined": false,
+      "members": [
+        ".",
+        "game",
+        "ui"
+      ],
+      "cycle": [
+        ".",
+        "game",
+        "."
+      ],
+      "pairs": [
+        {
+          "from": ".",
+          "to": "game",
+          "related": [
+            2
+          ]
+        },
+        {
+          "from": "game",
+          "to": ".",
+          "related": [
+            1
+          ]
+        },
+        {
+          "from": "game",
+          "to": "ui",
+          "related": [
+            0
+          ]
+        },
+        {
+          "from": "ui",
+          "to": ".",
+          "related": [
+            3
+          ]
+        },
+        {
+          "from": "ui",
+          "to": "game",
+          "related": [
+            4
+          ]
+        }
+      ],
+      "related": [
+        {
+          "path": "game/rules.gd",
+          "line": 3,
+          "target": "ui/hud.gd",
+          "mechanism": "preload"
+        },
+        {
+          "path": "game/rules.gd",
+          "line": 4,
+          "target": "log.gd",
+          "mechanism": "preload"
+        },
+        {
+          "path": "main.gd",
+          "line": 3,
+          "target": "game/rules.gd",
+          "mechanism": "preload"
+        },
+        {
+          "path": "ui/menu.gd",
+          "line": 3,
+          "target": "main.gd",
+          "mechanism": "preload"
+        },
+        {
+          "path": "ui/menu.gd",
+          "line": 4,
+          "target": "game/board.gd",
+          "mechanism": "preload"
+        }
+      ]
+    },
+    {
+      "rule": "folder-cycle",
+      "level": "error",
+      "path": "app",
+      "message": "2 folder groups depend on each other through 2 folder dependencies (2 file pairs): app -> app/magik -> app",
+      "docs_url": "https://tekrop.github.io/gdarch/rules/folder-cycle.html",
+      "help": "Move what one folder needs from the other into a folder both can use",
+      "keys": [
+        {
+          "path": "app/magik/spells/fire.gd",
+          "key": "app/menu.gd"
+        },
+        {
+          "path": "app/menu.gd",
+          "key": "app/magik/magik.gd"
+        }
+      ],
+      "baselined": false,
+      "members": [
+        "app",
+        "app/magik"
+      ],
+      "cycle": [
+        "app",
+        "app/magik",
+        "app"
+      ],
+      "pairs": [
+        {
+          "from": "app",
+          "to": "app/magik",
+          "related": [
+            1
+          ]
+        },
+        {
+          "from": "app/magik",
+          "to": "app",
+          "related": [
+            0
+          ]
+        }
+      ],
+      "related": [
+        {
+          "path": "app/magik/spells/fire.gd",
+          "line": 4,
+          "target": "app/menu.gd",
+          "mechanism": "preload"
+        },
+        {
+          "path": "app/menu.gd",
+          "line": 3,
+          "target": "app/magik/magik.gd",
+          "mechanism": "preload"
+        }
+      ]
+    },
+    {
+      "rule": "folder-cycle",
+      "level": "error",
+      "path": "app/magik",
+      "message": "2 folder groups depend on each other through 2 folder dependencies (3 file pairs): app/magik -> app/magik/spells -> app/magik",
+      "docs_url": "https://tekrop.github.io/gdarch/rules/folder-cycle.html",
+      "help": "Move what one folder needs from the other into a folder both can use",
+      "keys": [
+        {
+          "path": "app/magik/magik.gd",
+          "key": "app/magik/spells/fire.gd"
+        },
+        {
+          "path": "app/magik/magik.gd",
+          "key": "app/magik/spells/ice.gd"
+        },
+        {
+          "path": "app/magik/spells/ice.gd",
+          "key": "app/magik/base.gd"
+        }
+      ],
+      "baselined": false,
+      "members": [
+        "app/magik",
+        "app/magik/spells"
+      ],
+      "cycle": [
+        "app/magik",
+        "app/magik/spells",
+        "app/magik"
+      ],
+      "pairs": [
+        {
+          "from": "app/magik",
+          "to": "app/magik/spells",
+          "related": [
+            0,
+            1
+          ]
+        },
+        {
+          "from": "app/magik/spells",
+          "to": "app/magik",
+          "related": [
+            2
+          ]
+        }
+      ],
+      "related": [
+        {
+          "path": "app/magik/magik.gd",
+          "line": 3,
+          "target": "app/magik/spells/fire.gd",
+          "mechanism": "preload"
+        },
+        {
+          "path": "app/magik/magik.gd",
+          "line": 4,
+          "target": "app/magik/spells/ice.gd",
+          "mechanism": "preload"
+        },
+        {
+          "path": "app/magik/spells/ice.gd",
+          "line": 1,
+          "target": "app/magik/base.gd",
+          "mechanism": "extends"
+        }
+      ]
+    }
+  ],
+  "rules": {
+    "folder-cycle": {
+      "title": "Folders that depend on each other",
+      "problem": "These folders need each other, so you can't change, move or reuse one alone."
+    }
+  },
+  "stale": [],
+  "warnings": [],
+  "parse_warnings": [],
+  "unresolved": []
+}
+
+----- stderr -----

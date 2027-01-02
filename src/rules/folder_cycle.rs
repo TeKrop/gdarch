@@ -6,7 +6,7 @@ use super::{
 };
 use crate::graph::strongly_connected;
 use crate::model::{
-    Dependency, Level, MemberKind, Project, Related, Violation, is_external, is_inside,
+    Dependency, Level, MemberKind, MemberPair, Project, Related, Violation, is_external, is_inside,
     shortest_cycle,
 };
 
@@ -257,33 +257,40 @@ fn violation(
         .iter()
         .filter(|((from, to), _)| members.contains(from) && members.contains(to))
         .collect();
-    let mut dependencies: Vec<&Dependency> = inner
+    // Each dependency with its pair of folder groups.
+    let mut dependencies: Vec<(&Dependency, (&str, &str))> = inner
         .iter()
-        .flat_map(|(_, deps)| deps.iter().copied())
+        .flat_map(|&(&pair, deps)| deps.iter().map(move |&d| (d, pair)))
         .collect();
     dependencies.sort();
     let pairs: BTreeSet<(&str, &str)> = dependencies
         .iter()
-        .map(|d| (d.from.as_str(), d.to.as_str()))
+        .map(|(d, _)| (d.from.as_str(), d.to.as_str()))
         .collect();
     let folder_pairs: BTreeSet<(&str, &str)> = inner.iter().map(|&(&pair, _)| pair).collect();
-    let cycle = shortest_cycle(members[0], &folder_pairs).join(" -> ");
+    let cycle = shortest_cycle(members[0], &folder_pairs);
     Violation {
         rule: FolderCycle::META.id.into(),
         path: members[0].to_string(),
         message: format!(
-            "{} folder groups depend on each other through {} folder dependencies ({} file pairs): {cycle}",
+            "{} folder groups depend on each other through {} folder dependencies ({} file pairs): {}",
             members.len(),
             inner.len(),
-            pairs.len()
+            pairs.len(),
+            cycle.join(" -> ")
         ),
         key: pairs
             .iter()
             .map(|&(from, to)| (from.to_string(), to.to_string()))
             .collect(),
         members: members.iter().map(ToString::to_string).collect(),
+        cycle: cycle.into_iter().map(String::from).collect(),
+        pairs: MemberPair::group(dependencies.iter().map(|&(_, pair)| pair)),
         member_kind: MemberKind::FolderGroup,
-        related: dependencies.into_iter().map(Related::dependency).collect(),
+        related: dependencies
+            .iter()
+            .map(|(d, _)| Related::dependency(d))
+            .collect(),
         ..Violation::default()
     }
 }
