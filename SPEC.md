@@ -1693,18 +1693,23 @@ It shows the three screenshots of the store page (18.9), with alt text, and read
 
 ## 16. CI, versioning and release
 
-### 16.1 PR checks (`ci.yml`)
+### 16.1 PR checks (`ci.yml`, `pr-title.yml`)
 
-Runs on `pull_request` and on `push` to `main`. A `concurrency` group per ref cancels older runs on the same PR. PR edits have a group of their own, so an edit cancels only older edit runs, never the run that a push or open started.
+Runs on `pull_request` and on `push` to `main`. A `concurrency` group per ref cancels older runs on the same PR. The PR title has its own workflow, so editing a title or a description doesn't run the tests again.
 
 | Job | Runner | Runs |
 |---|---|---|
 | `check` | `ubuntu-24.04` | `cargo bin --install`, then `just check` |
 | `test` | `windows-2025` | `cargo bin --install`, then `just test` |
-| PR title | `ubuntu-24.04` | `amannn/action-semantic-pull-request@v6` on `pull_request` (types `opened`, `edited`, `synchronize`, `reopened`), not `pull_request_target` |
+| PR title | `ubuntu-24.04` | `amannn/action-semantic-pull-request@v6` in `pr-title.yml`, on `pull_request` (types `opened`, `edited`, `synchronize`, `reopened`), not `pull_request_target` |
 | dist `plan` | from dist | `pr-run-mode = "plan"` |
 | editor plugin | `ubuntu-24.04` with Godot 4.7 and 4.8, `windows-2025` and `macos-15` (arm64) with Godot 4.8 | `just plugin-test`, and `just plugin-lint` on Linux |
 
+- A push to `main` runs every job. On a PR, the `changes` job reads the list of changed files and skips what they can't break:
+  - `test` when every file is Markdown or in `docs/` or `editor/`. `check` runs the same tests on Linux.
+  - The editor plugin on Linux when every file is Markdown or in `docs/` or `tests/`.
+  - The editor plugin on Windows and macOS unless a file is in `editor/`, or is the `justfile` or `ci.yml`. No other PR job builds on macOS, so a build that breaks only there shows up on `main`.
+  - All three on the release PR, which changes only the version and the docs.
 - The Windows job exists because gdarch prints `/`-separated paths, and Windows is where path bugs show up.
 - `just` comes from `extractions/setup-just@v3`, and `cargo-run-bin` from `taiki-e/install-action`.
 - The `check` job installs uv with `astral-sh/setup-uv@v10` (`enable-cache: true`), because `just site` runs Zensical through `uv run` (15.1). uv fetches Python 3.15 itself. The Windows job builds no site and skips it.
@@ -1712,7 +1717,7 @@ Runs on `pull_request` and on `push` to `main`. A `concurrency` group per ref ca
 - rustup reads `rust-toolchain.toml` itself, so there's no toolchain action.
 - `ci.yml` sets `CARGO_PROFILE_DEV_DEBUG=line-tables-only`, so the test build is faster and backtraces keep their line numbers.
 - Actions are pinned to major tags.
-- The user adds the editor plugin's job to the required checks of the `main` ruleset (16.8).
+- The user adds the `editor-plugin` check to the required checks of the `main` ruleset (16.8). That job fails when a plugin job fails, and passes when they are skipped.
 
 ### 16.2 Versioning
 
@@ -1782,7 +1787,7 @@ github-custom-job-permissions = { "docs" = { contents = "read", pages = "write",
 ### 16.7 Other workflows
 
 - `links.yml` runs every Monday plus `workflow_dispatch`, with `just site-links`, after `astral-sh/setup-uv@v10`. On failure, `gh issue create` opens an issue labelled `broken-links`, or comments on the open one. It needs `issues: write`.
-- `bench.yml` runs `just bench` on `push` to `main` and on `workflow_dispatch`, never on a PR, and is no required check. The job has `continue-on-error`, and the `--export-markdown` table goes to `$GITHUB_STEP_SUMMARY`. hyperfine comes from `[package.metadata.bin]`.
+- `bench.yml` runs `just bench` on a `push` to `main` that changes the code, the dependencies or the recipes, and on `workflow_dispatch`, never on a PR, and is no required check. The job has `continue-on-error`, and the `--export-markdown` table goes to `$GITHUB_STEP_SUMMARY`. hyperfine comes from `[package.metadata.bin]`.
 - Dependabot runs weekly for `cargo` (one grouped PR) and `github-actions`, with the commit prefix `chore(deps)`. Tools in `[package.metadata.bin]`, Zensical in `uv.lock` and butler in `itch.yml` and `itch-plugin.yml` are bumped by hand.
 
 ### 16.8 Setup and the v0.1 checklist
