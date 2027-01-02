@@ -15,7 +15,7 @@ mod members;
 mod parent;
 mod path;
 
-use path::{base, is_user_path, relative_path};
+use path::{is_user_path, relative_path, relative_to};
 
 /// The tables a reference resolves through.
 pub(super) struct Resolver<'f> {
@@ -58,7 +58,7 @@ impl<'f> Resolver<'f> {
     /// What `reference` in the file `from` points to.
     pub(super) fn resolve(&self, from: &str, reference: &Reference) -> Resolution {
         let mechanism = reference.mechanism;
-        let base = base(from, mechanism);
+        let base = relative_to(from, mechanism);
         match &reference.target {
             Target::Class(name) => self.resolve_name(from, reference, name, Position::Type),
             Target::Value(name) => self.resolve_name(from, reference, name, Position::Value),

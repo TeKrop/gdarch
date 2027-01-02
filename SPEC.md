@@ -626,6 +626,7 @@ Known limits of `var` and `load`:
 - A path the code builds (`load("res://icons/%s.png" % id)`, `load(path)`) doesn't match.
 - A path that is only named doesn't match: a `"res://..."` string, an `@export_file` value, `ResourceLoader.exists()`. Neither does `extends "res://x.gd"`, which `forbidden-use` covers, nor `change_scene_to_file()`, which `call` covers.
 - A load doesn't count for the files that lead to it. A script that loads a scene with a PNG isn't flagged for the PNG. The scene is, when `paths` covers it.
+- gdarch doesn't know the uid of a `.tscn` or `.tres` that the top-level `exclude` removes, since it reads that uid in the file's header, nor the uid in a binary resource such as a `.res`. In a script, a `uid://` path to such a file matches nothing. An `[ext_resource]` with such a uid falls back to its `path`.
 
 The `func` and `var` matchers and the `func` list of `[[require]]` (6.7) read declarations. Project rules don't match member access by name, other declarations, literal arguments (`has_feature("editor")`), substrings of identifiers, comparisons, dictionary literals or string contents. Checks like these go to a separate script.
 

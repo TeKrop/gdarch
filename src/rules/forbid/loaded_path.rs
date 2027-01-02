@@ -48,8 +48,7 @@ impl ProjectRule {
         entries: &Entries<PathMatcher>,
     ) -> Option<Violation> {
         let path = &load.path;
-        let mut parsed = entries.parsed.iter();
-        let entry = parsed.find(|entry| entry.matcher.matches(path))?;
+        let entry = entries.first_matching(|matcher| matcher.matches(path))?;
         let message = format!("{} Loads `{path}`. Matches `{}`.", self.message, entry.text);
         Some(self.violation_at(file, load.span, message, path.clone()))
     }

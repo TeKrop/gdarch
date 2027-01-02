@@ -7,7 +7,6 @@ mod receivers;
 mod resolver;
 mod tangles;
 
-use std::cmp::Reverse;
 use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -294,9 +293,9 @@ fn uid_paths<'f>(
     uids
 }
 
-/// The path of the file each uid of the `.uid` and `.import` files in
-/// `uid_files` names, when that file is on disk but is no project file, such
-/// as a shader or a texture. Like a `.uid` file, an `.import` file left behind
+/// The path of the file each uid in `uid_files` names, from the `.uid` and
+/// `.import` files. It keeps only a file that is on disk and is no project
+/// file, such as a shader or a texture. Like a `.uid` file, an `.import` file left behind
 /// by a move names nothing. The first in path order wins.
 fn asset_uids<'f>(
     uid_files: &'f [UidFile],
@@ -309,9 +308,12 @@ fn asset_uids<'f>(
     let mut pairs: Vec<(&str, &str)> = assets
         .map(|file| (file.uid.as_str(), file.path.as_str()))
         .collect();
-    // `collect` keeps the last pair of a key, so the first path comes last.
-    pairs.sort_by_key(|&(_, path)| Reverse(path));
-    pairs.into_iter().collect()
+    pairs.sort_by_key(|&(_, path)| path);
+    let mut uids = BTreeMap::new();
+    for (uid, path) in pairs {
+        uids.entry(uid).or_insert(path);
+    }
+    uids
 }
 
 /// The path of each singleton autoload, as `project.godot` writes it, by
@@ -561,6 +563,17 @@ helper = ExtResource("5")
             project.tangles.all,
             [["enemy.gd", "enemy.tscn", "level.tscn"]]
         );
+    }
+
+    #[test]
+    fn asset_uids_keeps_the_first_path_of_a_shared_uid() {
+        let uid_files = ["b.png", "a.png"].map(|path| UidFile {
+            uid: "uid://icon".to_string(),
+            path: path.to_string(),
+        });
+        let existing = BTreeSet::from(["a.png", "b.png"].map(String::from));
+        let uids = asset_uids(&uid_files, &BTreeSet::new(), &existing);
+        assert_eq!(uids, BTreeMap::from([("uid://icon", "a.png")]));
     }
 
     /// A scene whose root node instances `base`.

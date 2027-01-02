@@ -251,8 +251,7 @@ impl ProjectRule {
         span: Span,
         entries: &Entries<ClassEntry>,
     ) -> Option<Violation> {
-        let mut parsed = entries.parsed.iter();
-        let entry = parsed.find(|entry| entry.matcher.matches(class))?;
+        let entry = entries.first_matching(|matcher| matcher.matches(class))?;
         let message = self.matched_message(&entry.text);
         Some(self.violation_at(file, span, message, class.to_string()))
     }
@@ -335,8 +334,9 @@ impl ProjectRule {
         scripts.flat_map(move |(file, script)| of(script).iter().map(move |fact| (file, fact)))
     }
 
-    /// A config warning at each repeated matcher entry, and at each `class`
-    /// entry that flags nothing.
+    /// A config warning at each repeated matcher entry, at each `class`
+    /// entry that flags nothing, and at each `load` entry that matches no
+    /// file on disk.
     fn matcher_notes(&self, project: &Project) -> Vec<Note> {
         let Matchers {
             calls,

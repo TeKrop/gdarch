@@ -33,7 +33,7 @@ impl Resolver<'_> {
             Target::Constant(name) => self.constant_string(from, reference, name)?,
             _ => return None,
         };
-        self.named_path(base(from, mechanism), path)
+        self.named_path(relative_to(from, mechanism), path)
     }
 
     /// The file `path` names, project file or not: a `uid://` path through the
@@ -51,7 +51,7 @@ impl Resolver<'_> {
 /// The file whose folder a relative path in the script `from` starts at.
 /// Godot resolves a relative `preload()` against the script's folder, and a
 /// relative `load()` against `res://`.
-pub(super) fn base(from: &str, mechanism: Mechanism) -> &str {
+pub(super) fn relative_to(from: &str, mechanism: Mechanism) -> &str {
     if mechanism == Mechanism::Load {
         ""
     } else {

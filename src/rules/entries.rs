@@ -89,6 +89,13 @@ pub(super) fn parse_name(text: &str) -> Result<(), String> {
     }
 }
 
+impl<T> Entries<T> {
+    /// The first entry, in config order, whose matcher `matches` accepts.
+    pub(super) fn first_matching(&self, matches: impl Fn(&T) -> bool) -> Option<&Entry<T>> {
+        self.parsed.iter().find(|entry| matches(&entry.matcher))
+    }
+}
+
 impl Entries<()> {
     /// The text of the first entry, in config order, whose glob matches
     /// `text`.

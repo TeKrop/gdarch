@@ -107,8 +107,7 @@ impl CallEntry {
 impl Entries<CallEntry> {
     /// The text of the first entry, in config order, that matches `call`.
     pub(super) fn matching(&self, call: &Call) -> Option<&str> {
-        let mut parsed = self.parsed.iter();
-        let entry = parsed.find(|entry| entry.matcher.matches(call))?;
+        let entry = self.first_matching(|matcher| matcher.matches(call))?;
         Some(&entry.text)
     }
 }

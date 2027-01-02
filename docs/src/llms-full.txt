@@ -6280,11 +6280,11 @@ class = ["Timer"]
 
 The `class` matcher reads the whole written name. `GameLog.Entry` names the inner class `Entry`, and `GameLog.Kind.MOVE` names the enum `GameLog.Kind`. Autoload names aren't classes, so forbid an autoload with [`forbidden-use`](https://tekrop.github.io/gdarch/rules/forbidden-use.html).
 
-Project rules don't match a member read by name, a literal argument such as `has_feature("editor")`, part of an identifier or the contents of a string. When you need a check like these, write it in a separate script.
+Project rules don't match a member read by name, a literal argument such as `has_feature("editor")`, part of an identifier or the contents of a string, except the names and load paths that [Matchers](https://tekrop.github.io/gdarch/project-rules.html#matchers) lists. When you need a check like these, write it in a separate script.
 
 ## Entries
 
-Each matcher takes a list of entries. Case counts in every entry, as in GDScript, and `*` matches zero or more characters. These entries show each matcher:
+Each matcher takes a list of entries. Case counts in every entry, as in GDScript, and `*` matches zero or more characters. A `load` entry is a path glob with the syntax of `paths`, where `*` doesn't match a `/` and `**` does. These entries show each matcher:
 
 ```toml
 [[forbid]]
@@ -6415,6 +6415,8 @@ These never match:
 - A path the code builds, as in `load("res://icons/%s.png" % id)` or `load(path)`.
 - A path the code only names: a `"res://..."` string, an `@export_file` value, `ResourceLoader.exists()`. To forbid `extends "res://x.gd"`, use [`forbidden-use`](https://tekrop.github.io/gdarch/rules/forbidden-use.html). To forbid `change_scene_to_file()`, use `call`.
 - A load in another file. A script that loads a scene with a PNG isn't flagged for the PNG. The scene is, when `paths` covers it.
+
+gdarch doesn't know the uid of a `.tscn` or `.tres` that the top-level `exclude` removes, nor the uid in a binary resource such as a `.res`. In a script, a `uid://` path to such a file matches nothing. An `[ext_resource]` with such a uid falls back to its `path`.
 
 ### Config errors and warnings
 
