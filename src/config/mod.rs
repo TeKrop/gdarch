@@ -81,8 +81,8 @@ struct Raw {
     /// Project rules: calls the scripts they cover must not make, listed in
     /// `call`, class names they must not write and node types their scenes
     /// must not hold, listed in `class`, signals they must not emit, listed
-    /// in `emit`, and scene properties they must not set, listed in
-    /// `scene_property`.
+    /// in `emit`, scene properties they must not set, listed in
+    /// `scene_property`, and fields they must not write, listed in `write`.
     #[serde(default)]
     forbid: Vec<Forbid>,
     /// Project rules: a call that each script which declares a method or makes

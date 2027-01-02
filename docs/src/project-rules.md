@@ -8,7 +8,7 @@ tags:
 
 The built-in rules check the architecture that most Godot projects share. Your project also has conventions of its own: every `print()` goes through a logger, only the input folder reads `Input`, no script outside the save system opens a file. A project rule checks one of these conventions. You write it as a table in `gdarch.toml`, and gdarch runs it next to the built-ins on every `gdarch check`. There are three kinds:
 
-- A `[[forbid]]` table names code that the files it covers must not hold: calls, class names, node types, signal emits and scene properties. Each place that matches is a violation.
+- A `[[forbid]]` table names code that the files it covers must not hold: calls, class names, node types, signal emits, scene properties and field writes. Each place that matches is a violation.
 - A `[[require]]` table names a call that must go with another piece of code: a script with a `_process()` also calls `set_process()`. A script without the call is a violation. See [Required calls](#required-calls).
 - A `[[companion]]` table gives each source file a companion file or folder, such as a test suite. A source whose companion is missing is a violation. See [Companion files](#companion-files).
 
@@ -38,7 +38,7 @@ A `[[forbid]]` rule needs `id`, `message` and at least one matcher.
 
 ## Matchers
 
-A `[[forbid]]` rule matches what gdarch reads from the parse tree, never lines of text. It compares names as the code writes them, and never reads the contents of a string or a comment. A call split over two lines matches like one on a single line. There are four matchers:
+A `[[forbid]]` rule matches what gdarch reads from the parse tree, never lines of text. It compares names as the code writes them, and never reads the contents of a string or a comment. A call split over two lines matches like one on a single line. There are five matchers:
 
 | Matcher | Reads | Matches |
 |---|---|---|
@@ -46,6 +46,7 @@ A `[[forbid]]` rule matches what gdarch reads from the parse tree, never lines o
 | `class` | `.gd`, `.tscn` | In a script, a class name written in code, engine or project (`class_name`, inner class, enum), in any position: a type, `is`, `as`, `extends`, `Foo.new()`, the receiver of a static call. A declaration such as `class_name GameLog` never matches. In a scene, the `type` of a `[node]`: `[node name="Zone" type="Area2D"]`. |
 | `emit` | `.gd` | An emit of a named signal, with its receiver as written: `tween.finished.emit()`, and `tween.emit_signal("finished")` with a literal name. |
 | `scene_property` | `.tscn`, `.tres` | A `key = value` property line in a `[node]`, `[sub_resource]` or `[resource]` section, by its key. |
+| `write` | `.gd` | A write of a field, by the chain as written: `board.piles = []`, `board.piles[1][0] = c`, `board.piles.append(c)`, `board.set("piles", c)`. |
 
 A table with several matchers flags what any of them finds:
 
@@ -60,7 +61,7 @@ class = ["Timer"]
 
 The `class` matcher reads the whole written name. `GameLog.Entry` names the inner class `Entry`, and `GameLog.Kind.MOVE` names the enum `GameLog.Kind`. Autoload names aren't classes, so forbid an autoload with [`forbidden-use`](rules/forbidden-use.md).
 
-Project rules don't match a member read by name, a field write, a literal argument such as `has_feature("editor")`, part of an identifier or the contents of a string. When you need a check like these, write it in a separate script.
+Project rules don't match a member read by name, a literal argument such as `has_feature("editor")`, part of an identifier or the contents of a string. When you need a check like these, write it in a separate script.
 
 ## Entries
 
@@ -74,6 +75,7 @@ call = ["print", "Time.get_*", "Log.*", "get_tree().create_timer", "*.change_sce
 emit = ["*.finished"]
 class = ["Timer", "GameLog.Entry", "GameLog.*", "*Server2D"]
 scene_property = ["pivot_offset", "theme_override_constants/separation", "shader_parameter/*"]
+write = ["board.piles", "Global.*", "*.face_up"]
 ```
 
 ### `call` and `emit`
@@ -117,6 +119,35 @@ When a rule is about scripts only, limit it with `paths`, as in `paths = ["app/*
 
 An entry is the key as Godot stores it, with any quotes removed: `pivot_offset`, `theme_override_constants/separation`, `metadata/_tab_index`. `*` matches across `/`, as in `shader_parameter/*`. An entry can't hold whitespace.
 
+### `write`
+
+An entry takes the syntax of `call`, with the field as its last segment: `board.piles`, `get_tree().paused`, `*.face_up`. These forms write a field:
+
+- `=` and every compound assignment, such as `+=`. `var x = 1` is a declaration, not a write.
+- A call to a method that changes an `Array`, a `Dictionary` or a `Packed*Array`, such as `append()`, `erase()`, `clear()` or `sort()`. It writes the field it is called on.
+- `set()` and `set_deferred()` with a literal name. `board.set("piles", c)` writes `board.piles`.
+
+The indexes and parentheses in the code don't count, so `board.piles[1][0] = c` writes `board.piles`. The entry covers the whole chain:
+
+| Entry | Code | Matches |
+|---|---|---|
+| `board.piles` | `board.piles[1][0] = c` | :lucide-circle-check:{ .fix-after } yes |
+| `board.piles` | `self.board.piles.append(c)` | :lucide-circle-check:{ .fix-after } yes |
+| `board.piles` | `board.set("piles", c)` | :lucide-circle-check:{ .fix-after } yes |
+| `board.piles` | `game.board.piles = []` | :lucide-circle-x:{ .fix-before } no |
+| `Global.canvas` | `Global.canvas.a = 1` | :lucide-circle-x:{ .fix-before } no |
+| `*.stock` | `$Board.stock = []` | :lucide-circle-check:{ .fix-after } yes |
+
+gdarch compares names and knows no types, which has these effects:
+
+- An alias doesn't match: `var p = board.piles`, then `p.clear()`.
+- A method of the same name on another object matches. `game.log.clear()` counts as a write of `game.log` even when `log` is a node.
+- `set()` on an array or a dictionary doesn't count as a write of it. `board.piles.set(0, c)` writes nothing, and `board.piles.set("k", c)` writes `board.piles.k`.
+- `board["stock"] = c` writes `board`, not `board.stock`.
+- `Global.size.x = 3` writes `Global.size.x`. When your rule is about `size`, also list `Global.size.*`.
+- `get_items().append(x)`, `set_indexed()` and a `set()` or `set_deferred()` whose name isn't a literal never match.
+- An entry with no dot, such as `face_up`, also matches a local variable of that name. Limit such a rule with `paths`.
+
 ### Config errors and warnings
 
 In every matcher, a string instead of a list, an empty list, an empty entry and a lone `*` are config errors. So is an entry that the matcher's syntax rejects, such as `print()`, `Time..get`, `self.print` or an `emit` entry that ends with `.emit`. The error says what to change.
@@ -127,11 +158,11 @@ These entries give a config warning:
 - a `class` entry that names no class of the target Godot version, no class of [`extension-classes`](config.md#extension-classes), no `class_name`, inner class or enum of the project and no node type of a scene the rule reads, or one with `*` that matches none of them;
 - a `class` entry that names an autoload.
 
-gdarch doesn't check the names in `call`, `emit` and `scene_property` entries, so a typo such as `call = ["prnt"]` flags nothing and gives no warning.
+gdarch doesn't check the names in `call`, `emit`, `scene_property` and `write` entries, so a typo such as `call = ["prnt"]` flags nothing and gives no warning.
 
 ## Violations
 
-A `[[forbid]]` rule gives one violation per place that matches, not one per line. The violation covers the whole call for `call` and `emit`, the whole class name for `class` in a script, the `[node]` header for `class` in a scene, and the property from its key to the end of its value for `scene_property`. When several entries of one list match the same code, the violation names the first of them in config order. Two matchers that match the same code give two violations.
+A `[[forbid]]` rule gives one violation per place that matches, not one per line. The violation covers the whole call for `call` and `emit`, the whole class name for `class` in a script, the `[node]` header for `class` in a scene, and the property from its key to the end of its value for `scene_property`. For `write`, it covers the target of an assignment with its indexes, without the value, or the whole call. When several entries of one list match the same code, the violation names the first of them in config order. Two matchers that match the same code give two violations.
 
 The baseline keys a violation by the code rewritten as the narrowest entry that matches it, so reformatting a call, changing an argument or editing the config entry doesn't change the key:
 
@@ -144,6 +175,7 @@ The baseline keys a violation by the code rewritten as the narrowest entry that 
 | `class` | `GameLog.Kind.MOVE` | `GameLog.Kind` |
 | `class` | `[node name="Tick" type="Timer"]` | `Timer` |
 | `scene_property` | `pivot_offset = Vector2(8, 8)` | `pivot_offset` |
+| `write` | `self.board.piles[1][0] = c`, `board.piles.append(c)`, `board.set("piles", c)` | `board.piles` |
 
 ## Fields
 
@@ -159,6 +191,7 @@ gdarch rejects unknown keys.
 | `class` | no | | see [Entries](#entries) |
 | `emit` | no | | see [Entries](#entries) |
 | `scene_property` | no | | see [Entries](#entries) |
+| `write` | no | | see [Entries](#entries) |
 
 A table with no matcher is a config error.
 

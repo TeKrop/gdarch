@@ -37,7 +37,7 @@ When the user states a convention to keep, put it in `gdarch.toml` instead of `A
 
 1. Look for a built-in rule or option that covers the convention, such as `forbidden-use` for a dependency between files. `gdarch rule` lists the rules.
 2. If none does, write a project rule: `[[forbid]]` for code that must not appear, `[[require]]` for a call that must go with another piece of code, or `[[companion]]` for a file or folder that each source file must have, such as a test suite. Read https://tekrop.github.io/gdarch/project-rules.html for the fields and what each matcher reads. An `exclude` for a file that the user exempts from the convention is part of the rule.
-3. Prove that the rule works. Break it on purpose in one file, check that gdarch reports it, then undo that edit. gdarch gives no warning for a typo in a `call`, `emit` or `scene_property` entry, so a wrong rule can pass every check.
+3. Prove that the rule works. Break it on purpose in one file, check that gdarch reports it, then undo that edit. gdarch gives no warning for a typo in a `call`, `emit`, `scene_property` or `write` entry, so a wrong rule can pass every check.
 4. If the rule flags existing code, show the user the violations and ask whether to fix them. Don't narrow the rule to make the check pass.
 5. When neither gdarch nor another tool of the project can check the convention, write it in `AGENTS.md` or `CLAUDE.md`. Don't copy a `gdarch.toml` rule into these files.
 

@@ -1,0 +1,159 @@
+---
+source: src/script/mod.rs
+expression: writes
+---
+[
+  {
+    "key": "board.piles",
+    "receiver": [
+      {
+        "kind": "Name",
+        "end": 5
+      }
+    ],
+    "span": {
+      "line": 3,
+      "column": 2,
+      "end_line": 3,
+      "end_column": 24
+    }
+  },
+  {
+    "key": "a.b",
+    "receiver": [
+      {
+        "kind": "Name",
+        "end": 1
+      }
+    ],
+    "span": {
+      "line": 4,
+      "column": 2,
+      "end_line": 4,
+      "end_column": 8
+    }
+  },
+  {
+    "key": "board.piles",
+    "receiver": [
+      {
+        "kind": "Name",
+        "end": 5
+      }
+    ],
+    "span": {
+      "line": 5,
+      "column": 2,
+      "end_line": 5,
+      "end_column": 18
+    }
+  },
+  {
+    "key": "x",
+    "span": {
+      "line": 6,
+      "column": 2,
+      "end_line": 6,
+      "end_column": 8
+    }
+  },
+  {
+    "key": "$Board.stock",
+    "receiver": [
+      {
+        "kind": "Written",
+        "end": 6
+      }
+    ],
+    "span": {
+      "line": 7,
+      "column": 2,
+      "end_line": 7,
+      "end_column": 14
+    }
+  },
+  {
+    "key": "get_tree().paused",
+    "receiver": [
+      {
+        "kind": "Called",
+        "end": 10
+      }
+    ],
+    "span": {
+      "line": 8,
+      "column": 2,
+      "end_line": 8,
+      "end_column": 19
+    }
+  },
+  {
+    "key": "board.piles",
+    "receiver": [
+      {
+        "kind": "Name",
+        "end": 5
+      }
+    ],
+    "span": {
+      "line": 9,
+      "column": 2,
+      "end_line": 9,
+      "end_column": 26
+    }
+  },
+  {
+    "key": "$Board.stock",
+    "receiver": [
+      {
+        "kind": "Written",
+        "end": 6
+      }
+    ],
+    "span": {
+      "line": 10,
+      "column": 2,
+      "end_line": 10,
+      "end_column": 22
+    }
+  },
+  {
+    "key": "board.piles",
+    "receiver": [
+      {
+        "kind": "Name",
+        "end": 5
+      }
+    ],
+    "span": {
+      "line": 11,
+      "column": 2,
+      "end_line": 11,
+      "end_column": 23
+    }
+  },
+  {
+    "key": "x",
+    "span": {
+      "line": 12,
+      "column": 2,
+      "end_line": 12,
+      "end_column": 28
+    }
+  },
+  {
+    "key": "board.log",
+    "receiver": [
+      {
+        "kind": "Name",
+        "end": 5
+      }
+    ],
+    "span": {
+      "line": 13,
+      "column": 18,
+      "end_line": 13,
+      "end_column": 27
+    }
+  }
+]

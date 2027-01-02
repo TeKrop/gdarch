@@ -1,6 +1,7 @@
 //! `[[forbid]]` project rules: calls the files they cover must not make,
 //! class names they must not write or give a node, signals they must not
-//! emit and scene properties they must not set (SPEC.md §6).
+//! emit, scene properties they must not set and fields they must not write
+//! (SPEC.md §6).
 use std::collections::BTreeSet;
 use std::ops::Range;
 use std::sync::OnceLock;
@@ -44,6 +45,7 @@ struct Matchers {
     emits: Entries<CallEntry>,
     /// Each a glob on the key that its text holds.
     scene_properties: Entries<()>,
+    writes: Entries<CallEntry>,
 }
 
 /// Builds the project rule of `forbid`. Fails on what [`Config`] can't check
@@ -73,9 +75,11 @@ fn matchers(forbid: &Forbid) -> Result<Matchers, (Range<usize>, String)> {
         &forbid.class,
         &forbid.emit,
         &forbid.scene_property,
+        &forbid.write,
     ];
     if lists.iter().all(|list| list.is_none()) {
-        let message = "the table names no matcher, add `call`, `class`, `emit` or `scene_property`"
+        let message = "the table names no matcher, add `call`, `class`, `emit`, \
+                       `scene_property` or `write`"
             .to_string();
         return Err((forbid.id.span(), message));
     }
@@ -88,6 +92,7 @@ fn matchers(forbid: &Forbid) -> Result<Matchers, (Range<usize>, String)> {
             forbid.scene_property.as_ref(),
             scene_property::parse,
         )?,
+        writes: optional_entries("write", forbid.write.as_ref(), CallEntry::parse_write)?,
     })
 }
 
@@ -115,8 +120,9 @@ impl ProjectRule {
         self.matchers.reads_type(file) && self.files.contains(file)
     }
 
-    /// The violation at `call` in `file`, which `entry` matches: over the
-    /// whole call, keyed by the call rewritten as an entry (SPEC.md §6.3).
+    /// The violation at the call, emit or write `call` in `file`, which
+    /// `entry` matches: over its span, keyed by it rewritten as an entry
+    /// (SPEC.md §6.3).
     fn call_violation(&self, file: &str, call: &Call, entry: &str) -> Violation {
         let message = self.matched_message(entry);
         self.violation_at(file, call.span, message, call.key.clone())
@@ -139,7 +145,7 @@ impl ProjectRule {
         }
     }
 
-    /// Adds a violation for each call or emit that `of` picks in a script
+    /// Adds a violation for each call, emit or write that `of` picks in a script
     /// the rule reads and one of `entries` matches, naming the first in
     /// config order.
     fn check_entries(
@@ -323,13 +329,15 @@ impl ProjectRule {
             classes,
             emits,
             scene_properties,
+            writes,
         } = &self.matchers;
         let duplicates = calls
             .duplicates
             .iter()
             .chain(&classes.duplicates)
             .chain(&emits.duplicates)
-            .chain(&scene_properties.duplicates);
+            .chain(&scene_properties.duplicates)
+            .chain(&writes.duplicates);
         let duplicates = duplicates.map(|(span, message)| Note::at(span.clone(), message.clone()));
         duplicates
             .chain(self.class_notes(project, classes))
@@ -338,8 +346,8 @@ impl ProjectRule {
 }
 
 impl Matchers {
-    /// Whether the rule reads the project file `file` by its type: `call`
-    /// and `emit` read `.gd` files, `class` reads `.gd` and `.tscn` files,
+    /// Whether the rule reads the project file `file` by its type: `call`,
+    /// `emit` and `write` read `.gd` files, `class` reads `.gd` and `.tscn` files,
     /// `scene_property` reads `.tscn` and `.tres` files (SPEC.md §6.1).
     fn reads_type(&self, file: &str) -> bool {
         match FileKind::of(file) {
@@ -353,7 +361,10 @@ impl Matchers {
 
     /// Whether the rule reads `.gd` files.
     const fn reads_scripts(&self) -> bool {
-        self.reads_classes() || !(self.calls.parsed.is_empty() && self.emits.parsed.is_empty())
+        self.reads_classes()
+            || !(self.calls.parsed.is_empty()
+                && self.emits.parsed.is_empty()
+                && self.writes.parsed.is_empty())
     }
 
     /// Whether the rule reads class names, in `.gd` and `.tscn` files.
@@ -388,11 +399,13 @@ impl Rule for ProjectRule {
             classes,
             emits,
             scene_properties,
+            writes,
         } = &self.matchers;
         self.check_entries(project, calls, |script| &script.calls, out);
         self.check_classes(project, classes, out);
         self.check_entries(project, emits, |script| &script.emits, out);
         self.check_scene_properties(project, scene_properties, out);
+        self.check_entries(project, writes, |script| &script.writes, out);
     }
 
     fn review(&self, project: &Project) -> Result<Vec<Note>, Note> {

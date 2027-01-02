@@ -53,7 +53,7 @@ pub(crate) fn extract(path: &str, bytes: &[u8]) -> ScriptFacts {
 
 /// Adds what `node` itself holds to `facts`: a node access, a signal use,
 /// a name in a string, a member variable type, the name of a kept type, a
-/// type of an existing value, a resource path or a call.
+/// type of an existing value, a resource path, a call, an emit or a write.
 fn node_facts(tree: &SyntaxTree, node: &SyntaxNode, facts: &mut ScriptFacts) {
     facts
         .node_accesses
@@ -81,6 +81,7 @@ fn node_facts(tree: &SyntaxTree, node: &SyntaxNode, facts: &mut ScriptFacts) {
     facts
         .emits
         .extend(call.as_ref().and_then(|call| calls::emit(node, call)));
+    facts.writes.extend(calls::write(tree, node, call.as_ref()));
     facts.calls.extend(call);
 }
 
@@ -1175,6 +1176,38 @@ func f():
         let source = "signal finished\nfunc f(tween, name):\n\ttween.finished.emit()\n\ttween.emit_signal(\"finished\", 1)\n\tself.finished.emit()\n\tself.emit_signal(&\"finished\")\n\ttween.emit_signal(name)\n\t$Anim.emit()\n\tget_signal().emit()\n";
         let emits = extract("a.gd", source.as_bytes()).emits;
         insta::assert_json_snapshot!(emits);
+    }
+
+    /// Each write SPEC.md §6.1 counts, and no write for a declaration, a
+    /// comparison, a computed name, a call with no receiver or a receiver
+    /// with no name.
+    #[test]
+    fn extract_records_each_write_with_its_written_chain() {
+        let source = r#"var x = 1
+func f(board, c, name):
+	self.board.piles[1][0] = c
+	a[0].b += 1
+	(board.piles)[0] = c
+	self.x |= 1
+	$Board.stock = []
+	get_tree().paused = true
+	board.piles[2].append(c)
+	$Board.stock.clear()
+	board.set("piles", c)
+	self.set_deferred(&"x", c)
+	var g = func(): board.log = c
+	x.set(name, c)
+	append(c)
+	self.append(c)
+	get_items().append(c)
+	get_items()[0] = c
+	self["x"] = c
+	board.piles.size()
+	if board.piles == c: pass
+	var d = {key = c}
+"#;
+        let writes = extract("a.gd", source.as_bytes()).writes;
+        insta::assert_json_snapshot!(writes);
     }
 
     /// Class names in every position SPEC.md §6.1 lists, and none for the

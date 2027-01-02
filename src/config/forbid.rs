@@ -51,6 +51,13 @@ pub(crate) struct Forbid {
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "Option<Vec<String>>"))]
     pub(crate) scene_property: Option<Spanned<Vec<Spanned<String>>>>,
+    /// Fields the files must not write, each a dotted chain that ends with
+    /// the field, without indexes: `board.piles` flags
+    /// `board.piles[1][0] = c`, `board.piles.append(c)` and
+    /// `board.set("piles", c)`.
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "Option<Vec<String>>"))]
+    pub(crate) write: Option<Spanned<Vec<Spanned<String>>>>,
 }
 
 /// The config error of the first `[[forbid]]` field of `forbids` that SPEC.md
