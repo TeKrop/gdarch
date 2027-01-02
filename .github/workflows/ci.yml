@@ -159,7 +159,12 @@ jobs:
         run: |
           curl -fsSL -o "$RUNNER_TEMP/godot.zip" "https://github.com/godotengine/godot/releases/download/${{ matrix.godot }}-stable/$ARCHIVE"
           openssl dgst -sha256 -r "$RUNNER_TEMP/godot.zip" | grep -q "^$SHA256 " || { echo "::error::$ARCHIVE has another SHA-256"; exit 1; }
-          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          # The Windows image has no unzip.
+          if [ "$RUNNER_OS" = Windows ]; then
+            7z x -o"$RUNNER_TEMP/godot" "$RUNNER_TEMP/godot.zip" > /dev/null
+          else
+            unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          fi
           echo "GODOT=$RUNNER_TEMP/godot/${{ matrix.binary }}" >> "$GITHUB_ENV"
       - run: just plugin-test
       - name: Install gdscript-formatter
