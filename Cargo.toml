@@ -8,7 +8,7 @@ license = "MIT"
 repository = "https://github.com/TeKrop/gdarch"
 homepage = "https://tekrop.github.io/gdarch/"
 readme = "README.md"
-# Only the sources, schemas, README and LICENSE ship. The tests need their fixtures and the
+# Only the sources, schemas, editor plugin, README and LICENSE ship. The tests need their fixtures and the
 # docs site, so they stay out too. The `*-fix` fixtures stay: the rules embed them with
 # `include_str!` for `gdarch rule <id>`.
 exclude = [
@@ -25,6 +25,8 @@ exclude = [
     "strata.toml",
     "uv.lock",
     "/docs/",
+    "/editor/*",
+    "!/editor/addons/",
     "/skills/",
     "/.cargo/",
     "/clippy.toml",

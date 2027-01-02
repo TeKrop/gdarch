@@ -16,7 +16,7 @@ Install [`just`](https://just.systems/), [`cargo-run-bin`](https://github.com/du
 just install-tools
 ```
 
-`just` with no recipe lists the others. `just check` runs everything CI runs and changes no files. `just completions bash`, `zsh` or `fish` builds gdarch from the source and installs its completion script in your home folder.
+`just` with no recipe lists the others. `just check` runs the main checks of CI and changes no files. `just completions bash`, `zsh` or `fish` builds gdarch from the source and installs its completion script in your home folder.
 
 ## Add a rule
 
@@ -41,3 +41,10 @@ just install-tools
 ## Before you open a pull request
 
 Run `just check`. It runs `cargo fmt --check`, clippy, the complexity and module checks, the tests, the typo check, the dependency check, the package build and a strict build of this site. CI runs the same recipe, and one more step, `just engine-names-check`, which downloads godot-cpp's extension API files to confirm the engine name tables are unedited. `just check` makes no network request.
+
+When your change touches `editor/`, which holds the Godot editor plugin, run its two recipes too. `just check` leaves them out because they need tools it doesn't install:
+
+- `just plugin-test` runs the plugin's tests in Godot. When `godot` isn't on your `PATH`, set `GODOT` to the path of a Godot 4.7 or 4.8 editor.
+- `just plugin-lint` checks the plugin's code with gdarch's `strict` preset and [`gdscript-formatter`](https://github.com/GDQuest/GDScript-formatter). The recipe names the version to install.
+
+CI runs them on Linux, and runs the tests on Windows and macOS too.
