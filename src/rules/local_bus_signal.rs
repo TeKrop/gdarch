@@ -63,8 +63,9 @@ declare_rule! {
     pub(crate) struct LocalBusSignal {}
     meta: Meta {
         id: "local-bus-signal",
-        summary: "An event bus signal that only one scene and its child use",
-        help: "Declare the signal on its emitter and connect it directly (%Name or @export)",
+        summary: "An autoload signal that only nearby nodes use",
+        problem: "Only one scene, or a scene and one inside it, uses this signal. Any script can use an autoload, so finding who does means searching the whole project.",
+        help: "Declare the signal on the node that emits it, and connect to that node",
         family: Family::Signals,
         scope: Scope::Line,
         presets: &[(Preset::Strict, Level::Warn)],

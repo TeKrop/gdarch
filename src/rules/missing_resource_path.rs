@@ -52,8 +52,9 @@ declare_rule! {
     pub(crate) struct MissingResourcePath {}
     meta: Meta {
         id: "missing-resource-path",
-        summary: "A `res://` or `uid://` path that names nothing",
-        help: "Point the reference at the file's new path or at its `uid://`",
+        summary: "A `res://` or `uid://` path to a missing file",
+        problem: "No file or folder has this path or uid, so Godot fails to load it or warns each time. Often, the file was moved outside the Godot editor.",
+        help: "Change it to the file's new path, or to its `uid://`",
         family: Family::Boundaries,
         scope: Scope::Line,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],

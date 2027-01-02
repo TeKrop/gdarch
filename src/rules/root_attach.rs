@@ -23,7 +23,8 @@ declare_rule! {
     pub(crate) struct RootAttach {}
     meta: Meta {
         id: "root-attach",
-        summary: "A node added as a child of the scene tree's root",
+        summary: "A node added directly to the root of the scene tree",
+        problem: "This script adds a node outside its own scene. No scene owns the new node, and you can't reuse or test this scene alone.",
         help: "Add the node under your own scene, or emit a signal for a scene above to add it",
         family: Family::NodeAccess,
         scope: Scope::Line,

@@ -39,7 +39,7 @@ exit_code: 1
       "path": "events.gd",
       "message": "2 files depend on each other through 2 dependencies: events.gd -> hud.gd -> events.gd",
       "docs_url": "https://tekrop.github.io/gdarch/rules/dependency-cycle.html",
-      "help": "Cut a dependency on the cycle with a signal or a shared third script",
+      "help": "Use a signal one way, or move what the files share into another script",
       "keys": [
         {
           "path": "events.gd",
@@ -76,7 +76,7 @@ exit_code: 1
       "path": "game/board.gd",
       "message": "3 files depend on each other through 4 dependencies: game/board.gd -> game/card.gd -> game/board.gd",
       "docs_url": "https://tekrop.github.io/gdarch/rules/dependency-cycle.html",
-      "help": "Cut a dependency on the cycle with a signal or a shared third script",
+      "help": "Use a signal one way, or move what the files share into another script",
       "keys": [
         {
           "path": "game/board.gd",
@@ -134,7 +134,7 @@ exit_code: 1
       "path": "quest.gd",
       "message": "2 files depend on each other through 2 dependencies: quest.gd -> addons/dialog/dialog.gd -> quest.gd",
       "docs_url": "https://tekrop.github.io/gdarch/rules/dependency-cycle.html",
-      "help": "Cut a dependency on the cycle with a signal or a shared third script",
+      "help": "Use a signal one way, or move what the files share into another script",
       "keys": [
         {
           "path": "addons/dialog/dialog.gd",
@@ -171,7 +171,7 @@ exit_code: 1
       "path": "same/a.gd",
       "message": "3 files depend on each other through 4 dependencies: same/a.gd -> same/b.gd -> same/c.gd -> same/a.gd",
       "docs_url": "https://tekrop.github.io/gdarch/rules/dependency-cycle.html",
-      "help": "Cut a dependency on the cycle with a signal or a shared third script",
+      "help": "Use a signal one way, or move what the files share into another script",
       "keys": [
         {
           "path": "same/a.gd",
@@ -229,7 +229,7 @@ exit_code: 1
       "path": "scenes/enemy.gd",
       "message": "3 files depend on each other through 3 dependencies: scenes/enemy.gd -> scenes/level.tscn -> scenes/enemy.tscn -> scenes/enemy.gd",
       "docs_url": "https://tekrop.github.io/gdarch/rules/dependency-cycle.html",
-      "help": "Cut a dependency on the cycle with a signal or a shared third script",
+      "help": "Use a signal one way, or move what the files share into another script",
       "keys": [
         {
           "path": "scenes/enemy.gd",

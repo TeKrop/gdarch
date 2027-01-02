@@ -8,6 +8,8 @@ tags:
 
 # `missing-resource-path`
 
+No file or folder has this path or uid, so Godot fails to load it or warns each time. Often, the file was moved outside the Godot editor.
+
 Flags a `res://` or `uid://` path that names no file or folder on
 disk, as happens when a file moves outside the Godot editor.
 

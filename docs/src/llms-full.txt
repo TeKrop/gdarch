@@ -147,34 +147,34 @@ The rules of `recommended`, plus the rules with loose sources, thresholds nobody
 
 | Rule | What it flags | `recommended` | `strict` |
 |---|---|---|---|
-| [`allowed-autoloads`](https://tekrop.github.io/gdarch/rules/allowed-autoloads.html) | An autoload that isn't in `allow` | off | warn |
-| [`class-ref-cycle`](https://tekrop.github.io/gdarch/rules/class-ref-cycle.html) | A dependency cycle between files that needs a class-ref | off | warn |
-| [`dependency-cycle`](https://tekrop.github.io/gdarch/rules/dependency-cycle.html) | A dependency cycle between files | error | error |
-| [`dropped-scene-child`](https://tekrop.github.io/gdarch/rules/dropped-scene-child.html) | A node added inside a subscene that Godot drops on save | error | error |
-| [`editable-children`](https://tekrop.github.io/gdarch/rules/editable-children.html) | A scene that reaches inside a subscene it instances | off | warn |
-| [`folder-cycle`](https://tekrop.github.io/gdarch/rules/folder-cycle.html) | A dependency cycle between folder groups | error | error |
-| [`forbidden-use`](https://tekrop.github.io/gdarch/rules/forbidden-use.html) | A dependency that a `forbidden` entry rules out | error | error |
+| [`allowed-autoloads`](https://tekrop.github.io/gdarch/rules/allowed-autoloads.html) | An autoload missing from the `allow` list | off | warn |
+| [`class-ref-cycle`](https://tekrop.github.io/gdarch/rules/class-ref-cycle.html) | Files that need each other through a `class_name` | off | warn |
+| [`dependency-cycle`](https://tekrop.github.io/gdarch/rules/dependency-cycle.html) | Files that depend on each other | error | error |
+| [`dropped-scene-child`](https://tekrop.github.io/gdarch/rules/dropped-scene-child.html) | An added node that Godot drops when it saves the scene | error | error |
+| [`editable-children`](https://tekrop.github.io/gdarch/rules/editable-children.html) | A scene that opens up the inside of another scene | off | warn |
+| [`folder-cycle`](https://tekrop.github.io/gdarch/rules/folder-cycle.html) | Folders that depend on each other | error | error |
+| [`forbidden-use`](https://tekrop.github.io/gdarch/rules/forbidden-use.html) | A use of a file that a `forbidden` entry rules out | error | error |
 | [`foreign-node-access`](https://tekrop.github.io/gdarch/rules/foreign-node-access.html) | `get_node()` or `get_parent()` called on another node | off | warn |
-| [`layer-dependency`](https://tekrop.github.io/gdarch/rules/layer-dependency.html) | A dependency that goes against the order of `layers` | error | error |
-| [`local-bus-signal`](https://tekrop.github.io/gdarch/rules/local-bus-signal.html) | An event bus signal that only one scene and its child use | off | warn |
-| [`long-node-path`](https://tekrop.github.io/gdarch/rules/long-node-path.html) | A node path with more than `max` segments | off | warn |
+| [`layer-dependency`](https://tekrop.github.io/gdarch/rules/layer-dependency.html) | A use of a file that your `layers` don't allow | error | error |
+| [`local-bus-signal`](https://tekrop.github.io/gdarch/rules/local-bus-signal.html) | An autoload signal that only nearby nodes use | off | warn |
+| [`long-node-path`](https://tekrop.github.io/gdarch/rules/long-node-path.html) | A node path that goes through too many nodes | off | warn |
 | [`member-by-name`](https://tekrop.github.io/gdarch/rules/member-by-name.html) | A method or property named by a string in a call | off | warn |
-| [`missing-resource-path`](https://tekrop.github.io/gdarch/rules/missing-resource-path.html) | A `res://` or `uid://` path that names nothing | error | error |
-| [`node-path-leaves-scene`](https://tekrop.github.io/gdarch/rules/node-path-leaves-scene.html) | An exported `NodePath` in a scene that points outside it | error | error |
+| [`missing-resource-path`](https://tekrop.github.io/gdarch/rules/missing-resource-path.html) | A `res://` or `uid://` path to a missing file | error | error |
+| [`node-path-leaves-scene`](https://tekrop.github.io/gdarch/rules/node-path-leaves-scene.html) | An exported `NodePath` that points outside its scene | error | error |
 | [`node-search`](https://tekrop.github.io/gdarch/rules/node-search.html) | A `find_child()` or `find_children()` call | off | warn |
 | [`overloaded-script`](https://tekrop.github.io/gdarch/rules/overloaded-script.html) | A large script that depends on many files | off | warn |
-| [`port-only-use`](https://tekrop.github.io/gdarch/rules/port-only-use.html) | Code that names a port's adapter outside the wiring | error | error |
-| [`private-member-access`](https://tekrop.github.io/gdarch/rules/private-member-access.html) | A `_member` used on anything but `self` | off | warn |
-| [`protected-use`](https://tekrop.github.io/gdarch/rules/protected-use.html) | A use of protected files from a file outside `allow` | error | error |
+| [`port-only-use`](https://tekrop.github.io/gdarch/rules/port-only-use.html) | Code that names a subclass of a script in `ports` | error | error |
+| [`private-member-access`](https://tekrop.github.io/gdarch/rules/private-member-access.html) | A private `_member` used on another object | off | warn |
+| [`protected-use`](https://tekrop.github.io/gdarch/rules/protected-use.html) | A use of a protected file by a file outside `allow` | error | error |
 | [`public-interface`](https://tekrop.github.io/gdarch/rules/public-interface.html) | A class with too many public members | off | warn |
-| [`root-attach`](https://tekrop.github.io/gdarch/rules/root-attach.html) | A node added as a child of the scene tree's root | off | warn |
-| [`root-node-access`](https://tekrop.github.io/gdarch/rules/root-node-access.html) | A node lookup from the scene tree's root | error | error |
-| [`scene-inheritance-depth`](https://tekrop.github.io/gdarch/rules/scene-inheritance-depth.html) | An inherited scene more than `max` steps deep | off | warn |
-| [`script-inheritance-depth`](https://tekrop.github.io/gdarch/rules/script-inheritance-depth.html) | A class more than `max` classes deep in its `extends` chain | off | warn |
-| [`signal-bubbling`](https://tekrop.github.io/gdarch/rules/signal-bubbling.html) | A signal re-emitted through two or more parents in a row | error | error |
-| [`signal-by-name`](https://tekrop.github.io/gdarch/rules/signal-by-name.html) | A signal connected or emitted by its name as a string | error | error |
-| [`static-var`](https://tekrop.github.io/gdarch/rules/static-var.html) | A public `static var`, which is global state | off | warn |
-| [`unused-file`](https://tekrop.github.io/gdarch/rules/unused-file.html) | A file that no root reaches | off | warn |
+| [`root-attach`](https://tekrop.github.io/gdarch/rules/root-attach.html) | A node added directly to the root of the scene tree | off | warn |
+| [`root-node-access`](https://tekrop.github.io/gdarch/rules/root-node-access.html) | A node looked up from the root of the scene tree | error | error |
+| [`scene-inheritance-depth`](https://tekrop.github.io/gdarch/rules/scene-inheritance-depth.html) | A scene that inherits through too many scenes | off | warn |
+| [`script-inheritance-depth`](https://tekrop.github.io/gdarch/rules/script-inheritance-depth.html) | A class that inherits through too many classes | off | warn |
+| [`signal-bubbling`](https://tekrop.github.io/gdarch/rules/signal-bubbling.html) | A signal passed up through two or more parents in a row | error | error |
+| [`signal-by-name`](https://tekrop.github.io/gdarch/rules/signal-by-name.html) | A signal named by a string when connected or emitted | error | error |
+| [`static-var`](https://tekrop.github.io/gdarch/rules/static-var.html) | A public `static var`, which any script can change | off | warn |
+| [`unused-file`](https://tekrop.github.io/gdarch/rules/unused-file.html) | A file that the game never uses | off | warn |
 | [`upward-node-access`](https://tekrop.github.io/gdarch/rules/upward-node-access.html) | A script that reaches up the scene tree | error | error |
 
 Source: https://tekrop.github.io/gdarch/config.html
@@ -1471,17 +1471,17 @@ How files depend on each other: cycles, large scripts that use many files, globa
 
 | Rule | What it flags | Presets | Default level |
 |---|---|---|---|
-| [`allowed-autoloads`](https://tekrop.github.io/gdarch/rules/allowed-autoloads.html) | An autoload that isn't in `allow` | `strict` warn | off |
-| [`class-ref-cycle`](https://tekrop.github.io/gdarch/rules/class-ref-cycle.html) | A dependency cycle between files that needs a class-ref | `strict` warn | off |
-| [`dependency-cycle`](https://tekrop.github.io/gdarch/rules/dependency-cycle.html) | A dependency cycle between files | `recommended` error, `strict` error | error |
-| [`folder-cycle`](https://tekrop.github.io/gdarch/rules/folder-cycle.html) | A dependency cycle between folder groups | `recommended` error, `strict` error | error |
+| [`allowed-autoloads`](https://tekrop.github.io/gdarch/rules/allowed-autoloads.html) | An autoload missing from the `allow` list | `strict` warn | off |
+| [`class-ref-cycle`](https://tekrop.github.io/gdarch/rules/class-ref-cycle.html) | Files that need each other through a `class_name` | `strict` warn | off |
+| [`dependency-cycle`](https://tekrop.github.io/gdarch/rules/dependency-cycle.html) | Files that depend on each other | `recommended` error, `strict` error | error |
+| [`folder-cycle`](https://tekrop.github.io/gdarch/rules/folder-cycle.html) | Folders that depend on each other | `recommended` error, `strict` error | error |
 | [`member-by-name`](https://tekrop.github.io/gdarch/rules/member-by-name.html) | A method or property named by a string in a call | `strict` warn | off |
 | [`overloaded-script`](https://tekrop.github.io/gdarch/rules/overloaded-script.html) | A large script that depends on many files | `strict` warn | off |
 | [`public-interface`](https://tekrop.github.io/gdarch/rules/public-interface.html) | A class with too many public members | `strict` warn | off |
-| [`scene-inheritance-depth`](https://tekrop.github.io/gdarch/rules/scene-inheritance-depth.html) | An inherited scene more than `max` steps deep | `strict` warn | off |
-| [`script-inheritance-depth`](https://tekrop.github.io/gdarch/rules/script-inheritance-depth.html) | A class more than `max` classes deep in its `extends` chain | `strict` warn | off |
-| [`static-var`](https://tekrop.github.io/gdarch/rules/static-var.html) | A public `static var`, which is global state | `strict` warn | off |
-| [`unused-file`](https://tekrop.github.io/gdarch/rules/unused-file.html) | A file that no root reaches | `strict` warn | off |
+| [`scene-inheritance-depth`](https://tekrop.github.io/gdarch/rules/scene-inheritance-depth.html) | A scene that inherits through too many scenes | `strict` warn | off |
+| [`script-inheritance-depth`](https://tekrop.github.io/gdarch/rules/script-inheritance-depth.html) | A class that inherits through too many classes | `strict` warn | off |
+| [`static-var`](https://tekrop.github.io/gdarch/rules/static-var.html) | A public `static var`, which any script can change | `strict` warn | off |
+| [`unused-file`](https://tekrop.github.io/gdarch/rules/unused-file.html) | A file that the game never uses | `strict` warn | off |
 
 ## [Boundaries](https://tekrop.github.io/gdarch/rules/boundaries/index.html)
 
@@ -1489,13 +1489,13 @@ Which files may use which: layers, ports and their adapters, protected files, fo
 
 | Rule | What it flags | Presets | Default level |
 |---|---|---|---|
-| [`dropped-scene-child`](https://tekrop.github.io/gdarch/rules/dropped-scene-child.html) | A node added inside a subscene that Godot drops on save | `recommended` error, `strict` error | error |
-| [`forbidden-use`](https://tekrop.github.io/gdarch/rules/forbidden-use.html) | A dependency that a `forbidden` entry rules out | `recommended` error, `strict` error | error |
-| [`layer-dependency`](https://tekrop.github.io/gdarch/rules/layer-dependency.html) | A dependency that goes against the order of `layers` | `recommended` error, `strict` error | error |
-| [`missing-resource-path`](https://tekrop.github.io/gdarch/rules/missing-resource-path.html) | A `res://` or `uid://` path that names nothing | `recommended` error, `strict` error | error |
-| [`port-only-use`](https://tekrop.github.io/gdarch/rules/port-only-use.html) | Code that names a port's adapter outside the wiring | `recommended` error, `strict` error | error |
-| [`private-member-access`](https://tekrop.github.io/gdarch/rules/private-member-access.html) | A `_member` used on anything but `self` | `strict` warn | off |
-| [`protected-use`](https://tekrop.github.io/gdarch/rules/protected-use.html) | A use of protected files from a file outside `allow` | `recommended` error, `strict` error | error |
+| [`dropped-scene-child`](https://tekrop.github.io/gdarch/rules/dropped-scene-child.html) | An added node that Godot drops when it saves the scene | `recommended` error, `strict` error | error |
+| [`forbidden-use`](https://tekrop.github.io/gdarch/rules/forbidden-use.html) | A use of a file that a `forbidden` entry rules out | `recommended` error, `strict` error | error |
+| [`layer-dependency`](https://tekrop.github.io/gdarch/rules/layer-dependency.html) | A use of a file that your `layers` don't allow | `recommended` error, `strict` error | error |
+| [`missing-resource-path`](https://tekrop.github.io/gdarch/rules/missing-resource-path.html) | A `res://` or `uid://` path to a missing file | `recommended` error, `strict` error | error |
+| [`port-only-use`](https://tekrop.github.io/gdarch/rules/port-only-use.html) | Code that names a subclass of a script in `ports` | `recommended` error, `strict` error | error |
+| [`private-member-access`](https://tekrop.github.io/gdarch/rules/private-member-access.html) | A private `_member` used on another object | `strict` warn | off |
+| [`protected-use`](https://tekrop.github.io/gdarch/rules/protected-use.html) | A use of a protected file by a file outside `allow` | `recommended` error, `strict` error | error |
 
 ## [Node access](https://tekrop.github.io/gdarch/rules/node-access/index.html)
 
@@ -1503,13 +1503,13 @@ How a script reaches other nodes, and how much of the scene tree's shape it then
 
 | Rule | What it flags | Presets | Default level |
 |---|---|---|---|
-| [`editable-children`](https://tekrop.github.io/gdarch/rules/editable-children.html) | A scene that reaches inside a subscene it instances | `strict` warn | off |
+| [`editable-children`](https://tekrop.github.io/gdarch/rules/editable-children.html) | A scene that opens up the inside of another scene | `strict` warn | off |
 | [`foreign-node-access`](https://tekrop.github.io/gdarch/rules/foreign-node-access.html) | `get_node()` or `get_parent()` called on another node | `strict` warn | off |
-| [`long-node-path`](https://tekrop.github.io/gdarch/rules/long-node-path.html) | A node path with more than `max` segments | `strict` warn | off |
-| [`node-path-leaves-scene`](https://tekrop.github.io/gdarch/rules/node-path-leaves-scene.html) | An exported `NodePath` in a scene that points outside it | `recommended` error, `strict` error | error |
+| [`long-node-path`](https://tekrop.github.io/gdarch/rules/long-node-path.html) | A node path that goes through too many nodes | `strict` warn | off |
+| [`node-path-leaves-scene`](https://tekrop.github.io/gdarch/rules/node-path-leaves-scene.html) | An exported `NodePath` that points outside its scene | `recommended` error, `strict` error | error |
 | [`node-search`](https://tekrop.github.io/gdarch/rules/node-search.html) | A `find_child()` or `find_children()` call | `strict` warn | off |
-| [`root-attach`](https://tekrop.github.io/gdarch/rules/root-attach.html) | A node added as a child of the scene tree's root | `strict` warn | off |
-| [`root-node-access`](https://tekrop.github.io/gdarch/rules/root-node-access.html) | A node lookup from the scene tree's root | `recommended` error, `strict` error | error |
+| [`root-attach`](https://tekrop.github.io/gdarch/rules/root-attach.html) | A node added directly to the root of the scene tree | `strict` warn | off |
+| [`root-node-access`](https://tekrop.github.io/gdarch/rules/root-node-access.html) | A node looked up from the root of the scene tree | `recommended` error, `strict` error | error |
 | [`upward-node-access`](https://tekrop.github.io/gdarch/rules/upward-node-access.html) | A script that reaches up the scene tree | `recommended` error, `strict` error | error |
 
 ## [Signals](https://tekrop.github.io/gdarch/rules/signals/index.html)
@@ -1518,9 +1518,9 @@ How scripts connect and emit signals.
 
 | Rule | What it flags | Presets | Default level |
 |---|---|---|---|
-| [`local-bus-signal`](https://tekrop.github.io/gdarch/rules/local-bus-signal.html) | An event bus signal that only one scene and its child use | `strict` warn | off |
-| [`signal-bubbling`](https://tekrop.github.io/gdarch/rules/signal-bubbling.html) | A signal re-emitted through two or more parents in a row | `recommended` error, `strict` error | error |
-| [`signal-by-name`](https://tekrop.github.io/gdarch/rules/signal-by-name.html) | A signal connected or emitted by its name as a string | `recommended` error, `strict` error | error |
+| [`local-bus-signal`](https://tekrop.github.io/gdarch/rules/local-bus-signal.html) | An autoload signal that only nearby nodes use | `strict` warn | off |
+| [`signal-bubbling`](https://tekrop.github.io/gdarch/rules/signal-bubbling.html) | A signal passed up through two or more parents in a row | `recommended` error, `strict` error | error |
+| [`signal-by-name`](https://tekrop.github.io/gdarch/rules/signal-by-name.html) | A signal named by a string when connected or emitted | `recommended` error, `strict` error | error |
 
 ## [Project rules](https://tekrop.github.io/gdarch/project-rules.html)
 
@@ -1534,21 +1534,23 @@ How files depend on each other: cycles, large scripts that use many files, globa
 
 | Rule | What it flags | Presets | Default level |
 |---|---|---|---|
-| [`allowed-autoloads`](https://tekrop.github.io/gdarch/rules/allowed-autoloads.html) | An autoload that isn't in `allow` | `strict` warn | off |
-| [`class-ref-cycle`](https://tekrop.github.io/gdarch/rules/class-ref-cycle.html) | A dependency cycle between files that needs a class-ref | `strict` warn | off |
-| [`dependency-cycle`](https://tekrop.github.io/gdarch/rules/dependency-cycle.html) | A dependency cycle between files | `recommended` error, `strict` error | error |
-| [`folder-cycle`](https://tekrop.github.io/gdarch/rules/folder-cycle.html) | A dependency cycle between folder groups | `recommended` error, `strict` error | error |
+| [`allowed-autoloads`](https://tekrop.github.io/gdarch/rules/allowed-autoloads.html) | An autoload missing from the `allow` list | `strict` warn | off |
+| [`class-ref-cycle`](https://tekrop.github.io/gdarch/rules/class-ref-cycle.html) | Files that need each other through a `class_name` | `strict` warn | off |
+| [`dependency-cycle`](https://tekrop.github.io/gdarch/rules/dependency-cycle.html) | Files that depend on each other | `recommended` error, `strict` error | error |
+| [`folder-cycle`](https://tekrop.github.io/gdarch/rules/folder-cycle.html) | Folders that depend on each other | `recommended` error, `strict` error | error |
 | [`member-by-name`](https://tekrop.github.io/gdarch/rules/member-by-name.html) | A method or property named by a string in a call | `strict` warn | off |
 | [`overloaded-script`](https://tekrop.github.io/gdarch/rules/overloaded-script.html) | A large script that depends on many files | `strict` warn | off |
 | [`public-interface`](https://tekrop.github.io/gdarch/rules/public-interface.html) | A class with too many public members | `strict` warn | off |
-| [`scene-inheritance-depth`](https://tekrop.github.io/gdarch/rules/scene-inheritance-depth.html) | An inherited scene more than `max` steps deep | `strict` warn | off |
-| [`script-inheritance-depth`](https://tekrop.github.io/gdarch/rules/script-inheritance-depth.html) | A class more than `max` classes deep in its `extends` chain | `strict` warn | off |
-| [`static-var`](https://tekrop.github.io/gdarch/rules/static-var.html) | A public `static var`, which is global state | `strict` warn | off |
-| [`unused-file`](https://tekrop.github.io/gdarch/rules/unused-file.html) | A file that no root reaches | `strict` warn | off |
+| [`scene-inheritance-depth`](https://tekrop.github.io/gdarch/rules/scene-inheritance-depth.html) | A scene that inherits through too many scenes | `strict` warn | off |
+| [`script-inheritance-depth`](https://tekrop.github.io/gdarch/rules/script-inheritance-depth.html) | A class that inherits through too many classes | `strict` warn | off |
+| [`static-var`](https://tekrop.github.io/gdarch/rules/static-var.html) | A public `static var`, which any script can change | `strict` warn | off |
+| [`unused-file`](https://tekrop.github.io/gdarch/rules/unused-file.html) | A file that the game never uses | `strict` warn | off |
 
 Source: https://tekrop.github.io/gdarch/rules/allowed-autoloads.html
 
 # `allowed-autoloads`
+
+This autoload isn't in the rule's `allow` list. Any script can use and change an autoload, so bugs that involve one are hard to trace.
 
 Flags an autoload in `project.godot` whose name isn't in `allow`.
 Every autoload is global state that any file can reach, so this rule
@@ -1708,6 +1710,8 @@ One entry keyed by the autoload name, at `project.godot`.
 Source: https://tekrop.github.io/gdarch/rules/class-ref-cycle.html
 
 # `class-ref-cycle`
+
+These files depend on each other, and at least one of them uses another's `class_name`. You can't read, test or reuse one without the others.
 
 Flags each tangle that needs a `class-ref` dependency: two or more
 project files that all reach each other through dependencies, where
@@ -1921,6 +1925,8 @@ Source: https://tekrop.github.io/gdarch/rules/dependency-cycle.html
 
 # `dependency-cycle`
 
+These files depend on each other, directly or through one another. You can't read, test, reuse or move one without the others.
+
 Flags each tangle: two or more project files that all reach each
 other through dependencies other than a `class-ref`. Cut one
 dependency on every cycle to fix it.
@@ -2112,6 +2118,8 @@ Source: https://tekrop.github.io/gdarch/rules/folder-cycle.html
 
 # `folder-cycle`
 
+These folders need each other, so you can't change, move or reuse one alone.
+
 Flags each tangle of folder groups: two or more groups in the same
 folder that all reach each other through dependencies, even when no
 file pair forms a cycle. Cut or move dependencies until the groups
@@ -2287,6 +2295,8 @@ Source: https://tekrop.github.io/gdarch/rules/member-by-name.html
 
 # `member-by-name`
 
+Godot looks this name up only when the line runs. If you rename or mistype the method or property, the script still loads, then this line fails.
+
 Flags `call()`, `callv()`, `call_deferred()`, `set()` and `get()`
 called with a string or `StringName` literal as the member name, on
 an object the script can tell. On a variable declared with no type,
@@ -2444,6 +2454,8 @@ One entry per call, keyed by the member name.
 Source: https://tekrop.github.io/gdarch/rules/overloaded-script.html
 
 # `overloaded-script`
+
+This script is long and uses many other files, so it probably does several jobs. A change to any of those files can break it.
 
 Flags a script that depends on more than `max-dependencies` distinct
 project files and has at least `min-lines` lines of code. Such a script
@@ -2664,6 +2676,8 @@ Source: https://tekrop.github.io/gdarch/rules/public-interface.html
 
 # `public-interface`
 
+Other files can use every public method, property and signal of this class. The more it has, the harder it is to change without breaking them.
+
 Flags a class whose public members exceed a max: `func` and `static
 func` against `max-methods`, `var` against `max-properties`, with
 `@export` and `static` ones included, and `signal` against
@@ -2842,6 +2856,8 @@ Source: https://tekrop.github.io/gdarch/rules/scene-inheritance-depth.html
 
 # `scene-inheritance-depth`
 
+This scene inherits through too many scenes. A change to any of them also changes this one, and it can't remove the nodes it inherits.
+
 Flags an inherited scene, one whose root node is an instance of
 another scene, that is more than `max` steps deep. Each change to a
 base scene reaches every scene that inherits it, and Godot doesn't
@@ -2957,6 +2973,8 @@ A threshold entry with key `depth` that stores the measured depth. The scene pas
 Source: https://tekrop.github.io/gdarch/rules/script-inheritance-depth.html
 
 # `script-inheritance-depth`
+
+This class inherits through too many of your classes. You have to read them all to understand it, and a change to any of them can break it.
 
 Flags a class more than `max` project classes deep in its `extends`
 chain. A deep chain spreads one object's behavior over many files,
@@ -3099,6 +3117,8 @@ A threshold entry with key `depth`, prefixed with the inner class and a `.` for 
 Source: https://tekrop.github.io/gdarch/rules/static-var.html
 
 # `static-var`
+
+Any script can change this value, and it carries over from one scene or test to the next. That makes the code that uses it hard to follow.
 
 Flags every public `static var`, in any script, with or without
 `class_name`. A static variable belongs to the class, so every
@@ -3247,6 +3267,8 @@ Source: https://tekrop.github.io/gdarch/rules/unused-file.html
 
 # `unused-file`
 
+gdarch found no way for the game to reach this file, tests aside. It probably never runs, but you still read it and keep it working.
+
 Flags a project file that nothing reaches from a root. A file that no
 root reaches never runs, but the team still reads it, keeps it working
 and finds it in searches.
@@ -3357,17 +3379,19 @@ Which files may use which: layers, ports and their adapters, protected files, fo
 
 | Rule | What it flags | Presets | Default level |
 |---|---|---|---|
-| [`dropped-scene-child`](https://tekrop.github.io/gdarch/rules/dropped-scene-child.html) | A node added inside a subscene that Godot drops on save | `recommended` error, `strict` error | error |
-| [`forbidden-use`](https://tekrop.github.io/gdarch/rules/forbidden-use.html) | A dependency that a `forbidden` entry rules out | `recommended` error, `strict` error | error |
-| [`layer-dependency`](https://tekrop.github.io/gdarch/rules/layer-dependency.html) | A dependency that goes against the order of `layers` | `recommended` error, `strict` error | error |
-| [`missing-resource-path`](https://tekrop.github.io/gdarch/rules/missing-resource-path.html) | A `res://` or `uid://` path that names nothing | `recommended` error, `strict` error | error |
-| [`port-only-use`](https://tekrop.github.io/gdarch/rules/port-only-use.html) | Code that names a port's adapter outside the wiring | `recommended` error, `strict` error | error |
-| [`private-member-access`](https://tekrop.github.io/gdarch/rules/private-member-access.html) | A `_member` used on anything but `self` | `strict` warn | off |
-| [`protected-use`](https://tekrop.github.io/gdarch/rules/protected-use.html) | A use of protected files from a file outside `allow` | `recommended` error, `strict` error | error |
+| [`dropped-scene-child`](https://tekrop.github.io/gdarch/rules/dropped-scene-child.html) | An added node that Godot drops when it saves the scene | `recommended` error, `strict` error | error |
+| [`forbidden-use`](https://tekrop.github.io/gdarch/rules/forbidden-use.html) | A use of a file that a `forbidden` entry rules out | `recommended` error, `strict` error | error |
+| [`layer-dependency`](https://tekrop.github.io/gdarch/rules/layer-dependency.html) | A use of a file that your `layers` don't allow | `recommended` error, `strict` error | error |
+| [`missing-resource-path`](https://tekrop.github.io/gdarch/rules/missing-resource-path.html) | A `res://` or `uid://` path to a missing file | `recommended` error, `strict` error | error |
+| [`port-only-use`](https://tekrop.github.io/gdarch/rules/port-only-use.html) | Code that names a subclass of a script in `ports` | `recommended` error, `strict` error | error |
+| [`private-member-access`](https://tekrop.github.io/gdarch/rules/private-member-access.html) | A private `_member` used on another object | `strict` warn | off |
+| [`protected-use`](https://tekrop.github.io/gdarch/rules/protected-use.html) | A use of a protected file by a file outside `allow` | `recommended` error, `strict` error | error |
 
 Source: https://tekrop.github.io/gdarch/rules/dropped-scene-child.html
 
 # `dropped-scene-child`
+
+This scene adds a node inside another scene without Editable Children. Godot drops that node, with no warning, when it saves or exports the scene.
 
 Flags a scene that adds a node below a node inside a subscene X
 without `[editable path="X"]`, once per subscene. Godot drops the
@@ -3480,6 +3504,8 @@ One entry per subscene, keyed by the instance's node path in the scene.
 Source: https://tekrop.github.io/gdarch/rules/forbidden-use.html
 
 # `forbidden-use`
+
+Your config says this file may not use the other one. Using it ties together two parts of the project that you chose to keep apart.
 
 Flags a direct dependency from files that may not use other files.
 Each entry of `forbidden` lists the files that depend in `from` and
@@ -3682,6 +3708,8 @@ One entry per dependency, keyed by its target's path, at the file that depends.
 Source: https://tekrop.github.io/gdarch/rules/layer-dependency.html
 
 # `layer-dependency`
+
+Your `layers` don't let this file use the other one. A change to that file can now break a part of the project that shouldn't depend on it.
 
 Flags a dependency that goes against the layers in `layers`. The list
 runs from the top layer to the bottom one. A file may depend on files
@@ -3942,6 +3970,8 @@ Source: https://tekrop.github.io/gdarch/rules/missing-resource-path.html
 
 # `missing-resource-path`
 
+No file or folder has this path or uid, so Godot fails to load it or warns each time. Often, the file was moved outside the Godot editor.
+
 Flags a `res://` or `uid://` path that names no file or folder on
 disk, as happens when a file moves outside the Godot editor.
 
@@ -4059,6 +4089,8 @@ One entry per path, keyed by the path as written: an `ext_resource`'s `uid` when
 Source: https://tekrop.github.io/gdarch/rules/port-only-use.html
 
 # `port-only-use`
+
+This code names one subclass instead of the base class listed in `ports`. To switch to another subclass, you have to change this code too.
 
 Flags code that names an adapter of a declared port, outside the
 adapter's own file and the `wiring-scripts`. In a wiring script, it
@@ -4322,6 +4354,8 @@ Source: https://tekrop.github.io/gdarch/rules/private-member-access.html
 
 # `private-member-access`
 
+A leading `_` marks a member as private. Its owner can change or remove it without notice, and this code would then break.
+
 Flags `x._name`, a member with a leading `_` read or called on
 anything but `self`. The style guide of Godot's scripting language
 marks private functions and variables with that `_`, so the script
@@ -4447,6 +4481,8 @@ One entry per access, keyed by the access as written with whitespace collapsed.
 Source: https://tekrop.github.io/gdarch/rules/protected-use.html
 
 # `protected-use`
+
+Your config lets only some files use the protected one, and this file isn't in `allow`. A change to the protected file can now break this one.
 
 Flags a direct dependency into protected files from a file that may
 not use them. Each entry of `protected` lists its protected files in
@@ -4648,18 +4684,20 @@ How a script reaches other nodes, and how much of the scene tree's shape it then
 
 | Rule | What it flags | Presets | Default level |
 |---|---|---|---|
-| [`editable-children`](https://tekrop.github.io/gdarch/rules/editable-children.html) | A scene that reaches inside a subscene it instances | `strict` warn | off |
+| [`editable-children`](https://tekrop.github.io/gdarch/rules/editable-children.html) | A scene that opens up the inside of another scene | `strict` warn | off |
 | [`foreign-node-access`](https://tekrop.github.io/gdarch/rules/foreign-node-access.html) | `get_node()` or `get_parent()` called on another node | `strict` warn | off |
-| [`long-node-path`](https://tekrop.github.io/gdarch/rules/long-node-path.html) | A node path with more than `max` segments | `strict` warn | off |
-| [`node-path-leaves-scene`](https://tekrop.github.io/gdarch/rules/node-path-leaves-scene.html) | An exported `NodePath` in a scene that points outside it | `recommended` error, `strict` error | error |
+| [`long-node-path`](https://tekrop.github.io/gdarch/rules/long-node-path.html) | A node path that goes through too many nodes | `strict` warn | off |
+| [`node-path-leaves-scene`](https://tekrop.github.io/gdarch/rules/node-path-leaves-scene.html) | An exported `NodePath` that points outside its scene | `recommended` error, `strict` error | error |
 | [`node-search`](https://tekrop.github.io/gdarch/rules/node-search.html) | A `find_child()` or `find_children()` call | `strict` warn | off |
-| [`root-attach`](https://tekrop.github.io/gdarch/rules/root-attach.html) | A node added as a child of the scene tree's root | `strict` warn | off |
-| [`root-node-access`](https://tekrop.github.io/gdarch/rules/root-node-access.html) | A node lookup from the scene tree's root | `recommended` error, `strict` error | error |
+| [`root-attach`](https://tekrop.github.io/gdarch/rules/root-attach.html) | A node added directly to the root of the scene tree | `strict` warn | off |
+| [`root-node-access`](https://tekrop.github.io/gdarch/rules/root-node-access.html) | A node looked up from the root of the scene tree | `recommended` error, `strict` error | error |
 | [`upward-node-access`](https://tekrop.github.io/gdarch/rules/upward-node-access.html) | A script that reaches up the scene tree | `recommended` error, `strict` error | error |
 
 Source: https://tekrop.github.io/gdarch/rules/editable-children.html
 
 # `editable-children`
+
+This scene turns on Editable Children for a scene it instances. Renaming or moving a node inside that other scene can then break this one.
 
 Flags each subscene that a scene reaches into with Editable Children
 on, once per subscene.
@@ -4795,6 +4833,8 @@ One entry per subscene, keyed by the instance's node path in the scene.
 Source: https://tekrop.github.io/gdarch/rules/foreign-node-access.html
 
 # `foreign-node-access`
+
+This script looks for a node through another node. It breaks when that node's children or parent change, and you only find out when the line runs.
 
 Flags `get_node()`, `get_node_or_null()`, `has_node()` and
 `get_parent()` called on another node, your own children included, so
@@ -4945,6 +4985,8 @@ Source: https://tekrop.github.io/gdarch/rules/long-node-path.html
 
 # `long-node-path`
 
+This path names every node on the way to its target. Moving or renaming any of them breaks it, and you only find out when the line runs.
+
 Flags a node path with more than `max` segments, in `$`, `%`,
 `get_node()`, `get_node_or_null()` and `has_node()`. Every segment
 counts, `..` and a `%` name included, so with the default `max = 2`,
@@ -5091,6 +5133,8 @@ One entry per lookup, keyed by the node path.
 Source: https://tekrop.github.io/gdarch/rules/node-path-leaves-scene.html
 
 # `node-path-leaves-scene`
+
+This `NodePath` points to a node outside the scene that sets it. The scene only works under a parent that has that node, so you can't run it alone.
 
 Flags an exported `NodePath` value in a `.tscn` file that points
 outside the scene: a path that climbs with `..` above the scene's
@@ -5246,6 +5290,8 @@ Source: https://tekrop.github.io/gdarch/rules/node-search.html
 
 # `node-search`
 
+This script searches for a node by name or type. The scene can't show which node the script needs, and a second match can change the result.
+
 Flags `find_child()` and `find_children()`, on any node. A search
 finds whatever node below matches a name or type, so the script
 depends on nodes it never names, and it walks the subtree on each call.
@@ -5360,6 +5406,8 @@ One entry per lookup, keyed by the call as written with whitespace collapsed.
 Source: https://tekrop.github.io/gdarch/rules/root-attach.html
 
 # `root-attach`
+
+This script adds a node outside its own scene. No scene owns the new node, and you can't reuse or test this scene alone.
 
 Flags `add_child()` called on `get_tree().root` or
 `get_tree().get_root()`, directly or through its `Callable`, as in
@@ -5479,6 +5527,8 @@ One entry per call, keyed by the call as written with whitespace collapsed.
 Source: https://tekrop.github.io/gdarch/rules/root-node-access.html
 
 # `root-node-access`
+
+This lookup names every node from the root to its target. Moving or renaming any of them breaks it, and you only find out when the line runs.
 
 Flags a node lookup that starts at the root of the scene tree:
 `get_node()`, `get_node_or_null()` or `has_node()` called on
@@ -5608,6 +5658,8 @@ One entry per lookup, keyed by the call as written with whitespace collapsed.
 Source: https://tekrop.github.io/gdarch/rules/upward-node-access.html
 
 # `upward-node-access`
+
+This script looks for a node above or beside its own. It only works under the parent it expects, so moving the node breaks the scene.
 
 Flags a script that reaches up the scene tree: a `get_parent()` call
 on the node itself or on `get_viewport()`, and a node path that
@@ -5772,13 +5824,15 @@ How scripts connect and emit signals.
 
 | Rule | What it flags | Presets | Default level |
 |---|---|---|---|
-| [`local-bus-signal`](https://tekrop.github.io/gdarch/rules/local-bus-signal.html) | An event bus signal that only one scene and its child use | `strict` warn | off |
-| [`signal-bubbling`](https://tekrop.github.io/gdarch/rules/signal-bubbling.html) | A signal re-emitted through two or more parents in a row | `recommended` error, `strict` error | error |
-| [`signal-by-name`](https://tekrop.github.io/gdarch/rules/signal-by-name.html) | A signal connected or emitted by its name as a string | `recommended` error, `strict` error | error |
+| [`local-bus-signal`](https://tekrop.github.io/gdarch/rules/local-bus-signal.html) | An autoload signal that only nearby nodes use | `strict` warn | off |
+| [`signal-bubbling`](https://tekrop.github.io/gdarch/rules/signal-bubbling.html) | A signal passed up through two or more parents in a row | `recommended` error, `strict` error | error |
+| [`signal-by-name`](https://tekrop.github.io/gdarch/rules/signal-by-name.html) | A signal named by a string when connected or emitted | `recommended` error, `strict` error | error |
 
 Source: https://tekrop.github.io/gdarch/rules/local-bus-signal.html
 
 # `local-bus-signal`
+
+Only one scene, or a scene and one inside it, uses this signal. Any script can use an autoload, so finding who does means searching the whole project.
 
 Flags a signal of an event bus that only one corner of the project
 uses: every script that emits, connects or awaits it sits in one
@@ -5951,6 +6005,8 @@ One entry per bus signal, keyed by the signal name.
 Source: https://tekrop.github.io/gdarch/rules/signal-bubbling.html
 
 # `signal-bubbling`
+
+Each parent passes this signal on by emitting one of its own. To find where the event starts, you have to open every file on the way.
 
 Flags a signal that bubbles up through two or more parents in a row:
 a node re-emits its child's signal, and its own parent re-emits that
@@ -6127,6 +6183,8 @@ One entry per second re-emit, keyed by the name of the child's signal it connect
 Source: https://tekrop.github.io/gdarch/rules/signal-by-name.html
 
 # `signal-by-name`
+
+Godot looks this name up only when the line runs. If you rename or mistype the signal, the script still loads, then this line fails.
 
 Flags `connect()` and `emit_signal()` called with a string or
 `StringName` literal as the signal name. Godot only checks the name
@@ -8042,12 +8100,13 @@ just install-tools
 
 1. Copy a similar rule to `src/rules/<id>.rs`, with dashes in the ID changed to underscores, and add its `mod` line at the top of `src/rules/mod.rs`. Fill in `declare_rule!`:
     - The `///` doc comment says what the rule flags. A `gdscript` block in it marks each example `# flagged` or `# passes`, and a test checks that the rule agrees. Give at least one of each.
+    - `summary`, `problem` and `help` say what the rule flags, what is wrong and what it costs, and how to fix it. Write them in plain words, for a reader who doesn't know the glossary. A test checks their lengths, their words and that backticks are their only markup.
     - `why` says what Godot does or doesn't prevent, what the sources mean for a Godot project, and gdarch's opinion.
     - `sources` holds at least one source. Each source that isn't about Godot gets a `note` saying so.
     - `baseline` says what the rule's [baseline key](https://tekrop.github.io/gdarch/suppressions.html#the-file) is.
     - `fix` holds prose that names the Godot feature and links its 4.7 docs page, then the files before and after the fix.
 
-    The rule doesn't compile without a source, a `why` and a fix.
+    The rule doesn't compile without a source, a `problem`, a `help`, a `why` and a fix.
 
 2. Add the fix's fixture projects, `tests/fixtures/<id>-fix/before/` and `tests/fixtures/<id>-fix/after/`. A test checks that the rule flags the first and passes the second, and that the page quotes their files as they are.
 3. Write `check`. It reads the whole analyzed project and pushes a violation for each problem. It filters nothing, except that it may read the files that the top-level `wiring-scripts` and `test-files` list. gdarch applies `exclude`, allows and the baseline afterwards.

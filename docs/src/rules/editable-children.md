@@ -7,6 +7,8 @@ tags:
 
 # `editable-children`
 
+This scene turns on Editable Children for a scene it instances. Renaming or moving a node inside that other scene can then break this one.
+
 Flags each subscene that a scene reaches into with Editable Children
 on, once per subscene.
 

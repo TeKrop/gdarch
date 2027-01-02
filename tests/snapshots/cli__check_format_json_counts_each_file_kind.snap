@@ -38,7 +38,7 @@ exit_code: 1
       "path": "level.tscn",
       "message": "2 files depend on each other through 2 dependencies: level.tscn -> stats.tres -> level.tscn",
       "docs_url": "https://tekrop.github.io/gdarch/rules/dependency-cycle.html",
-      "help": "Cut a dependency on the cycle with a signal or a shared third script",
+      "help": "Use a signal one way, or move what the files share into another script",
       "keys": [
         {
           "path": "level.tscn",
@@ -83,7 +83,7 @@ exit_code: 1
       "column": 1,
       "message": "`res://weapons/gun.tscn` names no file or folder",
       "docs_url": "https://tekrop.github.io/gdarch/rules/missing-resource-path.html",
-      "help": "Point the reference at the file's new path or at its `uid://`",
+      "help": "Change it to the file's new path, or to its `uid://`",
       "keys": [
         {
           "path": "level.tscn",
@@ -101,7 +101,7 @@ exit_code: 1
       "column": 1,
       "message": "`res://events.gd` names no file or folder",
       "docs_url": "https://tekrop.github.io/gdarch/rules/missing-resource-path.html",
-      "help": "Point the reference at the file's new path or at its `uid://`",
+      "help": "Change it to the file's new path, or to its `uid://`",
       "keys": [
         {
           "path": "project.godot",
@@ -119,7 +119,7 @@ exit_code: 1
       "column": 1,
       "message": "`res://save/save.gd` names no file or folder",
       "docs_url": "https://tekrop.github.io/gdarch/rules/missing-resource-path.html",
-      "help": "Point the reference at the file's new path or at its `uid://`",
+      "help": "Change it to the file's new path, or to its `uid://`",
       "keys": [
         {
           "path": "project.godot",

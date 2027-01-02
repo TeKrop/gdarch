@@ -89,6 +89,7 @@ declare_rule! {
     meta: Meta {
         id: "public-interface",
         summary: "A class with too many public members",
+        problem: "Other files can use every public method, property and signal of this class. The more it has, the harder it is to change without breaking them.",
         help: "Split the class by what its callers use, or make members private",
         family: Family::Coupling,
         scope: Scope::File,

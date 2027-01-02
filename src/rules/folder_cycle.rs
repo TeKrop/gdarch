@@ -55,8 +55,9 @@ declare_rule! {
     pub(crate) struct FolderCycle {}
     meta: Meta {
         id: "folder-cycle",
-        summary: "A dependency cycle between folder groups",
-        help: "Move the file a wrong-way dependency points to into a folder both use",
+        summary: "Folders that depend on each other",
+        problem: "These folders need each other, so you can't change, move or reuse one alone.",
+        help: "Move what one folder needs from the other into a folder both can use",
         family: Family::Coupling,
         scope: Scope::Tangle,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],

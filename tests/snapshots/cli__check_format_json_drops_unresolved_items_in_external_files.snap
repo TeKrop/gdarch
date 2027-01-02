@@ -40,7 +40,7 @@ exit_code: 1
       "column": 22,
       "message": "`res://addons/missing.gd` names no file or folder",
       "docs_url": "https://tekrop.github.io/gdarch/rules/missing-resource-path.html",
-      "help": "Point the reference at the file's new path or at its `uid://`",
+      "help": "Change it to the file's new path, or to its `uid://`",
       "keys": [
         {
           "path": "app/b.gd",

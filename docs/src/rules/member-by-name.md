@@ -7,6 +7,8 @@ tags:
 
 # `member-by-name`
 
+Godot looks this name up only when the line runs. If you rename or mistype the method or property, the script still loads, then this line fails.
+
 Flags `call()`, `callv()`, `call_deferred()`, `set()` and `get()`
 called with a string or `StringName` literal as the member name, on
 an object the script can tell. On a variable declared with no type,

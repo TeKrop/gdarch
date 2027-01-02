@@ -49,7 +49,8 @@ declare_rule! {
     }
     meta: Meta {
         id: "long-node-path",
-        summary: "A node path with more than `max` segments",
+        summary: "A node path that goes through too many nodes",
+        problem: "This path names every node on the way to its target. Moving or renaming any of them breaks it, and you only find out when the line runs.",
         help: "Mark the node as unique in the editor and reach it with `%Name`",
         family: Family::NodeAccess,
         scope: Scope::Line,

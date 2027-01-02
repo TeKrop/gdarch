@@ -37,6 +37,7 @@ declare_rule! {
     meta: Meta {
         id: "node-search",
         summary: "A `find_child()` or `find_children()` call",
+        problem: "This script searches for a node by name or type. The scene can't show which node the script needs, and a second match can change the result.",
         help: "Export a node property and assign the node in the scene that holds both",
         family: Family::NodeAccess,
         scope: Scope::Line,

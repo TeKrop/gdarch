@@ -56,6 +56,7 @@ declare_rule! {
     meta: Meta {
         id: "upward-node-access",
         summary: "A script that reaches up the scene tree",
+        problem: "This script looks for a node above or beside its own. It only works under the parent it expects, so moving the node breaks the scene.",
         help: "Emit a signal and let the parent connect it",
         family: Family::NodeAccess,
         scope: Scope::Line,

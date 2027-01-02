@@ -52,7 +52,8 @@ declare_rule! {
     meta: Meta {
         id: "foreign-node-access",
         summary: "`get_node()` or `get_parent()` called on another node",
-        help: "Reach the node from your own scene, such as with a `%` unique node",
+        problem: "This script looks for a node through another node. It breaks when that node's children or parent change, and you only find out when the line runs.",
+        help: "Reach the node from your own scene, such as with a `%Name` unique node",
         family: Family::NodeAccess,
         scope: Scope::Line,
         presets: &[(Preset::Strict, Level::Warn)],

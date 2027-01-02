@@ -142,8 +142,9 @@ declare_rule! {
     }
     meta: Meta {
         id: "port-only-use",
-        summary: "Code that names a port's adapter outside the wiring",
-        help: "Type it with the port's `class_name`, and set it in `wiring-scripts` or a scene",
+        summary: "Code that names a subclass of a script in `ports`",
+        problem: "This code names one subclass instead of the base class listed in `ports`. To switch to another subclass, you have to change this code too.",
+        help: "Type it as the base class, and pick the subclass in a scene or `wiring-scripts`",
         family: Family::Boundaries,
         scope: Scope::Line,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],

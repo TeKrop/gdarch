@@ -8,6 +8,8 @@ tags:
 
 # `node-path-leaves-scene`
 
+This `NodePath` points to a node outside the scene that sets it. The scene only works under a parent that has that node, so you can't run it alone.
+
 Flags an exported `NodePath` value in a `.tscn` file that points
 outside the scene: a path that climbs with `..` above the scene's
 root, or an absolute path such as `/root/Level/Player`. A `NodePath`

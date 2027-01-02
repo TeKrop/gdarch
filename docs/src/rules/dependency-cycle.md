@@ -8,6 +8,8 @@ tags:
 
 # `dependency-cycle`
 
+These files depend on each other, directly or through one another. You can't read, test, reuse or move one without the others.
+
 Flags each tangle: two or more project files that all reach each
 other through dependencies other than a `class-ref`. Cut one
 dependency on every cycle to fix it.

@@ -7,6 +7,8 @@ tags:
 
 # `root-attach`
 
+This script adds a node outside its own scene. No scene owns the new node, and you can't reuse or test this scene alone.
+
 Flags `add_child()` called on `get_tree().root` or
 `get_tree().get_root()`, directly or through its `Callable`, as in
 `get_tree().root.add_child.call_deferred(popup)`. A root stored in a

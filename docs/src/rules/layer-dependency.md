@@ -8,6 +8,8 @@ tags:
 
 # `layer-dependency`
 
+Your `layers` don't let this file use the other one. A change to that file can now break a part of the project that shouldn't depend on it.
+
 Flags a dependency that goes against the layers in `layers`. The list
 runs from the top layer to the bottom one. A file may depend on files
 in its own layer and in any layer listed after it. A dependency on a

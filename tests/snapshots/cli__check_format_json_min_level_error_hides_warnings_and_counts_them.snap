@@ -46,7 +46,7 @@ exit_code: 1
       "column": 12,
       "message": "`static var count` keeps state that every user of the class shares",
       "docs_url": "https://tekrop.github.io/gdarch/rules/static-var.html",
-      "help": "Keep the state on an object a scene owns and pass it to its users",
+      "help": "Keep the value in a node or a `Resource`, and pass that to its users",
       "keys": [
         {
           "path": "player.gd",

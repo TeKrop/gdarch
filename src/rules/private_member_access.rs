@@ -29,8 +29,9 @@ declare_rule! {
     pub(crate) struct PrivateMemberAccess {}
     meta: Meta {
         id: "private-member-access",
-        summary: "A `_member` used on anything but `self`",
-        help: "Give the owner a public method, signal or property for it",
+        summary: "A private `_member` used on another object",
+        problem: "A leading `_` marks a member as private. Its owner can change or remove it without notice, and this code would then break.",
+        help: "Add a public method, signal or property to the script that owns it",
         family: Family::Boundaries,
         scope: Scope::Line,
         presets: &[(Preset::Strict, Level::Warn)],

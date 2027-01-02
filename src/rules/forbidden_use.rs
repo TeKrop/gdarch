@@ -82,7 +82,8 @@ declare_rule! {
     }
     meta: Meta {
         id: "forbidden-use",
-        summary: "A dependency that a `forbidden` entry rules out",
+        summary: "A use of a file that a `forbidden` entry rules out",
+        problem: "Your config says this file may not use the other one. Using it ties together two parts of the project that you chose to keep apart.",
         help: "Move the code out of the `from` files, or emit a signal the other file handles",
         family: Family::Boundaries,
         scope: Scope::Line,

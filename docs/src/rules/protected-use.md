@@ -8,6 +8,8 @@ tags:
 
 # `protected-use`
 
+Your config lets only some files use the protected one, and this file isn't in `allow`. A change to the protected file can now break this one.
+
 Flags a direct dependency into protected files from a file that may
 not use them. Each entry of `protected` lists its protected files in
 `paths` and the files that may use them in `allow`. The protected

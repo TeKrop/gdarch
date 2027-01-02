@@ -93,6 +93,7 @@ declare_rule! {
     meta: Meta {
         id: "member-by-name",
         summary: "A method or property named by a string in a call",
+        problem: "Godot looks this name up only when the line runs. If you rename or mistype the method or property, the script still loads, then this line fails.",
         help: "Call the method or use the property, as in `spawn()` or `visible = false`",
         family: Family::Coupling,
         scope: Scope::Line,

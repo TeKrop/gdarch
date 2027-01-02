@@ -8,6 +8,8 @@ tags:
 
 # `signal-bubbling`
 
+Each parent passes this signal on by emitting one of its own. To find where the event starts, you have to open every file on the way.
+
 Flags a signal that bubbles up through two or more parents in a row:
 a node re-emits its child's signal, and its own parent re-emits that
 one again. The second re-emit is flagged, at the place that makes
