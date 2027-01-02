@@ -58,7 +58,7 @@ fn signal_emit(call: &Call) -> Option<Call> {
 /// The `x.emit_signal("sig")` call `call` as an emit of `x.sig`, when its
 /// first argument is a string or `StringName` literal.
 fn named_emit(node: &SyntaxNode, call: &Call) -> Option<Call> {
-    let first = ast::CallExpr::cast(node.clone())?.arguments().next()?;
+    let first = first_argument(node)?;
     let signal = name_literal(&first)?;
     // The key keeps the receiver chain and its `.`, and drops the callee.
     let mut key = call.key.strip_suffix("emit_signal")?.to_string();
@@ -71,13 +71,14 @@ fn named_emit(node: &SyntaxNode, call: &Call) -> Option<Call> {
 }
 
 /// The write `node` makes of a named field, as a call whose callee is the
-/// field (SPEC.md §6.1): `a.b` for `a.b[0] = 1`, `a.b.append(1)` and
-/// `a.set("b", 1)`. `call` is the call `node` is, if it is one.
+/// field (SPEC.md §6.1): `a.b` for `a.b[0] = 1`, `a.b.append(1)`,
+/// `a.b.set(0, 1)` and `a.set("b", 1)`. `call` is the call `node` is, if it is one.
 pub(super) fn write(tree: &SyntaxTree, node: &SyntaxNode, call: Option<&Call>) -> Option<Call> {
     let Some(call) = call else {
         return assignment(tree, node);
     };
     match call.callee() {
+        "set" if has_index(node) => Chain::receiver(node)?.into_write(call.span),
         "set" | "set_deferred" => named_write(node, call),
         method if is_mutating(method) => Chain::receiver(node)?.into_write(call.span),
         _ => None,
@@ -101,11 +102,27 @@ fn assignment(tree: &SyntaxTree, node: &SyntaxNode) -> Option<Call> {
 /// write of `x.field`, when its first argument is a string or `StringName`
 /// literal.
 fn named_write(node: &SyntaxNode, call: &Call) -> Option<Call> {
-    let first = ast::CallExpr::cast(node.clone())?.arguments().next()?;
+    let first = first_argument(node)?;
     let field = name_literal(&first)?;
     let mut chain = Chain::receiver(node)?;
     chain.push_name(&field);
     chain.into_write(call.span)
+}
+
+/// The first argument of the call `node`.
+fn first_argument(node: &SyntaxNode) -> Option<ast::Expr> {
+    ast::CallExpr::cast(node.clone())?.arguments().next()
+}
+
+/// Whether the first argument of the call `node` is an integer literal.
+/// `Object.set` takes a property name, so such a `set()` is a container's.
+fn has_index(node: &SyntaxNode) -> bool {
+    let Some(ast::Expr::Literal(literal)) = first_argument(node) else {
+        return false;
+    };
+    literal
+        .token()
+        .is_some_and(|token| token.kind() == SyntaxKind::INT)
 }
 
 /// Whether `method` changes the `Array`, `Dictionary` or `Packed*Array` it

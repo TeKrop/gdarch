@@ -1179,8 +1179,8 @@ func f():
     }
 
     /// Each write SPEC.md §6.1 counts, and no write for a declaration, a
-    /// comparison, a computed name, a call with no receiver or a receiver
-    /// with no name.
+    /// comparison, a computed name or index, a call with no receiver or a
+    /// receiver with no name.
     #[test]
     fn extract_records_each_write_with_its_written_chain() {
         let source = r#"var x = 1
@@ -1205,6 +1205,13 @@ func f(board, c, name):
 	board.piles.size()
 	if board.piles == c: pass
 	var d = {key = c}
+	board.piles.set(0, c)
+	(board.piles)[1].set(0x1F, c)
+	set(0, c)
+	self.set(0, c)
+	board.piles.set(-1, c)
+	board.piles.set(name, c)
+	board.piles.set_deferred(0, c)
 "#;
         let writes = extract("a.gd", source.as_bytes()).writes;
         insta::assert_json_snapshot!(writes);
