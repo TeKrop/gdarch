@@ -10,6 +10,14 @@ tests/fixtures/forbid/app/calls.gd:11:2: error[calls-through-helpers] Call throu
 tests/fixtures/forbid/app/calls.gd:12:2: error[calls-through-helpers] Call through the helpers. Matches `print`.
 tests/fixtures/forbid/app/calls.gd:12:2: error[print-through-log] Every print() goes through Log. Matches `print`.
 tests/fixtures/forbid/app/calls.gd:13:2: error[calls-through-helpers] Call through the helpers. Matches `print_*`.
+tests/fixtures/forbid/app/card_def.gd:10:5: error[no-runtime-state] A definition holds no runtime state. Matches `*`.
+tests/fixtures/forbid/app/card_def.gd:11:14: error[no-runtime-state] A definition holds no runtime state. Matches `*`.
+tests/fixtures/forbid/app/card_def.gd:12:12: error[no-runtime-state] A definition holds no runtime state. Matches `*`.
+tests/fixtures/forbid/app/card_def.gd:13:5: error[no-runtime-state] A definition holds no runtime state. Matches `*`.
+tests/fixtures/forbid/app/card_def.gd:18:13: error[input-in-one-place] Only the input folder reads input. Matches `_unhandled_*`.
+tests/fixtures/forbid/app/card_def.gd:25:6: error[no-runtime-state] A definition holds no runtime state. Matches `*`.
+tests/fixtures/forbid/app/card_def.gd:27:7: error[input-in-one-place] Only the input folder reads input. Matches `_input`.
+tests/fixtures/forbid/app/card_def.gd:34:7: error[input-in-one-place] Only the input folder reads input. Matches `_input`.
 tests/fixtures/forbid/app/classes.gd:3:12: error[no-timers-or-logs] Time and log through the game clock. Matches `Timer`.
 tests/fixtures/forbid/app/classes.gd:7:10: error[no-timers-or-logs] Time and log through the game clock. Matches `Timer`.
 tests/fixtures/forbid/app/classes.gd:8:14: error[no-timers-or-logs] Time and log through the game clock. Matches `GameLog.Kind`.
@@ -43,5 +51,5 @@ tests/fixtures/forbid/app/writes.gd:10:2: error[board-owns-its-piles] Only Board
 tests/fixtures/forbid/app/writes.gd:13:2: error[board-owns-its-piles] Only Board changes its piles. Matches `board.piles`.
 tests/fixtures/forbid/app/writes.gd:14:2: error[board-owns-its-piles] Only Board changes its piles. Matches `*.stock`.
 
-Checked 14 files (10 gd, 2 tscn, 2 tres) in [TIME], 3 references not resolved, listed in --format json
-Found 37 errors and 2 warnings
+Checked 15 files (11 gd, 2 tscn, 2 tres) in [TIME], 3 references not resolved, listed in --format json
+Found 45 errors and 2 warnings

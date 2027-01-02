@@ -217,6 +217,35 @@ fn write_entry_mistakes_are_errors_with_a_position() {
     insta::assert_snapshot!(config_errors(&names));
 }
 
+/// `func` and `var` take a declared name. `*` alone is an entry of `var` only.
+#[test]
+fn declaration_entry_mistakes_are_errors_with_a_position() {
+    let names = [
+        "forbid-func-string",
+        "forbid-func-empty",
+        "forbid-func-empty-entry",
+        "forbid-func-star",
+        "forbid-func-double-star",
+        "forbid-func-parentheses",
+        "forbid-func-paths-scene",
+        "forbid-var-string",
+        "forbid-var-empty",
+        "forbid-var-empty-entry",
+        "forbid-var-double-star",
+        "forbid-var-bad-character",
+        "forbid-var-paths-scene",
+    ];
+    insta::assert_snapshot!(config_errors(&names));
+}
+
+#[test]
+fn a_duplicate_func_or_var_entry_warns_at_the_repeat() {
+    let outcome = check_with("forbid-declaration-duplicate").unwrap();
+    let warnings: Vec<String> = outcome.warnings.iter().map(ToString::to_string).collect();
+    let root = fixture("config").display().to_string();
+    insta::assert_snapshot!(redact(&warnings.join("\n"), &root));
+}
+
 #[test]
 fn a_duplicate_call_entry_warns_at_the_repeat() {
     let outcome = check_with("forbid-call-duplicate").unwrap();
@@ -453,7 +482,8 @@ fn companion_rules_flag_each_missing_companion_once() {
 /// `GameLog.Kind.MOVE` as `GameLog.Kind`. Its `write` rule keys
 /// each way to write `board.piles` as `board.piles`. Its `scene_property` rule
 /// keys `pivot_offset` on two nodes of `app/panel.tscn` as `pivot_offset`. The
-/// `class` rule keys two `Timer` nodes of `app/hud.tscn` as `Timer`.
+/// `class` rule keys two `Timer` nodes of `app/hud.tscn` as `Timer`. Its `func`
+/// rule keys `_input` in two inner classes as `_input`.
 #[test]
 fn calls_that_differ_in_their_arguments_share_one_baseline_entry() {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("forbid-call-keys");
@@ -477,6 +507,8 @@ fn calls_that_differ_in_their_arguments_share_one_baseline_entry() {
     let entry = "\"rule\": \"tweens-finish-in-motion\",\n      \"path\": \"app/emits.gd\",\n      \"key\": \"tween.finished\",\n      \"count\": 2";
     assert!(baseline.contains(entry), "{baseline}");
     let entry = "\"rule\": \"board-owns-its-piles\",\n      \"path\": \"app/writes.gd\",\n      \"key\": \"board.piles\",\n      \"count\": 4";
+    assert!(baseline.contains(entry), "{baseline}");
+    let entry = "\"rule\": \"input-in-one-place\",\n      \"path\": \"app/card_def.gd\",\n      \"key\": \"_input\",\n      \"count\": 2";
     assert!(baseline.contains(entry), "{baseline}");
     let entry = "\"rule\": \"layout-in-code\",\n      \"path\": \"app/panel.tscn\",\n      \"key\": \"pivot_offset\",\n      \"count\": 2";
     assert!(baseline.contains(entry), "{baseline}");

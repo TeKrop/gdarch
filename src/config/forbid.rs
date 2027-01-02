@@ -58,6 +58,17 @@ pub(crate) struct Forbid {
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "Option<Vec<String>>"))]
     pub(crate) write: Option<Spanned<Vec<Spanned<String>>>>,
+    /// Methods the files must not declare, each a name: `_input`,
+    /// `_*process`. A `func` or `static func` counts, in an inner class too.
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "Option<Vec<String>>"))]
+    pub(crate) func: Option<Spanned<Vec<Spanned<String>>>>,
+    /// Member variables the files must not declare without `@export`, each a
+    /// name: `state`, `_cached_*`, or `*` for every one. A local variable
+    /// never matches.
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "Option<Vec<String>>"))]
+    pub(crate) var: Option<Spanned<Vec<Spanned<String>>>>,
 }
 
 /// The config error of the first `[[forbid]]` field of `forbids` that SPEC.md

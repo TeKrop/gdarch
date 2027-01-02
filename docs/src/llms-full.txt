@@ -243,7 +243,9 @@ Project rules: calls the scripts they cover must not make, listed in
 `call`, class names they must not write and node types their scenes
 must not hold, listed in `class`, signals they must not emit, listed
 in `emit`, scene properties they must not set, listed in
-`scene_property`, and fields they must not write, listed in `write`.
+`scene_property`, fields they must not write, listed in `write`,
+methods they must not declare, listed in `func`, and member
+variables they must not declare without `@export`, listed in `var`.
 
 ```toml
 [[forbid]]
@@ -6221,7 +6223,7 @@ Source: https://tekrop.github.io/gdarch/project-rules.html
 
 The built-in rules check the architecture that most Godot projects share. Your project also has conventions of its own: every `print()` goes through a logger, only the input folder reads `Input`, no script outside the save system opens a file. A project rule checks one of these conventions. You write it as a table in `gdarch.toml`, and gdarch runs it next to the built-ins on every `gdarch check`. There are three kinds:
 
-- A `[[forbid]]` table names code that the files it covers must not hold: calls, class names, node types, signal emits, scene properties and field writes. Each place that matches is a violation.
+- A `[[forbid]]` table names code that the files it covers must not hold: calls, class names, node types, signal emits, scene properties, field writes, methods and member variables. Each place that matches is a violation.
 - A `[[require]]` table names a call that must go with another piece of code: a script with a `_process()` also calls `set_process()`. A script without the call is a violation. See [Required calls](https://tekrop.github.io/gdarch/project-rules.html#required-calls).
 - A `[[companion]]` table gives each source file a companion file or folder, such as a test suite. A source whose companion is missing is a violation. See [Companion files](https://tekrop.github.io/gdarch/project-rules.html#companion-files).
 
@@ -6251,7 +6253,7 @@ A `[[forbid]]` rule needs `id`, `message` and at least one matcher.
 
 ## Matchers
 
-A `[[forbid]]` rule matches what gdarch reads from the parse tree, never lines of text. It compares names as the code writes them, and never reads the contents of a string or a comment. A call split over two lines matches like one on a single line. There are five matchers:
+A `[[forbid]]` rule matches what gdarch reads from the parse tree, never lines of text. It compares names as the code writes them, and never reads the contents of a string or a comment. A call split over two lines matches like one on a single line. There are seven matchers:
 
 | Matcher | Reads | Matches |
 |---|---|---|
@@ -6260,6 +6262,8 @@ A `[[forbid]]` rule matches what gdarch reads from the parse tree, never lines o
 | `emit` | `.gd` | An emit of a named signal, with its receiver as written: `tween.finished.emit()`, and `tween.emit_signal("finished")` with a literal name. |
 | `scene_property` | `.tscn`, `.tres` | A `key = value` property line in a `[node]`, `[sub_resource]` or `[resource]` section, by its key. |
 | `write` | `.gd` | A write of a field, by the chain as written: `board.piles = []`, `board.piles[1][0] = c`, `board.piles.append(c)`, `board.set("piles", c)`. |
+| `func` | `.gd` | A `func` or `static func` declaration, by its name, in an inner class too. |
+| `var` | `.gd` | A member variable declared without an `@export` annotation, by its name, in an inner class too. `@onready var`, `static var` and a property with `get` or `set` count. A local variable doesn't. |
 
 A table with several matchers flags what any of them finds:
 
@@ -6289,6 +6293,8 @@ emit = ["*.finished"]
 class = ["Timer", "GameLog.Entry", "GameLog.*", "*Server2D"]
 scene_property = ["pivot_offset", "theme_override_constants/separation", "shader_parameter/*"]
 write = ["board.piles", "Global.*", "*.face_up"]
+func = ["_input", "_*process"]
+var = ["*"]
 ```
 
 ### `call` and `emit`
@@ -6361,9 +6367,23 @@ gdarch compares names and knows no types, which has these effects:
 - `get_items().append(x)`, `set_indexed()` and a `set()` or `set_deferred()` whose name isn't a literal never match.
 - An entry with no dot, such as `face_up`, also matches a local variable of that name. Limit such a rule with `paths`.
 
+### `func` and `var`
+
+An entry is the declared name alone, with `*` as a glob: `_input`, `_*process`. In `var`, a lone `*` forbids every member variable without `@export`. This rule keeps runtime state out of the scripts of a resource folder:
+
+```toml
+[[forbid]]
+id = "no-state-in-definitions"
+message = "A definition holds no runtime state."
+paths = ["app/definitions/**/*.gd"]
+var = ["*"]
+```
+
+`var` also flags a property that only computes a value, though it holds no state.
+
 ### Config errors and warnings
 
-In every matcher, a string instead of a list, an empty list, an empty entry and a lone `*` are config errors. So is an entry that the matcher's syntax rejects, such as `print()`, `Time..get`, `self.print` or an `emit` entry that ends with `.emit`. The error says what to change.
+In every matcher, a string instead of a list, an empty list, an empty entry and a lone `*`, except in `var`, are config errors. So is an entry that the matcher's syntax rejects, such as `print()`, `Time..get`, `self.print` or an `emit` entry that ends with `.emit`. The error says what to change.
 
 These entries give a config warning:
 
@@ -6371,11 +6391,11 @@ These entries give a config warning:
 - a `class` entry that names no class of the target Godot version, no class of [`extension-classes`](https://tekrop.github.io/gdarch/config.html#extension-classes), no `class_name`, inner class or enum of the project and no node type of a scene the rule reads, or one with `*` that matches none of them;
 - a `class` entry that names an autoload.
 
-gdarch doesn't check the names in `call`, `emit`, `scene_property` and `write` entries, so a typo such as `call = ["prnt"]` flags nothing and gives no warning.
+gdarch doesn't check the names in `call`, `emit`, `scene_property`, `write`, `func` and `var` entries, so a typo such as `call = ["prnt"]` flags nothing and gives no warning.
 
 ## Violations
 
-A `[[forbid]]` rule gives one violation per place that matches, not one per line. The violation covers the whole call for `call` and `emit`, the whole class name for `class` in a script, the `[node]` header for `class` in a scene, and the property from its key to the end of its value for `scene_property`. For `write`, it covers the target of an assignment with its indexes, without the value, or the whole call. When several entries of one list match the same code, the violation names the first of them in config order. Two matchers that match the same code give two violations.
+A `[[forbid]]` rule gives one violation per place that matches, not one per line. The violation covers the whole call for `call` and `emit`, the whole class name for `class` in a script, the `[node]` header for `class` in a scene, and the property from its key to the end of its value for `scene_property`. For `write`, it covers the target of an assignment with its indexes, without the value, or the whole call. For `func` and `var`, it covers the declared name. When several entries of one list match the same code, the violation names the first of them in config order. Two matchers that match the same code give two violations.
 
 The baseline keys a violation by the code rewritten as the narrowest entry that matches it, so reformatting a call, changing an argument or editing the config entry doesn't change the key:
 
@@ -6389,6 +6409,8 @@ The baseline keys a violation by the code rewritten as the narrowest entry that 
 | `class` | `[node name="Tick" type="Timer"]` | `Timer` |
 | `scene_property` | `pivot_offset = Vector2(8, 8)` | `pivot_offset` |
 | `write` | `self.board.piles[1][0] = c`, `board.piles.append(c)`, `board.set("piles", c)` | `board.piles` |
+| `func` | `func _input(event):` | `_input` |
+| `var` | `@onready var label = $Label` | `label` |
 
 ## Fields
 
@@ -6405,6 +6427,8 @@ gdarch rejects unknown keys.
 | `emit` | no | | see [Entries](https://tekrop.github.io/gdarch/project-rules.html#entries) |
 | `scene_property` | no | | see [Entries](https://tekrop.github.io/gdarch/project-rules.html#entries) |
 | `write` | no | | see [Entries](https://tekrop.github.io/gdarch/project-rules.html#entries) |
+| `func` | no | | see [Entries](https://tekrop.github.io/gdarch/project-rules.html#entries) |
+| `var` | no | | see [Entries](https://tekrop.github.io/gdarch/project-rules.html#entries) |
 
 A table with no matcher is a config error.
 
@@ -7638,7 +7662,8 @@ classDiagram
 
 Project rules are the other kind of rule. A team writes them as tables in
 `gdarch.toml`: a `[[forbid]]` table names calls, class names, signal emits,
-scene properties and field writes that the files it covers must not hold, a `[[require]]`
+scene properties, field writes, methods and member variables that the files it
+covers must not hold, a `[[require]]`
 table names a call that each script which declares a method or makes another
 call must also make, and a `[[companion]]` table gives each source file a
 companion. They cite no source, start at `error`, and have no docs page.

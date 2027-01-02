@@ -3,12 +3,11 @@
 use std::ops::Range;
 
 use super::call_entry::CallEntry;
-use super::entries::{Entries, entries, glob};
+use super::entries::{Entries, entries, parse_name};
 use super::{Note, ReadFiles, Rule};
 use crate::config::{Config, Require, When};
 use crate::model::{
     Call, Declaration, DeclarationKind, Error, FileKind, Project, ScriptFacts, Span, Violation,
-    is_name_char,
 };
 
 /// One project rule, built from its `[[require]]` table.
@@ -70,21 +69,9 @@ pub(super) fn build(config: &Config, table: &Require) -> Result<RequireRule, Err
 /// error.
 fn trigger(when: &When) -> Result<Trigger, (Range<usize>, String)> {
     Ok(match when {
-        When::Func(list) => Trigger::Func(entries("when.func", list, parse_func)?),
+        When::Func(list) => Trigger::Func(entries("when.func", list, parse_name)?),
         When::Call(list) => Trigger::Call(entries("when.call", list, CallEntry::parse)?),
     })
-}
-
-/// Checks the `func` entry `text`: a method name, with `*` as a glob.
-fn parse_func(text: &str) -> Result<(), String> {
-    if text.contains("**") {
-        return Err("holds `**`, write `*`".to_string());
-    }
-    let mut chars = text.chars();
-    match chars.find(|&c| !(c == '*' || is_name_char(c))) {
-        Some(bad) => Err(format!("holds `{bad}`, which no method name holds")),
-        None => Ok(()),
-    }
 }
 
 /// Whether `declaration` is a method, static or not.
@@ -129,12 +116,10 @@ fn first_in_file<'r>(matches: impl Iterator<Item = Match<'r>>) -> Option<Match<'
 
 /// The match of `method` with the first of `entries` that globs its name.
 fn func_match<'r>(entries: &'r Entries<()>, method: &'r Declaration) -> Option<Match<'r>> {
-    let mut parsed = entries.parsed.iter();
-    let entry = parsed.find(|entry| glob(&entry.text, &method.name))?;
     Some(Match {
         span: method.span,
         key: &method.name,
-        entry: &entry.text,
+        entry: entries.matching_name(&method.name)?,
     })
 }
 
