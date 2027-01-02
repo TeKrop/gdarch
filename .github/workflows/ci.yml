@@ -59,7 +59,32 @@ jobs:
       - run: just check
       - run: just engine-names-check
 
+  changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      pull-requests: read
+    outputs:
+      markdown_only: ${{ steps.files.outputs.markdown_only }}
+    steps:
+      # A renamed file counts under both names, so renaming `a.rs` to `a.md` is a code change.
+      - id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" \
+            --jq '.[] | .filename, (.previous_filename // empty)' > files.txt
+          if [ -s files.txt ] && ! grep -qv '\.md$' files.txt; then
+            echo "markdown_only=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  # Tests read Markdown files, but `check` runs the same tests on Linux. GitHub counts a skipped
+  # required job as passed, while `paths-ignore` would leave it pending and block the merge.
+  # `!cancelled()` runs the tests when `changes` fails, or is skipped on a push.
   test:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.markdown_only != 'true' }}
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v7
