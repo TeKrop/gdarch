@@ -33,7 +33,7 @@ jobs:
       - name: Push each archive to its channel
         run: |
           set -euo pipefail
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p 'gdarch-*.tar.xz' -p 'gdarch-*.zip' -D dist
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p 'gdarch-*.tar.gz' -p 'gdarch-*-windows-msvc.zip' -D dist
           for archive in dist/*; do
             target=$(basename "$archive"); target=${target#gdarch-}; target=${target%%.*}
             # itch.io tags a channel's platform from "linux", "osx" or "windows" in its name.
@@ -49,7 +49,7 @@ jobs:
             # butler unpacks some archive types itself. Extract them here so every channel gets a plain folder.
             mkdir -p "build/$channel"
             case "$archive" in
-              *.tar.xz) tar -xf "$archive" -C "build/$channel" --strip-components=1 ;;
+              *.tar.gz) tar -xf "$archive" -C "build/$channel" --strip-components=1 ;;
               *.zip) unzip -q "$archive" -d "build/$channel" ;;
             esac
             butler push "build/$channel" "$ITCH_GAME:$channel" --userversion "${TAG#v}"
