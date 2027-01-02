@@ -7,6 +7,8 @@ tags:
 
 # `public-interface`
 
+Other files can use every public method, property and signal of this class. The more it has, the harder it is to change without breaking them.
+
 Flags a class whose public members exceed a max: `func` and `static
 func` against `max-methods`, `var` against `max-properties`, with
 `@export` and `static` ones included, and `signal` against

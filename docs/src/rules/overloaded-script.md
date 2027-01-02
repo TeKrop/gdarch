@@ -7,6 +7,8 @@ tags:
 
 # `overloaded-script`
 
+This script is over the limits for its length and the files it uses, so it probably does several jobs. A change to any of those files can break it.
+
 Flags a script that depends on more than `max-dependencies` distinct
 project files and has at least `min-lines` lines of code. Such a script
 often does several jobs, and it can break whenever any of the files it

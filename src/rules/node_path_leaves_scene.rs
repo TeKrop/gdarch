@@ -54,8 +54,9 @@ declare_rule! {
     pub(crate) struct NodePathLeavesScene {}
     meta: Meta {
         id: "node-path-leaves-scene",
-        summary: "An exported `NodePath` in a scene that points outside it",
-        help: "Leave the export empty and set it on the instance in the parent scene",
+        summary: "An exported `NodePath` that points outside its scene",
+        problem: "This `NodePath` points outside its own scene. The scene depends on a node it doesn't hold, so it may not work when you run it alone or use it elsewhere.",
+        help: "Clear it here, export it on the scene's root, and set it in the parent scene",
         family: Family::NodeAccess,
         scope: Scope::Line,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],

@@ -7,6 +7,8 @@ tags:
 
 # `static-var`
 
+Any script can change this value, and it carries over from one scene or test to the next. That makes the code that uses it hard to follow.
+
 Flags every public `static var`, in any script, with or without
 `class_name`. A static variable belongs to the class, so every
 instance and every script that names the class reads and writes the

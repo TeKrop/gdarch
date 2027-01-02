@@ -65,11 +65,16 @@ fn level_name_in(meta: &Meta, preset: Preset) -> &'static str {
     meta.level_in(preset).map_or("off", Level::name)
 }
 
-/// The Markdown page of one built-in: its prose, diagram, how to fix it, why it
+/// The Markdown page of one built-in: its problem, prose, diagram, how to fix it, why it
 /// exists, settings, presets, baseline key and sources.
 fn rule_page(builtin: &Registered) -> String {
     let meta = &builtin.meta;
-    let mut page = format!("# `{}`\n\n{}", meta.id, prose(builtin.docs));
+    let mut page = format!(
+        "# `{}`\n\n{}\n\n{}",
+        meta.id,
+        meta.problem,
+        prose(builtin.docs)
+    );
     if let Some(diagram) = meta.diagram {
         let _ = write!(page, "\n## Diagram\n\n```mermaid\n{diagram}```\n");
     }
@@ -287,10 +292,11 @@ mod tests {
     fn rule_prints_the_list_a_page_or_an_unknown_rule_error() {
         let list = rule_docs(None).unwrap();
         assert!(list.starts_with("| rule |"), "{list}");
-        let row = "| dependency-cycle | coupling | recommended, strict | error | A dependency cycle between files |";
+        let row = "| dependency-cycle | coupling | recommended, strict | error | Files that depend on each other |";
         assert!(list.lines().any(|line| line == row), "{list}");
         let page = rule_docs(Some("dependency-cycle")).unwrap();
-        assert!(page.starts_with("# `dependency-cycle`\n"), "{page}");
+        let start = "# `dependency-cycle`\n\nEach of these files needs the others, directly or through one another.";
+        assert!(page.starts_with(start), "{page}");
         let error = rule_docs(Some("no-such-rule")).unwrap_err();
         assert!(matches!(error, Error::UnknownRule { id } if id == "no-such-rule"));
     }

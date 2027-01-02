@@ -52,8 +52,9 @@ declare_rule! {
     pub(crate) struct StaticVar {}
     meta: Meta {
         id: "static-var",
-        summary: "A public `static var`, which is global state",
-        help: "Keep the state on an object a scene owns and pass it to its users",
+        summary: "A public `static var`, which any script can change",
+        problem: "Any script can change this value, and it carries over from one scene or test to the next. That makes the code that uses it hard to follow.",
+        help: "Keep the value in a node or a `Resource`, and pass that to its users",
         family: Family::Coupling,
         scope: Scope::Line,
         presets: &[(Preset::Strict, Level::Warn)],

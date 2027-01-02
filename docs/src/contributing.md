@@ -22,12 +22,13 @@ just install-tools
 
 1. Copy a similar rule to `src/rules/<id>.rs`, with dashes in the ID changed to underscores, and add its `mod` line at the top of `src/rules/mod.rs`. Fill in `declare_rule!`:
     - The `///` doc comment says what the rule flags. A `gdscript` block in it marks each example `# flagged` or `# passes`, and a test checks that the rule agrees. Give at least one of each.
+    - `summary`, `problem` and `help` say what the rule flags, what is wrong and what it costs, and how to fix it. Write them in plain words, for a reader who doesn't know the glossary. A test checks their lengths, their words and that backticks are their only markup.
     - `why` says what Godot does or doesn't prevent, what the sources mean for a Godot project, and gdarch's opinion.
     - `sources` holds at least one source. Each source that isn't about Godot gets a `note` saying so.
     - `baseline` says what the rule's [baseline key](suppressions.md#the-file) is.
     - `fix` holds prose that names the Godot feature and links its 4.7 docs page, then the files before and after the fix.
 
-    The rule doesn't compile without a source, a `why` and a fix.
+    The rule doesn't compile without a source, a `problem`, a `help`, a `why` and a fix.
 
 2. Add the fix's fixture projects, `tests/fixtures/<id>-fix/before/` and `tests/fixtures/<id>-fix/after/`. A test checks that the rule flags the first and passes the second, and that the page quotes their files as they are.
 3. Write `check`. It reads the whole analyzed project and pushes a violation for each problem. It filters nothing, except that it may read the files that the top-level `wiring-scripts` and `test-files` list. gdarch applies `exclude`, allows and the baseline afterwards.

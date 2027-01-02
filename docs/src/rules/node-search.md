@@ -7,6 +7,8 @@ tags:
 
 # `node-search`
 
+This script searches for a node by name or type. The scene can't show which node the script needs, and a second match can change the result.
+
 Flags `find_child()` and `find_children()`, on any node. A search
 finds whatever node below matches a name or type, so the script
 depends on nodes it never names, and it walks the subtree on each call.

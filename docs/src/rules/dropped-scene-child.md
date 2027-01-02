@@ -8,6 +8,8 @@ tags:
 
 # `dropped-scene-child`
 
+This scene adds a node inside another scene without Editable Children. Godot drops that node, with no warning, when it saves or exports the scene.
+
 Flags a scene that adds a node below a node inside a subscene X
 without `[editable path="X"]`, once per subscene. Godot drops the
 node when it saves or exports the scene.

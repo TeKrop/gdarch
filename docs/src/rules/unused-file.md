@@ -7,6 +7,8 @@ tags:
 
 # `unused-file`
 
+gdarch found no way for the game to reach this file, tests aside. It probably never runs, but you still read it and keep it working.
+
 Flags a project file that nothing reaches from a root. A file that no
 root reaches never runs, but the team still reads it, keeps it working
 and finds it in searches.

@@ -7,6 +7,8 @@ tags:
 
 # `allowed-autoloads`
 
+This autoload isn't in the rule's `allow` list. Any script can use and change an autoload, so bugs that involve one are hard to trace.
+
 Flags an autoload in `project.godot` whose name isn't in `allow`.
 Every autoload is global state that any file can reach, so this rule
 keeps the set to the ones the team agreed on.

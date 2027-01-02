@@ -44,8 +44,9 @@ declare_rule! {
     pub(crate) struct DroppedSceneChild {}
     meta: Meta {
         id: "dropped-scene-child",
-        summary: "A node added inside a subscene that Godot drops on save",
-        help: "Add the node in the subscene's own scene, or below the instance's root",
+        summary: "An added node that Godot drops when it saves the scene",
+        problem: "This scene adds a node inside another scene without Editable Children. Godot drops that node, with no warning, when it saves or exports the scene.",
+        help: "Add the node in the other scene itself, or right under its instance here",
         family: Family::Boundaries,
         scope: Scope::Line,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],

@@ -7,6 +7,8 @@ tags:
 
 # `class-ref-cycle`
 
+These files depend on each other, and at least one of them uses another's `class_name`. You can't read, test or reuse one without the others.
+
 Flags each tangle that needs a `class-ref` dependency: two or more
 project files that all reach each other through dependencies, where
 the files don't reach each other without the `class-ref` ones. Cut one

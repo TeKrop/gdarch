@@ -7,6 +7,8 @@ tags:
 
 # `long-node-path`
 
+Moving or renaming a node on this path can break it, and you only find out when the line runs. The longer the path, the more nodes it depends on.
+
 Flags a node path with more than `max` segments, in `$`, `%`,
 `get_node()`, `get_node_or_null()` and `has_node()`. Every segment
 counts, `..` and a `%` name included, so with the default `max = 2`,

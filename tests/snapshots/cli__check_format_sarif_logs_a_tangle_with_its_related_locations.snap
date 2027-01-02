@@ -25,13 +25,13 @@ exit_code: 1
             {
               "id": "dependency-cycle",
               "shortDescription": {
-                "text": "A dependency cycle between files"
+                "text": "Files that depend on each other"
               },
               "fullDescription": {
-                "text": "A dependency cycle between files"
+                "text": "Files that depend on each other"
               },
               "help": {
-                "text": "Cut a dependency on the cycle with a signal or a shared third script"
+                "text": "Use a signal one way, or move what the files share into another script"
               },
               "helpUri": "https://tekrop.github.io/gdarch/rules/dependency-cycle.html"
             }

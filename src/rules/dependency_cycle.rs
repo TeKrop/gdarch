@@ -63,8 +63,9 @@ declare_rule! {
     }
     meta: Meta {
         id: "dependency-cycle",
-        summary: "A dependency cycle between files",
-        help: "Cut a dependency on the cycle with a signal or a shared third script",
+        summary: "Files that depend on each other",
+        problem: "Each of these files needs the others, directly or through one another. You can't read, test, reuse or move one alone.",
+        help: "Use a signal one way, or move what the files share into another script",
         family: Family::Coupling,
         scope: Scope::Tangle,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],

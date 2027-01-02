@@ -7,6 +7,8 @@ tags:
 
 # `foreign-node-access`
 
+This script looks for a node through another node. It can break when that node's children or parent change, and you only find out when the line runs.
+
 Flags `get_node()`, `get_node_or_null()`, `has_node()` and
 `get_parent()` called on another node, your own children included, so
 `$Hud.get_node("Label")` is flagged. The script then depends on how

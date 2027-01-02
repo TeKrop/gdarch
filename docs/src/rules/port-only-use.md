@@ -8,6 +8,8 @@ tags:
 
 # `port-only-use`
 
+This code names one subclass instead of the base class listed in `ports`. To switch to another subclass, you have to change this code too.
+
 Flags code that names an adapter of a declared port, outside the
 adapter's own file and the `wiring-scripts`. In a wiring script, it
 flags only the type of what the script keeps and of a value that

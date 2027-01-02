@@ -23,8 +23,9 @@ declare_rule! {
     }
     meta: Meta {
         id: "allowed-autoloads",
-        summary: "An autoload that isn't in `allow`",
-        help: "Add the autoload to `allow`, or make it a node the scene owns",
+        summary: "An autoload missing from the `allow` list",
+        problem: "This autoload isn't in the rule's `allow` list. Any script can use and change an autoload, so bugs that involve one are hard to trace.",
+        help: "Add the autoload to `allow`, or make it a node of the scene that needs it",
         family: Family::Coupling,
         scope: Scope::Line,
         presets: &[(Preset::Strict, Level::Warn)],

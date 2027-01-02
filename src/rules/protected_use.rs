@@ -87,8 +87,9 @@ declare_rule! {
     }
     meta: Meta {
         id: "protected-use",
-        summary: "A use of protected files from a file outside `allow`",
-        help: "Go through a file that `allow` covers instead",
+        summary: "A use of a protected file by a file outside `allow`",
+        problem: "Your config lets only some files use the protected one, and this file isn't in `allow`. A change to the protected file can now break this one.",
+        help: "Go through a file in `allow`, or add this file to `allow` if it belongs there",
         family: Family::Boundaries,
         scope: Scope::Line,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],

@@ -8,6 +8,8 @@ tags:
 
 # `forbidden-use`
 
+Your config says this file may not use the other one. Using it makes one part of the project depend on another that you chose to keep apart.
+
 Flags a direct dependency from files that may not use other files.
 Each entry of `forbidden` lists the files that depend in `from` and
 the files they may not use in `to`.

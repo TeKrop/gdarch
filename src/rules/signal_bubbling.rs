@@ -49,8 +49,9 @@ declare_rule! {
     pub(crate) struct SignalBubbling {}
     meta: Meta {
         id: "signal-bubbling",
-        summary: "A signal re-emitted through two or more parents in a row",
-        help: "Connect to the emitter directly (%Name or @export), or use an event bus",
+        summary: "A signal passed up through two or more parents in a row",
+        problem: "Each parent passes this signal on by emitting one of its own. To find where the event starts, you have to open every file on the way.",
+        help: "Connect to the node where the signal starts, or use a signal on an autoload",
         family: Family::Signals,
         scope: Scope::Line,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],

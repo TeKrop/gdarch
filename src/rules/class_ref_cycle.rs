@@ -55,8 +55,9 @@ declare_rule! {
     }
     meta: Meta {
         id: "class-ref-cycle",
-        summary: "A dependency cycle between files that needs a class-ref",
-        help: "Cut a dependency on the cycle with a signal or a shared third script",
+        summary: "Files that need each other through a `class_name`",
+        problem: "These files depend on each other, and at least one of them uses another's `class_name`. You can't read, test or reuse one without the others.",
+        help: "Use a signal one way, or move what the files share into another script",
         family: Family::Coupling,
         scope: Scope::Tangle,
         presets: &[(Preset::Strict, Level::Warn)],

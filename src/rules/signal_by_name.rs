@@ -21,8 +21,9 @@ declare_rule! {
     pub(crate) struct SignalByName {}
     meta: Meta {
         id: "signal-by-name",
-        summary: "A signal connected or emitted by its name as a string",
-        help: "Use the signal's property, as in `pressed.connect(handler)`",
+        summary: "A signal named by a string when connected or emitted",
+        problem: "Godot looks this name up only when the line runs. If you rename or mistype the signal, the script still loads, then this line fails.",
+        help: "Use the signal itself: `pressed.connect(handler)` or `died.emit()`",
         family: Family::Signals,
         scope: Scope::Line,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],

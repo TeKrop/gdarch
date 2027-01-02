@@ -57,8 +57,9 @@ declare_rule! {
     }
     meta: Meta {
         id: "layer-dependency",
-        summary: "A dependency that goes against the order of `layers`",
-        help: "Move the code the lower layer needs down, or emit a signal from below",
+        summary: "A use of a file that your `layers` don't allow",
+        problem: "Your `layers` don't let this file use the other one. A change to that file can now break a part of the project that shouldn't depend on it.",
+        help: "Move the code both files need to a lower layer, or emit a signal instead",
         family: Family::Boundaries,
         scope: Scope::Line,
         presets: &[(Preset::Recommended, Level::Error), (Preset::Strict, Level::Error)],

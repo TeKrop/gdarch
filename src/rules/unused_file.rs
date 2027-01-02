@@ -44,8 +44,9 @@ declare_rule! {
     }
     meta: Meta {
         id: "unused-file",
-        summary: "A file that no root reaches",
-        help: "Tests don't count: delete it, add to `entries`, or `test-files` if test code",
+        summary: "A file that the game doesn't seem to use",
+        problem: "gdarch found no way for the game to reach this file, tests aside. It probably never runs, but you still read it and keep it working.",
+        help: "Delete it, list it in `entries`, or in `test-files` if it is test code",
         family: Family::Coupling,
         scope: Scope::File,
         presets: &[(Preset::Strict, Level::Warn)],

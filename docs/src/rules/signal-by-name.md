@@ -8,6 +8,8 @@ tags:
 
 # `signal-by-name`
 
+Godot looks this name up only when the line runs. If you rename or mistype the signal, the script still loads, then this line fails.
+
 Flags `connect()` and `emit_signal()` called with a string or
 `StringName` literal as the signal name. Godot only checks the name
 when the line runs, so a typo or a renamed signal fails at that point

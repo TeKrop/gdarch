@@ -25,13 +25,13 @@ exit_code: 1
             {
               "id": "folder-cycle",
               "shortDescription": {
-                "text": "A dependency cycle between folder groups"
+                "text": "Folders that depend on each other"
               },
               "fullDescription": {
-                "text": "A dependency cycle between folder groups"
+                "text": "Folders that depend on each other"
               },
               "help": {
-                "text": "Move the file a wrong-way dependency points to into a folder both use"
+                "text": "Move what one folder needs from the other into a folder both can use"
               },
               "helpUri": "https://tekrop.github.io/gdarch/rules/folder-cycle.html"
             }

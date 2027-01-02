@@ -101,6 +101,9 @@ pub(crate) struct Meta {
     /// for `gdarch rule`'s list and the tables of the rules index, the family
     /// pages and the presets page.
     pub(crate) summary: &'static str,
+    /// What is wrong and what it costs the reader, as one or two sentences of
+    /// at most 160 characters, which the rule's page shows under its title.
+    pub(crate) problem: &'static str,
     /// How to fix a violation, as an imperative phrase under 80 characters
     /// with no full stop, which `full` and `json` print with each violation.
     pub(crate) help: &'static str,
@@ -287,7 +290,7 @@ pub(crate) trait Builtin: Rule + DeserializeOwned + 'static {
 /// Wraps a built-in's struct and implements [`Builtin`] with its `META`,
 /// copying the struct's `///` comment into `DOCS`. The struct's fields are
 /// its settings, deserialized from its `[rules]` entry. A built-in with no
-/// source, no `why` or no fix fails to compile.
+/// source, no `problem`, no `help`, no `why` or no fix fails to compile.
 macro_rules! declare_rule {
     (
         $(#[doc = $doc:literal])*
@@ -313,6 +316,10 @@ macro_rules! declare_rule {
         const _: () = assert!(
             !<$name as $crate::rules::Builtin>::META.sources.is_empty(),
             "a built-in rule cites at least one source"
+        );
+        const _: () = assert!(
+            !<$name as $crate::rules::Builtin>::META.problem.is_empty(),
+            "a built-in rule says what is wrong"
         );
         const _: () = assert!(
             !<$name as $crate::rules::Builtin>::META.help.is_empty(),
@@ -966,6 +973,7 @@ mod tests {
     const OVERLOADED: Meta = Meta {
         id: "overloaded-script",
         summary: "",
+        problem: "",
         help: "",
         family: Family::Coupling,
         scope: Scope::File,
@@ -1435,6 +1443,58 @@ mod tests {
                 !help.ends_with('.'),
                 "{id}: help {help:?} must have no full stop"
             );
+        }
+    }
+
+    #[test]
+    fn every_problem_is_short_and_ends_with_a_full_stop() {
+        for builtin in builtins() {
+            let Meta { id, problem, .. } = builtin.meta;
+            let length = problem.chars().count();
+            assert!(
+                length <= 160,
+                "{id}: problem {problem:?} has {length} characters, the limit is 160"
+            );
+            assert!(
+                problem.ends_with('.'),
+                "{id}: problem {problem:?} must end with a full stop"
+            );
+        }
+    }
+
+    /// The words of gdarch's own vocabulary that SPEC.md §12.3 keeps out of the rule texts.
+    const GLOSSARY_WORDS: [&str; 6] = [
+        "tangle",
+        "folder group",
+        "class-ref",
+        "subscene",
+        "cycle",
+        "link",
+    ];
+
+    /// Fails when `text`, a text of the rule `id`, uses a glossary word or markup besides backticks.
+    fn assert_plain_words(id: &str, text: &str) {
+        let lower = text.to_lowercase();
+        let word = GLOSSARY_WORDS.iter().find(|word| lower.contains(**word));
+        assert_eq!(word, None, "{id}: {text:?} uses a word of the glossary");
+        assert!(
+            text.matches('`').count().is_multiple_of(2),
+            "{id}: {text:?} leaves a backtick open"
+        );
+        let has_markup = text
+            .split('`')
+            .step_by(2)
+            .any(|plain| plain.contains(['*', '_', '[', ']', '<', '>', '#', '\n']));
+        assert!(!has_markup, "{id}: {text:?} has markup besides backticks");
+    }
+
+    #[test]
+    fn every_rule_text_is_in_plain_words_with_backticks_as_the_only_markup() {
+        for builtin in builtins() {
+            let meta = builtin.meta;
+            assert_plain_words(meta.id, meta.summary);
+            assert_plain_words(meta.id, meta.problem);
+            assert_plain_words(meta.id, meta.help);
         }
     }
 

@@ -112,6 +112,7 @@ declare_rule! {
     meta: Meta {
         id: "overloaded-script",
         summary: "A large script that depends on many files",
+        problem: "This script is over the limits for its length and the files it uses, so it probably does several jobs. A change to any of those files can break it.",
         help: "Split the script so each part does one job and uses fewer files",
         family: Family::Coupling,
         scope: Scope::File,

@@ -7,6 +7,8 @@ tags:
 
 # `local-bus-signal`
 
+Only one scene, or a scene and one inside it, uses this signal. Any script can use an autoload, so finding who does means searching the whole project.
+
 Flags a signal of an event bus that only one corner of the project
 uses: every script that emits, connects or awaits it sits in one
 scene, or in a scene and a scene it instances directly. A script attached in

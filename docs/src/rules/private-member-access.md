@@ -7,6 +7,8 @@ tags:
 
 # `private-member-access`
 
+A leading `_` marks a member as private. The script that declares it can change or remove it without notice, and this code would then break.
+
 Flags `x._name`, a member with a leading `_` read or called on
 anything but `self`. The style guide of Godot's scripting language
 marks private functions and variables with that `_`, so the script

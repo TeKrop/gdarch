@@ -8,6 +8,8 @@ tags:
 
 # `root-node-access`
 
+This lookup depends on where nodes sit under the root. Moving or renaming one on the way breaks it, and you only find out when the line runs.
+
 Flags a node lookup that starts at the root of the scene tree:
 `get_node()`, `get_node_or_null()` or `has_node()` called on
 `get_tree().root` or `get_tree().get_root()`, and a node path that

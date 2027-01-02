@@ -8,6 +8,8 @@ tags:
 
 # `folder-cycle`
 
+These folders need each other, so you can't change, move or reuse one alone.
+
 Flags each tangle of folder groups: two or more groups in the same
 folder that all reach each other through dependencies, even when no
 file pair forms a cycle. Cut or move dependencies until the groups

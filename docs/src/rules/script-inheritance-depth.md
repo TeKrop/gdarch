@@ -7,6 +7,8 @@ tags:
 
 # `script-inheritance-depth`
 
+To understand this class, you have to read every class it inherits from, and a change to any of them can break it.
+
 Flags a class more than `max` project classes deep in its `extends`
 chain. A deep chain spreads one object's behavior over many files,
 and a change near the top reaches every class below it.
