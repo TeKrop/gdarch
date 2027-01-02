@@ -142,6 +142,7 @@ gdarch compares names and knows no types, which has these effects:
 
 - An alias doesn't match: `var p = board.piles`, then `p.clear()`.
 - A method of the same name on another object matches. `game.log.clear()` counts as a write of `game.log` even when `log` is a node.
+- `set()` on an array or a dictionary doesn't count as a write of it. `board.piles.set(0, c)` writes nothing, and `board.piles.set("k", c)` writes `board.piles.k`.
 - `board["stock"] = c` writes `board`, not `board.stock`.
 - `Global.size.x = 3` writes `Global.size.x`. When your rule is about `size`, also list `Global.size.*`.
 - `get_items().append(x)`, `set_indexed()` and a `set()` or `set_deferred()` whose name isn't a literal never match.

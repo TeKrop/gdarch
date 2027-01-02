@@ -203,8 +203,10 @@ impl Chain {
 
     /// What `expr` indexes or wraps, when the chain drops brackets.
     fn unwrapped(&self, expr: &ast::Expr) -> Option<ast::Expr> {
+        if self.brackets == Brackets::Kept {
+            return None;
+        }
         match expr {
-            _ if self.brackets == Brackets::Kept => None,
             ast::Expr::Subscript(subscript) => subscript.base(),
             ast::Expr::Paren(paren) => paren.inner(),
             _ => None,
@@ -248,8 +250,8 @@ impl Chain {
 
     /// Writes the segments of `call`'s callee with its last one called,
     /// when that one is a name: `get_tree()`, `a.get_tree()`, `super.make()`.
-    /// Otherwise the whole call is one written segment, as `callbacks[0]()`
-    /// or `super()`.
+    /// Otherwise the whole call is one written segment, as `super()`, or
+    /// `callbacks[0]()` when the chain keeps brackets.
     fn walk_call(&mut self, call: &ast::CallExpr) {
         let (key_len, segments_len) = (self.key.len(), self.segments.len());
         // `super()` writes no segment here, so it falls to the written one.
