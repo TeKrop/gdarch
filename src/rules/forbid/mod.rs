@@ -1,7 +1,8 @@
 //! `[[forbid]]` project rules: calls the files they cover must not make,
 //! class names they must not write or give a node, signals they must not
-//! emit, scene properties they must not set, fields they must not write, and
-//! methods and member variables they must not declare (SPEC.md §6).
+//! emit, scene properties they must not set, fields they must not write, methods
+//! and member variables they must not declare, and files they must not load
+//! (SPEC.md §6).
 use std::collections::BTreeSet;
 use std::ops::Range;
 use std::sync::OnceLock;
@@ -12,7 +13,7 @@ use class_entry::{ClassEntry, Classes};
 
 use super::call_entry::CallEntry;
 use super::entries::{Entries, Entry, entries, parse_name};
-use super::{ALL_READ_TYPES, Note, ReadFiles, Rule};
+use super::{ALL_READ_TYPES, Note, PathMatcher, ReadFiles, Rule};
 use crate::config::{Config, Forbid};
 use crate::model::{
     Call, DeclarationKind, Error, FileKind, Project, Scene, SceneNode, ScriptFacts, Span,
@@ -21,6 +22,7 @@ use crate::model::{
 
 mod class_entry;
 mod declared_name;
+mod loaded_path;
 mod scene_property;
 
 /// One project rule, built from its `[[forbid]]` table.
@@ -51,6 +53,7 @@ struct Matchers {
     funcs: Entries<()>,
     /// Each a glob on the name of a member variable, in its text.
     vars: Entries<()>,
+    loads: Entries<PathMatcher>,
 }
 
 /// Builds the project rule of `forbid`. Fails on what [`Config`] can't check
@@ -83,10 +86,11 @@ fn matchers(forbid: &Forbid) -> Result<Matchers, (Range<usize>, String)> {
         &forbid.write,
         &forbid.func,
         &forbid.var,
+        &forbid.load,
     ];
     if lists.iter().all(|list| list.is_none()) {
         let message = "the table names no matcher, add `call`, `class`, `emit`, \
-                       `scene_property`, `write`, `func` or `var`"
+                       `scene_property`, `write`, `func`, `var` or `load`"
             .to_string();
         return Err((forbid.id.span(), message));
     }
@@ -102,6 +106,7 @@ fn matchers(forbid: &Forbid) -> Result<Matchers, (Range<usize>, String)> {
         writes: optional_entries("write", forbid.write.as_ref(), CallEntry::parse_write)?,
         funcs: optional_entries("func", forbid.func.as_ref(), parse_name)?,
         vars: optional_entries("var", forbid.var.as_ref(), parse_name)?,
+        loads: optional_entries("load", forbid.load.as_ref(), loaded_path::parse)?,
     })
 }
 
@@ -341,6 +346,7 @@ impl ProjectRule {
             writes,
             funcs,
             vars,
+            loads,
         } = &self.matchers;
         let duplicates = calls
             .duplicates
@@ -350,10 +356,12 @@ impl ProjectRule {
             .chain(&scene_properties.duplicates)
             .chain(&writes.duplicates)
             .chain(&funcs.duplicates)
-            .chain(&vars.duplicates);
+            .chain(&vars.duplicates)
+            .chain(&loads.duplicates);
         let duplicates = duplicates.map(|(span, message)| Note::at(span.clone(), message.clone()));
         duplicates
             .chain(self.class_notes(project, classes))
+            .chain(loaded_path::load_notes(project, loads))
             .collect()
     }
 }
@@ -362,13 +370,13 @@ impl Matchers {
     /// Whether the rule reads the project file `file` by its type: `call`,
     /// `emit`, `write`, `func` and `var` read `.gd` files, `class` reads
     /// `.gd` and `.tscn` files, `scene_property` reads `.tscn` and `.tres`
-    /// files (SPEC.md §6.1).
+    /// files, and `load` reads all three (SPEC.md §6.1).
     fn reads_type(&self, file: &str) -> bool {
         match FileKind::of(file) {
             Some(FileKind::Script) => self.reads_scripts(),
             // A `.tres` file holds no node.
-            Some(FileKind::Scene) if is_tres(file) => self.reads_properties(),
-            Some(FileKind::Scene) => self.reads_properties() || self.reads_classes(),
+            Some(FileKind::Scene) if is_tres(file) => self.reads_resources(),
+            Some(FileKind::Scene) => self.reads_resources() || self.reads_classes(),
             _ => false,
         }
     }
@@ -376,6 +384,7 @@ impl Matchers {
     /// Whether the rule reads `.gd` files.
     const fn reads_scripts(&self) -> bool {
         self.reads_classes()
+            || self.reads_loads()
             || !(self.calls.parsed.is_empty()
                 && self.emits.parsed.is_empty()
                 && self.writes.parsed.is_empty()
@@ -388,14 +397,20 @@ impl Matchers {
         !self.classes.parsed.is_empty()
     }
 
-    /// Whether the rule reads properties, in `.tscn` and `.tres` files.
-    const fn reads_properties(&self) -> bool {
-        !self.scene_properties.parsed.is_empty()
+    /// Whether the rule reads loads, in files of every type.
+    const fn reads_loads(&self) -> bool {
+        !self.loads.parsed.is_empty()
+    }
+
+    /// Whether the rule reads properties or loads, in `.tscn` and `.tres`
+    /// files.
+    const fn reads_resources(&self) -> bool {
+        self.reads_loads() || !self.scene_properties.parsed.is_empty()
     }
 
     /// The file types the rule reads, as a config error names them.
     const fn read_types(&self) -> &'static str {
-        match (self.reads_scripts(), self.reads_properties()) {
+        match (self.reads_scripts(), self.reads_resources()) {
             (true, true) => ALL_READ_TYPES,
             (false, true) => "`.tscn` or `.tres`",
             _ if self.reads_classes() => "`.gd` or `.tscn`",
@@ -418,6 +433,7 @@ impl Rule for ProjectRule {
             writes,
             funcs,
             vars,
+            loads,
         } = &self.matchers;
         self.check_entries(project, calls, |script| &script.calls, out);
         self.check_classes(project, classes, out);
@@ -426,6 +442,7 @@ impl Rule for ProjectRule {
         self.check_entries(project, writes, |script| &script.writes, out);
         self.check_declarations(project, funcs, DeclarationKind::is_method, out);
         self.check_declarations(project, vars, DeclarationKind::is_unexported_var, out);
+        self.check_loads(project, loads, out);
     }
 
     fn review(&self, project: &Project) -> Result<Vec<Note>, Note> {

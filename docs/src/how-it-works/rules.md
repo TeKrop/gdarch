@@ -74,8 +74,8 @@ classDiagram
 
 Project rules are the other kind of rule. A team writes them as tables in
 `gdarch.toml`: a `[[forbid]]` table names calls, class names, signal emits,
-scene properties, field writes, methods and member variables that the files it
-covers must not hold, a `[[require]]` table names a call that each script which
+scene properties, field writes, methods, member variables and loads that the
+files it covers must not hold, a `[[require]]` table names a call that each script which
 declares a method or makes another call must also make, and a `[[companion]]`
 table gives each source file a companion. They cite no source, start at
 `error`, and have no docs page.

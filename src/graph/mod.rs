@@ -1,4 +1,5 @@
 //! Resolves references across files into dependencies, and finds tangles.
+mod loads;
 mod missing;
 mod node_paths;
 mod reach;
@@ -6,6 +7,7 @@ mod receivers;
 mod resolver;
 mod tangles;
 
+use std::cmp::Reverse;
 use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -43,7 +45,7 @@ pub(crate) fn build(
     files: Vec<String>,
     on_disk: OnDisk,
     Facts {
-        scripts: script_facts,
+        scripts,
         mut scenes,
         uid_files,
         import_paths,
@@ -54,44 +56,44 @@ pub(crate) fn build(
     listed: ListedFiles,
 ) -> Project {
     let moved_scenes = take_moved_scenes(&mut scenes);
-    let (scripts, scenes) = (script_facts.as_slice(), scenes.as_slice());
     let project_files: BTreeSet<&str> = files.iter().map(String::as_str).collect();
     let mut warnings = Vec::new();
     let resolver = Resolver {
-        scripts: scripts_by_path(scripts),
-        declared: declared(scripts),
-        constants: constants(scripts),
-        classes: class_paths(scripts, &mut warnings),
+        scripts: scripts_by_path(&scripts),
+        declared: declared(&scripts),
+        constants: constants(&scripts),
+        classes: class_paths(&scripts, &mut warnings),
         autoloads: autoload_paths(settings),
-        uids: uid_paths(scenes, &uid_files, &project_files, &mut warnings),
+        uids: uid_paths(&scenes, &uid_files, &project_files, &mut warnings),
         asset_uids: asset_uids(&uid_files, &project_files, &on_disk.existing),
         files: project_files,
         on_disk: &on_disk,
         extension_classes,
         godot,
     };
-    let resolved = resolve_all(scripts, scenes, &resolver);
+    let resolved = resolve_all(&scripts, &scenes, &resolver);
     Project {
         tangles: tangles(&files, &resolved.dependencies),
         dependencies: resolved.dependencies,
         unresolved: resolved.unresolved,
+        loads: loads::loads(&scripts, &scenes, &resolver),
         signal_flows: resolved.signal_flows,
         root_scripts: resolved.root_scripts,
         event_buses: node_paths::event_buses(&resolver),
         listed,
-        missing_paths: missing::missing_paths(scripts, scenes, settings, &resolver),
+        missing_paths: missing::missing_paths(&scripts, &scenes, settings, &resolver),
         autoloads: settings.autoloads.clone(),
         reach: reach::reach(&files, settings, &import_paths, resolved.uses, &resolver),
-        class_depths: class_depths(scripts, &resolver),
-        overrides: overrides(scripts, &resolver),
-        chain_origins: receivers::chain_origins(scripts, &resolver),
-        scenes: node_paths::analyzed_scenes(scenes, moved_scenes, &resolver),
-        inherited_scenes: inherited_scenes(scenes, &resolver),
+        class_depths: class_depths(&scripts, &resolver),
+        overrides: overrides(&scripts, &resolver),
+        chain_origins: receivers::chain_origins(&scripts, &resolver),
+        scenes: node_paths::analyzed_scenes(&scenes, moved_scenes, &resolver),
+        inherited_scenes: inherited_scenes(&scenes, &resolver),
         warnings,
         godot,
         // Last, since the resolver borrows them.
         disk_files: on_disk.files,
-        scripts: into_by_path(script_facts),
+        scripts: into_by_path(scripts),
         files,
     }
 }
@@ -292,18 +294,24 @@ fn uid_paths<'f>(
     uids
 }
 
-/// The uids of the `.uid` and `.import` files in `uid_files` whose file is on
-/// disk but is no project file, such as a shader or a texture. Like a
-/// `.uid` file, an `.import` file left behind by a move names nothing.
+/// The path of the file each uid of the `.uid` and `.import` files in
+/// `uid_files` names, when that file is on disk but is no project file, such
+/// as a shader or a texture. Like a `.uid` file, an `.import` file left behind
+/// by a move names nothing. The first in path order wins.
 fn asset_uids<'f>(
     uid_files: &'f [UidFile],
     files: &BTreeSet<&str>,
     existing: &BTreeSet<String>,
-) -> BTreeSet<&'f str> {
+) -> BTreeMap<&'f str, &'f str> {
     let assets = uid_files
         .iter()
         .filter(|file| !files.contains(file.path.as_str()) && existing.contains(&file.path));
-    assets.map(|file| file.uid.as_str()).collect()
+    let mut pairs: Vec<(&str, &str)> = assets
+        .map(|file| (file.uid.as_str(), file.path.as_str()))
+        .collect();
+    // `collect` keeps the last pair of a key, so the first path comes last.
+    pairs.sort_by_key(|&(_, path)| Reverse(path));
+    pairs.into_iter().collect()
 }
 
 /// The path of each singleton autoload, as `project.godot` writes it, by

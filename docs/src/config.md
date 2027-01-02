@@ -69,8 +69,9 @@ Project rules: calls the scripts they cover must not make, listed in
 must not hold, listed in `class`, signals they must not emit, listed
 in `emit`, scene properties they must not set, listed in
 `scene_property`, fields they must not write, listed in `write`,
-methods they must not declare, listed in `func`, and member
-variables they must not declare without `@export`, listed in `var`.
+methods they must not declare, listed in `func`, member variables
+they must not declare without `@export`, listed in `var`, and files
+they must not load, listed in `load`.
 
 ```toml
 [[forbid]]

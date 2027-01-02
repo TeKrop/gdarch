@@ -79,6 +79,17 @@ pub(crate) struct MissingPath {
     pub(crate) path: String,
 }
 
+/// A file that a script or scene loads, for the `load` matcher (SPEC.md §6.1).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Load {
+    /// The path of the loaded file from the project root. The file may be no
+    /// project file, or not exist.
+    pub(crate) path: String,
+    /// The string literal or the first name of the constant in a script, the
+    /// `[ext_resource]` header in a scene.
+    pub(crate) span: Span,
+}
+
 /// Each tangle's member files, sorted, and the tangles sorted by first member.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Tangles {
@@ -129,6 +140,10 @@ pub(crate) struct Project {
     /// Every reference that names a class, file or `ext_resource` gdarch
     /// can't find, or `load()`s a path that is no literal, sorted.
     pub(crate) unresolved: Vec<Unresolved>,
+    /// The files each script, scene and resource loads, by its path, in file
+    /// order. It holds assets too, which make no dependency. A file that
+    /// loads none has no entry.
+    pub(crate) loads: BTreeMap<String, Vec<Load>>,
     /// Every signal flow, sorted.
     pub(crate) signal_flows: Vec<SignalFlow>,
     /// The script of each singleton autoload that declares only signals, an

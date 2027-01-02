@@ -28,7 +28,7 @@
       }
     },
     "forbid": {
-      "description": "Project rules: calls the scripts they cover must not make, listed in\n`call`, class names they must not write and node types their scenes\nmust not hold, listed in `class`, signals they must not emit, listed\nin `emit`, scene properties they must not set, listed in\n`scene_property`, fields they must not write, listed in `write`,\nmethods they must not declare, listed in `func`, and member\nvariables they must not declare without `@export`, listed in `var`.",
+      "description": "Project rules: calls the scripts they cover must not make, listed in\n`call`, class names they must not write and node types their scenes\nmust not hold, listed in `class`, signals they must not emit, listed\nin `emit`, scene properties they must not set, listed in\n`scene_property`, fields they must not write, listed in `write`,\nmethods they must not declare, listed in `func`, member variables\nthey must not declare without `@export`, listed in `var`, and files\nthey must not load, listed in `load`.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/Forbid"
@@ -1015,6 +1015,17 @@
         "id": {
           "description": "The rule's kebab-case ID, which `[rules]` and custom presets name.",
           "type": "string"
+        },
+        "load": {
+          "description": "Files the files must not load, each a glob relative to the project\nroot: `app/**/*.png`, or `art/` for every file below it. A `load()` or\n`preload()` in a script and an `[ext_resource]` in a scene count.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "default": null,
+          "items": {
+            "type": "string"
+          }
         },
         "message": {
           "description": "What the violation says, on one line.",

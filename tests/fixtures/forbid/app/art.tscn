@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" uid="uid://b1card" path="res://app/old_card.jpg" id="1_uid"]
+[ext_resource type="Texture2D" uid="uid://unknown" path="res://app/ui/card.png" id="2_path"]
+[ext_resource type="Texture2D" path="ui/card.png" id="3_relative"]
+[ext_resource type="Material" path="res://app/glow.tres" id="4_glow"]
+
+[node name="Art" type="Node2D"]
+
+[node name="Front" type="Sprite2D" parent="."]
+texture = ExtResource("1_uid")
+
+[node name="Back" type="Sprite2D" parent="."]
+texture = ExtResource("1_uid")

@@ -15,7 +15,7 @@ mod members;
 mod parent;
 mod path;
 
-use path::{is_user_path, relative_path};
+use path::{base, is_user_path, relative_path};
 
 /// The tables a reference resolves through.
 pub(super) struct Resolver<'f> {
@@ -29,9 +29,9 @@ pub(super) struct Resolver<'f> {
     pub(super) classes: BTreeMap<&'f str, &'f str>,
     pub(super) autoloads: BTreeMap<&'f str, &'f str>,
     pub(super) uids: BTreeMap<&'f str, &'f str>,
-    /// The uids of files on disk that are no project files, such as a
-    /// texture's in its `.import` file or a shader's in its `.uid` file.
-    pub(super) asset_uids: BTreeSet<&'f str>,
+    /// The path of each file on disk that is no project file, by its uid, such
+    /// as a texture's in its `.import` file or a shader's in its `.uid` file.
+    pub(super) asset_uids: BTreeMap<&'f str, &'f str>,
     pub(super) files: BTreeSet<&'f str>,
     /// Every file and folder on disk, project file or not. The hidden ones
     /// make no dependency.
@@ -58,13 +58,7 @@ impl<'f> Resolver<'f> {
     /// What `reference` in the file `from` points to.
     pub(super) fn resolve(&self, from: &str, reference: &Reference) -> Resolution {
         let mechanism = reference.mechanism;
-        // Godot resolves a relative preload() against the script's folder,
-        // and a relative load() against res://.
-        let base = if mechanism == Mechanism::Load {
-            ""
-        } else {
-            from
-        };
+        let base = base(from, mechanism);
         match &reference.target {
             Target::Class(name) => self.resolve_name(from, reference, name, Position::Type),
             Target::Value(name) => self.resolve_name(from, reference, name, Position::Value),
@@ -242,7 +236,7 @@ impl<'f> Resolver<'f> {
 
     /// Whether a project file or another file on disk has the uid `uid`.
     pub(super) fn is_known_uid(&self, uid: &str) -> bool {
-        self.uids.contains_key(uid) || self.asset_uids.contains(uid)
+        self.uids.contains_key(uid) || self.asset_uids.contains_key(uid)
     }
 
     /// The project file of an `ext_resource`: by `uid` when it is known, else
@@ -255,10 +249,8 @@ impl<'f> Resolver<'f> {
         uid: Option<&str>,
         path: &str,
     ) -> Option<String> {
-        match uid.filter(|uid| self.is_known_uid(uid)) {
-            Some(uid) => self.uids.get(uid).map(|found| (*found).to_string()),
-            None => self.resolve_path(from, path),
-        }
+        let resolved = self.entry_path(from, uid, path);
+        resolved.filter(|path| self.files.contains(path.as_str()))
     }
 
     /// Whether the script at `path`, or a project script it extends,
@@ -279,14 +271,9 @@ impl<'f> Resolver<'f> {
         self.resolve_resource(&scene.path, entry.uid.as_deref(), &entry.path)
     }
 
-    /// A `uid://` path through the uid table, or any other path through
-    /// `relative_path`. `None` unless it names a project file.
+    /// The project file `path` names, as the file `from` writes it.
     pub(super) fn resolve_path(&self, from: &str, path: &str) -> Option<String> {
-        let resolved = if path.starts_with("uid://") {
-            self.uids.get(path).map(|path| (*path).to_string())
-        } else {
-            relative_path(from, path)
-        };
+        let resolved = self.named_path(from, path);
         resolved.filter(|path| self.files.contains(path.as_str()))
     }
 

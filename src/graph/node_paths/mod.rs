@@ -683,7 +683,7 @@ script = ExtResource("2")
             classes: BTreeMap::new(),
             autoloads: BTreeMap::new(),
             uids: BTreeMap::new(),
-            asset_uids: BTreeSet::new(),
+            asset_uids: BTreeMap::new(),
             files: files.iter().copied().collect(),
             on_disk: &on_disk,
             extension_classes: &extension_classes,

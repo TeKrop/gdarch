@@ -83,8 +83,9 @@ struct Raw {
     /// must not hold, listed in `class`, signals they must not emit, listed
     /// in `emit`, scene properties they must not set, listed in
     /// `scene_property`, fields they must not write, listed in `write`,
-    /// methods they must not declare, listed in `func`, and member
-    /// variables they must not declare without `@export`, listed in `var`.
+    /// methods they must not declare, listed in `func`, member variables
+    /// they must not declare without `@export`, listed in `var`, and files
+    /// they must not load, listed in `load`.
     #[serde(default)]
     forbid: Vec<Forbid>,
     /// Project rules: a call that each script which declares a method or makes
@@ -592,9 +593,14 @@ fn rule_level(
 
 /// The error for a glob written as a `res://` path, which config globs never are.
 pub(crate) fn res_path_error(pattern: &str) -> Option<String> {
+    res_path_problem(pattern).map(|problem| format!("`{pattern}` {problem}"))
+}
+
+/// What is wrong with a glob written as a `res://` path.
+fn res_path_problem(pattern: &str) -> Option<&'static str> {
     pattern
         .contains("res://")
-        .then(|| format!("`{pattern}` is a res:// path, write it relative to the project root"))
+        .then_some("is a res:// path, write it relative to the project root")
 }
 
 /// The config error when `message`, the message of the project rule `id`,
@@ -653,15 +659,20 @@ fn validate_paths<'a>(
 /// Why the project rule glob `pattern` can't name project files, if it can't.
 fn path_error(pattern: &str) -> Option<String> {
     if pattern.is_empty() {
-        Some("a path can't be empty".to_string())
-    } else if pattern.starts_with('/') || Path::new(pattern).is_absolute() {
-        Some(format!(
-            "`{pattern}` is absolute, write it relative to the project root"
-        ))
+        return Some("a path can't be empty".to_string());
+    }
+    path_problem(pattern).map(|problem| format!("`{pattern}` {problem}"))
+}
+
+/// What is wrong with the project rule glob `pattern`, which isn't empty, if
+/// it can't name a file of the project.
+pub(crate) fn path_problem(pattern: &str) -> Option<&'static str> {
+    if pattern.starts_with('/') || Path::new(pattern).is_absolute() {
+        Some("is absolute, write it relative to the project root")
     } else if pattern.split('/').any(|segment| segment == "..") {
-        Some(format!("`{pattern}` leaves the project with `..`"))
+        Some("leaves the project with `..`")
     } else {
-        res_path_error(pattern)
+        res_path_problem(pattern)
     }
 }
 

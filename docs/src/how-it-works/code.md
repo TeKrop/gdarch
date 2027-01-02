@@ -35,6 +35,7 @@ Tests may import any module. `strata.toml` lists these dependencies, and
 | Resolution and tangles | `src/graph/` | `Dependency`, `Confidence`, `Project` |
 | Node paths and signals | `src/graph/node_paths/` | `SignalFlow`, `ComposedNode` |
 | Missing paths | `src/graph/missing.rs` | `MissingPath`, in `src/model/analysis.rs` |
+| Loaded files | `src/graph/loads.rs` | `Load`, in `src/model/analysis.rs` |
 | Engine names | `src/engine.rs`, `src/engine/<version>/*.txt` | `GodotVersion` |
 | Rules | `src/rules/` | `Rule`, `Meta`, `Source`, `Strength` |
 | Project rules | `src/rules/forbid/`, `src/rules/require.rs`, `src/rules/companion.rs`, `src/config/forbid.rs`, `src/config/require.rs`, `src/config/companion.rs` | `ProjectRule`, `RequireRule`, `CompanionRule` |
@@ -50,6 +51,6 @@ Tests may import any module. `strata.toml` lists these dependencies, and
 reference through the class, autoload, uid and file tables. `node_paths/`
 resolves node lookups against each scene's composed tree, and its
 `signals.rs` builds the `signal-connect` dependencies and the signal flows.
-`tangles.rs` finds tangles, and `missing.rs` finds resource paths that name
-nothing on disk. `receivers.rs` resolves the member chains and elements that
-`member-by-name` reads.
+`tangles.rs` finds tangles, `loads.rs` finds the file each load names, and
+`missing.rs` finds resource paths that name nothing on disk. `receivers.rs`
+resolves the member chains and elements that `member-by-name` reads.
