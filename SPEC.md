@@ -1716,6 +1716,7 @@ Runs on `pull_request` and on `push` to `main`. A `concurrency` group per ref ca
 ### 16.2 Versioning
 
 - PR titles are Conventional Commits. Allowed types: `feat fix perf refactor docs test build ci chore revert`. Scopes are optional and free. A breaking change uses `!`.
+- A PR that changes only the editor plugin takes the scope `editor-plugin`, such as `fix(editor-plugin): Keep the dock's position`. Its changelog line then starts with `*(editor-plugin)*`. A PR that also changes the CLI doesn't take it. CI doesn't check this.
 - Repo settings: squash-only merges, squash title `PR_TITLE`, squash message `BLANK`.
 - `release-plz.toml`: `git_only = true`, `semver_check = false`, `features_always_increment_minor = false`, the default. In 0.x, `feat` and `fix` bump the patch version and a breaking change bumps the minor.
 - The first release is v0.1, version `0.1.0`. Features after it ship as 0.1.x. v0.2 is the next major step, and so on through 0.x.
@@ -1724,6 +1725,8 @@ Runs on `pull_request` and on `push` to `main`. A `concurrency` group per ref ca
 ### 16.3 Release PR (`release-plz.yml`)
 
 Runs `release-plz release-pr` on every push to `main`, which bumps `Cargo.toml` and writes `CHANGELOG.md` from PR titles. It never runs `release-plz release`, because dist tags and publishes (16.4). It uses a GitHub App token (Contents and Pull requests read and write) minted with `actions/create-github-app-token` from two secrets, so CI runs on the release PR. The repo setting "Allow GitHub Actions to create and approve pull requests" is on.
+
+release-plz counts a commit only when it changes a file that `cargo package` lists (`crates/release_plz_core/src/command/update/updater.rs`, `release-plz-v0.5.1`, lines 1011-1036). Any other commit opens no release PR and gets no changelog line. That is why the crate holds the editor plugin's code (18.1): a fix of the plugin alone opens the release PR like a fix of the CLI. The plugin and the CLI share one version, so that release also publishes a CLI that didn't change. The user chooses when to merge it.
 
 After `release-pr`, when release-plz opened or updated a release PR, the job checks out its branch and runs the drift tests of Getting started and `llms-full.txt` with `GDARCH_UPDATE_DOCS` set. The GitHub Actions workflow on Getting started installs the release in `GDARCH_VERSION`, and a test fails until that line names the version in `Cargo.toml`. It also runs the test that writes the version into the editor plugin's `plugin.cfg` (14). When these files change, the job commits them as the app's bot user and pushes with the app token, so CI runs again. release-plz closes a release PR that has a commit by an author whose login doesn't end in `[bot]`, so a commit by any other author would close the PR. CI fails on release-plz's own commit and passes once the docs commit lands.
 
@@ -1833,7 +1836,7 @@ The first version changes no file of the project. Later work has its own issues:
 | `editor/project.godot` | makes `editor/` a project Godot opens, and turns GDScript warnings into errors |
 | `editor/STORE.md` | the text of the store page (18.9) |
 
-- `exclude` in `Cargo.toml` names `/editor/`, so the crate leaves it out.
+- `exclude` in `Cargo.toml` gets `"/editor/*"`, then `"!/editor/addons/"`. The crate holds the plugin's code, so release-plz counts its commits (16.3), and leaves out the rest of `editor/`. The prototype's 23 KB of code added 1.1% to the `.crate` file.
 - The plugin's scripts name each other with relative `preload` paths, because `just plugin-lint` copies them out of `addons/` (18.7).
 - `plugin.cfg` has the version of `Cargo.toml` (16.3).
 
@@ -1984,7 +1987,7 @@ The tests are a plain GDScript script with no test addon, run with `godot --head
 
 Every release builds the zip. The user uploads it only when the plugin's folder changed since the last upload, or when the pinned gdarch brings something to the dock.
 
-Open: release-plz ignores a commit that changes only files the crate leaves out, so a fix of the plugin alone starts no release. [How a change to the editor plugin alone gets released](https://github.com/TeKrop/gdarch/issues/432) decides what to do.
+A change under `editor/addons/` opens the release PR and gets a changelog line (16.3). A change to the tests, `project.godot` or `STORE.md` alone doesn't, and ships nothing to users.
 
 ### 18.9 The store, itch.io and publishing
 
@@ -2010,8 +2013,8 @@ Images are `.webp`, 1920x1080 recommended, 1280x720 at least, 600 KB at most. Th
 1. Download the zip from the GitHub Release.
 2. Install it in a new project, on 4.7 and on 4.8.
 3. Click `Download gdarch`, then open a violation in a script and one in a scene. Go through the manual checklist of 18.7.
-4. If something fails, stop. The fix ships in a later release.
-5. Upload the zip to the store, with the version and the useful lines of the changelog.
+4. If something fails, stop. Merge the fix with the scope `editor-plugin` (16.2), then merge the release PR it opens, and start again with that release.
+5. Upload the zip to the store, with the version and the changelog lines that start with `*(editor-plugin)*`, from every release since the last upload. Add the CLI's lines that change what the dock shows.
 6. Run `itch-plugin.yml` with the same tag (16.6).
 7. Update `STORE.md` and the screenshots if the dock changed.
 
@@ -2072,7 +2075,7 @@ Places where the tickets left a gap or disagreed, and the reading this spec take
 - **`[[forbid]]` keys after the regex.** [The baseline key of a project rule violation](https://github.com/TeKrop/gdarch/issues/325) changed the key text of one rule kind and kept `baseline_version` at 1, since the file format doesn't change. A baseline written with regex keys (`print(`) gets stale entries (9.4) once its rules are rewritten, and `gdarch baseline --add` records the new keys. A version bump would have made every older baseline an error, even one with no `[[forbid]]` entry.
 - **Glob matching.** Only `ignore` is named, for the walk and gitignore patterns. Matching the other config globs is an implementation detail.
 - **Quotes** in every source still need checking against the `/en/4.8/` pages before a rule page cites them. The abmarnie quotes were checked on 2026-11-15.
-- **Editor plugin.** [How the editor plugin gets its binary](https://github.com/TeKrop/gdarch/issues/406) says macOS was not tested, and [Testing, packaging and listing the editor plugin](https://github.com/TeKrop/gdarch/issues/409) changed that to "in CI only", so 18.3 rewrites the hint the dock shows. The tickets leave three details open, which this spec fills in: the temporary file's name follows the prototype (18.2), the plugin holds the texts of the rows for stale entries and warnings (18.5), and `just plugin-lint` runs in the Linux CI job (16.1).
+- **Editor plugin.** [How the editor plugin gets its binary](https://github.com/TeKrop/gdarch/issues/406) says macOS was not tested, and [Testing, packaging and listing the editor plugin](https://github.com/TeKrop/gdarch/issues/409) changed that to "in CI only", so 18.3 rewrites the hint the dock shows. The second ticket also left all of `editor/` out of the crate, and [How a change to the editor plugin alone gets released](https://github.com/TeKrop/gdarch/issues/432) put `editor/addons/` back in (18.1). The tickets leave three details open, which this spec fills in: the temporary file's name follows the prototype (18.2), the plugin holds the texts of the rows for stale entries and warnings (18.5), and `just plugin-lint` runs in the Linux CI job (16.1).
 
 ## Decision index
 
@@ -2133,5 +2136,6 @@ Places where the tickets left a gap or disagreed, and the reading this spec take
 | [Plain-language explanations of the rules](https://github.com/TeKrop/gdarch/issues/407) | `rules` in the JSON, `problem`, plain words |
 | [How the dock behaves](https://github.com/TeKrop/gdarch/issues/408) | triggers, failures, settings |
 | [Testing, packaging and listing the editor plugin](https://github.com/TeKrop/gdarch/issues/409) | `editor/`, tests, zip, store, itch.io |
+| [How a change to the editor plugin alone gets released](https://github.com/TeKrop/gdarch/issues/432) | `editor/addons/` in the crate, the `editor-plugin` scope |
 | [What the JSON adds for the dock](https://github.com/TeKrop/gdarch/issues/413) | `cycle`, `pairs`, `node`, `output-v3.json` |
 | [The editor plugin's page on the docs site](https://github.com/TeKrop/gdarch/issues/415) | `editor-plugin.md` |
