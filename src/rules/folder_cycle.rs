@@ -263,7 +263,7 @@ fn violation(
         .flat_map(|&(&pair, deps)| deps.iter().map(move |&d| (d, pair)))
         .collect();
     dependencies.sort();
-    let pairs: BTreeSet<(&str, &str)> = dependencies
+    let distinct_pairs: BTreeSet<(&str, &str)> = dependencies
         .iter()
         .map(|(d, _)| (d.from.as_str(), d.to.as_str()))
         .collect();
@@ -276,10 +276,10 @@ fn violation(
             "{} folder groups depend on each other through {} folder dependencies ({} file pairs): {}",
             members.len(),
             inner.len(),
-            pairs.len(),
+            distinct_pairs.len(),
             cycle.join(" -> ")
         ),
-        key: pairs
+        key: distinct_pairs
             .iter()
             .map(|&(from, to)| (from.to_string(), to.to_string()))
             .collect(),

@@ -216,23 +216,23 @@ pub(super) fn violation<'d>(
         .filter(|d| is_member(&d.from) && is_member(&d.to))
         .collect();
     let file_pairs = inner.iter().map(|d| (d.from.as_str(), d.to.as_str()));
-    let pairs: BTreeSet<(&str, &str)> = file_pairs.clone().collect();
+    let distinct_pairs: BTreeSet<(&str, &str)> = file_pairs.clone().collect();
     // An all-external tangle keeps an external path, so the engine drops it.
     let path = members
         .iter()
         .find(|member| !is_external(member))
         .unwrap_or(&members[0]);
-    let cycle = shortest_cycle(path, &pairs);
+    let cycle = shortest_cycle(path, &distinct_pairs);
     Violation {
         rule: rule.into(),
         path: path.clone(),
         message: format!(
             "{} files depend on each other through {} dependencies: {}",
             members.len(),
-            pairs.len(),
+            distinct_pairs.len(),
             cycle.join(" -> ")
         ),
-        key: pairs
+        key: distinct_pairs
             .iter()
             .map(|&(from, to)| (from.to_string(), to.to_string()))
             .collect(),

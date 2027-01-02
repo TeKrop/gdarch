@@ -161,7 +161,7 @@ One pretty-printed document. [`schema/output-v3.json`](https://github.com/TeKrop
 | `violations[].rule` | The rule ID |
 | `violations[].level` | `error` fails the run, `warn` doesn't |
 | `violations[].path`, `line`, `column` | Where the violation is, relative to the project root. A cycle or a whole-file violation has no `line` or `column`. |
-| `violations[].node` | For a line in a `.tscn`, the node it is about, as a path from the scene root that `get_node()` on the root takes, and `.` for the root: the `[node]` itself, the `from` node of a `[connection]` or the node an `[editable]` names. Any other section, such as `[ext_resource]`, has no `node`. |
+| `violations[].node` | The node that a line in a `.tscn` is about. It is a path from the scene root, which `get_node()` on the root takes. `.` is the root. A `[node]` section gives itself, a `[connection]` its `from` node and an `[editable]` the node it names. Any other section, such as `[ext_resource]`, has no `node`. |
 | `violations[].message` | What is wrong at that place |
 | `violations[].docs_url` | The rule's page |
 | `violations[].help` | The fix in one line |
