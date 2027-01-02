@@ -14,4 +14,5 @@ func _enter_tree() -> void:
 
 func _exit_tree() -> void:
 	remove_dock(_dock)
-	_dock.queue_free()
+	# The editor never frees a queued node when it quits, and the dock stops its check when freed.
+	_dock.free()
