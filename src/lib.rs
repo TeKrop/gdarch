@@ -390,8 +390,9 @@ fn holds_a_file(project: &model::Project, focus_path: &str) -> bool {
 }
 
 /// What the reporters need: `violations`, the unresolved references and the
-/// scenes of `project`, the paths from the cwd, and the text of each file in `files` that a violation with a line
-/// names, at that line or in its related entries.
+/// scenes of `project`, the paths from the cwd, and the text of each file in
+/// `files` that a violation with a line names, at that line or in its
+/// related entries.
 fn report(
     root: &Path,
     files: Vec<model::SourceFile>,

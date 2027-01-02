@@ -250,7 +250,10 @@ fn rule<'a>(violation: &'a Violation, report: &'a Report) -> Option<JsonRule<'a>
         }),
         RuleOrigin::Project => Some(JsonRule {
             title: &violation.rule,
-            problem: report.project_messages.get(&*violation.rule)?,
+            problem: report
+                .project_messages
+                .get(&*violation.rule)
+                .map_or(violation.message.as_str(), String::as_str),
         }),
         RuleOrigin::Baseline => None,
     }

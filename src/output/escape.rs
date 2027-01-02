@@ -82,6 +82,7 @@ fn escaped_violation(violation: &Violation) -> Violation {
             .map(String::as_str)
             .map(escaped_string)
             .collect(),
+        // Only json reads these, and it writes the raw violation.
         cycle: violation.cycle.clone(),
         pairs: violation.pairs.clone(),
         member_kind: violation.member_kind,

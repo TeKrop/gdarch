@@ -450,10 +450,11 @@ fn check_format_json_puts_each_related_entry_of_a_tangle_in_one_pair() {
             .unwrap();
         let document: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
         let violations = document["violations"].as_array().unwrap();
-        let tangles = violations
+        let tangles: Vec<_> = violations
             .iter()
-            .filter(|found| !found["members"].is_null());
-        let mut checked = 0;
+            .filter(|found| !found["members"].is_null())
+            .collect();
+        assert!(!tangles.is_empty(), "{fixture} has no tangle");
         for tangle in tangles {
             let pairs = tangle["pairs"].as_array().unwrap();
             let indexes = pairs
@@ -462,11 +463,9 @@ fn check_format_json_puts_each_related_entry_of_a_tangle_in_one_pair() {
             let mut indexes: Vec<u64> = indexes.map(|index| index.as_u64().unwrap()).collect();
             indexes.sort_unstable();
             let related = tangle["related"].as_array().unwrap();
-            let every_index: Vec<u64> = (0..).zip(related).map(|(index, _)| index).collect();
-            assert_eq!(indexes, every_index, "{tangle:#}");
-            checked += 1;
+            let every_index: Vec<u64> = (0..).take(related.len()).collect();
+            assert_eq!(indexes, every_index, "{fixture}: {tangle:#}");
         }
-        assert!(checked > 0, "{fixture} has no tangle");
     }
 }
 
