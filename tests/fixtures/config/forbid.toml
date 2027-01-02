@@ -83,3 +83,19 @@ id = "board-owns-its-piles"
 message = "Only Board changes its piles."
 paths = ["app/"]
 write = ["board.piles", "*.stock"]
+
+# `_input` in two inner classes gives two violations under one key. A call to
+# `_input()` passes, since only a declaration counts.
+[[forbid]]
+id = "input-in-one-place"
+message = "Only the input folder reads input."
+paths = ["app/"]
+func = ["_input", "_unhandled_*"]
+
+# `*` alone is an entry of `var` only. `@export` variables, constants and local
+# variables pass.
+[[forbid]]
+id = "no-runtime-state"
+message = "A definition holds no runtime state."
+paths = ["app/card_def.gd"]
+var = ["*"]

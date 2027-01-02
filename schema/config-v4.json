@@ -28,7 +28,7 @@
       }
     },
     "forbid": {
-      "description": "Project rules: calls the scripts they cover must not make, listed in\n`call`, class names they must not write and node types their scenes\nmust not hold, listed in `class`, signals they must not emit, listed\nin `emit`, scene properties they must not set, listed in\n`scene_property`, and fields they must not write, listed in `write`.",
+      "description": "Project rules: calls the scripts they cover must not make, listed in\n`call`, class names they must not write and node types their scenes\nmust not hold, listed in `class`, signals they must not emit, listed\nin `emit`, scene properties they must not set, listed in\n`scene_property`, fields they must not write, listed in `write`,\nmethods they must not declare, listed in `func`, and member\nvariables they must not declare without `@export`, listed in `var`.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/Forbid"
@@ -1001,6 +1001,17 @@
             "type": "string"
           }
         },
+        "func": {
+          "description": "Methods the files must not declare, each a name: `_input`,\n`_*process`. A `func` or `static func` counts, in an inner class too.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "default": null,
+          "items": {
+            "type": "string"
+          }
+        },
         "id": {
           "description": "The rule's kebab-case ID, which `[rules]` and custom presets name.",
           "type": "string"
@@ -1022,6 +1033,17 @@
         },
         "scene_property": {
           "description": "Scene and resource properties the files must not set, each a key as\nGodot stores it, with any quotes removed: `pivot_offset`,\n`theme_override_constants/separation`. `*` matches across `/`:\n`shader_parameter/*`.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "default": null,
+          "items": {
+            "type": "string"
+          }
+        },
+        "var": {
+          "description": "Member variables the files must not declare without `@export`, each a\nname: `state`, `_cached_*`, or `*` for every one. A local variable\nnever matches.",
           "type": [
             "array",
             "null"

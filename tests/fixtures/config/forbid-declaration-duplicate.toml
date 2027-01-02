@@ -1,0 +1,5 @@
+[[forbid]]
+id = "no-state"
+message = "A resource holds no runtime state."
+func = ["_input", "_input"]
+var = ["*", "state", "*"]

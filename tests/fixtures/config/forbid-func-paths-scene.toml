@@ -1,0 +1,5 @@
+[[forbid]]
+id = "no-input"
+message = "Read input in app/input."
+func = ["_input"]
+paths = ["scenes/level.tscn"]

@@ -1,0 +1,6 @@
+---
+source: tests/config.rs
+expression: "redact(&warnings.join(\"\\n\"), &root)"
+---
+[CONFIG]/forbid-declaration-duplicate.toml:4:19: no-state: `func` lists `_input` twice
+[CONFIG]/forbid-declaration-duplicate.toml:5:22: no-state: `var` lists `*` twice

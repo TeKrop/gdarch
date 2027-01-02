@@ -2,7 +2,7 @@
 source: tests/config.rs
 expression: config_errors(&names)
 ---
-[CONFIG]/forbid-unknown-key.toml:5:1: unknown field `level`, expected one of `id`, `message`, `paths`, `exclude`, `call`, `class`, `emit`, `scene_property`, `write`
+[CONFIG]/forbid-unknown-key.toml:5:1: unknown field `level`, expected one of `id`, `message`, `paths`, `exclude`, `call`, `class`, `emit`, `scene_property`, `write`, `func`, `var`
 [CONFIG]/forbid-builtin-id.toml:2:6: `overloaded-script` is a built-in rule, give the project rule another ID
 [CONFIG]/forbid-stale-id.toml:2:6: `stale-baseline-entry` names stale baseline entries, give the project rule another ID
 [CONFIG]/forbid-duplicate-id.toml:7:6: another project rule already has the ID `no-print`
@@ -13,7 +13,7 @@ expression: config_errors(&names)
 [CONFIG]/forbid-paths-mixed.toml:7:10: no-print: `paths` entry `scenes/` matches files the top-level `exclude` or a `.gdignore` removes, and no project file
 [CONFIG]/forbid-multi-line-message.toml:3:11: no-print: `message` must be one line of text
 [CONFIG]/forbid-parent-path.toml:5:10: no-print: `../other` leaves the project with `..`
-[CONFIG]/forbid-no-matcher.toml:2:6: no-print: the table names no matcher, add `call`, `class`, `emit`, `scene_property` or `write`
-[CONFIG]/forbid-pattern.toml:4:1: unknown field `pattern`, expected one of `id`, `message`, `paths`, `exclude`, `call`, `class`, `emit`, `scene_property`, `write`
-[CONFIG]/forbid-scan.toml:5:1: unknown field `scan`, expected one of `id`, `message`, `paths`, `exclude`, `call`, `class`, `emit`, `scene_property`, `write`
+[CONFIG]/forbid-no-matcher.toml:2:6: no-print: the table names no matcher, add `call`, `class`, `emit`, `scene_property`, `write`, `func` or `var`
+[CONFIG]/forbid-pattern.toml:4:1: unknown field `pattern`, expected one of `id`, `message`, `paths`, `exclude`, `call`, `class`, `emit`, `scene_property`, `write`, `func`, `var`
+[CONFIG]/forbid-scan.toml:5:1: unknown field `scan`, expected one of `id`, `message`, `paths`, `exclude`, `call`, `class`, `emit`, `scene_property`, `write`, `func`, `var`
 [CONFIG]/vars-table.toml:1:2: unknown field `vars`, expected one of `preset`, `exclude`, `extension-classes`, `wiring-scripts`, `test-files`, `presets`, `rules`, `forbid`, `require`, `companion`

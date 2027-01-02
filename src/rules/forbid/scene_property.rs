@@ -2,7 +2,7 @@
 //! flags property lines (SPEC.md §6.2, §6.3).
 use super::ProjectRule;
 use crate::model::{Project, SceneProperty, Violation};
-use crate::rules::entries::{Entries, glob};
+use crate::rules::entries::Entries;
 
 /// Checks the `scene_property` entry `text`: any character but whitespace,
 /// with `*` the only special one (SPEC.md §6.2).
@@ -39,9 +39,7 @@ impl ProjectRule {
         property: &SceneProperty,
         entries: &Entries<()>,
     ) -> Option<Violation> {
-        let mut parsed = entries.parsed.iter();
-        let entry = parsed.find(|entry| glob(&entry.text, &property.key))?;
-        let message = self.matched_message(&entry.text);
+        let message = self.matched_message(entries.matching_text(&property.key)?);
         Some(self.violation_at(file, property.span, message, property.key.clone()))
     }
 

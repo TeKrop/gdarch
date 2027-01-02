@@ -4,6 +4,8 @@ use std::ops::Range;
 
 use toml::Spanned;
 
+use crate::model::is_name_char;
+
 /// The entries of one matcher list, each parsed with its text, and a
 /// config warning at each entry that repeats an earlier one (SPEC.md §7.10).
 #[derive(Debug)]
@@ -33,7 +35,8 @@ pub(super) struct Entry<T> {
 
 /// The entries of the matcher list `field`, parsed with `parse`, or the
 /// span and message of the first config error. The checks every matcher
-/// shares come first: an empty list, an empty entry, `*` alone.
+/// shares come first: an empty list, an empty entry, `*` alone except in
+/// `var`.
 pub(super) fn entries<T>(
     field: &str,
     list: &Spanned<Vec<Spanned<String>>>,
@@ -51,7 +54,7 @@ pub(super) fn entries<T>(
         let error = |message: String| (entry.span(), format!("`{field}` entry `{text}` {message}"));
         match text.as_str() {
             "" => return Err((entry.span(), format!("`{field}` holds an empty entry"))),
-            "*" => {
+            "*" if field != "var" => {
                 return Err(error(
                     "matches everything, list what the rule looks for".to_string(),
                 ));
@@ -71,6 +74,29 @@ pub(super) fn entries<T>(
         });
     }
     Ok(entries)
+}
+
+/// Checks the entry `text` of a `func` or `var` list: a declared name, with
+/// `*` as a glob.
+pub(super) fn parse_name(text: &str) -> Result<(), String> {
+    if text.contains("**") {
+        return Err("holds `**`, write `*`".to_string());
+    }
+    let mut chars = text.chars();
+    match chars.find(|&c| !(c == '*' || is_name_char(c))) {
+        Some(bad) => Err(format!("holds `{bad}`, which no declared name holds")),
+        None => Ok(()),
+    }
+}
+
+impl Entries<()> {
+    /// The text of the first entry, in config order, whose glob matches
+    /// `text`.
+    pub(super) fn matching_text(&self, text: &str) -> Option<&str> {
+        let mut parsed = self.parsed.iter();
+        let entry = parsed.find(|entry| glob(&entry.text, text))?;
+        Some(&entry.text)
+    }
 }
 
 /// Whether `text` matches `pattern`, where `*` stands for zero or more characters.
