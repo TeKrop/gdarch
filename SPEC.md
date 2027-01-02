@@ -25,8 +25,9 @@ Analysis is static and deterministic. gdarch runs no LLM and never runs the game
 15. [Documentation site](#15-documentation-site)
 16. [CI, versioning and release](#16-ci-versioning-and-release)
 17. [Build order](#17-build-order)
-18. [Reading notes](#reading-notes)
-19. [Decision index](#decision-index)
+18. [The editor plugin](#18-the-editor-plugin)
+19. [Reading notes](#reading-notes)
+20. [Decision index](#decision-index)
 
 ## 1. Scope
 
@@ -42,7 +43,8 @@ In v0.1:
 Out of v0.1:
 
 - C# projects, and Godot versions below 4.7.
-- An editor plugin or LSP server. v1.0 needs the Godot editor plugin (16.2).
+- An LSP server.
+- The editor plugin, which came after v0.1 (section 18). v1.0 needs it (16.2).
 - Integration with gdsuite. gdarch is standalone with its own `gdarch.toml`.
 - Style and naming rules, which gdlint covers.
 - Complexity metrics that measure code inside a file (cognitive and cyclomatic complexity, function and file length). Interface width is a coupling rule (`public-interface`), not a complexity metric, because it counts what other files can depend on. File length is no rule of its own either, but it can be a condition of a coupling rule, as in `overloaded-script`.
@@ -54,7 +56,7 @@ Out of v0.1:
 - An HTML architecture report (after v0.1, its own map, [issue 30](https://github.com/TeKrop/gdarch/issues/30)).
 - A `--verbose` flag, `--format json` on `rule`, filtering for `baseline`, and listing project rules in `rule`.
 - Versioned docs, rule redirects, a changelog page and a playground on the site.
-- macOS in CI, musl targets, SHA-pinned actions, a tag ruleset on `v*`, and Dependabot for the dev tool table.
+- macOS in CI, where only the editor plugin's tests run now (16.1), musl targets, SHA-pinned actions, a tag ruleset on `v*`, and Dependabot for the dev tool table.
 
 ## 2. The project and its files
 
@@ -1240,7 +1242,7 @@ Every format prints paths with `/` and no `res://`. `concise`, `regular`, `full`
 
 ```json
 {
-  "tool": "gdarch", "version": "0.2.0", "schema_version": 2,
+  "tool": "gdarch", "version": "0.6.0", "schema_version": 3,
   "godot": { "version": "4.7", "declared": "4.6" },
   "summary": { "errors": 3, "warnings": 2, "hidden": 0, "baselined": 40, "files": 41, "gd": 30, "tscn": 8, "tres": 3,
                "unparsed": 1, "unresolved": 7 },
@@ -1250,6 +1252,7 @@ Every format prints paths with `/` and no `res://`. `concise`, `regular`, `full`
       "related": [ { "path": "…", "line": 3, "target": "…", "mechanism": "preload" },
                    { "path": "…", "line": 3, "note": "…" } ] }
   ],
+  "rules": { "folder-cycle": { "title": "Folders that depend on each other", "problem": "…" } },
   "stale": [ { "rule": "…", "path": "…", "key": "…", "count": 2 },
              { "rule": "…", "path": "…", "key": "…", "value": 53 } ],
   "warnings": [ { "path": "…", "line": 2, "column": 12, "message": "…" } ],
@@ -1267,15 +1270,20 @@ Every format prints paths with `/` and no `res://`. `concise`, `regular`, `full`
 - `json` keeps baselined violations, marked `baselined: true`. `summary.errors` and `summary.warnings` count only the others.
 - `check --min-level error` leaves `warn` violations out of `violations`, baselined ones too, as every format does. `summary.warnings` still counts them, and `summary.hidden` counts the ones the baseline doesn't accept.
 - `stale` lists the stale entries inside the focus as the baseline file writes them, sorted by rule, path and key.
-- Tangle violations also carry `members`, the sorted member paths, and every inner dependency in `related` with file, line, target and mechanism.
+- `rules` explains each rule present in `violations`, baselined violations included, by rule ID. `title` is the rule's `summary` and `problem` its `problem` (12.3). A project rule has its ID as `title` and its config `message` as `problem`, without the text gdarch appends to it, such as ``Matches `...`.``.
+- Tangle violations also carry `members`, the sorted member paths, and every inner dependency in `related` with file, line, target and mechanism. They alone have `cycle` and `pairs`.
+- `cycle` holds the members of the cycle the `message` names, in the same order, with the start at both ends: `["app", "app/magik", "app"]`.
+- `pairs` groups the `related` entries of a tangle by ordered pair of members, files or folder groups: `{ "from": "app", "to": "app/magik", "related": [1] }`. `related` holds 0-based indexes into the violation's `related`, and every entry is in exactly one pair. Pairs are sorted by `from`, then `to`.
+- `node`, on a violation or a `related` entry whose line is in a `.tscn`, is a node's path from the scene root, as `get_node()` on the root takes it, and `.` for the root. The section that holds the line gives the node: a `[node]` itself, the `from` node of a `[connection]`, the node an `[editable]` names in `path`. Any other section, such as `[ext_resource]` or `[sub_resource]`, leaves `node` out. Godot connects a signal on the `from` node (`scene/resources/packed_scene.cpp`, 4.7-stable, line 682; 4.8-stable, line 766), and the Signals dock lists the connections of the selected object (`editor/scene/connections_dialog.cpp`, 4.7-stable, line 1690; 4.8-stable, line 1707).
+- `rules`, `cycle`, `pairs` and `node` are in `json` only.
 - `keys` lists the baseline entries the violation needs (9.2), each a `path` and a `key`. Most rules give one, a tangle one per inner file pair.
 - A `related` entry for a dependency has `target` and `mechanism`, any other entry a `note`.
 - The fingerprint is rule, path and key, all readable. There is no hash.
 - Violations are sorted by path, line, column, end line, end column, rule ID, then message. Enum strings are snake_case. Mechanisms are names, like rule IDs, so they keep the kebab-case of section 4 (`class-ref`).
 - `warnings` holds the config warnings, then the focus warnings (11), then the warning that the project holds no file (10.1), then the duplicate `class_name` and uid warnings (4), which stderr prints too. `path` is the config file as given or found, `project.godot` for the two Godot version warnings (2.4), the focus path as given, or the absolute project root. A Godot version warning, a focus warning and the no-file warning have no `line` or `column`.
 - `unresolved` lists every unresolved reference (4.4) outside external files (2.3), sorted by path, line, mechanism, then target, with no focus applied. `target` is as the file writes it, as in `Library.ICON`, and is left out for a `load` whose argument is neither a literal nor a constant. The text formats only count them.
-- Any change to the document's shape bumps `schema_version`: adding, removing or renaming a field, or changing what one means. Version 2 added `godot` and made the schema strict.
-- A committed `schemars` JSON Schema (`output-v2.json`) describes the document, and a test checks it. It rejects unknown fields: each object sets `additionalProperties: false`, or `unevaluatedProperties: false` where it merges the fields of another type. `output-v1.json` stays unchanged for schema 1 documents, and no test reads it.
+- Any change to the document's shape bumps `schema_version`: adding, removing or renaming a field, or changing what one means. Version 2 added `godot` and made the schema strict. Version 3 added `rules`, `cycle`, `pairs` and `node`.
+- A committed `schemars` JSON Schema (`output-v3.json`) describes the document, and a test checks it. It rejects unknown fields: each object sets `additionalProperties: false`, or `unevaluatedProperties: false` where it merges the fields of another type. `output-v1.json` and `output-v2.json` stay unchanged for documents of schemas 1 and 2, and no test reads them.
 
 ### 10.4 Exit codes
 
@@ -1356,15 +1364,18 @@ pub(crate) trait Rule {
 ```
 
 - The trait holds only what built-ins and project rules share. Docs metadata (one-line summary, family, presets with level, thresholds with defaults, `why`, sources, version added) is a `META` constant on each built-in, read only by the registry and the docs generator. The constant also holds a one-line `help`, which the registry hands to the engine, and the engine sets it on each violation for `full` and `json`.
+- `problem`, also in `META`, says in one or two sentences what is wrong and what it costs the reader. `json` gives it in `rules` (10.3), and the rule's page shows it under its title, on the site and in `gdarch rule <id>`.
+- `summary`, `problem` and `help` are in plain words, for a reader who doesn't know the glossary. They describe the thing and give it no new name: "files that depend on each other", "folders that depend on each other", a script that uses another's `class_name`. They never use "tangle", "folder group", "class-ref", "subscene", "cycle" or "link". They may use words of the Godot editor and docs, and a config key when the fix is to edit it. Backticks are their only markup.
+- `summary` stays under 60 characters and `help` under 80. `problem` has at most 160 and ends with a full stop. A test checks the lengths, the full stop, the words and the markup.
 - Rules are held as `Vec<Box<dyn Rule>>`. The registry is a hand-written function in `src/rules/mod.rs`. Each rule struct owns its settings struct, built from config when the registry builds the list.
 - Every rule receives the whole analyzed `&Project` and reads what it needs. Rules filter nothing, except that a rule may read the files that the top-level `wiring-scripts` and `test-files` list (7.2). The engine applies the order in [8.4](#84-order) afterwards.
-- `declare_rule!` is a `macro_rules!` macro of about 35 lines. It wraps a built-in's struct and implements the `Builtin` trait with its `META`, keeps the `///` doc comment on the struct, copies it into `const DOCS: &str` (Rust drops doc comments at compile time), and adds `const` asserts so a built-in with no source, an empty `why` or no fix fails to compile. `impl Rule` sits outside the macro.
+- `declare_rule!` is a `macro_rules!` macro of about 35 lines. It wraps a built-in's struct and implements the `Builtin` trait with its `META`, keeps the `///` doc comment on the struct, copies it into `const DOCS: &str` (Rust drops doc comments at compile time), and adds `const` asserts so a built-in with no source, an empty `why`, an empty `problem` or no fix fails to compile. `impl Rule` sits outside the macro.
 - Built-ins live flat in `src/rules/<id>.rs`, with dashes changed to underscores. There are no family folders.
 - A rule joins a preset through the `presets` field in its `META`. Preset contents are collected from the metas.
 
 ### 12.4 Adding a rule
 
-1. Copy a similar rule to `src/rules/<id>.rs`, then fill in `declare_rule!` with at least one flagged example, one clean example, a `why` and one source. `why` says what Godot does or doesn't prevent, what the sources mean for a Godot project, and gdarch's opinion. Each source that isn't about Godot gets a `note` saying so.
+1. Copy a similar rule to `src/rules/<id>.rs`, then fill in `declare_rule!` with at least one flagged example, one clean example, a `problem`, a `why` and one source. `why` says what Godot does or doesn't prevent, what the sources mean for a Godot project, and gdarch's opinion. Each source that isn't about Godot gets a `note` saying so.
 2. Write `check`.
 3. Add one line to the registry.
 4. Fixture rule only: add `tests/fixtures/<rule-id>/` and accept the snapshot with `cargo insta review`.
@@ -1575,7 +1586,7 @@ Added later, each when its trigger shows up: cargo-nextest when tests get slow, 
 
 ### 13.9 Justfile
 
-Every recipe has a full-sentence comment above it. `check` is what CI runs, and it changes no files.
+Every recipe has a full-sentence comment above it. `check` is what CI's `check` job runs, and it changes no files. It needs no Godot, so the `plugin-*` recipes stay out of it.
 
 | Recipe | Command |
 |---|---|
@@ -1602,6 +1613,9 @@ Every recipe has a full-sentence comment above it. `check` is what CI runs, and 
 | `corpora` | clones the 7 public corpora at their pinned commits into `.corpora/` (gitignored), each only when missing. With `GDARCH_TEKLONDIKE` set to the private repo's path, it also clones that repo's HEAD as `teklondike` |
 | `test-corpora` | `just corpora`, then the ignored tests of `tests/corpora.rs`. The teklondike test runs only when `GDARCH_TEKLONDIKE` is set |
 | `bench` | `just corpora`, builds the release binary, then hyperfine on every directory of `.corpora/` and writes `bench.md` (gitignored). It ignores gdarch's exit code, since the corpora have violations |
+| `plugin-test` | runs the editor plugin's tests in Godot (18.7) |
+| `plugin-lint` | runs gdarch's `strict` preset and `gdscript-formatter --check` on the plugin's code (18.7) |
+| `plugin-zip <folder>` | makes `gdarch-editor-plugin.zip` from the folder of the release archives (18.8) |
 | `check` | `cargo fmt --all --check`, then `just lint`, `complexity`, `arch`, `doc`, `test --check` (writes no `.snap.new` files), `typos`, `deps`, `package`, `site` |
 
 No aliases, no `watch` and no `new-rule` scaffold.
@@ -1612,11 +1626,13 @@ No aliases, no `watch` and no `new-rule` scaffold.
 - **Script rules** are tested by their doc-comment examples. A test pulls each `gdscript` block out of `DOCS` and expects at least one violation of that rule for a flagged block and none for a clean one.
 - **Fixture rules.** A rule whose check needs more than one file has `tests/fixtures/<rule-id>/` with a `project.godot`, a `gdarch.toml` that enables only that rule, and the files. An integration test runs `gdarch::check` on each fixture and snapshots the `regular` output. These rules are `dependency-cycle`, `class-ref-cycle`, `folder-cycle`, `layer-dependency`, `overloaded-script`, `port-only-use`, `protected-use`, `forbidden-use`, `local-bus-signal`, `node-path-leaves-scene`, `scene-inheritance-depth`, `editable-children`, `signal-bubbling`, `allowed-autoloads`, `missing-resource-path` and `dropped-scene-child`.
 - **Facts.** Extraction of `discover`, `script`, `scene` and `project` is snapshot-tested on a fixture.
-- **Formats.** Each output format has its own snapshot tests, and `json` is checked against `output-v2.json`.
+- **Formats.** Each output format has its own snapshot tests, and `json` is checked against `output-v3.json`.
 - **Baseline.** Snapshot tests on a fixture cover a grown count, a swap, a stale entry and a lowered threshold value.
 - **Determinism.** The same corpus run several times gives byte-identical output.
 - **Registry.** Every rule file is registered, and IDs are unique and kebab-case.
 - **Docs drift.** A test renders every generated page and both schemas and compares them with the committed files. `GDARCH_UPDATE_DOCS=1` rewrites them.
+- **Rule texts.** A test checks the `summary`, `problem` and `help` of every built-in (12.3).
+- **Editor plugin.** Its tests run in Godot (18.7). A Rust test fails until `plugin.cfg` has the version of `Cargo.toml`, and `GDARCH_UPDATE_DOCS=1` rewrites it.
 - **Corpora.** Seven public projects at pinned commits, taken at the tip of their default branch just before v0.1, and teklondike (private, local only) at `111519f`. The pins do not move after v0.1 without a reason. Expected `dependency-cycle` tangles, in files: material-maker (`842d7e1`) 3, 3, 3 and 4; Pixelorama (`dbeabd7`) 2, 2, 4 and 26; godot-open-rpg (`d59f2f7`) 3; GodSVG (`adb33da`) 2 and 84; gozen (`c8bf81a`, project in `src/`) 25; Godot-Game-Template (`d6ea887`), tps-demo (`a82f154`) and teklondike none. With no config, `folder-cycle` gives tangles, in folder groups, of 2, 4 and 7 on material-maker, 3, 7 and 12 on Pixelorama, 3, 3, 4 and 5 on godot-open-rpg, 6 on GodSVG, 2, 4 and 5 on gozen, 2 on Godot-Game-Template, 4 on tps-demo, and 3 and 14 on teklondike. The teklondike clone has no `gdarch.toml`, so only the default preset runs: `curse_stamp.gd:30`, `ward_break_fx.gd:50` and `:63`, `title_aura.gd:12` and `motes.gd:5` fail `upward-node-access`. `tests/corpora.rs` pins these numbers. Those tests are `#[ignore]`, so `just test` and CI skip them. A run over 8 Godot projects found 19 `dependency-cycle` tangles with the `class-ref` edges kept. 14 of them vanish without those edges, including all 7 on teklondike, and `class-ref-cycle` reports them.
 
 ## 15. Documentation site
@@ -1630,6 +1646,7 @@ No aliases, no `watch` and no `new-rule` scaffold.
 | Page | Made by |
 |---|---|
 | Introduction and getting started: install, first run, reading the output | hand |
+| Godot editor plugin, `editor-plugin.md`, a how-to guide right after Getting started (below) | hand |
 | Rules index: one table per family, each rule with what it flags, its presets and its level | generated |
 | One page per family, `rules/<family>/index.md`, with its description and its table. The file name makes it the index page of the family's nav section, which holds the family's rule pages | generated |
 | One page per built-in rule (29) | generated |
@@ -1642,11 +1659,22 @@ No aliases, no `watch` and no `new-rule` scaffold.
 | CLI reference, from clap: each command's help, with its description and examples, in the terminal palette | generated |
 | Contributor guide: the checklist in 12.4 | hand |
 | How gdarch works: the pipeline, the domains and their models, with Mermaid diagrams | hand |
-| `schema/config-v4.json` and `schema/output-v2.json`, from `schemars` | generated |
+| `schema/config-v4.json` and `schema/output-v3.json`, from `schemars` | generated |
 
-A rule page shows the doc-comment prose, then `## Diagram` with the rule's optional Mermaid diagram (`diagram` in its `Meta`, left out of `gdarch rule <id>`), then `## How to fix` with the `fix` from its `Meta`: prose that names the Godot feature and links its 4.7 docs page, then the files before and after the fix, from the fixture projects `tests/fixtures/<id>-fix/before/` and `tests/fixtures/<id>-fix/after/`. A test checks that the rule flags the first and passes the second. The prose may quote more fixture projects, as `class-ref-cycle` does with `tests/fixtures/class-ref-cycle-value-fix/`, and a test checks those too. Then comes `## Why` with the `why` from its `Meta` (also in `gdarch rule <id>`), the settings with defaults, the presets and level, the baseline key, and each source as a line like `Verified: KidsCanCode, node communication 4.x`, followed by its note. Each source names its publisher apart from its title. The sources page has one section per publisher and one subsection per title, and lists the rules that cite each one.
+A rule page shows the rule's `problem` under its title, then the doc-comment prose, then `## Diagram` with the rule's optional Mermaid diagram (`diagram` in its `Meta`, left out of `gdarch rule <id>`), then `## How to fix` with the `fix` from its `Meta`: prose that names the Godot feature and links its 4.7 docs page, then the files before and after the fix, from the fixture projects `tests/fixtures/<id>-fix/before/` and `tests/fixtures/<id>-fix/after/`. A test checks that the rule flags the first and passes the second. The prose may quote more fixture projects, as `class-ref-cycle` does with `tests/fixtures/class-ref-cycle-value-fix/`, and a test checks those too. Then comes `## Why` with the `why` from its `Meta` (also in `gdarch rule <id>`), the settings with defaults, the presets and level, the baseline key, and each source as a line like `Verified: KidsCanCode, node communication 4.x`, followed by its note. Each source names its publisher apart from its title. The sources page has one section per publisher and one subsection per title, and lists the rules that cite each one.
 
 The CLI reference shows each help screen as a plain `text` block. The pages hold no raw HTML: a rule level in the rules, family and presets tables is a Lucide icon with a `level-*` class before the level's name, and a domain on the `how-it-works/` pages is an icon with a `domain-*` class. `docs/src/gdarch.css` holds every color of the site, for the light and dark palettes: the domain colors, the diagram colors and the level icons. A diagram names classes and defines none. A node takes its file type with `:::script`, `:::scene` or `:::resource`, and a file under `addons/` also takes `addon`. A link keeps its mechanism label and names its group at the start of its id, since Mermaid 11.6 drops a link's classes: `inheritance` (`extends`), `compile` (`class-ref`, `preload`), `runtime` (`load`, `autoload`) or `wiring` (`attaches`, `instances`, `resource-ref`), as in `a compile1@-->|class-ref| b`.
+
+The editor plugin's page ships in the release that holds the first plugin version. It is tagged `How-to guide` with the icon `lucide/plug`, and its nav entry goes in `src/docs/nav.rs`. It links to the pages on presets, the baseline and `gdarch.toml`, and repeats nothing from them. Its sections:
+
+1. What the plugin does, and that it changes no file of the project.
+2. `Install the plugin`. Both Godot versions have an "Asset Store" tab, whose "Import..." button opens a zip and whose "Plugins..." button opens the page that turns a plugin on (`editor/asset_library/asset_library_editor_plugin.cpp`, 4.7-stable, lines 2147 and 2152; 4.8-stable, lines 2254 and 2259). The page uses these buttons, because the path in the Project Settings differs between the two versions. The first version of the page gives only the zip, `releases/latest/download/gdarch-editor-plugin.zip`, since the site deploys before the upload to the store.
+3. `Get gdarch`: the download and its SHA-256 check, the order of 18.3, and the folder of the downloaded copies, which the plugin never deletes: `~/.local/share/godot/gdarch/<version>/` on Linux, or under `$XDG_DATA_HOME` when it is set, `%APPDATA%\Godot\gdarch\<version>\` on Windows, `~/Library/Application Support/Godot/gdarch/<version>/` on macOS, and under `editor_data` next to a self-contained editor (`editor/file_system/editor_paths.cpp`, 4.7-stable, lines 134-175; 4.8-stable, lines 144-185).
+4. `Read the dock`, `When a check runs` and `Settings`: what 18.5 and 18.6 say.
+5. `When gdarch doesn't start`: one short part per system, worded as a possibility, then `cargo install gdarch`, which builds on the user's machine, then the link to open an issue with the text of "Copy details". The page never suggests turning a protection off.
+6. `Platforms`: a `[!NOTE]` callout says macOS was tested in CI only and asks for reports, until someone confirms. One sentence covers Snap, Flatpak and Steam, which should work and weren't tested, and another the Android and web editors, which can't run gdarch.
+
+It shows the three screenshots of the store page (18.9), with alt text, and reads without them. Getting started links to it with one sentence at the top of `Install`, the home page with one line in "Where to go next", and the README with a short section `## Use in the Godot editor` and one screenshot.
 
 ### 15.3 Generation and versions
 
@@ -1675,6 +1703,7 @@ Runs on `pull_request` and on `push` to `main`. A `concurrency` group per ref ca
 | `test` | `windows-2025` | `cargo bin --install`, then `just test` |
 | PR title | `ubuntu-24.04` | `amannn/action-semantic-pull-request@v6` on `pull_request` (types `opened`, `edited`, `synchronize`, `reopened`), not `pull_request_target` |
 | dist `plan` | from dist | `pr-run-mode = "plan"` |
+| editor plugin | `ubuntu-24.04` with Godot 4.7 and 4.8, `windows-2025` and `macos-15` (arm64) with Godot 4.8 | `just plugin-test`, and `just plugin-lint` on Linux |
 
 - The Windows job exists because gdarch prints `/`-separated paths, and Windows is where path bugs show up.
 - `just` comes from `extractions/setup-just@v3`, and `cargo-run-bin` from `taiki-e/install-action`.
@@ -1682,6 +1711,7 @@ Runs on `pull_request` and on `push` to `main`. A `concurrency` group per ref ca
 - `Swatinem/rust-cache@v2` caches `target/` and `~/.cargo`. An `actions/cache` step caches `.bin/`, keyed on the hash of `Cargo.toml`.
 - rustup reads `rust-toolchain.toml` itself, so there's no toolchain action.
 - Actions are pinned to major tags.
+- The user adds the editor plugin's job to the required checks of the `main` ruleset (16.8).
 
 ### 16.2 Versioning
 
@@ -1695,7 +1725,7 @@ Runs on `pull_request` and on `push` to `main`. A `concurrency` group per ref ca
 
 Runs `release-plz release-pr` on every push to `main`, which bumps `Cargo.toml` and writes `CHANGELOG.md` from PR titles. It never runs `release-plz release`, because dist tags and publishes (16.4). It uses a GitHub App token (Contents and Pull requests read and write) minted with `actions/create-github-app-token` from two secrets, so CI runs on the release PR. The repo setting "Allow GitHub Actions to create and approve pull requests" is on.
 
-After `release-pr`, when release-plz opened or updated a release PR, the job checks out its branch and runs the drift tests of Getting started and `llms-full.txt` with `GDARCH_UPDATE_DOCS` set. The GitHub Actions workflow on Getting started installs the release in `GDARCH_VERSION`, and a test fails until that line names the version in `Cargo.toml`. When the docs change, the job commits them as the app's bot user and pushes with the app token, so CI runs again. release-plz closes a release PR that has a commit by an author whose login doesn't end in `[bot]`, so a commit by any other author would close the PR. CI fails on release-plz's own commit and passes once the docs commit lands.
+After `release-pr`, when release-plz opened or updated a release PR, the job checks out its branch and runs the drift tests of Getting started and `llms-full.txt` with `GDARCH_UPDATE_DOCS` set. The GitHub Actions workflow on Getting started installs the release in `GDARCH_VERSION`, and a test fails until that line names the version in `Cargo.toml`. It also runs the test that writes the version into the editor plugin's `plugin.cfg` (14). When these files change, the job commits them as the app's bot user and pushes with the app token, so CI runs again. release-plz closes a release PR that has a commit by an author whose login doesn't end in `[bot]`, so a commit by any other author would close the PR. CI fails on release-plz's own commit and passes once the docs commit lands.
 
 A second job, `release`, starts the release when the release PR merges. On each push it reads the package `version` from `Cargo.toml` in the pushed commit and its parent. When the version changed and the tag `vX.Y.Z` doesn't exist yet, it runs `gh workflow run release.yml --ref main -f tag=vX.Y.Z`. It fails without dispatching when the version isn't plain SemVer, because `release.yml` puts the tag into a shell command, or when the tag lookup fails. Only the release PR changes the package version, so no other merge releases anything. The job dispatches with `GITHUB_TOKEN` and `actions: write`. GitHub starts no workflow from that token's events, except `workflow_dispatch` and `repository_dispatch`, which always create runs. The `release-plz` concurrency group sits on the `release-pr` job only, because GitHub cancels a queued run when a newer one joins the group, and a cancelled release push would release nothing. A dispatch takes a branch, not a commit, so if another PR merges before the job runs, `Release` builds that newer `main`.
 
@@ -1710,18 +1740,22 @@ targets = [
 ]
 installers = ["shell", "powershell"]
 github-attestations = true   # false while the repo is private
+unix-archive = ".tar.gz"
 github-release = "announce"
+global-artifacts-jobs = ["./editor-plugin"]
 publish-jobs = ["./publish-crates"]
 post-announce-jobs = ["./docs", "./itch"]
 github-custom-job-permissions = { "docs" = { contents = "read", pages = "write", id-token = "write" }, "itch" = { contents = "read" }, "publish-crates" = { contents = "read", id-token = "write" } }
 ```
 
 - `Cargo.toml` has a `[profile.dist]` that inherits `release` with thin LTO, which dist builds with and fails without.
+- `unix-archive` makes the Linux and macOS archives `.tar.gz` instead of dist's default `.tar.xz`, because GDScript can't extract xz (18.4). Windows keeps `.zip`. The two formats are never published side by side. An archive grows by 47 to 60 %, about 1 MB.
 - `checksum` keeps its `sha256` default. Every target builds on dist's default native runner, except `aarch64-apple-darwin`: dist 0.33.1 picks `macos-14`, which GitHub retired on 2026-11-02, so `github-custom-runners` sets `macos-15`. arm64 standard runners work in private repos on Free, so releases from the private repo build all six.
 - Merging the release PR runs `Release` with `tag = vX.Y.Z` (16.3). A manual run from the Actions tab does the same, and `tag = dry-run` builds without releasing. If the run after a merge fails, fix the cause and run `Release` by hand with the tag, since the version is already bumped. dist checks the tag against `Cargo.toml`, then creates the tag and the GitHub Release with that version's `CHANGELOG.md` section.
 - `github-release = "announce"` creates the Release only after the publish job succeeds.
 - After the Release, the post-announce jobs deploy the docs and push to itch.io (16.6).
 - `contents = "read"` is listed for `docs`, `itch` and `publish-crates` because a job-level `permissions` block drops every scope it doesn't list, and a called workflow can't ask for more than its caller grants.
+- `editor-plugin.yml` is the `global-artifacts-jobs` entry. It runs after the six builds and before publishing, so a failure stops the release, and it also runs with `tag = dry-run`. It calls `just plugin-zip` on the built archives (18.8) and uploads the zip under an `artifacts-*` name, which dist's `announce` job attaches to the GitHub Release.
 
 ### 16.5 crates.io (`publish-crates.yml`)
 
@@ -1732,19 +1766,20 @@ github-custom-job-permissions = { "docs" = { contents = "read", pages = "write",
 
 ### 16.6 itch.io (`itch.yml`)
 
-- A `workflow_call` with a `plan` string input. It reads the tag from the plan's `announcement_tag` and downloads the six `gdarch-*.tar.xz` and `gdarch-*.zip` archives from the Release with `gh release download`.
+- A `workflow_call` with a `plan` string input. It reads the tag from the plan's `announcement_tag` and downloads the six `gdarch-*.tar.gz` and `gdarch-*-windows-msvc.zip` archives from the Release with `gh release download`.
 - It extracts each archive into a folder and runs `butler push <folder> "$ITCH_GAME:<channel>" --userversion X.Y.Z`.
-- The installers aren't pushed, because they fetch the archives from the GitHub Release.
+- The installers aren't pushed, because they fetch the archives from the GitHub Release. The pattern of the Windows archives leaves out `gdarch-editor-plugin.zip`, which has no channel here and would fail the job.
 - Channels are `linux-x86_64`, `linux-arm64`, `osx-x86_64`, `osx-arm64`, `windows-x86_64` and `windows-arm64`. itch.io tags each channel's platform from its name.
 - It installs butler 15.32.0 from `broth.itch.zone` and checks the archive's SHA-256 before unpacking it. Bumping butler means updating the version and the hash.
 - It needs the secret `BUTLER_API_KEY` and the variable `ITCH_GAME` (`user/project`).
 - It skips when the repo is private, when `ITCH_GAME` is unset, or for a prerelease. It pushes on every release, even when the binary didn't change, so itch.io shows the same version as crates.io. butler uploads only the diff.
+- `itch-plugin.yml` pushes the editor plugin's zip to the `editor-plugin` channel of the same project. The user starts it from the Actions tab with the release's tag, after the manual test (18.9), and no release starts it. It is a separate workflow because a called workflow sees its caller's event, and `release.yml` already runs on `workflow_dispatch`, so `itch.yml` couldn't tell the two apart.
 
 ### 16.7 Other workflows
 
 - `links.yml` runs every Monday plus `workflow_dispatch`, with `just site-links`, after `astral-sh/setup-uv@v10`. On failure, `gh issue create` opens an issue labelled `broken-links`, or comments on the open one. It needs `issues: write`.
 - `bench.yml` runs `just bench` on `push` to `main` and on `workflow_dispatch`, never on a PR, and is no required check. The job has `continue-on-error`, and the `--export-markdown` table goes to `$GITHUB_STEP_SUMMARY`. hyperfine comes from `[package.metadata.bin]`.
-- Dependabot runs weekly for `cargo` (one grouped PR) and `github-actions`, with the commit prefix `chore(deps)`. Tools in `[package.metadata.bin]`, Zensical in `uv.lock` and butler in `itch.yml` are bumped by hand.
+- Dependabot runs weekly for `cargo` (one grouped PR) and `github-actions`, with the commit prefix `chore(deps)`. Tools in `[package.metadata.bin]`, Zensical in `uv.lock` and butler in `itch.yml` and `itch-plugin.yml` are bumped by hand.
 
 ### 16.8 Setup and the v0.1 checklist
 
@@ -1781,6 +1816,231 @@ To publish on itch.io (16.6), create a project of kind "Tools" with a descriptio
 12. Docs generation, the drift test and the hand-written pages.
 13. CI, release-plz, dist, publish and docs workflows.
 
+## 18. The editor plugin
+
+The editor plugin is a Godot addon, written in GDScript, with a dock that lists the violations, explains each rule in plain words and opens the file. It runs the `gdarch` binary and reads `check --format json`. The CLI computes every fact and holds every rule text.
+
+It serves a developer who works with a coding agent and a beginner who uses no AI, with one display for both. It supports the Godot versions of section 1. Its interface is in English.
+
+The first version changes no file of the project. Later work has its own issues: [acting on the project from the dock](https://github.com/TeKrop/gdarch/issues/411), planned for the next version, [translations](https://github.com/TeKrop/gdarch/issues/412), and [Godot's Android editor](https://github.com/TeKrop/gdarch/issues/414). The folder map, the comparison of two git states and markers in the script editor are out too.
+
+### 18.1 Files
+
+| Path | Holds |
+|---|---|
+| `editor/addons/gdarch/` | the plugin, with its `plugin.cfg` |
+| `editor/tests/` | its tests (18.7) |
+| `editor/project.godot` | makes `editor/` a project Godot opens, and turns GDScript warnings into errors |
+| `editor/STORE.md` | the text of the store page (18.9) |
+
+- `exclude` in `Cargo.toml` names `/editor/`, so the crate leaves it out.
+- The plugin's scripts name each other with relative `preload` paths, because `just plugin-lint` copies them out of `addons/` (18.7).
+- `plugin.cfg` has the version of `Cargo.toml` (16.3).
+
+### 18.2 Running gdarch
+
+One script runs the binary. It takes a list of arguments and returns the exit code, stdout and stderr. It knows neither `check` nor the JSON, and runs one command at a time, so a later version can run `init` and `baseline` with it.
+
+- It calls `OS.execute_with_pipe(path, arguments, false)` with an absolute path, which doesn't block the editor. It reads both pipes while the process runs, because a full pipe blocks gdarch for good.
+- It never calls `OS.execute`. On Linux and macOS that builds a shell command and puts each argument in double quotes without escaping it (`drivers/unix/os_unix.cpp`, 4.7-stable, lines 888-898; 4.8-stable, lines 848-858), so a project folder with backticks in its name would run the command between them.
+- On Linux, a missing binary still gives a process, which ends with code 9. So any exit code other than 0, 1 and 2 means gdarch didn't run properly.
+
+A check runs `check --format json --quiet -o <file> <project root>`. The file is outside the project, in the system's temporary folder, and its name holds the editor's process ID, so two editors don't share it. The plugin deletes it after reading it.
+
+### 18.3 Finding the binary
+
+A binary is usable when `gdarch --schema-version` exits with 0 and prints a version the plugin reads. Each plugin version lists those versions, `[3]` at first. It doesn't try a newer one, since any change of shape bumps the version (10.3). The plugin runs the first usable binary of this list:
+
+1. The `gdarch/binary_path` editor setting. When it is set and its binary isn't usable, the dock shows an error and looks no further.
+2. `$CARGO_HOME/bin` when the variable is set, else `~/.cargo/bin`.
+3. Each folder of `PATH`. An editor started from a desktop launcher can have a shorter `PATH` than a terminal, which is why step 2 exists.
+4. The copy the plugin downloaded, in the pinned version only (18.4).
+
+- Every path is absolute. An installed gdarch comes before the download, so the dock and the terminal give the same results.
+- A binary of steps 2 and 3 that is too old, too recent or doesn't start is skipped.
+- The plugin keeps the path it found. It looks again at startup, when the setting changes, when a check can't start the binary, and when the JSON has a `schema_version` it doesn't read. While no binary is usable, it also looks at each trigger of a check (18.6).
+
+Without a usable binary, the dock shows one of these texts in place of the list:
+
+| Case | Text |
+|---|---|
+| Nothing found | `This plugin needs gdarch, a command-line tool that checks your project.` |
+| Too old | `gdarch 0.5.0 in ~/.cargo/bin is too old for this plugin.` |
+| Too recent | `gdarch 0.9.0 in ~/.cargo/bin is newer than this plugin. Update the plugin, or download the version it was made for.` |
+| Bad setting | `The gdarch set in the Editor Settings doesn't work:`, then the path and the reason |
+| Doesn't start | `gdarch was found but didn't start`, then the path, the exit code, stderr and a `Copy details` button |
+| No build for the platform | `There is no gdarch download for FreeBSD x86_64.` |
+| Android or web editor | `gdarch doesn't run in this editor.`, with no action |
+
+- The actions are `Download gdarch 0.6.0 (3 MB)`, `Choose a file...`, which fills the setting, and a link to the install page. A bad setting gets `Clear the setting` instead of the download. A platform with no build gets no download button, and its link goes to `cargo install`.
+- `Doesn't start` adds a hint, worded as a possibility. Windows: `Smart App Control or an antivirus may have blocked it.` macOS: `macOS may have blocked it. The download was tested in CI only, never on a user's Mac.`, with a link to open an issue. Linux: `Your system may be too old for this build.`
+- The plugin never suggests turning a protection off.
+
+### 18.4 Downloading the binary
+
+The plugin downloads one pinned version, the release it ships with, and only after a click. It uses the network for nothing else, so it never says that a newer version exists.
+
+- **What it expects.** `download.cfg`, in the plugin's folder, holds the version, the URL, and the name, SHA-256 and size of each archive. The release writes it into the zip (18.8). In the repository the file doesn't exist, and the download is off.
+- **The request.** The button becomes a progress bar with `Cancel`. `HTTPRequest` doesn't read the editor's proxy setting, so the plugin passes it, as Godot's own asset library does (`editor/asset_library/asset_library_editor_plugin.cpp`, 4.7-stable, lines 60-63; 4.8-stable, lines 62-65).
+- **The steps.** Check the SHA-256, extract into a temporary folder next to the final one, make the file executable, run `--schema-version`, then rename the folder. The first check starts after that.
+- **The SHA-256 comes before the extraction.** `PackedByteArray.decompress_dynamic` never returns when bytes follow the end of the gzip stream, because its inner loop doesn't stop on `Z_STREAM_END` (`core/io/compression.cpp`, 4.7-stable, lines 331-349; 4.8-stable, lines 349-367). The editor would freeze.
+- **The extraction** is pure GDScript: `decompress_dynamic` and a tar reader for `.tar.gz`, `ZIPReader` for `.zip`. It takes about 50 ms, and runs on a `Thread`.
+- **The folder** is `EditorPaths.get_data_dir()/gdarch/<version>/`. The plugin never deletes an old version, because another project on the machine may pin it. After an update of the plugin, the new pinned version needs a click again, unless an installed gdarch is usable.
+- **A wrong SHA-256.** The plugin deletes the file, runs nothing and says `The download doesn't match the expected file`, with `Try again` and no way around it.
+- **Any other failure.** `Couldn't download gdarch`, the reason in one line, `Try again` and a link to the install page. The plugin doesn't retry by itself. It gives up after 30 s without a byte, and the total time has no limit.
+
+### 18.5 The dock
+
+[A rough violations dock](https://github.com/TeKrop/gdarch/issues/405) has screenshots of the prototype this section describes.
+
+**The slot and the tab.** The dock is an `EditorDock`, added with `EditorPlugin.add_dock`. Godot marks the class experimental (`doc/classes/EditorDock.xml`, 4.7-stable and 4.8-stable, line 2), so check it at each new Godot version. It sits at the bottom, and the user can drag it to a side, where the list and the places stack. Its title is `gdarch (3)`, with the number of violations the baseline doesn't accept, `gdarch` with none, and `gdarch (?)` when the results are out of date. Its `layout_key` is always `gdarch`: without one, Godot stores the dock's position under its title (`editor/docks/editor_dock.cpp`, 4.7-stable, lines 264-266; 4.8-stable, lines 283-285), which changes here. The dock never opens by itself and shows no popup.
+
+**The top line** holds the `Check` button, the `Show accepted` box and the counts.
+
+**The rules, on the left.** One row per rule, the rule with the most violations first, with its level icon, its count and its `title` (10.3). The dock picks the first rule.
+
+**The picked rule, on the right.** Its explanation shows once, above its places: the `title`, the rule ID, the `problem`, the `help` and a link to `docs_url`. `help` and `docs_url` are the same in every violation of a rule, so the dock reads them from the first one. A project rule has neither, so its explanation shows no fix and no link. The dock renders the backticks of these texts.
+
+**A place** is one row with the file name, the line number and the line of code. Its tooltip holds the full path and the `message`. The plugin reads the line of code from the file, at the `line` of the JSON, so it can be wrong until the next check when the file changed since.
+
+**A tangle** is one row with the number of its members and of its `pairs`.
+
+- Below it, the loop of `cycle` comes first, as numbered steps such as `1. DrawingAlgos.gd needs Global.gd, 17 places`. Each step is two neighbors of the list.
+- The other pairs follow in a folded row, the pair with the fewest places first.
+- A step or a pair unfolds into its places.
+- The dock creates the rows of a pair when it unfolds. Pixelorama has a tangle with 4,713 `related` entries.
+
+**Opening.** A single click on a place opens it:
+
+| Place | Opens |
+|---|---|
+| a script | at its line |
+| a `.tscn` | the scene, with `node` selected. It selects nothing when `node` is missing or the open scene has no such node, as with `dropped-scene-child`. |
+| a `.tres` | in the Inspector |
+| a folder | selected in the FileSystem dock |
+| a tangle of files | its first file, at the top |
+
+Only a real click opens something. When the dock restores the selection after a check, nothing opens, so it can't open from `Tree.item_selected` alone, as the prototype does.
+
+**Other rows.** `stale`, `parse_warnings` and `warnings` each get a row below the rules when they aren't empty, with an explanation and their places on the right. Stale entries fail a run without any violation, which is why the dock shows them. The plugin holds these three texts, since they belong to no rule. `unresolved` isn't shown.
+
+**Accepted violations** are hidden until the user ticks `Show accepted`.
+
+**Nothing to report.** A green check icon and a green `No violations`, then the number of files checked and the gdarch version. When the baseline accepts violations, a last line says how many. This needs no violation outside the baseline, and `stale`, `parse_warnings` and `warnings` empty.
+
+**The quiet line at the bottom** shows the version in use, `gdarch 0.6.0`, from the JSON's `version`, with the binary's full path as its tooltip. Without a `gdarch.toml` it adds `No gdarch.toml, using the recommended rules`, with a link to the configuration docs. There is no welcome screen.
+
+**Ready for actions.** Each row keeps the whole JSON object it comes from, so a later action finds the rule, the path, the line and the baseline `keys`.
+
+### 18.6 When a check runs
+
+A check runs when the editor starts, after a save, when the editor window gets the focus back, and on the `Check` button.
+
+- An automatic check waits 0.5 s after the last trigger. The button doesn't wait.
+- One check runs at a time, with the button disabled. If a file changes meanwhile, one more check follows.
+- `EditorFileSystem.filesystem_changed` covers saves, `gdarch.toml` included.
+- The focus is a trigger of its own, for the files a coding agent writes outside the editor. Godot scans when it gets the focus back (`editor/editor_node.cpp`, 4.7-stable, lines 1049-1056; 4.8-stable, lines 1124-1131), but for a modified file it hasn't loaded, the scan doesn't emit `filesystem_changed` (`editor/file_system/editor_file_system.cpp`, 4.7-stable, lines 1018-1026 and 1081; 4.8-stable, lines 1015-1023 and 1079).
+- The plugin doesn't watch files while the editor is in the background. The button covers that case.
+
+**When new results replace the old ones**, the dock keeps the picked rule, the unfolded rows, the scroll position and `Show accepted`. If the picked rule has no violation left, it picks the first rule. Nothing is kept when the editor restarts.
+
+**A check that fails** shows an error banner at the top:
+
+| Case | Banner |
+|---|---|
+| Exit code 2 | gdarch's message as it is. Saving the fixed file runs the check again. |
+| Any other code than 0 and 1, or output the plugin can't read | `gdarch failed`, the exit code, `Copy details` and a link to open an issue |
+| No end after 60 s | The plugin stops the process, then shows the banner above |
+
+A check that can't start the binary, or whose `schema_version` the plugin doesn't read, first looks for a binary again (18.3).
+
+**Results that are out of date** turn gray and stay clickable. After a failure, the banner adds `Showing the results of the last check that worked`. With automatic checks off and a changed file, a line next to the button says `Files changed since the last check`. A normal check turns nothing gray.
+
+**Settings.** Both are in the Editor Settings, since the Project Settings would write to `project.godot`. The 0.5 s and the 60 s are fixed, and rules are configured in `gdarch.toml` only.
+
+| Setting | Default | Does |
+|---|---|---|
+| `gdarch/check_automatically` | on | Off, only the button runs a check |
+| `gdarch/binary_path` | empty | Names the binary to run (18.3) |
+
+### 18.7 Tests
+
+The tests are a plain GDScript script with no test addon, run with `godot --headless --editor --script`. It loads every script of the plugin, runs the `test_*` functions and exits with 1 on a failure. Move to GdUnit4 if the tests become hard to write.
+
+- `--editor` is required, because `EditorDock` can't be created without it. `--import` can't serve as a check, because it exits with 0 on a broken script.
+- They cover a real `gdarch` and its JSON, the choice of the binary, the dock filled from fixed JSON, with a tangle and a clean project among the cases, and the download from a local server. The download uses a zip made by `just plugin-zip`, and covers the normal case, a wrong SHA-256 and a cancel.
+- 16.1 lists the systems and Godot versions they run on.
+
+`just plugin-lint` checks the plugin's own code:
+
+- It copies the plugin's folder to the root of a temporary project, because gdarch flags nothing under `addons/` (2.3). There it runs the repository's gdarch with `preset = "strict"` and `--error all`, since strict puts its extra rules at `warn`, which doesn't fail a run. There is no baseline. A legitimate case gets a `# gdarch:allow` with its reason.
+- It runs GDQuest's `gdscript-formatter --check`, at a pinned version.
+
+**By hand, before each upload** (18.9): the rendering, a click with a real mouse on a script, a scene and a resource, the focus coming back after a file changed outside the editor, and a dock dragged to a side and back.
+
+### 18.8 The zip
+
+`just plugin-zip <folder of the archives>` writes `download.cfg`, adds `LICENSE` and makes `gdarch-editor-plugin.zip`, which holds `addons/gdarch/`. It fails when one of the six archives is missing. The file has no version in its name, so its `releases/latest/download/` link never changes. 16.4 says how a release builds and attaches it.
+
+Every release builds the zip. The user uploads it only when the plugin's folder changed since the last upload, or when the pinned gdarch brings something to the dock.
+
+Open: release-plz ignores a commit that changes only files the crate leaves out, so a fix of the plugin alone starts no release. [How a change to the editor plugin alone gets released](https://github.com/TeKrop/gdarch/issues/432) decides what to do.
+
+### 18.9 The store, itch.io and publishing
+
+The user uploads the zip to the [Godot Asset Store](https://store.godotengine.org/) by hand. `editor/STORE.md` holds the page's text, in English:
+
+| Field | Value |
+|---|---|
+| Name, type, license | `gdarch`, "Addon", MIT |
+| Godot versions | minimum 4.7, maximum `4.8.x` |
+| Summary, 500 characters at most | `Find scripts and scenes that depend on each other too much, and learn how to fix them.` |
+| Description, 20,000 characters at most, in Markdown | what the dock shows, that the plugin changes no file, the download on a click with its SHA-256 check, what CI doesn't cover on macOS (18.10), and links to the docs and the issues |
+| Source code and documentation URLs | both filled in |
+| Tags | 1 to 10, of which users see 5. A tag can't be the asset's name, and reuses the form of an existing tag, singular or plural. Pick them when writing `STORE.md`. |
+| "This asset uses AI generated assets and/or code" | It asks how the plugin was made. Ticked if an AI agent wrote some of its code, which "AI Usage Explanation" then says. The explanation can add that the plugin calls no model. |
+| Thumbnail | 16:9, cropped to the dock, recognizable at a small size and not mostly text |
+| Screenshots | the list of rules, a tangle and a clean project, from an open source project, not teklondike |
+| Left out | video, featured image, donation. Reviews stay on. |
+
+Images are `.webp`, 1920x1080 recommended, 1280x720 at least, 600 KB at most. The screenshots live in `docs/src/assets/`, and `STORE.md` points to them, since the docs page shows the same ones.
+
+`RELEASING.md` gets these steps, for a version to publish:
+
+1. Download the zip from the GitHub Release.
+2. Install it in a new project, on 4.7 and on 4.8.
+3. Click `Download gdarch`, then open a violation in a script and one in a scene. Go through the manual checklist of 18.7.
+4. If something fails, stop. The fix ships in a later release.
+5. Upload the zip to the store, with the version and the useful lines of the changelog.
+6. Run `itch-plugin.yml` with the same tag (16.6).
+7. Update `STORE.md` and the screenshots if the dock changed.
+
+It also gets these notes:
+
+- Leave "Stable" unticked until someone confirms the plugin on a real Mac and a real Windows PC. The store then warns users before the download.
+- Setting the asset to "public" sends it to a manual review by moderators, which can take some time. Keep it a draft until the plugin works, because the store rejects an asset that doesn't.
+- Update the maximum Godot version when gdarch supports a new one.
+- Once, after the store page is online: put its link first on the docs page, then run `docs.yml` by hand.
+- The butler version and hash are in two files, `itch.yml` and `itch-plugin.yml`.
+
+The form and the [guidelines](https://store.godotengine.org/guidelines/) were read on 2027-01-01.
+
+### 18.10 What nobody tested
+
+- **macOS.** No Mac is available for manual tests. CI runs the tests on a macOS arm64 runner, which shows that the extraction and the launch work there. It doesn't show that Gatekeeper stays silent on a user's Mac, that the dock looks right, or that an Intel Mac works. From the sources, Gatekeeper should not block the download: Godot sets no quarantine attribute, and the arm64 binary has the ad hoc signature Apple silicon requires. A copy downloaded with a browser is quarantined. Look for a volunteer before the first version, without waiting for one. The download stays on, and the dock, the docs page and the store page say it was tested in CI only.
+- **Windows.** CI runs the tests there too, but nobody tried the plugin on a user's PC. Godot writes no Mark of the Web, so SmartScreen should not appear. Smart App Control can still block the binary, which isn't signed. Reopen the question of signing if users report blocks.
+- **Snap, Flatpak and Steam.** They should work and have no special code. Inside the Snap, only a downloaded copy can run. Flatpak needs an absolute path, which the plugin always uses.
+- **The tests themselves.** When this section was written, nobody had run them on Windows or macOS runners. The `--editor` and `--import` behavior was seen on Godot 4.8 only, the triggers of 18.6 and the selection of a `[connection]`'s `from` node come from the engine source, and the download was never tried over a real `HTTPRequest`.
+
+### 18.11 Build order
+
+1. `schema_version` 3 and `output-v3.json`: `rules`, `cycle`, `pairs` and `node` (10.3), with the 29 `problem` texts and the rewritten `summary` and `help` (12.3).
+2. `.tar.gz` archives (16.4), released before the first plugin version, with a line in the release notes. Try a real download from Godot with that release.
+3. `editor/` with its project, the script that runs gdarch (18.2), the search for a binary (18.3), the tests and their CI job.
+4. The dock (18.5), then its triggers, failures and settings (18.6).
+5. The download (18.4), `just plugin-zip`, `editor-plugin.yml` and the version in `plugin.cfg`.
+6. The docs page (15.2), `STORE.md`, `itch-plugin.yml` and `RELEASING.md`, in the release that holds the first plugin version.
+
 ## Reading notes
 
 Places where the tickets left a gap or disagreed, and the reading this spec takes.
@@ -1812,6 +2072,7 @@ Places where the tickets left a gap or disagreed, and the reading this spec take
 - **`[[forbid]]` keys after the regex.** [The baseline key of a project rule violation](https://github.com/TeKrop/gdarch/issues/325) changed the key text of one rule kind and kept `baseline_version` at 1, since the file format doesn't change. A baseline written with regex keys (`print(`) gets stale entries (9.4) once its rules are rewritten, and `gdarch baseline --add` records the new keys. A version bump would have made every older baseline an error, even one with no `[[forbid]]` entry.
 - **Glob matching.** Only `ignore` is named, for the walk and gitignore patterns. Matching the other config globs is an implementation detail.
 - **Quotes** in every source still need checking against the `/en/4.8/` pages before a rule page cites them. The abmarnie quotes were checked on 2026-11-15.
+- **Editor plugin.** [How the editor plugin gets its binary](https://github.com/TeKrop/gdarch/issues/406) says macOS was not tested, and [Testing, packaging and listing the editor plugin](https://github.com/TeKrop/gdarch/issues/409) changed that to "in CI only", so 18.3 rewrites the hint the dock shows. The tickets leave three details open, which this spec fills in: the temporary file's name follows the prototype (18.2), the plugin holds the texts of the rows for stale entries and warnings (18.5), and `just plugin-lint` runs in the Linux CI job (16.1).
 
 ## Decision index
 
@@ -1865,3 +2126,12 @@ Places where the tickets left a gap or disagreed, and the reading this spec take
 | [[[require]]: a script that declares or calls X must also call Y](https://github.com/TeKrop/gdarch/issues/395) | `[[require]]` asks for a call, `[[companion]]` takes its old form |
 | [Replace fan-in and fan-out with overloaded-script, for large scripts with many dependencies](https://github.com/TeKrop/gdarch/issues/374) | `overloaded-script` |
 | [Do not flag a private static var](https://github.com/TeKrop/gdarch/issues/375) | `static-var` passes private names |
+| [Extracting a gdarch archive inside Godot](https://github.com/TeKrop/gdarch/issues/403) | `.tar.gz` and `.zip` in GDScript |
+| [Running a gdarch binary from the editor](https://github.com/TeKrop/gdarch/issues/404) | `execute_with_pipe`, `PATH`, Gatekeeper, SmartScreen |
+| [A rough violations dock](https://github.com/TeKrop/gdarch/issues/405) | the dock's layout |
+| [How the editor plugin gets its binary](https://github.com/TeKrop/gdarch/issues/406) | search order, download, archive format |
+| [Plain-language explanations of the rules](https://github.com/TeKrop/gdarch/issues/407) | `rules` in the JSON, `problem`, plain words |
+| [How the dock behaves](https://github.com/TeKrop/gdarch/issues/408) | triggers, failures, settings |
+| [Testing, packaging and listing the editor plugin](https://github.com/TeKrop/gdarch/issues/409) | `editor/`, tests, zip, store, itch.io |
+| [What the JSON adds for the dock](https://github.com/TeKrop/gdarch/issues/413) | `cycle`, `pairs`, `node`, `output-v3.json` |
+| [The editor plugin's page on the docs site](https://github.com/TeKrop/gdarch/issues/415) | `editor-plugin.md` |
