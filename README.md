@@ -47,7 +47,7 @@ On Windows:
 powershell -ExecutionPolicy Bypass -c "irm https://github.com/TeKrop/gdarch/releases/latest/download/gdarch-installer.ps1 | iex"
 ```
 
-You can also download the archive for your platform from the release page and put `gdarch` on your `PATH`.
+You can also download the archive for your platform from the release page (`.tar.gz` for Linux and macOS, `.zip` for Windows) and put `gdarch` on your `PATH`.
 
 ## Use
 
