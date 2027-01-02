@@ -701,13 +701,13 @@ A violation with no snippet, such as a cycle or a stale baseline entry, keeps th
 
 ## `json`
 
-One pretty-printed document. [`schema/output-v2.json`](https://github.com/TeKrop/gdarch/blob/main/schema/output-v2.json) is its JSON Schema, and `gdarch --schema-version` prints the schema version the binary writes.
+One pretty-printed document. [`schema/output-v3.json`](https://github.com/TeKrop/gdarch/blob/main/schema/output-v3.json) is its JSON Schema, and `gdarch --schema-version` prints the schema version the binary writes.
 
 ```json
 {
   "tool": "gdarch",
   "version": "0.1.1",
-  "schema_version": 2,
+  "schema_version": 3,
   "godot": {
     "version": "4.7",
     "declared": "4.7"
@@ -740,6 +740,12 @@ One pretty-printed document. [`schema/output-v2.json`](https://github.com/TeKrop
       ]
     }
   ],
+  "rules": {
+    "overloaded-script": {
+      "title": "A large script that depends on many files",
+      "problem": "This script is over the limits for its length and the files it uses, so it probably does several jobs. A change to any of those files can break it."
+    }
+  },
   "stale": [],
   "warnings": [],
   "parse_warnings": [],
@@ -760,13 +766,17 @@ One pretty-printed document. [`schema/output-v2.json`](https://github.com/TeKrop
 | `violations[].rule` | The rule ID |
 | `violations[].level` | `error` fails the run, `warn` doesn't |
 | `violations[].path`, `line`, `column` | Where the violation is, relative to the project root. A cycle or a whole-file violation has no `line` or `column`. |
+| `violations[].node` | The node that a line in a `.tscn` is about. It is a path from the scene root, which `get_node()` on the root takes. `.` is the root. A `[node]` section gives itself, a `[connection]` its `from` node and an `[editable]` the node it names. Any other section, such as `[ext_resource]`, has no `node`. |
 | `violations[].message` | What is wrong at that place |
 | `violations[].docs_url` | The rule's page |
 | `violations[].help` | The fix in one line |
 | `violations[].keys` | The baseline entries the violation needs, each a path and a key |
-| `violations[].members` | For a `dependency-cycle` or `folder-cycle` violation, its sorted member paths |
-| `violations[].related` | The other places the violation points to, such as each dependency in a cycle |
+| `violations[].members` | For a `dependency-cycle`, `class-ref-cycle` or `folder-cycle` violation, its sorted member paths |
+| `violations[].cycle` | For the same violations, the members of the cycle that `message` names, in order, with the start at both ends |
+| `violations[].pairs` | For the same violations, the `related` entries grouped by pair of members. Each pair has a `from`, a `to` and `related`, the positions of its entries in `violations[].related`, counted from 0. Every entry is in exactly one pair. |
+| `violations[].related` | The other places the violation points to, such as each dependency in a cycle. An entry whose line is in a `.tscn` has a `node` too, as a violation does. |
 | `violations[].baselined` | `true` when the baseline accepts the violation |
+| `rules` | Each rule in `violations`, by rule ID. `title` says what the rule flags, and `problem` what is wrong and what it costs. For a project rule, `title` is its ID and `problem` its `message` in the config. |
 | `summary` | The counts of the summary lines |
 | `stale` | Baseline entries that match nothing or allow more than the check finds |
 | `warnings` | Warnings that never change the exit code: config warnings, a declared Godot version that gdarch doesn't support, a focus path that is no project file, a project with no `.gd`, `.tscn` or `.tres` file, and a `class_name` or uid that an earlier file already declares |
@@ -781,13 +791,14 @@ What sets `json` apart from the text formats:
 
 - It keeps baselined violations, marked `"baselined": true`. `summary.errors` and `summary.warnings` count only the others.
 - `--min-level error` leaves the warnings out of `violations`, baselined ones too. `summary.warnings` still counts them, and `summary.hidden` counts the ones outside the baseline.
-- A `dependency-cycle` or `folder-cycle` violation lists every dependency between its members in `related`.
+- A `dependency-cycle`, `class-ref-cycle` or `folder-cycle` violation lists every dependency between its members in `related`.
+- Only `json` has `rules`, `cycle`, `pairs` and `node`.
 - `stale` lists the stale baseline entries as `gdarch-baseline.json` writes them.
 - `unresolved` lists each reference gdarch couldn't follow. The text formats only count them.
 - A violation with no line or column has no `line` or `column` field, rather than `null`. A project rule has no page and no help, so its violations have no `docs_url` or `help`.
 - The summary holds no run time, so two runs on the same project print the same bytes.
 
-Any change to the document's shape raises `schema_version`: a new field, a removed or renamed one, or a field whose meaning changes. The schema rejects fields it doesn't list, so a validator catches a document newer than it knows. [`schema/output-v1.json`](https://github.com/TeKrop/gdarch/blob/main/schema/output-v1.json) stays in the repo for documents with `schema_version` 1.
+Any change to the document's shape raises `schema_version`: a new field, a removed or renamed one, or a field whose meaning changes. The schema rejects fields it doesn't list, so a validator catches a document newer than it knows. [`schema/output-v1.json`](https://github.com/TeKrop/gdarch/blob/main/schema/output-v1.json) and [`schema/output-v2.json`](https://github.com/TeKrop/gdarch/blob/main/schema/output-v2.json) stay in the repo for documents with `schema_version` 1 and 2.
 
 ## `github`
 

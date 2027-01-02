@@ -1,6 +1,7 @@
 //! What a rule reports, and the counts of the summary.
 use std::borrow::Cow;
 use std::cmp::Ordering;
+use std::collections::BTreeMap;
 
 use serde::Serialize;
 
@@ -72,6 +73,32 @@ pub(crate) enum MemberKind {
     FolderGroup,
 }
 
+/// The dependencies of a tangle from one of its members to another.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct MemberPair {
+    pub(crate) from: String,
+    pub(crate) to: String,
+    /// Indexes into the violation's `related`, ascending.
+    pub(crate) related: Vec<usize>,
+}
+
+impl MemberPair {
+    /// The pairs of a tangle, sorted, from the member pair of each of its
+    /// `related` entries, in their order.
+    pub(crate) fn group<'m>(of_related: impl IntoIterator<Item = (&'m str, &'m str)>) -> Vec<Self> {
+        let mut pairs: BTreeMap<(&str, &str), Vec<usize>> = BTreeMap::new();
+        for (index, pair) in of_related.into_iter().enumerate() {
+            pairs.entry(pair).or_default().push(index);
+        }
+        let pairs = pairs.into_iter().map(|((from, to), related)| Self {
+            from: from.to_string(),
+            to: to.to_string(),
+            related,
+        });
+        pairs.collect()
+    }
+}
+
 /// One place where a rule's check fails.
 #[derive(Debug, Default, Clone)]
 pub(crate) struct Violation {
@@ -93,6 +120,12 @@ pub(crate) struct Violation {
     /// A tangle's members, sorted: files, or folder groups for `folder-cycle`.
     /// Empty for any other violation.
     pub(crate) members: Vec<String>,
+    /// One shortest cycle through the members, the one `message` names, with
+    /// its start at both ends. Empty for any violation but a tangle.
+    pub(crate) cycle: Vec<String>,
+    /// The `related` entries by ordered pair of members, sorted, each entry
+    /// in exactly one. Empty for any violation but a tangle.
+    pub(crate) pairs: Vec<MemberPair>,
     /// What `members` holds, which picks how the text formats show the tangle.
     pub(crate) member_kind: MemberKind,
     /// Other places the violation points to. For a tangle, every dependency
@@ -123,6 +156,8 @@ pub(crate) enum RuleOrigin {
 pub(crate) struct RuleInfo {
     /// What the rule flags, which `sarif` gives as the rule's description.
     pub(crate) summary: &'static str,
+    /// What is wrong and what it costs the reader, which `json` prints.
+    pub(crate) problem: &'static str,
     /// How to fix a violation in one line, which `full` and `json` print.
     pub(crate) help: &'static str,
     /// The rule's family, which `--statistics` counts by.
@@ -135,6 +170,7 @@ impl RuleOrigin {
     pub(crate) const fn built_in(family: Family, help: &'static str) -> Self {
         Self::BuiltIn(RuleInfo {
             summary: "A rule under test",
+            problem: "The test needs a problem.",
             help,
             family,
         })

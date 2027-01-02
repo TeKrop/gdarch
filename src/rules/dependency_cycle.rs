@@ -7,7 +7,8 @@ use super::{
 };
 use crate::graph;
 use crate::model::{
-    Dependency, Level, Project, Related, Tangles, Violation, is_external, shortest_cycle,
+    Dependency, Level, MemberPair, Project, Related, Tangles, Violation, is_external,
+    shortest_cycle,
 };
 
 /// The fixture's tangle in `game/`, and `log.gd`, which `game/board.gd` uses but
@@ -214,29 +215,30 @@ pub(super) fn violation<'d>(
         .into_iter()
         .filter(|d| is_member(&d.from) && is_member(&d.to))
         .collect();
-    let pairs: BTreeSet<(&str, &str)> = inner
-        .iter()
-        .map(|d| (d.from.as_str(), d.to.as_str()))
-        .collect();
+    let file_pairs = inner.iter().map(|d| (d.from.as_str(), d.to.as_str()));
+    let distinct_pairs: BTreeSet<(&str, &str)> = file_pairs.clone().collect();
     // An all-external tangle keeps an external path, so the engine drops it.
     let path = members
         .iter()
         .find(|member| !is_external(member))
         .unwrap_or(&members[0]);
-    let cycle = shortest_cycle(path, &pairs).join(" -> ");
+    let cycle = shortest_cycle(path, &distinct_pairs);
     Violation {
         rule: rule.into(),
         path: path.clone(),
         message: format!(
-            "{} files depend on each other through {} dependencies: {cycle}",
+            "{} files depend on each other through {} dependencies: {}",
             members.len(),
-            pairs.len()
+            distinct_pairs.len(),
+            cycle.join(" -> ")
         ),
-        key: pairs
+        key: distinct_pairs
             .iter()
             .map(|&(from, to)| (from.to_string(), to.to_string()))
             .collect(),
         members: members.to_vec(),
+        cycle: cycle.into_iter().map(String::from).collect(),
+        pairs: MemberPair::group(file_pairs),
         related: inner.iter().map(|&d| Related::dependency(d)).collect(),
         ..Violation::default()
     }

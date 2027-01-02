@@ -6,7 +6,7 @@ use crate::engine::GodotVersion;
 
 use super::{
     Autoload, Editable, Mechanism, NodePathValue, Origin, SceneFacts, SceneNode, SceneProperty,
-    ScriptFacts, Span, Warning,
+    SceneSection, ScriptFacts, Span, Warning,
 };
 
 /// A file under `addons/`: rules count dependencies into it but never flag it.
@@ -222,10 +222,23 @@ pub(crate) struct Scene {
     pub(crate) imported: Vec<String>,
     /// Every property line of its sections, for the `scene_property` matcher.
     pub(crate) properties: Vec<SceneProperty>,
+    /// Every section of a `.tscn`, which [`Scene::node_at`] reads.
+    pub(crate) sections: Vec<SceneSection>,
 }
 
-/// Copies everything but `properties`, which `graph::build` moves in from
-/// the facts.
+impl Scene {
+    /// The path from the scene root of the node that the section holding
+    /// `line` is about. `None` when that section is about no node.
+    pub(crate) fn node_at(&self, line: usize) -> Option<&str> {
+        let after = self
+            .sections
+            .partition_point(|section| section.line <= line);
+        self.sections[..after].last()?.node.as_deref()
+    }
+}
+
+/// Copies everything but `properties` and `sections`, which `graph::build`
+/// moves in from the facts.
 impl From<&SceneFacts> for Scene {
     fn from(facts: &SceneFacts) -> Self {
         Self {
@@ -233,6 +246,7 @@ impl From<&SceneFacts> for Scene {
             editable: facts.editable.clone(),
             node_paths: facts.node_paths.clone(),
             properties: Vec::new(),
+            sections: Vec::new(),
             imported: facts
                 .nodes
                 .iter()

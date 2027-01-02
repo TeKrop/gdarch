@@ -20,7 +20,7 @@ exit_code: 1
 {
   "tool": "gdarch",
   "version": "[VERSION]",
-  "schema_version": 2,
+  "schema_version": 3,
   "godot": {
     "version": "4.8",
     "declared": null
@@ -57,6 +57,12 @@ exit_code: 1
       "related": []
     }
   ],
+  "rules": {
+    "static-var": {
+      "title": "A public `static var`, which any script can change",
+      "problem": "Any script can change this value, and it carries over from one scene or test to the next. That makes the code that uses it hard to follow."
+    }
+  },
   "stale": [],
   "warnings": [],
   "parse_warnings": [],

@@ -16,7 +16,7 @@ exit_code: 0
 {
   "tool": "gdarch",
   "version": "[VERSION]",
-  "schema_version": 2,
+  "schema_version": 3,
   "godot": {
     "version": "4.8",
     "declared": null
@@ -34,6 +34,7 @@ exit_code: 0
     "unresolved": 0
   },
   "violations": [],
+  "rules": {},
   "stale": [],
   "warnings": [
     {

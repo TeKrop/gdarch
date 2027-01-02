@@ -20,8 +20,8 @@ use crate::engine::GodotVersion;
 use crate::model::{
     ClassDepth, Confidence, DeclarationKind, Dependency, ExtResource, Facts, FileKind,
     InheritedScene, ListedFiles, Mechanism, OnDisk, Project, ProjectSettings, SceneFacts,
-    SceneNode, SceneProperty, ScriptFacts, ScriptValue, SignalFlow, UidFile, Unresolved, Uses,
-    Warning, class_path,
+    SceneNode, SceneProperty, SceneSection, ScriptFacts, ScriptValue, SignalFlow, UidFile,
+    Unresolved, Uses, Warning, class_path,
 };
 
 /// Every script's facts, by path.
@@ -38,8 +38,8 @@ fn scripts_by_path(scripts: &[ScriptFacts]) -> BTreeMap<&str, &ScriptFacts> {
 /// resolver reads its `existing` and `hidden`, and the project keeps its
 /// `files`.
 /// The project takes each script's facts whole once the resolver is done
-/// with them. It moves the scene facts' `properties` out first, so nothing
-/// in `build` may read those.
+/// with them. It moves the scene facts' `properties` and `sections` out
+/// first, so nothing in `build` may read those.
 pub(crate) fn build(
     files: Vec<String>,
     on_disk: OnDisk,
@@ -100,6 +100,7 @@ pub(crate) fn build(
 /// What the analyzed scene takes from its facts without a copy.
 pub(super) struct MovedScene {
     pub(super) properties: Vec<SceneProperty>,
+    pub(super) sections: Vec<SceneSection>,
 }
 
 /// What each scene moves out of its facts, in order, so the analyzed
@@ -107,6 +108,7 @@ pub(super) struct MovedScene {
 fn take_moved_scenes(scenes: &mut [SceneFacts]) -> Vec<MovedScene> {
     let moved = scenes.iter_mut().map(|scene| MovedScene {
         properties: mem::take(&mut scene.properties),
+        sections: mem::take(&mut scene.sections),
     });
     moved.collect()
 }

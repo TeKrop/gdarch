@@ -309,6 +309,21 @@ impl Config {
         forbid.chain(require).chain(companion)
     }
 
+    /// The `message` of each project rule, by rule ID.
+    pub(crate) fn project_messages(&self) -> BTreeMap<String, String> {
+        let forbid = self.forbid.iter().map(|table| (&table.id, &table.message));
+        let require = self.require.iter().map(|table| (&table.id, &table.message));
+        let companion = self
+            .companion
+            .iter()
+            .map(|table| (&table.id, &table.message));
+        forbid
+            .chain(require)
+            .chain(companion)
+            .map(|(id, message)| (id.get_ref().clone(), message.get_ref().clone()))
+            .collect()
+    }
+
     /// The top-level `exclude` patterns, rooted at the project root.
     pub(crate) const fn exclude(&self) -> &Gitignore {
         &self.exclude

@@ -14,7 +14,7 @@ exit_code: 1
 {
   "tool": "gdarch",
   "version": "[VERSION]",
-  "schema_version": 2,
+  "schema_version": 3,
   "godot": {
     "version": "4.8",
     "declared": null
@@ -51,6 +51,12 @@ exit_code: 1
       "related": []
     }
   ],
+  "rules": {
+    "missing-resource-path": {
+      "title": "A `res://` or `uid://` path to a missing file",
+      "problem": "No file or folder has this path or uid, so loading it fails or warns. Often, a file was moved outside Godot. A file the game creates later is flagged too."
+    }
+  },
   "stale": [],
   "warnings": [],
   "parse_warnings": [],

@@ -421,7 +421,7 @@ fn check_json(args: &[&str]) -> Command {
     cmd.arg("check").args(args).args(["--format", "json"]);
     let output = cmd.output().unwrap();
     let document: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    let schema = include_str!("../schema/output-v2.json");
+    let schema = include_str!("../schema/output-v3.json");
     let validator = jsonschema::validator_for(&serde_json::from_str(schema).unwrap()).unwrap();
     let errors: Vec<String> = validator
         .iter_errors(&document)
@@ -434,6 +434,54 @@ fn check_json(args: &[&str]) -> Command {
 #[test]
 fn check_format_json_lists_a_tangle_with_its_members_and_dependencies() {
     assert_check_snapshot!(check_json(&["tests/fixtures/dependency-cycle"]));
+}
+
+#[test]
+fn check_format_json_groups_a_folder_tangle_by_pair_of_folder_groups() {
+    assert_check_snapshot!(check_json(&["tests/fixtures/folder-cycle"]));
+}
+
+#[test]
+fn check_format_json_puts_each_related_entry_of_a_tangle_in_one_pair() {
+    for fixture in ["dependency-cycle", "class-ref-cycle", "folder-cycle"] {
+        let path = format!("tests/fixtures/{fixture}");
+        let output = check_json(&[&path, "--error", "class-ref-cycle"])
+            .output()
+            .unwrap();
+        let document: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+        let violations = document["violations"].as_array().unwrap();
+        let tangles: Vec<_> = violations
+            .iter()
+            .filter(|found| !found["members"].is_null())
+            .collect();
+        assert!(!tangles.is_empty(), "{fixture} has no tangle");
+        for tangle in tangles {
+            let pairs = tangle["pairs"].as_array().unwrap();
+            let indexes = pairs
+                .iter()
+                .flat_map(|pair| pair["related"].as_array().unwrap());
+            let mut indexes: Vec<u64> = indexes.map(|index| index.as_u64().unwrap()).collect();
+            indexes.sort_unstable();
+            let related = tangle["related"].as_array().unwrap();
+            let every_index: Vec<u64> = (0..).take(related.len()).collect();
+            assert_eq!(indexes, every_index, "{fixture}: {tangle:#}");
+        }
+    }
+}
+
+#[test]
+fn check_format_json_names_the_node_of_a_node_and_an_editable_section() {
+    assert_check_snapshot!(check_json(&["tests/fixtures/editable-children"]));
+}
+
+#[test]
+fn check_format_json_names_the_from_node_of_a_connection() {
+    assert_check_snapshot!(check_json(&["tests/fixtures/signal-bubbling/level.tscn"]));
+}
+
+#[test]
+fn check_format_json_leaves_out_the_node_of_an_ext_resource() {
+    assert_check_snapshot!(check_json(&["tests/fixtures/forbid/app/art.tscn"]));
 }
 
 #[test]

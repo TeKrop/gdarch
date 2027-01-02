@@ -650,6 +650,9 @@ pub(crate) struct SceneFacts {
     /// Every property line of the `[node]`, `[sub_resource]` and
     /// `[resource]` sections, in file order.
     pub(crate) properties: Vec<SceneProperty>,
+    /// Every section of a `.tscn`, in file order. Empty for a `.tres`.
+    #[serde(skip)]
+    pub(crate) sections: Vec<SceneSection>,
     /// The root node instances another scene.
     pub(crate) inherited: bool,
     /// The first syntax error. A broken section is skipped up to the next
@@ -667,6 +670,17 @@ impl SceneFacts {
     pub(crate) fn ext_resource(&self, id: &str) -> Option<&ExtResource> {
         self.ext_resources.iter().find(|entry| entry.id == id)
     }
+}
+
+/// Where a section of a `.tscn` starts, and the node it is about.
+#[derive(Debug)]
+pub(crate) struct SceneSection {
+    /// The line of its header.
+    pub(crate) line: usize,
+    /// The path from the scene root of the `[node]` itself, the `from` node
+    /// of a `[connection]` or the node an `[editable]` names. `None` for any
+    /// other section.
+    pub(crate) node: Option<String>,
 }
 
 /// An `[ext_resource]` entry: a file the scene loads, by `uid` and `path`.

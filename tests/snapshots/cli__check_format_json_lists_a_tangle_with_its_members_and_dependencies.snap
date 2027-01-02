@@ -14,7 +14,7 @@ exit_code: 1
 {
   "tool": "gdarch",
   "version": "[VERSION]",
-  "schema_version": 2,
+  "schema_version": 3,
   "godot": {
     "version": "4.8",
     "declared": null
@@ -53,6 +53,27 @@ exit_code: 1
       "members": [
         "events.gd",
         "hud.gd"
+      ],
+      "cycle": [
+        "events.gd",
+        "hud.gd",
+        "events.gd"
+      ],
+      "pairs": [
+        {
+          "from": "events.gd",
+          "to": "hud.gd",
+          "related": [
+            0
+          ]
+        },
+        {
+          "from": "hud.gd",
+          "to": "events.gd",
+          "related": [
+            1
+          ]
+        }
       ],
       "related": [
         {
@@ -99,6 +120,41 @@ exit_code: 1
         "game/board.gd",
         "game/card.gd",
         "game/pile.gd"
+      ],
+      "cycle": [
+        "game/board.gd",
+        "game/card.gd",
+        "game/board.gd"
+      ],
+      "pairs": [
+        {
+          "from": "game/board.gd",
+          "to": "game/card.gd",
+          "related": [
+            0
+          ]
+        },
+        {
+          "from": "game/card.gd",
+          "to": "game/board.gd",
+          "related": [
+            2
+          ]
+        },
+        {
+          "from": "game/card.gd",
+          "to": "game/pile.gd",
+          "related": [
+            1
+          ]
+        },
+        {
+          "from": "game/pile.gd",
+          "to": "game/board.gd",
+          "related": [
+            3
+          ]
+        }
       ],
       "related": [
         {
@@ -149,6 +205,27 @@ exit_code: 1
         "addons/dialog/dialog.gd",
         "quest.gd"
       ],
+      "cycle": [
+        "quest.gd",
+        "addons/dialog/dialog.gd",
+        "quest.gd"
+      ],
+      "pairs": [
+        {
+          "from": "addons/dialog/dialog.gd",
+          "to": "quest.gd",
+          "related": [
+            0
+          ]
+        },
+        {
+          "from": "quest.gd",
+          "to": "addons/dialog/dialog.gd",
+          "related": [
+            1
+          ]
+        }
+      ],
       "related": [
         {
           "path": "addons/dialog/dialog.gd",
@@ -194,6 +271,42 @@ exit_code: 1
         "same/a.gd",
         "same/b.gd",
         "same/c.gd"
+      ],
+      "cycle": [
+        "same/a.gd",
+        "same/b.gd",
+        "same/c.gd",
+        "same/a.gd"
+      ],
+      "pairs": [
+        {
+          "from": "same/a.gd",
+          "to": "same/b.gd",
+          "related": [
+            0
+          ]
+        },
+        {
+          "from": "same/b.gd",
+          "to": "same/c.gd",
+          "related": [
+            1
+          ]
+        },
+        {
+          "from": "same/c.gd",
+          "to": "same/a.gd",
+          "related": [
+            2
+          ]
+        },
+        {
+          "from": "same/c.gd",
+          "to": "same/b.gd",
+          "related": [
+            3
+          ]
+        }
       ],
       "related": [
         {
@@ -249,6 +362,35 @@ exit_code: 1
         "scenes/enemy.tscn",
         "scenes/level.tscn"
       ],
+      "cycle": [
+        "scenes/enemy.gd",
+        "scenes/level.tscn",
+        "scenes/enemy.tscn",
+        "scenes/enemy.gd"
+      ],
+      "pairs": [
+        {
+          "from": "scenes/enemy.gd",
+          "to": "scenes/level.tscn",
+          "related": [
+            0
+          ]
+        },
+        {
+          "from": "scenes/enemy.tscn",
+          "to": "scenes/enemy.gd",
+          "related": [
+            1
+          ]
+        },
+        {
+          "from": "scenes/level.tscn",
+          "to": "scenes/enemy.tscn",
+          "related": [
+            2
+          ]
+        }
+      ],
       "related": [
         {
           "path": "scenes/enemy.gd",
@@ -259,18 +401,26 @@ exit_code: 1
         {
           "path": "scenes/enemy.tscn",
           "line": 7,
+          "node": ".",
           "target": "scenes/enemy.gd",
           "mechanism": "attaches"
         },
         {
           "path": "scenes/level.tscn",
           "line": 8,
+          "node": "Enemy",
           "target": "scenes/enemy.tscn",
           "mechanism": "instances"
         }
       ]
     }
   ],
+  "rules": {
+    "dependency-cycle": {
+      "title": "Files that depend on each other",
+      "problem": "Each of these files needs the others, directly or through one another. You can't read, test, reuse or move one alone."
+    }
+  },
   "stale": [],
   "warnings": [],
   "parse_warnings": [],

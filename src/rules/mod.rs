@@ -594,6 +594,7 @@ fn enable(builtins: &[Registered], config: &Config) -> Result<Registry, Error> {
             scope: meta.scope,
             origin: RuleOrigin::BuiltIn(RuleInfo {
                 summary: meta.summary,
+                problem: meta.problem,
                 help: meta.help,
                 family: meta.family,
             }),
