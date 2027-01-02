@@ -1403,7 +1403,7 @@ Three modules touch the filesystem: `discover` (the walk and reading each file o
 
 ### 13.1 Toolchain
 
-- `rust-toolchain.toml`: `channel = "1.100.0"`, `profile = "default"`.
+- `rust-toolchain.toml`: `channel = "1.100.0"`, `profile = "minimal"`, `components = ["clippy", "rustfmt"]`. The `default` profile adds only rust-docs, which slows the install.
 - `Cargo.toml`: `edition = "2024"`, `rust-version = "1.100"`.
 - A toolchain bump is one commit that also fixes new clippy warnings.
 - `Cargo.lock` is committed, and every cargo call in the justfile passes `--locked`.
@@ -1710,6 +1710,7 @@ Runs on `pull_request` and on `push` to `main`. A `concurrency` group per ref ca
 - The `check` job installs uv with `astral-sh/setup-uv@v10` (`enable-cache: true`), because `just site` runs Zensical through `uv run` (15.1). uv fetches Python 3.15 itself. The Windows job builds no site and skips it.
 - `Swatinem/rust-cache@v2` caches `target/` and `~/.cargo`. An `actions/cache` step caches `.bin/`, keyed on the hash of `Cargo.toml`.
 - rustup reads `rust-toolchain.toml` itself, so there's no toolchain action.
+- `ci.yml` sets `CARGO_PROFILE_DEV_DEBUG=line-tables-only`, so the test build is faster and backtraces keep their line numbers.
 - Actions are pinned to major tags.
 - The user adds the editor plugin's job to the required checks of the `main` ruleset (16.8).
 
