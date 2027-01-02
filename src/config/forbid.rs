@@ -69,6 +69,12 @@ pub(crate) struct Forbid {
     #[serde(default)]
     #[cfg_attr(test, schemars(with = "Option<Vec<String>>"))]
     pub(crate) var: Option<Spanned<Vec<Spanned<String>>>>,
+    /// Files the files must not load, each a glob relative to the project
+    /// root: `app/**/*.png`, or `art/` for every file below it. A `load()` or
+    /// `preload()` in a script and an `[ext_resource]` in a scene count.
+    #[serde(default)]
+    #[cfg_attr(test, schemars(with = "Option<Vec<String>>"))]
+    pub(crate) load: Option<Spanned<Vec<Spanned<String>>>>,
 }
 
 /// The config error of the first `[[forbid]]` field of `forbids` that SPEC.md

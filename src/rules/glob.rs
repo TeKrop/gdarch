@@ -20,7 +20,39 @@ pub(crate) struct Glob {
     pub(crate) text: String,
     /// Where the config writes it, for the warnings and errors about it.
     pub(crate) span: Range<usize>,
-    matcher: Gitignore,
+    matcher: PathMatcher,
+}
+
+/// The matcher of one glob anchored at the project root, where a folder
+/// stands for every file below it.
+#[derive(Debug)]
+pub(super) struct PathMatcher(Gitignore);
+
+impl PathMatcher {
+    /// The matcher of the glob `text`, or why it isn't one.
+    pub(super) fn new(text: &str) -> Result<Self, String> {
+        let mut builder = GitignoreBuilder::new("");
+        builder
+            .add_line(None, &anchored(text))
+            .map_err(|error| error.to_string())?;
+        let matcher = builder.build().map_err(|error| error.to_string())?;
+        Ok(Self(matcher))
+    }
+
+    /// The deepest of `file` and its folders that the glob matches.
+    fn matched_prefix<'p>(&self, file: &'p str) -> Option<&'p str> {
+        let folders = file.rmatch_indices('/').map(|(slash, _)| &file[..slash]);
+        let mut prefixes =
+            std::iter::once((file, false)).chain(folders.map(|folder| (folder, true)));
+        prefixes
+            .find(|&(prefix, is_dir)| self.0.matched(prefix, is_dir).is_ignore())
+            .map(|(prefix, _)| prefix)
+    }
+
+    /// Whether the glob matches `file` or a folder holding it.
+    pub(super) fn matches(&self, file: &str) -> bool {
+        self.matched_prefix(file).is_some()
+    }
 }
 
 impl<'de> Deserialize<'de> for Glob {
@@ -46,15 +78,10 @@ impl Glob {
         if let Some(message) = res_path_error(text) {
             return Err(message);
         }
-        let mut builder = GitignoreBuilder::new("");
-        builder
-            .add_line(None, &anchored(text))
-            .map_err(|error| error.to_string())?;
-        let matcher = builder.build().map_err(|error| error.to_string())?;
         Ok(Self {
             text: text.clone(),
             span: entry.span(),
-            matcher,
+            matcher: PathMatcher::new(text)?,
         })
     }
 
@@ -66,12 +93,7 @@ impl Glob {
     /// The deepest of the project file `file` and its folders that the glob
     /// matches: `app/ui` for `app/ui/hud.gd` and the glob `app/ui`.
     pub(crate) fn matched_prefix<'p>(&self, file: &'p str) -> Option<&'p str> {
-        let folders = file.rmatch_indices('/').map(|(slash, _)| &file[..slash]);
-        let mut prefixes =
-            std::iter::once((file, false)).chain(folders.map(|folder| (folder, true)));
-        prefixes
-            .find(|&(prefix, is_dir)| self.matcher.matched(prefix, is_dir).is_ignore())
-            .map(|(prefix, _)| prefix)
+        self.matcher.matched_prefix(file)
     }
 
     /// Whether the glob matches the project file `file` or a folder holding it.

@@ -1,0 +1,6 @@
+---
+source: tests/config.rs
+expression: "redact(&warnings.join(\"\\n\"), &root)"
+---
+[CONFIG]/forbid-load-warnings.toml:4:37: no-art: `load` lists `icon.png` twice
+[CONFIG]/forbid-load-warnings.toml:4:21: no-art: `load` entry `art/**/*.exr` matches no file on disk

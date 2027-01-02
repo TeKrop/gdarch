@@ -8,6 +8,8 @@ any-check = "warn"
 rules-check = "warn"
 # `app/emits.gd` emits by name on purpose, for `tweens-finish-in-motion`.
 signal-by-name = "off"
+# `app/loads.gd` loads files that don't exist on purpose, for `no-art-in-server`.
+missing-resource-path = "off"
 
 # `[rules]` sets its level.
 [[forbid]]
@@ -99,3 +101,12 @@ id = "no-runtime-state"
 message = "A definition holds no runtime state."
 paths = ["app/card_def.gd"]
 var = ["*"]
+
+# Each way to load `app/ui/card.png` shares one key, by uid, by constant or by
+# a relative path. `app/ui/gone.png` isn't on disk and counts too. `app/ui/`
+# stands for every file below it. The rule reads scripts, scenes and resources.
+[[forbid]]
+id = "no-art-in-server"
+message = "The server loads no art."
+paths = ["app/loads.gd", "app/art.tscn", "app/ui/skin.tres"]
+load = ["app/**/*.png", "app/ui/"]

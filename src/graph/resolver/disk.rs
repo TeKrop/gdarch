@@ -81,7 +81,7 @@ mod tests {
             classes: BTreeMap::new(),
             autoloads: BTreeMap::new(),
             uids: BTreeMap::new(),
-            asset_uids: BTreeSet::new(),
+            asset_uids: BTreeMap::new(),
             files: BTreeSet::new(),
             on_disk,
             extension_classes,

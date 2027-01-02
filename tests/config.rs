@@ -238,6 +238,32 @@ fn declaration_entry_mistakes_are_errors_with_a_position() {
     insta::assert_snapshot!(config_errors(&names));
 }
 
+/// A `load` entry is a path glob, with the path errors of `paths`.
+#[test]
+fn load_entry_mistakes_are_errors_with_a_position() {
+    let names = [
+        "forbid-load-string",
+        "forbid-load-empty",
+        "forbid-load-empty-entry",
+        "forbid-load-star",
+        "forbid-load-absolute",
+        "forbid-load-res",
+        "forbid-load-uid",
+        "forbid-load-parent",
+        "forbid-load-bad-glob",
+    ];
+    insta::assert_snapshot!(config_errors(&names));
+}
+
+/// `icon.png` is on disk but is no project file, so only its repeat warns.
+#[test]
+fn a_load_entry_that_repeats_or_matches_no_file_on_disk_warns() {
+    let outcome = check_with("forbid-load-warnings").unwrap();
+    let warnings: Vec<String> = outcome.warnings.iter().map(ToString::to_string).collect();
+    let root = fixture("config").display().to_string();
+    insta::assert_snapshot!(redact(&warnings.join("\n"), &root));
+}
+
 #[test]
 fn a_duplicate_func_or_var_entry_warns_at_the_repeat() {
     let outcome = check_with("forbid-declaration-duplicate").unwrap();
@@ -483,7 +509,8 @@ fn companion_rules_flag_each_missing_companion_once() {
 /// each way to write `board.piles` as `board.piles`. Its `scene_property` rule
 /// keys `pivot_offset` on two nodes of `app/panel.tscn` as `pivot_offset`. The
 /// `class` rule keys two `Timer` nodes of `app/hud.tscn` as `Timer`. Its `func`
-/// rule keys `_input` in two inner classes as `_input`.
+/// rule keys `_input` in two inner classes as `_input`. Its `load` rule keys each
+/// way to load `app/ui/card.png` by that path.
 #[test]
 fn calls_that_differ_in_their_arguments_share_one_baseline_entry() {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("forbid-call-keys");
@@ -509,6 +536,8 @@ fn calls_that_differ_in_their_arguments_share_one_baseline_entry() {
     let entry = "\"rule\": \"board-owns-its-piles\",\n      \"path\": \"app/writes.gd\",\n      \"key\": \"board.piles\",\n      \"count\": 4";
     assert!(baseline.contains(entry), "{baseline}");
     let entry = "\"rule\": \"input-in-one-place\",\n      \"path\": \"app/card_def.gd\",\n      \"key\": \"_input\",\n      \"count\": 2";
+    assert!(baseline.contains(entry), "{baseline}");
+    let entry = "\"rule\": \"no-art-in-server\",\n      \"path\": \"app/loads.gd\",\n      \"key\": \"app/ui/card.png\",\n      \"count\": 5";
     assert!(baseline.contains(entry), "{baseline}");
     let entry = "\"rule\": \"layout-in-code\",\n      \"path\": \"app/panel.tscn\",\n      \"key\": \"pivot_offset\",\n      \"count\": 2";
     assert!(baseline.contains(entry), "{baseline}");

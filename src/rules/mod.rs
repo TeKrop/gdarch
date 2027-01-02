@@ -52,7 +52,7 @@ mod unused_file;
 mod upward_node_access;
 
 pub(crate) use folder_cycle::tangle_files;
-use glob::{ALL_READ_TYPES, ExcludeEntries, ReadFiles, unread_reason};
+use glob::{ALL_READ_TYPES, ExcludeEntries, PathMatcher, ReadFiles, unread_reason};
 pub(crate) use glob::{Exempt, Glob, all_script_files};
 
 pub(crate) trait Rule {

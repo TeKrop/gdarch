@@ -23,6 +23,20 @@ impl<'f> Resolver<'f> {
         }
     }
 
+    /// The string the constant `name` in `reference` in the file `from`
+    /// holds, when one string literal sets it.
+    pub(super) fn constant_string(
+        &self,
+        from: &str,
+        reference: &Reference,
+        name: &str,
+    ) -> Option<&'f str> {
+        match self.constant(from, reference, name) {
+            Constant::Found(value) => Some(value),
+            Constant::Missing | Constant::Unknown => None,
+        }
+    }
+
     /// The string the constant `name` holds. `Class.NAME` looks in a project
     /// class or a singleton autoload's script, a bare `NAME` in the class
     /// `reference` sits in, then each class around it. Each look walks up

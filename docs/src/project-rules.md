@@ -8,7 +8,7 @@ tags:
 
 The built-in rules check the architecture that most Godot projects share. Your project also has conventions of its own: every `print()` goes through a logger, only the input folder reads `Input`, no script outside the save system opens a file. A project rule checks one of these conventions. You write it as a table in `gdarch.toml`, and gdarch runs it next to the built-ins on every `gdarch check`. There are three kinds:
 
-- A `[[forbid]]` table names code that the files it covers must not hold: calls, class names, node types, signal emits, scene properties, field writes, methods and member variables. Each place that matches is a violation.
+- A `[[forbid]]` table names code that the files it covers must not hold: calls, class names, node types, signal emits, scene properties, field writes, methods, member variables and loads of a file. Each place that matches is a violation.
 - A `[[require]]` table names a call that must go with another piece of code: a script with a `_process()` also calls `set_process()`. A script without the call is a violation. See [Required calls](#required-calls).
 - A `[[companion]]` table gives each source file a companion file or folder, such as a test suite. A source whose companion is missing is a violation. See [Companion files](#companion-files).
 
@@ -38,7 +38,7 @@ A `[[forbid]]` rule needs `id`, `message` and at least one matcher.
 
 ## Matchers
 
-A `[[forbid]]` rule matches what gdarch reads from the parse tree, never lines of text. It compares names as the code writes them, and never reads the contents of a string or a comment. A call split over two lines matches like one on a single line. There are seven matchers:
+A `[[forbid]]` rule matches what gdarch reads from the parse tree, never lines of text. It compares names as the code writes them, and never reads the contents of a string or a comment, except the signal or field name given to `emit_signal()`, `set()` or `set_deferred()` and the path given to a load. A call split over two lines matches like one on a single line. There are eight matchers:
 
 | Matcher | Reads | Matches |
 |---|---|---|
@@ -49,6 +49,7 @@ A `[[forbid]]` rule matches what gdarch reads from the parse tree, never lines o
 | `write` | `.gd` | A write of a field, by the chain as written: `board.piles = []`, `board.piles[1][0] = c`, `board.piles.append(c)`, `board.set("piles", c)`. |
 | `func` | `.gd` | A `func` or `static func` declaration, by its name, in an inner class too. |
 | `var` | `.gd` | A member variable declared without an `@export` annotation, by its name, in an inner class too. `@onready var`, `static var` and a property with `get` or `set` count. A local variable doesn't. |
+| `load` | `.gd`, `.tscn`, `.tres` | A file the code or the scene loads, by its path in the project: `preload("res://app/ui/card.png")`, `load("uid://...")`, an `[ext_resource]` entry. |
 
 A table with several matchers flags what any of them finds:
 
@@ -63,11 +64,11 @@ class = ["Timer"]
 
 The `class` matcher reads the whole written name. `GameLog.Entry` names the inner class `Entry`, and `GameLog.Kind.MOVE` names the enum `GameLog.Kind`. Autoload names aren't classes, so forbid an autoload with [`forbidden-use`](rules/forbidden-use.md).
 
-Project rules don't match a member read by name, a literal argument such as `has_feature("editor")`, part of an identifier or the contents of a string. When you need a check like these, write it in a separate script.
+Project rules don't match a member read by name, a literal argument such as `has_feature("editor")`, part of an identifier or the contents of a string, except the names and load paths that [Matchers](#matchers) lists. When you need a check like these, write it in a separate script.
 
 ## Entries
 
-Each matcher takes a list of entries. Case counts in every entry, as in GDScript, and `*` matches zero or more characters. These entries show each matcher:
+Each matcher takes a list of entries. Case counts in every entry, as in GDScript, and `*` matches zero or more characters. A `load` entry is a path glob with the syntax of `paths`, where `*` doesn't match a `/` and `**` does. These entries show each matcher:
 
 ```toml
 [[forbid]]
@@ -80,6 +81,7 @@ scene_property = ["pivot_offset", "theme_override_constants/separation", "shader
 write = ["board.piles", "Global.*", "*.face_up"]
 func = ["_input", "_*process"]
 var = ["*"]
+load = ["app/**/*.png", "art/"]
 ```
 
 ### `call` and `emit`
@@ -166,21 +168,56 @@ var = ["*"]
 
 `var` also flags a property that only computes a value, though it holds no state.
 
+### `load`
+
+An entry is a glob relative to the project root, with the syntax of `paths`: `app/**/*.png`. A folder such as `art/` stands for every file below it. This rule keeps client art out of the server code:
+
+```toml
+[[forbid]]
+id = "no-art-in-server"
+message = "The server loads no art."
+paths = ["server/"]
+load = ["app/**/*.png", "art/"]
+```
+
+The violation names the file, since a `uid://` path or a constant doesn't show it:
+
+```text
+server/match.gd:8:20: error[no-art-in-server] The server loads no art. Loads `app/ui/card.png`. Matches `app/**/*.png`.
+```
+
+In a script, `preload()`, `load()`, `ResourceLoader.load()` and `ResourceLoader.load_threaded_request()` count, with a string literal or a constant that one string literal sets. In a scene or a resource, each `[ext_resource]` entry counts, used or not, because Godot loads them all.
+
+gdarch compares the path of the file, not the text the code writes:
+
+- A relative path starts at the script's folder in `preload()`, at the project root in `load()`, and at the scene's folder in an `[ext_resource]`.
+- A `uid://` path stands for the file that has this uid. In a script, an unknown uid matches nothing. In an `[ext_resource]`, a known `uid` wins over `path`, and an unknown one falls back to `path`.
+- The file can be of any type, and it doesn't have to exist. An asset still makes no dependency.
+
+These never match:
+
+- A path the code builds, as in `load("res://icons/%s.png" % id)` or `load(path)`.
+- A path the code only names: a `"res://..."` string, an `@export_file` value, `ResourceLoader.exists()`. To forbid `extends "res://x.gd"`, use [`forbidden-use`](rules/forbidden-use.md). To forbid `change_scene_to_file()`, use `call`.
+- A load in another file. A script that loads a scene with a PNG isn't flagged for the PNG. The scene is, when `paths` covers it.
+
+gdarch doesn't know the uid of a `.tscn` or `.tres` that the top-level `exclude` removes, nor the uid in a binary resource such as a `.res`. In a script, a `uid://` path to such a file matches nothing. An `[ext_resource]` with such a uid falls back to its `path`.
+
 ### Config errors and warnings
 
-In every matcher, a string instead of a list, an empty list, an empty entry and a lone `*`, except in `var`, are config errors. So is an entry that the matcher's syntax rejects, such as `print()`, `Time..get`, `self.print` or an `emit` entry that ends with `.emit`. The error says what to change.
+In every matcher, a string instead of a list, an empty list, an empty entry and a lone `*`, except in `var`, are config errors. So is an entry that the matcher's syntax rejects, such as `print()`, `Time..get`, `self.print`, an `emit` entry that ends with `.emit`, or a `load` entry that is absolute, holds `..` or starts with `res://` or `uid://`. The error says what to change.
 
 These entries give a config warning:
 
 - an entry that repeats one of the same list;
 - a `class` entry that names no class of the target Godot version, no class of [`extension-classes`](config.md#extension-classes), no `class_name`, inner class or enum of the project and no node type of a scene the rule reads, or one with `*` that matches none of them;
-- a `class` entry that names an autoload.
+- a `class` entry that names an autoload;
+- a `load` entry that matches no file on disk. The rule still works, so you can forbid `app/**/*.exr` before the first one exists.
 
 gdarch doesn't check the names in `call`, `emit`, `scene_property`, `write`, `func` and `var` entries, so a typo such as `call = ["prnt"]` flags nothing and gives no warning.
 
 ## Violations
 
-A `[[forbid]]` rule gives one violation per place that matches, not one per line. The violation covers the whole call for `call` and `emit`, the whole class name for `class` in a script, the `[node]` header for `class` in a scene, and the property from its key to the end of its value for `scene_property`. For `write`, it covers the target of an assignment with its indexes, without the value, or the whole call. For `func` and `var`, it covers the declared name. When several entries of one list match the same code, the violation names the first of them in config order. Two matchers that match the same code give two violations.
+A `[[forbid]]` rule gives one violation per place that matches, not one per line. The violation covers the whole call for `call` and `emit`, the whole class name for `class` in a script, the `[node]` header for `class` in a scene, and the property from its key to the end of its value for `scene_property`. For `write`, it covers the target of an assignment with its indexes, without the value, or the whole call. For `func` and `var`, it covers the declared name. For `load`, it covers the string literal or the first name of the constant in a script, and the `[ext_resource]` header in a scene. When several entries of one list match the same code, the violation names the first of them in config order. Two matchers that match the same code give two violations.
 
 The baseline keys a violation by the code rewritten as the narrowest entry that matches it, so reformatting a call, changing an argument or editing the config entry doesn't change the key:
 
@@ -196,6 +233,7 @@ The baseline keys a violation by the code rewritten as the narrowest entry that 
 | `write` | `self.board.piles[1][0] = c`, `board.piles.append(c)`, `board.set("piles", c)` | `board.piles` |
 | `func` | `func _input(event):` | `_input` |
 | `var` | `@onready var label = $Label` | `label` |
+| `load` | `preload("res://app/ui/card.png")`, `load("uid://...")` of the same file | `app/ui/card.png` |
 
 ## Fields
 
@@ -214,6 +252,7 @@ gdarch rejects unknown keys.
 | `write` | no | | see [Entries](#entries) |
 | `func` | no | | see [Entries](#entries) |
 | `var` | no | | see [Entries](#entries) |
+| `load` | no | | see [Entries](#entries) |
 
 A table with no matcher is a config error.
 

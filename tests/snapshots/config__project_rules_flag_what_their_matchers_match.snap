@@ -2,7 +2,10 @@
 source: tests/config.rs
 expression: "redact(&report(&outcome), &root)"
 ---
-warning: [CONFIG]/forbid.toml:30:22: print-through-log: `exclude` entry `nothing.gd` removes no file
+warning: [CONFIG]/forbid.toml:32:22: print-through-log: `exclude` entry `nothing.gd` removes no file
+tests/fixtures/forbid/app/art.tscn:3:1: error[no-art-in-server] The server loads no art. Loads `app/ui/card.png`. Matches `app/**/*.png`.
+tests/fixtures/forbid/app/art.tscn:4:1: error[no-art-in-server] The server loads no art. Loads `app/ui/card.png`. Matches `app/**/*.png`.
+tests/fixtures/forbid/app/art.tscn:5:1: error[no-art-in-server] The server loads no art. Loads `app/ui/card.png`. Matches `app/**/*.png`.
 tests/fixtures/forbid/app/calls.gd:5:2: error[calls-through-helpers] Call through the helpers. Matches `get_tree().create_timer`.
 tests/fixtures/forbid/app/calls.gd:9:2: error[calls-through-helpers] Call through the helpers. Matches `get_node().play`.
 tests/fixtures/forbid/app/calls.gd:10:2: error[calls-through-helpers] Call through the helpers. Matches `get_node().play`.
@@ -37,6 +40,13 @@ tests/fixtures/forbid/app/game_log.gd:12:9: error[no-timers-or-logs] Time and lo
 tests/fixtures/forbid/app/glow.tres:4:1: error[layout-in-code] Set layout and shader parameters in code. Matches `shader_parameter/*`.
 tests/fixtures/forbid/app/hud.tscn:8:1: error[no-timers-or-logs] Time and log through the game clock. Matches `Timer`.
 tests/fixtures/forbid/app/hud.tscn:10:1: error[no-timers-or-logs] Time and log through the game clock. Matches `Timer`.
+tests/fixtures/forbid/app/loads.gd:5:22: error[no-art-in-server] The server loads no art. Loads `app/ui/card.png`. Matches `app/**/*.png`.
+tests/fixtures/forbid/app/loads.gd:9:7: error[no-art-in-server] The server loads no art. Loads `app/ui/card.png`. Matches `app/**/*.png`.
+tests/fixtures/forbid/app/loads.gd:10:7: error[no-art-in-server] The server loads no art. Loads `app/ui/card.png`. Matches `app/**/*.png`.
+tests/fixtures/forbid/app/loads.gd:11:7: error[no-art-in-server] The server loads no art. Loads `app/ui/card.png`. Matches `app/**/*.png`.
+tests/fixtures/forbid/app/loads.gd:12:7: error[no-art-in-server] The server loads no art. Loads `app/ui/card.png`. Matches `app/**/*.png`.
+tests/fixtures/forbid/app/loads.gd:13:22: error[no-art-in-server] The server loads no art. Loads `app/ui/gone.png`. Matches `app/**/*.png`.
+tests/fixtures/forbid/app/loads.gd:14:39: error[no-art-in-server] The server loads no art. Loads `app/ui/skin.tres`. Matches `app/ui/`.
 tests/fixtures/forbid/app/log.gd:5:2: error[calls-through-helpers] Call through the helpers. Matches `print`.
 tests/fixtures/forbid/app/log_child.gd:1:9: error[no-timers-or-logs] Time and log through the game clock. Matches `GameLog`.
 tests/fixtures/forbid/app/log_child.gd:5:9: error[no-timers-or-logs] Time and log through the game clock. Matches `Entry`.
@@ -45,11 +55,12 @@ tests/fixtures/forbid/app/panel.tscn:7:1: error[layout-in-code] Set layout and s
 tests/fixtures/forbid/app/panel.tscn:10:1: error[layout-in-code] Set layout and shader parameters in code. Matches `pivot_offset`.
 tests/fixtures/forbid/app/panel.tscn:11:1: error[layout-in-code] Set layout and shader parameters in code. Matches `theme_override_*`.
 tests/fixtures/forbid/app/panel.tscn:13:1: error[layout-in-code] Set layout and shader parameters in code. Matches `metadata/clé`.
+tests/fixtures/forbid/app/ui/skin.tres:3:1: error[no-art-in-server] The server loads no art. Loads `app/ui/card.png`. Matches `app/**/*.png`.
 tests/fixtures/forbid/app/writes.gd:8:2: error[board-owns-its-piles] Only Board changes its piles. Matches `board.piles`.
 tests/fixtures/forbid/app/writes.gd:9:2: error[board-owns-its-piles] Only Board changes its piles. Matches `board.piles`.
 tests/fixtures/forbid/app/writes.gd:10:2: error[board-owns-its-piles] Only Board changes its piles. Matches `board.piles`.
 tests/fixtures/forbid/app/writes.gd:13:2: error[board-owns-its-piles] Only Board changes its piles. Matches `board.piles`.
 tests/fixtures/forbid/app/writes.gd:14:2: error[board-owns-its-piles] Only Board changes its piles. Matches `*.stock`.
 
-Checked 15 files (11 gd, 2 tscn, 2 tres) in [TIME], 3 references not resolved, listed in --format json
-Found 45 errors and 2 warnings
+Checked 18 files (12 gd, 3 tscn, 3 tres) in [TIME], 8 references not resolved, listed in --format json
+Found 56 errors and 2 warnings
