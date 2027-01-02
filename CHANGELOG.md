@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.2](https://github.com/TeKrop/gdarch/compare/v0.5.1...v0.5.2) - 2027-01-02
+
+### Added
+
+- *(editor-plugin)* Run gdarch from a first dock in Godot ([#456](https://github.com/TeKrop/gdarch/pull/456))
+- Ship Linux and macOS archives as .tar.gz ([#454](https://github.com/TeKrop/gdarch/pull/454))
+- Give the editor plugin its data in schema_version 3 ([#453](https://github.com/TeKrop/gdarch/pull/453))
+- Explain each rule in plain words ([#451](https://github.com/TeKrop/gdarch/pull/451))
+
 ## [0.5.1](https://github.com/TeKrop/gdarch/compare/v0.5.0...v0.5.1) - 2027-01-02
 
 ### Added
