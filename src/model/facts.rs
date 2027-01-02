@@ -341,6 +341,11 @@ impl DeclarationKind {
     pub(crate) const fn is_method(self) -> bool {
         matches!(self, Self::Func | Self::StaticFunc)
     }
+
+    /// Whether it is a member variable without `@export`.
+    pub(crate) const fn is_unexported_var(self) -> bool {
+        matches!(self, Self::Var | Self::StaticVar)
+    }
 }
 
 /// A use of another file, as the file writes it.

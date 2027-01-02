@@ -6,9 +6,7 @@ use super::call_entry::CallEntry;
 use super::entries::{Entries, entries, parse_name};
 use super::{Note, ReadFiles, Rule};
 use crate::config::{Config, Require, When};
-use crate::model::{
-    Call, Declaration, DeclarationKind, Error, FileKind, Project, ScriptFacts, Span, Violation,
-};
+use crate::model::{Call, Declaration, Error, FileKind, Project, ScriptFacts, Span, Violation};
 
 /// One project rule, built from its `[[require]]` table.
 #[derive(Debug)]
@@ -74,21 +72,16 @@ fn trigger(when: &When) -> Result<Trigger, (Range<usize>, String)> {
     })
 }
 
-/// Whether `declaration` is a method, static or not.
-const fn is_method(declaration: &Declaration) -> bool {
-    matches!(
-        declaration.kind,
-        DeclarationKind::Func | DeclarationKind::StaticFunc
-    )
-}
-
 impl Trigger {
     /// The first place in `script` that an entry matches, with the first such
     /// entry in config order.
     fn first_match<'r>(&'r self, script: &'r ScriptFacts) -> Option<Match<'r>> {
         match self {
             Self::Func(entries) => {
-                let methods = script.declarations.iter().filter(|found| is_method(found));
+                let methods = script
+                    .declarations
+                    .iter()
+                    .filter(|found| found.kind.is_method());
                 let matches = methods.filter_map(|method| func_match(entries, method));
                 first_in_file(matches)
             }
@@ -119,7 +112,7 @@ fn func_match<'r>(entries: &'r Entries<()>, method: &'r Declaration) -> Option<M
     Some(Match {
         span: method.span,
         key: &method.name,
-        entry: entries.matching_name(&method.name)?,
+        entry: entries.matching_text(&method.name)?,
     })
 }
 

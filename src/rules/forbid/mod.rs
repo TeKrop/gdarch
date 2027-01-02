@@ -9,7 +9,6 @@ use std::sync::OnceLock;
 use toml::Spanned;
 
 use class_entry::{ClassEntry, Classes};
-use declared_name::is_unexported_var;
 
 use super::call_entry::CallEntry;
 use super::entries::{Entries, Entry, entries, parse_name};
@@ -361,8 +360,9 @@ impl ProjectRule {
 
 impl Matchers {
     /// Whether the rule reads the project file `file` by its type: `call`,
-    /// `emit`, `write`, `func` and `var` read `.gd` files, `class` reads `.gd` and `.tscn` files,
-    /// `scene_property` reads `.tscn` and `.tres` files (SPEC.md §6.1).
+    /// `emit`, `write`, `func` and `var` read `.gd` files, `class` reads
+    /// `.gd` and `.tscn` files, `scene_property` reads `.tscn` and `.tres`
+    /// files (SPEC.md §6.1).
     fn reads_type(&self, file: &str) -> bool {
         match FileKind::of(file) {
             Some(FileKind::Script) => self.reads_scripts(),
@@ -425,7 +425,7 @@ impl Rule for ProjectRule {
         self.check_scene_properties(project, scene_properties, out);
         self.check_entries(project, writes, |script| &script.writes, out);
         self.check_declarations(project, funcs, DeclarationKind::is_method, out);
-        self.check_declarations(project, vars, is_unexported_var, out);
+        self.check_declarations(project, vars, DeclarationKind::is_unexported_var, out);
     }
 
     fn review(&self, project: &Project) -> Result<Vec<Note>, Note> {

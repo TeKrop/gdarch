@@ -39,7 +39,7 @@ impl ProjectRule {
         property: &SceneProperty,
         entries: &Entries<()>,
     ) -> Option<Violation> {
-        let message = self.matched_message(entries.matching_name(&property.key)?);
+        let message = self.matched_message(entries.matching_text(&property.key)?);
         Some(self.violation_at(file, property.span, message, property.key.clone()))
     }
 

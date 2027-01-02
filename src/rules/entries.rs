@@ -90,10 +90,11 @@ pub(super) fn parse_name(text: &str) -> Result<(), String> {
 }
 
 impl Entries<()> {
-    /// The text of the first entry, in config order, that globs `name`.
-    pub(super) fn matching_name(&self, name: &str) -> Option<&str> {
+    /// The text of the first entry, in config order, whose glob matches
+    /// `text`.
+    pub(super) fn matching_text(&self, text: &str) -> Option<&str> {
         let mut parsed = self.parsed.iter();
-        let entry = parsed.find(|entry| glob(&entry.text, name))?;
+        let entry = parsed.find(|entry| glob(&entry.text, text))?;
         Some(&entry.text)
     }
 }
