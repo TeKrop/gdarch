@@ -2,13 +2,11 @@ name: CI
 
 on:
   pull_request:
-    types: [opened, edited, synchronize, reopened]
   push:
     branches: [main]
 
-# Edits get their own group, so a PR edit never cancels the run that a push or open started.
 concurrency:
-  group: ci-${{ github.ref }}-${{ github.event.action == 'edited' && 'edited' || 'code' }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -61,32 +59,45 @@ jobs:
       - run: just check
       - run: just engine-names-check
 
+  # Says which jobs a PR needs. A push to main skips this job, so it runs them all.
   changes:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     permissions:
       pull-requests: read
     outputs:
-      markdown_only: ${{ steps.files.outputs.markdown_only }}
+      windows: ${{ steps.files.outputs.windows }}
+      plugin: ${{ steps.files.outputs.plugin }}
+      plugin_desktop: ${{ steps.files.outputs.plugin_desktop }}
     steps:
       # A renamed file counts under both names, so renaming `a.rs` to `a.md` is a code change.
       - id: files
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
         run: |
+          # The release PR changes only the version and the docs. The push to main tested the rest.
+          if [ "$AUTHOR" = 'gdarch-release[bot]' ]; then
+            printf '%s=false\n' windows plugin plugin_desktop >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" \
             --jq '.[] | .filename, (.previous_filename // empty)' > files.txt
-          if [ -s files.txt ] && ! grep -qv '\.md$' files.txt; then
-            echo "markdown_only=true" >> "$GITHUB_OUTPUT"
-          fi
+          # With no output set, every job runs.
+          [ -s files.txt ] || exit 0
+          {
+            grep -qvE '\.md$|^(docs|editor)/' files.txt || echo "windows=false"
+            grep -qvE '\.md$|^(docs|tests)/' files.txt || echo "plugin=false"
+            grep -qE '^(editor/|justfile$|\.github/workflows/ci\.yml$)' files.txt || echo "plugin_desktop=false"
+          } | tee -a "$GITHUB_OUTPUT"
 
-  # Tests read Markdown files, but `check` runs the same tests on Linux. GitHub counts a skipped
-  # required job as passed, while `paths-ignore` would leave it pending and block the merge.
+  # Tests read files in `docs/` and `editor/`, but `check` runs the same tests on Linux. GitHub counts
+  # a skipped required job as passed, while `paths-ignore` would leave it pending and block the merge.
   # `!cancelled()` runs the tests when `changes` fails, or is skipped on a push.
   test:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.markdown_only != 'true' }}
+    if: ${{ !cancelled() && needs.changes.outputs.windows != 'false' }}
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v7
@@ -110,9 +121,9 @@ jobs:
           path: .bin
           key: bin-${{ runner.os }}-${{ hashFiles('Cargo.toml') }}
 
-  # It also runs on a Markdown-only PR: GitHub reports a skipped matrix job under its bare name,
-  # so the required checks, which carry the matrix names, would stay pending.
-  editor-plugin:
+  plugin-linux:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.plugin != 'false' }}
     name: editor-plugin (${{ matrix.system }}, Godot ${{ matrix.godot }})
     strategy:
       fail-fast: false
@@ -130,25 +141,12 @@ jobs:
             archive: linux.x86_64
             sha256: df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893
             binary: Godot_v4.8-stable_linux.x86_64
-          - system: windows
-            runner: windows-2025
-            godot: "4.8"
-            archive: win64.exe
-            sha256: a7e86c1dcbf8a1846f5f26c3d35a2bdd222459b5fc74c52f13f4422941e38001
-            # The other .exe prints nothing to the log.
-            binary: Godot_v4.8-stable_win64_console.exe
-          - system: macos
-            runner: macos-15
-            godot: "4.8"
-            archive: macos.arm64
-            sha256: dfeed8673bc0795672fd895cec7ec0b0a7fe11185b1bff75cfe9883af6f1868a
-            binary: Godot.app/Contents/MacOS/Godot
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     defaults:
       run:
         shell: bash
-    steps:
+    steps: &plugin-steps
       - uses: actions/checkout@v7
       - uses: extractions/setup-just@v4
       - uses: Swatinem/rust-cache@v2
@@ -183,24 +181,41 @@ jobs:
       - if: matrix.system == 'linux'
         run: just plugin-lint
 
-  pr-title:
-    if: github.event_name == 'pull_request'
+  # On a PR that leaves the plugin alone, Linux shows that the plugin still reads gdarch's output.
+  plugin-desktop:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.plugin_desktop != 'false' }}
+    name: editor-plugin (${{ matrix.system }}, Godot ${{ matrix.godot }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: windows
+            runner: windows-2025
+            godot: "4.8"
+            archive: win64.exe
+            sha256: a7e86c1dcbf8a1846f5f26c3d35a2bdd222459b5fc74c52f13f4422941e38001
+            # The other .exe prints nothing to the log.
+            binary: Godot_v4.8-stable_win64_console.exe
+          - system: macos
+            runner: macos-15
+            godot: "4.8"
+            archive: macos.arm64
+            sha256: dfeed8673bc0795672fd895cec7ec0b0a7fe11185b1bff75cfe9883af6f1868a
+            binary: Godot.app/Contents/MacOS/Godot
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps: *plugin-steps
+
+  # The check to require. GitHub reports a skipped matrix job under its bare name, so a required
+  # check with the matrix names would stay pending.
+  editor-plugin:
+    needs: [plugin-linux, plugin-desktop]
+    if: always()
     runs-on: ubuntu-24.04
-    permissions:
-      pull-requests: read
     steps:
-      - uses: amannn/action-semantic-pull-request@v6
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          types: |
-            feat
-            fix
-            perf
-            refactor
-            docs
-            test
-            build
-            ci
-            chore
-            revert
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

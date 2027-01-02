@@ -3,6 +3,13 @@ name: Bench
 on:
   push:
     branches: [main]
+    paths:
+      - src/**
+      - Cargo.*
+      - rust-toolchain.toml
+      - .cargo/**
+      - justfile
+      - .github/workflows/bench.yml
   workflow_dispatch:
 
 permissions:
