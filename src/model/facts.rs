@@ -177,17 +177,19 @@ pub(crate) struct WrittenName {
     pub(crate) spans: Box<[Span]>,
 }
 
-/// A call expression as the script writes it (SPEC.md §3.1).
+/// A call, emit or write as the script writes it (SPEC.md §3.1). The callee
+/// of an emit is the signal, and the callee of a write is the field.
 #[derive(Debug, Clone, Serialize)]
 pub(crate) struct Call {
-    /// The call rewritten as the narrowest `call` entry that matches it, its
+    /// The narrowest `call`, `emit` or `write` entry that matches it, its
     /// baseline key (SPEC.md §6.3): the receiver chain without a leading
     /// `self.`, then the callee. `get_node().play` for `self.get_node("A").play()`.
     pub(crate) key: String,
     /// Each segment of the receiver chain in `key`, outermost first.
     #[serde(skip_serializing_if = "<[_]>::is_empty")]
     pub(crate) receiver: Box<[Segment]>,
-    /// The whole call, from the receiver to the closing parenthesis.
+    /// The whole call, from the receiver to the closing parenthesis. For an
+    /// assignment, its target with the indexes, without the value.
     pub(crate) span: Span,
 }
 
@@ -214,7 +216,7 @@ pub(crate) enum SegmentKind {
 }
 
 impl Call {
-    /// The name the call ends with: `play` in `get_node().play`.
+    /// The name the key ends with: `play` in `get_node().play`.
     pub(crate) fn callee(&self) -> &str {
         let start = self.receiver.last().map_or(0, |segment| segment.end + 1);
         &self.key[start..]

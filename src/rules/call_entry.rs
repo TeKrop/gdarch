@@ -34,9 +34,9 @@ impl CallEntry {
         Self::parse_chain(text, "field")
     }
 
-    /// The entry `text`, whose last segment is a `last` in messages, or why
-    /// it isn't one.
-    fn parse_chain(text: &str, last: &str) -> Result<Self, String> {
+    /// The entry `text`, or why it isn't one. `last_noun` is what messages
+    /// call its last segment.
+    fn parse_chain(text: &str, last_noun: &str) -> Result<Self, String> {
         if let Some(message) = text_error(text) {
             return Err(message.to_string());
         }
@@ -53,7 +53,9 @@ impl CallEntry {
         };
         if name.called {
             let chain = &text[..text.len() - 2];
-            return Err(format!("ends with `()`, write the {last} alone: `{chain}`"));
+            return Err(format!(
+                "ends with `()`, write the {last_noun} alone: `{chain}`"
+            ));
         }
         if receiver.iter().any(|segment| segment.glob == "*") {
             let message = "holds a lone `*` mid-chain, only a leading `*.` stands for a receiver";

@@ -19,11 +19,7 @@ pub(super) fn call(tree: &SyntaxTree, node: &SyntaxNode) -> Option<Call> {
     }
     let call = ast::CallExpr::cast(node.clone())?;
     let mut chain = Chain::default();
-    if call.is_super() {
-        chain.super_chain(node)?;
-    } else {
-        chain.walk(&call.callee()?);
-    }
+    chain.walk_callee(&call)?;
     // The callee is the last segment, a name the code calls here.
     let callee = chain.segments.pop()?;
     (callee.kind == SegmentKind::Name).then_some(())?;
@@ -187,11 +183,7 @@ impl Chain {
     fn receiver(node: &SyntaxNode) -> Option<Self> {
         let call = ast::CallExpr::cast(node.clone())?;
         let mut chain = Self::without_brackets();
-        if call.is_super() {
-            chain.super_chain(node)?;
-        } else {
-            chain.walk(&call.callee()?);
-        }
+        chain.walk_callee(&call)?;
         chain.segments.pop()?;
         let end = chain.segments.last().map_or(0, |segment| segment.end);
         chain.key.truncate(end);
@@ -244,18 +236,24 @@ impl Chain {
         }
     }
 
+    /// Writes the segments of `call`'s callee. `None` for a call with no
+    /// callee to write, such as `super()`.
+    fn walk_callee(&mut self, call: &ast::CallExpr) -> Option<()> {
+        if call.is_super() {
+            return self.super_chain(call.syntax());
+        }
+        self.walk(&call.callee()?);
+        Some(())
+    }
+
     /// Writes the segments of `call`'s callee with its last one called,
     /// when that one is a name: `get_tree()`, `a.get_tree()`, `super.make()`.
     /// Otherwise the whole call is one written segment, as `callbacks[0]()`
     /// or `super()`.
     fn walk_call(&mut self, call: &ast::CallExpr) {
         let (key_len, segments_len) = (self.key.len(), self.segments.len());
-        if call.is_super() {
-            // `super()` writes no segment here, so it falls to the written one.
-            let _ = self.super_chain(call.syntax());
-        } else if let Some(callee) = call.callee() {
-            self.walk(&callee);
-        }
+        // `super()` writes no segment here, so it falls to the written one.
+        let _ = self.walk_callee(call);
         let last = self.segments[segments_len..].last_mut();
         if let Some(last) = last.filter(|last| last.kind == SegmentKind::Name) {
             last.kind = SegmentKind::Called;

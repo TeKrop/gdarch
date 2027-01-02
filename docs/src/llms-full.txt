@@ -6357,7 +6357,7 @@ gdarch compares names and knows no types, which has these effects:
 - A method of the same name on another object matches. `game.log.clear()` counts as a write of `game.log` even when `log` is a node.
 - `board["stock"] = c` writes `board`, not `board.stock`.
 - `Global.size.x = 3` writes `Global.size.x`. When your rule is about `size`, also list `Global.size.*`.
-- `get_items().append(x)`, `set_indexed()` and a `set()` whose name isn't a literal never match.
+- `get_items().append(x)`, `set_indexed()` and a `set()` or `set_deferred()` whose name isn't a literal never match.
 - An entry with no dot, such as `face_up`, also matches a local variable of that name. Limit such a rule with `paths`.
 
 ### Config errors and warnings
