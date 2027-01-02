@@ -192,6 +192,14 @@ fn call_entry_mistakes_are_errors_with_a_position() {
         "forbid-class-any-receiver",
         "forbid-scene-property-whitespace",
         "forbid-scene-property-paths-script",
+    ];
+    insta::assert_snapshot!(config_errors(&names));
+}
+
+/// The `write` entries share the grammar of `call` and its config errors.
+#[test]
+fn write_entry_mistakes_are_errors_with_a_position() {
+    let names = [
         "forbid-write-string",
         "forbid-write-empty",
         "forbid-write-empty-entry",

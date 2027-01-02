@@ -27,16 +27,3 @@ expression: config_errors(&names)
 [CONFIG]/forbid-class-any-receiver.toml:4:10: no-timer: `class` entry `*.Timer` starts with `*.`, which a class name never does: glob inside a segment, as `GameLog.*`
 [CONFIG]/forbid-scene-property-whitespace.toml:4:19: no-pivot: `scene_property` entry `pivot offset` holds whitespace, which an entry can't hold
 [CONFIG]/forbid-scene-property-paths-script.toml:5:10: no-pivot: `paths` entry `a.gd` matches no `.tscn` or `.tres` file, and the rule's matchers read no other type
-[CONFIG]/forbid-write-string.toml:4:9: invalid type: string "board.piles", expected a sequence
-[CONFIG]/forbid-write-empty.toml:4:9: board-owns-piles: `write` is empty, list at least one entry
-[CONFIG]/forbid-write-empty-entry.toml:4:10: board-owns-piles: `write` holds an empty entry
-[CONFIG]/forbid-write-star.toml:4:10: board-owns-piles: `write` entry `*` matches everything, list what the rule looks for
-[CONFIG]/forbid-write-empty-segment.toml:4:10: board-owns-piles: `write` entry `board..piles` has an empty segment
-[CONFIG]/forbid-write-bad-character.toml:4:10: board-owns-piles: `write` entry `board.piles[0]` holds `[`, which no name in a chain holds
-[CONFIG]/forbid-write-arguments.toml:4:10: board-owns-piles: `write` entry `get_node("A").stock` writes arguments inside `()`, write `()` alone
-[CONFIG]/forbid-write-field-parentheses.toml:4:10: board-owns-piles: `write` entry `board.piles()` ends with `()`, write the field alone: `board.piles`
-[CONFIG]/forbid-write-self.toml:4:10: board-owns-piles: `write` entry `self.piles` starts with `self.`, which the code never keeps: leave it out
-[CONFIG]/forbid-write-any-any.toml:4:10: board-owns-piles: `write` entry `*.*` matches everything with a receiver, list what the rule looks for
-[CONFIG]/forbid-write-double-star.toml:4:10: board-owns-piles: `write` entry `board.**` holds `**`, write one `*`
-[CONFIG]/forbid-write-star-mid-chain.toml:4:10: board-owns-piles: `write` entry `game.*.piles` holds a lone `*` mid-chain, only a leading `*.` stands for a receiver
-[CONFIG]/forbid-write-paths-scene.toml:5:10: board-owns-piles: `paths` entry `scenes/level.tscn` matches no `.gd` file, and the rule's matchers read no other type
