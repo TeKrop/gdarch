@@ -142,6 +142,14 @@ _Avoid_: dashboard, audit
 Something the report states about the project that is not a rule's verdict, such as how many files use a project file or the number of event buses.
 _Avoid_: insight, finding, metric
 
+**Facts document**
+The JSON document that holds every fact and every violation of one project. The report shows it, and other tools can read it.
+_Avoid_: dump, data
+
+**Folder map**
+The parts of one folder and the dependencies between them, each counted in file pairs. The report shows it as a graph, a matrix, squares or a ring.
+_Avoid_: graph, which is one of its four forms
+
 **Entry point**
 The main scene or an autoload: a file Godot loads first when the game starts. It is narrower than a root of `unused-file`, which can also be a file under `addons/` or any path that `project.godot` writes.
 _Avoid_: root, start file
