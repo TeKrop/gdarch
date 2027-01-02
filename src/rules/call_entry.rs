@@ -1,5 +1,5 @@
-//! The grammar of a `call` entry of `[[forbid]]` and `[[require]]`, and how it matches a
-//! call (SPEC.md §6.2).
+//! The grammar of a `call` entry of `[[forbid]]` and `[[require]]`, which `emit`
+//! and `write` entries share, and how it matches a call (SPEC.md §6.2).
 use super::entries::{Entries, glob};
 use crate::model::{Call, SegmentKind, is_name_char};
 
@@ -25,6 +25,18 @@ struct EntrySegment {
 impl CallEntry {
     /// The `call` entry `text`, or why it isn't one.
     pub(super) fn parse(text: &str) -> Result<Self, String> {
+        Self::parse_chain(text, "callee")
+    }
+
+    /// The `write` entry `text`: a `call` entry whose last segment is the
+    /// field, or why it isn't one.
+    pub(super) fn parse_write(text: &str) -> Result<Self, String> {
+        Self::parse_chain(text, "field")
+    }
+
+    /// The entry `text`, whose last segment is a `last` in messages, or why
+    /// it isn't one.
+    fn parse_chain(text: &str, last: &str) -> Result<Self, String> {
         if let Some(message) = text_error(text) {
             return Err(message.to_string());
         }
@@ -36,14 +48,12 @@ impl CallEntry {
             .split('.')
             .map(receiver_segment)
             .collect::<Result<_, _>>()?;
-        let Some(last) = receiver.pop() else {
+        let Some(name) = receiver.pop() else {
             unreachable!("`split` yields at least one segment");
         };
-        if last.called {
-            let callee = &text[..text.len() - 2];
-            return Err(format!(
-                "ends with `()`, write the callee alone: `{callee}`"
-            ));
+        if name.called {
+            let chain = &text[..text.len() - 2];
+            return Err(format!("ends with `()`, write the {last} alone: `{chain}`"));
         }
         if receiver.iter().any(|segment| segment.glob == "*") {
             let message = "holds a lone `*` mid-chain, only a leading `*.` stands for a receiver";
@@ -52,7 +62,7 @@ impl CallEntry {
         Ok(Self {
             any_receiver,
             receiver,
-            callee: last.glob,
+            callee: name.glob,
         })
     }
 
@@ -115,7 +125,7 @@ fn text_error(text: &str) -> Option<&'static str> {
     } else if open.is_some() {
         Some("holds a `(` without `)`")
     } else if text == "*.*" {
-        Some("matches every call with a receiver, list what the rule looks for")
+        Some("matches everything with a receiver, list what the rule looks for")
     } else {
         None
     }
@@ -132,9 +142,7 @@ fn receiver_segment(segment: &str) -> Result<EntrySegment, String> {
         return Err("has an empty segment".to_string());
     }
     if let Some(bad) = name.chars().find(|&c| !(c == '*' || is_name_char(c))) {
-        return Err(format!(
-            "holds `{bad}`, which no name in a call chain holds"
-        ));
+        return Err(format!("holds `{bad}`, which no name in a chain holds"));
     }
     Ok(EntrySegment {
         glob: name.to_string(),
@@ -284,6 +292,57 @@ mod tests {
             let entry = CallEntry::parse_emit(entry).unwrap();
             assert_eq!(entry.matches(emit), want, "{entry:?} on {code}");
             assert_eq!(emit.key, key, "{code}");
+        }
+    }
+
+    /// The `write` rows of SPEC.md §6.2 and §6.3, and more: an entry, the
+    /// first write of a line of code, whether the entry matches it, its key.
+    const WRITE_ROWS: [(&str, &str, bool, &str); 9] = [
+        ("board.piles", "board.piles[1][0] = c", true, "board.piles"),
+        (
+            "board.piles",
+            "self.board.piles.append(c)",
+            true,
+            "board.piles",
+        ),
+        (
+            "board.piles",
+            "board.set(\"piles\", c)",
+            true,
+            "board.piles",
+        ),
+        (
+            "board.piles",
+            "game.board.piles = []",
+            false,
+            "game.board.piles",
+        ),
+        (
+            "Global.canvas",
+            "Global.canvas.a = 1",
+            false,
+            "Global.canvas.a",
+        ),
+        ("*.stock", "$Board.stock = []", true, "$Board.stock"),
+        ("a.b", "a[0].b = 1", true, "a.b"),
+        (
+            "get_tree().paused",
+            "get_tree().paused = true",
+            true,
+            "get_tree().paused",
+        ),
+        ("*.face_up", "face_up = true", false, "face_up"),
+    ];
+
+    #[test]
+    fn write_entries_match_the_spec_rows() {
+        for (entry, code, want, key) in WRITE_ROWS {
+            let source = format!("func f():\n\t{code}\n");
+            let facts = crate::script::extract("a.gd", source.as_bytes());
+            let write = &facts.writes[0];
+            let entry = CallEntry::parse_write(entry).unwrap();
+            assert_eq!(entry.matches(write), want, "{entry:?} on {code}");
+            assert_eq!(write.key, key, "{code}");
         }
     }
 

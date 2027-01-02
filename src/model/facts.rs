@@ -130,6 +130,11 @@ pub(crate) struct ScriptFacts {
     /// which the `emit` matcher reads (SPEC.md §6.1).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) emits: Vec<Call>,
+    /// Every write of a field, as a call whose callee is the field and whose
+    /// span is the one SPEC.md §6.3 gives, which the `write` matcher reads
+    /// (SPEC.md §6.1).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) writes: Vec<Call>,
     /// Every dotted name written where code can name a class, which the
     /// `class` matcher reads (SPEC.md §6.1).
     #[serde(skip_serializing_if = "Vec::is_empty")]

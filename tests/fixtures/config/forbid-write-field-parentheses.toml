@@ -1,0 +1,4 @@
+[[forbid]]
+id = "board-owns-piles"
+message = "Only Board changes its piles."
+write = ["board.piles()"]

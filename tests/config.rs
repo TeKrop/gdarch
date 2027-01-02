@@ -192,6 +192,19 @@ fn call_entry_mistakes_are_errors_with_a_position() {
         "forbid-class-any-receiver",
         "forbid-scene-property-whitespace",
         "forbid-scene-property-paths-script",
+        "forbid-write-string",
+        "forbid-write-empty",
+        "forbid-write-empty-entry",
+        "forbid-write-star",
+        "forbid-write-empty-segment",
+        "forbid-write-bad-character",
+        "forbid-write-arguments",
+        "forbid-write-field-parentheses",
+        "forbid-write-self",
+        "forbid-write-any-any",
+        "forbid-write-double-star",
+        "forbid-write-star-mid-chain",
+        "forbid-write-paths-scene",
     ];
     insta::assert_snapshot!(config_errors(&names));
 }
@@ -429,8 +442,9 @@ fn companion_rules_flag_each_missing_companion_once() {
 /// entry with a count of 2. Its `emit` rule keys both ways to emit by the
 /// signal, so `tween.finished.emit()` and `tween.emit_signal("finished")` do too.
 /// Its `class` rule keys `var timer: Timer` and `Timer.new()` as `Timer`, and
-/// `GameLog.Kind.MOVE` as `GameLog.Kind`. Its `scene_property` rule keys
-/// `pivot_offset` on two nodes of `app/panel.tscn` as `pivot_offset`. The
+/// `GameLog.Kind.MOVE` as `GameLog.Kind`. Its `write` rule keys
+/// each way to write `board.piles` as `board.piles`. Its `scene_property` rule
+/// keys `pivot_offset` on two nodes of `app/panel.tscn` as `pivot_offset`. The
 /// `class` rule keys two `Timer` nodes of `app/hud.tscn` as `Timer`.
 #[test]
 fn calls_that_differ_in_their_arguments_share_one_baseline_entry() {
@@ -453,6 +467,8 @@ fn calls_that_differ_in_their_arguments_share_one_baseline_entry() {
     let entry = "\"rule\": \"no-timers-or-logs\",\n      \"path\": \"app/classes.gd\",\n      \"key\": \"GameLog.Kind\",\n      \"count\": 1";
     assert!(baseline.contains(entry), "{baseline}");
     let entry = "\"rule\": \"tweens-finish-in-motion\",\n      \"path\": \"app/emits.gd\",\n      \"key\": \"tween.finished\",\n      \"count\": 2";
+    assert!(baseline.contains(entry), "{baseline}");
+    let entry = "\"rule\": \"board-owns-its-piles\",\n      \"path\": \"app/writes.gd\",\n      \"key\": \"board.piles\",\n      \"count\": 4";
     assert!(baseline.contains(entry), "{baseline}");
     let entry = "\"rule\": \"layout-in-code\",\n      \"path\": \"app/panel.tscn\",\n      \"key\": \"pivot_offset\",\n      \"count\": 2";
     assert!(baseline.contains(entry), "{baseline}");

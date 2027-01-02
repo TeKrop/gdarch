@@ -28,7 +28,7 @@
       }
     },
     "forbid": {
-      "description": "Project rules: calls the scripts they cover must not make, listed in\n`call`, class names they must not write and node types their scenes\nmust not hold, listed in `class`, signals they must not emit, listed\nin `emit`, and scene properties they must not set, listed in\n`scene_property`.",
+      "description": "Project rules: calls the scripts they cover must not make, listed in\n`call`, class names they must not write and node types their scenes\nmust not hold, listed in `class`, signals they must not emit, listed\nin `emit`, scene properties they must not set, listed in\n`scene_property`, and fields they must not write, listed in `write`.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/Forbid"
@@ -1022,6 +1022,17 @@
         },
         "scene_property": {
           "description": "Scene and resource properties the files must not set, each a key as\nGodot stores it, with any quotes removed: `pivot_offset`,\n`theme_override_constants/separation`. `*` matches across `/`:\n`shader_parameter/*`.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "default": null,
+          "items": {
+            "type": "string"
+          }
+        },
+        "write": {
+          "description": "Fields the files must not write, each a dotted chain that ends with\nthe field, without indexes: `board.piles` flags\n`board.piles[1][0] = c`, `board.piles.append(c)` and\n`board.set(\"piles\", c)`.",
           "type": [
             "array",
             "null"
